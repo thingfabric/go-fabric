@@ -70,13 +70,13 @@ production caller besides `BDBI:86`) **still holds at `db91886c`**.
 ### A.2 Endpoint numbers
 
 - matter.js: a number is stored per endpoint **id** and taken again when that endpoint returns
-  (`SES:117-123`); a new number is "the next free one after the last assigned, wrapping to 1 after
-  0xFFFE" (`SES:96-102`, `:169-184`); the high-water mark only grows (`SES:156-159`) and is
+  (`SES:117-123`); a new number is the lowest free one above
+  the last given out, and 1 follows 0xFFFE (`SES:96-102`, `:169-184`); the high-water mark only grows (`SES:156-159`) and is
   persisted (`SES:280-286`). Erasing an endpoint's storage releases its number (`SES:238-253`), but
   the allocator still starts at the high-water mark, so a released number is handed out again only
   after the wrap. A closed (not erased) endpoint keeps its reservation (`SEI:67-69`). A preset number
-  held by a stored, not-installed endpoint is taken over with a warning and the old holder gets a new
-  number when it returns (`SES:132-145`); claiming an installed one is an internal error
+  held by a stored, not-installed endpoint is taken over with a warning and the old holder comes
+  back under another number (`SES:132-145`); claiming an installed one is an internal error
   (`SES:135-137`). Factory reset restarts at 1 (`SES:63-80`).
 - chip example bridge: the counter advances only when the candidate exists
   (`BA:304-313`), wraps to the first dynamic id (`BA:310-313`), starts after the last fixed endpoint
@@ -377,7 +377,7 @@ exceeding the budget (O). `host-slow` keeps its verdict "likely timed out at the
 
 | Source | Fact | Affects |
 | --- | --- | --- |
-| `RAC:218-246` | `authorityAt` returns only `Granted` or `Unauthorized`; "TODO - Matter 1.4 - add support for ARLs". `Restricted` is never produced for a remote actor at the pin. | `acl-denied`: in matter.js ACCESS_RESTRICTED is unreachable; chip produces it (`WH:866-871`). Our ARL behaviour has chip as authority. |
+| `RAC:218-246` | `authorityAt` returns only `Granted` or `Unauthorized`; ARLs are a TODO. `Restricted` is never produced for a remote actor at the pin. | `acl-denied`: in matter.js ACCESS_RESTRICTED is unreachable; chip produces it (`WH:866-871`). Our ARL behaviour has chip as authority. |
 | `ASR:25-26`, `SS:543-544`, `:898-904` | the dirty set is handed to a reader that processes the subscription's own request "with a filter"; only paths the request covers are sent. | A.4 last row is R, not O. |
 | `DS:984-992`, `:1615-1617` | a set to an equal value is no change: no version bump, no report. | `accepted-not-applied`: a command that sets the value it already has produces no report either — the ring must compare *before/after of the attribute*, not "a report followed". |
 | `DS:746-749` + `basic-information.element.ts:36-37` (NodeLabel `RW VM`, quality `N`; the bridged cluster derives from it, `bridged-device-basic-information.element.ts:19`, `:30`) | stored values overlay the application's defaults at start. | `stale-name`: matter.js behaves like chip (`BDC:264-274`) — a label a controller wrote survives a restart over the host's configured one. Mechanism is R in both. |

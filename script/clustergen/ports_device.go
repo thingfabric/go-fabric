@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -198,7 +198,8 @@ var devicePorts = map[string]portSet{
 			"(LVL): the readers report the valve's level in percent, known false",
 			"for null (quality X). A valve reports CurrentLevel as it moves and",
 			"TargetLevel while a level is outstanding — the level an Open resolved,",
-			"0 after a Close (chip :253-256) — and null once it is reached.",
+			"0 after a Close (chip ValveConfigurationAndControlCluster.cpp:253-257)",
+			"— and null once it is reached.",
 		},
 		methods: []string{
 			"// CurrentLevel reports the valve's observed level.",
@@ -214,7 +215,8 @@ var devicePorts = map[string]portSet{
 			"the DefaultOpenLevel attribute (conformance \"[LVL]\", access \"RW VO\",",
 			"quality N): the level an Open without TargetLevel opens to, 1 to 100,",
 			"persisted by the host. The server checks a write against the range",
-			"and LevelStep before SetDefaultOpenLevel (chip :175-192).",
+			"and LevelStep before SetDefaultOpenLevel (chip",
+			"ValveConfigurationAndControlCluster.cpp:175-193).",
 		},
 		methods: []string{
 			"// DefaultOpenLevel reports the configured default open level.",
@@ -250,15 +252,16 @@ var devicePorts = map[string]portSet{
 			"Selector decides a SelectAreas request whose areas are all",
 			"supported (areas without duplicates): a non-Success status is",
 			"answered as is and changes nothing, an error answers its status,",
-			"FAILURE without one (cluster/servicearea).",
+			"FAILURE without one (cluster/servicearea). What the device sets on",
+			"the server with ctx is a part of the command.",
 		},
 		methods: []string{"SelectAreas(ctx context.Context, areas []uint32) (SelectAreasStatus, string, error)"},
 	}, {
 		name: "Skipper",
 		doc: []string{
 			"Skipper carries out SkipArea for a selected area and updates",
-			"Progress itself; without one SkipArea is not accepted",
-			"(cluster/servicearea).",
+			"Progress itself, with ctx, which makes the change the command's;",
+			"without one SkipArea is not accepted (cluster/servicearea).",
 		},
 		methods: []string{"SkipArea(ctx context.Context, area uint32) (SkipAreaStatus, string, error)"},
 	}}},

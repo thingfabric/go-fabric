@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -166,7 +166,7 @@ func TestSigma1RefusesMalformedSessionParameters(t *testing.T) {
 			t.Errorf("%s: err = %v, want ErrSessionState", name, err)
 		}
 	}
-	s, err := UnmarshalSigma1(sigma1(func(e *tlv.Encoder) { e.PutUint64(tlv.ContextTag(1), 500) }))
+	s, err := UnmarshalSigma1(sigma1(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(1), 500) }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestSigmaMessagesRefuseMalformedSessionMembers(t *testing.T) {
 		_ = e.EndContainer()
 	}
 	id := func(v uint16) member { return func(e *tlv.Encoder, tag uint8) { e.PutUint16(tlv.ContextTag(tag), v) } }
-	wideID := func(e *tlv.Encoder, tag uint8) { e.PutUint64(tlv.ContextTag(tag), 7) }
+	wideID := func(e *tlv.Encoder, tag uint8) { e.PutUint(tlv.ContextTag(tag), 7) }
 	signedID := func(e *tlv.Encoder, tag uint8) { e.PutInt(tlv.ContextTag(tag), 7) }
 	bigID := func(e *tlv.Encoder, tag uint8) { e.PutUint32(tlv.ContextTag(tag), 0x10000) }
 	octets := func(n int) member {

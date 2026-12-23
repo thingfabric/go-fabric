@@ -131,6 +131,11 @@ come out of an empty store; nothing reads them back as constants.
 Two flags let a test make the devices do what a controller cannot ask for —
 the same two mechanisms CHIP's own example apps take (`control.go`):
 
+- `--th-observe <file>` appends the commands GeneralCommissioning and
+  OperationalCredentials serve, with their fields as TLV, one JSON object per
+  line: what a certification case reads to prove the controller that
+  commissioned the daemon. The fields include the fabric's identity protection
+  key, so the file is readable by its owner only.
 - `--app-pipe <path>` creates a named pipe that takes one JSON command per
   line, in CHIP's shape: `{"Name": "SimulateLongPress", ...}`,
   `SetBooleanState`, `SetOccupancy`, `OperationalStateChange`,
@@ -227,14 +232,14 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   NTPServer is not declared. Without the flag the root serves UTCTime and
   Granularity alone.
 
-- `--unit-testing` (TESTING ONLY) serves CHIP's UnitTesting cluster
-  (`0xFFF1FC05`, `unit_testing.go`) on the Aggregator, endpoint 1, as
-  matter.js's all-clusters test app serves it: the four attributes the
-  data-type steps of TC-IDM-3.1 and TC-IDM-4.1 write (`floatSingle`,
-  `octetString`, `structAttr`, `listLongOctetString`), stored as written,
-  and the manufacturer-specific cluster TC-IDM-2.1 step 21 looks for. The
-  cluster is stated by hand through `cluster/spec`; it is in no Matter
-  specification. Without the flag the composition is unchanged.
+- `--unit-testing` (TESTING ONLY) serves chip's cluster for tests, UnitTesting
+  (`0xFFF1FC05`, `unit_testing.go`), on the Aggregator, endpoint 1, as
+  matter.js's all-clusters test app does. For the cases TC-IDM-3.1 and
+  4.1 it has four attributes (`floatSingle`, `octetString`, `structAttr`,
+  `listLongOctetString`), stored as written, and is the
+  manufacturer-specific cluster of TC-IDM-2.1 step 21. No schema has it, so
+  it is stated by hand through `cluster/spec`. Without the flag the composition
+  is unchanged.
 
 - `--ota-provider` (TESTING ONLY) serves one embedded test OTA image
   (`ota_provider.go`) through the node's OTA Software Update Provider
@@ -304,6 +309,21 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   JointFabricAdministrator with a software administrator key kept in
   `--db`; the flag turns on the node's client stack for the commissioner
   reach.
+- `--fabric-sync-sim` (TESTING ONLY) makes the daemon a
+  fabric-synchronizing administrator (`fabric_sync.go`), for the CCTRL,
+  ECOINFO and MCORE_FS certification cases: CommissionerControl on the
+  Aggregator, and a controller in the same process, with a fabric of its own
+  in memory, whose nodes are bridged. The app pipe is the operator:
+  `{"Name": "FabricSyncApprove"}` approves the commissioning request that
+  waits; `FabricSyncPairDevice` with `"SetupCode"` commissions a device and
+  adds one Bridged Node endpoint with the device's own information, an
+  AdministratorCommissioning that opens the device's own window and shows
+  it, and EcosystemInformation; `FabricSyncRemoveDevice` (`"EndpointId"`,
+  the newest without one) removes it again; `FabricSyncAddBridge` with
+  `"SetupCode"` commissions another administrator's bridge, and
+  `FabricSyncSyncFrom` with `"EndpointId"` takes over the device behind an
+  endpoint of it. The module has the servers and the controller; the logic
+  between them is this file's.
 - `--otbr` serves, besides ThreadBorderRouterManagement, the border
   router's ThreadNetworkDiagnostics with the packet, error, MLE and MAC
   counts and a ThreadNetworkDirectory over the kit's memory store.
@@ -360,7 +380,7 @@ belongs in a real deployment.
 
 The bridge advertises vendor `0xFFF1`, product `0x8001`, and presents the
 attestation chain from `attestation.BuildTestChain` — the CSA **test** PAA
-from the Matter specification's test vectors.
+from connectedhomeip's test vectors.
 
 That is what makes this example pairable at all: chip-tool, Apple Home and
 Google Home all ship the matching test PAA in their trust stores, so no

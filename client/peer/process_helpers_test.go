@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package peer
 
@@ -164,8 +164,15 @@ func resumptionRecordFor(t *testing.T, h *harness) handshake.ResumptionRecord {
 // currentExchange is the CASE exchange of the process's attempt at
 // addr1; c.mu is held.
 func currentExchange(c *connection) *exchange.Exchange {
-	if att := c.attempts[attemptKey{ap: addressOf(udpAddr(addr1)).AddrPort()}]; att != nil {
+	if att, ok := c.candidates.attempts.Get(attemptKey{ap: addressOf(udpAddr(addr1)).AddrPort()}); ok {
 		return att.exchange.Load()
 	}
 	return nil
+}
+
+// attemptUnder is the process's attempt under key, nil for none; c.mu is
+// held.
+func attemptUnder(c *connection, key attemptKey) *attempt {
+	att, _ := c.candidates.attempts.Get(key)
+	return att
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -27,7 +27,8 @@ func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 // declared like any other cluster, and the host's reading reaches it
 // through the typed Set — matter.js's host setting the measurement
 // behavior's state, which its Datasource reports
-// (packages/node/src/behavior/state/managed/Datasource.ts:261-264). The
+// (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711 at
+// effbe2151). The
 // endpoint conforms to its device type and reads the value the host set,
 // with the host's origin.
 func TestAMeasurementIsDeclaredAndSet(t *testing.T) {

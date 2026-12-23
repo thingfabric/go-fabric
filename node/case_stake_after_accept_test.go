@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -21,7 +21,7 @@ import (
 // R2-P3-dr-dev-08).
 func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 	t.Parallel()
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	for i := range operational.SessionIDSpace {
 		stake, err := sessions.AllocateStake()
 		if err != nil {
@@ -29,7 +29,7 @@ func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 		}
 		// Sessions this node opened, which the per-peer bound leaves
 		// alone, so the table fills without a walk per session.
-		if _, err := sessions.OpenFromSigmaAsInitiator(stake, 1, 0x1, datatype.NodeID(0x1000+i), 0x100, nil, sigma.SessionKeys{}, nil, nil); err != nil {
+		if _, err := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: 1, LocalNodeID: 0x1, PeerNodeID: datatype.NodeID(0x1000 + i), PeerSessionID: 0x100, Keys: sigma.SessionKeys{}}); err != nil {
 			t.Fatalf("OpenFromSigmaAsInitiator %d: %v", i, err)
 		}
 	}

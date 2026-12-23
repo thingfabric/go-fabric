@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package message
 
@@ -13,7 +13,7 @@ import (
 // accessor SecurityFlags() drops bits 4-2 by construction (it re-encodes
 // the fields Marshal writes), which is right for the wire and wrong for
 // the nonce: the peer built its nonce from the byte it sent. Mirrors
-// matter.js MessageCodec.ts:45 keeping securityFlags as a pure data
+// matter.js MessageCodec.ts:54 keeping securityFlags as a pure data
 // field for the nonce.
 func TestNonceSecurityFlagsKeepsReservedWireBits(t *testing.T) {
 	wire := Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 1, Privacy: true}.marshal()

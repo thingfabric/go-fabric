@@ -118,10 +118,18 @@ What to do with it, step by step (the same procedure every wave used):
    the golden and PICS files; `chip-families-custom/` (on failure) holds
    `tmp/families.log` and `bin/chip-harness/logs/` with `<CASE>.log`,
    `<CASE>-daemon.log` and, for SU, `<CASE>-provider-*.log`.
-3. `cp -R <dir>/chip-fixtures-custom/. .` into the repo and delete the slices under
-   `internal/chiptool/testdata/pics*/` the artefact no longer has (`cp` keeps them, and the
-   variant's families then stop at "no longer matches its committed PICS slices"), then
-   `go test ./internal/chiptool/ -run TestCertifiabilityDocument -args -update-certifiability-doc`.
+3. `make chiptool-fixtures-apply DIR=<dir>` (`script/fixtures`). It compares every group's
+   artefact with the run's commit, entry by entry, and takes what the group measured: new and
+   changed slices and golden entries, `failed` ones, and deletions (a copy keeps a slice whose
+   endpoint is gone, and its variant's families then stop at "no longer matches its committed
+   PICS slices"). What the branch gained since stays. An entry two groups measured differently,
+   or that the branch changed since, is a conflict: it is named and nothing is written; run
+   those families again on the branch's head. Artefacts made before 2026-12-22 do not name
+   their commit: add `COMMIT=<headSha of the run>`. The target then renders
+   `docs/certifiability.md` and checks the slices against the daemon's compositions
+   (`TestCommittedSlicesMatchComposition`: endpoints and server clusters; attributes, commands,
+   features and events only a run checks). The thread variant's slices come from
+   `otbr-virtual.yml` with `update_fixtures=true`, applied the same way. Read the diff.
 4. A case still red: read its three logs, then the case source at the
    harness pin (§4), then matter.js. Fix in code, or add it to the family's
    `exclude` in `internal/chiptool/families_table_test.go` with its class
@@ -968,8 +976,8 @@ inventory regenerated (unreached 5).
 - **§1 `controller/handshake.CASEServer`:** `CaseServer.ts:49-347` over
   `secure/sigma.Responder`, read line by line by the owner: the status
   rule :61-100 (NoSharedTrustRoots for no fabric, nothing when the peer
-  reported or went silent, InvalidParam otherwise, skipped when the
-  exchange is closing or a send unacked), both-or-neither :108-111, the
+  reported or went silent, InvalidParam otherwise, skipped on a
+  closing exchange or while a send is unacked), both-or-neither :108-111, the
   record lookup :113-116, the initiator's timing parameters :120-123,
   resume :148-222 (fresh id in Sigma2_Resume, the record's id replaced,
   Success awaited, record saved), full :224-347 (Sigma2, Sigma3 verified,
@@ -1488,7 +1496,7 @@ owner's commit (`e96dbac`), fast-forward on `main`. Guards all green at
   pagination, 5 s timeout, prod and test-net URLs), `CertificateStore`
   (PAAs and CD signers through a `Store` — memory, file, settings key —
   refreshed daily; GitHub fallback off by default; CRLs on demand, hour
-  cache, §6.2.6.1 checks; no `Client` = offline), `OTAVersions`,
+  cache, §6.2.4.1 checks; no `Client` = offline), `OTAVersions`,
   `VerifyImage`. Proof: the harness node commissioned against a store
   fed by a fake ledger, PaaNotTrusted and CertificateRevoked shown.
 - **core.CommissionerControl:** generated definition (one clustergen

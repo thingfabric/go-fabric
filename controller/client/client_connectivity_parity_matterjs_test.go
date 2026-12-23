@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientConnectivityTest.ts at
 // 862ad75f: the client node over a device that goes away and comes back —
@@ -200,8 +200,8 @@ func TestClientConnectivityParity(t *testing.T) {
 		}
 	})
 
-	// ClientConnectivityTest.ts:609-633: closing the node's interaction
-	// closes every subscription it owns, not only the sustained one.
+	// ClientConnectivityTest.ts:693-719: the node's interaction ends its
+	// subscriptions with it, those a caller made too.
 	t.Run("closes a non-sustained subscription when the node is disabled", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
@@ -231,7 +231,7 @@ func TestClientConnectivityParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		var sub *interaction.Subscription
 		cp.run(t, func(ctx context.Context) (err error) {
-			sub, err = cp.node.Subscribe(ctx, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{{}}, Sustain: true})
+			sub, err = cp.node.Subscribe(ctx, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{{}}, Sustain: &interaction.SustainOptions{}})
 			return err
 		})
 		select {

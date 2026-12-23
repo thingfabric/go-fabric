@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The icdLit routing case of matter.js
 // packages/node/test/node/client/ClientNodeInteractionIcdTest.ts:202-217 at
-// db91886c: a read of an await-mode LIT peer, held until the peer wakes,
+// effbe2151: a read of an await-mode LIT peer, held until the peer wakes,
 // goes out through the unthrottled "icdLit" network profile
 // (ClientNodeInteraction.ts:78-81, :300-318). matter.js records the ids
 // NetworkProfiles.select is called with; Go counts the grants of the

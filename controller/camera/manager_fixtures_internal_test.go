@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -79,7 +79,7 @@ var (
 	_                  = []string{videoAndAudioOffer, talkbackOffer, audioOnlyOffer, videoRefusedOffer, audioRefusedOffer, videoInactiveOffer, audioSendonlyOffer}
 )
 
-// statusErr is a device rejection carrying a Matter status
+// statusErr is the error for a camera's refusal with a status
 // (CameraStreamManagerTest.ts:95-100, matterjs-server at 0bd06f2).
 func statusErr(s contract.Status) error { return &interaction.StatusError{Status: s} }
 
@@ -104,6 +104,7 @@ type fakeIO struct {
 	missing   []datatype.ClusterID
 	hasMiss   bool
 	respond   func(*recordedInvoke) (any, error)
+	cutting   bool
 }
 
 func (f *fakeIO) setState(s *cameraState) {
@@ -131,7 +132,7 @@ func (f *fakeIO) commands() []string {
 func (f *fakeIO) readCameraState(context.Context, target) (*cameraState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.state, nil
+	return withReported(f.state), nil
 }
 
 func (f *fakeIO) missingCameraClusters(context.Context, target) []datatype.ClusterID {
@@ -152,30 +153,39 @@ func (f *fakeIO) readWebRTCSessions(context.Context, target) ([]DeviceSession, b
 	return append([]DeviceSession{}, f.sessions...), true
 }
 
-func (f *fakeIO) invoke(_ context.Context, call deviceCall) (any, error) {
-	r := &recordedInvoke{command: call.command, fields: call.fields, t: call.target, establishing: call.establishing}
-	f.mu.Lock()
-	f.invokes = append(f.invokes, *r)
-	respond := f.respond
-	f.mu.Unlock()
-	var resp any
-	var err error
-	if respond != nil {
-		resp, err = respond(r)
+// invoke records one command and asks respond. A cutting camera honours the
+// call's context, as the real client does: a cleanup budget that runs out
+// ends the wait.
+func (f *fakeIO) invoke(ctx context.Context, call recordedInvoke) (any, error) {
+	if !f.cutting {
+		return f.answer(call)
 	}
-	if err == nil && r.establishing != nil {
-		if id, _, _, ok := sessionIDOf(resp); ok {
-			r.establishing(id)
-		}
+	type answer struct {
+		resp any
+		err  error
 	}
-	return resp, err
+	done := make(chan answer, 1)
+	go func() {
+		resp, err := f.answer(call)
+		done <- answer{resp, err}
+	}()
+	select {
+	case a := <-done:
+		return a.resp, a.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
-func (f *fakeIO) abandonSession(_ context.Context, _ target, id uint16) error {
+func (f *fakeIO) answer(call recordedInvoke) (any, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.abandoned = append(f.abandoned, id)
-	return nil
+	f.invokes = append(f.invokes, call)
+	respond := f.respond
+	f.mu.Unlock()
+	if respond == nil {
+		return nil, nil
+	}
+	return respond(&call)
 }
 
 // managerWith is the fixture's managerWith: a manager over the state with
@@ -183,7 +193,7 @@ func (f *fakeIO) abandonSession(_ context.Context, _ target, id uint16) error {
 func managerWith(state *cameraState, respond func(*recordedInvoke) (any, error)) (*manager, *fakeIO, *clocktest.Fake) {
 	io := &fakeIO{state: state, respond: respond}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return newManager(io, clk, nil), io, clk
+	return newManager(io, io, &heardEvents{}, clk, nil), io, clk
 }
 
 // endingsOf records every session end the manager announces
@@ -191,7 +201,7 @@ func managerWith(state *cameraState, respond func(*recordedInvoke) (any, error))
 func endingsOf(m *manager) func() []cameraSessionEnded {
 	var mu sync.Mutex
 	var seen []cameraSessionEnded
-	m.onEnded = func(e cameraSessionEnded) {
+	heard(m).onEnded = func(e cameraSessionEnded) {
 		e.life = nil // the identity is compared by the cases that name it
 		mu.Lock()
 		seen = append(seen, e)
@@ -209,9 +219,9 @@ func endingsOf(m *manager) func() []cameraSessionEnded {
 func vanishedOf(m *manager) func() []uint16 {
 	var mu sync.Mutex
 	var seen []uint16
-	m.onVanished = func(s managedSession, _ sessionEndCause) {
+	heard(m).onVanished = func(s *lifecycle) {
 		mu.Lock()
-		seen = append(seen, s.webRTCSessionID)
+		seen = append(seen, s.id)
 		mu.Unlock()
 	}
 	return func() []uint16 {

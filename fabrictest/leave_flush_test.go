@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest_test
 
@@ -24,10 +24,10 @@ import (
 // controller no longer answering, it returns once the clock has moved
 // 500 ms, never the MRP-derived bound of a report (issue 473, the S9 log
 // of go-fabric-server #54). Mirrors matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c) → one
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151) → one
 // #flush per subscription (ServerSubscription.ts:773-783), its DataReport
 // sent with waitForAck false (:972) and answered within Millis(500)
-// (InteractionMessenger.ts:845).
+// (InteractionMessenger.ts:858).
 func TestLeaveFlushIssue473(t *testing.T) {
 	t.Parallel()
 	for _, answered := range []bool{true, false} {

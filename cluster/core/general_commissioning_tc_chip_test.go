@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -24,9 +24,10 @@ import (
 
 // The TermsAndConditions feature after connectedhomeip
 // (general_commissioning_tc.go): the cases of the CSA's TC-CGEN-2.5 to
-// 2.11 (src/python_testing/TC_CGEN_2_5.py … TC_CGEN_2_11.py at 6170af84)
+// 2.11 (src/python_testing/TC_CGEN_2_5.py … TC_CGEN_2_11.py at 043d5633)
 // and of src/app/clusters/general-commissioning-server/tests/
-// TestGeneralCommissioningCluster.cpp, ported by meaning onto the server.
+// TestGeneralCommissioningCluster.cpp at 043d5633, a port of connectedhomeip's cases by
+// meaning onto the server.
 
 // settingsFake is an in-memory store.Settings.
 type settingsFake struct {
@@ -561,24 +562,6 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	}
 	if _, ok := st.kv[store.SettingTermsAcceptance.Name()]; ok {
 		t.Fatal("an acceptance was persisted by the failing store")
-	}
-}
-
-// ArmFailSafeFor's disarm (the window's revocation fallback) reverts a
-// tentative acceptance as the wire disarm does.
-func TestGencommTerms_ArmFailSafeForZeroReverts(t *testing.T) {
-	t.Parallel()
-	gc := newTermsGencomm(t, newSettingsFake(), nil)
-	ctx := caseCtx()
-	armFailSafe(ctx, t, gc, 60)
-	if code := setTerms(ctx, t, gc, 1, 1); code != gencommdef.CommissioningErrorOk {
-		t.Fatalf("acceptance: %d", code)
-	}
-	if err := gc.Ctl().ArmFailSafeFor(ctx, 0, tcFabric); err != nil {
-		t.Fatal(err)
-	}
-	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
-		t.Fatalf("TcAcceptedVersion = %d, want 0", got)
 	}
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mdns
 
@@ -15,7 +15,7 @@ import (
 // answers no query — a controller on the same host must never hold an SRV
 // without an A or AAAA from a carrier-less container bridge whose multicast
 // loops back (connectedhomeip AddressResolve_DefaultImpl.cpp:115-125 at
-// 6170af84 times the lookup out; BD-Matter-MdnsFollowsAdvertisedAddresses).
+// 043d5633 times the lookup out; BD-Matter-MdnsFollowsAdvertisedAddresses).
 // Regression of the review fix of #437, which answered PTR, SRV and TXT
 // there and failed every chip-harness commissioning after AddNOC.
 func TestRecordsForAddresslessInterfaceAreEmpty(t *testing.T) {

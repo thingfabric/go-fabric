@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 
@@ -151,7 +152,7 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		var wg sync.WaitGroup
 		var werr, eerr error
 		wg.Go(func() {
-			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []acldef.AccessControlEntryStruct{admin, ctrl})
+			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), acldef.AttrAcl, []acldef.AccessControlEntryStruct{admin, ctrl})
 		})
 		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, contractACLEntry(node)) })
 		wg.Wait()
@@ -175,11 +176,9 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 	}
 }
 
-// TestAccessControlEnsureEntryRefusesAnInvalidEntry (#713, Fable low): an
-// entry whose auth mode names no access control entry (none, internal, a
-// value beyond group) or whose privilege is outside View (1) to
-// Administer (5) is refused with an error before anything is read or
-// stored: the list and the DataVersion stay as they were.
+// TestAccessControlEnsureEntryRefusesAnInvalidEntry: EnsureEntry refuses
+// what a controller's write of Acl refuses about one entry, before anything
+// is read or stored: the list and the DataVersion stay as they were.
 func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -190,12 +189,25 @@ func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	v0 := r.a.MatterDataVersion()
+	group := func(e *contract.ACLEntry) { e.AuthMode, e.Subjects = datatype.AuthModeGroup, []uint64{1} }
 	invalid := map[string]func(e *contract.ACLEntry){
-		"auth mode none":     func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeNone },
-		"auth mode internal": func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeInternal },
-		"auth mode unknown":  func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeGroup + 1 },
-		"privilege 0":        func(e *contract.ACLEntry) { e.Privilege = 0 },
-		"privilege 6":        func(e *contract.ACLEntry) { e.Privilege = 6 },
+		"auth mode none":           func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeNone },
+		"auth mode internal":       func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeInternal },
+		"auth mode unknown":        func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeGroup + 1 },
+		"auth mode PASE":           func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModePASE },
+		"group with Administer":    func(e *contract.ACLEntry) { group(e); e.Privilege = datatype.PrivilegeAdminister },
+		"group 0":                  func(e *contract.ACLEntry) { group(e); e.Subjects = []uint64{0} },
+		"privilege 0":              func(e *contract.ACLEntry) { e.Privilege = 0 },
+		"privilege 6":              func(e *contract.ACLEntry) { e.Privilege = 6 },
+		"subject 0":                func(e *contract.ACLEntry) { e.Subjects = []uint64{0} },
+		"CAT subject of version 0": func(e *contract.ACLEntry) { e.Subjects = []uint64{0xFFFF_FFFD_0001_0000} },
+		"five subjects":            func(e *contract.ACLEntry) { e.Subjects = []uint64{1, 2, 3, 4, 5} },
+		"target of endpoint and device type": func(e *contract.ACLEntry) {
+			ep, dt := datatype.EndpointNumber(1), datatype.DeviceTypeID(0x0100)
+			e.Targets = []contract.ACLTarget{{Endpoint: &ep, DeviceType: &dt}}
+		},
+		"empty target": func(e *contract.ACLEntry) { e.Targets = []contract.ACLTarget{{}} },
+		"five targets": func(e *contract.ACLEntry) { e.Targets = slices.Repeat(e.Targets, 5) },
 	}
 	for name, mutate := range invalid {
 		e := valid
@@ -211,12 +223,10 @@ func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 	if !reflect.DeepEqual(before, after) || r.a.MatterDataVersion() != v0 {
 		t.Fatalf("a refused entry changed the ACL (%+v -> %+v) or the DataVersion", before, after)
 	}
-	// Each privilege and each entry auth mode passes the check (Group with
-	// Administer, which a controller's write refuses, is left unpinned).
-	for _, m := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup} {
+	for _, m := range []datatype.AuthMode{datatype.AuthModeCASE, datatype.AuthModeGroup} {
 		for p := datatype.PrivilegeView; p <= datatype.PrivilegeAdminister; p++ {
 			if m == datatype.AuthModeGroup && p == datatype.PrivilegeAdminister {
-				continue
+				continue // refused above
 			}
 			e := valid
 			e.AuthMode, e.Privilege = m, p
@@ -224,5 +234,29 @@ func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 				t.Errorf("auth mode %v privilege %d refused: %v", m, p, err)
 			}
 		}
+	}
+}
+
+// TestAccessControlEnsureEntryPastTheFabricsLimit: a fabric whose
+// administrator used all AccessControlEntriesPerFabric entries still gets
+// the node's own entry, as the fifth: matter.js stores a local entry without
+// counting, and without it the served requestor or provider would refuse its
+// peers.
+func TestAccessControlEnsureEntryPastTheFabricsLimit(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	r := newEnsureRig(t)
+	list := make([]store.ACLEntry, 4)
+	for i := range list {
+		list[i] = store.ACLEntry{FabricIndex: r.committed, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(i) + 0x1001}}
+	}
+	if err := r.st.ReplaceACL(ctx, r.committed, list); err != nil {
+		t.Fatal(err)
+	}
+	if added, err := r.a.EnsureEntry(ctx, contractACLEntry(operateEntry(r.committed, 1, 0x0029))); err != nil || !added {
+		t.Fatalf("EnsureEntry on a full list = %v, %v; want stored", added, err)
+	}
+	if acl, err := r.st.ListACL(ctx, r.committed); err != nil || len(acl) != 5 {
+		t.Fatalf("ACL = %d entries, %v; want 5", len(acl), err)
 	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package netwatch_test
 
@@ -16,7 +16,7 @@ import (
 )
 
 // The cases of matter.js packages/general/test/net/
-// NetworkInterfaceChangesTest.ts at db91886c that a Go watcher has, ported
+// NetworkInterfaceChangesTest.ts at effbe2151 that a Go watcher has, ported
 // by meaning: a fake host whose interfaces the test edits, the fake clock
 // for the periodic check.
 

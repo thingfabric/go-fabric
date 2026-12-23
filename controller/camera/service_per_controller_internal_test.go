@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -36,7 +36,7 @@ func TestNewRefusesASecondServiceOverOneController(t *testing.T) {
 		t.Fatalf("requestor holds %d sessions after the refused New, want the first Service's one", n)
 	}
 	d.svc.mu.Lock()
-	held := d.svc.sessions[sessionKey{tracked.t.nodeID, tracked.t.endpointID, tracked.ID}] != nil
+	held := d.svc.sessions[sessionKey{tracked.t, tracked.ID}] != nil
 	d.svc.mu.Unlock()
 	if !held {
 		t.Fatal("the first Service lost its session to the refused New")

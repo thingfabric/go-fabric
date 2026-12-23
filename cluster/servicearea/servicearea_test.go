@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package servicearea_test
 
@@ -251,7 +251,8 @@ func TestSelectAreas(t *testing.T) {
 		t.Errorf("reported %v", *seen)
 	}
 
-	// An empty selection is valid and leaves Progress alone (:200).
+	// An empty selection is valid and leaves Progress alone
+	// (ServiceAreaServer.ts:200).
 	if resp, _ := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{}); resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusSuccess {
 		t.Errorf("empty selection: %+v", resp)
 	}
@@ -389,10 +390,11 @@ func TestSetters(t *testing.T) {
 	empty.RemoveSupportedAreasEntry(context.Background(), 1) // no areas: nothing to do
 }
 
-// TestEstimatedEndTime follows matter.js's shouldEmit (:57-71) and the
-// CurrentArea null rule (:162-167): a null CurrentArea nulls it; a change
-// to or from null or 0, or a decrease, reports at once; an increase goes
-// through the quiet throttle; an equal value changes nothing.
+// TestEstimatedEndTime follows matter.js's shouldEmit
+// (ServiceAreaServer.ts:57-71) and the CurrentArea null rule (:162-167): a
+// null CurrentArea nulls it; a change to or from null or 0, or a decrease,
+// reports at once; an increase goes through the quiet throttle; an equal
+// value changes nothing.
 func TestEstimatedEndTime(t *testing.T) {
 	t.Parallel()
 	srv := newServer(t, vacuum(&device{}))
@@ -448,8 +450,8 @@ func TestEstimatedEndTime(t *testing.T) {
 // EstimatedEndTime is ordinary state in matter.js: the commit that
 // changed it advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// effbe2151), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
 // calls advanceVersionFor, Datasource.ts:845-854), which
 // ServiceAreaServer declares none of.
 func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
@@ -544,7 +546,7 @@ func TestRemoveEntries(t *testing.T) {
 // take every area on a map that goes along, as chip's ClearSupportedMaps
 // and RemoveSupportedMap (:944-947, :964-998). matter.js judges
 // null or not null only and removes the first area (ServiceAreaServer.ts:137-143,
-// :276-289 at db91886c).
+// :276-289 at effbe2151).
 func TestAreasNameASupportedMap(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})
@@ -578,8 +580,8 @@ func TestAreasNameASupportedMap(t *testing.T) {
 		t.Errorf("SelectedAreas %v, want none", got)
 	}
 
-	// An empty maps list takes every area along, null-MapID ones
-	// included (chip ClearSupportedMaps, :944-947).
+	// An empty maps list takes every area along, null-MapID ones included
+	// (chip ClearSupportedMaps, ServiceAreaCluster.cpp:944-947).
 	cfg = vacuum(&device{})
 	cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}}
 	cfg.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}

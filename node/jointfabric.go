@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -13,7 +13,7 @@ import (
 // the node's fabric table and opens its commissioning window: the Joint
 // Fabric administrator (cluster/jointfabric), which connectedhomeip hands
 // the Server's FabricTable and CommissioningWindowManager
-// (joint-fabric-administrator-server.cpp:192-195 at 6170af84). The node
+// (joint-fabric-administrator-server.cpp:209-212 at 043d5633). The node
 // attaches each as its endpoint joins the topology, with the fail-safe
 // participants (failsafe.go).
 type nodeServicesParticipant interface {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store_test
 
@@ -47,10 +47,9 @@ func openTestDB(t *testing.T) *sql.DB {
 	return db
 }
 
-// uncompressedP256Fixture returns a deterministic 65-byte uncompressed
-// P-256 public key. The bytes do not need to be on the curve for the
-// store layer (it stores raw blobs); on-curve validation belongs in
-// the fabric package.
+// uncompressedP256Fixture returns the same 65 bytes every time, in the form of
+// an uncompressed P-256 point. They need not be on the curve: the store keeps
+// raw blobs, and the fabric package validates.
 func uncompressedP256Fixture(seed byte) []byte {
 	out := make([]byte, 65)
 	out[0] = 0x04

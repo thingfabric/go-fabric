@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package main implements the exported-API reachability analyzer for go-fabric.
 //
@@ -495,17 +495,17 @@ func calledFrom(res *rta.Result, roots []*ssa.Function) map[string]bool {
 // go/callgraph/rta/rta.go):
 //
 //   - a static call in a reachable function: an edge to its callee (visitFunc,
-//     :275);
+//     rta.go:275);
 //   - an invoke-mode call through interface I: an edge to C's method for every
-//     concrete runtime type C that implements I (visitInvoke :246, addRuntimeType
-//     :454-460, addInvokeEdge :238 — prog.LookupMethod);
+//     concrete runtime type C that implements I (visitInvoke rta.go:246, addRuntimeType
+//     rta.go:454-460, addInvokeEdge rta.go:238 — prog.LookupMethod);
 //   - any other non-builtin call of signature S: an edge to every address-taken
-//     function of signature S (visitDynCall :220, visitAddrTakenFunc :171), a
+//     function of signature S (visitDynCall rta.go:220, visitAddrTakenFunc rta.go:171), a
 //     function being address-taken when it is an operand, the call position
-//     excepted, of an instruction in a reachable function (visitFunc :284-296);
+//     excepted, of an instruction in a reachable function (visitFunc rta.go:284-296);
 //   - (*reflect.Value).Call, when the program has it: an edge to every
-//     address-taken function, whatever its signature (visitAddrTakenFunc :205,
-//     Analyze :334-337).
+//     address-taken function, whatever its signature (visitAddrTakenFunc rta.go:205,
+//     Analyze rta.go:334-337).
 //
 // RTA visits every reachable function once and adds each edge whichever of its
 // two ends it meets first, so its final graph is exactly these products over the
@@ -588,12 +588,12 @@ func newRTAEdges(res *rta.Result, prog *ssa.Program) *rtaEdges {
 	return e
 }
 
-// methodFingerprint is rta.go's fingerprint scheme (:468-484): one bit per
+// methodFingerprint is rta.go's fingerprint scheme (rta.go:468-484): one bit per
 // method id, parameter and result count, so that a concrete type lacking a bit of the
 // interface's mask is rejected before types.Implements — which, called for every
 // pair, took three quarters of this tool's CPU. It only prunes: a type that
 // passes is still decided by types.Implements, as rta.go's implements does
-// (:488-493).
+// (rta.go:488-493).
 func methodFingerprint(mset *types.MethodSet) uint64 {
 	var space [64]byte
 	var mask uint64

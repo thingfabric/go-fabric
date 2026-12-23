@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -14,8 +14,8 @@ import (
 )
 
 // TestGencommBasicCommissioningInfoParityMatterJS pins BasicCommissioningInfo
-// to matter.js GeneralCommissioningServer.initialize (:40-43, :45-48 at
-// db91886c): FailSafeExpiryLengthSeconds is 60 and
+// to matter.js GeneralCommissioningServer.ts:40-43, :45-48 at effbe2151
+// (initialize): FailSafeExpiryLengthSeconds is 60 and
 // MaxCumulativeFailsafeSeconds 900 where the configuration leaves them
 // unset, and every other value is served as set — no floor, no raise
 // (review K7, finding 117; it was 900 for every value below 900).
@@ -41,7 +41,7 @@ func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: BasicCommissioningInfo: ok=false", tc.name)
 		}
-		info := v.(core.BasicCommissioningInfoStruct)
+		info := v.(gencommdef.BasicCommissioningInfo)
 		if info.FailSafeExpiryLengthSeconds != tc.wantExpiry || info.MaxCumulativeFailsafeSeconds != tc.wantCumul {
 			t.Errorf("%s: BasicCommissioningInfo = %d/%d, want %d/%d", tc.name,
 				info.FailSafeExpiryLengthSeconds, info.MaxCumulativeFailsafeSeconds, tc.wantExpiry, tc.wantCumul)

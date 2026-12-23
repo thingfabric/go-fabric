@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package udp implements the Matter UDP transport per Matter Core
-// Specification §4.3.
+// Specification §4.1.1.2.
 //
 // Matter mandates UDP/IPv6 on port 5540 for both the Operational and
 // Commissionable surfaces. The Listener listens on a configured

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -40,16 +40,15 @@ func TestStopFlushesTheShutDownEventToItsSubscribers(t *testing.T) {
 		mu      sync.Mutex
 		flushed []im.ConcreteEventPath
 	)
-	n.sec.subs.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+	n.sec.subs.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) {
 		if !r.Flush {
-			return subscription.NothingForSubscriber
+			return
 		}
 		mu.Lock()
 		defer mu.Unlock()
 		for _, ev := range r.Events {
 			flushed = append(flushed, ev.Path)
 		}
-		return subscription.Sent
 	})
 
 	if err := n.Stop(ctx); err != nil {

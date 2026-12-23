@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package channel_test
 
@@ -69,7 +69,7 @@ func TestSecureSessionDecrypt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, dup, err := secureSession(t, 1).Decrypt(&hdr, hdr.NonceSecurityFlags(), wire[n:])
+		plain, dup, err := secureSession(t, 1).Decrypt(&hdr, wire[n:])
 		if err != nil || dup {
 			t.Fatalf("Decrypt: dup=%v err=%v", dup, err)
 		}
@@ -99,14 +99,14 @@ func TestSecureSessionEncrypt(t *testing.T) {
 			Opcode: 0x05, ExchangeID: 0x048d, ProtocolID: 0x0001,
 		}
 		plain := append(headerBytes(ph), mustHex(t, secureSessionPayload)...)
-		res, err := s.Encrypt(&hdr, hdr.SecurityFlags(), plain)
+		res, err := s.Encrypt(&hdr, plain)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Counter != 12519906 {
-			t.Fatalf("counter = %d", res.Counter)
+		if hdr.MessageCounter != 12519906 {
+			t.Fatalf("counter = %d", hdr.MessageCounter)
 		}
-		if got := hex.EncodeToString(res.Ciphertext); got != secureSessionEncryptedBytes {
+		if got := hex.EncodeToString(res); got != secureSessionEncryptedBytes {
 			t.Fatalf("applicationPayload = %s\nwant               %s", got, secureSessionEncryptedBytes)
 		}
 	})

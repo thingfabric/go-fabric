@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -21,7 +21,7 @@ import (
 // TestAccessControlLimits: the capacity attributes report the configured
 // limits ([core.AccessControlConfig].Limits), a zero field keeps the default, and an ACL write is held to the set
 // limit — ResourceExhausted one past it, as matter.js
-// AccessControlServer.ts:179-198 at db91886c throws.
+// AccessControlServer.ts:179-198 at effbe2151 throws.
 func TestAccessControlLimits(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{
@@ -61,8 +61,8 @@ func TestAccessControlLimits(t *testing.T) {
 }
 
 // TestLimitDefaults: the exported defaults are matter.js's
-// (AccessControlServer.ts:58-66, GroupKeyManagementServer.ts:613-614 at
-// db91886c).
+// (AccessControlServer.ts:58-66, GroupKeyManagementServer.ts:788-789 at
+// effbe2151).
 func TestLimitDefaults(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ got, want uint16 }{

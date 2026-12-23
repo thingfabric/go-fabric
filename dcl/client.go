@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -17,7 +17,6 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,7 +30,7 @@ import (
 
 // The ledger's REST endpoints — matter.js DclConfig.production and
 // DclConfig.test (packages/protocol/src/dcl/DclConfig.ts:17-25 at
-// db91886c).
+// effbe2151).
 const (
 	ProductionURL = "https://on.dcl.csa-iot.org"
 	TestNetURL    = "https://on.test-net.dcl.csa-iot.org"
@@ -587,7 +586,7 @@ func fetchPaginated[T any](ctx context.Context, c *Client, path, field string) (
 		if err := c.fetchJSON(ctx, current, &answer); err != nil {
 			return nil, err
 		}
-		// Items that are not an array are skipped (:79-82).
+		// Items that are not an array are skipped (DclClient.ts:79-82).
 		if raw, ok := answer[field]; ok {
 			if listed += len(raw); listed > maxListingBytes {
 				return nil, fmt.Errorf("dcl: %s: the listing's items pass %d bytes", path, maxListingBytes)
@@ -659,7 +658,7 @@ func (c *Client) RootCertificates(ctx context.Context) ([]SubjectReference, erro
 		return nil, err
 	}
 	if resp.ApprovedRootCertificates == nil || resp.ApprovedRootCertificates.SchemaVersion == nil || *resp.ApprovedRootCertificates.SchemaVersion != 0 {
-		return nil, dclErrorf("Unsupported DCL Root Certificate schema version: %s", schemaVersionText(resp.ApprovedRootCertificates))
+		return nil, dclErrorf("root certificate list of an unknown schema version: %s", schemaVersionText(resp.ApprovedRootCertificates))
 	}
 	return resp.ApprovedRootCertificates.Certs, nil
 }
@@ -672,11 +671,41 @@ type rootCertificateList struct {
 }
 
 func schemaVersionText(v *rootCertificateList) string {
-	if v == nil || v.SchemaVersion == nil {
+	if v == nil {
+		return versionText(nil)
+	}
+	return versionText(v.SchemaVersion)
+}
+
+func versionText(v *int) string {
+	if v == nil {
 		return "undefined"
 	}
-	return strconv.Itoa(*v.SchemaVersion)
+	return strconv.Itoa(*v)
 }
+
+// versioned is a ledger record with the schema version it states, nil for a
+// record without one: the record's own field would read an absent version as
+// 0, which matter.js does not.
+type versioned[T any] struct {
+	record  T
+	version *int
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (v *versioned[T]) UnmarshalJSON(raw []byte) error {
+	var stated struct {
+		SchemaVersion *int `json:"schemaVersion"`
+	}
+	if err := json.Unmarshal(raw, &stated); err != nil {
+		return err
+	}
+	v.version = stated.SchemaVersion
+	return json.Unmarshal(raw, &v.record)
+}
+
+// is reports whether the record states schema version n.
+func (v versioned[T]) is(n int) bool { return v.version != nil && *v.version == n }
 
 // hexPairs splits a key identifier into the pairs of the ledger's form,
 // colon-separated uppercase hex (DclClient.ts:141-143).
@@ -694,16 +723,14 @@ func (c *Client) CertificatesBySubjectKeyID(ctx context.Context, skid string) ([
 		withColons = strings.Join(pairs, ":")
 	}
 	var resp struct {
-		Certificates []certificateGroup `json:"certificates"`
+		Certificates []versioned[certificateGroup] `json:"certificates"`
 	}
 	if err := c.fetchJSON(ctx, "/dcl/pki/all-certificates?subjectKeyId="+encodeURIComponent(withColons), &resp); err != nil {
 		return nil, err
 	}
 	var out []Certificate
-	groups := slices.DeleteFunc(slices.Clone(resp.Certificates), func(g certificateGroup) bool { return g.SchemaVersion != 0 })
-	c.warnDropped(len(resp.Certificates)-len(groups), "certificate group")
-	for _, g := range groups {
-		out = append(out, c.supportedCertificates(g.Certs)...)
+	for _, g := range supported(c, resp.Certificates, "certificate group") {
+		out = append(out, supported(c, g.Certs, "certificate")...)
 	}
 	return out, nil
 }
@@ -711,8 +738,7 @@ func (c *Client) CertificatesBySubjectKeyID(ctx context.Context, skid string) ([
 // certificateGroup is one subject's certificates in
 // DclPkiAllCertificatesBySkidResponse (DclRestApiTypes.ts:60-67).
 type certificateGroup struct {
-	Certs         []Certificate `json:"certs"`
-	SchemaVersion int           `json:"schemaVersion"`
+	Certs []versioned[Certificate] `json:"certs"`
 }
 
 // RootCertificateBySubject returns the approved certificates of one root —
@@ -723,10 +749,10 @@ func (c *Client) RootCertificateBySubject(ctx context.Context, ref SubjectRefere
 	path := "/dcl/pki/certificates/" + encodeURIComponent(ref.Subject) + "/" + encodeURIComponent(ref.SubjectKeyID)
 	var resp struct {
 		ApprovedCertificates *struct {
-			Subject       string        `json:"subject"`
-			SubjectKeyID  string        `json:"subjectKeyId"`
-			Certs         []Certificate `json:"certs"`
-			SchemaVersion *int          `json:"schemaVersion"`
+			Subject       string                   `json:"subject"`
+			SubjectKeyID  string                   `json:"subjectKeyId"`
+			Certs         []versioned[Certificate] `json:"certs"`
+			SchemaVersion *int                     `json:"schemaVersion"`
 		} `json:"approvedCertificates"`
 	}
 	if err := c.fetchJSON(ctx, path, &resp); err != nil {
@@ -734,9 +760,9 @@ func (c *Client) RootCertificateBySubject(ctx context.Context, ref SubjectRefere
 	}
 	a := resp.ApprovedCertificates
 	if a == nil || a.Subject != ref.Subject || a.SubjectKeyID != ref.SubjectKeyID || a.SchemaVersion == nil || *a.SchemaVersion != 0 {
-		return nil, dclErrorf("Root certificate not found for subject: %s, subjectKeyId: %s", ref.Subject, ref.SubjectKeyID)
+		return nil, dclErrorf("no root certificate for subject %s with key identifier %s", ref.Subject, ref.SubjectKeyID)
 	}
-	return c.supportedCertificates(a.Certs), nil
+	return supported(c, a.Certs, "certificate"), nil
 }
 
 // Model returns the device model of vid/pid — DclClient.fetchModelByVidPid
@@ -744,16 +770,16 @@ func (c *Client) RootCertificateBySubject(ctx context.Context, ref SubjectRefere
 // answer that vid and pid, schema version 0.
 func (c *Client) Model(ctx context.Context, vid datatype.VendorID, pid uint16) (DeviceModel, error) {
 	var resp struct {
-		Model *DeviceModel `json:"model"`
+		Model *versioned[DeviceModel] `json:"model"`
 	}
 	if err := c.fetchJSON(ctx, fmt.Sprintf("/dcl/model/models/%d/%d", vid, pid), &resp); err != nil {
 		return DeviceModel{}, err
 	}
 	m := resp.Model
-	if m == nil || m.VID != vid || m.PID != pid || m.SchemaVersion != 0 {
-		return DeviceModel{}, dclErrorf("Model not found for VID: %d, PID: %d", vid, pid)
+	if m == nil || m.record.VID != vid || m.record.PID != pid || !m.is(0) {
+		return DeviceModel{}, dclErrorf("no model of vendor %d, product %d", vid, pid)
 	}
-	return m.mapped(), nil
+	return m.record.mapped(), nil
 }
 
 // ModelVersions lists the software versions of vid/pid — DclClient.
@@ -766,15 +792,15 @@ func (c *Client) ModelVersions(ctx context.Context, vid datatype.VendorID, pid u
 			VID              datatype.VendorID `json:"vid"`
 			PID              uint16            `json:"pid"`
 			SoftwareVersions []uint32          `json:"softwareVersions"`
-			SchemaVersion    int               `json:"schemaVersion"`
+			SchemaVersion    *int              `json:"schemaVersion"`
 		} `json:"modelVersions"`
 	}
 	if err := c.fetchJSON(ctx, fmt.Sprintf("/dcl/model/versions/%d/%d", vid, pid), &resp); err != nil {
 		return nil, err
 	}
 	m := resp.ModelVersions
-	if m == nil || m.VID != vid || m.PID != pid || m.SchemaVersion != 0 {
-		return nil, dclErrorf("Model versions not found for VID: %d, PID: %d", vid, pid)
+	if m == nil || m.VID != vid || m.PID != pid || m.SchemaVersion == nil || *m.SchemaVersion != 0 {
+		return nil, dclErrorf("no software versions of vendor %d, product %d", vid, pid)
 	}
 	return m.SoftwareVersions, nil
 }
@@ -785,55 +811,55 @@ func (c *Client) ModelVersions(ctx context.Context, vid datatype.VendorID, pid u
 // vid, pid and version, schema version 0.
 func (c *Client) ModelVersion(ctx context.Context, vid datatype.VendorID, pid uint16, softwareVersion uint32) (SoftwareVersion, error) {
 	var resp struct {
-		ModelVersion *rawSoftwareVersion `json:"modelVersion"`
+		ModelVersion *versioned[rawSoftwareVersion] `json:"modelVersion"`
 	}
 	if err := c.fetchJSON(ctx, fmt.Sprintf("/dcl/model/versions/%d/%d/%d", vid, pid, softwareVersion), &resp); err != nil {
 		return SoftwareVersion{}, err
 	}
 	m := resp.ModelVersion
-	if m == nil || m.VID != vid || m.PID != pid || m.SoftwareVersion != softwareVersion || m.SchemaVersion != 0 {
-		return SoftwareVersion{}, dclErrorf("Model version not found for VID: %d, PID: %d, Software Version: %d", vid, pid, softwareVersion)
+	if m == nil || m.record.VID != vid || m.record.PID != pid || m.record.SoftwareVersion != softwareVersion || !m.is(0) {
+		return SoftwareVersion{}, dclErrorf("no record for vendor %d, product %d, software version %d", vid, pid, softwareVersion)
 	}
-	return m.mapped(), nil
+	return m.record.mapped(), nil
 }
 
-// ComplianceInfo returns the compliance record of a software version for
-// a certification program — DclClient.fetchComplianceInfo
-// (DclClient.ts:229-257): GET
-// /dcl/compliance/compliance-info/{vid}/{pid}/{softwareVersion}/{certificationType},
-// which must answer that vid, pid, version and program, schema version 0
-// or 1.
+// ComplianceInfo returns what the ledger states of a software version for one
+// certification program — DclClient.fetchComplianceInfo
+// (DclClient.ts:229-257): GET below /dcl/compliance/compliance-info/ with vid,
+// pid, software version and certification type; the answer must be for that
+// vid, pid, version and program, in schema version 0 or 1.
 func (c *Client) ComplianceInfo(ctx context.Context, vid datatype.VendorID, pid uint16, softwareVersion uint32, certificationType string) (ComplianceInfo, error) {
 	var resp struct {
-		ComplianceInfo *ComplianceInfo `json:"complianceInfo"`
+		ComplianceInfo *versioned[ComplianceInfo] `json:"complianceInfo"`
 	}
 	path := fmt.Sprintf("/dcl/compliance/compliance-info/%d/%d/%d/%s", vid, pid, softwareVersion, encodeURIComponent(certificationType))
 	if err := c.fetchJSON(ctx, path, &resp); err != nil {
 		return ComplianceInfo{}, err
 	}
-	info := resp.ComplianceInfo
-	if info == nil || info.VID != vid || info.PID != pid || info.SoftwareVersion != softwareVersion || info.CertificationType != certificationType {
-		return ComplianceInfo{}, dclErrorf("Compliance info not found for VID: %d, PID: %d, Software Version: %d, Certification Type: %s", vid, pid, softwareVersion, certificationType)
+	answer := resp.ComplianceInfo
+	if answer == nil {
+		answer = &versioned[ComplianceInfo]{}
+	}
+	info := answer.record
+	if resp.ComplianceInfo == nil || info.VID != vid || info.PID != pid || info.SoftwareVersion != softwareVersion || info.CertificationType != certificationType {
+		return ComplianceInfo{}, dclErrorf("no compliance record for vendor %d, product %d, software version %d, program %s", vid, pid, softwareVersion, certificationType)
 	}
 	// Schema versions 0 and 1 are the ones Core §11.23.10.15 defines.
-	if info.SchemaVersion != 0 && info.SchemaVersion != 1 {
-		return ComplianceInfo{}, dclErrorf("Unsupported DCL compliance info schema version %d for VID: %d, PID: %d, Software Version: %d", info.SchemaVersion, vid, pid, softwareVersion)
+	if !answer.is(0) && !answer.is(1) {
+		return ComplianceInfo{}, dclErrorf("unknown schema version %s of the compliance record for vendor %d, product %d, software version %d", versionText(answer.version), vid, pid, softwareVersion)
 	}
-	return *info, nil
+	return info, nil
 }
 
 // Vendors lists every vendor record — DclClient.fetchAllVendors
 // (DclClient.ts:262-265): GET /dcl/vendorinfo/vendors, paginated under
 // vendorInfo, the records of schema version 0.
 func (c *Client) Vendors(ctx context.Context) ([]Vendor, error) {
-	raw, err := fetchPaginated[Vendor](ctx, c, "/dcl/vendorinfo/vendors", "vendorInfo")
+	raw, err := fetchPaginated[versioned[Vendor]](ctx, c, "/dcl/vendorinfo/vendors", "vendorInfo")
 	if err != nil {
 		return nil, err
 	}
-	n := len(raw)
-	out := slices.DeleteFunc(raw, func(v Vendor) bool { return v.SchemaVersion != 0 })
-	c.warnDropped(n-len(out), "vendor")
-	return out, nil
+	return supported(c, raw, "vendor"), nil
 }
 
 // RevocationPoints lists every revocation distribution point — DclClient.
@@ -841,7 +867,7 @@ func (c *Client) Vendors(ctx context.Context) ([]Vendor, error) {
 // /dcl/pki/revocation-points, paginated under PkiRevocationDistributionPoint,
 // the records of schema version 0.
 func (c *Client) RevocationPoints(ctx context.Context) ([]RevocationPoint, error) {
-	raw, err := fetchPaginated[rawRevocationPoint](ctx, c, "/dcl/pki/revocation-points", "PkiRevocationDistributionPoint")
+	raw, err := fetchPaginated[versioned[rawRevocationPoint]](ctx, c, "/dcl/pki/revocation-points", "PkiRevocationDistributionPoint")
 	if err != nil {
 		return nil, err
 	}
@@ -856,8 +882,8 @@ func (c *Client) RevocationPoints(ctx context.Context) ([]RevocationPoint, error
 func (c *Client) RevocationPointsByIssuer(ctx context.Context, issuerSKID string) ([]RevocationPoint, error) {
 	var resp struct {
 		ByIssuer *struct {
-			Points        []rawRevocationPoint `json:"points"`
-			SchemaVersion int                  `json:"schemaVersion"`
+			Points        []versioned[rawRevocationPoint] `json:"points"`
+			SchemaVersion *int                            `json:"schemaVersion"`
 		} `json:"pkiRevocationDistributionPointsByIssuerSubjectKeyID"`
 	}
 	if err := c.fetchJSON(ctx, "/dcl/pki/revocation-points/"+encodeURIComponent(issuerSKID), &resp); err != nil {
@@ -866,8 +892,8 @@ func (c *Client) RevocationPointsByIssuer(ctx context.Context, issuerSKID string
 	if resp.ByIssuer == nil {
 		return nil, nil
 	}
-	if resp.ByIssuer.SchemaVersion != 0 {
-		return nil, dclErrorf("Unsupported DCL revocation points schema version %d for issuer %s", resp.ByIssuer.SchemaVersion, issuerSKID)
+	if v := resp.ByIssuer.SchemaVersion; v == nil || *v != 0 {
+		return nil, dclErrorf("unknown schema version %s of the revocation points of %s", versionText(v), issuerSKID)
 	}
 	return c.supportedPoints(resp.ByIssuer.Points), nil
 }
@@ -876,25 +902,29 @@ func (c *Client) RevocationPointsByIssuer(ctx context.Context, issuerSKID string
 func (c *Client) warnDropped(n int, kind string) {
 	if n > 0 {
 		c.log().Warn("dcl.unsupported_schema_version", slog.String("kind", kind), slog.Int("ignored", n),
-			slog.String("message", fmt.Sprintf("Ignoring %d DCL %s record(s) with unsupported schema version", n, kind)))
+			slog.String("message", fmt.Sprintf("%d %s records left out, their schema version is unknown", n, kind)))
 	}
 }
 
-// supportedCertificates is supportedRecords for certificates: those of
-// schema version 0, a later version may change what a field means.
-func (c *Client) supportedCertificates(in []Certificate) []Certificate {
-	out := slices.DeleteFunc(slices.Clone(in), func(x Certificate) bool { return x.SchemaVersion != 0 })
-	c.warnDropped(len(in)-len(out), "certificate")
+// supported filters by the schema version, of which this client knows 0 alone;
+// a record of another would be read wrongly (supportedRecords,
+// DclClient.ts:305-313).
+func supported[T any](c *Client, in []versioned[T], kind string) []T {
+	out := make([]T, 0, len(in))
+	for i := range in {
+		if in[i].is(0) {
+			out = append(out, in[i].record)
+		}
+	}
+	c.warnDropped(len(in)-len(out), kind)
 	return out
 }
 
-func (c *Client) supportedPoints(in []rawRevocationPoint) []RevocationPoint {
-	out := make([]RevocationPoint, 0, len(in))
-	for i := range in {
-		if in[i].SchemaVersion == 0 {
-			out = append(out, in[i].mapped())
-		}
+func (c *Client) supportedPoints(in []versioned[rawRevocationPoint]) []RevocationPoint {
+	raw := supported(c, in, "revocation point")
+	out := make([]RevocationPoint, len(raw))
+	for i := range raw {
+		out[i] = raw[i].mapped()
 	}
-	c.warnDropped(len(in)-len(out), "revocation point")
 	return out
 }

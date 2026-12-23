@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -39,7 +39,7 @@ func eqU16(a, b *uint16) bool { return (a == nil) == (b == nil) && (a == nil || 
 
 func eqDur(a, b *time.Duration) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-// optionsRig is otaSiteWithImage (OtaTest.ts:1126-1155): a commissioned
+// optionsRig is otaSiteWithImage (OtaTest.ts:1311-1338): a commissioned
 // pair whose device is isolated, so a consent's update stays queued.
 func optionsRig(t *testing.T, edit func(*controller.OTAConfig)) (r *otaRig, consentTo func(softwareupdate.Target) error, expect func(maxBlock *uint16, delay *time.Duration)) {
 	t.Helper()
@@ -64,8 +64,8 @@ func optionsRig(t *testing.T, edit func(*controller.OTAConfig)) (r *otaRig, cons
 
 // TestOTATransferOptionsParity: nothing configured leaves the options to
 // the peer and its medium; the defaults, then a consent's options, decide
-// — OtaTest.ts:1157-1174, bdxTransferOptionsFor
-// (SoftwareUpdateManager.ts:1133-1144). matter.js sets the defaults on the
+// — OtaTest.ts:1340-1357, bdxTransferOptionsFor
+// (SoftwareUpdateManager.ts:1526-1536). matter.js sets the defaults on the
 // running manager's state; here they are the configuration of a second
 // rig.
 func TestOTATransferOptionsParity(t *testing.T) {
@@ -89,8 +89,8 @@ func TestOTATransferOptionsParity(t *testing.T) {
 }
 
 // TestOTAConsentChangesQueuedOptionsParity: a later consent changes and
-// clears the options of a queued update — OtaTest.ts:1176-1188,
-// #queueUpdate (:892-920).
+// clears the options of a queued update — OtaTest.ts:1359-1371,
+// #storeConsent (SoftwareUpdateManager.ts:1595-1625).
 func TestOTAConsentChangesQueuedOptionsParity(t *testing.T) {
 	t.Parallel()
 	r, consentTo, expect := optionsRig(t, nil)
@@ -110,7 +110,7 @@ func TestOTAConsentChangesQueuedOptionsParity(t *testing.T) {
 	}
 	// The one entry: queued, or announcing already — an announcing entry
 	// lists in-progress (queuedUpdates, SoftwareUpdateManager.ts:401-407 at
-	// db91886c).
+	// effbe2151).
 	if q := r.c.SoftwareUpdates().QueuedUpdates(); len(q) != 1 || q[0].Status == softwareupdate.PendingStalled {
 		t.Errorf("queue %+v, want the one entry", q)
 	}
@@ -118,7 +118,7 @@ func TestOTAConsentChangesQueuedOptionsParity(t *testing.T) {
 
 // TestOTARejectsInvalidTransferOptionsParity: invalid options are refused
 // before any state moves, by AddUpdateConsent and by ForceUpdate —
-// OtaTest.ts:1190-1214, assertTransferOptions. A negative, fractional or
+// OtaTest.ts:1373-1397, assertTransferOptions. A negative, fractional or
 // NaN block size and a NaN delay are not representable in Go's types;
 // the cases left are a block size of 0 and a negative delay.
 func TestOTARejectsInvalidTransferOptionsParity(t *testing.T) {
@@ -148,7 +148,8 @@ func TestOTARejectsInvalidTransferOptionsParity(t *testing.T) {
 // TestOTAQueuedUpdateViaConsentParity: AddUpdateConsent queues the
 // update — one entry for the target version — which goes in progress with
 // the announcement and leaves the queue once the device runs the new
-// version — OtaTest.ts:1216-1291, addUpdateConsent (:1153-1196).
+// version — OtaTest.ts:1399-1474, addUpdateConsent
+// (SoftwareUpdateManager.ts:1538-1567).
 func TestOTAQueuedUpdateViaConsentParity(t *testing.T) {
 	t.Parallel()
 	r := newOTARig(t, nil)
@@ -178,8 +179,8 @@ func TestOTAQueuedUpdateViaConsentParity(t *testing.T) {
 }
 
 // TestOTANoUpdatesWithoutRequestorParity: a node without an OTA requestor
-// is no update target: the check reports nothing — OtaTest.ts:1293-1347.
-// The rule is #preparePeerForUpdate (SoftwareUpdateManager.ts:703-776).
+// is no update target: the check reports nothing — OtaTest.ts:1476-1530.
+// The rule is #preparePeerForUpdate (SoftwareUpdateManager.ts:946-992).
 func TestOTANoUpdatesWithoutRequestorParity(t *testing.T) {
 	t.Parallel()
 	r := newOTARigWith(t, nil, nil)
@@ -192,6 +193,15 @@ func TestOTANoUpdatesWithoutRequestorParity(t *testing.T) {
 	if len(got) != 0 {
 		t.Errorf("updates %+v, want none", got)
 	}
+	// OtaTest.ts:1532 at effbe2151, "refuses to force an update of a node
+	// without OTA requestor, storing no consent".
+	r.run(t, func(ctx context.Context) error {
+		err := r.c.SoftwareUpdates().ForceUpdate(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
+		if !errors.Is(err, softwareupdate.ErrNotApplicable) || r.c.SoftwareUpdates().HasConsent(r.peer(t), 0) {
+			t.Errorf("ForceUpdate = %v, consent %v; want ErrNotApplicable and none", err, r.c.SoftwareUpdates().HasConsent(r.peer(t), 0))
+		}
+		return nil
+	})
 	r.run(t, func(ctx context.Context) error {
 		if ok, err := r.c.SoftwareUpdates().AddUpdateConsent(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2}); ok || err != nil {
 			t.Errorf("AddUpdateConsent = %v, %v; want not applicable", ok, err)
@@ -203,12 +213,12 @@ func TestOTANoUpdatesWithoutRequestorParity(t *testing.T) {
 // TestOTACancelByRemovingConsentParity: a forced update whose consent is
 // removed before the device queries is not downloaded: the device returns
 // to Idle on the old version and the manager reports the update failed —
-// OtaTest.ts:1049-1124, removeConsent (:1217) and #cancelUpdate
-// (:1091-1123). As there, no clock moves between the force and the
-// removal: the announcement reaches the device — the site's network
-// delivers without the clock — and the device's query waits for its
+// OtaTest.ts:1232-1309, removeConsent
+// (SoftwareUpdateManager.ts:1670-1723). As there, no clock moves between the
+// force and the removal: the announcement reaches the device — the site's
+// network delivers without the clock — and the device's query waits for its
 // announced delay, which Eventually lets pass as MockTime.resolve does
-// (:1108). The device was isolated here before, and the
+// (OtaTest.ts:1291). The device was isolated here before, and the
 // announcement's retransmissions could all be spent while it was; the
 // query then never came (#306). The jitter was then stepped over in
 // 15-minute slices: one Advance fires every timer of the slice in order
@@ -225,7 +235,7 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	// setting): the clock below walks timer by timer, and the bridge's ack
 	// pump stands every 50 ms of it.
 	announced := time.Second
-	r := newOTARigWith(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), AnnouncedUpdateQueryDelay: &announced})
+	r := newOTARigWith(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), AnnouncedUpdateQueryDelay: announced})
 	r.storeImage(t, 2)
 	mgr := r.c.SoftwareUpdates()
 	provider := r.c.Addr()
@@ -239,8 +249,8 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	})
 	tg := softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2}
 	// ForceUpdate consents and returns; the manager announces from its
-	// own goroutine, as matter.js's forceUpdate leaves the only queued
-	// entry to #triggerQueuedUpdate (SoftwareUpdateManager.ts:1031-1087).
+	// own goroutine, as matter.js's forceUpdate starts the announcement
+	// without awaiting it (SoftwareUpdateManager.ts:1510-1523, :1375-1397).
 	if err := mgr.ForceUpdate(context.Background(), r.peer(t), tg); err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +279,8 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	// (OtaSoftwareUpdateRequestorServer.ts:410): the clock walks timer by
 	// timer, each move once the site is quiet, so the device's resolution
 	// and CASE run between the moves rather than against the deadlines
-	// one long step fires — MockTime.resolve(queryImagePromise) (:1108).
+	// one long step fires — MockTime.resolve(queryImagePromise)
+	// (OtaTest.ts:1291).
 	r.eventually(t, "the device's query", queried.Load)
 	r.eventually(t, "the requestor idle", func() bool {
 		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otareq.AttrUpdateState)
@@ -288,7 +299,7 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 // OTAConfig.DelegateConsentToRequestor to its update manager. Off (the
 // default), a node that says it can consent is offered nothing without a
 // consent given to the manager; on, it is offered the newest stored image,
-// consent-required — OtaTest.ts:4666 at db91886c, through the controller's
+// consent-required — OtaTest.ts:4918 at effbe2151, through the controller's
 // configuration.
 func TestOTADelegatesConsentOnlyWhenOnParity(t *testing.T) {
 	t.Parallel()

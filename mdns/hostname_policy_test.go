@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mdns
 
 // The macOS host-name verdict (issue 465, notes/parity/by_design.md
 // L7-D03): the OS host name is kept only when the system resolver answers
 // it with an address of this host; otherwise the MAC-derived name applies,
-// as matter.js names its host on every platform (MdnsServer.ts:80,
-// :608-610 at db91886c). The verdict is kept until the next retake, the
-// Responder's on every interface change (MdnsServer.ts:40-43, :321-339).
+// as matter.js names its host on every platform (MdnsServer.ts:87,
+// :620-622 at effbe2151). The verdict is kept until the next retake, the
+// Responder's on every interface change (MdnsServer.ts:44-47, :328-346).
 
 import (
 	"bytes"

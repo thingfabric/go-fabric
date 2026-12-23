@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/node/test/endpoint/validation/
-// DeviceTypeConformanceTest.ts at 862ad75f, the node-level twin of the
+// DeviceTypeConformanceTest.ts at effbe2151, the node-level twin of the
 // model-level port in devicetype_parity_matterjs_test.go: the same
 // endpoints matter.js adds to a MockServerNode, as fake endpoints judged in
 // the snapshot's model (standardTree, light, nodeTree) or in the stand-in
@@ -61,9 +61,9 @@ func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []da
 	return ep.client(clients...)
 }
 
-// lightingFeatureModel is validation/DeviceTypeConformanceTest.ts:183-205: OnOffLight
-// requires OnOff with its Lighting feature under conformance, which may
-// name OnOff's OFFONLY and OnOffLight's condition Wanted.
+// lightingFeatureModel is for the cases on a feature's conformance: OnOffLight
+// wants OnOff's Lighting under the given one
+// (validation/DeviceTypeConformanceTest.ts:183-205).
 func lightingFeatureModel(c schema.Conformance) *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
@@ -154,7 +154,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, lock))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:342-354: a feature term disallows in a
+	// validation/DeviceTypeConformanceTest.ts:343-354: a feature term disallows in a
 	// conjunction with a condition, not in a disjunction.
 	t.Run("disallows by a feature term whatever condition it is combined with", func(t *testing.T) {
 		t.Parallel()
@@ -185,7 +185,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 	})
 
 	// validation/DeviceTypeConformanceTest.ts:388-399 with ownConformanceModel("O")
-	// (:212-246): OnOff's own definition marks DF, Pending and Pend
+	// (:214-246): OnOff's own definition marks DF, Pending and Pend
 	// optional, not provisional, so OnOffLight's M stands.
 	t.Run("reports a mandatory element its own definition marks optional but not provisional as missing", func(t *testing.T) {
 		t.Parallel()
@@ -246,7 +246,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []datatype.ClusterID{clIdentify, clBinding}, []datatype.ClusterID{clIdentify, clOnOff})))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:453-460: switchWithoutOnOffClient (:103).
+	// validation/DeviceTypeConformanceTest.ts:453-460: switchWithoutOnOffClient (:108).
 	t.Run("reports a mandatory client cluster missing from the client list", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
@@ -270,9 +270,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(std, ep))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:488-504: a light listing BatteryStorage,
-	// whose ElectricalSensor component requires ElectricalPowerMeasurement;
-	// the missing components are reported by count only.
+	// validation/DeviceTypeConformanceTest.ts:488-504: the violations name the
+	// components BatteryStorage misses, not what would have to be on them.
 	t.Run("does not report a component's requirements against the composing endpoint", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
@@ -403,7 +402,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
 		root.server(clNetworkComm, "WI")
-		f.node = append(assembledNodeConditions(true)(0), condWiFi)
+		f.node = append(assembledNodeConditions(true)(0), string(schema.ConditionWiFi))
 		wantKinds(t, f.check(std, root))
 	})
 
@@ -413,7 +412,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
 		root.server(clNetworkComm, "WI")
-		f.node = append(f.node, condWiFi)
+		f.node = append(f.node, string(schema.ConditionWiFi))
 		wantKinds(t, f.check(std, root))
 		if slices.Contains(root.order, clWiFiDiag) {
 			t.Fatal("fixture carries WiFiNetworkDiagnostics")
@@ -509,8 +508,8 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		wantKinds(t, f.check(l, asserter))
 	})
 
-	// validation/DeviceTypeConformanceTest.ts:941-966: OnOffLight's Groups requirement
-	// names a condition only Foreigner declares; undecided, not disallowed.
+	// validation/DeviceTypeConformanceTest.ts:941-966. Foreigner's condition
+	// is no name OnOffLight can use.
 	t.Run("does not treat another device type's condition as known to a requirement", func(t *testing.T) {
 		t.Parallel()
 		l := syntheticModel(

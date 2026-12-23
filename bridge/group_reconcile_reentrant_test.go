@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -142,29 +142,21 @@ func (p *settableGroupPort) Memberships(context.Context) ([]groups.Membership, e
 	return out, nil
 }
 
-// TestGroupReconcileRequestAfterSettleIsNotLost (review of B-2, #112): a
-// request that arrives after a run has decided it is settled is not
-// absorbed by that run — the run gives up its claim in the same critical
-// section as the decision, so the request starts a run of its own. The
-// hook fires in exactly that gap, so the test is deterministic: a request
-// that found the old run's claim would return without joining.
-func TestGroupReconcileRequestAfterSettleIsNotLost(t *testing.T) {
+// TestGroupReconcileRequestDuringTheLastJoinIsNotLost (review of B-2, #112): a
+// request that arrives when a pass has read the port already is not taken for
+// one that pass covers; a pass of its own follows before the first caller
+// returns.
+func TestGroupReconcileRequestDuringTheLastJoinIsNotLost(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	port := &settableGroupPort{addresses: []net.IP{net.ParseIP("ff35:40:fd00::100:1")}}
 	b.AttachGroupMessaging(port)
-	member := &lockProbingMember{b: b}
-
-	var fired atomic.Bool
-	b.groups.setSettledHook(func() {
-		if fired.Swap(true) {
-			return
-		}
+	member := &askingMember{lockProbingMember: lockProbingMember{b: b}}
+	member.ask = sync.OnceFunc(func() {
 		port.add(net.ParseIP("ff35:40:fd00::100:2"))
-		// A second caller in the gap, on its own goroutine.
-		var wg sync.WaitGroup
-		wg.Go(b.reconcileGroupMemberships)
-		wg.Wait()
+		var other sync.WaitGroup
+		other.Go(b.reconcileGroupMemberships) // returns at once: a pass runs
+		other.Wait()
 	})
 	b.startGroupNetworking(member)
 
@@ -172,7 +164,48 @@ func TestGroupReconcileRequestAfterSettleIsNotLost(t *testing.T) {
 	slices.Sort(got)
 	want := []string{"ff35:40:fd00::100:1", "ff35:40:fd00::100:2"}
 	if !slices.Equal(got, want) {
-		t.Fatalf("joined %v, want %v (the request after the settle was lost)", got, want)
+		t.Fatalf("joined %v, want %v (the request during the pass was lost)", got, want)
+	}
+	b.stopGroupNetworking()
+}
+
+// askingMember is a socket whose joins ask for another pass.
+type askingMember struct {
+	lockProbingMember
+	ask func()
+}
+
+func (m *askingMember) JoinGroup(group net.IP) error {
+	m.ask()
+	return m.lockProbingMember.JoinGroup(group)
+}
+
+// panickingPort panics when it is read the first time.
+type panickingPort struct {
+	settableGroupPort
+	reads atomic.Int32
+}
+
+func (p *panickingPort) Memberships(ctx context.Context) ([]groups.Membership, error) {
+	if p.reads.Add(1) == 1 {
+		panic("the host's port")
+	}
+	return p.settableGroupPort.Memberships(ctx)
+}
+
+// TestAPanicInThePortEndsOnePass: the next request runs a pass of its own, and
+// stop waits for none.
+func TestAPanicInThePortEndsOnePass(t *testing.T) {
+	t.Parallel()
+	b := newUnstartedBridge(t)
+	b.AttachGroupMessaging(&panickingPort{settableGroupPort: settableGroupPort{addresses: []net.IP{net.ParseIP("ff35:40:fd00::100:1")}}})
+	func() {
+		defer func() { _ = recover() }()
+		b.startGroupNetworking(&lockProbingMember{b: b})
+	}()
+	b.reconcileGroupMemberships()
+	if got := b.joinedGroupAddresses(); len(got) != 1 {
+		t.Errorf("joined %v after the panic, want the address", got)
 	}
 	b.stopGroupNetworking()
 }

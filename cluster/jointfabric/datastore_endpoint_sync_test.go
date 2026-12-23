@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package jointfabric
 
@@ -17,10 +17,10 @@ import (
 )
 
 // endpointSync is a DatastoreSync that holds the member node's Binding
-// list per endpoint, as jf-admin-app's delegate reads it (examples/jf-admin-app/linux/JFADatastoreSync.cpp:1717-1719
-// at 6170af84), and records each whole-list write.
+// list per endpoint, as jf-admin-app's delegate reads it (examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp:1721-1723
+// at 043d5633), and records each whole-list write.
 type endpointSync struct {
-	trackingSync
+	*trackingSync
 	mu2       sync.Mutex
 	device    map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct
 	fetchErr  error
@@ -39,7 +39,7 @@ type endpointWrite struct {
 }
 
 func newEndpointSync() *endpointSync {
-	return &endpointSync{trackingSync: *newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
+	return &endpointSync{trackingSync: newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
 }
 
 func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
@@ -89,8 +89,8 @@ func (s *endpointSync) lastWrite(t *testing.T) endpointWrite {
 }
 
 // TestEndpointBindingSyncAppendsToFetchedList: the add of a binding
-// reaches the port as the endpoint's current list plus the entry (JFADatastoreSync.cpp:1717-1747 at
-// 6170af84); the entry commits.
+// reaches the port as the endpoint's current list plus the entry (JFADatastoreSync.cpp:1721-1738 at
+// 043d5633); the entry commits.
 func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 	s := newEndpointSync()
 	existing := dsdef.DatastoreBindingTargetStruct{Node: ptr[datatype.NodeID](0x2222), Endpoint: ptr[datatype.EndpointNumber](3)}
@@ -114,8 +114,8 @@ func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 // TestEndpointBindingSyncRemovesByTarget: the remove of a binding writes
 // the endpoint's list without the entries whose target matches — the
 // node's entries carry no list id, so the match is by node, group,
-// endpoint and cluster (JFADatastoreSync.cpp:1731-1741 at 6170af84); the
-// last binding's removal writes the empty list (:663 at 6170af84).
+// endpoint and cluster (JFADatastoreSync.cpp:1735-1736 at 043d5633); the
+// last binding's removal writes the empty list (JFADatastoreSync.cpp:685 at 043d5633).
 func TestEndpointBindingSyncRemovesByTarget(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)
@@ -151,12 +151,11 @@ func TestEndpointBindingSyncRemovesByTarget(t *testing.T) {
 	}
 }
 
-// TestEndpointBindingSyncFetchFailureLeavesPending: a fetch that fails is
-// the push's error, nothing is written and the entry stays Pending for
-// the next RefreshNode — where jf-admin-app writes the one entry over an
-// empty list (JFADatastoreSync.cpp:1726-1730 at 6170af84), the recorded
-// divergence.
-func TestEndpointBindingSyncFetchFailureLeavesPending(t *testing.T) {
+// TestEndpointBindingSyncFetchFailureIsRecorded: a fetch that fails is the
+// sync's error, nothing is written and the entry records it for the next
+// RefreshNode, as jf-admin-app ends the sync
+// (JFADatastoreSync.cpp:1727-1733 at 043d5633).
+func TestEndpointBindingSyncFetchFailureIsRecorded(t *testing.T) {
 	s := newEndpointSync()
 	s.fetchErr = errors.New("node unreachable")
 	d := nodeWithEndpointSync(t, s)
@@ -171,18 +170,19 @@ func TestEndpointBindingSyncFetchFailureLeavesPending(t *testing.T) {
 		t.Fatalf("%d SyncEndpointBindings calls after a failed fetch", writes)
 	}
 	b := d.EndpointBindingList()
-	if len(b) != 1 || b[0].StatusEntry.State != statePending {
+	if len(b) != 1 || b[0].StatusEntry.State != stateCommitFailed || b[0].StatusEntry.FailureCode != contract.StatusFailure {
 		t.Fatalf("EndpointBindingList = %+v", b)
 	}
-	// The write's failure leaves the entry as it was too (:1747-1755).
+	// So does a write that fails.
 	s.mu2.Lock()
 	s.fetchErr, s.writeErr = nil, errors.New("write refused")
+	s.device[1] = []dsdef.DatastoreEndpointBindingEntryStruct{{EndpointId: 1, Binding: b[0].Binding}}
 	s.mu2.Unlock()
 	err = d.RemoveBindingFromEndpointForNode(t.Context(), b[0].ListId, 123, 1)
 	if !errors.Is(err, ErrSync) || !errors.Is(err, s.writeErr) {
 		t.Fatalf("RemoveBindingFromEndpointForNode = %v", err)
 	}
-	if b := d.EndpointBindingList(); len(b) != 1 || b[0].StatusEntry.State != stateDeletePending {
+	if b := d.EndpointBindingList(); len(b) != 1 || b[0].StatusEntry.State != stateCommitFailed {
 		t.Fatalf("EndpointBindingList = %+v", b)
 	}
 }

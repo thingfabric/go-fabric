@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build windows
 
@@ -22,8 +22,8 @@ import (
 // setControlMessage behind SetControlMessage returns errNotImplemented
 // (ipv4/control_windows.go:9-11, ipv6/control_windows.go:9-11 at v0.63.0),
 // ReadFrom returns no control message and WriteTo drops the one it is given
-// (ipv4/payload_nocmsg.go:15-23 and :31-39, ipv6/payload_nocmsg.go:15-23 and
-// :30-38, whose build constraint, line 5, excludes the cmsg platforms and
+// (ipv4/payload_nocmsg.go lines 15-23 and 31-39, ipv6/payload_nocmsg.go lines
+// 15-23 and 30-38, whose build constraint, line 5, excludes the cmsg platforms and
 // not windows).
 //
 // The receiving interface is judged from the datagram's source

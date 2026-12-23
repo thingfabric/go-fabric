@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package esphome is a platform of the commissioner's BLE seam that needs no
 // Bluetooth adapter: a [ble.Central] whose radios are ESPHome Bluetooth
@@ -34,7 +34,7 @@
 //
 // A proxy forwards advertisements, and answers GATT requests, to one API
 // client: the last one that subscribed to its advertisements
-// (bluetooth_proxy.cpp:740-765, "the newest subscriber wins"). Home
+// (bluetooth_proxy.cpp:740-765), whoever had it before. Home
 // Assistant's Bluetooth integration is usually that client. Subscribing
 // therefore takes the proxy away from Home Assistant for as long as this
 // central scans or holds a connection, and Home Assistant takes it back when
@@ -112,7 +112,7 @@ var (
 	ErrUnknownPeripheral = errors.New("esphome: no proxy has seen the peripheral")
 	// ErrNoMatterService is a peripheral whose GATT database has no Matter
 	// service with C1, C2 and C2's CCCD — matter.js's "Missing required
-	// Matter characteristics" (packages/nodejs-ble/src/NobleBleChannel.ts:378-384).
+	// Matter characteristics" (packages/nodejs-ble/src/NobleBleChannel.ts:381-384).
 	ErrNoMatterService = errors.New("esphome: no Matter service with C1 and C2")
 	// ErrNoC3 is ReadC3 on a peripheral without C3.
 	ErrNoC3 = errors.New("esphome: the peripheral has no C3")

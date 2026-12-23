@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package updates
 
@@ -282,9 +282,9 @@ func TestTransferProgressNoObserver(t *testing.T) {
 			r.m.transferProgress(testPeer, &fakeTransfer{}, uint64(i)*100, i == 9)
 		}
 		synctest.Wait()
-		r.m.obs.mu.Lock()
-		queued := len(r.m.obs.queue)
-		r.m.obs.mu.Unlock()
+		r.m.untapped().mu.Lock()
+		queued := len(r.m.untapped().queue)
+		r.m.untapped().mu.Unlock()
 		if progress != 0 || queued != 0 {
 			t.Fatalf("%d progress events emitted, %d events queued, want none", progress, queued)
 		}
@@ -342,7 +342,7 @@ func download(t *testing.T, responder *bdx.Responder, sessionID datatype.Session
 			bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
 	ctx := context.Background()
-	m := bdx.NewMessenger(req, 5*time.Second)
+	m := bdx.NewMessenger(req, nil, 5*time.Second)
 	if _, _, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil {
 		t.Fatalf("ReceiveAccept: %v", err)
 	}
@@ -372,7 +372,7 @@ func download(t *testing.T, responder *bdx.Responder, sessionID datatype.Session
 // failed begins a new update, which reports queued, transfer_started and
 // its progress again — to a new version (review B-1, #retarget) and to the
 // failed version itself (review B-2: the consent carries no failedAt,
-// SoftwareUpdateManager.ts:1604-1611 at db91886c, so its failure is
+// SoftwareUpdateManager.ts:1604-1611 at effbe2151, so its failure is
 // reported again).
 func TestTransferProgressNewUpdateAfterFail(t *testing.T) {
 	t.Parallel()

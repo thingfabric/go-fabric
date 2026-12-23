@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # The entry point of `make chiptool-container`: a system bus and avahi of
 # the container's own (chip-tool resolves through avahi over D-Bus), the

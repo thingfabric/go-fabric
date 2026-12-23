@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -82,7 +82,7 @@ var cameraCatalogue = map[Code]entry{
 		steps:   []StepHint{hintCamReach},
 	},
 	CodeCameraSignalRefused: {
-		responsibility: ResponsibilityOpen, summary: "This controller refused a signal of the camera for a session it does not hold.",
+		responsibility: ResponsibilityOpen, summary: "This controller does not know the session of a signal the camera sent, and refused it.",
 		steps: []StepHint{hintCamRetry},
 	},
 	CodeCameraICEFailed: {
@@ -110,7 +110,7 @@ var cameraCatalogue = map[Code]entry{
 		steps: []StepHint{hintCamHost},
 	},
 	CodeCameraNotSupported: {
-		responsibility: ResponsibilityUser, summary: "The endpoint does not support camera streaming.",
+		responsibility: ResponsibilityUser, summary: "The endpoint lacks a cluster camera streaming needs.",
 		steps: []StepHint{hintCamEndpoint},
 	},
 	CodeCameraStreamInUse: {

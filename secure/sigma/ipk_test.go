@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 package sigma_test
 
@@ -24,7 +24,8 @@ func mustHex(t *testing.T, s string) []byte {
 // The group-key derivation vector matter.js asserts on in
 // packages/nodejs/test/crypto/NodeJsCryptoTest.ts:164-172 at effbe2151
 // ("validate group key derivation"): createHkdfKey(ikm, salt, "GroupKey v1.0") with the
-// default 16-byte length.
+// default 16-byte length. connectedhomeip publishes the vector in
+// src/crypto/tests/TestChipCryptoPAL.cpp:3756-3761 at 043d5633.
 //
 // It is the gold standard's own fixture, so it pins all four inputs at once
 // — hash, ikm, salt and info — rather than restating what this package's

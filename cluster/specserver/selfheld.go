@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -100,6 +100,15 @@ func (e *Events) SetEndpoint(endpoint datatype.EndpointNumber) {
 	e.mu.Lock()
 	e.endpoint, e.mounted = endpoint, true
 	e.mu.Unlock()
+}
+
+// Endpoint is the endpoint the server is mounted on, 0 before
+// [Events.SetEndpoint]: the one [Events.Emit] is handed by a server that
+// emits for itself.
+func (e *Events) Endpoint() datatype.EndpointNumber {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.endpoint
 }
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted

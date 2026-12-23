@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bletest_test
 
@@ -16,6 +16,24 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
+
+// TestScanAdvertisesInTheOrderAdded: a scan advertises every peripheral
+// once, in the order they were added; one added again keeps its place.
+func TestScanAdvertisesInTheOrderAdded(t *testing.T) {
+	c := bletest.NewCentral()
+	want := []string{"dd", "aa", "cc", "bb"}
+	for _, a := range append(slices.Clone(want), "aa") {
+		c.Add(&bletest.Peripheral{Address: a})
+	}
+	var got []string
+	c.SetDiscoveryCallback(func(p ble.Peripheral, _ []byte) { got = append(got, p.Address) })
+	if err := c.StartScanning(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("advertised %v, want %v", got, want)
+	}
+}
 
 func TestCentralScansAndPeripheralServes(t *testing.T) {
 	got := make(chan []byte, 1)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -27,7 +27,7 @@ func MarshalInvokeRequestTLV(enc *tlv.Encoder, req InvokeRequest, fieldsWriter C
 // MarshalInvokeRequestTLVWith encodes req as an InvokeRequestMessage, each
 // command's fields through fieldsWriter, in matter.js TlvInvokeRequest's
 // field order (packages/types/src/protocol/messages/TlvInvokeRequest.ts:17-39
-// at db91886c): SuppressResponse (0) and TimedRequest (1), each left out
+// at effbe2151): SuppressResponse (0) and TimedRequest (1), each left out
 // when it is false and how omits false flags, the DelayReportData (tag 3)
 // when req carries one, both its fields written (TlvDelayReportData.ts,
 // TlvField with a decode fallback only), then req's InteractionModelRevision — this module's
@@ -165,9 +165,9 @@ func readInvokeResponseIBs(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 // mandatory field: the entry is discarded, as matter.js discards an invoke
 // response without its mandated payload when commandFields is undefined
 // and the response schema is not TlvVoid
-// (packages/protocol/src/action/client/ClientInteraction.ts:572-577 at
-// db91886c); the command then has no response, which the client reports
-// as NoCommandResponse (:637-665; decision 535).
+// (packages/protocol/src/action/client/ClientInteraction.ts:573-578 at
+// effbe2151); the command then has no response, which the client reports
+// as NoCommandResponse (:638-666; decision 535).
 func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (ent InvokeResponseEntry, keep bool, err error) {
 	members := 0
 	discard := false
@@ -211,9 +211,9 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 			// response as well, every command of it: matter.js's invoke
 			// throws from the response's decodeTlv, whatever the error's
 			// class, and maps none to a per-command status
-			// (packages/protocol/src/action/client/ClientInteraction.ts:579
-			// at db91886c, no catch in #invokeSingle; #executeBatch rejects
-			// every pending command of the batch, :1006-1011; R2-C2-wire-0551,
+			// (packages/protocol/src/action/client/ClientInteraction.ts:580
+			// at effbe2151, no catch in #invokeSingle; #executeBatch rejects
+			// every pending command of the batch, :1007-1012; R2-C2-wire-0551,
 			// decision 531).
 			if inv.fieldsReject != nil {
 				return InvokeResponseEntry{}, false, fmt.Errorf("%w: command response %v: fields: %w",
@@ -239,7 +239,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 
 // readCommandStatusIB reads a CommandStatusIB after its opener. Its path
 // and its status are mandatory (matter.js TlvCommandStatus.ts:16-17 at
-// db91886c, both TlvField).
+// effbe2151, both TlvField).
 func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 	sawPath, sawStatus := false, false
 	for {
@@ -299,7 +299,7 @@ func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 }
 
 // readStatusIBFields reads a StatusIB's fields after its opener. Status
-// is mandatory (matter.js TlvStatus.ts:15 at db91886c), as
+// is mandatory (matter.js TlvStatus.ts:15 at effbe2151), as
 // [UnmarshalStatusIBTLV] holds it: a block without it is refused, not
 // read as Success; a member it does not know is skipped whole (review
 // II, R2-P1-req2-09).
@@ -347,12 +347,12 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 // no endpoint is accepted and read on endpoint 0: matter.js decodes the
 // response with the endpoint optional
 // (packages/types/src/protocol/types/TlvCommandPath.ts:16,
-// packages/protocol/src/interaction/InteractionMessenger.ts:1286 at
-// db91886c) and copies the path into its result unchecked
-// (packages/protocol/src/action/client/ClientInteraction.ts:595-599,
-// :624-628), the answer matched to its command by position or CommandRef
-// (:556-557, :609-610), never by this path. connectedhomeip refuses the
-// whole response (src/app/CommandSender.cpp:428, :441, :472 at 6170af84).
+// packages/protocol/src/interaction/InteractionMessenger.ts:1299 at
+// effbe2151) and copies the path into its result unchecked
+// (packages/protocol/src/action/client/ClientInteraction.ts:596-600,
+// ClientInteraction.ts:625-629), the answer matched to its command by position or CommandRef
+// (ClientInteraction.ts:557-558, ClientInteraction.ts:610-611), never by this path. connectedhomeip refuses the
+// whole response (src/app/CommandSender.cpp:445, CommandSender.cpp:458, CommandSender.cpp:489 at 043d5633).
 // Endpoint 0 stands where matter.js's result holds no endpoint.
 func responsePath(p CommandPath) ConcreteCommandPath {
 	switch p := p.(type) {

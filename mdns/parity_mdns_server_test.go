@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Parity tests for mDNS server query-handling behaviour against matter.js HEAD.
 //
@@ -29,7 +29,7 @@ import (
 // TestParityMdnsServer_RespondsToANYQuery verifies that after publishing a
 // service the advertiser's Active() set reflects the record.
 //
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:75
+// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:109 at effbe2151
 // (case "server responds to an ANY query with different Query messageTypes (Query)").
 //
 // Note: wire-level DNS encode/decode is not exposed in the go-fabric
@@ -61,7 +61,7 @@ func TestParityMdnsServer_RespondsToANYQuery(t *testing.T) {
 // TestParityMdnsServer_NoResponseForUnknownName verifies that the advertiser
 // does NOT respond to queries for names it does not serve.
 //
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1113
+// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1343 at effbe2151
 // (case "does not respond to queries for names we do not serve").
 //
 // go-fabric mapping: Active() only contains explicitly Published services;
@@ -88,7 +88,7 @@ func TestParityMdnsServer_NoResponseForUnknownName(t *testing.T) {
 // TestParityMdnsServer_RespondsToHostARecordByHostname verifies that the
 // advertiser serves the A record when the host name is queried directly.
 //
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1143
+// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1373 at effbe2151
 // (case "responds to A-record host name even though it differs from the service qname").
 //
 // go-fabric mapping: after Publish, the service is in Active(); the
@@ -116,7 +116,7 @@ func TestParityMdnsServer_RespondsToHostARecordByHostname(t *testing.T) {
 // replacing the records generator, queries for the old name no longer match
 // and queries for the new name do.
 //
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1276
+// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:1558 at effbe2151
 // (case "picks up new names after the records generator is replaced").
 //
 // go-fabric mapping: re-publishing replaces the active service record.
@@ -160,15 +160,13 @@ func TestParityMdnsServer_RecordsGeneratorReplacement(t *testing.T) {
 // BuildCommissionableService emits ALL required TXT keys from the Matter
 // §4.3.1.6 mandatory set: {D, VP, CM, DT, SII, SAI, SAT, PH}.
 //
-// Mirrors matter.js packages/protocol/test/mdns/MdnsServerTest.ts:75–120
-// (commissionable record key assertions in "server responds to an ANY query")
-// and matter.js packages/protocol/src/mdns/MdnsBroadcaster.ts
-// buildCommissionableInstanceData — every one of those keys is emitted
-// unconditionally.
-//
-// Source-Origin: derived from matter.js MdnsBroadcaster.ts
-// buildCommissionableInstanceData and MdnsTest.ts commissionable record
-// assertions; matches chip src/lib/dnssd/TxtFields.cpp required keys.
+// matter.js writes D, CM, DT and PH always and VP unless the record is
+// privacy masked
+// (packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts:73-99
+// at effbe2151), and SII, SAI and SAT only off their defaults
+// (MdnsAdvertisement.ts:187-208, an ICD apart); the builder writes those
+// three always (BD-mDNS-SAT-AlwaysEmitted). The required keys match chip
+// src/lib/dnssd/TxtFields.cpp.
 func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 	t.Parallel()
 
@@ -195,13 +193,13 @@ func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 	required := []string{"D", "VP", "CM", "DT", "SII", "SAI", "SAT", "PH"}
 	for _, key := range required {
 		if _, ok := txtMap[key]; !ok {
-			t.Errorf("commissionable TXT missing mandatory key %q — Matter §4.3.1.6 + matter.js MdnsBroadcaster.ts buildCommissionableInstanceData", key)
+			t.Errorf("commissionable TXT missing mandatory key %q — Matter §4.3.1.6 + matter.js CommissionableMdnsAdvertisement.ts txtValues", key)
 		}
 	}
 
-	// SAI default must be 300 ms (not 0) per matter.js MATTER_COMMISSION_SAI_DEFAULT.
+	// SAI default must be 300 ms (not 0) per matter.js SessionIntervals.defaults.activeInterval.
 	if sai := txtMap["SAI"]; sai == "0" || sai == "" {
-		t.Errorf("commissionable SAI=%q, want 300 (matter.js MATTER_COMMISSION_SAI_DEFAULT)", sai)
+		t.Errorf("commissionable SAI=%q, want 300 (matter.js SessionIntervals.defaults)", sai)
 	}
 	// SII default must resolve to a non-zero value (500 ms — matter.js
 	// SessionIntervals.defaults.idleInterval), not be omitted.
@@ -221,12 +219,11 @@ func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 // reconnect because the controller's MRP retry budget was sized for a sleeping
 // commissioner, not an always-on bridge.
 //
-// Mirrors matter.js packages/protocol/src/mdns/MdnsBroadcaster.ts
-// MATTER_OPERATION_SII_DEFAULT (500) and MATTER_OPERATION_SAI_DEFAULT (300)
-// and chip src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp operational defaults.
-//
-// Source-Origin: derived from matter.js MdnsBroadcaster.ts operational
-// service defaults + MdnsTest.ts operational record assertions.
+// The values are matter.js's SessionIntervals.defaults, 500 ms idle and
+// 300 ms active (packages/protocol/src/session/SessionIntervals.ts:45-49 at
+// effbe2151). matter.js leaves a key at its default out of the record
+// (MdnsAdvertisement.ts:192-208); the builder writes it
+// (BD-mDNS-SAT-AlwaysEmitted).
 func TestParityMdnsServer_OperationalSIIFloor500ms(t *testing.T) {
 	t.Parallel()
 

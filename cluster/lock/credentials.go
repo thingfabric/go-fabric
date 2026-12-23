@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/door-lock/LockAuth.ts (matter.js) — pin lifts are followed function by function.
 
 package lock
 
@@ -299,10 +301,9 @@ func (s *DoorLockServer) ownerOf(credType uint8, index uint16) *uint16 {
 	return nil
 }
 
-// requestMatchesUseCase mirrors matter.js DoorLockServer.ts:1375-1401: of
-// the SetCredential use cases of § 5.2.10.20 only the one that creates a
-// user alongside the credential carries user fields, and the programming
-// PIN is modified with UserType ProgrammingUser alone.
+// requestMatchesUseCase is matter.js's #requestMatchesUseCase
+// (DoorLockServer.ts:1375-1401): whether UserStatus and UserType fit
+// OperationType and UserIndex as § 5.2.10.20 has them.
 func requestMatchesUseCase(req lockdef.SetCredentialRequest) bool {
 	switch {
 	case req.OperationType == lockdef.DataOperationTypeAdd && req.UserIndex.Null:
@@ -329,7 +330,7 @@ func (s *DoorLockServer) maxCredentialIndexForType(t lockdef.CredentialTypeEnum)
 	var v uint16
 	switch t {
 	case lockdef.CredentialTypeProgrammingPin:
-		// Indexes into nothing, so there is no slot to scan and none to report.
+		// One credential, at index 0.
 		return 0
 	case lockdef.CredentialTypePin:
 		v, _ = s.uint16Attr(lockdef.AttrNumberOfPinUsersSupported)
@@ -378,7 +379,7 @@ func credentialTypeToLockDataType(t lockdef.CredentialTypeEnum) lockdef.LockData
 	}
 }
 
-// findCredential is LockAuth.Store.findCredential (:191-193).
+// findCredential is LockAuth.Store.findCredential (LockAuth.ts:191-193).
 func (s *DoorLockServer) findCredential(credType uint8, index uint16) *store.DoorLockCredential {
 	for i := range s.data.Credentials {
 		if c := &s.data.Credentials[i]; c.Type == credType && c.Index == index {
@@ -388,7 +389,7 @@ func (s *DoorLockServer) findCredential(credType uint8, index uint16) *store.Doo
 	return nil
 }
 
-// findNextAvailableCredentialIndex is LockAuth.Store :195-203.
+// findNextAvailableCredentialIndex is LockAuth.Store's (LockAuth.ts:195-203).
 func (s *DoorLockServer) findNextAvailableCredentialIndex(credType uint8, after, maxIndex uint16) *uint16 {
 	for i := uint32(after) + 1; i <= uint32(maxIndex); i++ {
 		if s.findCredential(credType, uint16(i)) == nil { //nolint:gosec // i <= maxIndex, a uint16
@@ -399,7 +400,7 @@ func (s *DoorLockServer) findNextAvailableCredentialIndex(credType uint8, after,
 	return nil
 }
 
-// findNextOccupiedCredentialIndex is LockAuth.Store :205-215.
+// findNextOccupiedCredentialIndex is LockAuth.Store's (LockAuth.ts:205-215).
 func (s *DoorLockServer) findNextOccupiedCredentialIndex(credType uint8, after uint16) *uint16 {
 	var next *uint16
 	for _, c := range s.data.Credentials {
@@ -411,8 +412,8 @@ func (s *DoorLockServer) findNextOccupiedCredentialIndex(credType uint8, after u
 	return next
 }
 
-// isDuplicateCredential is LockAuth.Store :217-225: another credential of
-// the type carries the same data.
+// isDuplicateCredential is LockAuth.Store's (LockAuth.ts:217-225): another
+// credential of the type carries the same data.
 func (s *DoorLockServer) isDuplicateCredential(credType uint8, data []byte, exclude uint16) bool {
 	for _, c := range s.data.Credentials {
 		if c.Type == credType && c.Index != exclude && s.matches(c, data) {
@@ -428,7 +429,7 @@ func (s *DoorLockServer) matches(c store.DoorLockCredential, data []byte) bool {
 	return err == nil && subtle.ConstantTimeCompare(plain, data) == 1
 }
 
-// addCredentialLocked is LockAuth.Store.addCredential (:229-238).
+// addCredentialLocked is LockAuth.Store.addCredential (LockAuth.ts:229-238).
 func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
@@ -442,7 +443,8 @@ func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data 
 	return nil
 }
 
-// updateCredentialDataLocked is LockAuth.Store.updateCredentialData (:240-247).
+// updateCredentialDataLocked is LockAuth.Store.updateCredentialData
+// (LockAuth.ts:240-247).
 func (s *DoorLockServer) updateCredentialDataLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
@@ -455,7 +457,8 @@ func (s *DoorLockServer) updateCredentialDataLocked(credType uint8, index uint16
 	return nil
 }
 
-// removeCredentialLocked is LockAuth.Store.removeCredential (:249-253).
+// removeCredentialLocked is LockAuth.Store.removeCredential
+// (LockAuth.ts:249-253).
 func (s *DoorLockServer) removeCredentialLocked(credType uint8, index uint16) {
 	s.data.Credentials = slices.DeleteFunc(s.data.Credentials, func(c store.DoorLockCredential) bool {
 		return c.Type == credType && c.Index == index

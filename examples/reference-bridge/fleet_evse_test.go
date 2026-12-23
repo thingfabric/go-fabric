@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -93,7 +93,7 @@ func fire(t *testing.T, e *demoEvse, trigger uint64) {
 }
 
 // TestEvseTriggerSession replays TC_EEVSE_2_2.py's trigger and command
-// sequence (connectedhomeip at 6170af84) against the daemon's
+// sequence (connectedhomeip at 043d5633) against the daemon's
 // charger: basic functionality, plug-in, enable charging, charge demand,
 // the user limit, demand clear, unplug, basic functionality clear.
 func TestEvseTriggerSession(t *testing.T) {

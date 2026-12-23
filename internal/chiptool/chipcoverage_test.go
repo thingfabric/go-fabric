@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package chiptool
 
@@ -40,7 +40,7 @@ var (
 	// support/chip/support/generate-test-descriptor:341 at effbe2151, the
 	// base image's matter.js commit; that the image's
 	// /bin/generate-test-descriptor is effbe2151's is not measured —
-	// 862ad75f's, :344-345, was byte-identical to the 6170af84 image's);
+	// 862ad75f's, lines 344-345, was byte-identical to the 6170af84 image's);
 	// read statically, that is each indented `def test_…` of the file. The static
 	// read can only list more than mobly does — a nested function, a method
 	// of a class that is no MatterBaseTest, a method no CI run names — never
@@ -48,7 +48,7 @@ var (
 	rePyTestMethod = regexp.MustCompile(`(?m)^[ \t]+(?:async[ \t]+)?def[ \t]+(test_[A-Za-z0-9_]+)[ \t]*\(`)
 	// reSemanticName is the generator's semantic_name_pattern
 	// (generate-test-descriptor:485 at effbe2151): group 1 is the family
-	// ("parent"), "<2>.<3>[.<4>]" the case name (:486-492) — so a
+	// ("parent"), "<2>.<3>[.<4>]" the case name (lines 486-492) — so a
 	// `_provisional` or `_Simulated` file suffix is part of the case name
 	// (4.11.provisional, 3.2.Simulated), filed and run like any other case.
 	reSemanticName = regexp.MustCompile(`^(.*)_(\d+)_(\d+)(?:[_\\-](.*))?`)
@@ -57,7 +57,7 @@ var (
 // chipPyCaseID derives a Python case's family and case name from its test
 // method name by the generator's own rule: the method name without "test_"
 // and then "TC_" (generate-test-descriptor:394 at effbe2151), split by
-// semantic_name_pattern (:485-492). ok is false for a name the pattern does
+// semantic_name_pattern (lines 485-492). ok is false for a name the pattern does
 // not match — the descriptor files such a test under no family.
 func chipPyCaseID(method string) (fam, name string, ok bool) {
 	n := strings.TrimPrefix(strings.TrimPrefix(method, "test_"), "TC_")

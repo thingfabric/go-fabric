@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts
 // at effbe2151: UpTime and TotalOperationalHours across clock steps and a
@@ -128,7 +128,7 @@ func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T
 // upTime's high-water mark across a restart"
 // (GeneralDiagnosticsOperationalHoursTest.ts:101-115): 5 min, a forward step
 // of 10 min, UpTime 900; after stop and start, 0. matter.js resets the mark
-// in #online (:427); a Go restart builds a new server.
+// in #online (GeneralDiagnosticsServer.ts:427); a Go restart builds a new server.
 func TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart(t *testing.T) {
 	t.Parallel()
 	site, d := onlineDevice(t)
@@ -224,7 +224,7 @@ func TestGeneralDiagnosticsPersistedCounterIsAnInteger(t *testing.T) {
 // node offline cleanly when the clock steps backwards"
 // (GeneralDiagnosticsOperationalHoursTest.ts:167-175): 10 min, then the node
 // closes at a time 2 h earlier and is offline. #goingOffline updates the
-// counter once more (:440-445); floored at zero, the step adds nothing to
+// counter once more (GeneralDiagnosticsServer.ts:440-445); floored at zero, the step adds nothing to
 // the 10 min counted. The Go assertion adds what "cleanly" protects: the
 // counter Stop persisted is that 10 min, so the next boot loads it.
 func TestGeneralDiagnosticsGoesOfflineCleanlyOnABackwardStep(t *testing.T) {

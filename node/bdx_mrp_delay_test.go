@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -45,9 +45,9 @@ func (f oneFile) Open(_ context.Context, name string) (bdx.Blob, error) {
 // retransmissions on an inbound BDX exchange: a Block the controller never
 // acknowledges is sent again after (base + delay) × MARGIN × (1 + jitter),
 // where without the delay it is the bare base. Mirrors matter.js
-// BdxProtocol.ts:139-142 (the exchange's peerAdditionalMrpDelay), the BDX
+// BdxProtocol.ts:227-229 (the exchange's peerAdditionalMrpDelay), the BDX
 // margin of NetworkProfile.ts:156-159 and MRP.ts retransmissionIntervalOf
-// at db91886c.
+// at effbe2151.
 func TestBDXAdditionalMrpDelayOnTheWire(t *testing.T) {
 	t.Parallel()
 	const delay = 2 * time.Second

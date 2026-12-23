@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -14,12 +14,13 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestParityConstants: matter.js packages/protocol/src/peer/ at db91886c —
+// TestParityConstants: matter.js packages/protocol/src/peer/ at effbe2151 —
 // ControllerCommissioningFlow.ts:305-317, ControllerCommissioner.ts:125,
 // :282, :674-675, :763 and CommissioningConnection.ts:36.
 func TestParityConstants(t *testing.T) {
@@ -28,14 +29,14 @@ func TestParityConstants(t *testing.T) {
 		name      string
 		got, want time.Duration
 	}{
-		{"DEFAULT_FAILSAFE_TIME (CF:289)", DefaultFailSafeTime, time.Minute},
-		{"CASE_RECONNECT_TIMEOUT (CF:295)", CASEReconnectTimeout, 5 * time.Minute},
-		{"FAILSAFE_PROCESSING_MARGIN (CF:298)", FailSafeProcessingMargin, 10 * time.Second},
-		{"FAILSAFE_MAX_SEND_TIME (CF:301)", FailSafeMaxSendTime, 10 * time.Second},
-		{"DEFAULT_CASE_CONNECTION_TIMEOUT (CC:123)", DefaultCASEConnectionTimeout, 255 * time.Second},
-		{"PASE timeout (CC:264)", DefaultPASETimeout, 30 * time.Second},
-		{"NoSharedTrustRoots retry (CC:706)", noSharedTrustRootsRetry, 15 * time.Second},
-		{"DELAY_BEFORE_NEXT_ADDRESS (CN:35)", DelayBeforeNextAddress, 10 * time.Second},
+		{"DEFAULT_FAILSAFE_TIME (ControllerCommissioningFlow.ts:305)", DefaultFailSafeTime, time.Minute},
+		{"CASE_RECONNECT_TIMEOUT (ControllerCommissioningFlow.ts:311)", CASEReconnectTimeout, 5 * time.Minute},
+		{"FAILSAFE_PROCESSING_MARGIN (ControllerCommissioningFlow.ts:314)", FailSafeProcessingMargin, 10 * time.Second},
+		{"FAILSAFE_MAX_SEND_TIME (ControllerCommissioningFlow.ts:317)", FailSafeMaxSendTime, 10 * time.Second},
+		{"DEFAULT_CASE_CONNECTION_TIMEOUT (ControllerCommissioner.ts:125)", DefaultCASEConnectionTimeout, 255 * time.Second},
+		{"PASE timeout (ControllerCommissioner.ts:282)", DefaultPASETimeout, 30 * time.Second},
+		{"NoSharedTrustRoots retry (ControllerCommissioner.ts:763)", noSharedTrustRootsRetry, 15 * time.Second},
+		{"DELAY_BEFORE_NEXT_ADDRESS (CommissioningConnection.ts:36)", DelayBeforeNextAddress, 10 * time.Second},
 	}
 	for _, r := range rows {
 		if r.got != r.want {
@@ -43,21 +44,20 @@ func TestParityConstants(t *testing.T) {
 		}
 	}
 	if DefaultRegulatoryLocation != gencomm.RegulatoryLocationTypeOutdoor || DefaultRegulatoryCountryCode != "XX" {
-		t.Error("regulatory defaults differ from CC:603-604")
+		t.Error("regulatory defaults differ from ControllerCommissioner.ts:674-675")
 	}
 	if rootEndpoint != 0 || attestationNonceSize != 32 || csrNonceSize != 32 {
-		t.Error("RootEndpointNumber (CF:307) or the nonce sizes (CF:1247, :1394) differ")
+		t.Error("RootEndpointNumber (ControllerCommissioningFlow.ts:329) or the nonce sizes (ControllerCommissioningFlow.ts:1354, :1509) differ")
 	}
 }
 
 // TestParityStepTable: the steps of an IP channel and their order
-// (CF:536-663): 0.1, 7.1, 8.1, 8.2, 10.1, 11.1, 15.1, 18.1, 20.1, 98.1 —
-// no NetworkCommissioning steps (BLE only, :595-625), no OTA provider step
-// (its option, :648-655); the breadcrumb starts at 1 (:327).
+// (ControllerCommissioningFlow.ts:565-692): 0.1, 7.1, 8.1, 8.2, 10.1, 11.1, 15.1, 18.1, 20.1, 98.1 —
+// no NetworkCommissioning steps (BLE only, ControllerCommissioningFlow.ts:624-654), no OTA provider step
+// (its option, :677-684); the breadcrumb starts at 1 (:349).
 func TestParityStepTable(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
-	f.sortSteps()
 	want := []string{
 		"0.1 GetInitialData",
 		"7.1 GeneralCommissioning.ArmFailsafe",
@@ -80,13 +80,13 @@ func TestParityStepTable(t *testing.T) {
 		}
 	}
 	if f.lastBreadcrumb != 1 || f.defaultFailSafe != time.Minute {
-		t.Error("initial breadcrumb (CF:327) or default failsafe (CF:329) differ")
+		t.Error("initial breadcrumb (ControllerCommissioningFlow.ts:349) or default failsafe (ControllerCommissioningFlow.ts:351) differ")
 	}
 	for _, name := range []string{"8.2", "15.1"} {
 		for _, s := range f.steps {
 			if fmt.Sprintf("%d.%d", s.number, s.sub) == name {
 				if r, err := s.run(context.Background()); r != stepSkipped || err != nil {
-					t.Errorf("step %s: %v %v, want Skipped (CF:1199-1211, :1515-1522)", name, r, err)
+					t.Errorf("step %s: %v %v, want Skipped (ControllerCommissioningFlow.ts:1306-1318, :1629-1636)", name, r, err)
 				}
 			}
 		}
@@ -94,7 +94,7 @@ func TestParityStepTable(t *testing.T) {
 }
 
 // TestParityErrorClassification: which errors disarm the failsafe and how
-// they leave the flow (CF:429-466), and the kinds of CF:223-254.
+// they leave the flow (ControllerCommissioningFlow.ts:456-494), and the kinds of ControllerCommissioningFlow.ts:239-270.
 func TestParityErrorClassification(t *testing.T) {
 	t.Parallel()
 	status := &interaction.StatusError{Status: 1}
@@ -135,35 +135,35 @@ func TestParityErrorClassification(t *testing.T) {
 }
 
 // TestParityOperationalCredentialsResults: #ensureOperationalCredentialsSuccess
-// (CF:674-709) and #ensureGeneralCommissioningSuccess (:712-719).
+// (ControllerCommissioningFlow.ts:703-738) and #ensureGeneralCommissioningSuccess (ControllerCommissioningFlow.ts:741-748).
 func TestParityOperationalCredentialsResults(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
 	idx, debug := datatype.FabricIndex(3), "dbg"
 	rows := []struct {
-		context string
-		status  uint8
+		context datatype.CommandID
+		status  opcredsdef.NodeOperationalCertStatusEnum
 		kind    error
 		msg     string
 	}{
-		{"addNoc", nocStatusOk, nil, ""},
-		{"addNoc", nocStatusFabricConflict, ErrDeviceAlreadyCommissionedToThisFabric, "Commission error: This device is already commissioned into this fabric. You cannot commission it again."},
-		{"addNoc", nocStatusTableFull, ErrMaximumCommissionedFabricsReached, "Commission error: This device reached the maximum number of fabrics it can be part of. Please remove a fabric before trying to add another one."},
-		{"updateFabricLabel", nocStatusLabelConflict, ErrFabricLabelConflict, `Cannot set fabric label to "test" because another fabric on this device already uses this name. Please adjust fabric labels to be unique.`},
-		{"updateFabricLabel", nocStatusFabricConflict, ErrCommissioning, `Commission error for "updateFabricLabel": FabricConflict (9), dbg, fabricIndex: 3`},
-		{"addNoc", 3, ErrCommissioning, `Commission error for "addNoc": InvalidNoc (3), dbg, fabricIndex: 3`},
+		{opcredsdef.CmdAddNoc, nocStatusOk, nil, ""},
+		{opcredsdef.CmdAddNoc, nocStatusFabricConflict, ErrDeviceAlreadyCommissionedToThisFabric, "The device is on this fabric already and cannot join it twice."},
+		{opcredsdef.CmdAddNoc, nocStatusTableFull, ErrMaximumCommissionedFabricsReached, "The device has no room for another fabric. Take it off one of its fabrics first."},
+		{opcredsdef.CmdUpdateFabricLabel, nocStatusLabelConflict, ErrFabricLabelConflict, `The label "test" is taken on this device, by another of its fabrics. Give this fabric another label.`},
+		{opcredsdef.CmdUpdateFabricLabel, nocStatusFabricConflict, ErrCommissioning, `Commission error for "updateFabricLabel": FabricConflict (9), dbg, fabricIndex: 3`},
+		{opcredsdef.CmdAddNoc, 3, ErrCommissioning, `Commission error for "addNoc": InvalidNoc (3), dbg, fabricIndex: 3`},
 	}
 	for _, r := range rows {
 		err := f.ensureOperationalCredentialsSuccess(r.context, nocResponse{status: r.status, fabricIndex: &idx, debugText: &debug})
 		if r.kind == nil {
 			if err != nil {
-				t.Errorf("%s %d: %v", r.context, r.status, err)
+				t.Errorf("0x%02X %d: %v", r.context, r.status, err)
 			}
 			continue
 		}
 		var ce *CommissioningError
 		if !errors.As(err, &ce) || ce.Kind != r.kind || ce.Message != r.msg { //nolint:errorlint // the identity of the kind
-			t.Errorf("%s %d: %v, want %v %q", r.context, r.status, err, r.kind, r.msg)
+			t.Errorf("0x%02X %d: %v, want %v %q", r.context, r.status, err, r.kind, r.msg)
 		}
 	}
 	err := f.ensureGeneralCommissioningSuccess("setRegulatoryConfig", gencomm.CommissioningErrorValueOutsideRange, "too far")
@@ -175,7 +175,7 @@ func TestParityOperationalCredentialsResults(t *testing.T) {
 	}
 }
 
-// TestParityAddNOCFields: AddNoc's fields (CF:1441-1457) — the NOC, the
+// TestParityAddNOCFields: AddNoc's fields (ControllerCommissioningFlow.ts:1555-1571) — the NOC, the
 // ICAC or an empty value, the raw IPK, the root node id as
 // CaseAdminSubject, the root vendor id as AdminVendorId.
 func TestParityAddNOCFields(t *testing.T) {

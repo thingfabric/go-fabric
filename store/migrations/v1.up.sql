@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v1 (go-fabric v0.1.0): the matter_* DDL as v0.1.0 shipped it
 -- (git show v0.1.0:store/schema.sql, comments removed). matter_group_key_map

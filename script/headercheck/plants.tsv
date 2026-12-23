@@ -1,0 +1,58 @@
+# kind of plant	source	found	of
+comment after code, line by line	connectedhomeip	60	60
+comment after code, line by line	matter.js	60	60
+comment after code, line by line	matterjs-server	44	44
+comment as a paragraph	connectedhomeip	60	60
+comment as a paragraph	matter.js	60	60
+comment as a paragraph	matterjs-server	44	44
+comment in a script	connectedhomeip	60	60
+comment in a script	matter.js	60	60
+comment in a script	matterjs-server	44	44
+comment verbatim	connectedhomeip	60	60
+comment verbatim	matter.js	60	60
+comment verbatim	matterjs-server	44	44
+comment with citations put in	connectedhomeip	60	60
+comment with citations put in	matter.js	60	60
+comment with citations put in	matterjs-server	44	44
+comment wrapped at other words	connectedhomeip	60	60
+comment wrapped at other words	matter.js	60	60
+comment wrapped at other words	matterjs-server	44	44
+comment, each eighth word another	connectedhomeip	60	60
+comment, each eighth word another	matter.js	60	60
+comment, each eighth word another	matterjs-server	44	44
+comment, each fifth word another	connectedhomeip	2	60
+comment, each fifth word another	matter.js	2	60
+comment, each fifth word another	matterjs-server	0	44
+comment, its first seven words	connectedhomeip	60	60
+comment, its first seven words	matter.js	60	60
+comment, its first seven words	matterjs-server	44	44
+comment, its first six words	connectedhomeip	0	60
+comment, its first six words	matter.js	0	60
+comment, its first six words	matterjs-server	0	44
+comment, its first ten words	connectedhomeip	60	60
+comment, its first ten words	matter.js	60	60
+comment, its first ten words	matterjs-server	44	44
+comment, its halves swapped	connectedhomeip	60	60
+comment, its halves swapped	matter.js	60	60
+comment, its halves swapped	matterjs-server	44	44
+structure, every name another	connectedhomeip	17	60
+structure, every name another	matter.js	39	60
+structure, every name another	matterjs-server	23	36
+structure, function by function	connectedhomeip	60	60
+structure, function by function	matter.js	60	60
+structure, function by function	matterjs-server	36	36
+structure, functions in another order	connectedhomeip	60	60
+structure, functions in another order	matter.js	60	60
+structure, functions in another order	matterjs-server	36	36
+structure, functions renamed	connectedhomeip	53	60
+structure, functions renamed	matter.js	59	60
+structure, functions renamed	matterjs-server	36	36
+structure, functions renamed and in another order	connectedhomeip	53	60
+structure, functions renamed and in another order	matter.js	59	60
+structure, functions renamed and in another order	matterjs-server	36	36
+structure, half of the functions	connectedhomeip	43	60
+structure, half of the functions	matter.js	44	60
+structure, half of the functions	matterjs-server	31	36
+structure, two functions made one	connectedhomeip	48	60
+structure, two functions made one	matter.js	43	60
+structure, two functions made one	matterjs-server	30	36

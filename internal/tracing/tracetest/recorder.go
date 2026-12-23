@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package tracetest is a test's [contract.Tracer]: a [Recorder] that
 // keeps every span with its parent, links, attributes, events and

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/client/PeersAutoStartTest.ts
-// at 862ad75f: the commissioned peers started when the controller goes
+// at effbe2151: the commissioned peers started when the controller goes
 // online, and not started with the opt-out, the expiry of uncommissioned
 // nodes running either way (Peers #nodeOnline; client.Registry.Start).
 // matter.js auto-starts by default (autoStartCommissionedPeers); the Go

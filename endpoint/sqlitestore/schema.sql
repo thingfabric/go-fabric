@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- The DDL this package's queries are written against, embedded and
 -- reachable as sqlitestore.Schema(). Every statement is idempotent, so a

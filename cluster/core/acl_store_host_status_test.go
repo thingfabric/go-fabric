@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -47,7 +47,7 @@ func wantStoreFailure(t *testing.T, what string, err error) {
 
 // Every AccessControl write whose store fails answers FAILURE, whatever
 // the store's error carries (review II, R2-P6-err-1027; chip
-// access-control-cluster.cpp:376-401 at 6170af84).
+// access-control-cluster.cpp:376-401 at 043d5633).
 func TestACLStoreHostStatusIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})

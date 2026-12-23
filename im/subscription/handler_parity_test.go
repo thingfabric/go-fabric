@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // handler_parity_test.go locks Subscribe lifecycle semantics against
-// matter.js HEAD ebe091744.
+// matter.js at effbe2151.
 //
 // Primary sources:
 //   - packages/node/src/node/server/ServerSubscription.ts
@@ -32,13 +32,13 @@ import (
 )
 
 // ---- Case 1 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:259-299
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:273-296
 // (case "#determineSendingIntervals — half-interval under 1 min → 0.8×max")
 //
 // For min=0, max=60 s: half=30 s < 60 s → sendInterval = max(0, 0.8×60) = 48 s.
 // Heartbeat must NOT fire at 47 s but MUST fire at 49 s.
 func TestHandlerParity_SendInterval_HalfUnder60s_Uses80Percent(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:283-290 (case "#determineSendingIntervals half<60s branch")
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:282-287 (case "#determineSendingIntervals half<60s branch")
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
 	m := newManager(subscription.Config{}, chanReporter(ch))
@@ -72,13 +72,13 @@ func TestHandlerParity_SendInterval_HalfUnder60s_Uses80Percent(t *testing.T) {
 }
 
 // ---- Case 2 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:291-298
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:286
 // (case "#determineSendingIntervals sendInterval<minInterval → clamp to min")
 //
 // When 0.8×maxInterval < minIntervalFloor the floor wins.
 // min=20, max=22: 0.8×22=17.6 s < floor=20 → sendInterval=20 s.
 func TestHandlerParity_SendInterval_ClampedToMinIntervalFloor(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:291-298
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:286
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
 	m := newManager(subscription.Config{}, chanReporter(ch))
@@ -113,7 +113,7 @@ func TestHandlerParity_SendInterval_ClampedToMinIntervalFloor(t *testing.T) {
 }
 
 // ---- Case 3 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:269-283
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:317-347
 // (case "#determineSendingIntervals maxInterval is publisher min, not raw ceil")
 //
 // When the publisher-configured maxInterval (INTERNAL_INTERVAL_PUBLISHER_LIMIT=3 min)
@@ -121,7 +121,7 @@ func TestHandlerParity_SendInterval_ClampedToMinIntervalFloor(t *testing.T) {
 // We model this via cfg.MaxIntervalCeilingSeconds=30 vs request max=9000.
 // Post-clamp max=30; sendInterval = 0.8×30 = 24 s.
 func TestHandlerParity_SendInterval_CfgCeilingCaps_PublisherWins(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:269-276
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:334-340
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
 	m := newManager(subscription.Config{MaxIntervalCeilingSeconds: 30}, chanReporter(ch))
@@ -156,13 +156,13 @@ func TestHandlerParity_SendInterval_CfgCeilingCaps_PublisherWins(t *testing.T) {
 }
 
 // ---- Case 4 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:47-64
-// (case "sets isCanceledByPeer and removes from session when peer cancels")
+// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:181-198
+// (the peer cancels: the subscription is terminated and leaves its session)
 //
 // After ClosePeer(fabric, peer) the subscription must be IsClosed and
 // removed from Active(); Active() must fall to 0.
 func TestHandlerParity_PeerCancel_RemovesSubscriptionFromActive(t *testing.T) {
-	// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:47-64
+	// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:181-198
 	t.Parallel()
 	m := newManager(subscription.Config{}, nil)
 
@@ -194,14 +194,14 @@ func TestHandlerParity_PeerCancel_RemovesSubscriptionFromActive(t *testing.T) {
 }
 
 // ---- Case 5 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:66-110
+// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:475-519
 // (case "closes subscription even when in-flight exchange close throws")
 //
 // In go-fabric there is no per-subscription exchange object; the
 // equivalent invariant is that Close() on a mid-send subscription
 // (IsClosed is called while dirty) still marks closed + removes from Active.
 func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
-	// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:66-110
+	// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:475-519
 	// (try/finally guarantee: this.close() runs even if exchange.close() throws)
 	t.Parallel()
 
@@ -246,7 +246,7 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 }
 
 // ---- Case 6 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:366-394
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:415-452
 // (case "activate() — outstandingAttributeUpdates present before activate → trigger send")
 //
 // matter.js: changes received *during seeding* (before activate()) are queued
@@ -254,7 +254,7 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 // go-fabric equivalent: markDirty called before the first Tick → dirty paths
 // must be emitted on the first eligible Tick (MinIntervalFloor elapsed).
 func TestHandlerParity_Activate_PendingDirtyBeforeFirstTick_EmittedAfterFloor(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:388-393
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:447-449
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
 	m := newManager(subscription.Config{}, chanReporter(ch))
@@ -292,14 +292,14 @@ func TestHandlerParity_Activate_PendingDirtyBeforeFirstTick_EmittedAfterFloor(t 
 }
 
 // ---- Case 7 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:301-311
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:349-360
 // (#addOutstandingAttributes — duplicate path stored only once)
 //
 // Multiple OnAttributeChanged calls for the same concrete path before
 // the first Tick must produce exactly one dirty entry: the reporter is
 // called with deduplicated paths.
 func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:301-311
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:349-360
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
 	m := newManager(subscription.Config{}, chanReporter(ch))
@@ -341,7 +341,7 @@ func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *test
 }
 
 // ---- Case 8 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:314-337
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:362-386
 // (#handleClusterStateChanges seeded-version skip)
 //
 // matter.js: when a change arrives *during seeding* at the same cluster version
@@ -350,7 +350,7 @@ func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *test
 // on a *closed* subscription (IsClosed=true) is silently dropped:
 // markDirty records nothing and no dirty report fires.
 func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:320-322
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:368-370
 	// (if (this.#isClosed ... ) return; guard at top of #handleClusterStateChanges)
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
@@ -381,7 +381,7 @@ func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 }
 
 // ---- Case 9 ---------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:429-437
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:524-533
 // (#triggerSendUpdate — send already in progress: set #sendNextUpdateImmediately)
 //
 // Untranslatable: the "send already in progress" state exists only inside an
@@ -390,12 +390,12 @@ func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 // layer. The deduplication of concurrent sends is tested implicitly by
 // TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close.
 func TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:429-437
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:524-533
 	t.Skip("FixMe: TypeScript Promise in-flight state has no direct Go engine equivalent — covered implicitly by concurrent race test")
 }
 
 // ---- Case 10 --------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:460-521
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:538-626
 // (#sendUpdate retry — up to 2 re-queue cycles on transport error, cancel on 3rd)
 //
 // Untranslatable at the engine layer: error counting lives inside
@@ -403,19 +403,19 @@ func TestHandlerParity_SKIP_SendAlreadyInProgress_Deferred(t *testing.T) {
 // a pure callback — transport errors are handled by the caller of the Reporter,
 // not by the subscription engine.
 func TestHandlerParity_SKIP_SendUpdateRetryCount(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:475-509
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:578-609
 	t.Skip("FixMe: go-fabric gap — send-error retry count (≤2 re-queue, cancel on 3rd) lives in the transport layer above the engine; drift L10-Dxx-FUTURE")
 }
 
 // ---- Case 11 --------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:666-678
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:788-808
 // (close() — idempotent: double-close is a no-op)
 //
 // Manager.Close must return ErrNotFound on the second call (already removed from map);
 // the subscription must remain IsClosed() = true.
 func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:666-668
-	// (#isClosed early-return guard)
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:797-799
+	// (#close returns when #markClosed finds it closed)
 	t.Parallel()
 	m := newManager(subscription.Config{}, nil) //nolint:staticcheck // no reporter needed
 
@@ -437,7 +437,7 @@ func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
 }
 
 // ---- Case 12 --------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:549-566
+// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 // (KeepSubscriptions=false → ClosePeer before admitting new subscription)
 //
 // When a SubscribeRequest arrives with KeepSubscriptions=false the InteractionServer
@@ -445,7 +445,7 @@ func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
 // before admitting the new one. After ClosePeer the quota must be freed so the
 // new subscribe succeeds.
 func TestHandlerParity_KeepSubscriptionsFalse_ClosePeerFreesQuota(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:549-566
+	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 	// (keepSubscriptions=false path: existing subs cleared before new admission)
 	t.Parallel()
 	cfg := subscription.Config{MaxSubscriptionsPerFabric: 1}
@@ -489,14 +489,14 @@ func TestHandlerParity_KeepSubscriptionsFalse_ClosePeerFreesQuota(t *testing.T) 
 }
 
 // ---- Case 14 --------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:399-427
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:458-482
 // (#prepareDataUpdate — MinIntervalFloor respected: second change within floor
 // does not immediately fire a second report)
 //
 // Validates that after a dirty report fires, a second OnAttributeChanged within
 // MinIntervalFloor does NOT produce another reporter call until the floor elapses.
 func TestHandlerParity_PrepareDataUpdate_SecondChangeWithinFloor_Deferred(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:399-427
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:458-482
 	// (#prepareDataUpdate MinIntervalFloor guard)
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
@@ -730,8 +730,8 @@ func TestSubscribe_ReplaceSessionDuplicate_QuotaFreedForResubscribe(t *testing.T
 }
 
 // ---- Case 15 --------------------------------------------------------------
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:200-215
-// (#constructor — EventRequests stored into this.#eventPaths)
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:172-175
+// (#constructor — the request, its EventRequests included, is kept)
 //
 // When a SubscribeRequest carries EventRequests, the Manager must store them
 // as EventPaths on the Subscription so the event fan-out in
@@ -743,8 +743,8 @@ func TestSubscribe_ReplaceSessionDuplicate_QuotaFreedForResubscribe(t *testing.T
 // right subscription. Without this fix OnEventFired finds no matching
 // EventPaths and the event silently drops.
 func TestHandlerParity_EventPathsWiredFromSubscribeArgs(t *testing.T) {
-	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:200-215
-	// (#constructor eventPaths init)
+	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:172-175
+	// (#constructor keeps the request)
 	t.Parallel()
 	m := newManager(subscription.Config{}, nil)
 

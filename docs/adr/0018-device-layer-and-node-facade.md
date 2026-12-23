@@ -206,7 +206,7 @@ clusters on the FloodlightCamera endpoint, both types in its
 DeviceTypeList) was considered on the owner's request (2026-10-28) and is
 not offered, because matter.js does not count it: `candidatesOf`
 (`DeviceTypeConformance.ts:587-599` at `862ad75f`) takes the composing
-endpoint itself only when the component is a utility device type it lists
+endpoint itself only for a utility device type in its own list
 (`listsUtility`, :601-613), and OnOffLight, Camera and Doorbell are
 simple; the rest of the candidates come from the composition scope, the
 endpoint's children (`ResolvedEndpoint.ts:216-243`), never the endpoint.
@@ -323,7 +323,10 @@ state change. matter.js references are at `db91886c`.
   above.
 - **UniqueID.** 32 random characters (`BasicInformationServer.ts:161-169`)
   with the quality `FN` (`:157-159`; for the bridged server
-  `BridgedDeviceBasicInformationServer.ts:93-95`), unchanged.
+  `BridgedDeviceBasicInformationServer.ts:93-95`), unchanged. Since
+  2026-12-23 a host may state it (`BridgedDeviceBasicInformationServer.ts:39-43`
+  creates one only where there is none); without one it stays the hash of the
+  StableKey.
 
 `notes/parity/by_design.md` withdraws
 `BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed` and

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/color-control/ColorControlServer.ts (matter.js) — pin lifts are followed function by function.
 
 package light
 
@@ -53,8 +55,8 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 	// :87-89), as LevelControl's recall does (cluster/levelcontrol/scenes.go).
 	tenths := float64(transitionMs) / 100
 
-	// §3.2.7.1 makes EnhancedColorMode a mandatory scene field whatever the
-	// features; a scene without it is in the hue and saturation mode.
+	// Hue and saturation when the scene lacks EnhancedColorMode, which
+	// §3.2.7.1 has in every scene.
 	mode := ColorModeHueSaturation
 	if v, ok := values[ccdef.AttrEnhancedColorMode]; ok {
 		if v > uint64(ColorModeEnhancedHueSaturation) {
@@ -93,15 +95,13 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 		}
 	}
 	s.stopAllColorMovement()
-	if err := s.setEnhancedColorMode(ctx, mode); err != nil {
-		return err
-	}
+	s.setEnhancedColorMode(ctx, mode)
 	return move(ctx)
 }
 
-// sceneColorMove is matter.js #sceneColorMove (ColorControlServer.ts
-// :2017-2066 at effbe2151): the move to the colour a scene stores for a
-// colour mode, or nil where the scene lacks a value of that mode.
+// sceneColorMove returns the function that moves to the values of a colour
+// mode, nil when one of them is not in values. Mirrors matter.js
+// #sceneColorMove (ColorControlServer.ts:2017-2066 at effbe2151).
 func (s *ColorControlServer) sceneColorMove(mode ccdef.EnhancedColorModeEnum, values map[datatype.AttributeID]uint64, tenths float64) func(context.Context) error {
 	sat, hasSat := values[ccdef.AttrCurrentSaturation]
 	sat = min(sat, maxSaturationValue)

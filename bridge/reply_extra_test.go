@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -24,7 +24,7 @@ func TestDebugReplyError_NilError_IsNoop(t *testing.T) {
 	// nil error → must not log, must not panic (review II, R2-P5-tassert-05).
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1234}
+	src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1234}}
 	debugReplyError(logger, "test-stage", src, nil)
 	if buf.Len() != 0 {
 		t.Fatalf("a nil error logged %q", buf.String())
@@ -40,7 +40,7 @@ func TestDebugReplyError_NilError_IsNoop(t *testing.T) {
 func TestDebugReplyError_NonNilError_DoesNotPanic(t *testing.T) {
 	t.Parallel()
 	logger := slog.Default()
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+	src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}}
 	debugReplyError(logger, "encrypt", src, errors.New("test error"))
 }
 

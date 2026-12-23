@@ -24,7 +24,7 @@ function:
 
 1. **Pre-dispatch gates** — absorb a `StatusResponse` (MRP-level ack,
    no dispatch); reject a non-request opcode; reject Read / Subscribe /
-   Timed over a Secure Group session (Matter §8.5.7); drop silently when
+   Timed over a Secure Group session (Matter §8.2.4); drop silently when
    no dispatcher is attached.
 2. **TLV decode** — per-opcode `im.Unmarshal*TLV`.
 3. **Per-opcode handling** — Read / Write / Invoke / Subscribe / Timed,
@@ -62,7 +62,7 @@ const (
     imGateProceed           imGateAction = iota // decode + dispatch
     imGateAbsorbStatusResp                       // StatusResponse: MRP ack, no dispatch
     imGateRejectUnsupported                      // non-request opcode
-    imGateRejectGroupSession                     // Read/Subscribe/Timed over a group session (§8.5.7)
+    imGateRejectGroupSession                     // Read/Subscribe/Timed over a group session (§8.2.4)
 )
 
 func classifyIMOpcode(opcode uint8, sessionType message.SessionType) imGateAction

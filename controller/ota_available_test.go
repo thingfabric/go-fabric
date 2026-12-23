@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -67,7 +67,7 @@ func TestOTAAvailableUpdateSurvivesAControllerRestart(t *testing.T) {
 	run(func(ctx context.Context) (err error) { first, err = controller.New(ctx, cfg); return err })
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
-		n, err = first.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = first.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	p, ok := n.PeerAddress()

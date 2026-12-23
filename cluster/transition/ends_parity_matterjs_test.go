@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package transition_test
 
@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/transition"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // journal is an engine whose callbacks write one ordered log: "settle:x",
@@ -20,23 +21,23 @@ import (
 // "apply:x=v".
 type journal struct {
 	mu      sync.Mutex
-	values  map[string]float64
+	values  map[datatype.AttributeID]float64
 	log     []string
-	applied map[int64]map[string]float64
+	applied map[int64]map[datatype.AttributeID]float64
 	start   time.Time
 	fail    bool
 	engine  *transition.Engine
 }
 
-func newJournal(props map[string]transition.Property, values map[string]float64) *journal {
-	j := &journal{values: values, applied: map[int64]map[string]float64{}, start: time.Now()}
+func newJournal(props []transition.Property, values map[datatype.AttributeID]float64) *journal {
+	j := &journal{values: values, applied: map[int64]map[datatype.AttributeID]float64{}, start: time.Now()}
 	j.engine = transition.New(transition.Config{
 		Manage:     true,
 		Properties: props,
-		Read: func(name string) (float64, bool) {
+		Read: func(id datatype.AttributeID) (float64, bool) {
 			j.mu.Lock()
 			defer j.mu.Unlock()
-			v, ok := j.values[name]
+			v, ok := j.values[id]
 			return v, ok
 		},
 		Apply: func(changes []transition.Change) error {
@@ -47,16 +48,16 @@ func newJournal(props map[string]transition.Property, values map[string]float64)
 			}
 			ms := time.Since(j.start).Milliseconds()
 			for _, c := range changes {
-				j.values[c.Name] = c.Value
+				j.values[c.Attribute] = c.Value
 				if j.applied[ms] == nil {
-					j.applied[ms] = map[string]float64{}
+					j.applied[ms] = map[datatype.AttributeID]float64{}
 				}
-				j.applied[ms][c.Name] = c.Value
+				j.applied[ms][c.Attribute] = c.Value
 			}
 			return nil
 		},
 		RemainingTimeChanged: func() { j.add(fmt.Sprintf("time:%d", j.engine.RemainingTime())) },
-		Settled:              func(name string) { j.add("settle:" + name) },
+		Settled:              func(id datatype.AttributeID) { j.add("settle:" + names[id]) },
 	})
 	return j
 }
@@ -81,18 +82,21 @@ func (j *journal) reset() {
 	j.mu.Unlock()
 }
 
-var twoLevels = map[string]transition.Property{"a": {Min: 0, Max: 254}, "b": {Min: 0, Max: 254}}
+// names are the attributes' names in the log.
+var names = map[datatype.AttributeID]string{attrA: "a", attrB: "b", attrHue: "hue"}
+
+var twoLevels = []transition.Property{{Attribute: attrA, Min: 0, Max: 254}, {Attribute: attrB, Min: 0, Max: 254}}
 
 // TestOnEndRunsAtEveryEnd pins the table of matter.js Transition.onEnd
-// (Transitions.ts:1103-1122 at effbe2151): after the value when the target
+// (Transitions.ts:1104-1122 at effbe2151): after the value when the target
 // is reached; at the conclusion of a cancelling or replacing command,
 // after the values and before RemainingTime; before Stop returns; never on
 // Close or a failing step.
 func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	t.Run("reached", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 20, OnEnd: j.hook("a")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 20, OnEnd: j.hook("a")})
 			sleep(3 * time.Second)
 			if got, want := j.entries(), []string{"time:20", "settle:a", "end:a", "time:0"}; !slices.Equal(got, want) {
 				t.Errorf("log %v, want %v", got, want)
@@ -101,11 +105,11 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	})
 	t.Run("cancel", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200, OnEnd: j.hook("a")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("a")})
 			sleep(time.Second)
 			j.reset()
-			j.engine.Cancel("a")
+			j.engine.Cancel(attrA)
 			if got, want := j.entries(), []string{"settle:a", "end:a", "time:0"}; !slices.Equal(got, want) {
 				t.Errorf("log %v, want %v", got, want)
 			}
@@ -113,11 +117,11 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	})
 	t.Run("replaced without a gradual transition", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200, OnEnd: j.hook("a")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("a")})
 			sleep(time.Second)
 			j.reset()
-			_ = j.engine.Start(transition.Transition{Name: "a", Target: 50})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Target: 50})
 			if got, want := j.entries(), []string{"settle:a", "end:a", "time:0"}; !slices.Equal(got, want) {
 				t.Errorf("log %v, want %v", got, want)
 			}
@@ -125,11 +129,11 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	})
 	t.Run("replaced by a gradual transition with its own hook", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200, OnEnd: j.hook("old")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("old")})
 			sleep(time.Second)
 			j.reset()
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 1, Target: 200, OnEnd: j.hook("new")})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 1, Target: 200, OnEnd: j.hook("new")})
 			if got := j.entries(); slices.Contains(got, "end:old") || slices.Contains(got, "settle:a") {
 				t.Errorf("log %v: the replacement continues the movement, no end", got)
 			}
@@ -137,11 +141,11 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	})
 	t.Run("replaced by a gradual transition without a hook", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200, OnEnd: j.hook("old")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("old")})
 			sleep(time.Second)
 			j.reset()
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 1, Target: 200})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 1, Target: 200})
 			if got := j.entries(); !slices.Contains(got, "end:old") || slices.Contains(got, "settle:a") {
 				t.Errorf("log %v: the replaced hook runs, the value is not settled", got)
 			}
@@ -149,10 +153,10 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	})
 	t.Run("stop", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200, OnEnd: j.hook("a")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("a")})
 			j.reset()
-			j.engine.Stop("a")
+			j.engine.Stop(attrA)
 			if got, want := j.entries(), []string{"end:a"}; !slices.Equal(got, want) {
 				t.Errorf("log %v, want %v", got, want)
 			}
@@ -160,10 +164,10 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 	})
 	t.Run("close and step error", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			j := newJournal(twoLevels, map[string]float64{"a": 0, "b": 0})
-			_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200, OnEnd: j.hook("a")})
+			j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
+			_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200, OnEnd: j.hook("a")})
 			j.engine.Close()
-			_ = j.engine.Start(transition.Transition{Name: "b", Rate: 10, Target: 200, OnEnd: j.hook("b")})
+			_ = j.engine.Start(transition.Transition{Attribute: attrB, Rate: 10, Target: 200, OnEnd: j.hook("b")})
 			j.mu.Lock()
 			j.fail = true
 			j.mu.Unlock()
@@ -183,16 +187,16 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 // RemainingTime once (Transitions.ts #commandEndOf :178-207 at effbe2151).
 func TestCommandReportsItsEndsOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		j := newJournal(twoLevels, map[string]float64{"a": 0, "b": 0})
-		_ = j.engine.StartAll(
-			transition.Transition{Name: "a", Rate: 10, Target: 200},
-			transition.Transition{Name: "b", Rate: 10, Target: 100},
+		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
+		_ = j.engine.Start(
+			transition.Transition{Attribute: attrA, Rate: 10, Target: 200},
+			transition.Transition{Attribute: attrB, Rate: 10, Target: 100},
 		)
 		sleep(time.Second)
 		j.reset()
 		cmd := j.engine.Command()
-		cmd.Cancel("a")
-		cmd.Cancel("b")
+		cmd.Cancel(attrA)
+		cmd.Cancel(attrB)
 		if got := j.entries(); len(got) != 0 {
 			t.Fatalf("log %v before the conclusion", got)
 		}
@@ -206,15 +210,33 @@ func TestCommandReportsItsEndsOnce(t *testing.T) {
 	// MoveColor holding an idle axis, #moveXy and #holdAxis,
 	// ColorControlServer.ts:968-983 at effbe2151).
 	synctest.Test(t, func(t *testing.T) {
-		j := newJournal(twoLevels, map[string]float64{"a": 0, "b": 0})
-		_ = j.engine.Start(transition.Transition{Name: "b", Rate: 10, Target: 200})
+		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
+		_ = j.engine.Start(transition.Transition{Attribute: attrB, Rate: 10, Target: 200})
 		sleep(time.Second)
 		j.reset()
 		cmd := j.engine.Command()
-		cmd.Cancel("b")
-		_ = cmd.Start(transition.Transition{Name: "a", Rate: 10, Target: 250})
+		cmd.Cancel(attrB)
+		_ = cmd.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 250})
 		cmd.Conclude()
 		if got, want := j.entries(), []string{"time:250", "settle:b"}; !slices.Equal(got, want) {
+			t.Errorf("log %v, want %v", got, want)
+		}
+	})
+}
+
+// TestCancelAllSettlesInTheOrderOfTheConfiguration: a cancel of everything
+// settles the configured properties in their order, whichever of them move,
+// and then what else runs (matter.js cancel without names,
+// Transitions.ts:550-551 at effbe2151).
+func TestCancelAllSettlesInTheOrderOfTheConfiguration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		props := []transition.Property{{Attribute: attrB, Max: 254}, {Attribute: attrA, Max: 254}}
+		j := newJournal(props, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
+		_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200})
+		sleep(time.Second)
+		j.reset()
+		j.engine.CancelAll()
+		if got, want := j.entries(), []string{"settle:b", "settle:a", "time:0"}; !slices.Equal(got, want) {
 			t.Errorf("log %v, want %v", got, want)
 		}
 	})
@@ -229,9 +251,9 @@ func TestCommandReportsItsEndsOnce(t *testing.T) {
 // Transitions.ts:401-427 at effbe2151).
 func TestLastStepLandsAtTheEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		j := newJournal(twoLevels, map[string]float64{"a": 0})
+		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
 		// 25 units at 100/s: 250 ms.
-		_ = j.engine.Start(transition.Transition{Name: "a", Rate: 100, Target: 25})
+		_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 100, Target: 25})
 		sleep(time.Second)
 		j.mu.Lock()
 		defer j.mu.Unlock()
@@ -240,7 +262,7 @@ func TestLastStepLandsAtTheEnd(t *testing.T) {
 				t.Errorf("no step at %d ms (steps %v)", ms, j.applied)
 			}
 		}
-		if got := j.applied[250]["a"]; got != 25 {
+		if got := j.applied[250][attrA]; got != 25 {
 			t.Errorf("value at 250 ms = %v, want the target 25", got)
 		}
 		if len(j.applied) != 3 {
@@ -255,12 +277,12 @@ func TestLastStepLandsAtTheEnd(t *testing.T) {
 // Transitions.ts:292-296 at effbe2151; #5074).
 func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		props := map[string]transition.Property{"hue": {Min: 0, Max: 254, Cyclic: true}}
-		j := newJournal(props, map[string]float64{"hue": 254})
-		_ = j.engine.Start(transition.Transition{Name: "hue", Rate: 10, NoTarget: true})
+		props := []transition.Property{{Attribute: attrHue, Min: 0, Max: 254, Cyclic: true}}
+		j := newJournal(props, map[datatype.AttributeID]float64{attrHue: 254})
+		_ = j.engine.Start(transition.Transition{Attribute: attrHue, Rate: 10, NoTarget: true})
 		sleep(100 * time.Millisecond)
 		j.mu.Lock()
-		got := j.values["hue"]
+		got := j.values[attrHue]
 		j.mu.Unlock()
 		// 254 + 1 wraps to the minimum.
 		if got != 0 {
@@ -270,19 +292,20 @@ func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {
 	})
 }
 
-// TestZeroAfterAShortTransitionWhereSomethingWasReported: RemainingTime 0
-// is reported once nothing steps wherever the last reported value is above
-// 0, also at the end of a transition shorter than one second (matter.js
-// #reportEndIfNoStepsLeft :487-492; suppressReportingRemainingTimeOnFinish
-// is no longer read, :1171-1174 at effbe2151).
+// TestZeroAfterAShortTransitionWhereSomethingWasReported: RemainingTime 0 is
+// reported once nothing steps wherever the last reported value is above 0,
+// also at the end of a transition shorter than one second (matter.js
+// #reportEndIfNoStepsLeft Transitions.ts:487-492;
+// suppressReportingRemainingTimeOnFinish is no longer read, :1171-1174 at
+// effbe2151).
 func TestZeroAfterAShortTransitionWhereSomethingWasReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		j := newJournal(twoLevels, map[string]float64{"a": 0})
-		_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 200})
+		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
+		_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200})
 		sleep(time.Second)
 		// A gradual replacement of half a second: its start is not
 		// reported, its end is.
-		_ = j.engine.Start(transition.Transition{Name: "a", Rate: 10, Target: 15})
+		_ = j.engine.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 15})
 		sleep(time.Second)
 		if got, want := j.entries(), []string{"time:200", "settle:a", "time:0"}; !slices.Equal(got, want) {
 			t.Errorf("log %v, want %v", got, want)

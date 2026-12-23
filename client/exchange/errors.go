@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -13,14 +13,13 @@ import (
 
 // Errors of the exchange layer. The classes follow matter.js
 // packages/protocol/src/peer/PeerCommunicationError.ts and
-// packages/protocol/src/protocol/errors.ts at 0ceb202d; a caller tests
+// packages/protocol/src/protocol/errors.ts at effbe2151; a caller tests
 // them with errors.Is.
 var (
-	// ErrTransient is the class of every error after which the peer may
-	// still be present but cannot be reached right now — matter.js
-	// TransientPeerCommunicationError (PeerCommunicationError.ts:19).
+	// ErrTransient is the class of the failures a new attempt can get past:
 	// [PeerUnresponsiveError], [PeerMessageMissingError] and
-	// [StatusReportError] are transient.
+	// [StatusReportError] wrap it. matter.js's class is
+	// TransientPeerCommunicationError (PeerCommunicationError.ts:19).
 	ErrTransient = errors.New("exchange: transient peer communication error")
 
 	// ErrNetwork wraps a failure of the socket to send — matter.js
@@ -29,27 +28,27 @@ var (
 
 	// ErrRetransmissionLimit is matter.js RetransmissionLimitReachedError
 	// (packages/protocol/src/protocol/errors.ts:17, deprecated there and thrown by no exchange at
-	// db91886c). It is kept so the handshakes' "do not report an error to
+	// effbe2151). It is kept so the handshakes' "do not report an error to
 	// a peer we cannot reach" rule names the same three classes matter.js
-	// names (PaseClient.ts:101, CaseClient.ts:89).
+	// names (PaseClient.ts:101, CaseClient.ts:91).
 	ErrRetransmissionLimit = errors.New("exchange: retransmission limit reached")
 
 	// ErrFlow is a call the exchange's state forbids — a second send
-	// while the previous message is unacknowledged (MessageExchange.ts:669-673),
-	// a message that fails to acknowledge our pending one
-	// (MessageExchange.ts:493-504) — matter.js MatterFlowError.
+	// while the previous message is unacknowledged (MessageExchange.ts:715-719
+	// at effbe2151), a message that fails to acknowledge our pending one
+	// (:534-547) — matter.js MatterFlowError.
 	ErrFlow = errors.New("exchange: flow error")
 
 	// ErrExchangeClosed is returned by a call on a closed exchange
-	// (MessageExchange.ts:606-608, ClosedError).
+	// (MessageExchange.ts:649-651, ClosedError).
 	ErrExchangeClosed = errors.New("exchange: exchange closed")
 
 	// ErrSessionClosed is returned by a call on a closed session
-	// (matter.js SessionClosedError, protocol/errors.ts:35).
+	// (matter.js SessionClosedError, protocol/errors.ts:49).
 	ErrSessionClosed = errors.New("exchange: session closed")
 
 	// ErrUnexpectedMessage is a reply the exchange did not expect — an
-	// ack-only send answered with data (MessageExchange.ts:815-817).
+	// ack-only send answered with data (MessageExchange.ts:875-877).
 	ErrUnexpectedMessage = errors.New("exchange: unexpected message")
 
 	// ErrMessageTooLarge is a message above the TCP limit of its session —
@@ -61,15 +60,19 @@ var (
 	// at effbe2151), thrown by MessageChannel.ts:106-112.
 	ErrMessageTooLarge = errors.New("exchange: message exceeds the TCP limit")
 
+	// ErrReceiveAborted ends an [Exchange.Next] whose
+	// [ReceiveOptions].Abort closed: no verdict on the peer.
+	ErrReceiveAborted = errors.New("exchange: receive aborted")
+
 	// ErrNoSessionID is returned when every session id is taken and no
-	// session can be closed to free one (SessionManager.ts:515-523).
+	// session can be closed to free one (SessionManager.ts:613-616).
 	ErrNoSessionID = errors.New("exchange: no session id available")
 )
 
 // UnexpectedMessageError is the message that answered a send expecting an
 // acknowledgement only — matter.js UnexpectedMessageError
-// (protocol/errors.ts:22-28) with its receivedMessage, thrown at
-// MessageExchange.ts:815-817, which InteractionMessenger.ts:1155-1161
+// (protocol/errors.ts:22-30) with its receivedMessage, thrown at
+// MessageExchange.ts:875-877, which InteractionMessenger.ts:846-851
 // inspects. It matches [ErrUnexpectedMessage].
 type UnexpectedMessageError struct {
 	Message *Message
@@ -101,7 +104,7 @@ func (e *PeerUnresponsiveError) Is(target error) bool { return target == ErrTran
 
 // PeerMessageMissingError is an expected message that did not arrive on
 // the exchange before the timeout — matter.js PeerMessageMissingError
-// (PeerCommunicationError.ts:57), raised by MessageExchange.ts:854-856.
+// (PeerCommunicationError.ts:55), raised by MessageExchange.ts:914-916.
 type PeerMessageMissingError struct {
 	// Timeout is the wait that expired.
 	Timeout time.Duration
@@ -123,8 +126,8 @@ func (e *PeerMessageMissingError) Is(target error) bool {
 
 // PeerInitiatedCloseError is the cause a session ends with when the peer
 // closed it with a CloseSession StatusReport — matter.js
-// PeerInitiatedCloseError (PeerCommunicationError.ts:71-75), raised by
-// NodeSession.handlePeerClose (NodeSession.ts:305-309). It is transient.
+// PeerInitiatedCloseError (PeerCommunicationError.ts:81-85), raised by
+// NodeSession.handlePeerClose (NodeSession.ts:406-410). It is transient.
 type PeerInitiatedCloseError struct{}
 
 func (*PeerInitiatedCloseError) Error() string { return "exchange: session ended by peer" }
@@ -134,7 +137,7 @@ func (*PeerInitiatedCloseError) Is(target error) bool { return target == ErrTran
 
 // StatusReportError is a StatusReport the peer answered with that is not
 // Success — matter.js ChannelStatusResponseError
-// (SecureChannelMessenger.ts:32-52, thrown at :234-259). It is transient.
+// (SecureChannelMessenger.ts:32-52, thrown at :251-276). It is transient.
 type StatusReportError struct {
 	Report mrp.StatusReport
 }
@@ -149,7 +152,7 @@ func (e *StatusReportError) Is(target error) bool { return target == ErrTransien
 
 // CheckStatusReport returns a [*StatusReportError] unless payload is a
 // StatusReport with general code Success and protocol code Success
-// (SESSION_ESTABLISHMENT_SUCCESS) — SecureChannelMessenger.ts:234-259
+// (SESSION_ESTABLISHMENT_SUCCESS) — SecureChannelMessenger.ts:251-276
 // throwIfErrorStatusReport. A body too short to decode is an
 // [ErrUnexpectedMessage].
 func CheckStatusReport(payload []byte) error {

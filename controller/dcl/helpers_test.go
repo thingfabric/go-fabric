@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dcl
 
@@ -448,7 +448,7 @@ func newTestPKI(t *testing.T) testPKI {
 }
 
 // csaKey001 is the CSA "Certification Declaration Signing Key 001" of the
-// embedded snapshot data, a certificate the CSA CD root issued.
+// embedded snapshot data, one of those the CSA CD root signed.
 func csaKey001(t *testing.T) testCert {
 	t.Helper()
 	der, err := os.ReadFile(filepath.Join("snapshot", "data", "cd-signers", "FE343F959947763B61EE4539131338494FE67D8E.der"))
@@ -465,10 +465,10 @@ func csaKey001(t *testing.T) testCert {
 // futureSKID names the stand-in for a future CSA CD signing key.
 const futureSKID = "C0FFEE00C0FFEE00C0FFEE00C0FFEE00C0FFEE00"
 
-// csaFutureSigner is CSA signing key 001 with another subject key
-// identifier, a stand-in for a CSA key that is not built in
-// (DclCertificateServiceTest.ts:1758-1777 at effbe2151); the CSA root
-// cannot sign it here, so standInCSA accepts exactly its DER.
+// csaFutureSigner is a CD signer this build does not know
+// (DclCertificateServiceTest.ts:1758-1777 at effbe2151). It is made from
+// signing key 001 by changing the subject key identifier, which breaks the
+// root's signature; standInCSA lets exactly this DER pass.
 func csaFutureSigner(t *testing.T) testCert {
 	t.Helper()
 	k := csaKey001(t)
@@ -481,12 +481,12 @@ func csaFutureSigner(t *testing.T) testCert {
 	return testCert{der: der, cert: c}
 }
 
-// standInCSA lets the store take signer as CSA-issued, as the matter.js
+// standInCSA is a check that takes signer as CSA-issued, as the matter.js
 // test's crypto accepts the root's signature over its TBSCertificate; every
 // other certificate is checked as attestation.VerifyCDSignerCertificate
 // checks it.
-func standInCSA(s *CertificateStore, signer testCert) {
-	s.verifyCDSigner = func(der, skid []byte) (*ecdsa.PublicKey, error) {
+func standInCSA(signer testCert) cdSignerCheck {
+	return func(der, skid []byte) (*ecdsa.PublicKey, error) {
 		if bytes.Equal(der, signer.der) && bytes.Equal(skid, signer.cert.SubjectKeyId) {
 			return attestation.P256Key(signer.cert)
 		}

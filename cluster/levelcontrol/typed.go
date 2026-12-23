@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package levelcontrol
 
@@ -39,13 +39,13 @@ var (
 // from the port, so it is not the server's to set: [specserver.ErrNotHeld]); a
 // running transition is not stopped — its next step overwrites the value,
 // as matter.js's next step overwrites a state write
-// (packages/node/src/behavior/Transitions.ts:455-534, :537-574); matter.js
+// (packages/node/src/behavior/Transitions.ts:657-749, :755-803 at effbe2151); matter.js
 // ends the transition only when the written value equals its target
-// (:659-693 #instrumentProperty), which the engine does not mirror. OnLevel
+// (:926-957 #instrumentProperty), which the engine does not mirror. OnLevel
 // and Options go to the port (the held state of [New]) first — a write the
 // port refuses undoes the port's writes before it, so the set stays all or
-// nothing —, StartUpCurrentLevel is the server's, and MinLevel and
-// MaxLevel accept their fixed values only.
+// nothing —, StartUpCurrentLevel, OnOffTransitionTime and DefaultMoveRate are
+// the server's, and MinLevel and MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
@@ -85,7 +85,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	// differs from before, as the controller's write does
 	// ([Server.MatterWrite]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
-	// db91886c (#noteIfChanged notes nothing for an equal value).
+	// effbe2151 (#noteIfChanged notes nothing for an equal value).
 	changed, err := s.setOnPort(ctx, checked)
 	if err != nil {
 		return err
@@ -96,13 +96,8 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 		case lvldef.AttrCurrentLevel:
 			s.held.setLevel(setUint8(c.v))
 			level = true
-		case lvldef.AttrStartUpCurrentLevel:
-			next := setUint8(c.v)
-			s.mu.Lock()
-			differs := !equalLevel(s.startUp, next)
-			s.startUp = next
-			s.mu.Unlock()
-			if differs {
+		case lvldef.AttrStartUpCurrentLevel, lvldef.AttrOnOffTransitionTime, lvldef.AttrDefaultMoveRate:
+			if s.setHeldValue(c.id, c.v) {
 				changed = append(changed, c.id)
 			}
 		}

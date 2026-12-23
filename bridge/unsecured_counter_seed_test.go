@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -46,7 +46,7 @@ func TestUnsecuredCounterAndExchangeIDStartRandom(t *testing.T) {
 // TestOutboundExchangeIDUsesTheFull16Bits — a device-initiated exchange
 // id runs through the whole 16-bit space and wraps past 0xFFFF to 0, as
 // matter.js ExchangeCounter.getIncrementedCounter does
-// (packages/protocol/src/protocol/ExchangeManager.ts:801-807).
+// (packages/protocol/src/protocol/ExchangeManager.ts:810-816).
 func TestOutboundExchangeIDUsesTheFull16Bits(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -76,7 +76,7 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 		}
 
 		// KeySetRemove takes the entries naming the set with it
-		// (core§11.2.7.4.1; matter.js keySetRemove filters groupKeyMap).
+		// (core§11.2.7.4; matter.js keySetRemove filters groupKeyMap).
 		if _, _, status, _ := invokeResult(t, gh.invoke(0, gkmCluster, gkmCmdKeySetRemove, putUint16Field(keySetID))); status != 0 {
 			t.Fatalf("KeySetRemove: %v", status)
 		}

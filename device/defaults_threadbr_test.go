@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/datatype"
@@ -23,7 +24,7 @@ func threadbrCases() (cases []struct {
 ) {
 	build := func() (*Device, error) {
 		srv := otbrtest.New(otbrtest.Options{})
-		c, err := otbr.NewClient(otbr.Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second})
+		c, err := otbr.NewClient(otbr.Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 		if err != nil {
 			return nil, err
 		}

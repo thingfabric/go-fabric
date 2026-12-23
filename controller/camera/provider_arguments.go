@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -49,9 +49,9 @@ const (
 	iceCandidateStruct = "WebRtcTransportDefinitions.ICECandidateStruct"
 )
 
-// originatingEndpointID is controller-owned: the session layer states the
-// requestor's own endpoint over any value a caller states
-// (providerSessions.establishOwned), so the contract does not judge it.
+// originatingEndpointID is exempt from the check, as
+// providerSessions.establish writes its own value.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:119-120
 // at 0bd06f2.
 const originatingEndpointID = "OriginatingEndpointId"
@@ -104,7 +104,7 @@ func stringCheck(f *spec.Field) fieldCheck {
 // encoded request.
 func listCheck(f *spec.Field) fieldCheck {
 	if f.Type.Entry == nil {
-		panic("camera: the Matter model states no entry type for " + f.Name)
+		panic("camera: no entry type in the model for field " + f.Name)
 	}
 	entry := *f.Type.Entry
 	if f.Constraint.Entry != nil {
@@ -210,17 +210,18 @@ type fieldContract struct {
 	check     fieldCheck
 	mandatory bool
 	nullable  bool
-	// nullGates are the model names of the fields whose null this field's
-	// conformance is conditioned on.
+	// nullGates are the fields that must be null for this one to have a
+	// meaning.
 	nullGates []string
 }
 
-// nullComparedNames collects the names a conformance compares to null:
-// ProvideOffer.StreamUsage is "WebRTCSessionID == null, O" (§11.5.6.3). It
-// does not descend into ! or |, where the meaning would invert or vanish.
+// nullComparedNames reads nullGates out of a conformance such as
+// ProvideOffer.StreamUsage's "WebRTCSessionID == null, O" (§11.5.6.3). Only
+// comparisons that stand alone or under & are gates.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:197-226
 // at 0bd06f2.
-func nullComparedNames(c spec.Conformance, into *[]string) {
+func nullComparedNames(c schema.Conformance, into *[]string) {
 	switch c.Op {
 	case schema.ConfOtherwise:
 		for _, clause := range c.Args {
@@ -247,7 +248,7 @@ func nullComparedNames(c spec.Conformance, into *[]string) {
 // isMandatory is matter.js's Conformance.isMandatory: M, or an otherwise
 // list whose first M comes before any P (packages/model/src/aspects/Conformance.ts:84-100
 // of matter.js at effbe2151).
-func isMandatory(c spec.Conformance) bool {
+func isMandatory(c schema.Conformance) bool {
 	switch c.Op {
 	case schema.ConfMandatory:
 		return true
@@ -368,9 +369,10 @@ func requestFields(name string) []spec.Field {
 	return commandFields(wpdef.Definition, name)
 }
 
-// providerContracts are built when the package loads, so a Matter model
-// this boundary cannot describe stops the program at start. Mirrors
-// matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
+// providerContracts are package variables on purpose, so an unusable model
+// shows at the start and not at the first offer.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
 // at 0bd06f2.
 var providerContracts = func() map[string]*fieldsContract {
 	contracts := make(map[string]*fieldsContract, len(providerCommandNames))
@@ -467,10 +469,10 @@ func checkProviderRequest[R ProviderRequest](req R, target string) (name string,
 	return name, notices, err
 }
 
-// fieldsPastTheirGate words a notice for each field the cluster describes
-// for a new session only (§11.5.6.3) that a request stating its gate
-// carries. They are forwarded, not refused: the camera decides. Mirrors
-// matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:346-373
+// fieldsPastTheirGate tells the host of fields that make no sense in a
+// re-offer (§11.5.6.3). They are notices only; the request goes out as it is.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:346-373
 // at 0bd06f2.
 func fieldsPastTheirGate(name string, contract *fieldsContract, stated map[uint32]spec.Node, target string) []string {
 	var notices []string
@@ -497,7 +499,7 @@ func fieldsPastTheirGate(name string, contract *fieldsContract, stated map[uint3
 			forTarget = " for " + target
 		}
 		notices = append(notices, fmt.Sprintf(
-			"%s%s states %s while %s is %s. The cluster describes %s for a request whose %s is null, so the camera may ignore %s; this boundary does not change %s.",
+			"%s%s has %s, and %s is %s. The cluster has %s in requests with a null %s only; the camera may ignore %s, and the controller sends %s unchanged.",
 			name, forTarget, strings.Join(statedFields, ", "), gate.property, valueText(gateValue), them, gate.property, them, them))
 	}
 	return notices

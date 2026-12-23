@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package netinfra_test
 
@@ -104,6 +104,44 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 		t.Error("a 1-byte Extended PAN ID was saved")
 	}
 	mustT(t, mem.RemoveNetwork(ctx, exPanID2))
+}
+
+// growingStore is a store whose capacity the host raised while the server
+// runs.
+type growingStore struct {
+	*netinfra.MemoryThreadNetworkStore
+	capacity uint8
+}
+
+func (g *growingStore) Capacity() uint8 { return g.capacity }
+
+// TestThreadDirectoryKeepsTableAndAttributeTogether: ThreadNetworkTableSize
+// is fixed, so a store that holds more networks afterwards is refused whole:
+// no network is served that ThreadNetworks does not list, and none is stored
+// that the attribute would refuse.
+func TestThreadDirectoryKeepsTableAndAttributeTogether(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := &growingStore{netinfra.NewMemoryThreadNetworkStore(4), 1}
+	s, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store})
+	mustT(t, err)
+	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset1}); st != contract.StatusSuccess {
+		t.Fatal(st)
+	}
+	store.capacity = 4
+	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != contract.StatusResourceExhausted {
+		t.Errorf("AddNetwork beyond ThreadNetworkTableSize: %v, want RESOURCE_EXHAUSTED", st)
+	}
+	if held, _ := store.LoadNetworks(ctx); len(held) != 1 {
+		t.Errorf("the store holds %d networks after the refusal, want 1", len(held))
+	}
+	mustT(t, store.SaveNetwork(ctx, exPanID2, dataset2))
+	if err := s.ReloadNetworks(ctx); err == nil {
+		t.Error("a store beyond ThreadNetworkTableSize was taken")
+	}
+	if _, st := invoke(s, tdir.CmdGetOperationalDataset, tdir.GetOperationalDatasetRequest{ExtendedPanId: exPanID2}); st != contract.StatusNotFound {
+		t.Errorf("GetOperationalDataset of a network ThreadNetworks does not list: %v, want NOT_FOUND", st)
+	}
 }
 
 // TestThreadDirectoryReloadAndSet: ReloadNetworks reports a changed

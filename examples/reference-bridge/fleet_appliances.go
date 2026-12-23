@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -616,7 +616,7 @@ func (c rvcCleanChanger) ChangeToMode(_ context.Context, newMode uint8) (status 
 	running := v.runMode != rvcIdle
 	v.mu.Unlock()
 	if running {
-		return rvccdef.ModeChangeStatusInvalidInMode, "can not switch operative modes while the device is operating", nil
+		return rvccdef.ModeChangeStatusInvalidInMode, "the mode is locked during a cleaning run", nil
 	}
 	slog.Info("vacuum.clean_mode", slog.String("device", v.name), slog.Int("mode", int(newMode)))
 	return rvccdef.ModeChangeStatusSuccess, "", nil

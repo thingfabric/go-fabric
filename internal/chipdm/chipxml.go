@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to support/codegen/src/chipdm/load-data-model.ts (matter.js) — pin lifts are followed function by function.
+
+// Structure: parallel to support/codegen/src/chipdm/translate-conformance.ts (matter.js) — pin lifts are followed function by function.
+
+// Structure: parallel to support/codegen/src/chipdm/translate-constraint.ts (matter.js) — pin lifts are followed function by function.
+
+// Structure: parallel to support/codegen/src/chipdm/translate-aspects.ts (matter.js) — pin lifts are followed function by function.
 
 package chipdm
 
@@ -197,9 +205,9 @@ func (l *xmlLoader) addFile(dir, filename string, data []byte) error {
 	case "globals":
 		for _, node := range root.Children {
 			if node.tag() == "command" {
-				// Global commands (AtomicRequest, AtomicResponse): matter.js
-				// models them in the clusters that use them and does not
-				// compare them (load-data-model.ts globalCommands).
+				// Global commands (AtomicRequest, AtomicResponse) are compared
+				// neither here nor in matter.js, whose model has them per
+				// cluster (load-data-model.ts globalCommands).
 				l.uncompared("global commands", 1)
 				continue
 			}
@@ -297,8 +305,8 @@ func loadCluster(root *xmlNode, filename string) ([]*Cluster, error) {
 	if len(instances) > 0 {
 		return instances, nil
 	}
-	// A base cluster is named by its id-less clusterId entry, else by the
-	// root's name without its "Cluster" suffix.
+	// The entry without an id has the base's name. Without such an entry it is
+	// the root's, less "Cluster".
 	base := template
 	switch {
 	case len(identities) > 0:
@@ -423,8 +431,8 @@ func loadCommand(n *xmlNode) (*Element, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A derived cluster restates a command without its direction; it stays
-	// open and is inherited (load-data-model.ts loadCommand).
+	// No direction means that this is a derived cluster's and the base has it,
+	// so it stays open (load-data-model.ts loadCommand).
 	switch d, ok := n.attr("direction"); {
 	case !ok:
 	case d == "responseFromServer":
@@ -655,7 +663,7 @@ func loadContainedDeviceType(n *xmlNode) (*Requirement, error) {
 				return nil, fmt.Errorf("contained device type %s: %w", name, err)
 			}
 			// A cluster requirement of a contained device type states no
-			// side (all 14 at 6170af84, data_model/1.6.1). Its side is
+			// side (all 14 at 043d5633, data_model/1.6.1). Its side is
 			// left empty, not supplied: the comparison keys these rows on
 			// the cluster id and does not compare a side.
 			if _, stated := cl.attr("side"); !stated {
@@ -808,8 +816,8 @@ func isConformanceTag(tag string) bool {
 	return ok || tag == "otherwiseConform"
 }
 
-// translateConformance returns nil when CHIP states no conformance, which
-// is not the same as empty conformance.
+// translateConformance distinguishes a missing conformance, nil, from one that
+// is there and empty.
 func translateConformance(n *xmlNode) (*Conf, error) {
 	var defs []*xmlNode
 	for _, c := range n.Children {
@@ -851,7 +859,7 @@ func conformanceOf(n *xmlNode) (*Conf, error) {
 	case len(exprs) == 0:
 		c = &Conf{Op: flag}
 	case flag == opMandatory:
-		// Conditional mandatory conformance is the bare expression.
+		// "M" with a condition is written as the condition.
 		e, err := expressionOf(exprs[0])
 		if err != nil {
 			return nil, err
@@ -864,7 +872,7 @@ func conformanceOf(n *xmlNode) (*Conf, error) {
 		}
 		c = &Conf{Op: opOptionalIf, Args: []*Conf{e}}
 	default:
-		return nil, fmt.Errorf("<%s> does not support a conditional expression", n.tag())
+		return nil, fmt.Errorf("<%s> with a condition in it", n.tag())
 	}
 	return withChoice(n, c)
 }
@@ -883,7 +891,7 @@ func withChoice(n *xmlNode, c *Conf) (*Conf, error) {
 		return nil, err
 	}
 	if lo != nil && hi != nil && *lo != *hi {
-		return nil, fmt.Errorf("choice %s states both a minimum of %d and a maximum of %d", name, *lo, *hi)
+		return nil, fmt.Errorf("choice %s with a minimum, %d, and a maximum, %d", name, *lo, *hi)
 	}
 	num := 1
 	switch {
@@ -968,8 +976,8 @@ func expressionOf(n *xmlNode) (*Conf, error) {
 	return nil, fmt.Errorf("unsupported conformance expression element <%s>", n.tag())
 }
 
-// revisionOf recognizes CHIP's revision conformance, a comparison of the
-// current revision against a literal (translate-conformance.ts revisionOf).
+// revisionOf picks out conformance on ClusterRevision, in CHIP's XML a term
+// "revision >= n" (translate-conformance.ts revisionOf).
 func revisionOf(n *xmlNode) (*Conf, bool, error) {
 	if n.tag() != "greaterOrEqualTerm" || len(n.Children) != 2 {
 		return nil, false, nil

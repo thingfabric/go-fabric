@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -45,7 +45,7 @@ func TestDeviceTypeComponentInstances(t *testing.T) {
 	f.add("dim", c1, lightID).server(6)
 	got := f.check(l, c1)
 	wantKinds(t, got, "instanceCount device:Light#2")
-	if d := detailsOf(got); len(d) == 1 && d[0] != "No endpoint fills component device type Light: every endpoint that satisfies it fills another instance" {
+	if d := detailsOf(got); len(d) == 1 && d[0] != "No endpoint fills component device type Light: the endpoints that could fill it are needed for other instances" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -72,7 +72,7 @@ func TestDeviceTypeComponentInstances(t *testing.T) {
 	f.add("intruder", forbidding, lightID)
 	got = f.check(l, forbidding)
 	wantKinds(t, got, "disallowed device:Light")
-	if d := detailsOf(got); len(d) == 1 && d[0] != "Disallowed component device type Light is present on 1 endpoint(s)" {
+	if d := detailsOf(got); len(d) == 1 && d[0] != "The device type Light may not be a component here; endpoints with it: 1" {
 		t.Errorf("detail = %q", d[0])
 	}
 	wantKinds(t, f.check(l, f.add("empty", root, composer2ID)))
@@ -97,9 +97,9 @@ func TestDeviceTypeRanges(t *testing.T) {
 	}
 }
 
-// TestDeviceTypeOutsideNodeScope: an endpoint below no node endpoint takes
-// the conditions of its whole tree, and one below a nested node endpoint
-// belongs to that node's scope only.
+// TestDeviceTypeOutsideNodeScope: without a node endpoint above it an endpoint
+// has the conditions of all endpoints of its tree, and one below a nested node
+// endpoint belongs to that node's scope only.
 func TestDeviceTypeOutsideNodeScope(t *testing.T) {
 	t.Parallel()
 	l := deviceTypeLookups()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -447,7 +447,7 @@ func goroutineHeader() string {
 
 // waitGoroutineBlockedIn yields until the goroutine named by header
 // (from [goroutineHeader]) waits for a mutex inside fn, read from the
-// goroutines' stacks as [waitBlockedIn] does, but for that one goroutine:
+// goroutines' stacks as [blockedIn] does, but for that one goroutine:
 // a parallel test's goroutine parked in the same function does not count.
 func waitGoroutineBlockedIn(t *testing.T, header, fn string) {
 	t.Helper()

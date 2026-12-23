@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -24,7 +24,7 @@ func device(id string, addrs ...string) discovery.Device {
 // tick advances the clock by one expiration interval.
 func (h *regHarness) tick() { h.clock.Advance(ExpirationInterval) }
 
-// TestExpirationOf: Peers.ts:959-966.
+// TestExpirationOf: Peers.ts:1014-1021.
 func TestExpirationOf(t *testing.T) {
 	t.Parallel()
 	at := time.Unix(1000, 0)
@@ -43,7 +43,7 @@ func TestExpirationOf(t *testing.T) {
 // commissionable nodes — one whose only address expired is deleted at the
 // next tick; one with a fresh address survives until its own lifespan
 // ends; the timer runs while the registry has nodes and stops when it
-// empties (Peers.ts:615-634).
+// empties (Peers.ts:661-758).
 func TestCullUncommissioned(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)
@@ -58,10 +58,10 @@ func TestCullUncommissioned(t *testing.T) {
 	if h.clock.armed() != 1 {
 		t.Fatal("the timer is not armed")
 	}
-	stale.updateRecord(func(rec *Record) { rec.Addresses[0].TTL = time.Second })
+	stale.updateRecord(context.Background(), func(rec *Record) { rec.Addresses[0].TTL = time.Second })
 	fresh, _ := r.ForDevice(t.Context(), device("FRESH", "[fd00::2]:5540"), "")
 	// The node's own lifespan is two minutes; its address lives longer.
-	fresh.updateRecord(func(rec *Record) { rec.TTL = 2 * time.Minute })
+	fresh.updateRecord(context.Background(), func(rec *Record) { rec.TTL = 2 * time.Minute })
 	h.tick()
 	if r.Get("peer1") != nil || r.Get("peer2") == nil {
 		t.Fatalf("after the first tick %v", ids(r.Nodes()))
@@ -82,9 +82,9 @@ func TestCullUncommissioned(t *testing.T) {
 }
 
 // TestCullCommissioned: a commissioned node is never deleted; with every
-// address expired it keeps the freshest (Peers.ts:692-702); one with a
-// single address is left alone (:669-672); a node with a fabric operation
-// is skipped (:659-661).
+// address expired it keeps the freshest (Peers.ts:738-748); one with a
+// single address is left alone (:715-718); a node with a fabric operation
+// is skipped (:705-707).
 func TestCullCommissioned(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)
@@ -104,7 +104,7 @@ func TestCullCommissioned(t *testing.T) {
 	h.seed(t, "peer3", busy, settings{})
 	h.seed(t, "peer4", Record{DiscoveredAt: now}, settings{}) // never located: no addresses
 	r := h.registry(t, nil)
-	op, err := r.registerOperation(r.Get("peer3"), opCommission)
+	h3, op, err := r.registerOperation(t.Context(), r.Get("peer3"), opCommission)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,11 +123,7 @@ func TestCullCommissioned(t *testing.T) {
 	if r.Get("peer4").Record().Addresses != nil {
 		t.Fatal("a node never located gained addresses")
 	}
-	p3 := r.Get("peer3")
-	r.mu.Lock()
-	delete(r.ops, p3)
-	r.mu.Unlock()
-	close(op.done)
+	r.endOperation(h3, op)
 	h.tick()
 	if len(r.Get("peer3").Record().Addresses) != 2 {
 		t.Fatal("the released node was not culled")
@@ -150,7 +146,7 @@ func TestCullCommissioned(t *testing.T) {
 
 // TestForDevice: Peers.forDescriptor — a second sighting of the same
 // instance refreshes its node (RemoteDescriptor.toLongForm); a node under
-// decommission is waited for (Peers.ts:360-368); a device without an
+// decommission is waited for (Peers.ts:377-396); a device without an
 // instance id never matches (RemoteDescriptor.ts:42-47).
 func TestForDevice(t *testing.T) {
 	t.Parallel()
@@ -168,7 +164,7 @@ func TestForDevice(t *testing.T) {
 	if anon, _ := r.ForDevice(t.Context(), device("", "[fd00::2]:5540"), ""); anon == first {
 		t.Fatal("an anonymous device matched")
 	}
-	op, err := r.registerOperation(first, opDecommission)
+	held, op, err := r.registerOperation(t.Context(), first, opDecommission)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,22 +178,16 @@ func TestForDevice(t *testing.T) {
 		t.Fatal("ForDevice did not wait for the decommission")
 	case <-time.After(50 * time.Millisecond):
 	}
-	r.mu.Lock()
-	delete(r.ops, first)
-	r.mu.Unlock()
-	close(op.done)
+	r.endOperation(held, op)
 	if n := <-got; n != first {
 		t.Fatal("the kept node was not returned")
 	}
 	// A commission does not hold ForDevice back.
-	op, _ = r.registerOperation(first, opCommission)
+	held, op, _ = r.registerOperation(t.Context(), first, opCommission)
 	if n, _ := r.ForDevice(t.Context(), device("CAFE"), ""); n != first {
 		t.Fatal("a commission held ForDevice")
 	}
-	r.mu.Lock()
-	delete(r.ops, first)
-	r.mu.Unlock()
-	close(op.done)
+	r.endOperation(held, op)
 	_ = r.Close(t.Context())
 	if _, err := r.ForDevice(t.Context(), device("NEW"), ""); err == nil {
 		t.Fatal("ForDevice after Close")

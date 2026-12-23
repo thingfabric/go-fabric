@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package schema
 
@@ -39,7 +39,7 @@ func IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) b
 
 // IsTimedWrite reports whether the (cluster, attribute) pair carries the
 // timed access quality ("T") in its effective access — a client writes it
-// inside a Timed interaction. Mirrors matter.js Write.ts:188
+// inside a Timed interaction. Mirrors matter.js Write.ts:195
 // (`result.timedRequest ||= attribute.schema.effectiveAccess.timed`);
 // timedWritePaths (timed_gen.go) is generated from parity/schema.json the
 // same way as timedInvokePaths. No attribute of the snapshot at the pin

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package schema exposes typed Go lookups for Matter cluster and device-type
 // metadata extracted from matter.js HEAD. The primary data lives in the

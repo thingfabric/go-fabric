@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -206,12 +206,6 @@ func errOr(err, def error) error {
 		return err
 	}
 	return def
-}
-
-// endPaseTrace ends the span of the PASE handshake key names: established
-// when err is nil, failed with err otherwise. The claim stays as it is.
-func (b *Bridge) endPaseTrace(key HandshakeKey, err error) {
-	b.sc.takePaseTrace(key).end(err)
 }
 
 // paseTraceOf returns the span of the PASE handshake key names, nil when

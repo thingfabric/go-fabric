@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -325,8 +325,8 @@ func closeAt(es events, fab uint8, end *ReachEvent) *ReachEvent {
 // no interface, an address change no announcement followed, its own
 // record not resolvable.
 func nodeDNSSD(r *Report, es events, note func(string, ...any)) Code {
-	if a := es.last(ReachDNSSDAnnounce, 0, time.Time{}); a != nil && (a.Reach == "failed" || a.Reach == "none") {
-		reached := es.count(ReachDNSSDAnnounce, 0, a.At.Add(-time.Second), func(e *ReachEvent) bool { return e.Reach == "all" || e.Reach == "some" })
+	if a := es.last(ReachDNSSDAnnounce, 0, time.Time{}); a != nil && (a.Reach == SendFailed || a.Reach == SendUntried) {
+		reached := es.count(ReachDNSSDAnnounce, 0, a.At.Add(-time.Second), func(e *ReachEvent) bool { return e.Reach.Left() })
 		if reached == 0 {
 			note("This device's last announcement at %s reached no interface (%s on %s).", at(a.At), a.Reach, nonEmpty(a.Interface, "every interface"))
 			return CodeMDNSSendFailed
@@ -335,7 +335,7 @@ func nodeDNSSD(r *Report, es events, note func(string, ...any)) Code {
 	// Only a gained address is judged: after a loss the publication carries
 	// goodbyes, and announces again only while the interface is still
 	// listed, so a missing announcement proves nothing there.
-	if c := es.last(ReachAddressChange, 0, time.Time{}); c != nil && c.Reason == ChangeGained && r.End.Sub(c.At) > 5*time.Second {
+	if c := es.last(ReachAddressChange, 0, time.Time{}); c != nil && AddressChange(c.Reason) == ChangeGained && r.End.Sub(c.At) > 5*time.Second {
 		followed := es.count(ReachDNSSDAnnounce, 0, c.At, func(e *ReachEvent) bool { return c.Interface == "" || e.Interface == c.Interface })
 		if followed == 0 {
 			note("This host's interface %s gained an address at %s and no announcement followed there.", nonEmpty(c.Interface, "(every interface)"), at(c.At))

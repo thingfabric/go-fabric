@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spec_test
 
@@ -250,8 +250,8 @@ func TestDecodeRequest(t *testing.T) {
 // anonymous; one with a tag refuses the tree, at any depth, after the
 // container was read through to its end — as matter.js's array schema
 // (packages/types/src/tlv/TlvArray.ts:77-78 at effbe2151) and
-// connectedhomeip's reader (src/lib/core/TLVReader.cpp:873-875 at
-// 6170af84) refuse it.
+// connectedhomeip's reader (src/lib/core/TLVReader.cpp:865-867 at
+// 043d5633) refuse it.
 func TestReadContainerRefusesATaggedArrayElement(t *testing.T) {
 	t.Parallel()
 	for name, raw := range map[string][]byte{

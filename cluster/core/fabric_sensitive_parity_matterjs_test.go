@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -84,7 +84,7 @@ func TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields(t *te
 // out the "S" fields CurrentScene, CurrentGroup and SceneValid
 // (scenes-management.element.ts:179-186).
 type sceneInfoWire struct {
-	info     core.SceneInfoStruct
+	info     scenesdef.SceneInfoStruct
 	redacted bool
 }
 
@@ -114,7 +114,7 @@ func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *
 	})
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 7})
 	local, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
-	whole := local.([]core.SceneInfoStruct)
+	whole := local.([]scenesdef.SceneInfoStruct)
 	if len(whole) != 2 || whole[0].FabricIndex != 1 || whole[0].CurrentScene != 7 || whole[0].CurrentGroup != 0x0101 || !whole[0].SceneValid {
 		t.Fatalf("local read %+v", whole)
 	}

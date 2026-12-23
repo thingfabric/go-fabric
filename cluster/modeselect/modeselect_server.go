@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package modeselect contains the Matter ModeSelect cluster server
 // (0x0050) — the cluster Matter offers for a characteristic that is set
@@ -213,8 +213,9 @@ func (s *Server) readFromSource(ctx context.Context, attrID datatype.AttributeID
 		// encode time instead of trusting the host's string length.
 		return tlv.BoundedString{Value: s.src.ModeDescription(ctx), MaxBytes: descriptionMaxBytes}, true
 	case msdef.AttrStandardNamespace:
-		// Quality "X F", default null (element :29-32). The datatype
-		// `namespace` is enum8 (matter.js namespace.element.ts:13).
+		// Quality "X F", default null (mode-select-cluster.element.ts:29-32).
+		// The datatype `namespace` is enum8 (matter.js
+		// namespace.element.ts:13).
 		ns, present := s.src.ModeNamespace(ctx)
 		if !present {
 			return nil, true
@@ -260,9 +261,8 @@ func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value
 //
 // A NewMode outside SupportedModes is refused with INVALID_COMMAND, not
 // ConstraintError: matter.js raises Status.InvalidCommand from
-// ModeSelectServer.ts:88-95 (#assertModeValue), and the spec text is
-// explicit — "otherwise, the server shall respond with an
-// INVALID_COMMAND status response" (matter.js
+// ModeSelectServer.ts:108-115 at effbe2151 (#assertModeValue), and the command's text
+// names the same status (matter.js
 // packages/model/src/standard/resources/mode-select-cluster.resource.ts,
 // ChangeToMode details).
 //
@@ -335,8 +335,8 @@ func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
 //
 // The description's Reportable lists the attributes that change at runtime.
 // Description, StandardNamespace and SupportedModes all carry quality F
-// (fixed, element :25-40) and never report; CurrentMode carries quality
-// N (:42) and does.
+// (fixed, mode-select-cluster.element.ts:25-40) and never report; CurrentMode
+// carries quality N (:42) and does.
 func (s *Server) MatterDescribe() contract.ClusterDescription {
 	d := instance.MatterDescribe()
 	d.ID = msdef.ClusterID

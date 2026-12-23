@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -57,7 +57,7 @@ func fabricCtx(fabric datatype.FabricIndex) context.Context {
 }
 
 // TestBindingKey pins BindingKey to matter.js BindingManager.entryKey
-// (BindingManager.ts:714-718): fabric/node/group/endpoint/cluster, an
+// (BindingManager.ts:697-701): fabric/node/group/endpoint/cluster, an
 // absent field empty.
 func TestBindingKey(t *testing.T) {
 	t.Parallel()
@@ -306,4 +306,23 @@ func coreEntries(b interface {
 },
 ) []bindingdef.TargetStruct {
 	return b.Entries()
+}
+
+// TestAPanickingBindingObserverStopsNobody: the write stands and the other
+// observers are told.
+func TestAPanickingBindingObserverStopsNobody(t *testing.T) {
+	t.Parallel()
+	b := mustNew(core.NewBinding(core.BindingConfig{}))
+	b.OnChange(func(context.Context, datatype.FabricIndex, []bindingdef.TargetStruct, []bindingdef.TargetStruct) {
+		panic("observer")
+	})
+	var r changeRecorder
+	b.OnChange(r.fn)
+	entry := bindingdef.TargetStruct{Group: new(datatype.GroupID(1)), FabricIndex: 1}
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, []bindingdef.TargetStruct{entry}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.take(); len(got) != 1 || coreEntries(b) == nil {
+		t.Errorf("told %+v, entries %+v; want one change", got, coreEntries(b))
+	}
 }

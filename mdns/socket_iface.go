@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -21,7 +21,7 @@ type ifaceNets struct {
 // interfaceOfSource is the index of the interface a datagram from src
 // arrived on, judged from src alone, or 0 when src names none. It mirrors
 // matter.js NodeJsNetwork.getNetInterfaceForRemoteAddress
-// (packages/nodejs/src/net/NodeJsNetwork.ts:144-166 at db91886c), which
+// (packages/nodejs/src/net/NodeJsNetwork.ts:144-166 at effbe2151), which
 // NodeJsUdpSocket.onData asks, through a five-minute cache per source
 // address (:125-136), for a datagram on a socket that was not created on
 // one interface (NodeJsUdpSocket.ts:227):

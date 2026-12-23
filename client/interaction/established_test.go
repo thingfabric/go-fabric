@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction_test
 
@@ -15,8 +15,8 @@ import (
 )
 
 // The subscriptions an interaction established (#established,
-// packages/protocol/src/action/client/ClientInteraction.ts:249, :1122,
-// :1130, :1170, :1191 at db91886c) and its Close (:286-316): Close ends a
+// packages/protocol/src/action/client/ClientInteraction.ts:249, :1123,
+// :1131, :1171, :1192 at effbe2151) and its Close (:286-316): Close ends a
 // plain and a sustained subscription it established, the set forgets a
 // subscription that closed earlier and a sustained one's replaced inner,
 // and a second interaction to the same peer keeps its own.
@@ -33,8 +33,9 @@ func TestInteractionCloseEstablished(t *testing.T) {
 		plain := subscribed(t, s, c, req, 1)
 		active := make(chan bool, 4)
 		sustained, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
-			ActiveChanged: func(_ context.Context, a bool) { active <- a },
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{
+				ActiveChanged: func(_ context.Context, a bool) { active <- a },
+			},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -56,7 +57,7 @@ func TestInteractionCloseEstablished(t *testing.T) {
 
 		// The sustained one's inner is lost and replaced: the old inner
 		// leaves the set, the new one joins it.
-		reg.GetPeer(sustained.Peer(), 2).Close()
+		interaction.PeerSubscription(reg, sustained.Peer(), 2).Close()
 		if <-active {
 			t.Fatal("active after the loss")
 		}
@@ -76,10 +77,10 @@ func TestInteractionCloseEstablished(t *testing.T) {
 		if n := interaction.EstablishedCount(c); n != 0 {
 			t.Fatalf("%d established after Close", n)
 		}
-		if reg.GetPeer(plain.Peer(), 1) != nil || reg.GetPeer(plain.Peer(), 5) != nil {
+		if interaction.PeerSubscription(reg, plain.Peer(), 1) != nil || interaction.PeerSubscription(reg, plain.Peer(), 5) != nil {
 			t.Fatal("a subscription of the closed interaction is still registered")
 		}
-		if as := reg.Active(); len(as) != 1 || as[0] != kept || reg.GetPeer(kept.Peer(), 3) == nil {
+		if as := reg.Active(); len(as) != 1 || as[0] != kept || interaction.PeerSubscription(reg, kept.Peer(), 3) == nil {
 			t.Fatalf("active %v, want only the other interaction's", as)
 		}
 		other.Close(nil)
@@ -97,10 +98,10 @@ func TestInteractionClosedEstablishesNothing(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock})
 		c.Close(nil)
-		for _, sustain := range []bool{false, true} {
+		for _, sustain := range []*interaction.SustainOptions{nil, {}} {
 			sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Sustain: sustain})
 			if !errors.Is(err, interaction.ErrClosed) || sub != nil {
-				t.Fatalf("sustain %v: %v, want ErrClosed", sustain, err)
+				t.Fatalf("sustain %v: %v, want ErrClosed", sustain != nil, err)
 			}
 		}
 		sub, err := interaction.RegisterPeerSubscription(c, 9)
@@ -108,7 +109,7 @@ func TestInteractionClosedEstablishesNothing(t *testing.T) {
 			t.Fatalf("registered after Close: %v, want ErrClosed", err)
 		}
 		<-sub.Done()
-		if reg.GetPeer(sub.Peer(), 9) != nil || len(reg.Active()) != 0 || interaction.EstablishedCount(c) != 0 {
+		if interaction.PeerSubscription(reg, sub.Peer(), 9) != nil || len(reg.Active()) != 0 || interaction.EstablishedCount(c) != 0 {
 			t.Fatal("a subscription outlives the closed interaction")
 		}
 	})

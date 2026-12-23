@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -101,7 +101,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	}
 
 	// Verify: signature = ECDSA-SHA256( SHA-256(NOCSRElements || knownChallenge) )
-	// This is Matter §11.18.4.7 — both sides hash the concatenation.
+	// This is Matter §11.18.4.9 — both sides hash the concatenation.
 	h := sha256.New()
 	h.Write(csrResp.NocsrElements)
 	h.Write(knownChallenge)
@@ -304,7 +304,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 // material is asked for before the fail-safe is checked, but a disarmed
 // fail-safe still answers FAILSAFE_REQUIRED, as matter.js checks the
 // fail-safe context (OperationalCredentialsServer.ts:133) before it asks
-// for the certification (:141 at db91886c).
+// for the certification (:141 at effbe2151).
 func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{

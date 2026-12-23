@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera_test
 
@@ -58,7 +58,7 @@ func newCamReportSite(t *testing.T, deviceTCP bool) *camReportSite {
 		if err != nil {
 			return err
 		}
-		s.n, err = s.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		s.n, err = s.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	var ok bool

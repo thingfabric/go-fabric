@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package ble_test
 
 // A port of matter.js packages/nodejs-ble/test/NobleBleChannelTest.ts at
-// db91886c: the cases of the ATT_MTU settle wait (:647-683, :1111-1148)
-// and of the BTP renegotiation after a stall (:685-1057). MockTime is a
+// effbe2151: the cases of the ATT_MTU settle wait (:650-686, :1132-1169)
+// and of the BTP renegotiation after a stall (:688-1060). MockTime is a
 // clocktest.Fake inside a synctest bubble, whose Wait stands for
 // MockTime.resolve; FakePeripheral and handshakeOnlyMatterService
-// (:208-346) are a bletest.Peripheral with Stall and Faults; a send
+// (:211-349) are a bletest.Peripheral with Stall and Faults; a send
 // parked on the renegotiation is a goroutine. Each case names its
 // matter.js title.
 
@@ -28,7 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
-// stallPeer is handshakeOnlyMatterService (NobleBleChannelTest.ts:208-346)
+// stallPeer is handshakeOnlyMatterService (NobleBleChannelTest.ts:211-349)
 // over a bletest peripheral: a session offered a segment size above
 // served is stalled — the handshake completed at that size, every BTP
 // packet withheld and counted — and one at or below it is served, its
@@ -104,8 +104,8 @@ func stall(t *testing.T, clock *clocktest.Fake, ch *ble.Channel, peer *stallPeer
 
 var noHandshakeTimer = "the handshake timer is still armed after the renegotiation was abandoned"
 
-// TestNobleBleChannelAttMtuSettle covers NobleBleChannelTest.ts:635-671
-// and :1099-1136: the ATT_MTU exchange awaited before the segment size
+// TestNobleBleChannelAttMtuSettle covers NobleBleChannelTest.ts:650-686
+// and :1132-1169: the ATT_MTU exchange awaited before the segment size
 // is derived.
 func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 	t.Run("derives the segment size from an ATT_MTU that arrives after the interview", func(t *testing.T) {
@@ -126,7 +126,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			if !slices.Contains(clock.Armed(), ble.ATTMTUSettleTimeout) {
 				t.Fatalf("no %v settle timer armed (armed %v)", ble.ATTMTUSettleTimeout, clock.Armed())
 			}
-			close(ready) // the exchange lands only once someone waits for it
+			close(ready) // the MTU arrives after the wait for it began
 			ch := <-chc
 			if got := peer.sizes(); !slices.Equal(got, []int{btp.MaximumBTPMTU}) {
 				t.Fatalf("handshake segment sizes %v", got)
@@ -191,11 +191,11 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 	})
 }
 
-// TestNobleBleChannelRenegotiation covers NobleBleChannelTest.ts:673-746
-// and :1021-1045: the renegotiation at the minimum segment size, the
+// TestNobleBleChannelRenegotiation covers NobleBleChannelTest.ts:688-761
+// and :1036-1060: the renegotiation at the minimum segment size, the
 // replay, the sends it holds, and the two ways the peer is given up on.
 func TestNobleBleChannelRenegotiation(t *testing.T) {
-	message := bytes.Repeat([]byte{0xa1}, 50) // one segment at 244 bytes, three at 20
+	message := bytes.Repeat([]byte{0xa1}, 50) // fits one segment of 244 bytes, needs three of 20
 	t.Run("renegotiates the BTP session with the minimum segment size when the peer answers no data packet", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			clock := clocktest.New(time.Unix(0, 0))
@@ -218,7 +218,6 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			if got := ch.Conn().Session().FragmentSize(); got != btp.MinimumATTMTU {
 				t.Fatalf("renegotiated fragment size %d", got)
 			}
-			// The replay only reassembles if the size actually dropped.
 			select {
 			case got := <-peer.got:
 				if !bytes.Equal(got, message) {
@@ -245,8 +244,6 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			if err := <-parked; err != nil {
 				t.Fatalf("the held send = %v", err)
 			}
-			// The replay goes out first, in order, then the message queued
-			// while the session was gone.
 			var got [][]byte
 			for len(peer.got) > 0 {
 				got = append(got, <-peer.got)
@@ -295,9 +292,6 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			if isClosed(ch.Closed()) {
 				t.Fatal("the channel closed before the renegotiated session timed out")
 			}
-			// The renegotiated session's acknowledgement timeout: one
-			// renegotiation, then the peer is given up on rather than
-			// retried forever.
 			clock.Advance(btp.AckTimeout)
 			synctest.Wait()
 			if !isClosed(ch.Closed()) {
@@ -325,8 +319,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			stall(t, clock, ch, peer, message)
 			parked := parkSend(ch, small)
 			synctest.Wait()
-			// A flow error from the suspended session would not read as
-			// channel loss downstream.
 			if err := <-parked; !errors.Is(err, btp.ErrDisconnected) {
 				t.Fatalf("the parked send = %v", err)
 			}
@@ -339,7 +331,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			clock := clocktest.New(time.Unix(0, 0))
 			peer := newStallPeer(btp.MinimumATTMTU)
-			peer.p.Faults.WithholdHandshakeFrom = 2 // the peer never answers the second handshake
+			peer.p.Faults.WithholdHandshakeFrom = 2 // the second handshake gets no answer
 			ch := peer.dial(t, clock)
 			stall(t, clock, ch, peer, message)
 			synctest.Wait()
@@ -350,8 +342,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 				t.Fatal(err)
 			}
 			synctest.Wait()
-			// Without the abort the handshake timer would still be armed
-			// for its full ConnRspTimeout.
 			if slices.Contains(clock.Armed(), btp.ConnRspTimeout) {
 				t.Fatal(noHandshakeTimer)
 			}
@@ -437,8 +427,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			if !isClosed(ch.Closed()) {
 				t.Fatal("the channel stayed open")
 			}
-			// One unsubscribe ends the stalled session, the second abandons
-			// the unanswered handshake.
 			if n := peer.p.Observed().Unsubscribes; n != 2 {
 				t.Fatalf("unsubscribes %d, want 2", n)
 			}
@@ -451,7 +439,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			clock := clocktest.New(time.Unix(0, 0))
 			peer := newStallPeer(btp.MinimumATTMTU)
-			peer.p.Faults.FailDataWrite = 2 // write 1 is the stalled original, write 2 the replay
+			peer.p.Faults.FailDataWrite = 2 // the first write stalled, the second replays it
 			ch := peer.dial(t, clock)
 			stall(t, clock, ch, peer, message)
 			parked := parkSend(ch, small)
@@ -489,7 +477,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			clock := clocktest.New(time.Unix(0, 0))
 			peer := newStallPeer(btp.MinimumATTMTU)
-			peer.p.Faults.HangDataWriteFrom = 2 // write 1 is the stalled original, write 2 the first replayed segment
+			peer.p.Faults.HangDataWriteFrom = 2 // the first write stalled, the second begins its replay
 			ch := peer.dial(t, clock)
 			stall(t, clock, ch, peer, message)
 			parked := parkSend(ch, small)
@@ -518,8 +506,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			if err := <-errc; !errors.Is(err, context.Canceled) {
 				t.Fatalf("Dial = %v", err)
 			}
-			// No virtual time passes, so only the abort can have ended the
-			// handshake.
 			if slices.Contains(clock.Armed(), btp.ConnRspTimeout) {
 				t.Fatal(noHandshakeTimer)
 			}

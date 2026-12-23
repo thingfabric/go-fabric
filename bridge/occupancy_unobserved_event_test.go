@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -68,7 +68,7 @@ func (s *observedOccupancy) set(value, observed bool) {
 // emits OccupancyChanged like any other change. matter.js emits on
 // occupancy$Changed
 // (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-69,
-// :88-90 at db91886c).
+// :88-90 at effbe2151).
 func TestOccupancyChangedEventFollowsTheAttribute(t *testing.T) {
 	t.Parallel()
 	for _, reverse := range []bool{false, true} {

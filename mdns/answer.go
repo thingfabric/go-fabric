@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -21,8 +21,8 @@ import (
 // The answer engine: one inbound query against the record sets of the
 // published services on the interface it arrived on. It mirrors matter.js
 // packages/protocol/src/mdns/InterfaceResponder.ts answer and #sendAnswer
-// (:247-396 at db91886c) and MdnsServer.ts #handleMessage and
-// #prepareMessage (:103-121, :463-503):
+// (:247-396 at effbe2151) and MdnsServer.ts #handleMessage and
+// #prepareMessage (:111-128, :470-510):
 //
 //   - a query for no name the responder owns is dropped before anything
 //     else, and an interface without records is not answered on;
@@ -32,7 +32,7 @@ import (
 //     when it is sent;
 //   - the rest of the set except its PTRs goes along as additionals,
 //     unless every question asks for A or AAAA (additionalRecordsFor,
-//     :910-916);
+//     InterfaceResponder.ts:910-916);
 //   - a record the querier lists as a known answer with more than half its
 //     TTL left is not sent;
 //   - a query whose every question carries the unicast-response bit is
@@ -51,16 +51,15 @@ import (
 const (
 	// maxMessageSize is the largest message the responder sends,
 	// matter.js MAX_MDNS_MESSAGE_SIZE (packages/general/src/codec/
-	// DnsCodec.ts:26 at db91886c): the IPv6 minimum MTU less the IPv6 and
+	// DnsCodec.ts:26 at effbe2151): the IPv6 minimum MTU less the IPv6 and
 	// UDP headers.
 	maxMessageSize = 1232
 	// dnsHeaderSize is the fixed DNS header.
 	dnsHeaderSize = 12
-	// recordCacheLifetime is how long the per-interface record sets are
-	// reused before the interface's addresses are read again, and how long
-	// an interface whose peers cache nothing stays unused before its state
-	// goes — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-40 at
-	// db91886c, Minutes(15)).
+	// recordCacheLifetime ends two things kept per interface: the addresses,
+	// which are then read anew, and, on an interface without use, its whole
+	// state — matter.js INTERFACE_LIFETIME (InterfaceResponder.ts:37-40 at
+	// effbe2151, Minutes(15)).
 	recordCacheLifetime = 15 * time.Minute
 
 	// truncatedWait and truncatedWaitJitter are the wait for the next
@@ -68,9 +67,10 @@ const (
 	// armed again by each part that keeps the TC bit set.
 	truncatedWait       = 400 * time.Millisecond
 	truncatedWaitJitter = 100
-	// truncatedMaxWait is how long after its first part a truncated query
-	// is answered at the latest, however many parts follow. Mirrors
-	// matter.js packages/protocol/src/mdns/MdnsServer.ts:36-37
+	// truncatedMaxWait bounds the wait for the parts of a truncated query,
+	// from the first one, so that a peer that keeps sending parts gets its
+	// answer too.
+	// Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts:36-37
 	// (TRUNCATED_QUERY_MAX_WAIT = Seconds(2), at effbe2151).
 	truncatedMaxWait = 2 * time.Second
 	// maxTruncatedPackets is how many packets of one truncated query are
@@ -109,7 +109,7 @@ type answerState struct {
 // multicasts of a record, applied to the destination of a unicast answer,
 // so QU queries whose source is spoofed are not each reflected to it.
 // matter.js answers every QU query by unicast while the quarter-TTL rule
-// allows (InterfaceResponder.ts:352-354 at db91886c); within the interval
+// allows (InterfaceResponder.ts:352-354 at effbe2151); within the interval
 // this responder answers by multicast instead, which the one-second rule
 // paces (review II, R2-P3-lan-dev-06).
 const unicastInterval = time.Second
@@ -189,7 +189,7 @@ type linkRecords struct {
 	owned     map[string]bool
 	// byKey holds every record by its identity (recordIdentity), setKeys
 	// the set (setKeyOf) of every record — matter.js's View.byKey and
-	// View.setKeys (InterfaceResponder.ts:880-892 at db91886c); complete
+	// View.setKeys (InterfaceResponder.ts:880-892 at effbe2151); complete
 	// is every record once, in order.
 	byKey    map[string]dns.RR
 	setKeys  map[string]bool
@@ -234,7 +234,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 	}
 	// An interface without advertised addresses carries no service records,
 	// listed or not. matter.js's generator yields PTR, SRV and TXT for
-	// details with no addresses (MdnsAdvertisement.ts:155-178 at db91886c),
+	// details with no addresses (MdnsAdvertisement.ts:155-178 at effbe2151),
 	// but its details are every address of the interface, so that case is
 	// an interface that has none; here the advertise policy can leave a
 	// carrier-less container bridge with addresses it does not publish, and
@@ -242,12 +242,11 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 	// host — chip's resolver keyed by interface — then holds an SRV without
 	// an A or AAAA and times out (connectedhomeip
 	// src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:115-125 at
-	// 6170af84, CHIP_ERROR_TIMEOUT once no address arrived). A goodbye for
+	// 043d5633, CHIP_ERROR_TIMEOUT once no address arrived). A goodbye for
 	// an interface left without addresses therefore names the service
 	// records too (BD-Matter-MdnsFollowsAdvertisedAddresses).
 	if addrs := addrs(); len(addrs) > 0 {
-		for _, key := range r.order {
-			e := r.services[key]
+		for key, e := range r.services.All() {
 			var hostAddrs []net.IP
 			if e.ownsHost {
 				hostAddrs = addrs
@@ -275,7 +274,7 @@ func (r *Responder) recordsForLocked(ifIndex int, addrs func() []net.IP) *linkRe
 
 // receiveLocked handles one inbound packet. Caller holds r.mu.
 func (r *Responder) receiveLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) {
-	if r.closed || len(r.order) == 0 || r.wire == nil {
+	if r.closed || r.services.Len() == 0 || r.wire == nil {
 		return
 	}
 	// Ignore an interface without records.
@@ -307,7 +306,7 @@ func (r *Responder) receiveLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) {
 //
 // matter.js gets the same filter from how it finds a packet's interface
 // when its socket has none configured (packages/nodejs/src/net/
-// NodeJsUdpSocket.ts:227 at db91886c): the source's zone, else the
+// NodeJsUdpSocket.ts:227 at effbe2151): the source's zone, else the
 // interface whose address and netmask contain the source
 // (NodeJsNetwork.ts:144-166, onSameNetwork packages/general/src/util/
 // Ip.ts:108-130), else "" for an IPv6 ULA source and undefined otherwise.
@@ -328,7 +327,7 @@ func onLink(ip net.IP, nets []*net.IPNet) bool {
 }
 
 // truncatedKey is matter.js's `${transactionId}-${sourceIntf}-${sourceIp}`
-// (MdnsServer.ts:514 at db91886c).
+// (MdnsServer.ts:524 at effbe2151).
 func truncatedKey(msg *dns.Msg, ifIndex int, src *net.UDPAddr) string {
 	s := ""
 	if src != nil {
@@ -421,7 +420,7 @@ func (r *Responder) processTruncated(key string, query *truncatedQuery, gen uint
 		return
 	}
 	delete(r.answers.truncated, key)
-	if len(t.msg.Question) == 0 || r.closed || r.wire == nil || len(r.order) == 0 {
+	if len(t.msg.Question) == 0 || r.closed || r.wire == nil || r.services.Len() == 0 {
 		return
 	}
 	t.msg.Truncated = false
@@ -437,7 +436,7 @@ func (r *Responder) addrsOf(ifIndex int) func() []net.IP {
 }
 
 // answerLocked answers a complete query — InterfaceResponder.answer
-// (:247-268 at db91886c): one packet per service with answers, in
+// (InterfaceResponder.ts:247-269 at effbe2151): one packet per service with answers, in
 // registration order, 20–120 ms apart. Caller holds r.mu.
 func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) {
 	now := r.clock.Load().Now()
@@ -454,10 +453,10 @@ func (r *Responder) answerLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr) 
 	r.answerNextLocked(query, ifIndex, src, map[string]bool{}, now)
 }
 
-// answerNextLocked is #sendAnswer (:323-396 at db91886c): the packet for
-// the first service in registration order not visited yet that has
-// answers, decided now; when services remain, the next packet follows
-// 20–120 ms later. Caller holds r.mu.
+// answerNextLocked sends one packet, for the next service with something to
+// answer, and plans the one after it 20–120 ms later. Its content is decided
+// only now, so it is up to date (#sendAnswer, InterfaceResponder.ts:325-396 at
+// effbe2151). Caller holds r.mu.
 func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAddr, visited map[string]bool, receivedAt time.Time) {
 	if r.closed || r.wire == nil {
 		return
@@ -468,7 +467,7 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA
 	})
 	allUnicast := !slices.ContainsFunc(query.Question, func(q dns.Question) bool { return q.Qclass&classCacheFlush == 0 })
-	for _, key := range r.order {
+	for key := range r.services.Keys() {
 		if visited[key] {
 			continue
 		}
@@ -511,7 +510,11 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		}
 		l := r.linkLocked(ifIndex)
 		r.sendLocked(splitResponse(query.Id, sendable(sentAnswers, all, unicast), sendable(sentAdditional, all, unicast)), l, dst, sentAnswers)
-		if !slices.ContainsFunc(r.order, func(k string) bool { return !visited[k] }) {
+		more := false
+		for key := range r.services.Keys() {
+			more = more || !visited[key]
+		}
+		if !more {
 			return
 		}
 		// RFC 6762 §6: 20–120 ms between the packets of one answer
@@ -527,7 +530,7 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 }
 
 // queryRecords is matter.js queryRecords (InterfaceResponder.ts:924-932 at
-// db91886c): the records whose name matches the question's
+// effbe2151): the records whose name matches the question's
 // case-insensitively (RFC 6762 §16) and whose type is the question's, or
 // any type for ANY.
 func queryRecords(q dns.Question, all []dns.RR) []dns.RR {
@@ -543,7 +546,7 @@ func queryRecords(q dns.Question, all []dns.RR) []dns.RR {
 
 // knownTo reports whether a known answer of the query carries rr (RFC 6762
 // §7.1, matter.js InterfaceResponder.ts:334-337, recordKeyOf :1001-1016 at
-// db91886c): same type, class (the cache-flush bit is framing), name and
+// effbe2151): same type, class (the cache-flush bit is framing), name and
 // value, with more than half of rr's TTL left.
 func knownTo(known []dns.RR, rr dns.RR) bool {
 	hdr := rr.Header()
@@ -567,7 +570,7 @@ func knownTo(known []dns.RR, rr dns.RR) bool {
 // response carries (RFC 6762 §10.2 and §6.7): on every record of a unicast
 // response, and on a record whose set (name, type, class) is sent
 // incompletely, the complete set counted with each record once (matter.js
-// InterfaceResponder.ts `sendable`, :934-962 at db91886c).
+// InterfaceResponder.ts `sendable`, :934-962 at effbe2151).
 func sendable(sent, complete []dns.RR, unicast bool) []dns.RR {
 	if len(sent) == 0 {
 		return nil
@@ -610,7 +613,7 @@ func newResponse(id uint16) *dns.Msg {
 // splitResponse packs answers and additionals into responses of at most
 // [maxMessageSize] bytes, as the answer splitting of matter.js
 // MdnsSocket.send does
-// (packages/general/src/net/dns-sd/MdnsSocket.ts:175-248 at db91886c):
+// (packages/general/src/net/dns-sd/MdnsSocket.ts:175-248 at effbe2151):
 // answers fill a packet and spill into the next with no additionals; the
 // additionals follow the last answers and spill into packets of their own.
 // The size is counted uncompressed, as matter.js encodes records one by one.
@@ -651,20 +654,20 @@ func splitResponse(id uint16, answers, additional []dns.RR) []*dns.Msg {
 // cache (noteSentLocked; answered are the answers to a query, which count
 // as the records' last multicast), logs a miss, and reports how far the
 // message reached (InterfaceResponder.ts #transmit, #sendFailed and
-// #multicastMissed, :694-789 at db91886c). Caller holds r.mu.
-func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answered []dns.RR) reach {
+// #multicastMissed, :695-789 at effbe2151). Caller holds r.mu.
+func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answered []dns.RR) Reach {
 	if len(msgs) == 0 {
-		return reachAll
+		return ReachAll
 	}
 	now := r.clock.Load().Now()
-	rc, first := reachNone, true
+	rc, first := ReachNone, true
 	var errs []error
 	for _, m := range msgs {
 		pkt, err := m.Pack()
-		var one reach
+		var one Reach
 		switch {
 		case err != nil:
-			one = reachFailed
+			one = ReachFailed
 		case dst != nil:
 			one, err = r.wire.unicast(pkt, l.index, dst)
 		default:
@@ -683,36 +686,34 @@ func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answer
 	err := errors.Join(errs...)
 	if dst != nil {
 		switch rc {
-		case reachFailed:
+		case ReachFailed:
 			r.logger().Debug("mdns.responder.response_not_sent", slog.String("to", dst.String()), slog.Any("err", err))
-		case reachSome:
+		case ReachSome:
 			r.logger().Debug("mdns.responder.response_part_not_sent", slog.String("to", dst.String()), slog.Any("err", err))
-		case reachNone, reachAll:
+		case ReachNone, ReachAll:
 		}
 		return rc
 	}
 	st := r.linkStateLocked(l.index)
 	switch rc {
-	case reachAll:
+	case ReachAll:
 		st.outage = false
-	case reachSome:
+	case ReachSome:
 		r.multicastMissedLocked(st, l, "mdns.responder.multicast_some_families", err)
-	case reachFailed:
+	case ReachFailed:
 		r.multicastMissedLocked(st, l, "mdns.responder.multicast_not_sent", err)
-	case reachNone:
-		// No usable family: nothing was tried, no outage (#transmit, :752-754).
+	case ReachNone:
+		// No usable family: nothing was tried, no outage (#transmit, InterfaceResponder.ts:752-754).
 	}
 	return rc
 }
 
-// multicastMissedLocked logs a multicast that failed or reached only some
-// address families. Both are one outage of the interface, which only a
-// multicast that reached every family ends: the first miss logs at Info,
-// later ones — and every one while closing (from the start of Close, its
-// goodbyes included) or on an interface the listing no longer has — at
-// Debug (#multicastMissed, InterfaceResponder.ts:714-721 at effbe2151). A
-// peer that makes the reach change between some and none cannot repeat
-// the line. Caller holds r.mu.
+// multicastMissedLocked keeps an interface that does not work from filling the
+// log: one Info line per outage, the rest at Debug. st.outage is reset only by
+// a multicast on every address family; were a partial one enough, a peer could
+// start outage after outage. While closing, and for an interface that is gone,
+// a miss is expected and at Debug at once (#multicastMissed,
+// InterfaceResponder.ts:714-721 at effbe2151). Caller holds r.mu.
 func (r *Responder) multicastMissedLocked(st *linkState, l link, msg string, err error) {
 	attrs := []any{slog.String("iface", l.name), slog.Any("err", err)}
 	if st.outage || r.closing || r.closed || !l.listed {

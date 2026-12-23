@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
 // Parity tests for graceful secure-session teardown against matter.js
-// HEAD:
+// at effbe2151:
 //
-//   - packages/protocol/src/session/Session.ts:248 initiateClose —
+//   - packages/protocol/src/session/Session.ts:304 initiateClose —
 //     graceful close begins while the session keys are still live.
-//   - packages/protocol/src/session/NodeSession.ts:368 close() emits
+//   - packages/protocol/src/session/NodeSession.ts:485-504 close() emits
 //     gracefulClose (unless the peer is lost) BEFORE state is dropped.
-//   - packages/protocol/src/protocol/ExchangeManager.ts:693/:716-726 —
+//   - packages/protocol/src/protocol/ExchangeManager.ts:767/:790-800 —
 //     gracefulClose observer ships the CloseSession StatusReport.
-//   - packages/protocol/src/session/NodeSession.ts:305 handlePeerClose
+//   - packages/protocol/src/session/NodeSession.ts:406 handlePeerClose
 //     marks the peer lost, so a peer-initiated close never echoes a
 //     CloseSession back.
 //   - packages/protocol/src/protocol/DeviceAdvertiser.ts:132-149 —
@@ -39,31 +39,42 @@ import (
 // reannounce-trigger invocations for assertion.
 type closeRecorder struct {
 	mu         sync.Mutex
-	graceful   []datatype.SessionID // sessionIDs passed to the graceful-close notifier
-	encryptOK  []bool               // whether the session could still encrypt inside the notifier
+	graceful   []datatype.SessionID // sessionIDs passed to SendCloseSession
+	encryptOK  []bool               // whether the session could still encrypt then
 	closed     []datatype.SessionID // sessionIDs passed to the onSessionClose hook
 	reannounce int
-	fabrics    []datatype.FabricIndex // fabric index of every reannounce-trigger invocation
+	fabrics    []datatype.FabricIndex // fabric index of every Reannounce
+	keepsIdle  func(sessionID datatype.SessionID) bool
 }
 
-// wire installs all three hooks on m.
+// own makes o the owner of m.
+func own(m *Manager, o Owner) {
+	if _, err := m.Own(o); err != nil {
+		panic(err)
+	}
+}
+
+// wire makes r the owner of m and an observer of its closes.
 func (r *closeRecorder) wire(m *Manager) {
-	m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, sess *channel.Session) {
-		_, err := sess.Encrypt(&message.Header{}, 0, []byte{0x01})
-		r.mu.Lock()
-		r.graceful = append(r.graceful, sessionID)
-		r.encryptOK = append(r.encryptOK, err == nil)
-		r.mu.Unlock()
+	own(m, Owner{
+		SendCloseSession: func(sessionID datatype.SessionID, sess *channel.Session) {
+			_, err := sess.Encrypt(&message.Header{}, []byte{0x01})
+			r.mu.Lock()
+			r.graceful = append(r.graceful, sessionID)
+			r.encryptOK = append(r.encryptOK, err == nil)
+			r.mu.Unlock()
+		},
+		Reannounce: func(fabricIndex datatype.FabricIndex) {
+			r.mu.Lock()
+			r.reannounce++
+			r.fabrics = append(r.fabrics, fabricIndex)
+			r.mu.Unlock()
+		},
+		KeepsIdle: r.keepsIdle,
 	})
 	m.OnSessionClose(func(sessionID datatype.SessionID) {
 		r.mu.Lock()
 		r.closed = append(r.closed, sessionID)
-		r.mu.Unlock()
-	})
-	m.SetReannounceTrigger(func(fabricIndex datatype.FabricIndex) {
-		r.mu.Lock()
-		r.reannounce++
-		r.fabrics = append(r.fabrics, fabricIndex)
 		r.mu.Unlock()
 	})
 }
@@ -96,12 +107,12 @@ func closeParityKeys(seed byte) sigma.SessionKeys {
 
 // TestReapIdle_NotifiesPeerBeforeKeyZeroise verifies the reaper fires
 // the graceful-close notifier while the session can still encrypt
-// (matter.js NodeSession.ts:403 emits gracefulClose before state is
-// dropped; ExchangeManager.ts:716-726 seals the CloseSession report under
+// (matter.js NodeSession.ts:492 emits gracefulClose before state is
+// dropped; ExchangeManager.ts:790-800 seals the CloseSession report under
 // the live keys) and only then zeroises + cascades the close hook.
 func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}
@@ -121,7 +132,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, entry.sessionID)
 	}
 	if len(encryptOK) != 1 || !encryptOK[0] {
-		t.Errorf("session could not encrypt inside the notifier — keys zeroised too early")
+		t.Errorf("session could not encrypt then — keys zeroised too early")
 	}
 	if len(closed) != 1 || closed[0] != entry.sessionID {
 		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.sessionID)
@@ -132,7 +143,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	if n := m.Active(); n != 0 {
 		t.Errorf("Active() = %d, want 0 after reap", n)
 	}
-	if _, err := entry.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := entry.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("Encrypt after reap succeeded — session keys were not zeroised")
 	}
 }
@@ -143,7 +154,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 // broadcast.
 func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}
@@ -182,7 +193,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 // verifies the per-peer cap in openStaked: the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
-// (SessionManager.ts:676-678: the target is typically the peer it can
+// (SessionManager.ts:806-807: the target is typically the peer it can
 // no longer reach, and a graceful close would hold the mutex for a
 // full retransmission window) — the onSessionClose hook still fires,
 // and the reannounce trigger stays silent because the peer still has
@@ -190,7 +201,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 // DeviceAdvertiser.ts:138.
 func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -249,11 +260,11 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 // that pair's fabric: matter.js runs the sessions.deleted check per
 // deleted session and resumes only the session's fabric's advertisement
 // (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at
-// db91886c). Two fabrics losing their peer in one sweep fire twice, one
+// effbe2151). Two fabrics losing their peer in one sweep fire twice, one
 // each; two sessions of one pair fire once.
 func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}
@@ -287,12 +298,12 @@ func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 // TestClose_PeerInitiated_DoesNotEchoGracefulClose verifies that
 // [Manager.Close] — the inbound-CloseSession teardown path — never
 // fires the graceful-close notifier: matter.js marks the peer lost in
-// handlePeerClose (NodeSession.ts:305-309) so close() skips the
+// handlePeerClose (NodeSession.ts:406-410) so close() skips the
 // gracefulClose emit, and no CloseSession is echoed back. The
 // subscription cascade and the conditional broadcast resume still run.
 func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -320,15 +331,15 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 // shutdown drain: every live session is notified before its keys are
 // zeroised (matter.js's graceful-close hook: NodeSession.ts:490-496 emits
 // gracefulClose, ExchangeManager.ts:767 answers it with
-// #sendCloseSession, :790-800, at db91886c; its own shutdown force-closes
+// #sendCloseSession, :790-800, at effbe2151; its own shutdown force-closes
 // without it — BD-Matter-Shutdown-CloseSessionKept), placeholders are
 // dropped silently, and the reannounce trigger stays silent — matter.js
 // shuts the advertiser down before removing sessions to prevent
 // re-announces during teardown (ServerNetworkRuntime.ts:450-453 at
-// db91886c).
+// effbe2151).
 func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -362,7 +373,7 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	}
 	for i, ok := range encryptOK {
 		if !ok {
-			t.Errorf("session (call %d) could not encrypt inside the notifier", i)
+			t.Errorf("session (call %d) could not encrypt then", i)
 		}
 	}
 	if len(closed) != 2 {
@@ -382,7 +393,7 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 // path can never stall daemon shutdown.
 func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -403,14 +414,14 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 	if len(closed) != 1 {
 		t.Errorf("onSessionClose calls = %v, want 1 — local teardown must complete", closed)
 	}
-	if _, err := entry.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := entry.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("Encrypt after CloseAllGraceful succeeded — keys were not zeroised")
 	}
 }
 
 // TestClosePeerLost_ForceClosesWithoutCloseSession verifies the peer-loss
 // sweep: every session of the lost peer registered before the cutoff is closed
-// without a CloseSession on the wire (matter.js NodeSession.ts:325-328
+// without a CloseSession on the wire (matter.js NodeSession.ts:412-415
 // handlePeerLoss → initiateForceClose), the onSessionClose hook still
 // fires per session, a session established after the loss was observed
 // survives (SessionManager.ts:688-690), and the reannounce trigger stays
@@ -418,7 +429,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 // (DeviceAdvertiser.ts:138 hasSessionForPeer).
 func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000)) // the stamps the reaper judges
 	m.SetClock(clk)
 	rec := &closeRecorder{}

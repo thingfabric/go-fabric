@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -17,7 +17,7 @@ import (
 // refused before anything is published (review II, W2-wire-13) — matter.js
 // throws in the advertisement's constructor
 // (packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts
-// :40, :106-135 at db91886c). Before, the record went out with whatever
+// :40, :106-135 at effbe2151). Before, the record went out with whatever
 // PH and PI the host passed. The cases themselves are in
 // mdns/pairing_instructions_parity_matterjs_test.go.
 func TestAnnounceCommissioningRefusesInconsistentPairingInstructions(t *testing.T) {

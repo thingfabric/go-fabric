@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -28,7 +28,7 @@ func (n *Node) TriggerReannounce(ctx context.Context) {
 // operationalConnected ends the operational broadcast of the fabric a CASE
 // session opened on: matter.js's DeviceAdvertiser notifies the fabric's
 // advertisement of the new session (DeviceAdvertiser.ts:114-129 at
-// db91886c), whose DefaultBroadcastSchedule stops at the first connection
+// effbe2151), whose DefaultBroadcastSchedule stops at the first connection
 // (broadcastAfterConnection Instant, MdnsAdvertiser.ts:230-231). The
 // service keeps answering queries. mdns.Noop's ServiceConnected is empty.
 func (n *Node) operationalConnected(fabricIndex datatype.FabricIndex) {

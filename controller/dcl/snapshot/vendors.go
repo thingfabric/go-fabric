@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package snapshot
 
@@ -90,7 +90,7 @@ func (s *Snapshot) VendorSeed() *dcl.VendorSeed {
 // Vendors is every vendor the snapshot knows — the ledger's records it
 // was built with over matter.js's static vendors — in id order: matter.js
 // DclVendorInfoService.vendors (DclVendorInfoService.ts:229-232 at
-// db91886c), offline.
+// effbe2151), offline.
 func (s *Snapshot) Vendors() []dcl.VendorInfo {
 	out := make([]dcl.VendorInfo, 0, len(s.vendors))
 	for _, v := range s.vendors {
@@ -101,7 +101,7 @@ func (s *Snapshot) Vendors() []dcl.VendorInfo {
 }
 
 // Vendor is the vendor of id; false when the snapshot knows none —
-// DclVendorInfoService.infoFor (:221-224).
+// DclVendorInfoService.infoFor (DclVendorInfoService.ts:221-224).
 func (s *Snapshot) Vendor(id datatype.VendorID) (dcl.VendorInfo, bool) {
 	v, ok := s.vendors[id]
 	return v, ok

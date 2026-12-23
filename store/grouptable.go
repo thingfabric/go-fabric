@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -18,9 +18,8 @@ import (
 type GroupTableEntry struct {
 	FabricIndex datatype.FabricIndex
 	GroupID     datatype.GroupID
-	// GroupName is the name the Groups cluster last wrote for the group,
-	// "" included; nil for a group that has none, such as one Groupcast
-	// JoinGroup created. A backend stores the difference (migration v13).
+	// GroupName is nil for a group nobody named and "" for one named so. A
+	// backend stores the difference (migration v13).
 	GroupName *string
 	Endpoints []datatype.EndpointNumber
 }

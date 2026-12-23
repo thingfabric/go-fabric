@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package specjson is the JSON form of a value of the generated cluster
 // definitions (cluster/spec/<cluster>): a request or response command's
@@ -26,7 +26,7 @@
 // DecodeJSON with NameBased), so a host that speaks JSON to its clients
 // meets one form on every surface. It follows matter.js's value objects:
 // a nullable null decodes as null (packages/types/src/tlv/TlvNullable.ts:83
-// at db91886c), an optional member absent on the wire is not set and one
+// at effbe2151), an optional member absent on the wire is not set and one
 // left undefined is not written (TlvObject.ts:208-239, :129-133), and
 // JSON.stringify drops a member that is not set.
 //

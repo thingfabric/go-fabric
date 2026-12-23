@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package otbr
 
@@ -44,7 +44,7 @@ func TestTwoOverlappingRefusedActivationsLeaveNothingArmed(t *testing.T) {
 	srv.Fail(http.MethodPut, "/node/dataset/active", 0)
 
 	br.mu.Lock()
-	configured := br.configured
+	configured := len(br.pending) == 0
 	br.mu.Unlock()
 	if !configured {
 		t.Error("two refused activations left the dataset not configured")

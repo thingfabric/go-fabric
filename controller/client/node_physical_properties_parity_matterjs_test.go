@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/NodePhysicalPropertiesTest.ts
-// at 862ad75f, the case on a commissioned pair: the device's own
+// at effbe2151, the case on a commissioned pair: the device's own
 // specification version and device types as the client node's properties.
 // The composition cases are in node_physical_properties_parity_matterjs_internal_test.go.
 package client_test

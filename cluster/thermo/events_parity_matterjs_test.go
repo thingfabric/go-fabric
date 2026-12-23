@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thermo_test
 
@@ -212,15 +212,15 @@ func configBase(features tdef.Feature, edit ...func(*thermo.ThermostatConfig)) t
 	return cfg
 }
 
-// basicConfig is basicThermostat (:139-141): BasicServer, Heating,
-// Cooling, AutoMode and Events (:51-61).
+// basicConfig is basicThermostat (ThermostatEventsTest.ts:139-141):
+// BasicServer, Heating, Cooling, AutoMode and Events (:51-59).
 func basicConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	return configBase(featAutoTEVT, edit...)
 }
 
-// fullConfig is fullThermostat (:131-137): FullServer (:33-41) — Heating,
-// Cooling, Occupancy, AutoMode, Presets, MatterScheduleConfiguration and
-// Events — with PRESETS_CONFIG (:95-116).
+// fullConfig is fullThermostat (ThermostatEventsTest.ts:131-137): FullServer
+// (:33-41) — Heating, Cooling, Occupancy, AutoMode, Presets,
+// MatterScheduleConfiguration and Events — with PRESETS_CONFIG (:95-116).
 func fullConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	return configBase(featAutoTEVT|tdef.FeatureOccupancy|tdef.FeaturePresets|tdef.FeatureMatterScheduleConfiguration, func(cfg *thermo.ThermostatConfig) {
 		cfg.NumberOfPresets = 5
@@ -743,7 +743,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			for _, threshold := range []int16{0, -1} {
 				_, err := thermo.NewThermostat(basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &threshold }))
-				if err == nil || !strings.Contains(err.Error(), "is "+strconv.Itoa(int(threshold))+" but must be a finite number greater than 0") {
+				if err == nil || !strings.Contains(err.Error(), "Threshold "+strconv.Itoa(int(threshold))+" is not above 0") {
 					t.Errorf("threshold %d: %v, want the refusal", threshold, err)
 				}
 			}
@@ -754,7 +754,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			c := onlineEvents(t, basicConfig())
 			for _, threshold := range []int16{0, -1} {
 				err := c.srv.SetLocalTemperatureChangeThreshold(threshold)
-				if err == nil || !strings.Contains(err.Error(), "is "+strconv.Itoa(int(threshold))+" but must be a finite number greater than 0") {
+				if err == nil || !strings.Contains(err.Error(), "Threshold "+strconv.Itoa(int(threshold))+" is not above 0") {
 					t.Errorf("threshold %d: %v, want the refusal", threshold, err)
 				}
 			}

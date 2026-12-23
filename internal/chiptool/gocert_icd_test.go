@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -48,7 +48,7 @@ var icdDeclare = map[string]string{
 	"ICDM.S": "1", "ICDM.S.F00": "1", "ICDM.S.F01": "1", "ICDM.S.F02": "1", "ICDM.S.F03": "1",
 }
 
-// icdCheckInTimeout is TC-ICDB-1.3's CHECK_IN_TIMEOUT (:78).
+// icdCheckInTimeout is TC-ICDB-1.3's CHECK_IN_TIMEOUT (TC-ICDB-1.3.test.ts:78).
 const icdCheckInTimeout = 90 * time.Second
 
 // icdRun is an ICD case's DUT controller and the node it commissioned the
@@ -80,7 +80,7 @@ func (r *icdRun) snapshot() []icdEvent {
 	return append([]icdEvent(nil), r.events...)
 }
 
-// waitFor is InProcessIcdClient.waitFor (:1408-1449): the first event of
+// waitFor is InProcessIcdClient.waitFor (InProcessControllerAdapter.ts:1405-1446): the first event of
 // the kind at or after index from, within the timeout.
 func (r *icdRun) waitFor(th *goTH, checkIn bool, from int, d time.Duration) (icdEvent, int, error) {
 	var found icdEvent
@@ -254,7 +254,8 @@ func caseICDM61() goCertCase {
 				if r.n == nil {
 					return errors.New("step 0 did not commission the TH")
 				}
-				const stayActive = 10 * time.Second // STAY_ACTIVE_DURATION_MS (:32)
+				// STAY_ACTIVE_DURATION_MS (TC-ICDM-6.1.test.ts:32).
+				const stayActive = 10 * time.Second
 				from := mark(th)
 				ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 				defer cancel()
@@ -272,16 +273,16 @@ func caseICDM61() goCertCase {
 	}
 }
 
-// icdbEnableKey is TC-ICDB-1.3's ENABLE_KEY (:57).
+// icdbEnableKey is TC-ICDB-1.3's ENABLE_KEY (TC-ICDB-1.3.test.ts:57).
 var icdbEnableKey, _ = hex.DecodeString("00112233445566778899aabbccddeeff")
 
-// The counter triggers TH2 sends (:64-65), the daemon's icd.go handles.
+// The counter triggers TH2 sends (TC-ICDB-1.3.test.ts:64-65), the daemon's icd.go handles.
 const (
 	icdInvalidateHalfCounterValues uint64 = 0x0046_0000_0000_0003
 	icdInvalidateAllCounterValues  uint64 = 0x0046_0000_0000_0004
 )
 
-// icdKeyRefreshOffset is KEY_REFRESH_OFFSET (:81): a Check-In with this
+// icdKeyRefreshOffset is KEY_REFRESH_OFFSET (TC-ICDB-1.3.test.ts:81): a Check-In with this
 // many counter values used asks for a new key.
 const icdKeyRefreshOffset = 1 << 31
 
@@ -297,7 +298,7 @@ func caseICDB13() goCertCase {
 		th2Node *client.Node
 		reg1    client.ICDRegistration
 		// refreshFrom is where step 2a left the TH's log and the event
-		// list (:89, :286).
+		// list (TC-ICDB-1.3.test.ts:89, :286).
 		refreshLog, refreshEvents int
 	)
 	trigger := func(th *goTH, eventTrigger uint64, label string) error {
@@ -321,8 +322,8 @@ func caseICDB13() goCertCase {
 	offset := func(counter, start uint32) uint32 { return counter - start }
 	return goCertCase{
 		tc: "TC-ICDB-1.3", line: 145, role: roleDUT, pics: []string{"ICDB.C"},
-		// TH_ARGS (:68-75): the lit-icd app with a 5 s idle and a 1 s active
-		// window, and TestEventTrigger armed with ENABLE_KEY.
+		// TH_ARGS (TC-ICDB-1.3.test.ts:68-75): the lit-icd app with a 5 s idle and a 1 s active
+		// window, and the test triggers armed with ENABLE_KEY.
 		daemonArgs: []string{"--icd-lit", "--icd-idle-mode-duration", "5", "--icd-active-mode-duration-ms", "1000", "--enable-key", hex.EncodeToString(icdbEnableKey)},
 		declare:    icdDeclare,
 		finalize: func(th *goTH) {
@@ -340,7 +341,7 @@ func caseICDB13() goCertCase {
 				}
 				ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 				defer cancel()
-				// openCommissioningWindow({timeout: 180, enhanced: true}) (:177).
+				// openCommissioningWindow({timeout: 180, enhanced: true}) (TC-ICDB-1.3.test.ts:177).
 				w, err := r.n.OpenCommissioningWindow(ctx, 180*time.Second, client.WindowOptions{})
 				if err != nil {
 					return fmt.Errorf("the DUT opens an enhanced commissioning window: %w", err)
@@ -350,7 +351,7 @@ func caseICDB13() goCertCase {
 				}
 				from := mark(th)
 				// TH2 commissions without a subscription of its own: matter.js
-				// commissions it with one and ends it at once (:192), so it does
+				// commissions it with one and ends it at once (TC-ICDB-1.3.test.ts:192), so it does
 				// not register as a Check-In client once TH1 turns LIT.
 				if th2Node, err = th.pair(th2, w.ManualCode); err != nil {
 					return fmt.Errorf("TH2 commissions TH1 through the DUT's window: %w", err)
@@ -368,14 +369,15 @@ func caseICDB13() goCertCase {
 					return errors.New("step 0 did not commission the TH to the DUT and TH2")
 				}
 				var err error
-				// TH1 has a second administrator, TH2, the plan's own topology (:211).
+				// TH1 has a second administrator, TH2, the plan's own topology (TC-ICDB-1.3.test.ts:211).
 				if reg1, err = r.register(th, client.ICDRegisterOptions{AllowMultiAdmin: true}); err != nil {
 					return err
 				}
-				// An ICD sends Check-Ins only to a client without an active
-				// subscription (Core § 9.15): the DUT ends its own (:232-246,
-				// stopSubscription), and TH2's NodeLabel write makes the TH report
-				// to it at once, which ends it on the TH's side too.
+				// There is no Check-In as long as the client has a
+				// subscription (Core § 9.15). The DUT ends its own
+				// (TC-ICDB-1.3.test.ts:232-246, stopSubscription), and TH2's
+				// NodeLabel write makes the TH report to it at once, which
+				// ends it on the TH's side too.
 				events := len(r.snapshot())
 				ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 				defer cancel()
@@ -389,7 +391,7 @@ func caseICDB13() goCertCase {
 				if err != nil {
 					return fmt.Errorf("the DUT ended its subscription but accepted no Check-In: %w", err)
 				}
-				// Read by TH2, so fabric-filtered to TH2's own registrations.
+				// The list is fabric-filtered: these are TH2's.
 				th2Clients, err := registeredClients(th, th2Node)
 				if err != nil {
 					return err
@@ -438,7 +440,7 @@ func caseICDB13() goCertCase {
 				if err := trigger(th, icdInvalidateAllCounterValues, "TestEventTrigger (all counter values)"); err != nil {
 					return err
 				}
-				// The DUT's own log of the drop (:400-406): matter.js's "Dropping
+				// The DUT's own log of the drop (TC-ICDB-1.3.test.ts:400-406): matter.js's "Dropping
 				// replayed check-in from peer", the module's peer table's
 				// icd.peer.replayed_checkin — a Check-In the TH sent after the
 				// trigger, received and dropped.

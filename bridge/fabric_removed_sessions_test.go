@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -99,7 +99,7 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(mustSessionLookup(t, noSession, paseIs5, SessionResolvers{}))
+	b.AttachSessionLookup(mustSessionLookup(t, noSession, paseIs5))
 	if err := b.AttachRootClusters([]contract.ClusterServer{fabricsOperationalCredentials{fabrics: []datatype.FabricIndex{3}}}); err != nil {
 		t.Fatal(err)
 	}

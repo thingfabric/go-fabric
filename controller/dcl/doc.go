@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package dcl is the controller's use of the CSA Distributed Compliance
-// Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d
+// Ledger, with the behaviour of matter.js packages/protocol/src/dcl/ at 0ceb202d
 // (ADR 0020 stage 6) — [CertificateStore] the parts of
 // DclCertificateService.ts the attestation check consults (the PAA and CD
 // signer trust store, refreshed daily, and the CRL revocation check of
-// Matter Core §6.2.6.1).
+// Matter Core §6.2.4.1).
 //
 // The ledger client itself — [dcl.Client], the OTA answers [dcl.OTAVersions],
 // the vendor information and the trust store's [dcl.Store] — moved to the
 // role-neutral package thingfabric.dev/go-fabric/dcl (review II,
-// R3-api-3780, decision 553). Its names still resolve here, deprecated, for
-// the deprecation window (moved.go); the CRL download and the GitHub
-// fallback reach its guarded download client through internal/dclseam
+// R3-api-3780, decision 553); the CRL download and the GitHub fallback
+// reach its guarded download client through internal/dclseam
 // (decision 577).
 //
 // Privacy: nothing in this package reaches the network unless the host

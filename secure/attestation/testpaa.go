@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package attestation builds the Device Attestation chain (PAA → PAI →
 // DAC) and the Certification Declaration (CD) the bridge presents to
 // commissioners.
 //
 // The default chain uses the official **CSA Test PAA** vectors from
-// the Matter 1.1+ specification (Appendix F + connectedhomeip
-// `credentials/test/attestation/`). Apple Home, Google Home, and the
-// chip-tool reference commissioner all whitelist this PAA's Subject
-// Key Identifier (SKID `6AFD22771F511FECBF1641976710DCDC31A1717E` for
+// connectedhomeip (`credentials/test/attestation/` and
+// `credentials/test/certification-declaration/`). chip-tool trusts both
+// test PAAs unless it is given a trust store of its own
+// (src/credentials/attestation_verifier/TestPAAStore.cpp:82-85,
+// examples/chip-tool/commands/common/CHIPCommand.cpp:64-75 at 043d5633):
+// Subject Key Identifier `6AFD22771F511FECBF1641976710DCDC31A1717E` for
 // VID 0xFFF1, `785CE705B86B8F4E6FC793AA60CB43EA696882D5` for the
-// VID-less variant). With these PAA bytes embedded, the bridge can
-// pair against any commissioner that ships the standard CSA test
-// trust store — no `--bypass-attestation-verifier` flag required, no
-// vendor-supplied DAC needed.
+// VID-less one. With these PAA bytes embedded, the bridge can pair
+// against any commissioner that trusts the CSA test PAAs — no
+// `--bypass-attestation-verifier` flag required, no vendor-supplied DAC
+// needed.
 //
 // A product replaces the chain with its own (attestation.LoadChainFiles,
 // node.Config.Attestation); the embedded test material is then unused.
@@ -29,17 +31,19 @@ import (
 
 // PAA: Matter Test PAA — VID 0xFFF1.
 //
-// Source: matter.js ChipPAAuthorities.ts (verbatim) — the Matter 1.1
-// specification appendix exposes the same key in PEM form. The
-// constants below match the X.509 certificate already shipped in
-// connectedhomeip's test attestation directory.
+// Source: the test certificates and keys of both PAAs are a port of matter.js
+// packages/protocol/src/certificate/ChipPAAuthorities.ts, the bytes
+// unchanged. Their origin is connectedhomeip
+// src/credentials/tests/CHIPAttCert_test_vectors.cpp (matter.js names the
+// header beside it, which only declares them); the certificates are
+// Chip-Test-PAA-FFF1-Cert.pem and
+// Chip-Test-PAA-NoVID-Cert.pem in credentials/test/attestation (at 043d5633).
 //
 // Subject:  CN="Matter Test PAA", VendorID=0xFFF1
 // Issuer:   self
 // Validity: 2021-06-28 → 9999-12-31
 // SKID:     6AFD22771F511FECBF1641976710DCDC31A1717E
-// SHA256 fingerprint: matches the trust-anchor in chip-tool's
-// `credentials/test/attestation/Chip-Test-PAA-FFF1-Cert.der`.
+// SHA256 fingerprint: that of the certificate chip-tool trusts for FFF1.
 var (
 	// TestPAAFFF1Cert is the PAA certificate in X.509 DER encoding,
 	// ready to feed into [crypto/x509.ParseCertificate].
@@ -76,9 +80,8 @@ var (
 	TestPAAFFF1SKID = mustHex("6afd22771f511fecbf1641976710dcdc31a1717e")
 )
 
-// PAA: Matter Test PAA — no Vendor ID. Used when the commissioner
-// expects a VID-less root (some early Apple firmware revisions
-// shipped only this trust anchor).
+// PAA: Matter Test PAA — no Vendor ID. [BuildTestChain] roots every PAI
+// it issues here, so the PAI may carry any vendor id.
 var (
 	// TestPAANoVIDCert is the X.509 DER for the VID-less Matter Test
 	// PAA, signed by its own embedded key.
@@ -109,30 +112,20 @@ var (
 	TestPAANoVIDSKID = mustHex("785ce705b86b8f4e6fc793aa60cb43ea696882d5")
 )
 
-// TestCMSSignerPrivateKey is the EC private scalar from Matter 1.1
-// Core Specification Appendix F. Commissioners verify the CMS-signed
-// CertificationDeclaration against the matching SubjectKeyIdentifier
-// in their CSA Test trust store.
-//
-// PEM form (per spec):
-//
-//	-----BEGIN EC PRIVATE KEY-----
-//	MHcCAQEEIK7zSEEW6UgexXvgRy30G/SZBk5QJK2GnspeiJgC1IB1oAoGCCqGSM49
-//	AwEHoUQDQgAEPDmJIkUrVcrzicJb0bykZWlSzLkOiGkkmthHRlMBTL+V1oeWXgNr
-//	UhxRA35rjO3vyh60QEZpT6CIgu7WUZ3sug==
-//	-----END EC PRIVATE KEY-----
-//
-// The Appendix-F PEM only documents D; the public key is derived
-// here. SKID is checked separately in [TestCMSSignerSKID] tests.
+// TestCMSSignerPrivateKey is the key connectedhomeip signs its test
+// Certification Declarations with, as the scalar (Chip-Test-CD-Signing-Key.pem
+// in credentials/test/certification-declaration at 043d5633). It is public, so
+// a commissioner takes a declaration signed with it only for a test. The
+// public key is derived here.
 var TestCMSSignerPrivateKey = mustECDSAKey(
 	"aef3484116e9481ec57be0472df41bf499064e5024ad869eca5e889802d48075",
 	"",
 )
 
-// TestCMSSignerSKID is the 20-byte SubjectKeyIdentifier of the
-// CMS-signing certificate published in Matter 1.1 Appendix F. The
-// signed CD references this SKID; commissioners verify by looking it
-// up in their CSA Test trust store.
+// TestCMSSignerSKID is how a declaration names that signer: the
+// SubjectKeyIdentifier of its certificate (Chip-Test-CD-Signing-Cert.pem in
+// credentials/test/certification-declaration at 043d5633), by which a
+// commissioner finds the key.
 var TestCMSSignerSKID = mustHex("62fa823359acfaa9963e1cfa140addf504f37160")
 
 // mustHex panics at init time on a malformed hex literal — every

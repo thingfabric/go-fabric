@@ -234,8 +234,8 @@ present, revocation of DAC then PAI (`:156-256`); the CD's CMS walk takes the
 signer by SKID and verifies ECDSA over the eContent (`cd.go:101-147`,
 `validate.go:123-129`); CD VID/PID, the dac_origin pairing and
 authorized_paa_list are enforced (`:259-322`); a traditional certificate is
-capped at 600 bytes, an ML-DSA one at 10240 and refused unless the PQC Phase 1
-forward feature is on (`cert.go:82-98`, `pqc.go`). `Trust(Production, nil, nil)`
+capped at 600 bytes, an ML-DSA one at 10240 and refused with the PQC Phase 1
+switch off (`cert.go:82-98`, `pqc.go`). `Trust(Production, nil, nil)`
 yields a non-nil empty `Layered`, so a production controller without any root
 fails closed with `PaaNotTrusted` (`trust.go:56-71`, `validate.go:160-163`).
 Any hard failure becomes one error finding for the policy; a validation that

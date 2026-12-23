@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package closure
 
@@ -33,8 +33,8 @@ var (
 //     [ControlServer.SetCurrentLatch] and its Speed
 //     [ControlServer.SetCurrentSpeed]; a Latch or Speed field of a feature
 //     the server does not advertise is refused, as connectedhomeip's
-//     SetOverallCurrentState refuses it (ClosureControlCluster.cpp:342-360
-//     at 6170af84).
+//     SetOverallCurrentState refuses it (ClosureControlCluster.cpp:347-365
+//     at 043d5633).
 //   - MainState Error with a non-empty CurrentErrorList is
 //     [ControlServer.ReportError] (the OperationalError event); Disengaged,
 //     and leaving it, is [ControlServer.SetEngaged] where the closure is

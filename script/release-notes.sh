@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # The release body of version X.Y.Z: the curated CHANGELOG section, not a
 # commit dump. The tag is vX.Y.Z and the changelog headers are Keep a

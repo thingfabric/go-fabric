@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -67,7 +67,7 @@ func numberTag(n uint8, label string) SemanticTag {
 func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Parallel()
 
-	// :323-335 — the composed device lists Bridged Node, then Power
+	// BridgeTestInstance.ts:323-335 — the composed device lists Bridged Node, then Power
 	// Source; a type listed twice, and Bridged Node itself, are listed once.
 	t.Run("further device types after the own, deduplicated, with the schema's revision", func(t *testing.T) {
 		t.Parallel()
@@ -126,7 +126,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		}
 	})
 
-	// :306-317 — a sensor with a tag serves TagList and the feature; one
+	// BridgeTestInstance.ts:306-317 — a sensor with a tag serves TagList and the feature; one
 	// without serves neither (the default, cluster/core Descriptor).
 	t.Run("TagList and its feature only with tags", func(t *testing.T) {
 		t.Parallel()

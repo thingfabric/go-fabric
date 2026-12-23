@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -35,7 +35,7 @@ func (s *failingICDStore) SaveEntries(ctx context.Context, id string, entries ma
 // TestIcdClientKeyStoreParity ports IcdClientTest's "offers no key and
 // keeps the receive path on the committed state when storing the offered
 // key fails" (packages/node/test/behavior/system/icd/IcdClientTest.ts:806-824
-// at db91886c): the pending key the store refused stays committed in
+// at effbe2151): the pending key the store refused stays committed in
 // memory and in the Check-In receive path, but it is never offered, so
 // the device keeps the old key (IcdClient.ts:882-901, :860-869).
 func TestIcdClientKeyStoreParity(t *testing.T) {
@@ -79,9 +79,9 @@ func TestIcdClientKeyStoreParity(t *testing.T) {
 // registration fails, the registration staying committed in memory. As
 // matter.js: #commitIfOwned runs write() and transaction.commit() in a
 // try, on failure follows the committed registration again and rethrows,
-// and register awaits it (IcdClient.ts:356-372, :576-591 at db91886c).
+// and register awaits it (IcdClient.ts:356-372, :576-591 at effbe2151).
 // The memory state staying after a phase-two failure is shown for the
-// offered key (IcdClientTest.ts:806-824 at db91886c); register goes
+// offered key (IcdClientTest.ts:806-824 at effbe2151); register goes
 // through the same #commitIfOwned.
 func TestIcdClientRegisterFailsWhenTheStoreRefuses(t *testing.T) {
 	t.Parallel()

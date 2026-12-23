@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mdns
 
@@ -22,11 +22,10 @@ func unicastTo(w *fakeWire, ip net.IP) int {
 	return n
 }
 
-// TestUnicastAnswersToOneSourceAreBounded: QU queries from one source
-// get at most one unicast answer per service within a second — the
-// one-second rule of RFC 6762 §6 applied to the source a unicast answer
-// goes to — so queries with a spoofed source are not each reflected to
-// it; a second later the source is answered by unicast again (review II,
+// TestUnicastAnswersToOneSourceAreBounded: per service a source gets one
+// unicast answer to its QU queries within a second, the rate RFC 6762 §6 has
+// for multicast. So the responder cannot be used to reflect queries at a
+// spoofed source. After the second it answers by unicast again (review II,
 // R2-P3-lan-dev-06).
 func TestUnicastAnswersToOneSourceAreBounded(t *testing.T) {
 	t.Parallel()

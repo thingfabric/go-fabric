@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
 // at effbe2151: describe("LockUserChange") (:1795-2036) — the event every
@@ -15,7 +15,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
-// change is the summary of a LockUserChange (:1705-1712).
+// change is the summary of a LockUserChange (DoorLockServerTest.ts:1796-1803).
 type change struct {
 	lockDataType      lockdef.LockDataTypeEnum
 	dataOperationType lockdef.DataOperationTypeEnum

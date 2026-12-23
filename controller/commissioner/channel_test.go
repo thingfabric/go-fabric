@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -64,8 +64,8 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = udp.Close(context.Background()) }()
-	c := &Commissioner{ctx: Context{Exchanges: udp, Clock: clock.System{}}, log: discard()}
-	_, err = c.Commission(context.Background(), Options{Fabric: fabric, Passcode: 20202021, Channel: b, Timeout: 200 * time.Millisecond})
+	c := &Commissioner{cfg: Context{Exchanges: udp, Clock: clock.System{}}, log: discard()}
+	_, err = c.Commission(context.Background(), Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: 20202021, Channel: b, Timeout: 200 * time.Millisecond})
 	if err == nil {
 		t.Fatal("PASE over a silent channel succeeded")
 	}

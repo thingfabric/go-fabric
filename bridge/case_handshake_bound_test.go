@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -31,7 +31,7 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 		b.attachSharedCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
 		const extra = 8
 		for i := range maxCaseHandshakes + extra {
-			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(datatype.NodeID(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(datatype.NodeID(0x1000 + i)), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
 			}
 		}
@@ -59,8 +59,8 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 	var released atomic.Int32
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		a := NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
-		a.SetOnUnfinished(func(datatype.SessionID) { released.Add(1) })
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
+		a.setOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
@@ -73,7 +73,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 		if !ok {
 			t.Fatalf("Resolve %d: no adapter", i)
 		}
-		a.sigma1BeganHandshake() // its Sigma1 began a handshake
+		a.place.began() // its Sigma1 began a handshake
 
 	}
 	if got := p.Active(); got != maxCaseHandshakes {
@@ -99,7 +99,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 	}{
 		{"the handler fails the Sigma1", &recordingCaseHandler{sigma1Err: errors.New("test: refused")}},
 		{"no handler is wired", nil},
-		{"an adapter outside a provider answers with a failure report", NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))},
+		{"an adapter outside a provider answers with a failure report", NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -108,7 +108,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 				if tc.handler != nil {
 					b.attachSharedCaseHandler(tc.handler)
 				}
-				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
+				_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeSigma1, 5, false, 0)}, []byte{0x01})
 				b.mu.RLock()
 				_, held := b.sc.recordOf(scKey(5))
 				b.mu.RUnlock()
@@ -131,7 +131,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 		begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
 		b.attachSharedCaseHandler(begins)
 		for i := range maxCaseHandshakes {
-			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(datatype.NodeID(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(datatype.NodeID(0x1000 + i)), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
 			}
 		}
@@ -146,13 +146,13 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 		// The handler refuses the next Sigma1 — set on the handler;
 		// dispatch is synchronous here.
 		begins.sigma1Err = errors.New("test: refused")
-		_ = b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9000), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x02})
+		_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(0x9000), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, []byte{0x02})
 		if !held() {
 			t.Fatal("a refused Sigma1 at the bound took the oldest handshake's record")
 		}
 
 		begins.sigma1Err = nil
-		if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9001), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x03}); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: sigma1From(0x9001), proto: scProto(mrp.SCOpcodeSigma1, 1, false, 0)}, []byte{0x03}); err != nil {
 			t.Fatal(err)
 		}
 		b.mu.RLock()

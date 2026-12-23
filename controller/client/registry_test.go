@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -301,9 +301,9 @@ func (sr *scriptedRegistry) nocResponse(t *testing.T, to msg, status uint8) {
 
 // TestRegistryDecommission: ClientNode.decommission over
 // CommissioningClient.decommission — the CurrentFabricIndex read when the
-// index is unknown (CommissioningClient.ts:349-371), RemoveFabric with the
-// peer-side index (:375, :399), the record cleared and the node deleted
-// (ClientNode.ts:176-186), lifecycle.decommissioned.
+// index is unknown (CommissioningClient.ts:397-417), RemoveFabric with the
+// peer-side index (:421, :445), the record cleared and the node deleted
+// (ClientNode.ts:200-210), lifecycle.decommissioned.
 func TestRegistryDecommission(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -319,8 +319,8 @@ func TestRegistryDecommission(t *testing.T) {
 		if len(rr.AttributeRequests) != 1 || rr.AttributeRequests[0].Cluster != opCreds || rr.AttributeRequests[0].Attribute != opCredsCurrent || !rr.FabricFiltered {
 			t.Fatalf("read %+v", rr)
 		}
-		// A second fabric operation meanwhile is refused (Peers.ts:596-601).
-		if err := sr.reg.Commission(context.Background(), n, client.CommissionOptions{}); !errors.Is(err, client.ErrFabricOperationInProgress) {
+		// A second fabric operation meanwhile is refused (Peers.ts:642-647).
+		if err := sr.reg.Commission(context.Background(), n, client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrFabricOperationInProgress) {
 			t.Fatalf("a concurrent commission: %v", err)
 		}
 		sr.reply(t, read, im.InteractionModelProtocolID, im.OpcodeReportData, dataReport(t, 0, []im.AttributeReport{value(0, opCreds, opCredsCurrent, 1, tlvNode(uintNode(3)))}))
@@ -348,7 +348,7 @@ func TestRegistryDecommission(t *testing.T) {
 }
 
 // TestRegistryDecommissionRefused: a non-Ok status is an error a leave
-// cannot override (CommissioningClient.ts:396-404, :418-420); the node
+// cannot override (CommissioningClient.ts:442-450, :464-466); the node
 // stays commissioned and kept.
 func TestRegistryDecommissionRefused(t *testing.T) {
 	t.Parallel()
@@ -358,7 +358,7 @@ func TestRegistryDecommissionRefused(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- sr.reg.Decommission(context.Background(), n) }()
 		// The image has no OperationalCredentials: the index is read although
-		// the record knows it (CommissioningClient.ts:353-357).
+		// the record knows it (CommissioningClient.ts:397-417).
 		sr.answerCurrentFabricIndex(t, 3)
 		inv := sr.next(t)
 		if cmd, fields := invokeOf(t, inv); cmd != cmdRemove || !hasUintField(fields, 0, 3) {
@@ -438,9 +438,9 @@ func TestRegistryDecommissionConfirmed(t *testing.T) {
 }
 
 // TestRegistryCommissionGuards: CommissioningClient.commission's checks —
-// already commissioned (:173-175), a fabric we do not control (:214-218),
-// not located (:220-223) — and a commissioner error that leaves the node
-// as it was.
+// already commissioned, a fabric that is not ours, not located
+// (CommissioningClient.ts:221-223, CommissioningClient.ts:262-271 at
+// effbe2151) — and a commissioner error that leaves the node as it was.
 func TestRegistryCommissionGuards(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -450,10 +450,10 @@ func TestRegistryCommissionGuards(t *testing.T) {
 			_ = client.SaveRecord(st, "peer3", client.Record{DeviceIdentifier: "BEEF", Addresses: []client.NetworkAddress{{IP: netip.MustParseAddr("192.0.2.1"), Port: 5540}}})
 		}, nil)
 		ctx := context.Background()
-		if err := sr.reg.Commission(ctx, sr.reg.Get("peer1"), client.CommissionOptions{}); !errors.Is(err, client.ErrAlreadyCommissioned) {
+		if err := sr.reg.Commission(ctx, sr.reg.Get("peer1"), client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrAlreadyCommissioned) {
 			t.Fatalf("already commissioned: %v", err)
 		}
-		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{}); !errors.Is(err, client.ErrNotLocated) {
+		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrNotLocated) {
 			t.Fatalf("not located: %v", err)
 		}
 		other, _ := commissioner.NewFabric(context.Background(), sr.fabric.CA, commissioner.FabricConfig{FabricID: 9, RootNodeID: 5, FabricIndex: 2})
@@ -484,7 +484,7 @@ func TestRegistryCommissionGuards(t *testing.T) {
 		if err := sr.reg.Decommission(ctx, n); !errors.Is(err, client.ErrClosed) {
 			t.Fatalf("closed: %v", err)
 		}
-		// Decommissioning an uncommissioned node deletes it (ClientNode.ts:178-184).
+		// Decommissioning an uncommissioned node deletes it (ClientNode.ts:202-208).
 		if err := sr.reg.Decommission(ctx, sr.reg.Get("peer2")); err != nil || sr.reg.Get("peer2") != nil {
 			t.Fatalf("an uncommissioned node: %v", err)
 		}

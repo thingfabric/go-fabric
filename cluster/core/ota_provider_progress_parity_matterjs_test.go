@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -13,14 +13,14 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestParityMatterJS_OTAProviderTransferKeepsEntryAlive ports OtaTest.ts:
-// 2550 ("A running BDX transfer keeps its in-progress entry alive,
-// including a session opened for a retry", packages/node/test/behaviors/ota/OtaTest.ts
-// at db91886c) on the provider: the blocks of a running BDX transfer touch
+// TestParityMatterJS_OTAProviderTransferKeepsEntryAlive ports
+// packages/node/test/behaviors/ota/OtaTest.ts:2778 at effbe2151 (a running
+// BDX transfer, or the one of a retry, keeps the attempt from going stale)
+// on the provider: the blocks of a running BDX transfer touch
 // the update's attempt (progressInfo → attempt.touch(),
-// OtaSoftwareUpdateProviderServer.ts:281), and a fresh session that
+// OtaSoftwareUpdateProviderServer.ts:285), and a fresh session that
 // retries the download within the same attempt still finds the provider
-// listening (:277-283): the attempt moves to Downloading and its blocks
+// listening (:281-287): the attempt moves to Downloading and its blocks
 // touch it too. A test of the provider alone; no seam.
 func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 	t.Parallel()

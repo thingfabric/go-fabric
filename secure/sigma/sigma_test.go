@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -45,6 +45,13 @@ var testSubjects sync.Map // string(noc) → testSubject
 type testSubject struct {
 	nodeID   datatype.NodeID
 	fabricID datatype.FabricID
+}
+
+// constantTimeKeysEqual compares two sets of session keys.
+func constantTimeKeysEqual(a, b SessionKeys) bool {
+	return constantTimeEqual(a.I2RKey[:], b.I2RKey[:]) &&
+		constantTimeEqual(a.R2IKey[:], b.R2IKey[:]) &&
+		constantTimeEqual(a.AttestationChallenge[:], b.AttestationChallenge[:])
 }
 
 // newTestIdentity returns a fresh Identity whose NOC is just the
@@ -101,7 +108,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 	verifier := testVerifier{}
 
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	responder := NewResponder(respID, verifier, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -146,7 +153,7 @@ func TestTamperedSigma2EncryptedRejected(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma2.Encrypted2[0] ^= 0x01
@@ -164,7 +171,7 @@ func TestTamperedResponderEphPubKeyRejected(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	// Flip a byte in the X coordinate (offset 1..32 of the
@@ -186,7 +193,7 @@ func TestSigma3WithTamperedEncryptedRejected(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma3Bytes, _ := initiator.ProcessSigma2Bytes(sigma2.Marshal())
@@ -206,7 +213,7 @@ func TestSigma3WithTamperedEncryptedRejected(t *testing.T) {
 func TestSigma1RejectsBadEphPoint(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	verifier := testVerifier{}
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 
 	badEph := make([]byte, EphPubKeySize)
 	badEph[0] = 0x05 // wrong prefix → off-curve
@@ -222,7 +229,7 @@ func TestSigma1RejectsBadEphPoint(t *testing.T) {
 }
 
 // TestUnmarshalSigma1_ResumptionTagsAllOrNothing pins the chip
-// CASESession.cpp:2438-2449 strictness rule: tags 6 (resumptionId)
+// CASESession.cpp:2571-2582 (at 043d5633) strictness rule: tags 6 (resumptionId)
 // and 7 (initiatorResumeMic) MUST appear together. A Sigma1 with
 // only one of the two is rejected with `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`
 // in chip; go-fabric mirrors the rejection so a malformed
@@ -310,7 +317,7 @@ func TestProcessSigma2BeforeSigma1Fails(t *testing.T) {
 func TestProcessSigma3BeforeSigma1Fails(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	verifier := testVerifier{}
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	if _, err := responder.ProcessSigma3(nil); !errors.Is(err, ErrSessionState) {
 		t.Fatalf("err=%v, want ErrSessionState", err)
 	}
@@ -392,7 +399,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	verifier := testVerifier{}
 
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	responder := NewResponder(respID, verifier, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -513,6 +520,17 @@ func (m *multiFabricResolver) ResolveSigma1Destination(dest [32]byte, rnd [Rando
 	return nil, nil, false
 }
 
+func (m *multiFabricResolver) ResolveFabricIndex(index datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
+	for _, id := range m.identities {
+		if id.FabricIndex == index {
+			return id, m.verifier, true
+		}
+	}
+	return nil, nil, false
+}
+
+func (*multiFabricResolver) CommitResolution() {}
+
 // TestResponder_MultiFabric_PicksByDestinationID asserts the resolver
 // swaps the responder identity per inbound Sigma1.DestinationID.
 // Reproduces Apple Multi-Admin: two fabrics installed, an initiator
@@ -559,13 +577,12 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 
 	// Responder seeded with idB (the wrong default) but with the
 	// resolver attached — should swap to idA on inbound.
-	respWrongDefault := NewResponder(idB, verifier, 0x2001)
-	respWrongDefault.SetIdentityResolver(resolver)
+	respWrongDefault := NewResponder(ResponderConfig{Identity: idB, Verifier: verifier, SessionID: 0x2001, Resolver: resolver})
 
 	if _, err := sigma2Of(respWrongDefault.ProcessSigma1(sigma1A)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	fIdx, nodeID, ok := respWrongDefault.SessionIdentity()
+	fIdx, nodeID, ok := respWrongDefault.identityForTest()
 	if !ok {
 		t.Fatal("SessionIdentity ok=false after ProcessSigma1")
 	}
@@ -579,8 +596,8 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 // DestinationID matches NO installed fabric is refused with
 // [ErrNoSharedTrustRoots] before any key material is generated — the
 // initiator addressed a fabric this node does not hold, so no Sigma2 it
-// could open exists. Mirrors matter.js CaseServer.ts:239 (throws before
-// createKeyPair) and :88-90 (StatusReport NoSharedTrustRoots). The
+// could open exists. Mirrors matter.js CaseServer.ts:246 (throws before
+// createKeyPair) and :90-92 (StatusReport NoSharedTrustRoots). The
 // fallback to the constructor-time identity that stood here answered a
 // full ECDH/ECDSA/AES round to every stray Sigma1 on the LAN.
 func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {
@@ -596,8 +613,7 @@ func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {
 		rootPub:    nil,
 	}
 
-	resp := NewResponder(idDefault, verifier, 0x3001)
-	resp.SetIdentityResolver(resolver)
+	resp := NewResponder(ResponderConfig{Identity: idDefault, Verifier: verifier, SessionID: 0x3001, Resolver: resolver})
 
 	init := newFixtureInitiator(t, idDefault, verifier, 0x4001)
 	sigma1, err := init.GenerateSigma1()

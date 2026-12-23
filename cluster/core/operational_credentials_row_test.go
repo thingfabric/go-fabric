@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -142,11 +143,11 @@ func (s *rowStore) SetSettings(ctx context.Context, values map[mstore.SettingKey
 	return s.rowBacking.SetSettings(ctx, values)
 }
 
-func (s *rowStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (s *rowStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	if err := s.check("AddFabric", true); err != nil {
 		return 0, err
 	}
-	return s.rowBacking.AddFabric(ctx, rec)
+	return s.rowBacking.AddFabric(ctx, rec, held...)
 }
 
 func (s *rowStore) UpsertIdentity(ctx context.Context, rec mstore.IdentityRecord) error {
@@ -256,12 +257,18 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 	return r
 }
 
-// commission arms over PASE, adds a fabric and commits it.
-func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey) {
+// arm arms the fail-safe over PASE.
+func (r *rowRig) arm(ctx context.Context, t *testing.T) {
 	t.Helper()
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
+}
+
+// commission arms over PASE, adds a fabric and commits it.
+func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey) {
+	t.Helper()
+	r.arm(ctx, t)
 	_, rootPriv, idx = commissionTestFabric(ctx, t, r.oc)
 	if !r.commissioningComplete(ctx, t, idx) {
 		t.Fatal("CommissioningComplete failed")
@@ -280,7 +287,7 @@ func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx datatype.FabricI
 
 // updateNOC runs CSRRequest(IsForUpdateNOC) and UpdateNOC over CASE of
 // fabric idx in the armed fail-safe, with a NOC for nodeID.
-func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
+func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID) nocResult {
 	t.Helper()
 	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	pub := issueCSRPendingPubKey(fabCtx, t, r.oc, true)
@@ -289,7 +296,7 @@ func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.Fabri
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	return resp.(core.NOCResponse)
+	return nocAnswer(resp)
 }
 
 // restartRow is the node coming back up on what the store holds.
@@ -376,7 +383,7 @@ func TestRow_RemovingAnotherFabricKeepsThePendingCSR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC after an unrelated fabric's removal: %+v, want OK", nr)
 	}
 }
@@ -444,7 +451,7 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 				IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234,
 			}
 			st.setFault(failOn("ReplaceACL", "RemoveFabric", "RollbackFabric"))
-			if resp, err := r.oc.MatterInvoke(ctx, 0x06, first); err != nil || resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
+			if resp, err := r.oc.MatterInvoke(ctx, 0x06, first); err != nil || nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("the first AddNOC over a failing ACL write: %+v, %v; want a failure", resp, err)
 			}
 			st.setFault(nil)
@@ -453,11 +460,11 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 			second := first
 			second.NocValue = buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID+1, testDefaultNodeID)
 			resp, err := r.oc.MatterInvoke(ctx, 0x06, second)
-			if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+			if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("the second AddNOC: %+v, %v; want OK", resp, err)
 			}
-			// The fail-safe now belongs to the second fabric (§11.18.6.16).
-			r.armOver(ctx, t, resp.(core.NOCResponse).FabricIndex, 0)
+			// The fail-safe now belongs to the second fabric (§11.18.6.8).
+			r.armOver(ctx, t, nocAnswer(resp).FabricIndex, 0)
 			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 				t.Fatalf("%d fabric(s) survived the fail-safe's end: %+v", len(fabrics), fabrics)
 			}
@@ -491,8 +498,8 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	st.setFault(nil)
 	r.armOver(ctx, t, idx, 0)
 	v, _ := r.oc.MatterRead(fabCtx, 0x0001)
-	fabrics, _ := v.([]core.FabricDescriptorStruct)
-	if len(fabrics) != 1 || !bytes.Equal(fabrics[0].VidVerificationStatement, statement) {
+	fabrics, _ := v.([]opcredsdef.FabricDescriptorStruct)
+	if len(fabrics) != 1 || !bytes.Equal(octetsOf(fabrics[0].VidVerificationStatement), statement) {
 		t.Fatalf("Fabrics after the rolled-back UpdateNOC = %+v; want the VID statement kept", fabrics)
 	}
 }
@@ -555,7 +562,7 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	st.setFault(failOn("ListFabrics"))
 	resp, err := oc.MatterInvoke(ctx, 0x06, req)
 	st.setFault(nil)
-	if err == nil && resp.(core.NOCResponse).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
+	if err == nil && nocAnswer(resp).StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC with an unreadable fabric list answered OK: %+v", resp)
 	}
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 {
@@ -836,6 +843,40 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 				t.Fatalf("fabric %d's rolled-back update reported with session %#x, want %#x", first, reports[0].session, c.wantSession)
 			}
 		})
+	}
+}
+
+// TestRow_RollbackByCommandNamesItsSession: a fabric that ArmFailSafe(0)
+// rolls back is reported while the command runs, with the session it came on
+// — what the node closes that session after the response by, not before it
+// (node.forgetClientPeers).
+func TestRow_RollbackByCommandNamesItsSession(t *testing.T) {
+	t.Parallel()
+	ctx := overPASE(context.Background())
+	r := newRowRig(t, newRowStore(memstore.New()), nil)
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
+	}
+	_, _, added := commissionTestFabric(ctx, t, r.oc)
+	session, after := &struct{ int }{}, &im.AfterResponse{}
+	removed, afterResponse := false, false
+	r.oc.OnFabricRemoved(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
+		removed = fabricIndex == added && core.InvokeSessionFromContext(ctx) == any(session)
+		if !im.DeferAfterResponse(ctx, func() { afterResponse = true }) {
+			t.Error("the roll-back cannot wait for the response")
+		}
+	})
+	armCtx := core.WithInvokeSession(im.WithAfterResponse(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: added}), after), session)
+	resp, err := r.gc.MatterInvoke(armCtx, 0x00, gencommdef.ArmFailSafeRequest{})
+	if err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+		t.Fatalf("ArmFailSafe(0): %+v, %v", resp, err)
+	}
+	if !removed || afterResponse {
+		t.Fatalf("fabric %d reported with the command's session: %t; what waits for the response ran before it: %t", added, removed, afterResponse)
+	}
+	after.Run()
+	if !afterResponse {
+		t.Error("what waits for the response did not run after it")
 	}
 }
 

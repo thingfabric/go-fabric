@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription_test
 
@@ -47,7 +47,7 @@ func newEventManager(cfg subscription.Config) (m *subscription.Manager, fire fun
 	log := im.NewEventLog()
 	m.SetEventSource(log)
 	return m, func(ev subscription.EventFiring) {
-		ev.Number = log.AppendRecord(im.EventRecord{
+		ev.Number = appended(log, im.EventRecord{
 			Priority: ev.Priority,
 			Endpoint: ev.Path.Endpoint,
 			Cluster:  ev.Path.Cluster,
@@ -87,7 +87,7 @@ func chanFlushReporter(ch chan flushReporterCall) subscription.FlushHook {
 
 // urgentEventPath is mkEventPath with the subscriber's isUrgent flag: an
 // event the path covers asks for a report (matter.js
-// ServerSubscription.ts:404-412 at db91886c).
+// ServerSubscription.ts:404-412 at effbe2151).
 func urgentEventPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) im.ConcreteEventPath {
 	p := mkEventPath(endpoint, cluster, event)
 	p.IsUrgent = true
@@ -234,7 +234,7 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 
 // A Critical event is reported no sooner than any other: matter.js reads
 // urgency from the subscriber's path (ServerSubscription.ts:404-412 at
-// db91886c), never from the event's priority, and the report an urgent
+// effbe2151), never from the event's priority, and the report an urgent
 // event asks for waits for the floor (:468-477). Until review II
 // (W2-conc-05) a Critical event went out past the floor here.
 func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
@@ -356,7 +356,7 @@ func TestOnEventFired_NonConcretePath_IsNoOp(t *testing.T) {
 // Info event behind its min interval included — and leaves the invoking
 // session's and the other fabrics' subscriptions alone: matter.js
 // Fabric.leave's closeSubscriptions(true) on every session of the fabric
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c).
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151).
 func TestFlushFabricReportsNowExceptTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 8)
@@ -472,7 +472,7 @@ func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 // subscription's events and dirty attributes to one flush reporter call —
 // one report, as matter.js's #flush triggers one #sendUpdate carrying the
 // attribute filter and the events together (ServerSubscription.ts:773-783,
-// :538-561 at db91886c) — and the ongoing reporters see nothing.
+// :538-561 at effbe2151) — and the ongoing reporters see nothing.
 func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 	t.Parallel()
 	events := make(chan eventReporterCall, 8)

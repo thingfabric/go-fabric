@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -75,7 +75,7 @@ var ErrScrubIncomplete = errors.New("store: erased, but the scrub did not finish
 // erased, and a later [Scrub] can remove the bytes. Going beyond matter.js,
 // whose SQLite driver erases with plain DELETE
 // (packages/nodejs/src/storage/sqlite/SqliteStorageDriver.ts:201, :207,
-// :305 at db91886c; by_design BD-Matter-StoreEraseScrub).
+// :305 at effbe2151; by_design BD-Matter-StoreEraseScrub).
 func (s *Store) Erase(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

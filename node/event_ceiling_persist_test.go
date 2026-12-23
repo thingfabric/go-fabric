@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -41,7 +41,8 @@ func (s *failingCounter) GetMetadataCounter(ctx context.Context, key string) (va
 }
 
 func appendEvent(n *node.Node) datatype.EventNumber {
-	return n.Bridge().EventLog().AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Cluster: 0x0028}).Number
+	rec, _ := n.Bridge().EventLog().AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Cluster: 0x0028})
+	return rec.Number
 }
 
 // TestEventNumberCeilingRefusedWriteIsRetried: a ceiling write the store

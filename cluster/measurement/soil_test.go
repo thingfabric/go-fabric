@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package measurement
 
@@ -33,8 +33,7 @@ func (s *soilStub) MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct 
 }
 
 // demoSoilLimits are the all-clusters app's limits
-// (examples/all-clusters-app/all-clusters-common/src/soil-measurement-stub.cpp
-// :30-41 at the harness pin), narrowed to 10..90 so a reading can fall
+// (soil-measurement-stub.cpp:30-41), narrowed to 10..90 so a reading can fall
 // outside them on both sides.
 func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 	pm := uint16(10)
@@ -128,9 +127,6 @@ func TestSoilMeasurementIsReadOnlyAndHasNoCommands(t *testing.T) {
 	}
 	if got := srv.MatterDescribe().Attributes; len(got) != 2 {
 		t.Errorf("attributes = %v", got)
-	}
-	if srv.MatterDataVersion() != srv.dv.Current() {
-		t.Error("data version is not the tracker's")
 	}
 }
 

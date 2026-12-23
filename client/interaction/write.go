@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
@@ -22,13 +22,13 @@ import (
 
 // ListChunked reports whether a list value of the attribute is chunked by
 // default: every attribute but AccessControl ACL and Extension
-// (Write.ts:18-21, isAclOrExtensionPath).
+// (Write.ts:26-29, isAclOrExtensionPath).
 func ListChunked(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	return im.ListChunkedByDefault(cluster, attribute)
 }
 
 // WriteRequest is one attribute to write — a Write.Attribute of matter.js
-// (Write.ts:207-217) with numeric ids.
+// (Write.ts:217-224) with numeric ids.
 type WriteRequest struct {
 	// Path names the attribute: the endpoint may be a wildcard, the cluster
 	// and attribute must be set.
@@ -37,7 +37,7 @@ type WriteRequest struct {
 	// through [Raw].
 	Value spec.Encodable
 	// DataVersion, when set, makes the write conditional; it needs a
-	// concrete endpoint (Write.ts:70-75, :134-137).
+	// concrete endpoint (Write.ts:73-78, :141-144).
 	DataVersion *datatype.DataVersion
 }
 
@@ -49,15 +49,15 @@ type rawNode spec.Node
 func (n rawNode) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { spec.Node(n).EncodeTLV(enc, tag) }
 
 // WriteOptions configures [Interaction.Write] — matter.js Write.Options
-// (Write.ts:194-205).
+// (Write.ts:201-212).
 type WriteOptions struct {
-	// Timed sends a TimedRequest first (ClientInteraction.ts:369-371). An
+	// Timed sends a TimedRequest first (ClientInteraction.ts:439-441). An
 	// attribute [schema.IsTimedWrite] names is written timed without it
-	// (Write.ts:188).
+	// (Write.ts:195).
 	Timed bool
 	// TimedTimeout is the TimedRequest's timeout; 0 is
 	// [DefaultTimedRequestTimeout]. A timeout marks the write timed
-	// (Write.ts:200-201, :80); a negative one makes a timed write fail with
+	// (Write.ts:207-208, :83); a negative one makes a timed write fail with
 	// [ErrMalformedRequest].
 	TimedTimeout time.Duration
 	// SuppressResponse asks the peer for no WriteResponse.
@@ -69,11 +69,11 @@ type WriteOptions struct {
 	// ([im.RequestFlagsForSending]). MoreChunkedMessages stays on the wire.
 	// Mirrors matter.js RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// db91886c) on Write.Options (Write.ts:201).
+	// effbe2151) on Write.Options (Write.ts:201).
 	OmitFalseFlags bool
 	// DisableListChunking writes a list value as one AttributeDataIB; by
 	// default a list is written as REPLACE-ALL with the empty list and one
-	// append per element (chunkLists = true, Write.ts:65, :155-177).
+	// append per element (chunkLists = true, Write.ts:67, :162-184).
 	DisableListChunking bool
 	// ClientRequest names the write exchange's network profile and margin.
 	ClientRequest
@@ -100,7 +100,7 @@ type WriteStatuses []WriteStatus
 
 // Err is nil when every path succeeded, the failing path's *StatusError
 // when one failed, and the failing paths' errors joined when several did.
-// Mirrors matter.js WriteResult.assertSuccess (WriteResult.ts:41-59).
+// Mirrors matter.js WriteResult.assertSuccess (WriteResult.ts:40-60).
 func (w WriteStatuses) Err() error {
 	var errs []error
 	for i := range w {
@@ -126,10 +126,10 @@ func (w WriteStatuses) Err() error {
 var ErrMalformedRequest = errors.New("interaction: malformed request")
 
 // Write writes attributes on a fresh exchange. Mirrors matter.js
-// ClientInteraction.write (ClientInteraction.ts:435-500) with Write()
+// ClientInteraction.write (ClientInteraction.ts:435-501) with Write()
 // (action/request/Write.ts:51-198) and
 // InteractionClientMessenger.sendWriteCommand
-// (interaction/InteractionMessenger.ts:1326-1375) at db91886c:
+// (interaction/InteractionMessenger.ts:1344-1407) at effbe2151:
 //
 //   - a DataVersion needs a concrete endpoint, and a write needs at least
 //     one attribute (Write.ts:73-78, :118-120);
@@ -138,18 +138,19 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     AccessControl ACL or Extension (Write.ts:162-184);
 //   - a timed write first sends a TimedRequest on the same exchange and
 //     waits for its Success (ClientInteraction.ts:439-441; the timeout
-//     defaults to 10 s, :194);
+//     defaults to 10 s, ClientInteraction.ts:194);
 //   - the write goes in WriteRequest messages that each fit the session's
 //     payload and whose WriteResponse — every status at its largest —
 //     fits it too, each answered by its WriteResponse, the statuses
-//     concatenated (sendWriteCommand, InteractionMessenger.ts:1326-1375,
-//     #chunkWriteRequest :1390-1498; [chunkWrite]); a timed or suppressed
-//     write that does not fit one message, or a value that fits none, is
-//     an ErrRequestTooLarge before anything is sent;
+//     concatenated (sendWriteCommand, InteractionMessenger.ts:1344-1407,
+//     #chunkWriteRequest, InteractionMessenger.ts:1443-1551; [chunkWrite]). A
+//     timed or suppressed write has to go in one message; it is an
+//     ErrRequestTooLarge when it does not, as is a value too large for any,
+//     and nothing is sent then;
 //   - with SuppressResponse the send expects an acknowledgement only; a
 //     message in its place is tolerated unless it is a StatusResponse
 //     with an error (InteractionMessenger.ts:1567-1591 at effbe2151, the "Matter-SDK
-//     bug" of :1586), and the result is nil (ClientInteraction.ts:452-454);
+//     bug" of InteractionMessenger.ts:1586), and the result is nil (ClientInteraction.ts:452-454);
 //   - a versioned list write sends its ADDs without DataVersion once its
 //     REPLACE answered SUCCESS, and not at all when it answered anything
 //     else: each such ADD gets the REPLACE's status, without
@@ -158,7 +159,7 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     the write and whose answer is ignored (sendWriteCommand,
 //     InteractionMessenger.ts:1344-1428 at effbe2151; [splitReplacedAdds]);
 //   - otherwise the WriteResponse's statuses are the result, an empty one
-//     an empty result (:455-457).
+//     an empty result (ClientInteraction.ts:455-457).
 //
 // With a tracer the write is a matter.im.write client span; its paths are
 // the caller's writes (concept v16 §E).
@@ -179,11 +180,11 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 	// The chunks fit the payload of the session the exchange goes on — a
 	// TCP session takes larger messages — chosen by the exchange, not the
 	// provider's newest session. Mirrors matter.js
-	// InteractionMessenger.ts:1333 (`const { maxPayloadSize } =
+	// InteractionMessenger.ts:1444 (`const { maxPayloadSize } =
 	// this.exchange`) (W4-ctlim-08).
 	// The flags are decided once, before the write is chunked: the chunk
 	// sizes and every chunk's bytes use the same encoding (matter.js
-	// InteractionMessenger.ts:1330-1331 at db91886c).
+	// InteractionMessenger.ts:1348-1349 at effbe2151).
 	how := m.requestEncoding(opts.OmitFalseFlags)
 	chunks, err := chunkWrite(req, m.x.Session().MaxPayloadSize(), how)
 	if err != nil {
@@ -216,7 +217,7 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 
 // writeChunks sends a write's chunks, each answered by its WriteResponse,
 // and returns their statuses concatenated with the made-up statuses of the
-// ADDs it did not send (sendWriteCommand, InteractionMessenger.ts:1355-1406
+// ADDs it did not send (sendWriteCommand, InteractionMessenger.ts:1344-1407
 // at effbe2151).
 func (c *Interaction) writeChunks(ctx context.Context, m *messenger, chunks []im.WriteRequest, how im.RequestEncoding) (WriteStatuses, error) {
 	var out WriteStatuses
@@ -282,7 +283,7 @@ func traceWrite(sp tracing.Span, writes []WriteRequest, req im.WriteRequest, err
 	}
 }
 
-// statusOf is throwIfErrorStatusMessage (InteractionMessenger.ts:201-214)
+// statusOf is throwIfErrorStatusMessage (InteractionMessenger.ts:273-286)
 // for the message that answered a suppressed write: a StatusResponse other
 // than Success is a *StatusError, anything else nil.
 func statusOf(msg *exchange.Message) error {
@@ -303,7 +304,7 @@ func statusOf(msg *exchange.Message) error {
 // timed attribute: none of the snapshot at the pin carries the quality.
 var isTimedWrite = schema.IsTimedWrite
 
-// formulateWrite is Write() (Write.ts:43-185) over numeric paths.
+// formulateWrite is Write() (Write.ts:51-198) over numeric paths.
 func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, error) {
 	req := im.WriteRequest{
 		TimedRequest:     opts.Timed || opts.TimedTimeout > 0,
@@ -314,13 +315,13 @@ func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, 
 			return im.WriteRequest{}, fmt.Errorf("%w: a write must name the cluster and the attribute", ErrMalformedRequest)
 		}
 		// An attribute with the timed access quality makes the write timed.
-		// Mirrors matter.js Write.ts:188 (result.timedRequest ||=
+		// Mirrors matter.js Write.ts:195 (result.timedRequest ||=
 		// attribute.schema.effectiveAccess.timed === true) (W4-ctlim-02).
 		if isTimedWrite(w.Path.Cluster, w.Path.Attribute) {
 			req.TimedRequest = true
 		}
 		if w.DataVersion != nil && !w.Path.HasEndpoint {
-			return im.WriteRequest{}, fmt.Errorf("%w: a write with a DataVersion must target a concrete endpoint", ErrMalformedRequest)
+			return im.WriteRequest{}, fmt.Errorf("%w: a DataVersion needs a path that names its endpoint", ErrMalformedRequest)
 		}
 		if w.Value == nil {
 			return im.WriteRequest{}, fmt.Errorf("%w: a write without a value", ErrMalformedRequest)

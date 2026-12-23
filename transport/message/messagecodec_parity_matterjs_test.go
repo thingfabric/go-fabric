@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package message
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
 // 862ad75f: the fixed decode/encode vectors, the privacy-enhanced header and
-// the refusal to encode extensions.
+// the refusal to encode extensions. The privacy-enhanced packet is
+// connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:314-318
+// at 043d5633.
 //
 // matter.js decodes in two steps (decodePacket → decodePayload); the Go
 // surface is UnmarshalHeader + UnmarshalProtocolHeader, and encodes through
@@ -252,14 +254,14 @@ func TestMessageCodecEncode(t *testing.T) {
 }
 
 // matter.js decodeFixedHeader refuses three header shapes before it reads
-// the counter (MessageCodec.ts:232-249 at effbe2151, UnexpectedDataError):
+// the counter (MessageCodec.ts:233-250 at effbe2151, UnexpectedDataError):
 // a unicast session with a destination group id (chip
-// MessageHeader.cpp:209-212 at 6170af84 agrees), an unsecured message
+// MessageHeader.cpp:214-217 at 043d5633 agrees), an unsecured message
 // with both or neither of the source and the destination node id
-// (:234-239, "The CHIP SDK drops these too"), a group session without a
+// (MessageCodec.ts:236-241), a group session without a
 // destination group id — none, or a destination node id, which is MCSP
-// (:241-243, "which the CHIP SDK does not process either") — and a group
-// session without a source node id. Until the db021da0 lift a group
+// (:243-246) — and a group
+// session without a source node id (:247-249). Until the db021da0 lift a group
 // session with a destination node id was accepted here.
 func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Parallel()
@@ -293,7 +295,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Run("the unsecured node-id rule is the decoder's, not the encoder's", func(t *testing.T) {
 		t.Parallel()
 		// matter.js's encodePacketHeader refuses only the group case
-		// (MessageCodec.ts:482-498 at effbe2151); the senders name one node
+		// (MessageCodec.ts:483-498 at effbe2151); the senders name one node
 		// id by construction.
 		for _, h := range []Header{
 			{MessageCounter: 1},
@@ -316,7 +318,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 
 // The reserved DSIZ 0b11 is never encoded: every decoder discards it
 // (matter.js MessageCodec.ts:220-223 at effbe2151, chip
-// MessageHeader.cpp:192-195 at 6170af84), and matter.js derives its flags
+// MessageHeader.cpp:197-200 at 043d5633), and matter.js derives its flags
 // from the fields present, so it cannot build one.
 func TestMessageCodecEncodeRefusesTheReservedDestSize(t *testing.T) {
 	t.Parallel()

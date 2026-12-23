@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Reverts v1: drops every table v1 creates (their indexes go with them),
 -- children before matter_fabrics. Run v2's to v4's Down first.

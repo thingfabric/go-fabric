@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package sensing
 
@@ -22,6 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp: the hold timer.
 
 // OccupancyConfig carries the construction parameters of an [Occupancy].
 // HoldTime and HoldTimeLimits are the values the host persisted or fixed
@@ -85,10 +88,10 @@ type OccupancyConfig struct {
 //     :206-275). The deprecated *OccupiedToUnoccupiedDelay attributes,
 //     when served, read and write HoldTime (:151-155, :170-181).
 //
-// Persistence: chip persists HoldTime (.cpp:111-123, :265-272). As for
-// [AmbientContext], the host persists it here: a change is reported
-// through the server's change notification (the typed OnChanged), and
-// [OccupancyConfig].HoldTime restores it.
+// Persistence: chip persists HoldTime (OccupancySensingCluster.cpp:111-123,
+// :265-272). As for [AmbientContext], the host persists it here: a change is
+// reported through the server's change notification (the typed OnChanged),
+// and [OccupancyConfig].HoldTime restores it.
 //
 // With an [OccupancyConfig].Source the server is the one the measurement
 // class Occupancy materialises: Occupancy starts at the source's reading
@@ -253,7 +256,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		if cfg.HoldTimeLimits != nil {
 			limits = *cfg.HoldTimeLimits
 		}
-		o.limits = sanitizeOccupancyLimits(limits) // :99
+		o.limits = sanitizeOccupancyLimits(limits)
 		o.holdTime = o.limits[2]
 		if cfg.HoldTime != nil {
 			if h := *cfg.HoldTime; h < o.limits[0] || h > o.limits[1] {
@@ -348,21 +351,21 @@ func (k occSink) MatterWriteAttribute(ctx context.Context, attrID datatype.Attri
 // The stores, and a re-armed timer's expiry, run under ctx.
 func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16, origin contract.Origin) (changed bool, err error) {
 	o.mu.Lock()
-	if !o.hold { // :208
+	if !o.hold {
 		o.mu.Unlock()
 		return false, spec.Errorf(contract.StatusUnsupportedAttribute, "OccupancySensing: HoldTime is not served")
 	}
-	if h < o.limits[0] || h > o.limits[1] { // :209-210
+	if h < o.limits[0] || h > o.limits[1] {
 		o.mu.Unlock()
 		return false, spec.Errorf(contract.StatusConstraintError, "OccupancySensing: HoldTime %d outside %d..%d", h, o.limits[0], o.limits[1])
 	}
-	if h == o.holdTime { // :212-215: the same value is a successful no-op
+	if h == o.holdTime { // the same value is a successful no-op
 		o.mu.Unlock()
 		return false, nil
 	}
 	o.holdTime = h
 	elapsedAll := false
-	if o.timer != nil { // :234-258
+	if o.timer != nil {
 		elapsed := clock.MonotonicOf(o.clock) - o.started
 		hold := time.Duration(h) * time.Second
 		if elapsed >= hold {
@@ -378,7 +381,7 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 			aliases = append(aliases, id)
 		}
 	}
-	if len(aliases) > 0 { // :217-232
+	if len(aliases) > 0 {
 		o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, changed: aliases})
 	}
 	if elapsedAll {
@@ -472,13 +475,11 @@ func (o *Occupancy) queueOccupancyLocked(ctx context.Context, tx *specserver.Tx,
 	o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, origin: contract.OriginHostSet, values: map[datatype.AttributeID]any{occdef.AttrOccupancy: bitmap}})
 }
 
-// publish makes the queued stores in the order they were decided, outside
-// mu, so their change notification may set this server again. One
-// goroutine makes them at a time: a caller that finds another making them
-// leaves its own to that one and returns — a listener's set made from
-// within a store's notification among them, which is stored when that
-// notification has returned. A caller nobody races stores before it
-// returns.
+// publish makes the queued stores in the order they were decided, outside mu,
+// so their change notification may set this server again. publishing marks
+// the goroutine that does it; a set that finds the mark only queues its
+// store, one made from within a notification included. A caller nobody races
+// stores before it returns.
 func (o *Occupancy) publish() {
 	o.mu.Lock()
 	if o.publishing {
@@ -487,7 +488,7 @@ func (o *Occupancy) publish() {
 	}
 	o.publishing = true
 	locked := true
-	defer func() { // a listener's panic leaves the next caller to publish
+	defer func() { // a panic below leaves the next caller to publish
 		if !locked {
 			o.mu.Lock()
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -19,7 +19,7 @@ func wildcardPaths(n int) []ConcreteAttributePath {
 // acceptance ceiling on paths in one read / subscribe interaction:
 // matter.js InteractionServer.ts:93-94 MAX_READ_PATHS /
 // MAX_SUBSCRIBE_PATHS = 10 000, rejected with PathsExhausted at
-// :375-381 and :640-646 at db91886c. Attribute and event paths count together.
+// :375-381 and :645-651 at effbe2151. Attribute and event paths count together.
 func TestValidateReadPaths_PathsExhaustedAboveCeiling(t *testing.T) {
 	t.Parallel()
 	if got := ValidateReadPaths(wildcardPaths(MaxReadPaths), nil); got != contract.StatusSuccess {
@@ -37,7 +37,7 @@ func TestValidateReadPaths_PathsExhaustedAboveCeiling(t *testing.T) {
 // TestValidateReadPaths_IllegalPathWinsOverCeiling pins the check order
 // matter.js uses for a Read: validateReadPaths runs before the path count
 // (packages/node/src/node/server/InteractionServer.ts:373, then :375-381
-// at db91886c), so an illegal path is still InvalidAction even inside an
+// at effbe2151), so an illegal path is still InvalidAction even inside an
 // oversized request. A Subscribe counts first
 // (bridge's TestSubscribeCountsItsPathsBeforeValidatingThem).
 func TestValidateReadPaths_IllegalPathWinsOverCeiling(t *testing.T) {

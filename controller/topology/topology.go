@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package topology
 
@@ -126,8 +126,8 @@ type Node struct {
 	// Addresses are a commissioned node's known operational addresses,
 	// sorted.
 	Addresses []netip.Addr
-	// HostName is a border router's mDNS host name as a display label,
-	// without the trailing dot and ".local"; empty when nothing is left.
+	// HostName is a border router's mDNS host name for display, without the
+	// trailing dot and ".local"; empty when nothing is left.
 	HostName string
 	// VendorName and ModelName are a border router's `_meshcop` vn and mn.
 	VendorName, ModelName string
@@ -154,8 +154,8 @@ type Connection struct {
 // TopologyDirectionInfo at 0bd06f22 (packages/ws-client/src/models/model.ts:261-267).
 type Direction struct {
 	Strength Strength
-	// LQI is the Thread link quality indicator (0–3 on OpenThread); 0 on
-	// a Wi-Fi link, which has none.
+	// LQI is a Thread link's quality indicator, which OpenThread gives as 0 to
+	// 3; 0 on a Wi-Fi link, which has none.
 	LQI uint8
 	// RSSI is the signal strength in dBm; nil without a measurement.
 	RSSI *int8

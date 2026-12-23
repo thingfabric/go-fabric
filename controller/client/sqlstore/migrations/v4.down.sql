@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v4 down: refused while a sealed entry exists — its aad names
 -- its entry, so it would not open on the row it would move back to; the

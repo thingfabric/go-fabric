@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package store
 
@@ -29,21 +29,26 @@ func getNextFabricIndexFromMetadata(ctx context.Context, tx *sql.Tx) (datatype.F
 		return 0, fmt.Errorf("store: read next_fabric_index: %w", err)
 	}
 	if v < 1 || v > 254 {
-		return 0, fmt.Errorf("store: next_fabric_index out of range: %d", v)
+		return 0, fmt.Errorf("%w: %d", errFabricCounterRange, v)
 	}
 	return datatype.FabricIndex(v), nil //nolint:gosec // bounded by range check above; see #20
 }
 
+// errFabricCounterRange is a next_fabric_index row that names no index.
+var errFabricCounterRange = errors.New("store: next_fabric_index out of range")
+
 // bumpNextFabricIndex advances the next_fabric_index counter to the next
-// free slot past candidate, wrapping 255→1, and persists the result in
-// matter_metadata. The table row must already exist (inserted by
+// free slot, wrapping 255→1, and persists the result in
+// matter_metadata. A counter out of range starts again past added, the
+// index just allocated: left as it was, every later AddFabric would take the
+// lowest free index, one just removed included. The table row must already exist (inserted by
 // migration 013).
 //
 // A failing update is skipped: the fabric insert stands, and the next
 // AddFabric skips occupied slots from whatever the counter holds. (The
 // table itself cannot be absent here: AddFabric's first statement writes
 // it, review II, R2-P7-sec-03.)
-func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, occupied []datatype.FabricIndex) error {
+func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, added datatype.FabricIndex, occupied []datatype.FabricIndex) error {
 	// Build lookup set of occupied indices.
 	occupiedSet := make(map[datatype.FabricIndex]struct{}, len(occupied))
 	for _, idx := range occupied {
@@ -51,6 +56,9 @@ func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, occupied []datatype.Fa
 	}
 
 	current, err := getNextFabricIndexFromMetadata(ctx, tx)
+	if errors.Is(err, errFabricCounterRange) {
+		current, err = added, nil
+	}
 	if err != nil {
 		return err
 	}

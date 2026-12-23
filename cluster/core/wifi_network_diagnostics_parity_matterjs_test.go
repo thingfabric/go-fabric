@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -181,7 +181,7 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		t.Errorf("Bssid = %v (%v)", v, ok)
 	}
 	// connectedhomeip encodes an empty BSSID the provider read without an
-	// error as null (ReadWiFiBssId :68-74).
+	// error as null (ReadWiFiBssId WiFiNetworkDiagnosticsCluster.cpp:68-74).
 	link.bssid = nil
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wifidiagdef.AttrBssid); !ok || v != nil {
 		t.Errorf("empty Bssid = %v (%v), want null", v, ok)
@@ -243,10 +243,10 @@ func (e *wifiEvents) MatterEmitEvent(_ context.Context, endpoint datatype.Endpoi
 
 // TestParityMatterJS_WiFiNetworkDiagnosticsEvents: the three events are
 // emitted on the host's word, info priority, on the mounted endpoint, with
-// the element file's field ids (:70-82) — Disconnection {0: ReasonCode},
+// the element file's field ids (wi-fi-network-diagnostics.element.ts:70-82) — Disconnection {0: ReasonCode},
 // AssociationFailure {0: AssociationFailureCause, 1: Status},
 // ConnectionStatus {0: ConnectionStatus} — as chip generates them
-// (WiFiNetworkDiagnosticsCluster.cpp :84-112).
+// (WiFiNetworkDiagnosticsCluster.cpp WiFiNetworkDiagnosticsCluster.cpp:84-112).
 func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 	t.Parallel()
 	srv, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{}})

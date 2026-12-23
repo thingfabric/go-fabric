@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
@@ -12,9 +12,9 @@ import (
 // rotation time in hours and the raw 16-bit policy flags, whose bit layout
 // depends on the Thread revision (Thread spec §8.10.1.15).
 //
-// Mirrors matter.js packages/protocol/src/thread/SecurityPolicy.ts:10-21
+// Mirrors matter.js packages/protocol/src/thread/SecurityPolicy.ts:18-21
 // (SecurityPolicy). Both fields are uint16, so the range checks of
-// SecurityPolicy.encode (:36-41) are the Go type.
+// SecurityPolicy.encode (:36-41 at effbe2151) are the Go type.
 type SecurityPolicy struct {
 	RotationTime uint16
 	Flags        uint16
@@ -28,7 +28,7 @@ type SecurityPolicy struct {
 // (SecurityPolicy.decode).
 func DecodeSecurityPolicy(value []byte) (SecurityPolicy, error) {
 	if len(value) != 4 {
-		return SecurityPolicy{}, fmt.Errorf("%w: security policy must be 4 bytes, got %d", ErrThreadDataset, len(value))
+		return SecurityPolicy{}, fmt.Errorf("%w: a security policy of %d bytes, not 4", ErrThreadDataset, len(value))
 	}
 	return SecurityPolicy{
 		RotationTime: binary.BigEndian.Uint16(value),

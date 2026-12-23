@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
 // at effbe2151: describe("ExpiringUser timeout (spec § 5.2.6.18.8)")
@@ -250,8 +250,8 @@ func TestDoorLockServerExpiringUserTimeoutParity(t *testing.T) {
 
 	t.Run("restores deadlines at startup from an overridden auth store", func(t *testing.T) {
 		// The external store holds the user, the lock's own state none
-		// (users: [], :1184); the Go lock reads its records from its
-		// AuthStore and writes the disabled user back to it.
+		// (users: [], DoorLockServerTest.ts:1275); the Go lock reads its
+		// records from its AuthStore and writes the disabled user back to it.
 		external := newMemoryAuth()
 		external.saved["lock"] = store.DoorLockAuth{
 			Users: []store.DoorLockUser{scheduledUser(lockdef.UserTypeExpiringUser, startMs(-time.Minute))},

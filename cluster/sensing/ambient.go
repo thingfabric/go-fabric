@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package sensing
 
@@ -25,31 +25,35 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp: the checks and the event history.
+
 // chip's defaults and bounds (AmbientContextSensingDelegate.h:30-46).
 const (
 	// DefaultSimultaneousDetectionLimit, DefaultCountThreshold and the
-	// hold-time defaults are chip's vendor defaults (:30-34).
+	// hold-time defaults are chip's vendor defaults
+	// (AmbientContextSensingDelegate.h:30-34).
 	DefaultSimultaneousDetectionLimit uint8  = 5
 	DefaultCountThreshold             uint16 = 5
 	DefaultHoldTimeMin                uint16 = 10
 	DefaultHoldTimeMax                uint16 = 300
 	DefaultHoldTimeDefault            uint16 = 50
 
-	maxACSensed                   = 2   // :37
-	maxACTypeSupported            = 50  // :38
-	maxSimultaneousDetectionLimit = 10  // :39
-	minObjectCount                = 1   // :40
-	maxSemanticTagLabelLength     = 64  // :41
-	maxPredictedACType            = 100 // :42
-	maxPredictedActivity          = 20  // :43
-	minCrowdCount                 = 1   // :45
-	maxCrowdCount                 = 254 // :46
+	maxACSensed                   = 2
+	maxACTypeSupported            = 50
+	maxSimultaneousDetectionLimit = 10
+	minObjectCount                = 1
+	maxSemanticTagLabelLength     = 64
+	maxPredictedACType            = 100
+	maxPredictedActivity          = 20
+	minCrowdCount                 = 1
+	maxCrowdCount                 = 254
 )
 
-// The tag counts of chip's namespace tables (namespace.h:29-45, :50-75,
-// :80-93; AmbientContextSensingCluster.cpp:683-707): a tag beyond them
-// counts as Unknown (tag 0) in the duplicate check, as TagToIndex returns
-// 0 for a tag it does not find (:709-723).
+// The tag counts of chip's namespace tables
+// (AmbientContextSensingCluster.cpp:703-727): a tag beyond them counts as
+// Unknown (tag 0) in the duplicate check, as TagToIndex returns 0 for a tag
+// it does not find (:730-743).
 var namespaceTagCount = map[def.Namespace]uint8{
 	def.NamespaceIdentifiedObject:        13,
 	def.NamespaceIdentifiedSound:         22,
@@ -74,21 +78,23 @@ type AmbientContextConfig struct {
 	// (chip AmbientContextSensingCluster.cpp:52-54).
 	Features def.Feature
 	// ServeObjectCount serves the optional ObjectCount attribute (OC & OI;
-	// chip's OptionalAttributeSet, .h:76).
+	// chip's OptionalAttributeSet, AmbientContextSensingCluster.h:76).
 	ServeObjectCount bool
 	// HoldTimeLimits is fixed; nil is chip's {10, 300, 50}
-	// (.h:68-72). It is sanitised as chip's SetHoldTimeLimits does
-	// (.cpp:438-466).
+	// (AmbientContextSensingCluster.h:68-72). It is sanitised as chip's
+	// SetHoldTimeLimits does (AmbientContextSensingCluster.cpp:458-486).
 	HoldTimeLimits *def.HoldTimeLimitsStruct
 	// HoldTime is the value the host persisted; nil starts at
-	// HoldTimeLimits.HoldTimeDefault. A value outside the limits falls
-	// back to the default, as chip's Startup replaces a stored value its
-	// SetHoldTime refuses (.cpp:74-85).
+	// HoldTimeLimits.HoldTimeDefault. A value outside the limits falls back
+	// to the default, as chip's Startup replaces a stored value its
+	// SetHoldTime refuses (AmbientContextSensingCluster.cpp:74-85).
 	HoldTime *uint16
-	// ObjectCountConfig is the value the host persisted (OC & OI); nil
-	// is chip's {IdentifiedObject, Unknown, threshold 5} (.h:60-66).
+	// ObjectCountConfig is the value the host persisted (OC & OI); nil is
+	// chip's {IdentifiedObject, Unknown, threshold 5}
+	// (AmbientContextSensingCluster.h:60-66).
 	ObjectCountConfig *def.ObjectCountConfigStruct
-	// SimultaneousDetectionLimit is fixed; zero is chip's 5 (.h:153).
+	// SimultaneousDetectionLimit is fixed; zero is chip's 5
+	// (AmbientContextSensingCluster.h:153).
 	SimultaneousDetectionLimit uint8
 	// AmbientContextTypeSupported is the supported list, checked as
 	// [AmbientContext.SetAttributes] checks it; nil starts empty, as chip
@@ -151,11 +157,11 @@ type event struct {
 }
 
 // AmbientContext implements [contract.ClusterServer] for
-// AmbientContextSensing: the detections with their hold time on the
-// device's clock, the detection attributes derived from them, the object
-// count against its threshold, the supported list and the predicted
-// activity — chip's AmbientContextSensingCluster.cpp at 6170af84. HoldTime
-// and ObjectCountConfig accept a controller's write.
+// AmbientContextSensing: the detections with their hold time on the device's
+// clock, the detection attributes derived from them, the object count against
+// its threshold, the supported list and the predicted activity — chip's
+// AmbientContextSensingCluster.cpp. HoldTime and ObjectCountConfig accept a
+// controller's write.
 type AmbientContext struct {
 	*specserver.Elements
 	specserver.SelfHeld
@@ -199,7 +205,7 @@ var sourced = []datatype.AttributeID{
 // conformance yields).
 func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	f := cfg.Features
-	if f&(def.FeatureHumanActivity|def.FeatureObjectCounting|def.FeatureObjectIdentification|def.FeatureSoundIdentification) == 0 { // :52-54
+	if f&(def.FeatureHumanActivity|def.FeatureObjectCounting|def.FeatureObjectIdentification|def.FeatureSoundIdentification) == 0 {
 		return nil, fmt.Errorf("%w: none of HA, OC, OI, AUD", ErrAmbientContextConfig)
 	}
 	opts := specserver.Selection{Features: uint32(f), Attributes: servedAttributes(f, cfg.ServeObjectCount)}
@@ -212,10 +218,10 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	st := acState{sdl: DefaultSimultaneousDetectionLimit, occ: defaultObjectCountConfig()}
 	st.limits = [3]uint16{DefaultHoldTimeMin, DefaultHoldTimeMax, DefaultHoldTimeDefault}
 	if cfg.HoldTimeLimits != nil {
-		st.limits = sanitizeLimits(*cfg.HoldTimeLimits) // :55
+		st.limits = sanitizeLimits(*cfg.HoldTimeLimits)
 	}
 	st.holdTime = st.limits[2]
-	if cfg.HoldTime != nil && *cfg.HoldTime >= st.limits[0] && *cfg.HoldTime <= st.limits[1] { // :56, :74-85
+	if cfg.HoldTime != nil && *cfg.HoldTime >= st.limits[0] && *cfg.HoldTime <= st.limits[1] {
 		st.holdTime = *cfg.HoldTime
 	}
 	if cfg.SimultaneousDetectionLimit != 0 {
@@ -252,12 +258,13 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	return c, nil
 }
 
-// servedAttributes is chip's attribute list (.cpp:161-188): every element
-// of the cluster is provisional, so the model makes each optional ("P, M"
-// is optional, matter.js Conformance.ts computeApplicability) and the
-// server opts in what chip serves for the feature selection — the three
-// mandatory ones, the detection attributes of HA, OI and AUD, the counting
-// ones of OC & OI (ObjectCount when asked for), PredictedActivity of PRED.
+// servedAttributes is chip's attribute list
+// (AmbientContextSensingCluster.cpp:181-208): every element of the cluster is
+// provisional, so the model makes each optional ("P, M" is optional,
+// matter.js Conformance.ts computeApplicability) and the server opts in what
+// chip serves for the feature selection — the three mandatory ones, the
+// detection attributes of HA, OI and AUD, the counting ones of OC & OI
+// (ObjectCount when asked for), PredictedActivity of PRED.
 func servedAttributes(f def.Feature, objectCount bool) []datatype.AttributeID {
 	ha, oi, aud := f&def.FeatureHumanActivity != 0, f&def.FeatureObjectIdentification != 0, f&def.FeatureSoundIdentification != 0
 	counting := f&def.FeatureObjectCounting != 0 && oi
@@ -283,8 +290,9 @@ func servedAttributes(f def.Feature, objectCount bool) []datatype.AttributeID {
 	return attrs
 }
 
-// defaultObjectCountConfig is chip's mObjectCountConfig default (.h:60-66,
-// :155-161): the Unknown identified object, threshold 5.
+// defaultObjectCountConfig is chip's mObjectCountConfig default
+// (AmbientContextSensingCluster.h:60-66, :155-161): the Unknown identified
+// object, threshold 5.
 func defaultObjectCountConfig() def.ObjectCountConfigStruct {
 	threshold := DefaultCountThreshold
 	return def.ObjectCountConfigStruct{
@@ -293,8 +301,9 @@ func defaultObjectCountConfig() def.ObjectCountConfigStruct {
 	}
 }
 
-// sanitizeLimits is chip's SetHoldTimeLimits sanitising (.cpp:443-449):
-// min at least 1, max at least max(10, min), default clamped into them.
+// sanitizeLimits is chip's SetHoldTimeLimits sanitising
+// (AmbientContextSensingCluster.cpp:463-469): min at least 1, max at least
+// max(10, min), default clamped into them.
 func sanitizeLimits(l def.HoldTimeLimitsStruct) [3]uint16 {
 	lo, hi, dflt := deref(l.HoldTimeMin), deref(l.HoldTimeMax), deref(l.HoldTimeDefault)
 	lo = max(1, lo)
@@ -321,10 +330,10 @@ func (c *AmbientContext) storedValues(st acState) map[datatype.AttributeID]any {
 	return v
 }
 
-// attr is the value of a sourced attribute in st. Mirrors chip
-// ReadAttribute (.cpp:100-138) with ReadAmbientContextType (:543-556),
-// ReadAmbientContextTypeSupported (:529-541) and ReadPredictedActivity
-// (:894-904).
+// attr is the value of a sourced attribute in st. Mirrors chip ReadAttribute
+// (AmbientContextSensingCluster.cpp:120-158) with ReadAmbientContextType
+// (:563-576), ReadAmbientContextTypeSupported (:549-561) and
+// ReadPredictedActivity (:914-924).
 func attr(st *acState, id datatype.AttributeID) any {
 	switch id {
 	case def.AttrHumanActivityDetected:
@@ -335,7 +344,7 @@ func attr(st *acState, id datatype.AttributeID) any {
 		return st.audio
 	case def.AttrAmbientContextType:
 		list := spec.List[def.AmbientContextTypeStruct]{}
-		if len(st.supported) > 0 { // :547
+		if len(st.supported) > 0 {
 			for _, d := range st.detections {
 				list = append(list, d.info.Clone())
 			}
@@ -371,9 +380,10 @@ func (s acSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID
 	return attr(&s.c.st, attrID), true
 }
 
-// acSink carries out a controller's write of ObjectCountConfig or
-// HoldTime after the definition's checks; the generated server stores the
-// value and reports it. Mirrors chip WriteAttribute (.cpp:140-159).
+// acSink carries out a controller's write of ObjectCountConfig or HoldTime
+// after the definition's checks; the generated server stores the value and
+// reports it. Mirrors chip WriteAttribute
+// (AmbientContextSensingCluster.cpp:160-179).
 type acSink struct{ c *AmbientContext }
 
 // MatterWriteAttribute implements [specserver.Sink].
@@ -382,15 +392,15 @@ func (k acSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attribut
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch attrID {
-	case def.AttrObjectCountConfig: // :145-149
+	case def.AttrObjectCountConfig:
 		cfg, _ := value.(def.ObjectCountConfigStruct)
 		if err := c.checkObjectCountConfig(&c.st, cfg); err != nil {
 			return err
 		}
 		c.st.occ = cfg.Clone()
-	case def.AttrHoldTime: // :150-155
+	case def.AttrHoldTime:
 		h, _ := value.(uint16)
-		if h == c.st.holdTime { // :153: the same value is a success
+		if h == c.st.holdTime { // the same value is a success
 			return nil
 		}
 		if err := checkHoldTime(&c.st, h); err != nil {
@@ -406,7 +416,8 @@ func constraint(format string, args ...any) error {
 	return spec.Errorf(contract.StatusConstraintError, "AmbientContextSensing: "+format, args...)
 }
 
-// checkHoldTime is chip's SetHoldTime bound (.cpp:420-423).
+// checkHoldTime is chip's SetHoldTime bound
+// (AmbientContextSensingCluster.cpp:440-456).
 func checkHoldTime(st *acState, h uint16) error {
 	if h < st.limits[0] || h > st.limits[1] {
 		return constraint("HoldTime %d outside %d..%d", h, st.limits[0], st.limits[1])
@@ -414,16 +425,16 @@ func checkHoldTime(st *acState, h uint16) error {
 	return nil
 }
 
-// checkObjectCountConfig is chip's SetObjectCountConfig (.cpp:303-339):
-// the threshold at least 1; a standard tag in the IdentifiedObject
-// namespace and on the supported list; a manufacturer tag with a label; a
-// label of at most 64 characters.
+// checkObjectCountConfig is chip's SetObjectCountConfig
+// (AmbientContextSensingCluster.cpp:323-387): the threshold at least 1; a
+// standard tag in the IdentifiedObject namespace and on the supported list; a
+// manufacturer tag with a label; a label of at most 64 characters.
 func (c *AmbientContext) checkObjectCountConfig(st *acState, cfg def.ObjectCountConfigStruct) error {
-	if deref(cfg.ObjectCountThreshold) < minObjectCount { // :306
+	if deref(cfg.ObjectCountThreshold) < minObjectCount {
 		return constraint("ObjectCountThreshold below %d", minObjectCount)
 	}
 	tag := deref(cfg.CountingObject)
-	if tag.MfgCode.Null { // :309-325
+	if tag.MfgCode.Null {
 		if tag.NamespaceId != def.NamespaceIdentifiedObject {
 			return constraint("CountingObject namespace %d is not IdentifiedObject", tag.NamespaceId)
 		}
@@ -434,21 +445,22 @@ func (c *AmbientContext) checkObjectCountConfig(st *acState, cfg def.ObjectCount
 	return checkLabel(cfg)
 }
 
-// checkLabel is chip's label rule (.cpp:327-339): a manufacturer tag has
-// a label, and a label is at most 64 characters.
+// checkLabel is chip's label rule (AmbientContextSensingCluster.cpp:347-359):
+// a manufacturer tag has a label, and a label is at most 64 characters.
 func checkLabel(cfg def.ObjectCountConfigStruct) error {
 	tag := deref(cfg.CountingObject)
-	if !tag.MfgCode.Null && tag.Label == nil { // :330
+	if !tag.MfgCode.Null && tag.Label == nil {
 		return constraint("CountingObject with a MfgCode needs a Label")
 	}
-	if tag.Label != nil && !tag.Label.Null && len(tag.Label.Value) > maxSemanticTagLabelLength { // :338
+	if tag.Label != nil && !tag.Label.Null && len(tag.Label.Value) > maxSemanticTagLabelLength {
 		return constraint("CountingObject Label longer than %d", maxSemanticTagLabelLength)
 	}
 	return nil
 }
 
-// checkSDL is chip's SetSimultaneousDetectionLimit bound (.cpp:389) with
-// the model's minimum ("1 to 10").
+// checkSDL is chip's SetSimultaneousDetectionLimit bound
+// (AmbientContextSensingCluster.cpp:409) with the model's minimum ("1 to
+// 10").
 func checkSDL(n uint8) error {
 	if n < 1 || n > maxSimultaneousDetectionLimit {
 		return constraint("SimultaneousDetectionLimit %d outside 1..%d", n, maxSimultaneousDetectionLimit)
@@ -462,37 +474,39 @@ func invalid(format string, args ...any) error {
 }
 
 // checkSupported is chip's SetAmbientContextTypeSupported check
-// (.cpp:190-194) with CheckInputSupportedType (:731-778): every tag in a
-// namespace whose feature is selected, none twice, 1 to 50 of them.
+// (AmbientContextSensingCluster.cpp:210-223) with CheckInputSupportedType
+// (:751-798): every tag in a namespace whose feature is selected, none twice,
+// 1 to 50 of them.
 func (c *AmbientContext) checkSupported(list []def.Semtag) error {
 	seen := map[[2]uint8]bool{}
 	for _, t := range list {
 		enabled := t.NamespaceId == def.NamespaceIdentifiedHumanActivity && c.HasFeature(def.FeatureHumanActivity) ||
 			t.NamespaceId == def.NamespaceIdentifiedObject && c.HasFeature(def.FeatureObjectIdentification) ||
 			t.NamespaceId == def.NamespaceIdentifiedSound && c.HasFeature(def.FeatureSoundIdentification)
-		if !enabled { // :748
+		if !enabled {
 			return invalid("AmbientContextTypeSupported tag %d/%d outside the selected features", t.NamespaceId, t.Tag)
 		}
 		idx := t.Tag
-		if idx >= namespaceTagCount[t.NamespaceId] { // TagToIndex :721-722
+		if idx >= namespaceTagCount[t.NamespaceId] { // TagToIndex
 			idx = 0
 		}
 		key := [2]uint8{uint8(t.NamespaceId), idx}
-		if seen[key] { // :775
+		if seen[key] {
 			return invalid("AmbientContextTypeSupported tag %d/%d twice", t.NamespaceId, t.Tag)
 		}
 		seen[key] = true
 	}
-	if len(list) == 0 || len(list) > maxACTypeSupported { // :194
+	if len(list) == 0 || len(list) > maxACTypeSupported {
 		return invalid("AmbientContextTypeSupported of %d tags, want 1..%d", len(list), maxACTypeSupported)
 	}
 	return nil
 }
 
-// checkPredicted is chip's SetPredictedActivity bound (.cpp:470) and
-// CheckPredictedActivity (:844-892): windows in order, each start before
-// its end and after the previous end; tags only in selected namespaces;
-// a crowd count in 1..254 under OC.
+// checkPredicted is chip's SetPredictedActivity bound
+// (AmbientContextSensingCluster.cpp:490) and CheckPredictedActivity
+// (:864-912): windows in order, each start before its end and after the
+// previous end; tags only in selected namespaces; a crowd count in 1..254
+// under OC.
 func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) error {
 	if len(list) > maxPredictedActivity {
 		return invalid("PredictedActivity of %d entries, want at most %d", len(list), maxPredictedActivity)
@@ -500,19 +514,19 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 	var last uint32
 	for i, p := range list {
 		start, end := deref(p.StartTimestamp), deref(p.EndTimestamp)
-		if start >= end { // :853
+		if start >= end {
 			return invalid("PredictedActivity %d starts at %d, not before its end %d", i, start, end)
 		}
-		if last >= start { // :854
+		if last >= start {
 			return invalid("PredictedActivity %d starts at %d, not after the previous end %d", i, start, last)
 		}
 		last = end
 		if p.AmbientContextType != nil {
 			tags := *p.AmbientContextType
-			if len(tags) > maxPredictedACType { // :860
+			if len(tags) > maxPredictedACType {
 				return invalid("PredictedActivity %d has %d tags", i, len(tags))
 			}
-			for _, t := range tags { // :861-877
+			for _, t := range tags {
 				var ok bool
 				switch t.NamespaceId {
 				case def.NamespaceIdentifiedObject:
@@ -521,14 +535,14 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 					ok = c.HasFeature(def.FeatureSoundIdentification)
 				case def.NamespaceIdentifiedHumanActivity:
 					ok = c.HasFeature(def.FeatureHumanActivity)
-				default: // :874-875
+				default:
 				}
 				if !ok {
 					return invalid("PredictedActivity %d tag %d/%d outside the selected features", i, t.NamespaceId, t.Tag)
 				}
 			}
 		}
-		if c.HasFeature(def.FeatureObjectCounting) && p.CrowdCount != nil { // :880-888
+		if c.HasFeature(def.FeatureObjectCounting) && p.CrowdCount != nil {
 			if n := *p.CrowdCount; n < minCrowdCount || n > maxCrowdCount {
 				return invalid("PredictedActivity %d CrowdCount %d outside %d..%d", i, n, minCrowdCount, maxCrowdCount)
 			}
@@ -541,9 +555,10 @@ func (c *AmbientContext) checkPredicted(list []def.PredictedActivityStruct) erro
 var errStale = errors.New("sensing: stale")
 
 // mutate runs fn on a copy of the state, commits it, re-arms the hold-time
-// timer (chip's UpdateEventTimeout, :649-681) and then reports the
-// attributes that changed and emits the events fn collected, in order,
-// under ctx — the host call's, or the one the timer was armed under.
+// timer (chip's UpdateEventTimeout, AmbientContextSensingCluster.cpp:669-701)
+// and then reports the attributes that changed and emits the events fn
+// collected, in order, under ctx — the host call's, or the one the timer was
+// armed under.
 func (c *AmbientContext) mutate(ctx context.Context, fn func(st *acState, events *[]event) error) error {
 	return c.mutateIn(ctx, nil, fn)
 }
@@ -588,9 +603,9 @@ func (c *AmbientContext) mutateIn(ctx context.Context, tx *specserver.Tx, fn fun
 
 // rearmLocked arms the timer at the earliest end of a detection or of the
 // object count, or stops it when there is none (UpdateEventTimeout,
-// :649-681; FindEarliestEndTimestamp, :822-842). The expiry runs under
-// ctx entered (hostcall.Enter, concept v15 A15): the arming change's host
-// values, none of its request's.
+// AmbientContextSensingCluster.cpp:669-701; FindEarliestEndTimestamp,
+// :842-862). The expiry runs under ctx entered (hostcall.Enter, concept v15
+// A15): the arming change's host values, none of its request's.
 func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	c.gen++
 	if c.timer != nil {
@@ -613,12 +628,13 @@ func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	c.timer = c.clock.AfterFunc(max(earliest.Sub(c.clock.Now()), 0), func() { c.timerFired(armed, gen) })
 }
 
-// timerFired removes the expired detections and the expired object count
-// and updates the detection attributes. Mirrors chip TimerFired
-// (.cpp:498-509) and RemoveExpiredItems (:792-820).
+// timerFired removes the expired detections and the expired object count and
+// updates the detection attributes. Mirrors chip TimerFired
+// (AmbientContextSensingCluster.cpp:518-529) and RemoveExpiredItems
+// (:812-840).
 func (c *AmbientContext) timerFired(ctx context.Context, gen uint64) {
 	_ = c.mutate(ctx, func(st *acState, events *[]event) error {
-		if gen != c.gen || (len(st.detections) == 0 && st.count == 0) { // :500
+		if gen != c.gen || (len(st.detections) == 0 && st.count == 0) {
 			return errStale
 		}
 		now := c.clock.Now()
@@ -628,10 +644,10 @@ func (c *AmbientContext) timerFired(ctx context.Context, gen uint64) {
 				kept = append(kept, d)
 				continue
 			}
-			*events = append(*events, c.endEvent(d.startEpoch, d.start)) // :807
+			*events = append(*events, c.endEvent(d.startEpoch, d.start))
 		}
 		st.detections = kept
-		if st.count > 0 && !st.countEnd.After(now) { // :812-819
+		if st.count > 0 && !st.countEnd.After(now) {
 			st.count = 0
 			*events = append(*events, c.endEvent(st.countEpoch, st.countStart))
 			st.countStart, st.countEnd = time.Time{}, time.Time{}
@@ -642,7 +658,8 @@ func (c *AmbientContext) timerFired(ctx context.Context, gen uint64) {
 }
 
 // endEvent is AmbientContextDetectEnded (chip SendDetectEndEvent,
-// :584-591): the start as posix-ms and as systime-ms.
+// AmbientContextSensingCluster.cpp:604-611): the start as posix-ms and as
+// systime-ms.
 func (c *AmbientContext) endEvent(epoch uint64, start time.Time) event {
 	sys := uint64(max(start.Sub(c.boot).Milliseconds(), 0)) //nolint:gosec // non-negative, systime-ms
 	return event{def.EventAmbientContextDetectEnded, def.AmbientContextDetectEndedEvent{EventStartTimePos: &epoch, EventStartTimeSys: &sys}}
@@ -651,9 +668,9 @@ func (c *AmbientContext) endEvent(epoch uint64, start time.Time) event {
 // epochMS is the posix-ms of t (chip's delegate GetEpochNow).
 func epochMS(t time.Time) uint64 { return uint64(max(t.UnixMilli(), 0)) } //nolint:gosec // non-negative
 
-// updateDetections derives the four detection attributes from the
-// detections and the object count. Mirrors chip UpdateDetectionAttributes
-// (.cpp:600-646).
+// updateDetections derives the four detection attributes from the detections
+// and the object count. Mirrors chip UpdateDetectionAttributes
+// (AmbientContextSensingCluster.cpp:620-666).
 func updateDetections(st *acState) {
 	st.human, st.object, st.audio = false, false, false
 	for _, d := range st.detections {
@@ -669,54 +686,55 @@ func updateDetections(st *acState) {
 			}
 		}
 	}
-	st.reached = st.count >= deref(st.occ.ObjectCountThreshold) // :636-639
+	st.reached = st.count >= deref(st.occ.ObjectCountThreshold)
 }
 
-// sameDetection is chip's CompareAmbientContextSensed (.cpp:511-527): the
-// same namespaces and tags in the same order.
+// sameDetection is chip's CompareAmbientContextSensed
+// (AmbientContextSensingCluster.cpp:531-547): the same namespaces and tags in
+// the same order.
 func sameDetection(a, b def.AmbientContextTypeStruct) bool {
 	x, y := deref(a.AmbientContextSensed), deref(b.AmbientContextSensed)
 	return slices.EqualFunc(x, y, func(p, q def.Semtag) bool { return p.NamespaceId == q.NamespaceId && p.Tag == q.Tag })
 }
 
-// AddDetection records a detection the device made: one or two tags, each
-// on the supported list. A new detection is held for HoldTime and emits
+// AddDetection records a detection the device made: one or two tags, each on
+// the supported list. A new detection is held for HoldTime and emits
 // AmbientContextDetectStarted; the same detection again moves to the front
-// and keeps its start, its end the start plus HoldTime or plus what is
-// left of HoldTimeLimits.HoldTimeMax, whichever is less (chip adds the
-// hold to the start, :284, so it does not outlast the first hold). At
-// SimultaneousDetectionLimit the oldest detections make room. Mirrors chip
-// AddDetection (.cpp:205-301) with IsSupportedEvent (:780-790) and
-// SendDetectStartEvent (:558-564).
+// and keeps its start, its end the start plus HoldTime or plus what is left
+// of HoldTimeLimits.HoldTimeMax, whichever is less (chip adds the hold to the
+// start, AmbientContextSensingCluster.cpp:304, so it does not outlast the
+// first hold). At SimultaneousDetectionLimit the oldest detections make room.
+// Mirrors chip AddDetection (:225-321) with IsSupportedEvent (:800-810) and
+// SendDetectStartEvent (:578-584).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
 func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextTypeStruct) error {
 	ctx = hostcall.Enter(ctx)
 	tags := deref(d.AmbientContextSensed)
-	if len(tags) == 0 || len(tags) > maxACSensed { // :208
+	if len(tags) == 0 || len(tags) > maxACSensed {
 		return invalid("a detection of %d tags, want 1..%d", len(tags), maxACSensed)
 	}
 	return c.mutate(ctx, func(st *acState, events *[]event) error {
-		for _, t := range tags { // :209, :780-790
+		for _, t := range tags {
 			if !slices.ContainsFunc(st.supported, func(s def.Semtag) bool { return s.NamespaceId == t.NamespaceId && s.Tag == t.Tag }) {
 				return fmt.Errorf("%w: tag %d/%d is not in AmbientContextTypeSupported", ErrNotSupported, t.NamespaceId, t.Tag)
 			}
 		}
-		if n := len(st.detections); n >= int(st.sdl) { // :214-233: the oldest go, without an end event
+		if n := len(st.detections); n >= int(st.sdl) { // the oldest go, without an end event
 			st.detections = st.detections[:int(st.sdl)-1]
 		}
 		var item detection
 		existing := slices.IndexFunc(st.detections, func(x detection) bool { return sameDetection(x.info, d) })
 		now := c.clock.Now()
 		var hold time.Duration
-		if existing < 0 { // :251-267
+		if existing < 0 {
 			info := d.Clone()
 			cl := deepcopy.Each(tags)
 			info.AmbientContextSensed = &cl
 			item = detection{info: info, start: now, startEpoch: epochMS(now)}
 			hold = time.Duration(st.holdTime) * time.Second
-		} else { // :268-283
+		} else {
 			item = st.detections[existing]
 			st.detections = slices.Delete(st.detections, existing, existing+1)
 			elapsed := now.Sub(item.start).Truncate(time.Second)
@@ -728,34 +746,35 @@ func (c *AmbientContext) AddDetection(ctx context.Context, d def.AmbientContextT
 				hold = limit - elapsed
 			}
 		}
-		item.end = item.start.Add(hold) // :284
-		if existing < 0 {               // :285-288
+		item.end = item.start.Add(hold)
+		if existing < 0 {
 			info := item.info
 			*events = append(*events, event{def.EventAmbientContextDetectStarted, def.AmbientContextDetectStartedEvent{AmbientContextDetected: &info}})
 		}
-		st.detections = slices.Insert(st.detections, 0, item) // :289
+		st.detections = slices.Insert(st.detections, 0, item)
 		updateDetections(st)
 		return nil
 	})
 }
 
-// SetObjectCount records the device's object count (OC & OI), at least 1:
-// it is held for HoldTime, ObjectCountThresholdReached follows the
-// threshold, and AmbientContextDetectStarted carries the count; the same
-// count again changes nothing. Mirrors chip SetObjectCount (.cpp:369-385)
-// and SendDetectStartEvent (:566-582).
+// SetObjectCount records the device's object count (OC & OI), at least 1: it
+// is held for HoldTime, ObjectCountThresholdReached follows the threshold,
+// and AmbientContextDetectStarted carries the count; the same count again
+// changes nothing. Mirrors chip SetObjectCount
+// (AmbientContextSensingCluster.cpp:389-405) and SendDetectStartEvent
+// (:586-602).
 //
 // ctx is the host's, entered as [AmbientContext.AddDetection] enters it.
 func (c *AmbientContext) SetObjectCount(ctx context.Context, count uint16) error {
 	ctx = hostcall.Enter(ctx)
-	if !c.HasFeature(def.FeatureObjectCounting) || !c.HasFeature(def.FeatureObjectIdentification) { // :371
+	if !c.HasFeature(def.FeatureObjectCounting) || !c.HasFeature(def.FeatureObjectIdentification) {
 		return fmt.Errorf("%w: ObjectCount needs OC and OI", ErrNotSupported)
 	}
-	if count < minObjectCount { // :373
+	if count < minObjectCount {
 		return invalid("ObjectCount %d below %d", count, minObjectCount)
 	}
 	return c.mutate(ctx, func(st *acState, events *[]event) error {
-		if st.count == count { // :374
+		if st.count == count {
 			return errStale
 		}
 		now := c.clock.Now()
@@ -774,12 +793,12 @@ func (c *AmbientContext) SetObjectCount(ctx context.Context, count uint16) error
 // SetAttributes implements [specserver.AttributeSetter]: the host's change of
 // the configuration attributes, each under chip's rule — HoldTimeLimits
 // sanitised and HoldTime reset to its default when outside them
-// (SetHoldTimeLimits, .cpp:438-466), HoldTime within the limits
-// (SetHoldTime, :420-436), AmbientContextTypeSupported (:190-203),
-// ObjectCountConfig (:303-367), SimultaneousDetectionLimit with the
-// newest detections kept (:387-418) and PredictedActivity
-// (:468-478). The detections and the attributes derived from them are the
-// server's ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
+// (SetHoldTimeLimits, AmbientContextSensingCluster.cpp:458-486), HoldTime
+// within the limits (SetHoldTime, :440-456), AmbientContextTypeSupported
+// (:210-223), ObjectCountConfig (:323-387), SimultaneousDetectionLimit with
+// the newest detections kept (:407-438) and PredictedActivity (:488-498). The
+// detections and the attributes derived from them are the server's
+// ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
 // All or nothing, in that order. ctx is the host's, entered as
 // [AmbientContext.AddDetection] enters it.
 func (c *AmbientContext) SetAttributes(ctx context.Context, patch specserver.Patch) error {
@@ -827,7 +846,7 @@ func (c *AmbientContext) set(st *acState, id datatype.AttributeID, v any) error 
 			return invalid("HoldTimeLimits %T", v)
 		}
 		st.limits = sanitizeLimits(l)
-		if st.holdTime < st.limits[0] || st.holdTime > st.limits[1] { // :459-465
+		if st.holdTime < st.limits[0] || st.holdTime > st.limits[1] {
 			st.holdTime = st.limits[2]
 		}
 	case def.AttrHoldTime:
@@ -866,7 +885,7 @@ func (c *AmbientContext) set(st *acState, id datatype.AttributeID, v any) error 
 			return host(err)
 		}
 		st.sdl = n
-		if len(st.detections) > int(n) { // :396-416: the oldest go, without an end event
+		if len(st.detections) > int(n) { // the oldest go, without an end event
 			st.detections = st.detections[:n]
 			updateDetections(st)
 		}
@@ -949,26 +968,25 @@ func (c *AmbientContext) SetEndpoint(endpoint datatype.EndpointNumber) {
 	c.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 }
 
-// Close stops the hold-time timer (chip Shutdown, .cpp:90-98); it is
-// [AmbientContext.MatterClose].
+// Close is [AmbientContext.MatterClose].
 func (c *AmbientContext) Close() { _ = c.MatterClose(context.Background()) }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
-// when the server leaves the topology or stops, and it cancels the
-// hold-time timer, so no AmbientContextDetectEnded is emitted after the
-// bridge let the server go. Mirrors connectedhomeip
-// src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:90-98
-// at 6170af84 (Shutdown: mHoldTimeDelegate.CancelTimer); it used to have
-// no caller (W3-club2-02).
+// when the server leaves the topology or stops. Its detections, the object
+// count and what is derived of them end, without an
+// AmbientContextDetectEnded: the timer that would end them is stopped, and
+// a server that comes back must not show what it saw before it left. The
+// settings and the supported types stay. Mirrors connectedhomeip
+// src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:91-118
+// at 043d5633 (Shutdown), which clears the supported types as well: its
+// application sets them again at the start.
 func (c *AmbientContext) MatterClose(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.gen++
-	if c.timer != nil {
-		c.timer.Stop()
-		c.timer = nil
-	}
-	return nil
+	return c.mutate(ctx, func(st *acState, _ *[]event) error {
+		st.detections, st.predicted = nil, nil
+		st.count, st.countStart, st.countEnd = 0, time.Time{}, time.Time{}
+		st.human, st.object, st.audio, st.reached = false, false, false, false
+		return nil
+	})
 }
 
 // MatterStart implements [contract.Lifecycle]: AmbientContext arms nothing ahead;

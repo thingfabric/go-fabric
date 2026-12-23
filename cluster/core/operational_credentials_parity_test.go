@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Parity tests for OperationalCredentials fabric-management behaviour
 // against matter.js FabricManager HEAD.
 //
 // Each case is annotated with the matter.js source line it mirrors.
-// matter.js reference: packages/protocol/test/fabric/FabricManagerTest.ts
+// matter.js reference: packages/protocol/test/fabric/FabricManagerTest.ts at
+// effbe2151.
 
 package core_test
 
@@ -16,6 +17,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -45,8 +47,8 @@ func newFabricForTest(seed byte) mstore.FabricRecord {
 	}
 }
 
-// makeP256Fixture returns a deterministic 65-byte uncompressed P-256 public
-// key. The bytes do not need to lie on the curve for store-layer tests.
+// makeP256Fixture returns a deterministic P-256 public key, uncompressed,
+// 65 bytes. The bytes do not need to lie on the curve for store-layer tests.
 func makeP256Fixture(seed byte) []byte {
 	out := make([]byte, 65)
 	out[0] = 0x04
@@ -75,7 +77,7 @@ func opcredsWithFakeStore(t *testing.T) (*core.OperationalCredentials, *fakeStor
 // the cluster never calls store.Persist on its own (persistence is the
 // store's responsibility, not the cluster's).
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:26
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:86
 // (case "add a new fabric (but not persist directly)").
 func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 	t.Parallel()
@@ -106,8 +108,8 @@ func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 // by AddFabric is visible from a second reference to the same store (simulating
 // persistence round-trip at the in-memory fakeStore level).
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:51
-// (case "add a new fabric and persist") and :61
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:111
+// (case "add a new fabric and persist") and :121
 // (case "restore a fabric from storage").
 //
 // Note: SQLite-level durability (true persist + re-open) is verified by
@@ -147,7 +149,7 @@ func TestParityFabricManager_PersistAndRestore(t *testing.T) {
 // TestParityFabricManager_RemoveFabric verifies that RemoveFabric deletes the
 // fabric and subsequent GetFabric returns ErrFabricNotFound.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:72
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:161
 // (case "remove an added fabric").
 func TestParityFabricManager_RemoveFabric(t *testing.T) {
 	t.Parallel()
@@ -175,7 +177,7 @@ func TestParityFabricManager_RemoveFabric(t *testing.T) {
 // TestParityFabricManager_AllocateIndexInitially verifies that the first
 // auto-allocated index is 1.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:83
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:356
 // (case "get next fabric index initially").
 func TestParityFabricManager_AllocateIndexInitially(t *testing.T) {
 	t.Parallel()
@@ -194,7 +196,7 @@ func TestParityFabricManager_AllocateIndexInitially(t *testing.T) {
 // TestParityFabricManager_AllocateIndexAfterAdd verifies that the second
 // auto-allocated index is 2.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:87
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:360
 // (case "get next fabric index after adding fabric").
 func TestParityFabricManager_AllocateIndexAfterAdd(t *testing.T) {
 	t.Parallel()
@@ -218,7 +220,7 @@ func TestParityFabricManager_AllocateIndexAfterAdd(t *testing.T) {
 // index is NOT 1 — the allocator is a monotonic counter, never re-using
 // just-released slots.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:93
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:366
 // (case "get next fabric index after adding fabric and removing it").
 func TestParityFabricManager_AllocateIndexMonotonicAfterRemove(t *testing.T) {
 	t.Parallel()
@@ -246,7 +248,7 @@ func TestParityFabricManager_AllocateIndexMonotonicAfterRemove(t *testing.T) {
 // when two fabrics exist and the lower-indexed one is removed, the next
 // allocated index skips past the last-known-highest, not the first gap.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:107
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:380
 // (case "get jumps over one fabric index after adding fabric and revoking it").
 func TestParityFabricManager_AllocateIndexSkipsAfterMultiRemove(t *testing.T) {
 	t.Parallel()
@@ -312,7 +314,7 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterInvoke RemoveFabric: %v", err)
 	}
-	nocResp := resp.(core.NOCResponse)
+	nocResp := nocAnswer(resp)
 	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric status=%d, want OK", nocResp.StatusCode)
 	}
@@ -335,7 +337,7 @@ func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t 
 	if err != nil {
 		t.Fatalf("MatterInvoke RemoveFabric: %v", err)
 	}
-	nocResp := resp.(core.NOCResponse)
+	nocResp := nocAnswer(resp)
 	if nocResp.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
 		t.Errorf("StatusCode=%d, want NodeOperationalCertStatusInvalidFabricIndex (%d)", nocResp.StatusCode, opcredsdef.NodeOperationalCertStatusInvalidFabricIndex)
 	}
@@ -351,10 +353,10 @@ func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t 
 // dangling pending fabric in the store.
 //
 // Source-Origin: derived from matter.js packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:224
-// (#failsafeContext check before AddNOC) and chip
-// src/app/clusters/operational-credentials/operational-credentials-server.cpp
-// VerifyOrExit(failSafeContext.IsFailSafeArmed(...), errorStatus=FailsafeRequired).
+// operational-credentials/OperationalCredentialsServer.ts:225 at effbe2151
+// (addNoc reads #failsafeContext before it looks at the CSR) and chip
+// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:472
+// at 043d5633 (IsFailSafeArmed, else FailsafeRequired).
 func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -391,7 +393,7 @@ func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 // the fabric-authentication guard on UpdateNOC.
 //
 // Source-Origin: matter.js packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:247-252 — the
+// operational-credentials/OperationalCredentialsServer.ts:248-253 at effbe2151 — the
 // addNoc path raises StatusResponseError("AddNoc is illegal after CsrRequest
 // for UpdateNOC in same failsafe context", Status.ConstraintError).
 func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
@@ -409,7 +411,7 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 	caseCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	csrCtx := core.WithInvokeSessionID(caseCtx, 100)
 	// A trusted root first: matter.js answers its absence (InvalidNOC)
-	// before it looks at the CSR (OperationalCredentialsServer.ts:233-252).
+	// before it looks at the CSR (OperationalCredentialsServer.ts:234-253).
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -454,12 +456,12 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 //
 // The pending root is the last entry, after the installed fabrics' roots.
 //
-// Mirrors matter.js db91886c packages/node/src/behaviors/
+// Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:472-474 —
 // `fabrics.map(fabric => fabric.rootCert)`, then
 // `trustedRootCertificates.push(rootCaCertificate)`. Mirrors chip
-// operational-credentials-server.cpp PendingFabric::mPendingRootCert
-// being included in the TrustedRoots attribute response.
+// OperationalCredentialsCluster.cpp:285-300 at 043d5633
+// (ReadRootCertificates), which appends the root no fabric has yet.
 func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 	t.Parallel()
 	s := newFakeStore()
@@ -514,7 +516,7 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 // fail-safe included, and that the test vendor IDs 0xFFF1..0xFFF4 pass
 // the guard.
 //
-// Mirrors matter.js db91886c packages/node/src/behaviors/
+// Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:218-223 (`if
 // (!VendorId.isOperational(adminVendorId)) throw new
 // StatusResponseError(…, Status.InvalidCommand)`), with isOperational at
@@ -554,7 +556,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 			t.Fatalf("VID 0x%04X: AddNOC error %v, want the guard passed", vid, invokeErr)
 		}
 		// No trusted root: the next guard, addNoc's first in-band check.
-		if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Errorf("VID 0x%04X: StatusCode = %d, want InvalidNOC (the next guard)", vid, nr.StatusCode)
 		}
 	}
@@ -565,7 +567,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 // the operational range 0x0000_0000_0000_0001..0xFFFF_FFEF_FFFF_FFFF with
 // NOCResponse InvalidNodeOpId, and that AddNOC stores no fabric.
 //
-// Mirrors matter.js db91886c packages/protocol/src/certificate/kinds/
+// Mirrors matter.js effbe2151 packages/protocol/src/certificate/kinds/
 // Noc.ts:86-88 (`if (!NodeId.isOperationalNodeId(nodeId)) throw new
 // OperationalNodeIdError(…)`), mapped by packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:180-184
@@ -596,7 +598,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("node 0x%016X: AddNOC: %v", nodeID, err)
 		}
-		if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
+		if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
 			t.Errorf("node 0x%016X: AddNOC StatusCode = %d (%s), want InvalidNodeOpId (%d)",
 				nodeID, nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 		}
@@ -614,7 +616,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	if nr := resp.(core.NOCResponse); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
+	if nr := nocAnswer(resp); nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNodeOpId {
 		t.Errorf("UpdateNOC StatusCode = %d (%s), want InvalidNodeOpId (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNodeOpId)
 	}
@@ -626,9 +628,9 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 // the accessing one — a PASE session (fabric 0) against a window fabric 2
 // armed, and fabric 1 against fabric 2's. Source: chip
 // src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:341,
-// :472, :760 at 6170af84 (`IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`,
-// src/app/FailSafeContext.h:76-79). Ahead of matter.js: its
-// OperationalCredentialsServer.ts:602-604 reads the one failsafeContext
+// OperationalCredentialsCluster.cpp:472, OperationalCredentialsCluster.cpp:760 at 043d5633 (`IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`,
+// src/app/FailSafeContext.h:79-82). Ahead of matter.js: its
+// OperationalCredentialsServer.ts:603-605 reads the one failsafeContext
 // without a fabric (notes/parity/by_design.md, Ahead-of-matter.js register).
 func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 	t.Parallel()
@@ -667,9 +669,9 @@ func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 // TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot pins two UpdateNOC
 // refusals of matter.js OperationalCredentialsServer.updateNoc: a session
 // of another fabric than the fail-safe's answers ConstraintError
-// (OperationalCredentialsServer.ts:355-360), and a root added by
+// (OperationalCredentialsServer.ts:356-361), and a root added by
 // AddTrustedRootCertificate in the same fail-safe answers the in-band
-// MissingCsr (:337-345, the certification work-around).
+// MissingCsr (:338-346, the certification work-around).
 func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 	t.Parallel()
 	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, *datatype.FabricIndex, *ecdsa.PrivateKey) {
@@ -712,7 +714,7 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UpdateNOC: %v", err)
 		}
-		if nr, ok := resp.(core.NOCResponse); !ok || nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
+		if nr, ok := nocAnswerOf(resp); !ok || nr.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
 			t.Errorf("UpdateNOC after AddTrustedRootCertificate = %+v, want MissingCsr", resp)
 		}
 	})
@@ -722,7 +724,7 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 // leaving hook runs while the store still holds the fabric, before the
 // removed hook, and not for an index the store does not hold — matter.js
 // Fabric.leave: the leaving event, the flush, then delete
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c).
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151).
 func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -769,11 +771,11 @@ func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 // fabric whose label another fabric already carries — every fabric starts
 // with "" — is answered LabelConflict.
 //
-// Mirrors matter.js db91886c packages/node/src/behaviors/
+// Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:397-403
 // (`fabrics.find(f => f.label === label && f.fabricIndex !==
-// currentFabricIndex)`, no exception for ""); connectedhomeip 6170af84
-// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-725
+// currentFabricIndex)`, no exception for ""); connectedhomeip 043d5633
+// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-726
 // compares the same way.
 func TestParityOpcreds_UpdateFabricLabelConflictsOnTheEmptyLabel(t *testing.T) {
 	t.Parallel()
@@ -796,7 +798,7 @@ func TestParityOpcreds_UpdateFabricLabelConflictsOnTheEmptyLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateFabricLabel(\"\"): %v", err)
 	}
-	if got := resp.(core.NOCResponse).StatusCode; got != opcredsdef.NodeOperationalCertStatusLabelConflict {
+	if got := nocAnswer(resp).StatusCode; got != opcredsdef.NodeOperationalCertStatusLabelConflict {
 		t.Fatalf("UpdateFabricLabel(\"\") while fabric 1 holds \"\": StatusCode %d, want LabelConflict (%d)", got, opcredsdef.NodeOperationalCertStatusLabelConflict)
 	}
 	if rec, _ := s.GetFabric(ctx, idx2); rec.Label != "two" {
@@ -840,7 +842,7 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 // (InvalidAdminSubject), the NOC's CASE Authenticated Tags (InvalidNOC),
 // the NOC's public key (InvalidPublicKey), the chain (InvalidNOC).
 //
-// Mirrors matter.js db91886c packages/node/src/behaviors/
+// Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:234-261 (addNoc),
 // packages/protocol/src/common/FailsafeContext.ts:240-244 (buildFabric's
 // CaseAdminSubject check before setOperationalCert) and
@@ -850,7 +852,7 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
-	addNOC := func(t *testing.T, oc *core.OperationalCredentials, noc []byte, subject uint64) core.NOCResponse {
+	addNOC := func(t *testing.T, oc *core.OperationalCredentials, noc []byte, subject uint64) nocResult {
 		t.Helper()
 		resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
 			NocValue: noc, IpkValue: make([]byte, 16), CaseAdminSubject: subject, AdminVendorId: 0xFFF1,
@@ -858,7 +860,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddNOC: IM error %v, want an in-band NOCResponse", err)
 		}
-		return resp.(core.NOCResponse)
+		return nocAnswer(resp)
 	}
 	addRoot := func(t *testing.T, oc *core.OperationalCredentials) *ecdsa.PrivateKey {
 		t.Helper()
@@ -896,7 +898,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddNOC after a CSR for UpdateNOC, no root: IM error %v, want NOCResponse InvalidNOC", err)
 		}
-		if got := resp.(core.NOCResponse); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+		if got := nocAnswer(resp); got.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 			t.Fatalf("AddNOC after a CSR for UpdateNOC, no root: StatusCode %d (%s), want InvalidNOC", got.StatusCode, got.DebugText)
 		}
 	})
@@ -965,7 +967,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 // validate Schema.decode runs) and an identifier twice in
 // CaseAuthenticatedTag.validateNocTagList (:96-105), each a
 // ValidationError, which #mapNocErrors answers InvalidNOC
-// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:184-192).
+// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:169-193).
 var badNOCCATs = map[string][]uint32{
 	"an identifier twice": {0x0001_0001, 0x0001_0002},
 	"four tags":           {0x0001_0001, 0x0002_0001, 0x0003_0001, 0x0004_0001},
@@ -980,8 +982,10 @@ func withCATs(t *testing.T, noc []byte, cats []uint32) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Subject.CASEAuthTags = cats
-	c.Subject.Order = nil
+	c.Subject = slices.DeleteFunc(c.Subject, func(a mattercert.RDN) bool { return a.Tag == mattercert.DNCASEAuthTag })
+	for _, cat := range cats {
+		c.Subject = append(c.Subject, mattercert.RDN{Tag: mattercert.DNCASEAuthTag, ID: uint64(cat)})
+	}
 	out, err := mattercert.Encode(c)
 	if err != nil {
 		t.Fatal(err)
@@ -997,7 +1001,7 @@ func withCATs(t *testing.T, noc []byte, cats []uint32) []byte {
 // fabric id. A NOC whose CASE Authenticated Tags break the NOC rules is
 // InvalidNOC before its key is compared.
 //
-// Mirrors matter.js db91886c packages/protocol/src/fabric/Fabric.ts:588-594
+// Mirrors matter.js effbe2151 packages/protocol/src/fabric/Fabric.ts:588-594
 // (updateOperationalCert: #verifyOperationalCert, then the fabric id) and
 // :611-633 (#verifyOperationalCert judges the CATs, :619-621, compares the
 // public key, :623-625, before it verifies the chain; the node id is
@@ -1057,7 +1061,7 @@ func TestParityOpcreds_UpdateNOCChecksInMatterJSOrder(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UpdateNOC: IM error %v, want an in-band NOCResponse", err)
 			}
-			if got := resp.(core.NOCResponse); got.StatusCode != c.want {
+			if got := nocAnswer(resp); got.StatusCode != c.want {
 				t.Fatalf("UpdateNOC: StatusCode %d (%s), want %d", got.StatusCode, got.DebugText, c.want)
 			}
 		})

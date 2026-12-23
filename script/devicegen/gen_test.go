@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -304,7 +304,7 @@ func TestRequirementLost(t *testing.T) {
 		"unknown cluster": {func(s *snapshot) { s.Clusters = nil }, "unknown cluster C"},
 		"unknown kind": {func(s *snapshot) {
 			s.DeviceTypes[0].Effective.Requirements = append(s.DeviceTypes[0].Effective.Requirements, &requirement{Element: "nope", Name: "N"})
-		}, "no generator claims"},
+		}, "no generator for"},
 		"unknown feature": {func(s *snapshot) { nested(s, &requirement{Element: "feature", Name: "G"}) }, "unknown feature G"},
 		"unknown element": {func(s *snapshot) { nested(s, &requirement{Element: "attribute", Name: "B"}) }, "unknown attribute B"},
 		"nested kind":     {func(s *snapshot) { nested(s, &requirement{Element: "commandField", Name: "X"}) }, "commandField requirement X"},

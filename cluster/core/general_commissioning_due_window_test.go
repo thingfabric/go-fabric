@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -62,7 +62,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 			var pasesClosed atomic.Int32
 			r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
 			idx := r.armAndAddNOC(ctx, t)
-			defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+			defer func() { _ = r.gc.Close(ctx) }()
 
 			clk.StepWall(61 * time.Second)
 			err := c.arm(ctx, r, uint8(idx))
@@ -97,7 +97,7 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 	if !r.commissioningComplete(ctx, t, idx) {
 		t.Fatal("CommissioningComplete failed")
 	}
-	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+	defer func() { _ = r.gc.Close(ctx) }()
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 	}
@@ -123,7 +123,7 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
 	idx := r.armAndAddNOC(ctx, t)
-	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+	defer func() { _ = r.gc.Close(ctx) }()
 	clk.StepWall(61 * time.Second)
 	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 	if err != nil {
@@ -141,11 +141,11 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 // every new PASE session arms the fail-safe for 60 s — a fresh one when
 // none is armed, and the one a PASE session armed is re-armed to 60 s from
 // now (matter.js GeneralCommissioningServer.ts #handleAddedPaseSessions →
-// #armFailSafe → failsafeContext.extend at db91886c) — while a fail-safe
+// #armFailSafe → failsafeContext.extend at effbe2151) — while a fail-safe
 // an administrator armed over CASE is left as it is (extend refuses
 // another fabric). Check and arm are one step. The re-arm keeps the
 // Breadcrumb, as matter.js re-arms with the current one
-// (GeneralCommissioningServer.ts:66, :118-120 at db91886c).
+// (GeneralCommissioningServer.ts:66, :118-120 at effbe2151).
 func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -164,7 +164,7 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
-			defer func() { _ = gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0) }()
+			defer func() { _ = gc.Close(context.Background()) }()
 			_ = gc.Ctl().ArmOnPaseSession(context.Background(), 0)
 			if v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v.(uint64) != 7 {
 				t.Fatalf("Breadcrumb after a new PASE session's arm = %v, want 7 (kept)", v)

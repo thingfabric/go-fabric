@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package updates
 
@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
-// policyManager is a manager under policy on a fake clock, its timers'
-// check and its query replaced by counters; it is started.
-func policyManager(t *testing.T, policy softwareupdate.CheckPolicy, imgs *softwareupdate.Images) (m *Manager, clk *clocktest.Fake, checks, queries *atomic.Int64) {
+// policyManager is a started manager under policy on a fake clock without a
+// node; checks counts the checks it finished, whoever asked for them.
+func policyManager(t *testing.T, policy softwareupdate.CheckPolicy, imgs *softwareupdate.Images) (m *Manager, clk *clocktest.Fake, checks *atomic.Int64) {
 	t.Helper()
 	clk = clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	if imgs == nil {
@@ -29,18 +29,15 @@ func policyManager(t *testing.T, policy softwareupdate.CheckPolicy, imgs *softwa
 	if err != nil {
 		t.Fatal(err)
 	}
-	checks, queries = &atomic.Int64{}, &atomic.Int64{}
-	m.seams().check = func(context.Context) error {
-		checks.Add(1)
-		return nil
-	}
-	m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
-		queries.Add(1)
-		return nil, true, nil
-	}
+	checks = &atomic.Int64{}
+	m.tap(func(ev softwareupdate.UpdateEvent) {
+		if ev.Kind == softwareupdate.UpdateCheckFinished {
+			checks.Add(1)
+		}
+	})
 	m.Start()
 	t.Cleanup(m.Close)
-	return m, clk, checks, queries
+	return m, clk, checks
 }
 
 // advanceChecks advances clk by d in steps of a minute and waits, after
@@ -57,7 +54,7 @@ func advanceChecks(t *testing.T, m *Manager, clk *clocktest.Fake, d time.Duratio
 // check 5 to 10 minutes after Start and then one every 24 hours.
 func TestCheckPolicyDefaultChecksEvery24Hours(t *testing.T) {
 	t.Parallel()
-	m, clk, checks, _ := policyManager(t, softwareupdate.CheckPolicy{}, nil)
+	m, clk, checks := policyManager(t, softwareupdate.CheckPolicy{}, nil)
 	advanceChecks(t, m, clk, 10*time.Minute)
 	if got := checks.Load(); got != 1 {
 		t.Fatalf("%d checks after 10 minutes, want 1", got)
@@ -71,7 +68,7 @@ func TestCheckPolicyDefaultChecksEvery24Hours(t *testing.T) {
 // TestCheckPolicyEvery: CheckEvery sets the period after the first check.
 func TestCheckPolicyEvery(t *testing.T) {
 	t.Parallel()
-	m, clk, checks, _ := policyManager(t, softwareupdate.CheckEvery(time.Hour), nil)
+	m, clk, checks := policyManager(t, softwareupdate.CheckEvery(time.Hour), nil)
 	advanceChecks(t, m, clk, 10*time.Minute+3*time.Hour)
 	if got := checks.Load(); got != 4 {
 		t.Fatalf("%d checks after 3 h 10 min, want 4", got)
@@ -113,7 +110,7 @@ func TestCheckPolicyOnRequestOnly(t *testing.T) {
 	if _, err := imgs.Store(ctx, img, softwareupdate.ModeTest, nil); err != nil {
 		t.Fatal(err)
 	}
-	m, clk, checks, queries := policyManager(t, softwareupdate.CheckOnRequestOnly(), imgs)
+	m, clk, checks := policyManager(t, softwareupdate.CheckOnRequestOnly(), imgs)
 	if n := clk.Pending(); n != 0 {
 		t.Fatalf("%d timers pending after Start, want none", n)
 	}
@@ -124,7 +121,7 @@ func TestCheckPolicyOnRequestOnly(t *testing.T) {
 	if _, err := m.QueryUpdates(ctx, nil, true); err != nil {
 		t.Fatal(err)
 	}
-	if got := queries.Load(); got != 1 {
+	if got := checks.Load(); got != 1 {
 		t.Fatalf("QueryUpdates queried %d times, want 1", got)
 	}
 	if got := imgs.Find(ctx, softwareupdate.FindOptions{}); len(got) != 1 {
@@ -133,13 +130,13 @@ func TestCheckPolicyOnRequestOnly(t *testing.T) {
 	if err := m.CheckForUpdates(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := queries.Load(); got != 2 {
+	if got := checks.Load(); got != 2 {
 		t.Fatalf("CheckForUpdates queried %d times in all, want 2", got)
 	}
 	if got := imgs.Find(ctx, softwareupdate.FindOptions{}); len(got) != 0 {
 		t.Fatalf("CheckForUpdates left %d images, want the test image purged", len(got))
 	}
-	if checks.Load() != 0 || clk.Pending() != 0 {
-		t.Fatalf("an explicit check scheduled a periodic one: %d checks, %d timers", checks.Load(), clk.Pending())
+	if clk.Pending() != 0 {
+		t.Fatalf("an explicit check scheduled a periodic one: %d timers", clk.Pending())
 	}
 }

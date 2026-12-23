@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -24,7 +24,7 @@ import (
 // OpenBasicCommissioningWindow (:115-127) opens the controller's window as
 // a basic one with the command's timeout and the admin fabric, and without
 // a PAKE verifier (DeviceCommissioner.allowBasicCommissioning builds the
-// PASE server from the node's own passcode, DeviceCommissioner.ts:130-137).
+// PASE server from the node's own passcode, DeviceCommissioner.ts:129-136).
 
 func newBasicAdmComm() *core.AdministratorCommissioning {
 	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{BasicCommissioning: true, FailSafeArmed: neverArmed})
@@ -56,7 +56,7 @@ func TestAdmComm_Basic_OpenBasicWindow_ForwardsABasicWindow(t *testing.T) {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
 	}
 	got := ctrl.capturedParams
-	if ctrl.openWindowCalls != 1 || !got.IsBasicWindow || got.CommissioningTimeoutSeconds != 180 ||
+	if ctrl.openWindowCalls != 1 || got.Kind != core.WindowKindBasic || got.CommissioningTimeoutSeconds != 180 ||
 		got.AdminFabricIndex != 3 || got.AdminVendorID != 0xFFF1 || len(got.PAKEPasscodeVerifier) != 0 {
 		t.Fatalf("OpenWindow called %d times with %+v; want one basic window of 180 s for fabric 3, vendor 0xFFF1, no verifier", ctrl.openWindowCalls, got)
 	}

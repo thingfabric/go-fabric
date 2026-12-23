@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sqlitestore_test
 
@@ -22,8 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// The store must satisfy the port it exists to implement; a signature drift
-// on either side is a compile error rather than a test failure.
+// The store must satisfy the port it exists to implement; when a signature
+// drifts on either side, this does not compile.
 var _ endpoint.Store = (*sqlitestore.Store)(nil)
 
 // openAt opens (creating on first use) a database at path with the schema

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
 
 package core
 
@@ -20,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
 // DiagnosticLogs implements the Matter DiagnosticLogs cluster (0x0032),
@@ -30,46 +31,49 @@ import (
 //
 // matter.js answers nothing here — its DiagnosticLogsServer is an empty
 // class — so chip is the behaviour reference, as AGENTS.md provides for
-// what matter.js does not model (ADR 0021): the server mirrors
+// what matter.js does not model (ADR 0021). The server is a port of
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
-// harness pin 6170af84 (DLC and BDLP below), its statuses and limits line
+// harness pin 043d5633, its statuses and limits line
 // by line. The log content comes from a [LogCollector] — chip's
 // DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
 // the whole log over as one byte slice.
 type DiagnosticLogs struct {
-	// collector, exchanges, bootEpoch, clock, utcClock and logger are
+	// collector, bdx, bootEpoch, clock, utcClock and logger are
 	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
 	// stamps clock's time.
 	collector LogCollector
-	exchanges BDXExchangeOpener
+	bdx       bool
 	bootEpoch time.Time
 	clock     clock.Clock
 	utcClock  func() (time.Time, bool)
 	logger    *slog.Logger
 	// mu guards the fields below.
-	mu sync.RWMutex
-	// busy is set while a BDX transfer runs: chip has one
-	// BDXDiagnosticLogsProvider (DLC:62-64, :146-150).
-	busy bool
-	// stopTransfer cancels the running transfer's context, set in the
-	// hold that sets busy; idle, on mu, signals busy fell, which
-	// MatterClose waits for. quiescing answers a request Busy while
-	// MatterClose waits, so no new transfer starts behind its cancel
-	// (review II, R4-conc-4155).
-	stopTransfer context.CancelFunc
-	idle         sync.Cond
-	quiescing    bool
+	mu sync.Mutex
+	// transfer is the BDX transfer that runs, nil without one: chip has one
+	// BDXDiagnosticLogsProvider (DiagnosticLogsCluster.cpp:62-64, DiagnosticLogsCluster.cpp:146-150).
+	transfer *logTransfer
+	// closing counts the MatterClose calls that wait for the transfer's
+	// end: a request is answered Busy meanwhile, so no new transfer starts
+	// behind the cancel (review II, R4-conc-4155).
+	closing int
+}
+
+// logTransfer is a running BDX transfer from its claim to the end of its
+// goroutine.
+type logTransfer struct {
+	cancel context.CancelFunc
+	done   chan struct{} // closed when the transfer has ended
 }
 
 // LogProvider supplies the log of an intent as one byte slice — the
 // simplest host port. Return nil or empty for "no logs" (NoLogs); an error
-// is answered Denied, as chip answers a delegate's failure (DLC:93).
+// is answered Denied, as chip answers a delegate's failure (DiagnosticLogsCluster.cpp:93).
 //
 // Implementations MUST be safe for concurrent calls. The returned slice
 // may be retained by the server; do not mutate it after surrender.
 type LogProvider interface {
-	Logs(ctx context.Context, intent uint8) ([]byte, error)
+	Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]byte, error)
 }
 
 // LogTimestamps are the timestamps of the oldest log entry a response
@@ -87,42 +91,34 @@ type LogTimestamps struct {
 // for a response, and a collection session that streams them for BDX.
 // Implementations MUST be safe for concurrent calls.
 type LogCollector interface {
-	// GetSizeForIntent returns the size of the intent's logs in bytes, 0
-	// for none (:102-110). An error is answered Denied.
-	GetSizeForIntent(ctx context.Context, intent uint8) (uint64, error)
-	// GetLogForIntent returns the newest log entries of the intent, at
+	// LogSize returns the size of the intent's logs in bytes, 0
+	// for none (DiagnosticLogsProviderDelegate.h:102-110). An error is answered Denied.
+	LogSize(ctx context.Context, intent diaglogsdef.IntentEnum) (uint64, error)
+	// NewestLogs returns the newest log entries of the intent, at
 	// most max bytes, and the oldest returned entry's timestamps
-	// (:112-122). [ErrNoLogs] is answered NoLogs, any other error Denied
-	// (DLC:92-93).
-	GetLogForIntent(ctx context.Context, intent uint8, maxBytes int) ([]byte, LogTimestamps, error)
+	// (DiagnosticLogsProviderDelegate.h:112-122). [ErrNoLogs] is answered NoLogs, any other error Denied
+	// (DiagnosticLogsCluster.cpp:92-93).
+	NewestLogs(ctx context.Context, intent diaglogsdef.IntentEnum, maxBytes int) ([]byte, LogTimestamps, error)
 	// StartLogCollection starts collecting the intent's logs for a BDX
 	// transfer and returns the session and the oldest entry's timestamps
-	// (:44-54). An error is answered Denied (DLC:152-157).
-	StartLogCollection(ctx context.Context, intent uint8) (LogSession, LogTimestamps, error)
+	// (DiagnosticLogsProviderDelegate.h:44-54). An error is answered Denied (DiagnosticLogsCluster.cpp:152-157).
+	StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (LogSession, LogTimestamps, error)
 }
 
 // LogSession is one log collection (chip's LogSessionHandle with
 // CollectLog and EndLogCollection, DiagnosticLogsProviderDelegate.h:56-100).
 type LogSession interface {
 	// CollectLog fills buf with the next chunk and reports whether it is
-	// the end of the log (:90-100).
+	// the end of the log (DiagnosticLogsProviderDelegate.h:90-100).
 	CollectLog(ctx context.Context, buf []byte) (n int, endOfLog bool, err error)
 	// EndLogCollection ends the session; err is why — nil for a completed
-	// transfer (:69-88). ctx is the transfer's without its cancellation:
+	// transfer (DiagnosticLogsProviderDelegate.h:69-88). ctx is the transfer's without its cancellation:
 	// the session ends also when the transfer was cancelled.
 	EndLogCollection(ctx context.Context, err error)
 }
 
-// BDXExchangeOpener opens a new exchange on the secure session a command
-// arrived on, for a BDX transfer this node initiates — chip's
-// exchangeMgr->NewContext(sessionHandle) (BDLP:67-70). *bridge.Bridge
-// implements it.
-type BDXExchangeOpener interface {
-	OpenSessionExchange(ctx context.Context, sessionID datatype.SessionID) (bdx.Exchange, error)
-}
-
 // ErrNoLogs is a [LogCollector]'s "no logs of this intent" (chip's
-// CHIP_ERROR_NOT_FOUND, DLC:92).
+// CHIP_ERROR_NOT_FOUND, DiagnosticLogsCluster.cpp:92).
 var ErrNoLogs = errors.New("core: no logs")
 
 // Cluster ID, revision and command ids: the generated definition's
@@ -134,92 +130,28 @@ const (
 	diaglogsClusterID       = diaglogsdef.ClusterID
 	diaglogsClusterRevision = diaglogsdef.Revision
 
-	diaglogsCmdRetrieveLogsRequest  = diaglogsdef.CmdRetrieveLogsRequest
-	diaglogsCmdRetrieveLogsResponse = diaglogsdef.CmdRetrieveLogsResponse
-
 	// MatterDiagnosticLogsInlineCap is the largest LogContent a response
-	// carries: chip's kMaxLogContentSize (src/protocols/bdx/
-	// DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
-	// §11.11.7.2).
+	// carries: chip's kMaxLogContentSize
+	// (src/protocols/bdx/DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
+	// §11.11.5.2).
 	MatterDiagnosticLogsInlineCap = 1024
 
 	// MaxLogFileDesignatorLength is chip's kMaxFileDesignatorLen
 	// (DiagnosticLogs.h:26-27, 32); the generated request decode answers
-	// a longer TransferFileDesignator with ConstraintError, as DLC:125
+	// a longer TransferFileDesignator with ConstraintError, as DiagnosticLogsCluster.cpp:125
 	// does.
 	MaxLogFileDesignatorLength = 32
 
 	// logTransferBlockSize is CHIP_CONFIG_BDX_LOG_TRANSFER_MAX_BLOCK_SIZE
 	// (src/lib/core/CHIPConfig.h:1970-1972, 1024), the block size the
-	// SendInit offers (BDLP:39, :74).
+	// SendInit offers (kBdxMaxBlockSize, BDXDiagnosticLogsProvider.cpp:39, BDXDiagnosticLogsProvider.cpp:74).
 	logTransferBlockSize = 1024
-	// logTransferTimeout is kBdxTimeout (BDLP:36-37, five minutes).
+	// logTransferTimeout is kBdxTimeout (BDXDiagnosticLogsProvider.cpp:36-37, five minutes).
 	logTransferTimeout = 5 * time.Minute
 )
 
-// IntentEnum values (Matter §11.11.5.1).
-const (
-	IntentEndUserSupport = uint8(diaglogsdef.IntentEndUserSupport)
-	IntentNetworkDiag    = uint8(diaglogsdef.IntentNetworkDiag)
-	IntentCrashLogs      = uint8(diaglogsdef.IntentCrashLogs)
-)
-
-// StatusEnum values (Matter §11.11.5.2).
-const (
-	LogStatusSuccess   = uint8(diaglogsdef.StatusSuccess)
-	LogStatusExhausted = uint8(diaglogsdef.StatusExhausted)
-	LogStatusNoLogs    = uint8(diaglogsdef.StatusNoLogs)
-	LogStatusBusy      = uint8(diaglogsdef.StatusBusy)
-	LogStatusDenied    = uint8(diaglogsdef.StatusDenied)
-)
-
-// RetrieveLogsResponse mirrors the response shape (Matter §11.11.7.2).
-type RetrieveLogsResponse struct {
-	Status     uint8
-	LogContent []byte
-	// UTCTimeStamp is epoch-us (diagnostic-logs.element.ts:36):
-	// microseconds since the Matter epoch 2000-01-01T00:00:00Z, the same
-	// unit TimeSynchronization.UTCTime reports.
-	UTCTimeStamp uint64
-	// TimeSinceBoot is systime-us (diagnostic-logs.element.ts:37):
-	// microseconds since the boot epoch.
-	TimeSinceBoot uint64
-
-	// omitUTC and omitBoot leave the timestamps out: a failure carries
-	// none (DLC:44-49), a success those the collector has (BDLP:252-263).
-	omitUTC, omitBoot bool
-}
-
-// HasTimestamps reports which of the two timestamps the response carries.
-func (r RetrieveLogsResponse) HasTimestamps() (utc, sinceBoot bool) { return !r.omitUTC, !r.omitBoot }
-
-// EncodeTLV implements spec.Encodable with the generated response codec
-// (diagnostic-logs.element.ts RetrieveLogsResponse): Status, LogContent,
-// and the two optional timestamps when the response carries them.
-func (r RetrieveLogsResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	out := diaglogsdef.RetrieveLogsResponse{Status: diaglogsdef.StatusEnum(r.Status), LogContent: r.LogContent}
-	if !r.omitUTC {
-		utc := r.UTCTimeStamp
-		out.UtcTimeStamp = &utc
-	}
-	if !r.omitBoot {
-		boot := r.TimeSinceBoot
-		out.TimeSinceBoot = &boot
-	}
-	if out.LogContent == nil {
-		out.LogContent = []byte{}
-	}
-	out.EncodeTLV(enc, tag)
-}
-
-// ResponseCommand implements spec.ResponsePayload: RetrieveLogsResponse
-// (0x01).
-func (RetrieveLogsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
-	return diaglogsClusterID, diaglogsCmdRetrieveLogsResponse
-}
-
 // matterEpochMicros converts a wall-clock instant to Matter epoch-us
-// (§A.2: epoch 2000-01-01 00:00:00 UTC, 946684800 s after the Unix
+// (§7.19.2.3: epoch 2000-01-01 00:00:00 UTC, 946684800 s after the Unix
 // epoch). A pre-epoch host clock yields 0 rather than wrapping.
 func matterEpochMicros(t time.Time) uint64 {
 	const matterEpochOffsetSec int64 = 946684800
@@ -244,13 +176,14 @@ type DiagnosticLogsConfig struct {
 	// Provider is a byte-slice log source; one that is also a
 	// [LogCollector] is used as one. Collector is chip's delegate form of
 	// the source. At most one of the two is set; with neither the server
-	// answers NoLogs, as chip without a delegate (DLC:86, :127-131).
+	// answers NoLogs, as chip without a delegate (DiagnosticLogsCluster.cpp:86, DiagnosticLogsCluster.cpp:127-131).
 	Provider  LogProvider
 	Collector LogCollector
-	// Exchanges opens the exchanges a BDX transfer runs on. nil supports no
-	// BDX: a BDX request is answered in the response, Exhausted, as chip
-	// does without BDX log transfer (DLC:141-144, :158-160).
-	Exchanges BDXExchangeOpener
+	// BDX supports the transfer of logs over BDX, on an exchange of the
+	// session the command came on ([WithInvokeBDX]; the bridge stamps it).
+	// Off, a BDX request is answered in the response, Exhausted, as chip
+	// does without BDX log transfer (DiagnosticLogsCluster.cpp:141-144, DiagnosticLogsCluster.cpp:158-160).
+	BDX bool
 	// UTCClock couples the logs' UTCTimeStamp to the node's
 	// TimeSynchronization: it returns its UTC time, false while it is
 	// null, and a collected log then carries no UTCTimeStamp —
@@ -260,7 +193,7 @@ type DiagnosticLogsConfig struct {
 	// Matter epoch seconds cannot carry. Pass [TimeSynchronization.UTC]
 	// when both are mounted, as the node does, so after SetUTCTime the
 	// stamp follows the node's UTCTime as connectedhomeip's single system
-	// clock does (TimeSynchronizationCluster.cpp:856-872 at 6170af84;
+	// clock does (TimeSynchronizationCluster.cpp:74-83, :858-875 at 043d5633;
 	// issue 445).
 	UTCClock func() (time.Time, bool)
 }
@@ -276,7 +209,7 @@ func NewDiagnosticLogs(cfg DiagnosticLogsConfig) (*DiagnosticLogs, error) {
 	}
 	d := &DiagnosticLogs{
 		clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch,
-		collector: cfg.Collector, exchanges: cfg.Exchanges, utcClock: cfg.UTCClock,
+		collector: cfg.Collector, bdx: cfg.BDX, utcClock: cfg.UTCClock,
 	}
 	if d.logger == nil {
 		d.logger = slog.Default()
@@ -303,14 +236,11 @@ type sliceCollector struct {
 }
 
 func (s *sliceCollector) stamps() LogTimestamps {
-	s.d.mu.RLock()
-	boot, clk, utcClock := s.d.bootEpoch, s.d.clock, s.d.utcClock
-	s.d.mu.RUnlock()
-	since := uint64(max(clock.Since(clk, boot).Microseconds(), 0)) //nolint:gosec // non-negative, systime-us
+	since := uint64(max(clock.Since(s.d.clock, s.d.bootEpoch).Microseconds(), 0)) //nolint:gosec // non-negative, systime-us
 	stamps := LogTimestamps{SinceBoot: &since}
-	now, ok := clk.Now(), true
-	if utcClock != nil {
-		now, ok = utcClock()
+	now, ok := s.d.clock.Now(), true
+	if s.d.utcClock != nil {
+		now, ok = s.d.utcClock()
 	}
 	if ok {
 		utc := matterEpochMicros(now)
@@ -319,12 +249,12 @@ func (s *sliceCollector) stamps() LogTimestamps {
 	return stamps
 }
 
-func (s *sliceCollector) GetSizeForIntent(ctx context.Context, intent uint8) (uint64, error) {
+func (s *sliceCollector) LogSize(ctx context.Context, intent diaglogsdef.IntentEnum) (uint64, error) {
 	b, err := s.p.Logs(ctx, intent)
 	return uint64(len(b)), err
 }
 
-func (s *sliceCollector) GetLogForIntent(ctx context.Context, intent uint8, maxBytes int) ([]byte, LogTimestamps, error) {
+func (s *sliceCollector) NewestLogs(ctx context.Context, intent diaglogsdef.IntentEnum, maxBytes int) ([]byte, LogTimestamps, error) {
 	b, err := s.p.Logs(ctx, intent)
 	if err != nil {
 		return nil, LogTimestamps{}, err
@@ -339,7 +269,7 @@ func (s *sliceCollector) GetLogForIntent(ctx context.Context, intent uint8, maxB
 	return append([]byte(nil), b...), s.stamps(), nil
 }
 
-func (s *sliceCollector) StartLogCollection(ctx context.Context, intent uint8) (LogSession, LogTimestamps, error) {
+func (s *sliceCollector) StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (LogSession, LogTimestamps, error) {
 	b, err := s.p.Logs(ctx, intent)
 	if err != nil {
 		return nil, LogTimestamps{}, err
@@ -365,7 +295,7 @@ var (
 )
 
 // MatterRead implements [contract.ClusterServer]. The cluster
-// has no readable attributes other than the global ones (DLC:166-179).
+// has no readable attributes other than the global ones (DiagnosticLogsCluster.cpp:166-179).
 func (d *DiagnosticLogs) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
@@ -384,80 +314,74 @@ func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.Attribut
 // attribute but the globals, RetrieveLogsRequest and its response.
 var diaglogsInst = mustInstance(diaglogsdef.Definition, specserver.Selection{})
 
-// MatterInvoke implements RetrieveLogsRequest (DLC:181-210): an intent or
-// protocol outside its enum is InvalidCommand (:194-197), the response
-// payload protocol answers in the response (:199-203), BDX starts a
-// transfer (:205).
+// MatterInvoke implements RetrieveLogsRequest (DiagnosticLogsCluster.cpp:181-210): an intent or
+// protocol outside its enum is InvalidCommand (DiagnosticLogsCluster.cpp:194-197), the response
+// payload protocol answers in the response (DiagnosticLogsCluster.cpp:199-203), BDX starts a
+// transfer (DiagnosticLogsCluster.cpp:205). The request is the generated one, which the bridge
+// decodes; any other payload is InvalidCommand.
 func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	if cmdID != diaglogsCmdRetrieveLogsRequest {
+	if cmdID != diaglogsdef.CmdRetrieveLogsRequest {
 		return nil, im.UnsupportedCommandf("core: DiagnosticLogs command 0x%02X not supported", cmdID)
 	}
-	req := decodeRetrieveLogsRequest(fields)
+	req, ok := specserver.RequestOf[diaglogsdef.RetrieveLogsRequestRequest](fields)
+	if !ok {
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: DiagnosticLogs: RetrieveLogsRequest payload %T", fields)
+	}
 	if req.Intent > diaglogsdef.IntentCrashLogs || req.RequestedProtocol > diaglogsdef.TransferProtocolBdx {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: DiagnosticLogs: intent or protocol outside its enum")
 	}
-	intent := uint8(req.Intent)
 	if req.RequestedProtocol == diaglogsdef.TransferProtocolResponsePayload {
-		return d.responsePayload(ctx, intent, LogStatusSuccess), nil
+		return d.responsePayload(ctx, req.Intent, diaglogsdef.StatusSuccess), nil
 	}
-	return d.logRequestForBdx(ctx, intent, req.TransferFileDesignator)
+	return d.logRequestForBdx(ctx, req.Intent, req.TransferFileDesignator)
 }
 
 // responsePayload is HandleLogRequestForResponsePayload with
-// LogRequestHandler::Process (DLC:84-115): NoLogs without a collector or
+// LogRequestHandler::Process (DiagnosticLogsCluster.cpp:84-115): NoLogs without a collector or
 // logs, Denied when the collector fails, else the newest logs with the
 // status of success and the collector's timestamps.
-func (d *DiagnosticLogs) responsePayload(ctx context.Context, intent, statusOnSuccess uint8) RetrieveLogsResponse {
-	d.mu.RLock()
+func (d *DiagnosticLogs) responsePayload(ctx context.Context, intent diaglogsdef.IntentEnum, statusOnSuccess diaglogsdef.StatusEnum) diaglogsdef.RetrieveLogsResponse {
 	c := d.collector
-	d.mu.RUnlock()
 	if c == nil {
-		return failure(LogStatusNoLogs) // :86
+		return failure(diaglogsdef.StatusNoLogs) // DiagnosticLogsCluster.cpp:86
 	}
-	size, err := c.GetSizeForIntent(ctx, intent)
+	size, err := c.LogSize(ctx, intent)
 	switch {
 	case err != nil:
-		return failure(LogStatusDenied)
+		return failure(diaglogsdef.StatusDenied)
 	case size == 0:
-		return failure(LogStatusNoLogs) // :88
+		return failure(diaglogsdef.StatusNoLogs) // DiagnosticLogsCluster.cpp:88
 	}
-	content, ts, err := c.GetLogForIntent(ctx, intent, MatterDiagnosticLogsInlineCap)
+	content, ts, err := c.NewestLogs(ctx, intent, MatterDiagnosticLogsInlineCap)
 	switch {
 	case errors.Is(err, ErrNoLogs):
-		return failure(LogStatusNoLogs) // :92
+		return failure(diaglogsdef.StatusNoLogs) // DiagnosticLogsCluster.cpp:92
 	case err != nil:
-		return failure(LogStatusDenied) // :93
+		return failure(diaglogsdef.StatusDenied) // DiagnosticLogsCluster.cpp:93
 	}
 	if len(content) > MatterDiagnosticLogsInlineCap {
 		content = content[len(content)-MatterDiagnosticLogsInlineCap:]
 	}
-	return success(statusOnSuccess, content, ts) // :113
+	return success(statusOnSuccess, content, ts) // DiagnosticLogsCluster.cpp:113
 }
 
-// failure is DLC:44-49: the status alone.
-func failure(status uint8) RetrieveLogsResponse {
-	return RetrieveLogsResponse{Status: status, LogContent: []byte{}, omitUTC: true, omitBoot: true}
+// failure is DiagnosticLogsCluster.cpp:44-49: the status alone, without timestamps.
+func failure(status diaglogsdef.StatusEnum) diaglogsdef.RetrieveLogsResponse {
+	return success(status, nil, LogTimestamps{})
 }
 
-// success is DLC:51-60 and BDLP:250-263: the content and the timestamps
+// success is DiagnosticLogsCluster.cpp:51-60 and BDXDiagnosticLogsProvider.cpp:250-263: the content and the timestamps
 // the collector reported.
-func success(status uint8, content []byte, ts LogTimestamps) RetrieveLogsResponse {
-	r := RetrieveLogsResponse{Status: status, LogContent: content, omitUTC: ts.UTC == nil, omitBoot: ts.SinceBoot == nil}
-	if r.LogContent == nil {
-		r.LogContent = []byte{}
+func success(status diaglogsdef.StatusEnum, content []byte, ts LogTimestamps) diaglogsdef.RetrieveLogsResponse {
+	if content == nil {
+		content = []byte{}
 	}
-	if ts.UTC != nil {
-		r.UTCTimeStamp = *ts.UTC
-	}
-	if ts.SinceBoot != nil {
-		r.TimeSinceBoot = *ts.SinceBoot
-	}
-	return r
+	return diaglogsdef.RetrieveLogsResponse{Status: status, LogContent: content, UtcTimeStamp: ts.UTC, TimeSinceBoot: ts.SinceBoot}
 }
 
-// logRequestForBdx is HandleLogRequestForBdx (DLC:117-163).
-func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, designator *string) (any, error) {
-	// :121-125: no designator is InvalidCommand; one longer than 32 bytes
+// logRequestForBdx is HandleLogRequestForBdx (DiagnosticLogsCluster.cpp:117-163).
+func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent diaglogsdef.IntentEnum, designator *string) (any, error) {
+	// DiagnosticLogsCluster.cpp:121-125: no designator is InvalidCommand; one longer than 32 bytes
 	// ConstraintError (the generated decode already refuses it).
 	if designator == nil {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: DiagnosticLogs: BDX requested without a TransferFileDesignator")
@@ -465,87 +389,93 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	if len(*designator) > MaxLogFileDesignatorLength {
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: DiagnosticLogs: TransferFileDesignator longer than 32")
 	}
-	d.mu.RLock()
-	c, opener := d.collector, d.exchanges
-	d.mu.RUnlock()
+	c := d.collector
 	if c == nil {
-		return failure(LogStatusNoLogs), nil // :126-131
+		return failure(diaglogsdef.StatusNoLogs), nil // DiagnosticLogsCluster.cpp:126-131
 	}
-	size, err := c.GetSizeForIntent(ctx, intent)
+	size, err := c.LogSize(ctx, intent)
 	switch {
 	case err != nil:
-		return failure(LogStatusDenied), nil //nolint:nilerr // a collector failure is the Denied status, not an IM error
+		return failure(diaglogsdef.StatusDenied), nil //nolint:nilerr // a collector failure is the Denied status, not an IM error
 	case size == 0:
-		// :133-135: NoLogs through the response path, no BDX session.
-		return d.responsePayload(ctx, intent, LogStatusNoLogs), nil
+		// DiagnosticLogsCluster.cpp:133-135: NoLogs through the response path, no BDX session.
+		return d.responsePayload(ctx, intent, diaglogsdef.StatusNoLogs), nil
 	case size <= MatterDiagnosticLogsInlineCap:
-		// :137-140: the whole log fits the response — Exhausted, no BDX.
-		return d.responsePayload(ctx, intent, LogStatusExhausted), nil
-	case opener == nil:
-		// :158-160: without BDX the response carries what fits, Exhausted.
-		return d.responsePayload(ctx, intent, LogStatusExhausted), nil
+		// DiagnosticLogsCluster.cpp:137-140: the whole log fits the response — Exhausted, no BDX.
+		return d.responsePayload(ctx, intent, diaglogsdef.StatusExhausted), nil
+	case !d.bdx:
+		// DiagnosticLogsCluster.cpp:158-160: without BDX the response carries what fits, Exhausted.
+		return d.responsePayload(ctx, intent, diaglogsdef.StatusExhausted), nil
 	}
-	d.mu.Lock()
-	if d.busy || d.quiescing {
-		d.mu.Unlock()
-		return failure(LogStatusBusy), nil // :146-150
-	}
-	d.busy = true
 	// The transfer outlives the command; it is bounded by its own idle
-	// timeout (kBdxTimeout, :36-37) and ended early by MatterClose
-	// (done cancels it). Its cancel is in place from the claim on, so a
-	// quiesce at any point after it reaches the collector's start
-	// (review II, R4-conc-4155). It keeps the request's values rather than
-	// entering (concept v15 A15): the transfer runs on the command's session
-	// to the requesting peer, and OpenSessionExchange hands the session turn
-	// on through sessionturn.Leave(ctx) (bridge/bdx_responder.go:391), a
-	// module key Enter masks.
-	tctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	d.stopTransfer = cancel
-	logger := d.logger
-	d.mu.Unlock()
-	resp, ok := d.initializeTransfer(ctx, tctx, c, opener, intent, *designator, logger)
+	// timeout (kBdxTimeout, BDXDiagnosticLogsProvider.cpp:36-37) and ended early by MatterClose. Its
+	// cancel is in place from the claim on, so a quiesce at any point after
+	// it reaches the collector's start (review II, R4-conc-4155). It keeps
+	// the request's values rather than entering (concept v15 A15): the
+	// transfer runs on the command's session to the requesting peer, and
+	// the opener ([InvokeBDXFromContext]), a module key Enter masks, hands
+	// the session turn on, another.
+	tctx, end, free := d.claimTransfer(context.WithoutCancel(ctx))
+	if !free {
+		return failure(diaglogsdef.StatusBusy), nil // DiagnosticLogsCluster.cpp:146-150
+	}
+	resp, ok := d.initializeTransfer(ctx, tctx, end, intent, *designator)
 	if !ok {
-		d.done()
-		return failure(LogStatusDenied), nil // :152-157
+		end()
+		return failure(diaglogsdef.StatusDenied), nil // DiagnosticLogsCluster.cpp:152-157
 	}
 	return resp, nil
 }
 
-func (d *DiagnosticLogs) done() {
+// claimTransfer takes the server's one transfer: its context, derived from
+// ctx, which MatterClose cancels, and the function that ends it. free is
+// false while a transfer runs or MatterClose waits for one.
+func (d *DiagnosticLogs) claimTransfer(ctx context.Context) (tctx context.Context, end func(), free bool) {
 	d.mu.Lock()
-	d.busy = false
-	if d.stopTransfer != nil {
-		d.stopTransfer()
-		d.stopTransfer = nil
+	defer d.mu.Unlock()
+	if d.transfer != nil || d.closing > 0 {
+		return nil, nil, false
 	}
-	d.idle.Broadcast()
-	d.mu.Unlock()
+	tctx, cancel := context.WithCancel(ctx)
+	t := &logTransfer{cancel: cancel, done: make(chan struct{})}
+	d.transfer = t
+	return tctx, func() {
+		cancel()
+		d.mu.Lock()
+		d.transfer = nil
+		d.mu.Unlock()
+		close(t.done)
+	}, true
 }
 
 // MatterClose implements [contract.Lifecycle]: a BDX log transfer
 // still running is cancelled — its blocks go to a peer the node no longer
 // serves — and MatterClose returns once the cancelled transfer has
 // returned, so no transfer goroutine or collector call outlives the
-// bridge's Stop. The wait has no bound of its own — the interface carries
-// no context — and is bounded by the transfer, whose context is cancelled
-// and whose collector the host keeps responsive to it. A later
+// bridge's Stop, or when ctx ends, with its error: a collector that does
+// not answer to its context does not hold the Stop. A later
 // RetrieveLogsRequest starts a new transfer.
 func (d *DiagnosticLogs) MatterClose(ctx context.Context) error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.stopTransfer != nil {
-		d.stopTransfer()
+	t := d.transfer
+	if t == nil {
+		d.mu.Unlock()
+		return nil
 	}
-	if d.idle.L == nil {
-		d.idle.L = &d.mu
+	d.closing++
+	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		d.closing--
+		d.mu.Unlock()
+	}()
+	t.cancel()
+	select {
+	case <-t.done:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("core: DiagnosticLogs: a log transfer still runs: %w", ctx.Err())
 	}
-	d.quiescing = true
-	for d.busy {
-		d.idle.Wait() // releases mu: the transfer's end takes it in done
-	}
-	d.quiescing = false
-	return nil
 }
 
 // MatterStart implements [contract.Lifecycle]: DiagnosticLogs arms nothing ahead;
@@ -553,33 +483,33 @@ func (d *DiagnosticLogs) MatterClose(ctx context.Context) error {
 func (*DiagnosticLogs) MatterStart(context.Context) error { return nil }
 
 // initializeTransfer is BDXDiagnosticLogsProvider::InitializeTransfer
-// (BDLP:41-100) through the SendAccept (:167-174): the log collection
+// (BDXDiagnosticLogsProvider.cpp:41-100) through the SendAccept (BDXDiagnosticLogsProvider.cpp:167-174): the log collection
 // starts, a new exchange on the command's session carries a SendInit —
 // sender drive, 1024-byte blocks, the request's designator — and the
 // command is answered Success with the collection's timestamps once the
 // receiver accepted; the blocks follow once that answer is out. Any
 // failure before the SendAccept — the receiver's StatusReport, a timeout —
-// is reported false, answered Denied (:219-241). The collector's start and
-// the exchange run on tctx, the transfer's context, which MatterClose
-// cancels.
-func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogCollector, opener BDXExchangeOpener, intent uint8, designator string, logger *slog.Logger) (RetrieveLogsResponse, bool) {
-	sessionID := InvokeSessionIDFromContext(ctx)
-	if sessionID == 0 {
-		return RetrieveLogsResponse{}, false // :51-59: a secure session with a peer
+// is reported false, answered Denied (BDXDiagnosticLogsProvider.cpp:219-241). The collector's start and
+// the exchange run on tctx, the transfer's context; end is called when the
+// started transfer has ended.
+func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(), intent diaglogsdef.IntentEnum, designator string) (resp diaglogsdef.RetrieveLogsResponse, ok bool) {
+	open := InvokeBDXFromContext(ctx)
+	if open == nil {
+		return resp, false // BDXDiagnosticLogsProvider.cpp:51-59: a secure session with a peer
 	}
-	session, ts, err := c.StartLogCollection(tctx, intent) // :65
+	session, ts, err := d.collector.StartLogCollection(tctx, intent) // BDXDiagnosticLogsProvider.cpp:65
 	if err != nil {
-		logger.InfoContext(ctx, "diaglogs.bdx.start_failed", slog.Any("err", err))
-		return RetrieveLogsResponse{}, false
+		d.logger.InfoContext(ctx, "diaglogs.bdx.start_failed", slog.Any("err", err))
+		return resp, false
 	}
-	ex, err := opener.OpenSessionExchange(tctx, sessionID) // :67-70
+	ex, err := open(tctx) // BDXDiagnosticLogsProvider.cpp:67-70
 	if err != nil {
 		session.EndLogCollection(context.WithoutCancel(tctx), err)
-		logger.InfoContext(ctx, "diaglogs.bdx.exchange_failed", slog.Any("err", err))
-		return RetrieveLogsResponse{}, false
+		d.logger.InfoContext(ctx, "diaglogs.bdx.exchange_failed", slog.Any("err", err))
+		return resp, false
 	}
-	m := bdx.NewMessenger(ex, logTransferTimeout)
-	transfer, err := bdx.StartSend(tctx, m, bdx.SendOptions{ // :72-79
+	m := bdx.NewMessenger(ex, d.clock, logTransferTimeout)
+	transfer, err := bdx.StartSend(tctx, m, bdx.SendOptions{ // BDXDiagnosticLogsProvider.cpp:72-79
 		TransferFileDesignator: bdx.FileDesignator(designator),
 		Data:                   &logReader{ctx: tctx, session: session},
 		PreferredDriverModes:   []bdx.DriverMode{bdx.SenderDrive},
@@ -588,32 +518,31 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 	if err != nil {
 		_ = ex.Close()
 		session.EndLogCollection(context.WithoutCancel(tctx), err)
-		logger.InfoContext(ctx, "diaglogs.bdx.not_accepted", slog.Any("err", err))
-		return RetrieveLogsResponse{}, false
+		d.logger.InfoContext(ctx, "diaglogs.bdx.not_accepted", slog.Any("err", err))
+		return resp, false
 	}
-	// The transfer's goroutine ends in done, which MatterClose waits
-	// for (busy).
+	// The transfer's goroutine ends in end, which MatterClose waits for.
 	run := func() {
 		go func() {
 			_, err := transfer.Run(tctx)
-			_ = ex.Close() // :271-278, Reset
+			_ = ex.Close() // BDXDiagnosticLogsProvider.cpp:271-278, Reset
 			session.EndLogCollection(context.WithoutCancel(tctx), err)
 			if err != nil {
-				logger.InfoContext(ctx, "diaglogs.bdx.transfer_failed", slog.Any("err", err))
+				d.logger.InfoContext(ctx, "diaglogs.bdx.transfer_failed", slog.Any("err", err))
 			}
-			d.done()
+			end()
 		}()
 	}
-	// The response goes out first, the blocks after it (:171-173, the
+	// The response goes out first, the blocks after it (BDXDiagnosticLogsProvider.cpp:171-173, the
 	// response before OnAckReceived's first block).
 	if !im.DeferAfterResponse(ctx, run) {
 		run()
 	}
-	return success(LogStatusSuccess, nil, ts), true
+	return success(diaglogsdef.StatusSuccess, nil, ts), true
 }
 
 // logReader reads a log collection as a stream: each Read is one
-// CollectLog (BDLP:176-210), the end of the log is io.EOF after its last
+// CollectLog (BDXDiagnosticLogsProvider.cpp:176-210), the end of the log is io.EOF after its last
 // chunk.
 type logReader struct {
 	ctx     context.Context //nolint:containedctx // the transfer's context, which the reader's caller does not carry
@@ -634,35 +563,6 @@ func (r *logReader) Read(p []byte) (int, error) {
 		return n, io.EOF
 	}
 	return n, nil
-}
-
-// decodeRetrieveLogsRequest takes the command fields. The bridge decodes
-// the request into the generated RetrieveLogsRequestRequest (a missing
-// RequestedProtocol or an over-long TransferFileDesignator are answered
-// there, as matter.js's request schema answers them); nil and a
-// `map[uint8]any`-shaped struct are tolerated so test fixtures can drive
-// the cluster without the full TLV decoder: they carry the intent alone
-// and ask for the response payload. Unknown shapes default to
-// EndUserSupport.
-func decodeRetrieveLogsRequest(fields any) diaglogsdef.RetrieveLogsRequestRequest {
-	switch f := fields.(type) {
-	case diaglogsdef.RetrieveLogsRequestRequest:
-		return f
-	case *diaglogsdef.RetrieveLogsRequestRequest:
-		if f != nil {
-			return *f
-		}
-	case map[uint8]any:
-		if raw, ok := f[0]; ok {
-			if v, ok := raw.(uint64); ok {
-				return diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEnum(v & 0xFF)} // intent is a 1-byte enum
-			}
-			if v, ok := raw.(uint8); ok {
-				return diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEnum(v)}
-			}
-		}
-	}
-	return diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport}
 }
 
 // MatterDescribe implements [contract.ClusterServer].

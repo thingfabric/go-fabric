@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -112,7 +112,7 @@ func (p *takenTCPPorts) attempts() []string {
 // TestControllerRetriesAnAutoAssignedPortTakenForTCP (review II,
 // R2-P5-tassert-02): with TCP incoming, an auto-assigned port that is
 // taken for TCP is given up and the UDP and TCP pair bound again, as
-// matter.js's ServerNetworkRuntime.ts:212-231 does (db91886c); a port
+// matter.js's ServerNetworkRuntime.ts:212-231 does (effbe2151); a port
 // the host chose — here a socket it gave — is tried once, and an
 // auto-assigned one at most ten times. Not parallel: the TCP constructor
 // it replaces is the package's.

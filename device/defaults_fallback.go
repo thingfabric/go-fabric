@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -23,11 +23,11 @@ import (
 // lists them.
 //
 // matter.js starts the state of a behaviour at SelectDefaultValue for every
-// attribute it supports and no base or known default states — or the base
-// states without operational support
-// (packages/node/src/behavior/internal/ClusterDerivation.ts:166-180,
+// attribute it supports and neither a base class nor a known default gives
+// a value of its own
+// (packages/node/src/behavior/internal/ClusterDerivation.ts:168-180,
 // packages/model/src/logic/SelectDefaultValue.ts:22-34 and
-// defaultValueForMetatype :143-185 at db91886c): the cluster's revision for
+// defaultValueForMetatype :143-185 at effbe2151): the cluster's revision for
 // ClusterRevision (:28-31), else null for a nullable struct or bitmap
 // without a stated default (:144-152), else the stated default, else null
 // for a nullable attribute, 0 for a number, false for a boolean, an empty list,
@@ -40,12 +40,12 @@ import (
 // generated server the kit falls back to.
 var initializeDefaults = map[datatype.ClusterID]func(features uint32, initial map[datatype.AttributeID]any){
 	// FanControlServer.initialize (packages/node/src/behaviors/fan-control/FanControlServer.ts:14-18
-	// at db91886c): FanMode Off.
+	// at effbe2151): FanMode Off.
 	fandef.ClusterID: func(_ uint32, initial map[datatype.AttributeID]any) {
 		setUnset(initial, fandef.AttrFanMode, fandef.FanModeOff)
 	},
 	// SmokeCoAlarmBaseServer.initialize (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:19-41
-	// at db91886c): ExpressedState Normal, SmokeState and COState Normal
+	// at effbe2151): ExpressedState Normal, SmokeState and COState Normal
 	// with their features, BatteryAlert Normal, TestInProgress and
 	// HardwareFaultAlert false, EndOfServiceAlert Normal.
 	smokedef.ClusterID: func(features uint32, initial map[datatype.AttributeID]any) {
@@ -62,7 +62,7 @@ var initializeDefaults = map[datatype.ClusterID]func(features uint32, initial ma
 		setUnset(initial, smokedef.AttrEndOfServiceAlert, smokedef.EndOfServiceNormal)
 	},
 	// OccupancySensingServer.initialize (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:22-66
-	// at db91886c): with a detector feature and the sensor type or its
+	// at effbe2151): with a detector feature and the sensor type or its
 	// bitmap unset, the bitmap from the features (PIR, Ultrasonic,
 	// PhysicalContact) and the type from the bitmap — PirAndUltrasonic,
 	// Pir, else PhysicalContact; Ultrasonic alone leaves the type unset,

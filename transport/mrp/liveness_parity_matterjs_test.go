@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mrp_test
 
 // A port of matter.js packages/protocol/test/protocol/MessageExchangeTest.ts
-// :207-355 at db91886c, describe "liveness kick on duplicate", against the
+// :207-355 at effbe2151, describe "liveness kick on duplicate", against the
 // predicate both exchange implementations share. matter.js drives a
 // MessageExchange to the duplicate; here the state it reaches is stated:
 // SLOW_PEER (both intervals 7 s, active threshold 200 ms) arms the BDX cap
@@ -97,7 +97,7 @@ func TestShouldKickForLivenessParityMatterJS(t *testing.T) {
 // not vary: a closed exchange, no running timer, a pending message that
 // acknowledges nothing, an unknown transmission instant, the additional
 // delay in the cadence. MessageExchange.ts:594-603, :605-607, :618-622 at
-// db91886c.
+// effbe2151.
 func TestShouldKickForLivenessGates(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

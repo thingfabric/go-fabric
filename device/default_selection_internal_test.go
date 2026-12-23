@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -22,8 +22,8 @@ import (
 )
 
 // intentionallyEnabled are the clusters of matter.js's INTENTIONALLY_ENABLED
-// table (packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:
-// 27-37 at db021da0); node's TestIntentionallyEnabledFeaturesParityMatterJS
+// table (packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:28-38
+// at effbe2151); node's TestIntentionallyEnabledFeaturesParityMatterJS
 // holds each row's features.
 var intentionallyEnabled = map[uint32]bool{
 	uint32(accesscontroldef.ClusterID): true, uint32(booleanstatedef.ClusterID): true, uint32(generaldiagnosticsdef.ClusterID): true,
@@ -32,11 +32,11 @@ var intentionallyEnabled = map[uint32]bool{
 }
 
 // TestBareDevicesServeTheDefaultSelection (R2-P5-apidev-12, the second half
-// of ClusterBehaviorFeaturesTest.ts:201-232): every generated type built
+// of ClusterBehaviorFeaturesTest.ts:310-340 at effbe2151): every generated type built
 // with its defaults serves, on each kit server its type lists, exactly the
 // default selection — the type's mandated features, the cluster's "M" ones
-// and the features a default server enables of its own — and a cluster
-// whose default server enables features of its own is one of the table's.
+// and the features a default server enables of its own — and each cluster with
+// such a default server has a row in the table.
 func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 	t.Parallel()
 	for id := range serverEnabledFeatures {

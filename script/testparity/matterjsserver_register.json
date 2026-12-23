@@ -557,7 +557,7 @@
         "controller/camera:TestWithoutTalkbackParityMatterjsServer",
         "controller/camera:TestAnswerWithinOfferedDirectionsParityMatterjsServer"
       ],
-      "reason": "All 83 cases over the Go reading of sdp-transform's grammar (the m-line, a=rtpmap, a=fmtp, the direction and a=bundle-only lines), the H.264 and H.265 level tables, withoutTalkback and answerWithinOfferedDirections.",
+      "reason": "All 83 cases over the module's reader of an SDP text (the m-line, a=rtpmap, a=fmtp, the direction and a=bundle-only lines), the H.264 and H.265 level tables, withoutTalkback and answerWithinOfferedDirections.",
       "snapshotSha": "6a62f6832ece4c940ff1851689ecc02ee0f1903d"
     },
     {

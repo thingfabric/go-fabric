@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package levelcontrol_test
 
@@ -258,7 +258,7 @@ func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 // nothing when it changed none; an attribute set to the value it holds is
 // not reported. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
-// db91886c (#noteIfChanged notes nothing for an equal value).
+// effbe2151 (#noteIfChanged notes nothing for an equal value).
 func TestSetAttributesReportsWhatChanged(t *testing.T) {
 	t.Parallel()
 	for _, managed := range []bool{false, true} {

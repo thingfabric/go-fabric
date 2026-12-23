@@ -48,7 +48,7 @@ Unverified: whether another file already pins a "port" item on the provider path
 
 matter.js at `db91886c`, `packages/protocol/src/session/case/CaseServer.ts`:
 - One CASE server run per opening Sigma1: `SecureChannelProtocol.ts:132-133` → `onNewExchange` `:62-103`. No singleton slot, no generation, no Sigma1 record.
-- Lifecycle by the handshake's own events: `sendSigma2` `:265`, then `readSigma3` `:277`; `sendSuccess` `:331`; resumption `sendSigma2Resume` `:197`, `waitForSuccess` `:205`, force close on error `:209`; `finally` detaches and closes the unsecured session `:97-101`; no error report when the exchange is closing or has an unacked message `:84-88`.
+- Lifecycle by the handshake's own events: `sendSigma2` `:265`, then `readSigma3` `:277`; `sendSuccess` `:331`; resumption `sendSigma2Resume` `:197`, `waitForSuccess` `:205`, force close on error `:209`; `finally` detaches and closes the unsecured session `:97-101`; without an error report on a closing exchange or one that is owed an ack `:84-88`.
 - Not re-read at `db91886c`: `MessageExchange.ts`, `MRP.ts`, `SecureChannelMessenger.ts`, `UnsecuredSession.ts`. The removed comments cite them at `db021da0`/`b25ed960`.
 
 connectedhomeip at `6170af84`:

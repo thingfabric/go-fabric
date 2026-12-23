@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package exchangeseam carries the one-way seams into client/exchange that
 // are not public API. The first is the one through which a test
 // outside client/exchange stamps traffic on a client session: the activity
 // a message received from or sent to the peer records
 // (exchange.Session.notifyActivity, matter.js Session.ts:142-148 at
-// db91886c). The stamps decide which of a peer's sessions is the newest
+// effbe2151). The stamps decide which of a peer's sessions is the newest
 // and whether the peer counts active, and they are written by the wire
 // and by nothing else — a test of the peer set (client/peer) that stands
 // in for traffic it did not send has no other way to reach them.

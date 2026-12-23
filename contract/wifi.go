@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package contract
 
@@ -50,12 +50,12 @@ type WiFiLinkReporter interface {
 // switches the radio's network interface on and off — connectedhomeip's
 // optional driver feature SetEnabled
 // (src/include/platform/NetworkCommissioning.h:225-228 at
-// 6170af84), which the cluster calls for a write of InterfaceEnabled. With it a
+// 043d5633), which the cluster calls for a write of InterfaceEnabled. With it a
 // write that changes InterfaceEnabled switches the interface, and the
 // attribute takes the value once the driver switched it; while it is
 // false the cluster joins no network of its own accord. Without it the
 // interface is not switchable: a write of false answers INVALID_ACTION
-// (NetworkCommissioningCluster.cpp:1120-1132) and InterfaceEnabled stays
+// (NetworkCommissioningCluster.cpp:1125-1137) and InterfaceEnabled stays
 // true.
 type WiFiInterfaceSwitcher interface {
 	// SetInterfaceEnabled switches the interface on (true) or off (false)
@@ -77,7 +77,7 @@ type WiFiInterfaceSwitcher interface {
 // same push: a NetworkStatusChangeCallback handed to the driver at Init,
 // whose OnNetworkingStatusChange reports "autonomous connection after
 // loss of connectivity" (src/include/platform/NetworkCommissioning.h:
-// 188-202, :207 at 6170af84). The cluster starts no rejoin of its own on a
+// 188-202, NetworkCommissioning.h:207 at 043d5633). The cluster starts no rejoin of its own on a
 // reported loss: the driver's radio rejoins by itself. Without it the
 // cluster learns of the link only from the joins it asks for.
 type WiFiLinkWatcher interface {
@@ -110,8 +110,8 @@ type WiFiLinkChange struct {
 // stay on a network the node was never committed to. connectedhomeip's
 // driver has RevertConfiguration for the fail-safe's expiry and a
 // DisconnectFromNetwork that is itself conditional
-// (src/include/platform/NetworkCommissioning.h:255-259, :291-296 at
-// 6170af84), which is why the capability is optional here. Without it the
+// (src/include/platform/NetworkCommissioning.h:255-259, NetworkCommissioning.h:291-296 at
+// 043d5633), which is why the capability is optional here. Without it the
 // radio stays where the last join left it.
 type WiFiDisconnector interface {
 	// DisconnectNetwork leaves the network the radio is on; on none it

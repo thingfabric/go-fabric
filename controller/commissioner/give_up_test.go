@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -21,8 +21,8 @@ import (
 // device armed with the PASE session, so the device ends that session
 // and the next PASE is accepted at once; the device
 // accepts no new PASE exchange while a PASE session exists that is not
-// closing (matter.js packages/protocol/src/session/pase/PaseServer.ts:84-86
-// at db91886c).
+// closing (matter.js packages/protocol/src/session/pase/PaseServer.ts:86-88
+// at effbe2151).
 func TestCommissionGivenUpBeforeTheFlowFreesThePASESession(t *testing.T) {
 	t.Parallel()
 	n, addr := startNode(t, nil, "127.0.0.1:0")
@@ -90,7 +90,7 @@ func TestPASESessionThatLostTheRaceIsFreed(t *testing.T) {
 		devices: []*candidate{loser, winner},
 		timeout: 30 * time.Second,
 		delay:   &delay,
-		clock:   c.com.ctx.Clock,
+		clock:   c.com.cfg.Clock,
 		log:     discard(),
 		giveUp:  c.com.giveUpPASE(ctx),
 		establish: func(actx context.Context, addr *net.UDPAddr, cand *candidate, onPBKDF func()) (*exchange.Session, error) {

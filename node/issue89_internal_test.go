@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
 // The responders' session parameters carry the node's TCP roles (issue
 // #89): PBKDFParamResponse tag 5 and Sigma2's responderSessionParams name
-// tcpServer / tcpClient as matter.js ServerNetworkRuntime.ts:355-363 sets
-// them on the SessionManager.
+// tcpServer / tcpClient as matter.js ServerNetworkRuntime.ts:204-210 at
+// effbe2151 sets them on the SessionManager.
 
 import (
 	"context"
@@ -57,13 +57,13 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 				t.Errorf("MaxTCPMessageSize %d with TCP, want %d", p.MaxTCPMessageSize, sessionparams.DefaultMaxTCPMessageSize)
 			}
 
-			sessions := operational.NewManager(testStore(t))
-			// CASE: Sigma2's responderSessionParams (CaseServer.ts:272).
+			sessions := operational.NewManager()
+			// CASE: Sigma2's responderSessionParams (CaseServer.ts:280).
 			ca, err := buildCaseAdapter(context.Background(), sessions, newCaseIdentities(slog.Default(), nil), p, slog.New(slog.DiscardHandler), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := bridgeseam.AdapterOf(ca).Responder().SessionParameters(); got == nil || got.SupportedTransports != tc.want {
+			if got := bridgeseam.AdapterOf(ca).SessionParameters(); got == nil || got.SupportedTransports != tc.want {
 				t.Errorf("CASE responder parameters %+v, want transports %#x", got, tc.want)
 			}
 			// PASE: PBKDFParamResponse tag 5 (PaseServer.ts:151).

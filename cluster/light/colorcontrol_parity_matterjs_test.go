@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package light_test
 
@@ -127,7 +127,7 @@ func TestParityMatterJS_ColorControlColorCapabilitiesBits(t *testing.T) {
 
 // TestParityMatterJS_ColorControlColorModeDefault verifies that the
 // CT-only server reports ColorMode = 2 (CT mode) on both ColorMode
-// (0x0008) and EnhancedColorMode (0x4001). Matter §3.2.7.7 requires
+// (0x0008) and EnhancedColorMode (0x4001). Matter §3.2.7.10 requires
 // ColorMode to reflect the current active color mode; for a CT-only
 // device this is always 2.
 func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {

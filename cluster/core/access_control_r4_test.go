@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -18,6 +18,7 @@ import (
 // drops a fabric's row and its ACL rows, as the store's fabric cascade
 // does (the fake states the cascade, it does not measure it).
 type dropACLStore struct {
+	noACLExtensions
 	acl     map[uint8][]store.ACLEntry
 	fabrics []datatype.FabricIndex
 }
@@ -78,7 +79,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		if got := a.MatterDataVersion(); got != v0+1 {
 			t.Errorf("DataVersion %d → %d, want one step", v0, got)
 		}
-		if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
+		if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{acldef.AttrAcl}) {
 			t.Errorf("the removal reported %v, want [Acl]", got)
 		}
 		v1 := a.MatterDataVersion()
@@ -94,7 +95,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
 		a.mu.Lock()
-		a.extensions = map[datatype.FabricIndex][]acldef.AccessControlExtensionStruct{2: {{Data: []byte{0x15, 0x18}, FabricIndex: 2}}}
+		a.fabric(2).extension = []acldef.AccessControlExtensionStruct{{Data: []byte{0x15, 0x18}, FabricIndex: 2}}
 		a.mu.Unlock()
 		v0 := a.MatterDataVersion()
 		st.removeFabric(2)
@@ -106,7 +107,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		}
 		got := heard.take()
 		slices.Sort(got)
-		if !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension}) {
+		if !slices.Equal(got, []datatype.AttributeID{acldef.AttrAcl, acldef.AttrExtension}) {
 			t.Errorf("the removal reported %v, want [Acl Extension]", got)
 		}
 	})
@@ -147,7 +148,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		if err := a.MatterDropFabric(ctx, 2); err != nil {
 			t.Fatal(err)
 		}
-		if got := heard.take(); a.MatterDataVersion() != v0+1 || !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
+		if got := heard.take(); a.MatterDataVersion() != v0+1 || !slices.Equal(got, []datatype.AttributeID{acldef.AttrAcl}) {
 			t.Errorf("the reused index's removal: version moved %t, reported %v; want one step and [Acl]", a.MatterDataVersion() != v0, got)
 		}
 	})
@@ -164,3 +165,13 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		}
 	})
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, store.SettingKey, string) error { return nil }

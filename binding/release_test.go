@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package binding
 
@@ -28,7 +28,7 @@ import (
 // stopped, the peer left in the set (owner decision 221) — once the last
 // entry naming that node goes; a peer the set already held is left alone.
 // matter.js keeps the peer it created (BindingManager.ts:584-585 with
-// :613-627 at db91886c); the rule is this module's (review II,
+// :613-627 at effbe2151); the rule is this module's (review II,
 // R2-P6-bound-2104, TM R3.4).
 func TestPeerCreatedForAnEntryIsReleasedWithItsLastEntry(t *testing.T) {
 	t.Parallel()
@@ -247,8 +247,8 @@ func TestNextPeriodConnectsAfterTheRelease(t *testing.T) {
 func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 	t.Parallel()
 	created := func(h *harness, addr exchange.PeerAddress) *createdPeer {
-		h.m.stateMu.Lock()
-		defer h.m.stateMu.Unlock()
+		h.m.mu.Lock()
+		defer h.m.mu.Unlock()
 		return h.m.created[addr]
 	}
 	t.Run("closed between periods", func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package opstate
 
@@ -23,8 +23,8 @@ import (
 // advances nothing more. CountdownTime is ordinary state in matter.js: the
 // commit that changed it advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (ServerBehaviorBacking.ts:263-266 calls advanceVersionFor,
+// effbe2151), and the quiet emit adds an advance only for a dynamic
+// property (ServerBehaviorBacking.ts:261-264 calls advanceVersionFor,
 // Datasource.ts:845-854), which OperationalStateServer declares none of.
 func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	t.Parallel()

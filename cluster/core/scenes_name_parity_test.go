@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -25,19 +25,19 @@ import (
 func TestScenesAddSceneNameLengthParity(t *testing.T) {
 	t.Parallel()
 	s, _ := newScenes(t, &sceneOnOff{}, nil)
-	long := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0x0101, SceneId: 1, SceneName: "seventeen-chars-x"}).(core.SceneStatusResponse)
-	if long.Status != contract.StatusConstraintError || long.SceneID != 1 || long.GroupID != 0x0101 {
+	long := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0x0101, SceneId: 1, SceneName: "seventeen-chars-x"}).(scenesdef.AddSceneResponse)
+	if long.Status != contract.StatusConstraintError || long.SceneId != 1 || long.GroupId != 0x0101 {
 		t.Fatalf("AddScene with 17 characters: %+v, want CONSTRAINT_ERROR", long)
 	}
-	if v := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.ViewSceneResponse); v.Status != contract.StatusNotFound {
+	if v := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 1}).(scenesdef.ViewSceneResponse); v.Status != contract.StatusNotFound {
 		t.Fatalf("ViewScene after the refused AddScene: %v, want NOT_FOUND", v.Status)
 	}
 	name := strings.Repeat("ä", 8) // 8 characters, 16 bytes
-	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0x0101, SceneId: 2, SceneName: name}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0x0101, SceneId: 2, SceneName: name}).(scenesdef.AddSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("AddScene with 16 bytes: %v", r.Status)
 	}
-	if v := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 2}).(core.ViewSceneResponse); v.SceneName != name {
-		t.Fatalf("ViewScene name %q, want %q", v.SceneName, name)
+	if v := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 2}).(scenesdef.ViewSceneResponse); *v.SceneName != name {
+		t.Fatalf("ViewScene name %q, want %q", *v.SceneName, name)
 	}
 }
 
@@ -52,11 +52,11 @@ func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true}), 0x0002)
-	if info := v.([]core.SceneInfoStruct); len(info) != 1 || info[0].FabricIndex != 3 {
+	if info := v.([]scenesdef.SceneInfoStruct); len(info) != 1 || info[0].FabricIndex != 3 {
 		t.Fatalf("FabricSceneInfo for fabric 3: %+v, want its own entry", info)
 	}
 	v, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
-	if info := v.([]core.SceneInfoStruct); len(info) != 0 {
+	if info := v.([]scenesdef.SceneInfoStruct); len(info) != 0 {
 		t.Fatalf("FabricSceneInfo without an accessing fabric: %+v, want none", info)
 	}
 }

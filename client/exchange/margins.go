@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
 import (
 	"math"
 	"time"
-
-	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// Margins are the additive MRP retransmission margins of a network, by
-// traffic class: bulk transfer sustains many round trips over one path,
-// so it may need a margin different from normal messaging. Mirrors
+// Margins are what a network adds to the MRP backoff, one value for BDX and
+// one for every other protocol ([MarginFor]): a transfer's blocks are many
+// and follow each other, a slow medium can want more or less time for them.
+// Mirrors
 // matter.js MRP.Margins (packages/protocol/src/protocol/MRP.ts:12-19 at
-// db91886c); a network profile precomputes them (client/peer
+// effbe2151); a network profile precomputes them (client/peer
 // NetworkProfile.Margins).
 type Margins struct {
 	Messaging time.Duration
@@ -41,23 +40,10 @@ type Pad struct {
 	// Additional joins the base interval, so the exponential backoff
 	// amplifies it: a network profile's margin.
 	Additional time.Duration
-	// Fixed is added to the final backoff after margin, exponent and
-	// jitter, so it is not amplified: an ICD sender's fast-polling grace.
+	// Fixed is added once, to the finished backoff: none of its factors
+	// applies to it. A sleeping sender puts its
+	// fast-polling interval here.
 	Fixed time.Duration
-}
-
-// RetransmissionIntervalPadded is [RetransmissionInterval] with the pad:
-// matter.js retransmissionIntervalOf with additionalDelay and fixedBackoff
-// (MRP.ts:162-190); both apply to the maximum (rand01 = 1) too, so a timer
-// sized from it upper-bounds the real padded schedule. A zero pad is the
-// bare spec interval.
-func RetransmissionIntervalPadded(n int, p Intervals, peerActive bool, rand01 float64, pad Pad) time.Duration {
-	base := p.Idle
-	if peerActive {
-		base = p.Active
-	}
-	d := mrp.BackoffDuration(base+pad.Additional, n, func() float64 { return rand01 })
-	return satAdd(d, pad.Fixed).Truncate(time.Millisecond)
 }
 
 // satAdd is a + b saturating at the Duration bounds. [mrp.BackoffDuration]
@@ -76,30 +62,4 @@ func satAdd(a, b time.Duration) time.Duration {
 		return math.MinInt64
 	}
 	return a + b
-}
-
-// maxResponseTimePadded is maxResponseTime with the sender-side pad on
-// every transmission: matter.js maxResponseTimeOf's pad (MRP.ts:198-224),
-// which only the local direction — our own retransmissions — carries.
-func maxResponseTimePadded(p Intervals, peerActive bool, pad Pad) time.Duration {
-	var total time.Duration
-	for i := range MaxTransmissions {
-		if peerActive && total > p.ActiveThreshold {
-			peerActive = false
-		}
-		total += RetransmissionIntervalPadded(i, p, peerActive, 1, pad)
-	}
-	return total
-}
-
-// MaxPeerResponseTimePadded is [MaxPeerResponseTime] with the local
-// direction padded — matter.js maxPeerResponseTimeOf's localAdditionalDelay
-// and localFixedBackoff (MRP.ts:79-120, the "udp" case): our own
-// retransmissions carry our sender-side pad, the peer's direction does not.
-func MaxPeerResponseTimePadded(peer *Intervals, peerActive bool, local Intervals, expectedProcessingTime time.Duration, pad Pad) time.Duration {
-	var d time.Duration
-	if peer != nil {
-		d = maxResponseTime(*peer, peerActive)
-	}
-	return d + maxResponseTimePadded(local, true, pad) + expectedProcessingTime + peerResponseTimeBuffer
 }

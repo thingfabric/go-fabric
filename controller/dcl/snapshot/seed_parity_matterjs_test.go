@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package snapshot
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceSeedTest.ts at
-// 862ad75f: the trust set seeded from a snapshot. The Go seed is a
+// effbe2151: the trust set seeded from a snapshot. The Go seed is a
 // [Snapshot], a PAA store of its own that holds the production set alone
 // (fetchTestCertificates off) and is offline by construction.
 
@@ -22,22 +22,24 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// DclCertificateServiceSeedTest.ts:12-13.
+// DclCertificateServiceSeedTest.ts:12-13: the key identifiers of
+// connectedhomeip's credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at
+// 043d5633.
 const (
 	dclCertSvcSeedNoVID = "785CE705B86B8F4E6FC793AA60CB43EA696882D5"
 	dclCertSvcSeedFFF1  = "6AFD22771F511FECBF1641976710DCDC31A1717E"
 )
 
-// dclCertSvcSeedEntry is makePaaEntry (:17-24) for dir: the key identifier
-// lowercase, kind production.
+// dclCertSvcSeedEntry is makePaaEntry (DclCertificateServiceSeedTest.ts:17-24
+// at effbe2151) for dir: the key identifier lowercase, kind production.
 func dclCertSvcSeedEntry(dir string, der []byte, skid string) (e Entry, file string) {
 	sum := sha256.Sum256(der)
 	file = dir + "/" + skid + ".der"
 	return Entry{File: file, SHA256: hex.EncodeToString(sum[:]), SubjectKeyID: strings.ToLower(skid), Kind: KindProduction}, file
 }
 
-// dclCertSvcSeed is makeSeedSource (:41-43) of PAA and CD signer entries
-// with their files.
+// dclCertSvcSeed is makeSeedSource (DclCertificateServiceSeedTest.ts:41-43 at
+// effbe2151) of PAA and CD signer entries with their files.
 type dclCertSvcSeed struct {
 	builtAt   time.Time
 	paa, cd   []Entry
@@ -157,7 +159,8 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 			t.Fatalf("%d skipped", snap.Skipped())
 		}
 	})
-	// The CD signer entry is the NoVID PAA's DER, as matter.js's (:214-219).
+	// The CD signer entry is a PAA's DER, as matter.js's
+	// (DclCertificateServiceSeedTest.ts:214-219 at effbe2151).
 	t.Run("aborts paaRoots stream on malformed entry; cdSigners stream unaffected", func(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()

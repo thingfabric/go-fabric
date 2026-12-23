@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -74,7 +74,7 @@ func TestMRPRetransmissionIntervalPadded(t *testing.T) {
 			t.Parallel()
 			lo, hi := mrpRange(c.base, c.n, add)
 			for _, r := range []float64{0, 0.5, 0.999} {
-				if d := RetransmissionIntervalPadded(c.n, mrpParams, c.active, r, add); d < lo || d > hi {
+				if d := RetransmissionInterval(c.n, mrpParams, c.active, r, add); d < lo || d > hi {
 					t.Errorf("rand %v: %v not in [%v, %v]", r, d, lo, hi)
 				}
 			}
@@ -83,8 +83,8 @@ func TestMRPRetransmissionIntervalPadded(t *testing.T) {
 	t.Run("adds fixedBackoff as a flat pad after the backoff, not amplified by the exponent", func(t *testing.T) {
 		// MRPTest.ts:113-126: transmission 2 of an active peer.
 		fixed := Pad{Fixed: 200 * time.Millisecond}
-		with := RetransmissionIntervalPadded(2, mrpParams, true, 0.5, fixed)
-		without := RetransmissionIntervalPadded(2, mrpParams, true, 0.5, Pad{})
+		with := RetransmissionInterval(2, mrpParams, true, 0.5, fixed)
+		without := RetransmissionInterval(2, mrpParams, true, 0.5, Pad{})
 		if with-without > 200*time.Millisecond || with-without < 199*time.Millisecond {
 			t.Errorf("fixed pad added %v, want 200ms", with-without)
 		}
@@ -92,7 +92,7 @@ func TestMRPRetransmissionIntervalPadded(t *testing.T) {
 	t.Run("applies additionalDelay (amplified) and fixedBackoff (flat) independently", func(t *testing.T) {
 		both := Pad{Additional: 1500 * time.Millisecond, Fixed: 200 * time.Millisecond}
 		lo, hi := mrpRange(mrpParams.Active, 1, both)
-		if d := RetransmissionIntervalPadded(1, mrpParams, true, 0.5, both); d < lo || d > hi {
+		if d := RetransmissionInterval(1, mrpParams, true, 0.5, both); d < lo || d > hi {
 			t.Errorf("%v not in [%v, %v]", d, lo, hi)
 		}
 	})
@@ -100,27 +100,24 @@ func TestMRPRetransmissionIntervalPadded(t *testing.T) {
 		// MRPTest.ts:196-209.
 		pad := Pad{Additional: 1500 * time.Millisecond, Fixed: 200 * time.Millisecond}
 		want := time.Duration(math.Floor(float64((mrpParams.Idle+pad.Additional).Milliseconds())*1.1*1.25))*time.Millisecond + pad.Fixed
-		if d := RetransmissionIntervalPadded(1, mrpParams, false, 1, pad); d != want {
+		if d := RetransmissionInterval(1, mrpParams, false, 1, pad); d != want {
 			t.Errorf("%v, want %v", d, want)
 		}
-		if RetransmissionIntervalPadded(1, mrpParams, false, 1, pad) <= RetransmissionInterval(1, mrpParams, false, 1) {
+		if RetransmissionInterval(1, mrpParams, false, 1, pad) <= RetransmissionInterval(1, mrpParams, false, 1, Pad{}) {
 			t.Error("the padded maximum is not above the bare one")
 		}
 	})
 	t.Run("adds our sender-side fixedBackoff to the local return leg only", func(t *testing.T) {
 		// MRPTest.ts:288-303.
-		base := MaxPeerResponseTimePadded(nil, true, mrpDefaults, DefaultExpectedProcessingTime, Pad{})
-		with := MaxPeerResponseTimePadded(nil, true, mrpDefaults, DefaultExpectedProcessingTime, Pad{Fixed: 200 * time.Millisecond})
+		base := MaxPeerResponseTime(nil, true, mrpDefaults, DefaultExpectedProcessingTime, Pad{})
+		with := MaxPeerResponseTime(nil, true, mrpDefaults, DefaultExpectedProcessingTime, Pad{Fixed: 200 * time.Millisecond})
 		if with-base != MaxTransmissions*200*time.Millisecond {
 			t.Errorf("pad added %v, want %v", with-base, MaxTransmissions*200*time.Millisecond)
-		}
-		if base != MaxPeerResponseTime(nil, true, mrpDefaults, DefaultExpectedProcessingTime) {
-			t.Error("a zero pad changed the response time")
 		}
 	})
 }
 
-// marginExchange is captureAdditionalDelay's exchange (MessageExchangeTest.ts:699-748):
+// marginExchange is captureAdditionalDelay's exchange (MessageExchangeTest.ts:736-791):
 // local margin, optional session peer margins, optional explicit margin,
 // initiated or peer-initiated, on protocol.
 func marginExchange(t *testing.T, local time.Duration, session *Margins, explicit *time.Duration, peerInitiated bool, protocol uint16) *Exchange {
@@ -214,7 +211,7 @@ func TestMessageExchangeMRPBackoffMargin(t *testing.T) {
 			t.Errorf("backoff at transmission 60 %v, want positive", got)
 		}
 		iv, active := x.session.timing()
-		if d := RetransmissionIntervalPadded(60, iv, active, 1, Pad{Fixed: 200 * time.Millisecond}); d <= 0 {
+		if d := RetransmissionInterval(60, iv, active, 1, Pad{Fixed: 200 * time.Millisecond}); d <= 0 {
 			t.Errorf("padded interval at transmission 60 %v, want positive", d)
 		}
 	})
@@ -225,14 +222,14 @@ func TestMessageExchangeMRPBackoffMargin(t *testing.T) {
 		x.mu.Lock()
 		got := x.backoffLocked(0)
 		x.mu.Unlock()
-		if want := RetransmissionIntervalPadded(0, iv, active, 0.5, Pad{Additional: sec(1.5)}); got != want {
+		if want := RetransmissionInterval(0, iv, active, 0.5, Pad{Additional: sec(1.5)}); got != want {
 			t.Errorf("backoff %v, want %v", got, want)
 		}
 	})
 }
 
-// paddedRetransmissionsWithin is MessageExchangeTest.ts:414-466 with the
-// 20 s local margin of PADDED (:470) on a FAST_PEER (:471).
+// paddedRetransmissionsWithin is MessageExchangeTest.ts:430-485 with the
+// 20 s local margin of PADDED (:488) on a FAST_PEER (:489).
 func paddedRetransmissionsWithin(t *testing.T, protocol uint16, window time.Duration) int {
 	t.Helper()
 	fast := &sessionparams.Parameters{SessionActiveInterval: 300, SessionIdleInterval: 500, SessionActiveThreshold: 4000}
@@ -272,7 +269,7 @@ func TestMessageExchangePaddedBDXCap(t *testing.T) {
 	})
 }
 
-// TestMessageExchangeClosingNotification is MessageExchangeTest.ts:562-575:
+// TestMessageExchangeClosingNotification is MessageExchangeTest.ts:578-591:
 // the closing hook (Options.OnClosing) runs once however often the
 // exchange is closed.
 func TestMessageExchangeClosingNotification(t *testing.T) {

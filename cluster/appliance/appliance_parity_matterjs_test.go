@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package appliance_test
 
@@ -111,7 +111,7 @@ func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 	}
 	// The snapshot's CookTime field default agrees with chip's.
 	for _, f := range mwo.Definition.Command(mwo.CmdSetCookingParameters, spec.Request).Fields {
-		if f.Name == "CookTime" && f.Default != float64(appliance.DefaultCookTime) {
+		if f.Name == "CookTime" && f.Default != spec.NumberDefault(appliance.DefaultCookTime) {
 			t.Errorf("CookTime default %v", f.Default)
 		}
 	}

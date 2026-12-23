@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package examples_test holds the guard of the three small examples: they
 // teach the facade, so they import nothing below it (W5-ex-02).

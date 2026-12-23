@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabrictest runs Matter devices and controllers of this module in
 // one test process, on an in-memory network and one test clock, so a test
@@ -87,8 +87,8 @@
 // node's start or stop), and no goroutine of the process working but the
 // sites' own pollers (on an in-memory site with a fake clock for at most a
 // short grace, on any other for at most a second with nothing on the site
-// moving) — so a
-// timer the work waits on fires. That is MockTime.resolve, which moves
+// moving; before a step to a far deadline longer, a fifth of its length) — so
+// a timer the work waits on fires. That is MockTime.resolve, which moves
 // time only while no task and no host operation is pending. A site given
 // clock.System runs on the wall clock, and Run only runs the work.
 //
@@ -98,11 +98,11 @@
 // things reach the test's log only: an error of what the site closes, at
 // the end or at a restart (a node's stop, a store's or a socket's close),
 // and a controller socket's serve that ended before its stack stopped it;
-// counted work that held a fake clock past a second with nothing moving,
-// and a process that stayed busy as long, after which the site moves on —
+// counted work that held a fake clock past a second with nothing moving
+// (on an in-memory site 100 ms, in a process idle all that time), and a process that stayed busy as long, after which the site moves on —
 // as matter.js's MockTime abandons a host operation pending past
 // MAX_HOST_ASYNC_MS (packages/testing/src/mocks/time.ts:70, :170-177 at
-// db91886c). A stuck host operation does not fail a test by itself.
+// effbe2151). A stuck host operation does not fail a test by itself.
 // DNS-SD is answered from the records the devices publish, each on an
 // mdns.Noop advertiser, so the production responder (its announcements,
 // goodbyes and question handling) is not on the path; and [Pair.Grant]

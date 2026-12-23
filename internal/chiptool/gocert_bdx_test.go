@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -69,7 +69,7 @@ func caseBDX12() goCertCase {
 		pics: []string{"MCORE.BDX.Receiver", "MCORE.BDX.Initiator", "MCORE.BDX.Sender", "MCORE.BDX.Responder"},
 		steps: []goStep{
 			{n: "0", line: 133, title: "the TH commissions the DUT, stages an image and announces itself", run: b.precondition},
-			// recordProposalFields (:43-121).
+			// recordProposalFields (TC-BDX-1.2.test.ts:43-121).
 			{n: "1", line: 156, title: "DUT sends a ReceiveInit message to TH", run: func(th *goTH) error {
 				s, err := b.transfer()
 				if err != nil {
@@ -113,7 +113,7 @@ func caseBDX14() goCertCase {
 		tc: "TC-BDX-1.4", line: 166, pics: []string{"MCORE.BDX.Sender", "MCORE.BDX.Responder"},
 		steps: []goStep{
 			{n: "0", line: 172, title: "the DUT commissions the TH, stages an image and announces itself", run: b.precondition},
-			// recordAcceptFields (:106-164).
+			// recordAcceptFields (TC-BDX-1.4.test.ts:106-164).
 			{n: "1", line: 195, title: "TH sends a ReceiveInit message to DUT + DUT sends a ReceiveAccept message back", run: func(th *goTH) error {
 				s, err := b.transfer()
 				if err != nil {

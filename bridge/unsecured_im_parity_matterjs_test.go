@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -27,7 +27,7 @@ func TestParityMatterJS_IMOnUnsecuredSessionIsDropped(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 		cases := []struct {
 			name    string
 			opcode  uint8

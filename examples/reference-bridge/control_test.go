@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -300,7 +300,7 @@ func TestOvenPipeDrivesTheCavity(t *testing.T) {
 		t.Fatalf("OperationalError = %#v, want UnableToStartOrResume", e)
 	}
 	// Start while the fault stands is UnableToStartOrResume, as CHIP's oven
-	// delegate answers (HandleStartStateCallback :139-146; TC-OVENOPSTATE-2.2
+	// delegate answers (HandleStartStateCallback oven-operational-state-delegate.cpp:139-146; TC-OVENOPSTATE-2.2
 	// step 17); clearing it with OnFault 0 lets Start through.
 	got, err := cavity.cycle(t.Context()).Start(context.Background())
 	if err != nil || got.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {

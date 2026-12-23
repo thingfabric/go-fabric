@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
@@ -11,9 +11,9 @@ import (
 // TLV is one frame of a MeshCoP TLV stream: [type:1][length:1][value],
 // length 0xFF escaping to a two-byte big-endian length after it.
 //
-// Mirrors matter.js packages/protocol/src/thread/BasicTlvCodec.ts:12-19
+// Mirrors matter.js packages/protocol/src/thread/BasicTlvCodec.ts:16-19
 // (BasicTlvEntry). The type is a byte, so the 0..255 range check of
-// BasicTlv.encode (:57-59) is the Go type.
+// BasicTlv.encode (:57-59 at effbe2151) is the Go type.
 type TLV struct {
 	Type  TLVType
 	Value []byte
@@ -35,13 +35,13 @@ func WalkTLVs(blob []byte) ([]TLV, error) {
 		typ, length, valueStart := frame[0], int(frame[1]), offset+2
 		if length == 0xff {
 			if len(frame) < 4 {
-				return nil, fmt.Errorf("%w: truncated extended-length TLV header at offset %d", ErrThreadTLV, offset)
+				return nil, fmt.Errorf("%w: the extended length at offset %d is cut off", ErrThreadTLV, offset)
 			}
 			length, valueStart = int(binary.BigEndian.Uint16(frame[2:])), offset+4
 		}
 		valueEnd := valueStart + length
 		if valueEnd > len(blob) {
-			return nil, fmt.Errorf("%w: truncated TLV value at offset %d (type=%d, length=%d)", ErrThreadTLV, offset, typ, length)
+			return nil, fmt.Errorf("%w: the value at offset %d is cut off, type %d of %d bytes", ErrThreadTLV, offset, typ, length)
 		}
 		out = append(out, TLV{Type: TLVType(typ), Value: append([]byte{}, blob[valueStart:valueEnd]...)})
 		offset = valueEnd
@@ -60,7 +60,7 @@ func EncodeTLVs(entries []TLV) ([]byte, error) {
 	for _, e := range entries {
 		n := len(e.Value)
 		if n > 0xffff {
-			return nil, fmt.Errorf("%w: invalid TLV length %d: must be <= 0xFFFF", ErrInvalidTLV, n)
+			return nil, fmt.Errorf("%w: a value of %d bytes, 0xFFFF is the most", ErrInvalidTLV, n)
 		}
 		total += n + 2
 		if n >= 0xff {

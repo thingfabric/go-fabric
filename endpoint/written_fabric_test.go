@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -32,10 +32,10 @@ type (
 )
 
 // TestWrittenFabricScopedListCarriesTheAccessingFabric (R2-P6-acl-0402,
-// RW-i2): the value a server receives for a write of a fabric-scoped list
-// carries the accessing fabric in every entry, whatever FabricIndex the
-// request wrote — the dispatcher assigns it, in one place, for every
-// server. The request's own value is not changed.
+// RW-i2): the value a server receives for a written fabric-scoped list carries
+// the accessing fabric in every entry, whatever FabricIndex the request wrote
+// — the dispatcher assigns it, in one place, for every server. The request's
+// own value is not changed.
 func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)

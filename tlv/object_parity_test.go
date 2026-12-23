@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package tlv — struct / container parity tests ported from matter.js at 862ad75f.
+// Package tlv — struct / container parity tests ported from matter.js at effbe2151.
 //
 // These tests lock TLV wire bytes for composite structures (TlvObject,
 // TlvTaggedList, TlvArray) against the matter.js reference codec. Cases
@@ -15,7 +15,7 @@
 // the repeated-field limits of TlvTaggedList, chunked arrays) has no tlv
 // counterpart: the generated cluster/spec codecs are the module's schema
 // layer (BD-Matter-TLVSchemaLayer), so the wire-byte invariant is tested
-// directly against the encoder/decoder. Line citations are at 862ad75f.
+// directly against the encoder/decoder. Line citations are at effbe2151.
 
 package tlv
 
@@ -340,7 +340,7 @@ func TestObjectParity_Array_RoundTrip(t *testing.T) {
 // with all fields set, including optionalWrapperBigInt (TlvFabricId / TlvUInt64)
 // with value BigInt(1). matter.js TlvCodec.ts:encodeUnsignedInt applies
 // magnitude-driven width selection: BigInt(1) encodes as TypeUnsignedInt1 (1 byte),
-// not TypeUnsignedInt8. PutUint64 mirrors this via PutUint (smallest-fit).
+// not TypeUnsignedInt8, as PutUint writes it.
 //
 // Mirrors matter.js packages/types/test/tlv/TlvComplexTest.ts:55
 // (codecVector "an object with all fields")
@@ -368,7 +368,7 @@ func TestObjectParity_Complex_AllFields(t *testing.T) {
 		e.PutBool(ContextTag(3), true) // 0x29 0x03
 
 		// optionalWrapperBigInt ctx4: FabricId(BigInt(1)) — TlvUInt64 minimal-fit
-		e.PutUint64(ContextTag(4), 1) // 0x24 0x04 0x01 — magnitude=1 → uint1
+		e.PutUint(ContextTag(4), 1) // 0x24 0x04 0x01 — magnitude=1 → uint1
 
 		// optionalWrapperNumber ctx5: FabricIndex(2) — TlvUInt8
 		e.PutUint(ContextTag(5), 2) // 0x24 0x05 0x02

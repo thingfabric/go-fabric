@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 // White-box test for TC-EEVSE-2.3 step 19 on the wire: the generated
 // decoder no longer refuses the eleventh ChargingTarget of a day at the
 // model's `max 10`, so the EnergyEvse server's own check answers, as
-// chip's handler does (EnergyEvseCluster.cpp:564-565, ResourceExhausted)
+// chip's handler does (EnergyEvseCluster.cpp:633-634, ResourceExhausted)
 // — a deliberate divergence from matter.js, which validates the request
 // first (CommandInvokeResponse.ts:484-487) and answers ConstraintError
 // (notes/parity/by_design.md BD-chip-EVSE-TargetsServerHeld).

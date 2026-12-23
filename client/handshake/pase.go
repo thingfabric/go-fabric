@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/session/pase/PaseClient.ts (matter.js) — the protocol fixes its steps.
 
 package handshake
 
@@ -29,7 +31,7 @@ import (
 const DefaultPasscodeID uint16 = 0
 
 // sessionKeysInfo is the HKDF info of the session keys — matter.js
-// session/NodeSession.ts:45 (SESSION_KEYS_INFO).
+// session/NodeSession.ts:47 (SESSION_KEYS_INFO).
 const sessionKeysInfo = "SessionKeys"
 
 // PASEOptions configures [PASE].
@@ -39,12 +41,11 @@ type PASEOptions struct {
 	// nothing: the timing of the unsecured session until the
 	// PBKDFParamResponse reports the device's own.
 	PeerParameters *sessionparams.Parameters
-	// SuppressPeerLoss keeps the PASE session open when one of its
-	// exchanges fails — the commissioning case (matter.js
-	// PaseClient.PairOptions.suppressPeerLoss, PaseClient.ts:223-224).
+	// SuppressPeerLoss keeps the PASE session open when one of its exchanges
+	// fails: a commissioner goes on with the device after a lost answer.
 	SuppressPeerLoss bool
-	// OnPBKDFParamResponse is called once the device answered the
-	// PBKDFParamRequest (PaseClient.ts:156, :226-227).
+	// OnPBKDFParamResponse, when set, is called at the first answer of the
+	// device: it is there, and it pairs.
 	OnPBKDFParamResponse func()
 	// Logger receives debug diagnostics; nil is slog.Default().
 	Logger *slog.Logger
@@ -52,31 +53,26 @@ type PASEOptions struct {
 
 // PASE establishes a PASE session with the device on r using passcode,
 // on a fresh exchange over a new unsecured session of mgr, and returns
-// the secure session, registered with mgr. Mirrors matter.js
-// packages/protocol/src/session/pase/PaseClient.ts:73-216 (pair, #doPair)
-// at effbe2151:
+// the secure session, registered with mgr. It has no fabric, and the
+// device's node id is the unspecified one.
 //
-//  1. a 32-byte random and a free session id (:136-137);
-//     PBKDFParamRequest with passcode id 0, hasPbkdfParameters false and
-//     our session parameters (:139-151);
-//  2. the PBKDFParamResponse must carry the PBKDF parameters (:158-160);
-//     the device's session parameters become the unsecured session's
-//     timing (:162-165), and the peer's parameters are the session's
-//     overlaid by them (:167-171);
-//  3. SPAKE2+ over SHA-256("CHIP PAKE V1 Commissioning" ‖ request ‖
-//     response) (:174-178, PaseMessenger.ts:25): Pake1, Pake2 — a key
-//     confirmation that does not verify is [ErrPasscodeMismatch]
-//     (:186-190) — then Pake3, sent and awaited without regard to ctx
-//     because the device has committed its state (:192-197);
-//  4. the secure session: no fabric, peer node id unspecified, the
-//     device's session id, Ke as the shared secret with an empty salt
-//     (:199-212; the key split of NodeSession.ts:78-88).
+// The device is asked for its PBKDF parameters (passcode id 0, none known
+// before), and its session parameters time the rest. A passcode that is not
+// the device's shows at Pake2, as [ErrPasscodeMismatch].
 //
-// On an error after which the device can be told — our last message
-// acknowledged, the error not a network, transient or
-// retransmission-limit one — a StatusReport InvalidParam goes out even
-// when ctx was cancelled, so the device does not stay locked for 60 s;
-// a failure to send it is ignored (:94-115).
+// ctx ends the handshake up to Pake2. From Pake3 on it does not: the device
+// may have the session then, and a caller that wants none closes ours.
+//
+// A failure is reported to the device as InvalidParam where it can still
+// learn of it ([reportsFailureToPeer]) — here also when ctx was cancelled,
+// so that the device leaves its half-done pairing at once and does not hold
+// out for its timeout. A failure to report is logged only.
+//
+// The steps, their order and what is reported are matter.js's
+// (packages/protocol/src/session/pase/PaseClient.ts:73-216 at effbe2151;
+// the SPAKE2+ context in
+// packages/protocol/src/session/pase/PaseMessenger.ts:25, the key split in
+// packages/protocol/src/session/NodeSession.ts:81-101).
 //
 // With a tracer on mgr the handshake is a matter.pase span, failed when
 // no session results (concept v16 §E).
@@ -106,18 +102,20 @@ func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode ui
 	return s, err
 }
 
-// pairPASE is #doPair.
+// pairPASE is the handshake on the exchange x, without the report of a
+// failure.
 func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, x *exchange.Exchange, passcode uint32, opts PASEOptions) (*exchange.Session, error) {
 	var random [spake2.PBKDFRandomSize]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return nil, fmt.Errorf("handshake: random: %w", err)
 	}
-	sessionID, err := mgr.AllocateSessionID(ctx)
+	sessionID, err := reserveID(ctx, mgr)
 	if err != nil {
 		return nil, err
 	}
+	defer sessionID.release()
 	local := mgr.LocalParameters()
-	req := encodePBKDFParamRequest(random[:], sessionID, &local)
+	req := encodePBKDFParamRequest(random[:], sessionID.id, &local)
 	if err := send(ctx, x, mrp.SCOpcodePBKDFParamRequest, req, exchange.SendOptions{ExpectedProcessingTime: DefaultNormalProcessingTime}); err != nil {
 		return nil, err
 	}
@@ -134,7 +132,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		opts.OnPBKDFParamResponse()
 	}
 	if resp.Parameters == nil {
-		return nil, fmt.Errorf("%w: missing requested PbkdfParameters in the response", ErrUnexpectedData)
+		return nil, fmt.Errorf("%w: the PBKDFParamResponse has no PBKDF parameters", ErrUnexpectedData)
 	}
 	if resp.ResponderSessionParams != nil {
 		us.SetTimingParameters(*resp.ResponderSessionParams)
@@ -176,8 +174,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		return nil, fmt.Errorf("%w: Pake2: %w", ErrUnexpectedData, err)
 	}
 
-	// From here on the device has committed its PASE state: ctx no longer
-	// cancels (PaseClient.ts:192-197).
+	// With Pake3 the device gets its session: ctx ends nothing any more.
 	committed := context.WithoutCancel(ctx)
 	if err := send(committed, x, mrp.SCOpcodePake3, spake2.EncodePake3(cA), exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime}); err != nil {
 		return nil, err
@@ -196,8 +193,8 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		return nil, err
 	}
 	defer clear(keys)
-	return mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:    sessionID,
+	return sessionID.registered(mgr.NewSecureSession(exchange.SecureSessionConfig{
+		ID:    sessionID.id,
 		Route: us.Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys[0:16],
@@ -209,7 +206,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		AttestationChallenge: keys[32:48],
 		SuppressPeerLoss:     opts.SuppressPeerLoss,
 		AuthMode:             datatype.AuthModePASE,
-	})
+	}))
 }
 
 // paseKeyBlock derives the 48 bytes the PASE session keys and the
@@ -219,9 +216,9 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 // Ke has served once they are derived: the copy taken here is overwritten
 // on every way out, the prover's own by its Close in [pairPASE] — best
 // effort, within Go's limits (secure/sigma/zero.go); connectedhomeip
-// clears the same (src/crypto/CHIPCryptoPALOpenSSL.cpp:1150-1151 at
-// 6170af84, `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision
-// 6, R2-P0-rv-B03).
+// clears the same (src/crypto/CHIPCryptoPALOpenSSL.cpp:1152 at 043d5633,
+// `ClearSecretData(Kae)`; review II, W1-sec-05, owner decision 6,
+// R2-P0-rv-B03).
 func paseKeyBlock(prover *spake2.Prover) ([]byte, error) {
 	ke := prover.SharedSecret()
 	defer clear(ke)

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/request/WriteTest.ts at
-// 862ad75f: the WriteRequest a client formulates — paths, encoded values,
+// effbe2151: the WriteRequest a client formulates — paths, encoded values,
 // timed flag and timeout, data versions and their concrete-endpoint rule,
 // chunking defaults, the empty write, the revision.
 //
@@ -92,7 +92,7 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 			t.Fatalf("writes %d, want 1", len(req.Writes))
 		}
 		if p := req.Writes[0].Path; p.Endpoint != 1 || p.Cluster != 6 || p.Attribute != 0 {
-			t.Fatalf("path %+v", p) // WriteTest.ts:29-32
+			t.Fatalf("path %+v", p) // WriteTest.ts:45-48
 		}
 	})
 	t.Run("creates write request for multiple attributes", func(t *testing.T) {
@@ -102,7 +102,7 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 			{Path: attrPath(1, 0x28, 5), Value: writeString("test")},
 		}, interaction.WriteOptions{})
 		if len(req.Writes) != 2 || req.Writes[0].Path.Attribute != 0 || req.Writes[1].Path.Attribute != 5 {
-			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:57-59
+			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:73-75
 		}
 	})
 	t.Run("encodes data with correct schema", func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 		}
 		n, ok := req.Writes[0].Value.Value.(spec.Node)
 		if s, err := spec.DecodeString(n); !ok || err != nil || s != "TestProduct" {
-			t.Fatalf("value %+v (%v)", req.Writes[0].Value, err) // WriteTest.ts:77-79
+			t.Fatalf("value %+v (%v)", req.Writes[0].Value, err) // WriteTest.ts:93-95
 		}
 	})
 }
@@ -136,27 +136,27 @@ func TestWriteRequestBuildTimed(t *testing.T) {
 	t.Run("creates timed write request", func(t *testing.T) {
 		t.Parallel()
 		if req, _, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{Timed: true}); !req.TimedRequest {
-			t.Fatal("timedRequest not set") // WriteTest.ts:99
+			t.Fatal("timedRequest not set") // WriteTest.ts:115
 		}
 	})
 	t.Run("creates timed write with timeout", func(t *testing.T) {
 		t.Parallel()
 		req, _, timedMs := writeCaptured(t, writeOnOff, interaction.WriteOptions{TimedTimeout: 5 * time.Second})
 		if !req.TimedRequest || timedMs != 5000 {
-			t.Fatalf("timedRequest %v, TimedRequest timeout %d ms, want 5000", req.TimedRequest, timedMs) // WriteTest.ts:117-118
+			t.Fatalf("timedRequest %v, TimedRequest timeout %d ms, want 5000", req.TimedRequest, timedMs) // WriteTest.ts:133-134
 		}
 	})
 	t.Run("enables timedRequest when timeout is set", func(t *testing.T) {
 		t.Parallel()
 		if req, _, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{TimedTimeout: 10 * time.Second}); !req.TimedRequest {
-			t.Fatal("timedRequest not set") // WriteTest.ts:136
+			t.Fatal("timedRequest not set") // WriteTest.ts:152
 		}
 	})
 	t.Run("defaults timedRequest to false when not specified", func(t *testing.T) {
 		t.Parallel()
 		req, _, timedMs := writeCaptured(t, writeOnOff, interaction.WriteOptions{})
 		if req.TimedRequest || timedMs != 0 {
-			t.Fatal("timed by default") // WriteTest.ts:153
+			t.Fatal("timed by default") // WriteTest.ts:169
 		}
 	})
 }
@@ -167,7 +167,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 		t.Parallel()
 		req, _, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: writeUint8(1), DataVersion: new(datatype.DataVersion(12345))}}, interaction.WriteOptions{})
 		if len(req.Writes) != 1 || !req.Writes[0].HasDataVersion || req.Writes[0].DataVersion != 12345 {
-			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:173
+			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:189
 		}
 	})
 	t.Run("handles writes with different data versions", func(t *testing.T) {
@@ -177,7 +177,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 			{Path: attrPath(1, 8, 0), Value: writeUint8(2), DataVersion: new(datatype.DataVersion(200))},
 		}, interaction.WriteOptions{})
 		if len(req.Writes) != 2 || req.Writes[0].DataVersion != 100 || req.Writes[1].DataVersion != 200 {
-			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:200-201
+			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:216-217
 		}
 	})
 	t.Run("keeps data version on a concrete reified write path", func(t *testing.T) {
@@ -186,7 +186,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 		on := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
 		req, _, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: on, DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
 		if len(req.Writes) != 1 || req.Writes[0].Path.Endpoint != 1 || req.Writes[0].DataVersion != 7 {
-			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:215-216
+			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:231-232
 		}
 	})
 	wildcard := im.ConcreteAttributePath{Cluster: 6, Attribute: 0, HasCluster: true, HasAttribute: true}
@@ -199,8 +199,8 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 			s := newScripted(t)
 			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: wildcard, Value: writeUint8(1), DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
-			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "must target a concrete endpoint") {
-				t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:219-230
+			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "a DataVersion needs a path that names its endpoint") {
+				t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:235-246
 			}
 		})
 	}
@@ -211,7 +211,7 @@ func TestWriteRequestBuildChunked(t *testing.T) {
 	t.Run("initializes moreChunkedMessages to false", func(t *testing.T) {
 		t.Parallel()
 		if req, _, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{}); req.MoreChunkedMessages {
-			t.Fatal("moreChunkedMessages set") // WriteTest.ts:255
+			t.Fatal("moreChunkedMessages set") // WriteTest.ts:271
 		}
 	})
 	t.Run("supports chunk lists option", func(t *testing.T) {
@@ -219,7 +219,7 @@ func TestWriteRequestBuildChunked(t *testing.T) {
 		// chunkLists true is the default (DisableListChunking false); a
 		// value that is no list stays one write.
 		if req, _, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{DisableListChunking: false}); len(req.Writes) != 1 {
-			t.Fatalf("writes %d, want 1", len(req.Writes)) // WriteTest.ts:273
+			t.Fatalf("writes %d, want 1", len(req.Writes)) // WriteTest.ts:289
 		}
 	})
 }
@@ -232,7 +232,7 @@ func TestWriteRequestBuildValidation(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		_, err := c.Write(context.Background(), []interaction.WriteRequest{}, interaction.WriteOptions{})
 		if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "contains no attributes") {
-			t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:279
+			t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:295
 		}
 	})
 }
@@ -243,7 +243,7 @@ func TestWriteRequestBuildInteractionModelRevision(t *testing.T) {
 		t.Parallel()
 		_, wire, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{})
 		if !readFieldPresent(t, wire, 0xFF) {
-			t.Fatal("no InteractionModelRevision") // WriteTest.ts:306
+			t.Fatal("no InteractionModelRevision") // WriteTest.ts:322
 		}
 	})
 }

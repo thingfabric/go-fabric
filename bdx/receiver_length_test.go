@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -24,7 +24,7 @@ func (s *lengthSink) Close(err error) error       { s.closed = err; return nil }
 // given sizes, the last as BlockEof when eof is set.
 func sendBlocks(ctx context.Context, t *testing.T, a *pipeEnd, eof bool, sizes ...int) {
 	t.Helper()
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if _, _, err := m.Next(ctx, bdx.MessageSendAccept); err != nil {
 		t.Fatalf("accept: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestServe_SendInitHoldsItsDefiniteLength(t *testing.T) {
 			sink := &lengthSink{}
 			done := make(chan error, 1)
 			go func() {
-				_, err := bdx.Serve(ctx, bdx.NewMessenger(b, time.Second), bdx.ServeOptions{
+				_, err := bdx.Serve(ctx, bdx.NewMessenger(b, nil, time.Second), bdx.ServeOptions{
 					InitType: bdx.MessageSendInit,
 					Init: bdx.Init{
 						TransferControl: bdx.TransferControl{SenderDrive: true}, MaxBlockSize: 64,
@@ -105,12 +105,12 @@ func (s lengthStorage) Create(context.Context, string) (bdx.Sink, error) {
 }
 
 // TestResponder_ScopeMaxTransferSize: a scope's MaxTransferSize refuses a
-// SendInit announcing more before a sink is created, and ends a transfer
-// without a definite length before a byte past it reaches the sink. Ports
-// matter.js packages/protocol/test/bdx/BdxTest.ts "refuses a SendInit
-// whose definite length exceeds the maximum transfer size" and "ends a
-// transfer without definite length that exceeds the maximum transfer
-// size" by meaning (at effbe2151).
+// SendInit announcing more before a sink is created; of a transfer that states
+// no length, no byte past it reaches the sink. Ports
+// matter.js packages/protocol/test/bdx/BdxTest.ts "refuses a SendInit whose
+// definite length exceeds the maximum transfer size" and "ends a transfer
+// without definite length that exceeds the maximum transfer size" by meaning
+// (at effbe2151).
 func TestResponder_ScopeMaxTransferSize(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, length *uint64) (*pipeEnd, lengthStorage, context.Context) {

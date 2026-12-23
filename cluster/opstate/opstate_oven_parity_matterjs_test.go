@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package opstate_test
 
@@ -103,8 +103,8 @@ func TestParityMatterJS_OvenCavitySnapshot(t *testing.T) {
 	}
 }
 
-// TestOvenCavityPhaseList: #assertPhaseList admits only "pre-heating",
-// "pre-heated" and "cooling down", at initialization
+// TestOvenCavityPhaseList: #assertPhaseList refuses a phase name the oven
+// cavity does not define, at initialization
 // (OvenCavityOperationalStateServer.ts:24, :35-46).
 func TestOvenCavityPhaseList(t *testing.T) {
 	t.Parallel()

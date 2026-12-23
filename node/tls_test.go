@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -13,6 +13,7 @@ import (
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -21,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -41,7 +43,7 @@ func (pushPort) AllocatePushTransport(context.Context, uint16, datatype.FabricIn
 	return nil
 }
 func (pushPort) DeallocatePushTransport(context.Context, uint16) error { return nil }
-func (pushPort) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct) error {
+func (pushPort) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 
@@ -84,10 +86,15 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := quietSite(t).AddDevice(fabrictest.Topology{
+	site := quietSite(t)
+	d := site.AddDevice(fabrictest.Topology{
 		Bridged:   []node.Endpoint{cam},
 		Configure: func(cfg *node.Config) { cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}} },
 	})
+	// Fabric 1, whose tables outlast the reassembly below.
+	if _, err := site.AddController(fabrictest.ControllerOptions{}).Commission(parityCtx(t), d, fabrictest.CommissionOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	var root *endpoint.Endpoint
 	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.IsRoot() {
@@ -165,5 +172,35 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		return !ok || c != uint8(padef.StatusCodeInvalidStreamUsage)
 	}() {
 		t.Fatalf("the node's TLS endpoint: %v", err)
+	}
+
+	// A transport holds the endpoint while its camera is away, and until it
+	// is forgotten.
+	conn := padef.TransportConfigurationStruct{ConnectionId: 1, TransportStatus: padef.TransportStatusInactive, TransportOptions: &opts, FabricIndex: 1}
+	if err := push.RestoreAttributes(context.Background(), specbase.Values{padef.AttrCurrentConnections: []padef.TransportConfigurationStruct{conn}}); err != nil {
+		t.Fatal(err)
+	}
+	remove := func() error {
+		_, err := invokeOn(t, client, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: tlsEndpoint})
+		return err
+	}
+	if err := remove(); specserver.StatusOf(err) != contract.StatusInvalidInState {
+		t.Errorf("RemoveEndpoint under a transport: %v, want INVALID_IN_STATE", err)
+	}
+	if err := d.Act(func(n *node.Node) error {
+		return n.Aggregator().Remove(context.Background(), endpoint.StringKey("cam"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(); specserver.StatusOf(err) != contract.StatusInvalidInState {
+		t.Errorf("RemoveEndpoint while the camera is away: %v, want INVALID_IN_STATE", err)
+	}
+	if err := d.Act(func(n *node.Node) error {
+		return n.Aggregator().Forget(context.Background(), endpoint.StringKey("cam"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(); err != nil {
+		t.Errorf("RemoveEndpoint once the camera is forgotten: %v", err)
 	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -23,13 +23,13 @@ type stakeInstall struct {
 
 var stakeInstalls = []stakeInstall{
 	{"OpenEstablishing", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenEstablishing(s, 1, 0x10, peer, 0x2000, nil, keys, nil)
+		return m.OpenEstablishing(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: peer, PeerSessionID: 0x2000, Keys: keys})
 	}},
 	{"OpenFromSigmaAsInitiator", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromSigmaAsInitiator(s, 1, 0x10, peer, 0x2000, nil, keys, nil, nil)
+		return m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: peer, PeerSessionID: 0x2000, Keys: keys})
 	}},
 	{"OpenFromPase", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromPase(s, 0x10, peer, 0x2000, keys.I2RKey[:], nil)
+		return m.OpenFromPase(s, PASESession{LocalNodeID: 0x10, PeerNodeID: peer, PeerSessionID: 0x2000, SharedSecret: keys.I2RKey[:]})
 	}},
 }
 
@@ -87,7 +87,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 
 			t.Run("taken over, the other handshake still staking", func(t *testing.T) {
 				t.Parallel()
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				lost, taker := fillAndTakeOver(t, m)
 				if e, err := in.install(m, lost, 0x20, closeParityKeys(1)); !errors.Is(err, ErrStakeLost) || e != nil {
 					t.Fatalf("install under the taken-over stake = (installed %t, %v), want (nil, ErrStakeLost)", e != nil, err)
@@ -105,7 +105,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 
 			t.Run("taken over, the other handshake established", func(t *testing.T) {
 				t.Parallel()
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				var closed closedIDs
 				m.OnSessionClose(closed.add)
 				lost, taker := fillAndTakeOver(t, m)
@@ -126,7 +126,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 
 			t.Run("released", func(t *testing.T) {
 				t.Parallel()
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				s, err := m.AllocateStake()
 				if err != nil {
 					t.Fatalf("AllocateStake: %v", err)
@@ -142,13 +142,13 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 
 			t.Run("reclaimed by the reaper", func(t *testing.T) {
 				t.Parallel()
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				s, err := m.AllocateStake()
 				if err != nil {
 					t.Fatalf("AllocateStake: %v", err)
 				}
 				m.mu.Lock()
-				s.e.allocatedAt = s.e.allocatedAt.Add(-2 * PlaceholderIDTTL)
+				s.e.allocatedAtMono -= 2 * PlaceholderIDTTL
 				m.mu.Unlock()
 				m.reapIdle(time.Minute)
 				if e, err := in.install(m, s, 0x20, closeParityKeys(1)); !errors.Is(err, ErrStakeLost) || e != nil {
@@ -158,7 +158,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 
 			t.Run("already installed", func(t *testing.T) {
 				t.Parallel()
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				var closed closedIDs
 				m.OnSessionClose(closed.add)
 				s, err := m.AllocateStake()
@@ -182,7 +182,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 
 			t.Run("zero stake", func(t *testing.T) {
 				t.Parallel()
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				if e, err := in.install(m, Stake{}, 0x20, closeParityKeys(1)); !errors.Is(err, ErrStakeLost) || e != nil {
 					t.Fatalf("install under the zero Stake = (installed %t, %v), want (nil, ErrStakeLost)", e != nil, err)
 				}
@@ -202,7 +202,7 @@ func TestOpenWithAStakeInstallsInPlaceOfItsPlaceholder(t *testing.T) {
 	for _, in := range stakeInstalls {
 		t.Run(in.name, func(t *testing.T) {
 			t.Parallel()
-			m := NewManager(newMinimalFakeStore())
+			m := NewManager()
 			s, err := m.AllocateStake()
 			if err != nil {
 				t.Fatalf("AllocateStake: %v", err)

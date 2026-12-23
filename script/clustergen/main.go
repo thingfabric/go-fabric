@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Command clustergen generates cluster definitions from the resolved layer
 // of parity/schema.json (the matter.js model extract): one package per
@@ -9,7 +9,7 @@
 // and a generated test that holds the definition against the snapshot and
 // round-trips every codec.
 //
-// It is matter.js's support/codegen translated: matter.js generates its
+// Its counterpart is matter.js support/codegen: matter.js generates its
 // cluster types (packages/types/src/clusters) from the model and writes its
 // behaviors by hand; so does this module. See
 // docs/adr/0013-generated-cluster-definitions.md.

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v2 (go-fabric v0.2.0): the group table, the Groupcast group
 -- properties and the server subscriptions (CHANGELOG [0.2.0], store).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -13,7 +13,7 @@ import (
 )
 
 // The group-messaging proof of phase 30 over the suite's interactive
-// chip-tool; connectedhomeip at the harness pin (6170af84) is the
+// chip-tool; connectedhomeip at the harness pin (043d5633) is the
 // authority on how chip-tool configures and sends a group command.
 
 const (
@@ -23,8 +23,8 @@ const (
 	// group leg configures on both sides; KeySetID 0 is the IPK's
 	// (groupcast-cluster.xml JoinGroup KeySetID min 1). chip-tool installs
 	// its own test groups 0x0101-0x0103 with key sets 0x01A1-0x01A3 into
-	// every commissioner (CHIPCommand.cpp:539, src/lib/support/
-	// TestGroupData.h:45-50 at 6170af84), so the leg stays clear of
+	// every commissioner (examples/chip-tool/commands/common/CHIPCommand.cpp:539, src/lib/support/
+	// TestGroupData.h:45-50 at 043d5633), so the leg stays clear of
 	// them.
 	proofGroupID  = 0x0E01
 	proofKeySetID = 0x0E11
@@ -37,10 +37,10 @@ const (
 // controller's own group state is configured with chip-tool's
 // GroupSettings commands (examples/chip-tool/commands/group/Commands.h:
 // AddGroup :85-125, BindKeySet :190-220, AddKeySet :265-308 at
-// 6170af84), the daemon joins the group through Groupcast JoinGroup
+// 043d5633), the daemon joins the group through Groupcast JoinGroup
 // with the assumptions of ADR 0010 — the shared IanaAddr FF05::FA, the
 // auxiliary ACL — and a multicast OnOff Toggle to the group node id
-// 0xFFFFFFFFFFFF<group> (ModelCommand.cpp:29-37 SendGroupCommand) toggles
+// 0xFFFFFFFFFFFF<group> (examples/chip-tool/commands/clusters/ModelCommand.cpp:28-37 SendGroupCommand) toggles
 // the daemon's light, which a unicast read then shows.
 func testGroupMessaging(t *testing.T, f *fixture) {
 	t.Helper()

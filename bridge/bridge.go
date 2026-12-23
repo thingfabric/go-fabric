@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package bridge orchestrates the Matter bridge runtime: endpoint
 // topology assembly, IM dispatcher wiring, UDP listener, and mDNS
@@ -20,7 +20,7 @@
 //
 // Transports: Start binds the UDP socket and, when [Config].TCP.Incoming
 // is set, a TCP listener on the same port (matter.js
-// ServerNetworkRuntime.ts:203-214). Every message enters through one
+// ServerNetworkRuntime.ts:211-232). Every message enters through one
 // transport-neutral receive path and every reply leaves on the
 // connection the request arrived on (conn.go). Over TCP, MRP is off,
 // PASE and CASE are served on the connection like any other message,
@@ -68,14 +68,12 @@
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys. It must describe a session as
-//     well ([SessionDescriptorResolver];
-//     [ErrSessionDescriptorResolverMissing]): its auth mode, fabric, peer
+//     a datagram's session id into its keys and describes the session: its
+//     auth mode, fabric, peer
 //     node and CATs and this node's id on the fabric, from one read of the
-//     session ([SessionDescriptor]). Without it no session has a subject,
-//     and every request is refused. [NewOperationalSessionLookup] takes
-//     that resolver as a required argument and the optional capabilities
-//     as [SessionResolvers].
+//     session ([SessionDescriptor]). A session it does not describe has no
+//     subject, and every request on it is refused. [NewOperationalSessionLookup] is the
+//     lookup over the module's session table.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -100,11 +98,10 @@
 //     The attach registers [Bridge.SessionClosed] as an observer of every
 //     session close ([SessionCloseObservable]) — in the registry's
 //     registration order, so a host registers the subscription manager's
-//     CloseSession before the attach — and self-wires the optional reverse
-//     hooks a registry has: the graceful-close notifier, the mDNS
-//     reannounce trigger, the PASE close hook and the idle reaper's
-//     exemption ([GracefulCloseNotifierSetter], [ReannounceTriggerSetter],
-//     [PASECloseNotifierSetter], [ReapExemptionSetter]). Commissioning
+//     CloseSession before the attach — and makes the bridge the registry's
+//     owner ([SessionRegistry].Own), which sends the farewells, announces
+//     the node again and keeps the idle sessions that carry a
+//     subscription. Commissioning
 //     needs three of its methods: AttestationChallengeFor (without a
 //     challenge AttestationRequest, CSRRequest and
 //     SignVIDVerificationRequest answer FAILURE), AdoptFabricIndex (moves
@@ -136,9 +133,11 @@
 //     SetSubscriptionPersistence (false) switches recording and
 //     re-establishment off altogether — matter.js's `persistenceEnabled`;
 //     on by default.
-//   - AttachPaseHandlerProvider — optional on purpose: it accepts PASE,
-//     so a host attaches it while a commissioning window is open and
-//     detaches it when the window closes; node does so. Without one the
+//   - AttachPaseHandlerProvider — optional on purpose: a standing PASE
+//     acceptor, for a bridge whose commissioning window has no
+//     [PaseAcceptorSource]. The host attaches it while a window is open and
+//     detaches it when the window closes; a window with a source, as
+//     node's, does both itself. Without an acceptor the
 //     noop returns ErrPaseHandlerMissing for all three PASE opcodes, so
 //     no commissioning begins.
 //
@@ -184,10 +183,11 @@
 //     commissionable record does not depend on it:
 //     [Bridge.AnnounceCommissioning] publishes it from its own argument.
 //     The window by itself gates no PASE: the bridge refuses a
-//     PASE handshake only while no PASE acceptor is attached, so a host
-//     without the node facade detaches its acceptor when its window
-//     closes, or PASE stays open after the window (review II,
-//     R2-P6-doc-0311).
+//     PASE handshake only while no PASE acceptor is attached. A host
+//     without the node facade gives its window a [PaseAcceptorSource], and
+//     the acceptor comes and goes with the window; a standing acceptor
+//     ([Bridge.AttachPaseHandlerProvider]) keeps PASE open after it
+//     (review II, R2-P6-doc-0311).
 //     The window is attached once: the same window again is a no-op,
 //     another one or nil is refused, and from Start on the call returns
 //     ErrRequiredPortFixed.
@@ -293,6 +293,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -335,13 +336,6 @@ var (
 	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
 	// every encrypted datagram is dropped.
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
-	// ErrSessionDescriptorResolverMissing: the attached session lookup does
-	// not describe a session ([SessionDescriptorResolver]; an
-	// [OperationalSessionLookup] not built by
-	// [NewOperationalSessionLookup]). Without it no
-	// session has a subject — no commissioning session and no CASE session —
-	// and every request is refused.
-	ErrSessionDescriptorResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionDescriptorResolver", ErrPortMissing)
 	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
 	// Without it no session closes on CloseSession, the bridge learns of no
 	// close, and commissioning stops at the attestation step.
@@ -465,7 +459,7 @@ type Config struct {
 	// GATT is the host's Bluetooth LE peripheral, on which the bridge
 	// serves BTP and advertises a commissioning window between
 	// [Bridge.StartBLE] and [Bridge.StopBLE] — matter.js `network.ble`
-	// (NetworkServer.ts:28-34 at db91886c) with the platform's peripheral
+	// (NetworkServer.ts:28-34 at effbe2151) with the platform's peripheral
 	// installed. Its service registration [Bridge.StartBLE] answers before
 	// it advertises. nil is no BLE: the bridge never touches a radio.
 	GATT contract.GATTPeripheral
@@ -570,7 +564,7 @@ type Bridge struct {
 	// operational `_matter._tcp` service [Bridge.AnnounceFabric] published
 	// for it, so the broadcast events reach the session's fabric only
 	// (matter.js packages/protocol/src/advertisement/Advertiser.ts:69-75 at
-	// db91886c, advertisementForFabric). Guarded by mu.
+	// effbe2151, advertisementForFabric). Guarded by mu.
 	operationalByFabric map[datatype.FabricIndex]string
 
 	// rootClusters carry the cluster servers the daemon attached to
@@ -593,7 +587,7 @@ type Bridge struct {
 	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
 	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
 	// CASE provider's eviction observers; caseProviderGen counts the
-	// attaches (see registryCloseStop). Both guarded by mu.
+	// attaches (see registryClose). Both guarded by mu.
 	caseEvictStop   func()
 	caseProviderGen uint64
 	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
@@ -628,8 +622,8 @@ type Bridge struct {
 	pumpCancel  context.CancelFunc // optional; nil when no AckTracker wired
 	pumpDone    chan struct{}
 	// ackPump is the running ACK pump's ticker state (runAckPump), nil
-	// while no pump runs; wakeAckPump re-arms an idle one.
-	ackPump atomic.Pointer[ackPumpTicker]
+	// while no pump runs; wakeAckPump wakes a resting one.
+	ackPump atomic.Pointer[restticker.Ticker]
 	started bool
 	// reannounces is the session re-announce goroutines
 	// (triggerSessionReannounce), added under mu while started and waited
@@ -650,7 +644,7 @@ type Bridge struct {
 	// (subscription reports today; future command responses
 	// tomorrow). Inbound HasAck=true datagrams clear the matching
 	// counter; the ACK pump goroutine ticks the tracker periodically
-	// to re-send unacked entries per Matter §4.12.6. nil when no
+	// to re-send unacked entries per Matter §4.12.6.1. nil when no
 	// AckTracker is wired (test paths).
 	outboundReliable *outboundReliableTracker
 
@@ -808,13 +802,9 @@ type Bridge struct {
 	// listener goes away. nil when the daemon has not wired one (test
 	// fixtures) — both paths degrade to no-ops.
 	sessionRegistry SessionRegistry
-	// registryCloseStop removes the bridge's [Bridge.SessionClosed]
-	// observer from the attached registry ([SessionRegistry.OnSessionClose]);
-	// nil when none is registered. registryGen counts the attaches, so an
-	// attach that lost a race to a later one removes its own observer
-	// instead of storing it. Both guarded by mu.
-	registryCloseStop func()
-	registryGen       uint64
+	// registryClose is the bridge's observation ([Bridge.SessionClosed]) and
+	// ownership of the attached registry ([SessionRegistry]). Guarded by mu.
+	registryClose registryObserver
 
 	// routes is the session route table ([sessionRoutes]): the reply
 	// route of every secure session and of every connection, a state
@@ -835,6 +825,10 @@ type Bridge struct {
 	// of former subscriptions after a restart (docs/adr/0008). See
 	// subscription_persistence.go and subscription_reestablish.go.
 	resumption resumptionState
+
+	// initiations holds what this node opens CASE sessions with, and the ones
+	// under way (case_initiator.go).
+	initiations caseInitiations
 
 	// bdx routes the BDX exchanges peers open to the attached responder
 	// (bdx_responder.go).
@@ -919,9 +913,9 @@ func isNilPort(port any) bool {
 // peer's answer to the flushed report is not queued behind it (review
 // II, R2-P1-req2-04; matter.js's leave closes the fabric's sessions one
 // after another and excepts none, the invoking one included —
-// Fabric.ts:459-463 at db91886c, each one's shutdown logic awaited at
+// Fabric.ts:459-463 at effbe2151, each one's shutdown logic awaited at
 // packages/protocol/src/session/Session.ts:313). Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c `leave`: the
+// packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151 `leave`: the
 // leaving event (BasicInformationServer's Leave, BasicInformationServer.ts:175,
 // :186-188), then every session of the fabric runs closeSubscriptions
 // with a flush (NodeSession.ts:383-395, closeSubscriptions). The fabric's
@@ -931,7 +925,7 @@ func isNilPort(port any) bool {
 // waits for the peer's StatusResponse before the flush returns, as the
 // matter.js flush awaits its update (ServerSubscription.ts:773-783,
 // #flush) — within 500 ms, as matter.js's closed subscription waits
-// (InteractionMessenger.ts:845 at db91886c) — so the CloseSession that
+// (InteractionMessenger.ts:858 at effbe2151) — so the CloseSession that
 // follows cannot overtake the report. A refused flush report terminates
 // the subscription ([Bridge.closeRefusedFlush]).
 // Needs the subscription manager attached; without it there is nothing
@@ -965,14 +959,14 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // registry there is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at
-// db91886c `leave(currentExchange)` (OperationalCredentialsServer.ts:426
+// effbe2151 `leave(currentExchange)` (OperationalCredentialsServer.ts:426
 // `fabric.leave(this.context.exchange)`): each session of the fabric runs
-// `initiateClose` — a session without active exchanges closes at once and
-// its close emits gracefulClose (NodeSession.ts:438-448, :485-496 at db91886c), which the
+// `initiateClose` — a session without active exchanges closes at once and its
+// close emits gracefulClose (NodeSession.ts:438-448, :485-496), which the
 // ExchangeManager answers with a CloseSession on a fresh exchange
-// (ExchangeManager.ts:767, :790-800 at db91886c #sendCloseSession); a session
-// with active exchanges — the invoking one among them — defers its close
-// until they end (NodeSession.ts:443-446, :455-463; Session.ts:315-317 at db91886c).
+// (ExchangeManager.ts:767, :790-800, #sendCloseSession); a session with active
+// exchanges — the invoking one among them — defers its close until they end
+// (NodeSession.ts:443-446, :455-463; Session.ts:315-317).
 // `delete` → `#closeSessions` (Fabric.ts:473-497) then force-closes what is
 // left with the current exchange: `NodeSession.initiateForceClose` marks the
 // session peer-lost (NodeSession.ts:450-453), so the deferred close of the
@@ -1012,14 +1006,14 @@ func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 // is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:441-448 at
-// db91886c `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
+// effbe2151 `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
 // each session of the fabric runs `initiateClose`, whose close emits
-// gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496 at db91886c;
-// ExchangeManager.ts:767, :790-800 at db91886c), before `initiateForceClose`. The
-// invoking session is kept open here, where matter.js closes it after its
-// exchange without a CloseSession (the force close marks it peer-lost,
-// NodeSession.ts:450-453 at db91886c, and spares the invoking exchange,
-// Session.ts:336-340 at db91886c); keeping it is the existing rule of
+// gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496;
+// ExchangeManager.ts:767, :790-800), before `initiateForceClose`. The invoking
+// session is kept open here, where matter.js closes it after its exchange
+// without a CloseSession (the force close marks it peer-lost,
+// NodeSession.ts:450-453, and spares the invoking exchange,
+// Session.ts:336-340); keeping it is the existing rule of
 // operational.Manager.CloseFabricExcept, which this does not change.
 func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
@@ -1037,7 +1031,7 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 // closed at once ([Bridge.CloseFabricSessionsExcept]), and the session
 // that carried UpdateNOC — named by ctx — is closed after its response,
 // without a CloseSession. Mirrors matter.js Fabric.replaced
-// (Fabric.ts:441-448 at db91886c): every session of the fabric runs
+// (Fabric.ts:441-448 at effbe2151): every session of the fabric runs
 // initiateForceClose, the invoking one included, which closes once its
 // exchange ends and, marked peer-lost, sends nothing
 // (NodeSession.ts:450-453, :490-496). The controller reconnects with
@@ -1048,7 +1042,7 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 // ([Bridge.abortFabricInitiations]): it would complete under the replaced
 // NOC. connectedhomeip aborts a pending establishment on the updated
 // fabric in either role (src/protocols/secure_channel/CASESession.h:149-153,
-// CASESession.cpp:423-433 at 6170af84); matter.js has no listener that
+// CASESession.cpp:454-464 at 043d5633); matter.js has no listener that
 // ends a handshake in flight (review II, R2-P6-sec-2412, owner decision
 // 233).
 func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex datatype.FabricIndex) {
@@ -1088,17 +1082,16 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // session of fabricIndex the bridge has a route for, except
 // exceptSessionID, while its keys are still live. A session the bridge
 // never routed a message of has no address to tell; it closes silently.
-// The fabric of a session is read from the [SessionLookup]'s
-// [SessionDescriptorResolver]; without one nothing is sent.
+// The fabric of a session is the one its descriptor names.
 func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
-	if !descriptorResolutionWired(lookup) || fabricIndex == 0 {
+	if fabricIndex == 0 {
 		return
 	}
 	var sids []datatype.SessionID
-	b.routes.rangePeers(func(sid datatype.SessionID, _ net.Addr) bool {
+	b.routes.rangePeers(func(sid datatype.SessionID, _ peerRoute) bool {
 		if sid != datatype.UnsecuredSessionID && sid != exceptSessionID {
 			sids = append(sids, sid)
 		}
@@ -1233,7 +1226,7 @@ func (b *Bridge) LocalAddr() string {
 // assigns an ephemeral port, and advertising the 5540 default instead
 // points every commissioner's SRV lookup at a port nothing listens on.
 // Mirrors matter.js packages/node/src/behavior/system/network/
-// ServerNetworkRuntime.ts:243 at db91886c (`addTransports` writes the
+// ServerNetworkRuntime.ts:243 at effbe2151 (`addTransports` writes the
 // bound `ipv6Interface.port` into `network.operationalPort`) which
 // ServerNetworkRuntime.ts:90 then reads when it constructs the
 // MdnsAdvertiser.

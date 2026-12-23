@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -30,10 +30,10 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
-		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d,
+		Clock:  clocktest.New(time.Unix(0, 0)),
+	}, func() (datatype.FabricIndex, bool) { return 0, true }, func(uint64) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +109,10 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
-		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d,
+		Clock:  clocktest.New(time.Unix(0, 0)),
+	}, func() (datatype.FabricIndex, bool) { return 0, true }, func(uint64) {})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build linux
 
@@ -126,7 +126,8 @@ func TestScanFilterAndDiscovery(t *testing.T) {
 	}
 	filter, _ := b.lastArgs(ifaceAdapter + ".SetDiscoveryFilter")[0].(map[string]dbus.Variant)
 	// No UUIDs: the kernel's service discovery would drop a Matter
-	// advertisement, which has no UUID field (ChipDeviceScanner.cpp:227-236).
+	// advertisement, which has no UUID field (src/platform/Linux/bluez/
+	// ChipDeviceScanner.cpp:227-236).
 	if _, has := filter["UUIDs"]; has ||
 		filter["Transport"].Value() != "le" || filter["DuplicateData"].Value() != true || len(filter) != 2 {
 		t.Fatalf("discovery filter %v", filter)
@@ -285,12 +286,28 @@ func connectTo(t *testing.T, mtu uint16, noC2 bool) (*fakeBus, *fakeDevice, *cen
 }
 
 func TestConnectNeedsC1AndC2(t *testing.T) {
-	b, d, _, _, err := connectTo(t, 0, true)
+	b, d, c, _, err := connectTo(t, 0, true)
 	if !errors.Is(err, ErrNoMatterService) {
 		t.Fatalf("err %v, want ErrNoMatterService", err)
 	}
 	if !slices.Contains(b.called(), string(d.path)+" org.bluez.Device1.Disconnect") {
 		t.Fatal("the connection was not dropped")
+	}
+	// ble.Dial does not try such a peripheral again (ble.NotRetried).
+	connects := func() (n int) {
+		for _, m := range b.called() {
+			if m == string(d.path)+" org.bluez.Device1.Connect" {
+				n++
+			}
+		}
+		return n
+	}
+	before := connects()
+	if _, err := ble.Dial(t.Context(), c, ble.Peripheral{Address: "AA:BB:CC:DD:EE:01"}, ble.DialOptions{}); !errors.Is(err, ErrNoMatterService) {
+		t.Fatalf("Dial = %v, want ErrNoMatterService", err)
+	}
+	if n := connects() - before; n != 1 {
+		t.Fatalf("Dial connected %d times, want 1", n)
 	}
 }
 

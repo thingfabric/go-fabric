@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -49,7 +49,7 @@ func newInPlaceOTAApplier() *inPlaceOTAApplier {
 // applier, consent declared, and a short wait after an announcement.
 func (a *inPlaceOTAApplier) otaConfig(dir string) *node.OTAConfig {
 	quick := 250 * time.Millisecond
-	return &node.OTAConfig{Dir: dir, Applier: a, CanConsent: true, AnnouncedUpdateQueryDelay: &quick}
+	return &node.OTAConfig{Dir: dir, Applier: a, CanConsent: true, AnnouncedUpdateQueryDelay: quick}
 }
 
 // bind hands the applier the node it applies on and ends its restart
@@ -119,7 +119,7 @@ func (a *inPlaceOTAApplier) restartedWhenIdle(n *node.Node) {
 // fails node.New with ErrOTAApplierRequired, inside ErrInvalidConfig — the
 // module has no installing default, and matter.js has none either: its
 // applyUpdate throws until a product overrides it
-// (OtaSoftwareUpdateRequestorServer.ts:1293-1295).
+// (OtaSoftwareUpdateRequestorServer.ts:1337-1339).
 func TestOTAWithoutApplierFailsNew(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -36,7 +36,7 @@ func TestCommissionReturnsTheFailedSave(t *testing.T) {
 	}
 	st.failing.Store(true)
 	err = site.Run(ctx, func(ctx context.Context) error {
-		return reg.Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode()})
+		return reg.Commission(ctx, n, client.CommissionOptions{Passcode: pair.Device.Passcode(), OnAttestationFailure: unjudged})
 	})
 	st.failing.Store(false)
 	if !errors.Is(err, client.ErrNotPersisted) {

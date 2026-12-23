@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
 import (
 	"database/sql"
 	"errors"
+	"sync/atomic"
 )
 
 // Store is the typed access surface over the matter_* tables of this
@@ -16,6 +17,11 @@ type Store struct {
 	// sealer seals the secret columns ([NewSealed]); nil stores them as
 	// they are.
 	sealer Sealer
+	// readSettingStmt is readSetting's statement on db, prepared by the
+	// first read, which sets preparing: a node reads a few hundred settings
+	// as it is built. It closes with db.
+	readSettingStmt atomic.Pointer[sql.Stmt]
+	preparing       atomic.Bool
 }
 
 // New returns a Store backed by db. The DB must already have the

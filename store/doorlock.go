@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package store
 
@@ -11,6 +11,10 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// Parts of this file have the behaviour of matter.js:
+//   - packages/node/src/behaviors/door-lock/LockAuth.ts: the credential and user records;
+//   - packages/node/src/behaviors/door-lock/LockSchedule.ts: the schedule records.
 
 // SettingDoorLockCredentialKey holds the node's DoorLock credential key:
 // the random 16-byte key, hex-encoded, the DoorLock server encrypts every
@@ -48,9 +52,9 @@ type DoorLockUser struct {
 	LastModifiedFabricIndex datatype.FabricIndex
 	// CreatedThroughMatter and ModifiedThroughMatter say whether a Matter
 	// command created the user and made its last change: GetUser answers
-	// CreatorFabricIndex and LastModifiedFabricIndex only when the flag is
-	// set, and null for a record the host seeded, which keeps both false
-	// (cluster/lock DoorLockConfig.Initial).
+	// CreatorFabricIndex and LastModifiedFabricIndex for a true one, and null
+	// for false, as for a user the host seeded (cluster/lock
+	// DoorLockConfig.Initial).
 	CreatedThroughMatter  bool
 	ModifiedThroughMatter bool
 	// ExpiringUserExpiresAt is the wall-clock deadline of an ExpiringUser
@@ -105,7 +109,7 @@ type DoorLockHolidaySchedule struct {
 }
 
 // DoorLockAuth is what a lock endpoint keeps across restarts: the five
-// lists of matter.js's DoorLockServer State (DoorLockServer.ts:1538-1574)
+// lists of matter.js's DoorLockServer State (DoorLockServer.ts:1543-1579)
 // but the credential key, which is [SettingDoorLockCredentialKey].
 type DoorLockAuth struct {
 	Users            []DoorLockUser

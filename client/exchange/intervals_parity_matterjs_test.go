@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange_test
 
 // A port of matter.js packages/protocol/test/session/SessionIntervalsTest.ts
-// at 862ad75f: the interval defaults and overrides (exchange.IntervalsOf, the
+// at effbe2151: the interval defaults and overrides (exchange.IntervalsOf, the
 // SessionIntervals factory) and their clamping for advertisement (the
 // mdns record builders, which apply SessionIntervals.forAdvertisement).
 

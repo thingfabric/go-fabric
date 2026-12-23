@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -58,7 +58,7 @@ func markdownSegments(src string) []segment {
 	single := func(text string, line int) {
 		flush()
 		out = append(out, segment{})
-		out[len(out)-1].add(text, line, "")
+		out[len(out)-1].add(text, line, noOffset, "")
 	}
 	fenced := false
 	for i, raw := range strings.Split(src, "\n") {
@@ -77,13 +77,13 @@ func markdownSegments(src string) []segment {
 		case mdListItemRE.MatchString(raw) || cur == nil:
 			flush()
 			cur = &segment{}
-			cur.add(trimmed, line, "")
+			cur.add(trimmed, line, noOffset, "")
 		default:
 			sep := " "
 			if strings.HasSuffix(cur.text, "/") || strings.HasSuffix(cur.text, ".ts") && lineStartRE.MatchString(trimmed) {
 				sep = ""
 			}
-			cur.add(trimmed, line, sep)
+			cur.add(trimmed, line, noOffset, sep)
 		}
 	}
 	flush()

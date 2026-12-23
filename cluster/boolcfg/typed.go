@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package boolcfg
 
@@ -56,116 +56,67 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 		}
 		checked[id] = v
 	}
-	for _, id := range ids {
-		switch id {
-		case def.AttrSupportedSensitivityLevels, def.AttrDefaultSensitivityLevel, def.AttrAlarmsSupported:
-			if fixed, _ := s.srv.Value(id); !sameUint8(checked[id], fixed) {
-				return fmt.Errorf("%w: boolcfg: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
+	return s.change(ctx, func() error {
+		held := s.stateLocked()
+		next := held
+		next.FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
+			v, named := checked[id]
+			return v, named
+		})
+		named := func(id datatype.AttributeID) bool {
+			_, ok := checked[id]
+			return ok
+		}
+		for _, fixed := range []struct {
+			id         datatype.AttributeID
+			held, next uint8
+		}{
+			{def.AttrSupportedSensitivityLevels, held.SupportedSensitivityLevels, next.SupportedSensitivityLevels},
+			{def.AttrDefaultSensitivityLevel, held.DefaultSensitivityLevel, next.DefaultSensitivityLevel},
+			{def.AttrAlarmsSupported, uint8(held.AlarmsSupported), uint8(next.AlarmsSupported)},
+		} {
+			if fixed.next != fixed.held {
+				return fmt.Errorf("%w: boolcfg: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, fixed.id, fixed.held)
 			}
 		}
-	}
-	// The state is read, judged and stored under one hold of s.mu, so a
-	// command's change that lands meanwhile is neither reverted by a value
-	// this call did not name nor judged against a stale one
-	// (R2-P6-conc-1586).
-	s.mu.Lock()
-	level, enabled, active, suppressed := s.current, s.enabled, s.active, s.suppressed
-	var fault *def.SensorFaultBitmap
-	for _, id := range ids {
-		switch v := checked[id]; id {
-		case def.AttrCurrentSensitivityLevel:
-			level, _ = v.(uint8)
-			if level >= s.supported {
-				s.mu.Unlock()
-				return fmt.Errorf("%w: CurrentSensitivityLevel %d ≥ %d", ErrInvalidConfig, level, s.supported)
+		if named(def.AttrCurrentSensitivityLevel) && next.CurrentSensitivityLevel >= s.supported {
+			return fmt.Errorf("%w: CurrentSensitivityLevel %d ≥ %d", ErrInvalidConfig, next.CurrentSensitivityLevel, s.supported)
+		}
+		if named(def.AttrAlarmsEnabled) {
+			if next.AlarmsEnabled&^s.alarmsSup != 0 {
+				return fmt.Errorf("%w: AlarmsEnabled 0x%02X outside AlarmsSupported 0x%02X", ErrInvalidConfig, next.AlarmsEnabled, s.alarmsSup)
 			}
-		case def.AttrAlarmsEnabled:
-			enabled = def.AlarmModeBitmap(asUint8(v))
-		case def.AttrAlarmsActive:
-			active = def.AlarmModeBitmap(asUint8(v))
-		case def.AttrAlarmsSuppressed:
-			suppressed = def.AlarmModeBitmap(asUint8(v))
-		case def.AttrSensorFault:
-			n, _ := v.(uint16) // a map16 per CheckSet
-			f := def.SensorFaultBitmap(n)
-			fault = &f
+			if !named(def.AttrAlarmsActive) {
+				next.AlarmsActive &= next.AlarmsEnabled
+			}
+			if !named(def.AttrAlarmsSuppressed) {
+				next.AlarmsSuppressed &= next.AlarmsEnabled
+			}
 		}
-	}
-	if err := s.checkAlarms(checked, &enabled, &active, &suppressed); err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	alarmsMoved := s.active != active || s.suppressed != suppressed
-	s.current, s.enabled, s.active, s.suppressed = level, enabled, active, suppressed
-	s.mu.Unlock()
-	// Only what the call named, and the alarms an AlarmsEnabled moves.
-	stored := map[datatype.AttributeID]any{
-		def.AttrCurrentSensitivityLevel: level,
-		def.AttrAlarmsEnabled:           enabled,
-		def.AttrAlarmsActive:            active,
-		def.AttrAlarmsSuppressed:        suppressed,
-	}
-	_, enabledSet := checked[def.AttrAlarmsEnabled]
-	for id := range stored {
-		_, named := checked[id]
-		derived := enabledSet && (id == def.AttrAlarmsActive || id == def.AttrAlarmsSuppressed)
-		if !named && !derived {
-			delete(stored, id)
+		if next.AlarmsActive&^next.AlarmsEnabled != 0 {
+			return fmt.Errorf("%w: 0x%02X (enabled 0x%02X)", ErrNotEnabled, next.AlarmsActive, next.AlarmsEnabled)
 		}
-	}
-	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
-	tx := s.srv.Begin(ctx)
-	defer tx.Commit()
-	s.publish(ctx, tx, contract.OriginHostSet, stored)
-	if alarmsMoved && s.hasAlarms() {
-		s.alarmsStateChanged(ctx)
-	}
-	if fault != nil {
-		s.setSensorFault(ctx, tx, *fault)
-	}
-	return nil
-}
-
-// checkAlarms applies the AlarmsEnabled rule to the alarm values of a
-// SetAttributes and checks the three against each other; the caller holds
-// s.mu.
-func (s *Server) checkAlarms(checked map[datatype.AttributeID]any, enabled, active, suppressed *def.AlarmModeBitmap) error {
-	if _, set := checked[def.AttrAlarmsEnabled]; set {
-		if *enabled&^s.alarmsSup != 0 {
-			return fmt.Errorf("%w: AlarmsEnabled 0x%02X outside AlarmsSupported 0x%02X", ErrInvalidConfig, *enabled, s.alarmsSup)
+		if next.AlarmsSuppressed&^next.AlarmsActive != 0 {
+			return fmt.Errorf("%w: AlarmsSuppressed 0x%02X outside AlarmsActive 0x%02X", ErrInvalidConfig, next.AlarmsSuppressed, next.AlarmsActive)
 		}
-		if _, a := checked[def.AttrAlarmsActive]; !a {
-			*active &= *enabled
+		// One change of what the call named and what follows from it. A
+		// level the call does not name is left alone: a controller's write
+		// of it does not wait for mu.
+		change := def.Patch{AlarmsEnabled: &next.AlarmsEnabled, AlarmsActive: &next.AlarmsActive, AlarmsSuppressed: &next.AlarmsSuppressed}
+		if named(def.AttrCurrentSensitivityLevel) {
+			change.CurrentSensitivityLevel = &next.CurrentSensitivityLevel
 		}
-		if _, sp := checked[def.AttrAlarmsSuppressed]; !sp {
-			*suppressed &= *enabled
+		if named(def.AttrSensorFault) {
+			change.SensorFault = &next.SensorFault
 		}
-	}
-	if *active&^*enabled != 0 {
-		return fmt.Errorf("%w: 0x%02X (enabled 0x%02X)", ErrNotEnabled, *active, *enabled)
-	}
-	if *suppressed&^*active != 0 {
-		return fmt.Errorf("%w: AlarmsSuppressed 0x%02X outside AlarmsActive 0x%02X", ErrInvalidConfig, *suppressed, *active)
-	}
-	return nil
-}
-
-// asUint8 is a checked 8-bit bitmap in its stored form.
-func asUint8(v any) uint8 {
-	n, _ := v.(uint8)
-	return n
-}
-
-// sameUint8 compares a checked 8-bit value with a stored one of the
-// attribute's Go type (a uint8 or the bitmap type the server stores).
-func sameUint8(checked, stored any) bool {
-	switch v := stored.(type) {
-	case uint8:
-		return checked == v
-	case def.AlarmModeBitmap:
-		return checked == uint8(v)
-	default:
-		return false
-	}
+		tell := s.storeLocked(ctx, contract.OriginHostSet, change)
+		if s.hasAlarms() && (held.AlarmsActive != next.AlarmsActive || held.AlarmsSuppressed != next.AlarmsSuppressed) {
+			s.told.Add(s.alarmsStateChangedLocked(ctx))
+		}
+		if named(def.AttrSensorFault) {
+			s.told.Add(s.sensorFaultEvent(ctx, next.SensorFault))
+		}
+		s.told.Add(tell)
+		return nil
+	})
 }

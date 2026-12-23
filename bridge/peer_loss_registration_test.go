@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -56,7 +56,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 		if _, err := openAt(dev.sessions, ownSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.routes.storePeer(ownSID, silent.LocalAddr())
+		dev.br.routes.storePeer(ownSID, routeOf(silent.LocalAddr()))
 		link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if !ok {
 			t.Fatal("no session to reuse")
@@ -162,7 +162,7 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 
 // TestInitiatedExchangeReceivePeerLoss ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:126-149 at
-// db91886c (describe "peer loss declaration" / "nextMessage()") onto
+// effbe2151 (describe "peer loss declaration" / "nextMessage()") onto
 // initiatedSecureExchange.Receive: a receive whose deadline passed reports
 // the peer lost only while the peer sent nothing on the exchange. The
 // suppressing-session cases (:151-170) are not ported: no session of the

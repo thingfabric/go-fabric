@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 // An event path's node id is evaluated as an attribute path's is, on the
 // Read, the priming report and the subscription's later reports. Mirrors
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts at
-// db91886c: a concrete path naming another node answers UnsupportedNode
+// effbe2151: a concrete path naming another node answers UnsupportedNode
 // before any access check (#addConcrete :159-162) and registers nothing, a
 // wildcard path naming another node selects nothing (#addWildcard
 // :138-140); only a registered path counts as existent (:104-110) for
@@ -81,7 +81,7 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 			{"wildcard, another node", im.ConcreteEventPath{Node: datatype.NodeID(other), HasNode: true}, 0, 0, nil},
 			{"wildcard, this node", im.ConcreteEventPath{Node: datatype.NodeID(local), HasNode: true}, 1, 1, nil},
 		} {
-			report, matched := b.buildInitialReport(ctx, d, im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{c.path}})
+			report, matched := b.primingReport(ctx, d, im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{c.path}})
 			data, statuses := eventReportsOf(report.EventReports)
 			if matched != c.matched || data != c.data || len(statuses) != len(c.statuses) || (len(statuses) == 1 && statuses[0] != c.statuses[0]) {
 				t.Errorf("%s: matched %d, events %d, statuses %v; want %d, %d, %v", c.name, matched, data, statuses, c.matched, c.data, c.statuses)
@@ -115,7 +115,6 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 9}
 		startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
 		mine := startUp
 		mine.Node, mine.HasNode = localNodeID, true
@@ -127,14 +126,9 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 			},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
-		}
-		sub, err := mgr.Get(subID)
-		if err != nil {
-			t.Fatalf("Get: %v", err)
 		}
 		if len(sub.EventPaths) != 1 || sub.EventPaths[0] != startUp {
 			t.Fatalf("subscription event paths %+v, want [%+v]", sub.EventPaths, startUp)
@@ -164,7 +158,7 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2203, Initiator: true}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		if err := b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req); err != nil {
+		if err := b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req); err != nil {
 			t.Fatalf("dispatchReadRequest: %v", err)
 		}
 		rd := readEventReport(t, peerConn, peerSess)
@@ -191,7 +185,7 @@ func readEventReport(t *testing.T, peerConn deadlineConn, peerSess *channel.Sess
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("Decrypt: %v", err)
 		}

@@ -1,0 +1,432 @@
+LevelControl.MinLevel: uint8 1
+LevelControl.MaxLevel: uint8 254
+LevelControl.OnOffTransitionTime: uint16 0
+LevelControl.OnTransitionTime: <nil> <nil>
+LevelControl.OffTransitionTime: <nil> <nil>
+Descriptor.ServerList: none
+Descriptor.ClientList: none
+Descriptor.PartsList: none
+Descriptor.semtag.MfgCode: <nil> <nil>
+Descriptor.semtag.Label: <nil> <nil>
+Binding.Binding: none
+Actions.ActionList: none
+Actions.EndpointLists: none
+BasicInformation.Location: string XX
+BasicInformation.HardwareVersion: uint16 0
+BasicInformation.SoftwareVersion: uint32 0
+BasicInformation.LocalConfigDisabled: bool false
+BasicInformation.Reachable: bool true
+BasicInformation.CapabilityMinima: basicinformation.CapabilityMinimaStruct {CaseSessionsPerFabric:3 SubscriptionsPerFabric:3 SimultaneousInvocationsSupported:<nil> SimultaneousWritesSupported:<nil> ReadPathsSupported:<nil> SubscribePathsSupported:<nil>}
+BasicInformation.SpecificationVersion: uint32 0
+BasicInformation.MaxPathsPerInvoke: uint16 1
+BasicInformation.ConfigurationVersion: uint32 1
+BasicInformation.CapabilityMinimaStruct.CaseSessionsPerFabric: uint16 3
+BasicInformation.CapabilityMinimaStruct.SubscriptionsPerFabric: uint16 3
+OtaSoftwareUpdateProvider.QueryImage.RequestorCanConsent: bool false
+OtaSoftwareUpdateProvider.QueryImageResponse.DelayedActionTime: uint32 0
+OtaSoftwareUpdateProvider.QueryImageResponse.UserConsentNeeded: bool false
+OtaSoftwareUpdateRequestor.DefaultOtaProviders: none
+OtaSoftwareUpdateRequestor.UpdatePossible: bool true
+OtaSoftwareUpdateRequestor.UpdateState: uint8 0
+OtaSoftwareUpdateRequestor.UpdateStateProgress: <nil> <nil>
+OtaSoftwareUpdateRequestor.StateTransition.PreviousState: uint8 0
+OtaSoftwareUpdateRequestor.StateTransition.TargetSoftwareVersion: <nil> <nil>
+OtaSoftwareUpdateRequestor.DownloadError.ProgressPercent: <nil> <nil>
+OtaSoftwareUpdateRequestor.DownloadError.PlatformCode: <nil> <nil>
+PowerSource.WiredFaultChange.Current: none
+PowerSource.WiredFaultChange.Previous: none
+PowerSource.BatFaultChange.Current: none
+PowerSource.BatFaultChange.Previous: none
+PowerSource.BatChargeFaultChange.Current: none
+PowerSource.BatChargeFaultChange.Previous: none
+GeneralCommissioning.Breadcrumb: uint64 0
+GeneralCommissioning.RegulatoryConfig: none
+GeneralCommissioning.LocationCapability: uint8 2
+GeneralCommissioning.SupportsConcurrentConnection: bool true
+GeneralCommissioning.TcAcknowledgementsRequired: bool true
+GeneralCommissioning.RecoveryIdentifier: none
+GeneralCommissioning.NetworkRecoveryReason: <nil> <nil>
+GeneralCommissioning.IsCommissioningWithoutPower: bool false
+GeneralCommissioning.ArmFailSafe.ExpiryLengthSeconds: uint16 900
+GeneralCommissioning.ArmFailSafeResponse.ErrorCode: uint8 0
+GeneralCommissioning.SetRegulatoryConfigResponse.ErrorCode: uint8 0
+GeneralCommissioning.CommissioningCompleteResponse.ErrorCode: uint8 0
+GeneralCommissioning.SetTcAcknowledgementsResponse.ErrorCode: uint8 0
+NetworkCommissioning.Networks: none
+NetworkCommissioning.InterfaceEnabled: bool true
+NetworkCommissioning.LastNetworkingStatus: <nil> <nil>
+NetworkCommissioning.LastNetworkId: <nil> <nil>
+NetworkCommissioning.LastConnectErrorValue: <nil> <nil>
+NetworkCommissioning.ScanNetworks.Ssid: <nil> <nil>
+GeneralDiagnostics.NetworkInterface.OffPremiseServicesReachableIPv4: <nil> <nil>
+GeneralDiagnostics.NetworkInterface.OffPremiseServicesReachableIPv6: <nil> <nil>
+GeneralDiagnostics.TimeSnapshotResponse.PosixTimeMs: <nil> <nil>
+SoftwareDiagnostics.SoftwareFault.Id: uint64 0
+ThreadNetworkDiagnostics.OverrunCount: uint64 0
+ThreadNetworkDiagnostics.NeighborTable: none
+ThreadNetworkDiagnostics.RouteTable: none
+ThreadNetworkDiagnostics.DetachedRoleCount: uint16 0
+ThreadNetworkDiagnostics.ChildRoleCount: uint16 0
+ThreadNetworkDiagnostics.RouterRoleCount: uint16 0
+ThreadNetworkDiagnostics.LeaderRoleCount: uint16 0
+ThreadNetworkDiagnostics.AttachAttemptCount: uint16 0
+ThreadNetworkDiagnostics.PartitionIdChangeCount: uint16 0
+ThreadNetworkDiagnostics.BetterPartitionAttachAttemptCount: uint16 0
+ThreadNetworkDiagnostics.ParentChangeCount: uint16 0
+ThreadNetworkDiagnostics.TxTotalCount: uint32 0
+ThreadNetworkDiagnostics.TxUnicastCount: uint32 0
+ThreadNetworkDiagnostics.TxBroadcastCount: uint32 0
+ThreadNetworkDiagnostics.TxAckRequestedCount: uint32 0
+ThreadNetworkDiagnostics.TxAckedCount: uint32 0
+ThreadNetworkDiagnostics.TxNoAckRequestedCount: uint32 0
+ThreadNetworkDiagnostics.TxDataCount: uint32 0
+ThreadNetworkDiagnostics.TxDataPollCount: uint32 0
+ThreadNetworkDiagnostics.TxBeaconCount: uint32 0
+ThreadNetworkDiagnostics.TxBeaconRequestCount: uint32 0
+ThreadNetworkDiagnostics.TxOtherCount: uint32 0
+ThreadNetworkDiagnostics.TxRetryCount: uint32 0
+ThreadNetworkDiagnostics.TxDirectMaxRetryExpiryCount: uint32 0
+ThreadNetworkDiagnostics.TxIndirectMaxRetryExpiryCount: uint32 0
+ThreadNetworkDiagnostics.TxErrCcaCount: uint32 0
+ThreadNetworkDiagnostics.TxErrAbortCount: uint32 0
+ThreadNetworkDiagnostics.TxErrBusyChannelCount: uint32 0
+ThreadNetworkDiagnostics.RxTotalCount: uint32 0
+ThreadNetworkDiagnostics.RxUnicastCount: uint32 0
+ThreadNetworkDiagnostics.RxBroadcastCount: uint32 0
+ThreadNetworkDiagnostics.RxDataCount: uint32 0
+ThreadNetworkDiagnostics.RxDataPollCount: uint32 0
+ThreadNetworkDiagnostics.RxBeaconCount: uint32 0
+ThreadNetworkDiagnostics.RxBeaconRequestCount: uint32 0
+ThreadNetworkDiagnostics.RxOtherCount: uint32 0
+ThreadNetworkDiagnostics.RxAddressFilteredCount: uint32 0
+ThreadNetworkDiagnostics.RxDestAddrFilteredCount: uint32 0
+ThreadNetworkDiagnostics.RxDuplicatedCount: uint32 0
+ThreadNetworkDiagnostics.RxErrNoFrameCount: uint32 0
+ThreadNetworkDiagnostics.RxErrUnknownNeighborCount: uint32 0
+ThreadNetworkDiagnostics.RxErrInvalidSrcAddrCount: uint32 0
+ThreadNetworkDiagnostics.RxErrSecCount: uint32 0
+ThreadNetworkDiagnostics.RxErrFcsCount: uint32 0
+ThreadNetworkDiagnostics.RxErrOtherCount: uint32 0
+ThreadNetworkDiagnostics.ActiveTimestamp: uint64 0
+ThreadNetworkDiagnostics.PendingTimestamp: uint64 0
+ThreadNetworkDiagnostics.Delay: uint32 0
+ThreadNetworkDiagnostics.NeighborTableStruct.AverageRssi: <nil> <nil>
+ThreadNetworkDiagnostics.NeighborTableStruct.LastRssi: <nil> <nil>
+ThreadNetworkDiagnostics.NeighborTableStruct.FrameErrorRate: uint8 0
+ThreadNetworkDiagnostics.NeighborTableStruct.MessageErrorRate: uint8 0
+WiFiNetworkDiagnostics.Bssid: <nil> <nil>
+WiFiNetworkDiagnostics.SecurityType: <nil> <nil>
+WiFiNetworkDiagnostics.WiFiVersion: <nil> <nil>
+WiFiNetworkDiagnostics.ChannelNumber: <nil> <nil>
+WiFiNetworkDiagnostics.Rssi: <nil> <nil>
+WiFiNetworkDiagnostics.BeaconLostCount: uint32 0
+WiFiNetworkDiagnostics.BeaconRxCount: uint32 0
+WiFiNetworkDiagnostics.PacketMulticastRxCount: uint32 0
+WiFiNetworkDiagnostics.PacketMulticastTxCount: uint32 0
+WiFiNetworkDiagnostics.PacketUnicastRxCount: uint32 0
+WiFiNetworkDiagnostics.PacketUnicastTxCount: uint32 0
+WiFiNetworkDiagnostics.CurrentMaxRate: uint64 0
+WiFiNetworkDiagnostics.OverrunCount: uint64 0
+EthernetNetworkDiagnostics.PhyRate: <nil> <nil>
+EthernetNetworkDiagnostics.FullDuplex: <nil> <nil>
+EthernetNetworkDiagnostics.PacketRxCount: uint64 0
+EthernetNetworkDiagnostics.PacketTxCount: uint64 0
+EthernetNetworkDiagnostics.TxErrCount: uint64 0
+EthernetNetworkDiagnostics.CollisionCount: uint64 0
+EthernetNetworkDiagnostics.OverrunCount: uint64 0
+EthernetNetworkDiagnostics.CarrierDetect: <nil> <nil>
+EthernetNetworkDiagnostics.TimeSinceReset: uint64 0
+TimeSynchronization.UtcTime: <nil> <nil>
+TimeSynchronization.Granularity: uint8 0
+TimeSynchronization.TimeSource: uint8 0
+TimeSynchronization.TrustedTimeSource: <nil> <nil>
+TimeSynchronization.DefaultNtp: <nil> <nil>
+TimeSynchronization.TimeZone: none
+TimeSynchronization.DstOffset: none
+TimeSynchronization.LocalTime: <nil> <nil>
+TimeSynchronization.TimeZoneDatabase: uint8 2
+TimeSynchronization.NtpServerAvailable: bool false
+TimeSynchronization.SupportsDnsResolve: bool false
+TimeSynchronization.SetUtcTime.UtcTime: uint64 0
+TimeSynchronization.SetUtcTime.Granularity: uint8 0
+TimeSynchronization.SetUtcTime.TimeSource: uint8 0
+TimeSynchronization.SetTimeZoneResponse.DstOffsetRequired: bool true
+BridgedDeviceBasicInformation.Location: string XX
+BridgedDeviceBasicInformation.HardwareVersion: uint16 0
+BridgedDeviceBasicInformation.SoftwareVersion: uint32 0
+BridgedDeviceBasicInformation.LocalConfigDisabled: bool false
+BridgedDeviceBasicInformation.Reachable: bool true
+BridgedDeviceBasicInformation.CapabilityMinima: basicinformation.CapabilityMinimaStruct {CaseSessionsPerFabric:3 SubscriptionsPerFabric:3 SimultaneousInvocationsSupported:<nil> SimultaneousWritesSupported:<nil> ReadPathsSupported:<nil> SubscribePathsSupported:<nil>}
+BridgedDeviceBasicInformation.SpecificationVersion: uint32 0
+BridgedDeviceBasicInformation.MaxPathsPerInvoke: uint16 1
+BridgedDeviceBasicInformation.ConfigurationVersion: uint32 1
+BridgedDeviceBasicInformation.CapabilityMinimaStruct.CaseSessionsPerFabric: uint16 3
+BridgedDeviceBasicInformation.CapabilityMinimaStruct.SubscriptionsPerFabric: uint16 3
+OperationalCredentials.CurrentFabricIndex: datatype.FabricIndex 0
+OperationalCredentials.CsrRequest.IsForUpdateNoc: bool false
+GroupKeyManagement.GroupKeyMap: none
+GroupKeyManagement.GroupTable: none
+GroupKeyManagement.MaxGroupsPerFabric: uint16 0
+GroupKeyManagement.MaxGroupKeysPerFabric: uint16 1
+GroupKeyManagement.GroupKeySetStruct.GroupKeyMulticastPolicy: uint8 0
+FixedLabel.LabelList: none
+UserLabel.LabelList: none
+IcdManagement.IdleModeDuration: uint32 1
+IcdManagement.ActiveModeDuration: uint32 300
+IcdManagement.ActiveModeThreshold: uint16 300
+IcdManagement.RegisteredClients: none
+IcdManagement.IcdCounter: uint32 0
+IcdManagement.ClientsSupportedPerFabric: uint16 1
+IcdManagement.UserActiveModeTriggerHint: uint32 0
+IcdManagement.MaximumCheckInBackoff: uint32 1
+IcdManagement.MonitoringRegistrationStruct.ClientType: uint8 0
+OvenCavityOperationalState.CountdownTime: <nil> <nil>
+OvenCavityOperationalState.OperationalError: operationalstate.ErrorStateStruct {ErrorStateId:0 ErrorStateLabel:<nil> ErrorStateDetails:<nil>}
+OvenCavityOperationalState.OperationalStateStruct.OperationalStateId: uint8 0
+OvenCavityOperationalState.ErrorStateStruct.ErrorStateId: uint8 0
+ModeSelect.StandardNamespace: <nil> <nil>
+ModeSelect.OnMode: <nil> <nil>
+SmokeCoAlarm.Unmounted: bool false
+MicrowaveOvenControl.SetCookingParameters.CookTime: uint32 30
+MicrowaveOvenControl.SetCookingParameters.PowerSetting: none
+MicrowaveOvenControl.SetCookingParameters.StartAfterSetting: bool false
+OperationalState.CountdownTime: <nil> <nil>
+OperationalState.OperationalError: operationalstate.ErrorStateStruct {ErrorStateId:0 ErrorStateLabel:<nil> ErrorStateDetails:<nil>}
+OperationalState.OperationalStateStruct.OperationalStateId: uint8 0
+OperationalState.ErrorStateStruct.ErrorStateId: uint8 0
+RvcOperationalState.CountdownTime: <nil> <nil>
+RvcOperationalState.OperationalError: rvcoperationalstate.ErrorStateStruct {ErrorStateId:0 ErrorStateLabel:<nil> ErrorStateDetails:<nil>}
+RvcOperationalState.OperationalStateStruct.OperationalStateId: uint8 0
+RvcOperationalState.ErrorStateStruct.ErrorStateId: uint8 0
+TemperatureAlarm.SetTemperatureAlarmThresholds.MinorOverTemperatureThreshold: int16 32765
+TemperatureAlarm.SetTemperatureAlarmThresholds.MinorUnderTemperatureThreshold: int16 -27314
+Groupcast.MembershipStruct.McastAddrPolicy: uint8 0
+Groupcast.GroupcastTesting.DurationSeconds: uint16 60
+HepaFilterMonitoring.LastChangedTime: <nil> <nil>
+ActivatedCarbonFilterMonitoring.LastChangedTime: <nil> <nil>
+WaterTankLevelMonitoring.LastChangedTime: <nil> <nil>
+BooleanStateConfiguration.SensorFault: uint16 0
+ValveConfigurationAndControl.DefaultOpenLevel: uint8 100
+ValveConfigurationAndControl.ValveFault: uint16 0
+ValveConfigurationAndControl.LevelStep: uint8 1
+ElectricalPowerMeasurement.Ranges: none
+ElectricalPowerMeasurement.Voltage: <nil> <nil>
+ElectricalPowerMeasurement.ActiveCurrent: <nil> <nil>
+ElectricalPowerMeasurement.ReactiveCurrent: <nil> <nil>
+ElectricalPowerMeasurement.ApparentCurrent: <nil> <nil>
+ElectricalPowerMeasurement.ReactivePower: <nil> <nil>
+ElectricalPowerMeasurement.ApparentPower: <nil> <nil>
+ElectricalPowerMeasurement.RmsVoltage: <nil> <nil>
+ElectricalPowerMeasurement.RmsCurrent: <nil> <nil>
+ElectricalPowerMeasurement.RmsPower: <nil> <nil>
+ElectricalPowerMeasurement.Frequency: <nil> <nil>
+ElectricalPowerMeasurement.PowerFactor: <nil> <nil>
+ElectricalPowerMeasurement.NeutralCurrent: <nil> <nil>
+ElectricalEnergyMeasurement.CumulativeEnergyReset: <nil> <nil>
+ElectricalEnergyMeasurement.CumulativeEnergyResetStruct.ImportedResetTimestamp: <nil> <nil>
+ElectricalEnergyMeasurement.CumulativeEnergyResetStruct.ExportedResetTimestamp: <nil> <nil>
+ElectricalEnergyMeasurement.CumulativeEnergyResetStruct.ImportedResetSystime: <nil> <nil>
+ElectricalEnergyMeasurement.CumulativeEnergyResetStruct.ExportedResetSystime: <nil> <nil>
+WaterHeaterManagement.WaterHeaterBoostInfoStruct.OneShot: bool false
+WaterHeaterManagement.WaterHeaterBoostInfoStruct.EmergencyBoost: bool false
+CommodityPrice.CommodityPriceStruct.Components: none
+DeviceEnergyManagement.CostStruct.Currency: uint16 0
+EnergyEvse.UserMaximumChargeCurrent: int64 0
+EnergyEvse.RandomizationDelayWindow: uint32 600
+EnergyEvse.ApproximateEvEfficiency: <nil> <nil>
+EnergyEvse.ChargingTargetStruct.TargetSoC: uint8 0
+EnergyEvse.ChargingTargetStruct.AddedEnergy: int64 0
+DoorLock.LedSettings: uint8 0
+DoorLock.SoundVolume: uint8 0
+DoorLock.DefaultConfigurationRegister: uint16 0
+DoorLock.EnableLocalProgramming: bool true
+DoorLock.EnableOneTouchLocking: bool false
+DoorLock.EnableInsideStatusLed: bool false
+DoorLock.EnablePrivacyModeButton: bool false
+DoorLock.LocalProgrammingFeatures: uint8 0
+DoorLock.SendPinOverTheAir: bool false
+DoorLock.SecurityLevel: none
+WindowCovering.Type: uint8 0
+WindowCovering.NumberOfActuationsLift: uint16 0
+WindowCovering.NumberOfActuationsTilt: uint16 0
+WindowCovering.CurrentPositionLiftPercentage: <nil> <nil>
+WindowCovering.CurrentPositionTiltPercentage: <nil> <nil>
+WindowCovering.OperationalStatus: uint8 0
+WindowCovering.TargetPositionLiftPercent100ths: <nil> <nil>
+WindowCovering.TargetPositionTiltPercent100ths: <nil> <nil>
+WindowCovering.EndProductType: uint8 0
+WindowCovering.CurrentPositionLiftPercent100ths: <nil> <nil>
+WindowCovering.CurrentPositionTiltPercent100ths: <nil> <nil>
+WindowCovering.Mode: uint8 0
+WindowCovering.SafetyStatus: uint16 0
+ClosureControl.CountdownTime: <nil> <nil>
+ClosureControl.OverallCurrentState: <nil> <nil>
+ClosureControl.OverallTargetState: <nil> <nil>
+ClosureControl.OverallCurrentStateStruct.Position: <nil> <nil>
+ClosureControl.OverallCurrentStateStruct.Latch: <nil> <nil>
+ClosureControl.OverallCurrentStateStruct.SecureState: <nil> <nil>
+ClosureControl.OverallTargetStateStruct.Position: <nil> <nil>
+ClosureControl.OverallTargetStateStruct.Latch: <nil> <nil>
+ClosureControl.MoveTo.Speed: uint8 0
+ClosureDimension.CurrentState: <nil> <nil>
+ClosureDimension.TargetState: <nil> <nil>
+ClosureDimension.Resolution: uint16 1
+ClosureDimension.StepValue: uint16 1
+ClosureDimension.UnitRange: <nil> <nil>
+ClosureDimension.DimensionStateStruct.Position: <nil> <nil>
+ClosureDimension.DimensionStateStruct.Latch: <nil> <nil>
+ClosureDimension.SetTarget.Speed: uint8 0
+ClosureDimension.Step.Speed: uint8 0
+ServiceArea.SelectedAreas: none
+ServiceArea.CurrentArea: <nil> <nil>
+ServiceArea.EstimatedEndTime: <nil> <nil>
+ServiceArea.Progress: none
+PumpConfigurationAndControl.MaxPressure: <nil> <nil>
+PumpConfigurationAndControl.MaxSpeed: <nil> <nil>
+PumpConfigurationAndControl.MaxFlow: <nil> <nil>
+PumpConfigurationAndControl.MinConstPressure: <nil> <nil>
+PumpConfigurationAndControl.MaxConstPressure: <nil> <nil>
+PumpConfigurationAndControl.MinCompPressure: <nil> <nil>
+PumpConfigurationAndControl.MaxCompPressure: <nil> <nil>
+PumpConfigurationAndControl.MinConstSpeed: <nil> <nil>
+PumpConfigurationAndControl.MaxConstSpeed: <nil> <nil>
+PumpConfigurationAndControl.MinConstFlow: <nil> <nil>
+PumpConfigurationAndControl.MaxConstFlow: <nil> <nil>
+PumpConfigurationAndControl.MinConstTemp: <nil> <nil>
+PumpConfigurationAndControl.MaxConstTemp: <nil> <nil>
+PumpConfigurationAndControl.PumpStatus: uint16 0
+PumpConfigurationAndControl.Capacity: <nil> <nil>
+PumpConfigurationAndControl.Speed: <nil> <nil>
+PumpConfigurationAndControl.LifetimeRunningHours: uint32 0
+PumpConfigurationAndControl.Power: <nil> <nil>
+PumpConfigurationAndControl.LifetimeEnergyConsumed: uint32 0
+PumpConfigurationAndControl.OperationMode: uint8 0
+PumpConfigurationAndControl.ControlMode: uint8 0
+Thermostat.OutdoorTemperature: <nil> <nil>
+Thermostat.AbsMinHeatSetpointLimit: int16 700
+Thermostat.AbsMaxHeatSetpointLimit: int16 3000
+Thermostat.AbsMinCoolSetpointLimit: int16 1600
+Thermostat.AbsMaxCoolSetpointLimit: int16 3200
+Thermostat.LocalTemperatureCalibration: int8 0
+Thermostat.OccupiedCoolingSetpoint: int16 2600
+Thermostat.OccupiedHeatingSetpoint: int16 2000
+Thermostat.UnoccupiedCoolingSetpoint: int16 2600
+Thermostat.UnoccupiedHeatingSetpoint: int16 2000
+Thermostat.MinHeatSetpointLimit: none
+Thermostat.MaxHeatSetpointLimit: none
+Thermostat.MinCoolSetpointLimit: none
+Thermostat.MaxCoolSetpointLimit: none
+Thermostat.MinSetpointDeadBand: int8 20
+Thermostat.RemoteSensing: uint8 0
+Thermostat.ThermostatRunningMode: uint8 0
+Thermostat.TemperatureSetpointHold: uint8 0
+Thermostat.TemperatureSetpointHoldDuration: <nil> <nil>
+Thermostat.SetpointChangeSource: uint8 0
+Thermostat.SetpointChangeAmount: <nil> <nil>
+Thermostat.EmergencyHeatDelta: uint8 255
+Thermostat.AcType: uint8 0
+Thermostat.AcCapacity: uint16 0
+Thermostat.AcRefrigerantType: uint8 0
+Thermostat.AcCompressorType: uint8 0
+Thermostat.AcErrorCode: uint32 0
+Thermostat.AcLouverPosition: uint8 0
+Thermostat.AcCoilTemperature: <nil> <nil>
+Thermostat.AcCapacityFormat: uint8 0
+Thermostat.SetpointHoldExpiryTimestamp: <nil> <nil>
+Thermostat.PresetTypeStruct.NumberOfPresets: uint8 0
+Thermostat.PresetTypeStruct.PresetTypeFeatures: uint16 0
+Thermostat.ScheduleTypeStruct.NumberOfSchedules: uint8 0
+Thermostat.ScheduleTypeStruct.ScheduleTypeFeatures: uint16 0
+Thermostat.PresetStruct.Name: <nil> <nil>
+Thermostat.PresetStruct.CoolingSetpoint: int16 2600
+Thermostat.PresetStruct.HeatingSetpoint: int16 2000
+Thermostat.PresetStruct.BuiltIn: bool false
+Thermostat.ScheduleStruct.Transitions: none
+Thermostat.ScheduleStruct.BuiltIn: bool false
+Thermostat.SetpointChange.Occupancy: uint8 1
+FanControl.Step.Wrap: bool false
+FanControl.Step.LowestOff: bool true
+ThermostatUserInterfaceConfiguration.ScheduleProgrammingVisibility: uint8 0
+ColorControl.RemainingTime: uint16 0
+IlluminanceMeasurement.LightSensorType: <nil> <nil>
+TemperatureMeasurement.Tolerance: uint16 0
+PressureMeasurement.Tolerance: uint16 0
+PressureMeasurement.ScaledTolerance: uint16 0
+FlowMeasurement.Tolerance: uint16 0
+OccupancySensing.PirOccupiedToUnoccupiedDelay: uint16 0
+OccupancySensing.PirUnoccupiedToOccupiedDelay: uint16 0
+OccupancySensing.PirUnoccupiedToOccupiedThreshold: uint8 1
+OccupancySensing.UltrasonicOccupiedToUnoccupiedDelay: uint16 0
+OccupancySensing.UltrasonicUnoccupiedToOccupiedDelay: uint16 0
+OccupancySensing.UltrasonicUnoccupiedToOccupiedThreshold: uint8 1
+OccupancySensing.PhysicalContactOccupiedToUnoccupiedDelay: uint16 0
+OccupancySensing.PhysicalContactUnoccupiedToOccupiedDelay: uint16 0
+OccupancySensing.PhysicalContactUnoccupiedToOccupiedThreshold: uint8 1
+AmbientContextSensing.ObjectCount: uint16 0
+AmbientContextSensing.semtag.MfgCode: <nil> <nil>
+AmbientContextSensing.semtag.Label: <nil> <nil>
+AmbientContextSensing.AmbientContextDetectStarted.ObjectCount: <nil> <nil>
+Channel.ChannelList: none
+Channel.Lineup: <nil> <nil>
+Channel.CurrentChannel: <nil> <nil>
+Channel.GetProgramGuide.ChannelList: none
+Channel.GetProgramGuide.PageToken: <nil> <nil>
+Channel.GetProgramGuide.RecordingFlag: <nil> <nil>
+Channel.GetProgramGuide.ExternalIdList: none
+Channel.PageTokenStruct.Limit: uint16 0
+Channel.ProgramGuideResponse.ProgramList: none
+Channel.ChannelPagingStruct.PreviousToken: <nil> <nil>
+Channel.ChannelPagingStruct.NextToken: <nil> <nil>
+Channel.ProgramStruct.AudioLanguages: none
+Channel.ProgramStruct.Ratings: none
+Channel.ProgramStruct.SeriesInfo: <nil> <nil>
+Channel.ProgramStruct.CategoryList: none
+Channel.ProgramStruct.CastList: none
+Channel.ProgramStruct.ExternalIdList: none
+Channel.RecordProgram.ExternalIdList: none
+Channel.CancelRecordProgram.ExternalIdList: none
+TargetNavigator.CurrentTarget: uint8 255
+TargetNavigator.TargetUpdated.CurrentTarget: uint8 255
+MediaPlayback.StartTime: <nil> <nil>
+MediaPlayback.Duration: <nil> <nil>
+MediaPlayback.SampledPosition: <nil> <nil>
+MediaPlayback.PlaybackSpeed: float32 0
+MediaPlayback.SeekRangeEnd: <nil> <nil>
+MediaPlayback.SeekRangeStart: <nil> <nil>
+MediaPlayback.ActiveAudioTrack: <nil> <nil>
+MediaPlayback.AvailableAudioTracks: <nil> <nil>
+MediaPlayback.ActiveTextTrack: <nil> <nil>
+MediaPlayback.AvailableTextTracks: <nil> <nil>
+MediaPlayback.TrackAttributesStruct.Characteristics: <nil> <nil>
+MediaPlayback.TrackAttributesStruct.DisplayName: <nil> <nil>
+MediaPlayback.Rewind.AudioAdvanceUnmuted: bool false
+MediaPlayback.FastForward.AudioAdvanceUnmuted: bool false
+MediaPlayback.StateChanged.AudioAdvanceUnmuted: bool false
+ContentLauncher.AcceptHeader: none
+ContentLauncher.SupportedStreamingProtocols: uint32 0
+ContentLauncher.LaunchContent.UseCurrentContext: bool true
+ContentLauncher.ParameterStruct.ExternalIdList: none
+ContentLauncher.TrackPreferenceStruct.Characteristics: <nil> <nil>
+ApplicationLauncher.CurrentApp: <nil> <nil>
+ContentControl.AddBonusTime.BonusTime: uint32 300
+CameraAvStreamManagement.HardPrivacyModeOn: bool false
+CameraAvStreamManagement.MicrophoneAgcEnabled: bool true
+CameraAvStreamManagement.ImageFlipHorizontal: bool false
+CameraAvStreamManagement.ImageFlipVertical: bool false
+CameraAvStreamManagement.StatusLightEnabled: bool true
+CameraAvStreamManagement.ImageRotationDiscreteAngles: uint16 0
+CameraAvStreamManagement.VideoStreamStruct.WatermarkEnabled: bool false
+CameraAvStreamManagement.VideoStreamStruct.OsdEnabled: bool false
+CameraAvStreamManagement.VideoStreamStruct.ReferenceCount: uint8 0
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.PanDelta: int16 0
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.TiltDelta: int16 0
+CameraAvSettingsUserLevelManagement.MptzRelativeMove.ZoomDelta: int8 0
+CameraAvSettingsUserLevelManagement.DptzRelativeMove.DeltaX: int16 0
+CameraAvSettingsUserLevelManagement.DptzRelativeMove.DeltaY: int16 0
+CameraAvSettingsUserLevelManagement.DptzRelativeMove.ZoomDelta: int8 0
+CommodityTariff.DayEntryStruct.RandomizationType: uint8 0
+EcosystemInformation.EcosystemDeviceStruct.DeviceNameLastEdit: uint64 0
+EcosystemInformation.EcosystemDeviceStruct.UniqueLocationIdsLastEdit: uint64 0
+EcosystemInformation.EcosystemLocationStruct.LocationDescriptorLastEdit: uint64 0
+CommissionerControl.SupportedDeviceCategories: uint32 0
+CommissionerControl.CommissionNode.ResponseTimeoutSeconds: uint16 30

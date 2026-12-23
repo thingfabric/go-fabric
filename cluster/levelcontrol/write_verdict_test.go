@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package levelcontrol_test
 
@@ -39,9 +39,9 @@ func (l *laterHost) SetOnLevel(context.Context, *uint8) error {
 // changed — whatever the host's state reads when the setter returns.
 // matter.js notes a change, and runs a reactor, only for a value that
 // differs from the held one (packages/node/src/behavior/state/managed/
-// Datasource.ts:1692-1708 at db91886c, #noteIfChanged); its
+// Datasource.ts:1692-1708 at effbe2151, #noteIfChanged); its
 // LevelControlServer reacts to OnOff's onOff$Changed alone
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:253-255),
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:275-277),
 // not to a write of Options or OnLevel.
 func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()

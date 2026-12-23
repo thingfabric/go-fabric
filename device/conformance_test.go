@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -141,7 +141,7 @@ func part(t *testing.T, owner *Device, name string, conds []string, with ...Decl
 // (namespace 0x44, tag 0x06), ClosurePanelTag.Lift (0x45, 0x00) and
 // CommodityTariffCommodityTag.ElectricalEnergy (0x0D, 0x00), the ids of
 // packages/node/src/tags/{ClosureTag,ClosurePanelTag,
-// CommodityTariffCommodityTag}.ts at db91886c.
+// CommodityTariffCommodityTag}.ts at effbe2151.
 var fixtureTags = map[string][]SemanticTag{
 	"Closure":                {closureDoorTag},
 	"ClosurePanel":           {{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x45, Tag: 0x00}},
@@ -261,7 +261,7 @@ var fixtures = map[string]fixture{
 	"OccupancySensor": {with: opts(feat(0x0406, occdef.FeaturePassiveInfrared))},
 	// The composites' components are parts (brief 27-B §4): matter.js
 	// counts a simple component only on an endpoint below the composite
-	// (DeviceTypeConformance.ts:596-613 at db91886c).
+	// (DeviceTypeConformance.ts:596-613 at effbe2151).
 	"FloodlightCamera": {parts: func(t *testing.T, d *Device) {
 		t.Helper()
 		part(t, d, "OnOffLight", nil)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientInvokeTest.ts at
 // 862ad75f: the controller's invokes through a client node, on fabrictest
@@ -49,8 +49,8 @@ func TestClientInvokeParity(t *testing.T) {
 		// ClientInvokeTest.ts:382-415: on and toggle share a batch, the
 		// second on goes into one of its own.
 		{"batches different commands together while splitting duplicates", []datatype.CommandID{onoffdef.CmdOn, onoffdef.CmdToggle, onoffdef.CmdOn}, true},
-		// :973-1003: two toggles of one tick — one path twice — leave the
-		// light as it was.
+		// ClientInvokeTest.ts:975-1005: two toggles of one tick — one path
+		// twice — leave the light as it was.
 		{"splits duplicate command paths into separate batches", []datatype.CommandID{onoffdef.CmdToggle, onoffdef.CmdToggle}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {

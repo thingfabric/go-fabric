@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -225,8 +225,8 @@ var hostCases = map[uint32]hostCase{
 	// getters are what Get reads, OnFabricRemoved and the Attach and
 	// fail-safe methods the node's wiring.
 	uint32(h_jfds.ClusterID): {kit: kitOf[*jointfabric.Datastore](), host: hostOf[h_jfds.Host](wrapseam.Wrap[h_jfds.Server, *h_jfds.Server]), covered: []string{
-		"AdminList", "AnchorNodeID", "AnchorRootCA", "AnchorVendorID", "AttachNode", "EndpointBindingList", "EndpointGroupIDList", "FriendlyName",
-		"GroupKeySetList", "GroupList", "NodeACLList", "NodeEndpointList", "NodeKeySetList", "NodeList", "Status",
+		"AdminList", "AnchorNodeID", "AnchorRootCA", "AnchorVendorID", "AttachMatterTime", "AttachNode", "EndpointBindingList", "EndpointGroupIDList", "FriendlyName",
+		"GroupKeySetList", "GroupList", "NodeACLList", "NodeEndpointList", "NodeKeySetList", "NodeList", "RequiresMatterTime", "Status",
 	}},
 	uint32(h_jfa.ClusterID): {kit: kitOf[*jointfabric.Administrator](), host: hostOf[h_jfa.Host](wrapseam.Wrap[h_jfa.Server, *h_jfa.Server]), covered: []string{
 		"AttachCommissionerReach", "AttachFailSafe", "AttachNode", "OnCommissioningComplete", "OnFailSafeExpired",

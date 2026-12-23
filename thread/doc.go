@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package thread is the module's codec for the Thread operational dataset
 // and the MeshCoP TLV stream it is written in (Thread spec §8.10), and the
@@ -9,8 +9,8 @@
 //
 // Two readings of a dataset live here, each after its reference:
 //
-//   - [DecodeDataset] and [OperationalDataset] are a port of
-//     matter.js packages/protocol/src/thread/ at 862ad75f — [WalkTLVs] and
+//   - [DecodeDataset] and [OperationalDataset] have the behaviour of
+//     matter.js packages/protocol/src/thread/ at effbe2151 — [WalkTLVs] and
 //     [EncodeTLVs] are BasicTlvCodec.ts, [TLVType] is meshcopTlvTypes.ts,
 //     [SecurityPolicy] is SecurityPolicy.ts, [OperationalDataset] is
 //     OperationalDataset.ts, and the sentinel errors are errors.ts and the
@@ -21,14 +21,14 @@
 //     a dataset built in memory canonically throughout. The commissioner
 //     reads datasets this way.
 //   - [DatasetView] is connectedhomeip's OperationalDatasetView
-//     (src/lib/support/ThreadOperationalDataset.cpp at 6170af84): the first
+//     (src/lib/support/ThreadOperationalDataset.cpp at 043d5633): the first
 //     sub-TLV of each type, held to chip's sizes. The cluster servers that
 //     judge a dataset by chip's rules read it this way (cluster/netinfra,
 //     cluster/threadbr).
 //
 // [NodeDiagnostics] and the types it carries are the diagnostics of a
 // Thread node after matter.js packages/thread-br-client/src/diagnostic/
-// DiagnosticResponse.ts and tlv/diag/ at 862ad75f: what a border-router
+// DiagnosticResponse.ts and tlv/diag/ at effbe2151: what a border-router
 // adapter (thread/otbr) reads and the ThreadNetworkDiagnostics server
 // serves.
 //

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -77,14 +77,14 @@ type TimeFormatLocalizationConfig struct {
 // is CONSTRAINT_ERROR: the model constraint is "in
 // supportedCalendarTypes", enforced by matter.js's validator
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
-// db91886c) — and
+// effbe2151) — and
 // by the generated runtime before the sink sees the value
 // (specserver.Elements.ValidateWrite) — and
 // by connectedhomeip (src/app/clusters/time-format-localization-server/
-// TimeFormatLocalizationCluster.cpp WriteImpl :133-141,
-// IsSupportedCalendarType :30-52, at the harness pin
+// TimeFormatLocalizationCluster.cpp WriteImpl TimeFormatLocalizationCluster.cpp:133-141,
+// IsSupportedCalendarType TimeFormatLocalizationCluster.cpp:30-52, at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9). HourFormat takes any value
-// of its enum (:127-131).
+// of its enum (TimeFormatLocalizationCluster.cpp:127-131).
 func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Server, error) {
 	if cfg.HourFormat == nil {
 		return nil, fmt.Errorf("%w: TimeFormatLocalization: no HourFormat", ErrLocalizationConfig)

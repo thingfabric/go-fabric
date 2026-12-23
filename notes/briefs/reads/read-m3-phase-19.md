@@ -374,7 +374,7 @@ Source: register.json entries with `status: partial`, path under `packages/node/
 | refuses a commit whose settled presets an observer stripped the handle from | 167 |
 
 ### packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts  (register.json:1132)
-- reason: The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; a behavior type's defaults and an endpoint's options are one ThermostatConfig.Presets in Go. The seed case is missing: it plants a value under the attribute's pre-accessor storage key, and the Go server never stored presets anywhere but its PresetStore.
+- reason: The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; ThermostatConfig.Presets is both, the behavior's defaults and the endpoint's options, in Go. The seed case is missing: it plants a value under the attribute's pre-accessor storage key, and the Go server never stored presets anywhere but its PresetStore.
 - until: None  class: None
 | missing title | matter.js line |
 |---|---|

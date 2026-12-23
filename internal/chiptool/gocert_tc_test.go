@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -48,9 +48,8 @@ type termsRun struct {
 func (r *termsRun) pair(th *goTH, tc *commissioner.TermsAndConditionsAcknowledgement) (*client.Node, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 	defer cancel()
-	off := false
 	return r.ctrl.Pair(ctx, th.dut.info.manualCode, gocontroller.PairOptions{
-		AutoSubscribe: &off, OnAttestationFailure: attestation.Accept(), TermsAndConditions: tc,
+		AutoSubscribe: client.AutoSubscribeOff, OnAttestationFailure: attestation.Policy{On: attestation.Accept}, TermsAndConditions: tc,
 	})
 }
 

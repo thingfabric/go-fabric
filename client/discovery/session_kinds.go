@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
@@ -17,7 +17,7 @@ import (
 
 // FindInstance finds one device and returns it — matter.js InstanceDiscovery
 // (packages/node/src/behavior/system/controller/discovery/InstanceDiscovery.ts:18-46
-// at db91886c): the first device found is the result and stops the
+// at effbe2151): the first device found is the result and stops the
 // search (:25-32); once found, a later interruption is ignored (:37-39);
 // none found is [ErrDeviceNotDiscovered] (:41-45).
 func FindInstance(ctx context.Context, transports []Transport, opts SessionOptions) *Session[Candidate] {
@@ -60,8 +60,8 @@ func (k *instanceKind) onStop(*Session[Candidate]) {}
 // FindAll finds every device within opts.Timeout, or until stopped or
 // cancelled — matter.js ContinuousDiscovery (ContinuousDiscovery.ts:18-44):
 // found, when set, is called as each device is found (the discovered
-// observable, :30-32); the result lists them when a timeout bounds the
-// search and is empty otherwise (:34-40). found gets ctx without its
+// observable, :31-32); the result lists them when a timeout bounds the
+// search and is empty otherwise (:35-40). found gets ctx without its
 // cancellation: a notification, which the search's own ctx keeps
 // governing.
 func FindAll(ctx context.Context, transports []Transport, opts SessionOptions, found func(ctx context.Context, c Candidate)) *Session[[]Candidate] {
@@ -99,10 +99,10 @@ func (k *continuousKind) onStop(*Session[[]Candidate]) {}
 
 // CrossDeviceStagger is the delay between the race's attempts on
 // different devices — matter.js CROSS_DEVICE_STAGGER_DELAY
-// (ParallelPaseDiscovery.ts:30 at db91886c): the first starts at once,
+// (ParallelPaseDiscovery.ts:30 at effbe2151): the first starts at once,
 // each next one a slot after the one before while that one still runs.
 // matter.js counts the slot from every attempt found before, ended or not
-// (ParallelPaseDiscovery.ts:111-112 at db91886c); here an attempt that has
+// (ParallelPaseDiscovery.ts:111-112 at effbe2151); here an attempt that has
 // ended holds no slot, and with none running the next starts at once
 // (review II, R2-P3-ble-01, R2-P3-ctl-lan-06). A start waits at most
 // raceStaggerCeiling, and at most maxRaceAttempts hold a place at once.
@@ -122,7 +122,7 @@ const CrossDeviceStagger = time.Second
 // and the controller's inboundUnsecuredAckWaitLimit
 // (client/exchange/manager.go:1120). matter.js starts every candidate's
 // attempt after its stagger and bounds neither the attempts running nor
-// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at db91886c;
+// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at effbe2151;
 // review II, owner decision 55, R2-P3-ctl-lan-06, R2-P3-ble-01).
 const maxRaceAttempts = 16
 
@@ -210,11 +210,11 @@ func AttemptAnswered(ctx context.Context) {
 // ends — beside the 16, at most 16 such ended attempts still run until
 // they return. matter.js has neither bound (docs/guides/limits.md). Otherwise it is
 // matter.js ParallelPaseDiscovery (ParallelPaseDiscovery.ts:46-240 at
-// db91886c):
+// effbe2151):
 //
 //   - the race is decided on a win, an interruption before one, or the
 //     end of the search without one; from then no attempt starts and win
-//     refuses every attempt (:81-125, :167-172, :191-197 — stop and
+//     refuses every attempt (ParallelPaseDiscovery.ts:81-125, :167-172, :191-197 — stop and
 //     onInterrupt; onCancel now sits between them);
 //   - the winner stops the search, the others' contexts end (:88-109:
 //     abortLoser :88-94 ends the others' contexts, winOnPase :96-109);
@@ -223,7 +223,7 @@ func AttemptAnswered(ctx context.Context) {
 //     an [*AggregateError] of the attempts' own errors (a loser's
 //     cancellation is none), else [ErrDiscoveryIncomplete] (:199-238).
 //
-// It reports only after every attempt has finished (:210-221).
+// It reports only after every attempt has finished (ParallelPaseDiscovery.ts:215-221).
 func Race[W any](ctx context.Context, transports []Transport, opts SessionOptions, attempt Attempt[W]) *Session[W] {
 	return startRace(ctx, transports, opts, attempt, nil, "No attempt succeeded")
 }
@@ -256,7 +256,7 @@ func PASERace[W any](ctx context.Context, transports []Transport, opts SessionOp
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout
 	}
-	return startRace(ctx, transports, opts, attempt, nil, "No PASE session could be established")
+	return startRace(ctx, transports, opts, attempt, nil, "PASE succeeded with none of the devices")
 }
 
 func startRace[W any](ctx context.Context, transports []Transport, opts SessionOptions, attempt Attempt[W], accept func(*Session[W], Candidate) bool, failure string) *Session[W] {
@@ -550,7 +550,7 @@ func (k *raceKind[W]) ended(s *Session[W], a *raceAttempt) {
 }
 
 // run is one registered attempt (registerAttempt,
-// ParallelPaseDiscovery.ts:81-161 at db91886c).
+// ParallelPaseDiscovery.ts:81-161 at effbe2151).
 func (k *raceKind[W]) run(s *Session[W], c Candidate, a *raceAttempt) {
 	select {
 	case <-a.release:
@@ -611,16 +611,17 @@ func (k *raceKind[W]) onStop(*Session[W]) {
 	}
 }
 
-// onCancel passes a cancel that comes after a candidate won PASE to the
-// winner: its attempt's context ends with the reason, and the discovery
-// is not interrupted — the winner's outcome decides, and it may still
-// succeed when its operation can no longer be canceled. Before the win it
-// reports false, and the cancel interrupts the discovery. Mirrors matter.js
-// packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:178-185
-// at db91886c (onCancel; the winner's AbortController kept at :102).
+// onCancel is asked first when a race is canceled. With a winner the race
+// itself goes on, and the reason ends the context of the winner's attempt;
+// what that attempt returns is the outcome, and it may be a success, if it had
+// got too far to stop. Without one it reports false, and the discovery is
+// interrupted.
+// Mirrors matter.js packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:178-185
+// at effbe2151 (onCancel; the winner's AbortController kept at
+// ParallelPaseDiscovery.ts:102).
 //
-// Once the winner's attempt has returned, a cancel is taken without effect
-// and logged at DEBUG only (P10-api-6702).
+// Once the winner's attempt has returned, a cancel is taken without effect and
+// logged at DEBUG only (P10-api-6702).
 func (k *raceKind[W]) onCancel(s *Session[W], reason error) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -667,13 +668,13 @@ func (k *raceKind[W]) onComplete(s *Session[W]) (W, error) {
 		return k.winner, nil
 	}
 	if k.attemptCount == 0 {
-		return zero, fmt.Errorf("%w: %s failed: no commissionable device was discovered", ErrDeviceNotDiscovered, s)
+		return zero, fmt.Errorf("%w: %s found no device to commission", ErrDeviceNotDiscovered, s)
 	}
 	if len(k.attemptErrs) > 0 {
 		return zero, &AggregateError{
-			Message: fmt.Sprintf("%s failed: %s (%d of %d started attempt(s) failed, %d discovered)", s, k.failure, len(k.attemptErrs), k.startedCount, k.attemptCount),
+			Message: fmt.Sprintf("%s ended without a result: %s (errors from %d of %d attempts, devices found: %d)", s, k.failure, len(k.attemptErrs), k.startedCount, k.attemptCount),
 			Errs:    append([]error(nil), k.attemptErrs...),
 		}
 	}
-	return zero, fmt.Errorf("%w: %s failed: %s (%d attempt(s) started of %d discovered, all canceled or timed out)", ErrDiscoveryIncomplete, s, k.failure, k.startedCount, k.attemptCount)
+	return zero, fmt.Errorf("%w: %s ended without a result: %s (none of %d attempts was finished, devices found: %d)", ErrDiscoveryIncomplete, s, k.failure, k.startedCount, k.attemptCount)
 }

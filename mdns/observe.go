@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/miekg/dns"
@@ -32,8 +31,8 @@ const (
 	// ResponderInterfacesChanged: the addresses of an interface the
 	// responder sends on changed (Interface, Change); announcements
 	// follow (matter.js
-	// packages/protocol/src/mdns/MdnsServer.ts:40-43, :298-300 at
-	// db91886c announces again, with goodbyes for lost addresses).
+	// packages/protocol/src/mdns/MdnsServer.ts:44-47, :305-307 at
+	// effbe2151 announces again, with goodbyes for lost addresses).
 	ResponderInterfacesChanged ResponderEventKind = "interfaces-changed"
 )
 
@@ -43,13 +42,8 @@ type ResponderEvent struct {
 	At        time.Time
 	Kind      ResponderEventKind
 	Interface string
-	// Reach is a send's reach on the interface: "all" (every address
-	// family took it), "some" (some did), "failed" (every family refused
-	// it, or it did not encode) or "none" (the interface has no family the
-	// responder uses) — matter.js's per-interface send result
-	// (packages/general/src/net/dns-sd/MdnsSocket.ts:122-137, :372-441 at
-	// db91886c).
-	Reach string
+	// Reach is how far a send reached on the interface.
+	Reach Reach
 	// Instances are the instance names of the services announced.
 	Instances []string
 	// Names are a query's question names the responder owns.
@@ -64,13 +58,16 @@ type ResponderEvent struct {
 	// still has an address).
 	// A host-name move is one ChangeGained without an Interface: every
 	// interface is announced again.
-	Change string
+	Change InterfaceChange
 }
 
-// The directions of a [ResponderInterfacesChanged] event.
+// InterfaceChange is the direction of a [ResponderInterfacesChanged] event.
+type InterfaceChange string
+
+// The directions.
 const (
-	ChangeGained = "gained"
-	ChangeLost   = "lost"
+	ChangeGained InterfaceChange = "gained"
+	ChangeLost   InterfaceChange = "lost"
 )
 
 // observeChangeLocked tells the observers ifIndex's change against the
@@ -105,31 +102,21 @@ func ipStrings(ips []net.IP) []string {
 
 // OnObserve registers fn for every announcement, goodbye, answered query
 // and interface change of the responder and returns the function that
-// removes it; several observers run in registration order. fn runs on
-// the goroutine that did the work, after the responder released its
-// lock, so it may call the responder; a panic in it is logged and
+// removes it; several observers run in registration order. The events come
+// one at a time, in the order the responder produced them, on the goroutine
+// that did the work or on the one that is telling already, and after the
+// responder released its lock, so fn may call the responder; a panic in it is logged and
 // contained, and the observers after it still run. A nil fn registers
 // nothing; calling stop more than once is safe. The node's reachability
 // recorder is one user (notes/reads/2026-12-14-fact-reachability-report.md
 // §1.5, §7.4, §7.5): a responder of its own sees the queries a system
 // responder in front of it would hide.
 func (r *Responder) OnObserve(fn func(ResponderEvent)) (stop func()) {
-	if fn == nil {
-		return func() {}
-	}
-	remove := r.observers.Add(fn)
-	r.observerCount.Add(1)
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			remove()
-			r.observerCount.Add(-1)
-		})
-	}
+	return r.observers.Add(fn)
 }
 
-// maxObservedPending bounds the events one critical section collects
-// for the observers; the oldest beyond it are dropped.
+// maxObservedPending bounds the events that wait for the observers, also
+// while one of them takes its time; the oldest beyond it are dropped.
 const maxObservedPending = 256
 
 // observeLocked stamps e and keeps it for the observers, who get it once
@@ -142,12 +129,22 @@ func (r *Responder) observeLocked(e ResponderEvent) {
 	if len(r.observed) >= maxObservedPending {
 		r.observed = slices.Delete(r.observed, 0, 1)
 	}
+	if len(r.observed) == 0 {
+		r.telling.Add(r.tellObserved)
+	}
 	r.observed = append(r.observed, e)
 }
 
-// unlock releases r.mu and then hands the observers the events the
-// critical section collected, in order: no observer runs under the lock.
+// unlock releases r.mu and then has the observers told what waits for
+// them, in order: no observer runs under the lock.
 func (r *Responder) unlock() {
+	r.mu.Unlock()
+	r.telling.Deliver(false)
+}
+
+// tellObserved tells the observers every event that waits.
+func (r *Responder) tellObserved() {
+	r.mu.Lock()
 	pending := r.observed
 	r.observed = nil
 	r.mu.Unlock()
@@ -157,36 +154,22 @@ func (r *Responder) unlock() {
 }
 
 // observing reports whether an observer listens.
-func (r *Responder) observing() bool { return r.observerCount.Load() > 0 }
-
-// String names the reach as a [ResponderEvent] carries it.
-func (a reach) String() string {
-	switch a {
-	case reachAll:
-		return "all"
-	case reachSome:
-		return "some"
-	case reachFailed:
-		return "failed"
-	default:
-		return "none"
-	}
-}
+func (r *Responder) observing() bool { return r.observers.Len() > 0 }
 
 // observePublishLocked reports one publication on l: its goodbyes and
 // its announcement, with the send's reach. Caller holds r.mu.
-func (r *Responder) observePublishLocked(l link, services map[string]bool, all, goodbye, announced bool, rc reach) {
+func (r *Responder) observePublishLocked(l link, services map[string]bool, all, goodbye, announced bool, rc Reach) {
 	var instances []string
-	for _, key := range r.order {
-		if e := r.services[key]; e != nil && (all || services[key]) {
+	for key, e := range r.services.All() {
+		if all || services[key] {
 			instances = append(instances, e.svc.InstanceName)
 		}
 	}
 	if goodbye {
-		r.observeLocked(ResponderEvent{Kind: ResponderGoodbye, Interface: l.name, Reach: rc.String()})
+		r.observeLocked(ResponderEvent{Kind: ResponderGoodbye, Interface: l.name, Reach: rc})
 	}
 	if announced {
-		r.observeLocked(ResponderEvent{Kind: ResponderAnnounced, Interface: l.name, Reach: rc.String(), Instances: instances})
+		r.observeLocked(ResponderEvent{Kind: ResponderAnnounced, Interface: l.name, Reach: rc, Instances: instances})
 	}
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -302,7 +302,7 @@ func TestRead_WildcardEndpointFansOut(t *testing.T) {
 	}
 	results := d.Read(context.Background(), contract.InternalSubject(), path)
 
-	// Wildcard endpoint expansion (Matter §4.5.4): the generator
+	// Wildcard endpoint expansion (Matter §8.2.1.6): the generator
 	// emits paths ONLY for endpoints where the requested cluster
 	// actually exists. Endpoints without the cluster — root (no
 	// 0x0006), aggregator (no 0x0006 on the bare fake) — are
@@ -419,8 +419,8 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 // a priming report and a change report use for the same cluster. matter.js
 // builds every cluster's attribute list in Scope.membersOf order, a
 // globals-only cluster's included
-// (packages/node/src/node/integration/ProtocolService.ts:457-531 at
-// db91886c); DiagnosticLogs (0x0032) is one, OnOff served without a lister
+// (packages/node/src/node/integration/ProtocolService.ts:450-524 at
+// effbe2151); DiagnosticLogs (0x0032) is one, OnOff served without a lister
 // another.
 func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	t.Parallel()
@@ -486,7 +486,7 @@ func (f listingSource) MatterClusterServers() []contract.ClusterServer {
 }
 
 // TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem locks the
-// dispatcher's responsibility for synthesising the Matter §7.13.2 global
+// dispatcher's responsibility for synthesising the Matter §7.13 global
 // attributes on every cluster, even when the per-cluster the description's Attributes
 // lister enumerates only its cluster-specific surface. Per-cluster servers
 // do NOT need to list FeatureMap (0xFFFC) and ClusterRevision (0xFFFD)
@@ -577,7 +577,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 }
 
 // TestRead_WildcardEndpointSkipsEndpointsWithoutCluster verifies the
-// Matter §4.5.4 wildcard semantics: endpoints that don't host the
+// Matter §8.2.1.6 wildcard semantics: endpoints that don't host the
 // requested cluster are silently skipped, not surfaced as
 // UnsupportedCluster. The root (ID=0) and aggregator (ID=1) in the
 // fixture topology carry no cluster servers — wildcard-endpoint reads
@@ -1306,7 +1306,7 @@ func TestCurrentDataVersion_ClusterNotFound(t *testing.T) {
 // bridged endpoint's DataVersion comes from the endpoint-hosted
 // tracker: non-zero, ok=true, and IDENTICAL across calls — regardless
 // of what the (per-dispatch throwaway) server instance reports.
-// Mirrors matter.js Datasource.ts:763 at db91886c (version set once per
+// Mirrors matter.js Datasource.ts:763 at effbe2151 (version set once per
 // lifetime).
 func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 	t.Parallel()
@@ -1602,8 +1602,8 @@ func (u unsortedCommands) MatterDescribe() contract.ClusterDescription {
 // GeneratedCommandList read in ascending id order whatever order the
 // server lists them in, and the server's own slice is left as it is.
 // Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:140-141 at
-// db91886c (acceptedIds.sort, [...generatedIds].sort, ascending).
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140 at
+// effbe2151 (acceptedIds.sort, [...generatedIds].sort, ascending).
 func TestCommandListsReadAscending(t *testing.T) {
 	t.Parallel()
 	own := []datatype.CommandID{0x40, 0x00, 0x02}

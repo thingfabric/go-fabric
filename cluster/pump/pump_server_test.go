@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package pump_test
 
@@ -333,7 +333,7 @@ func TestLifetimeCounterWrites(t *testing.T) {
 		t.Error("the data version did not move")
 	}
 	// The mode the pump holds, written again, changes nothing and leaves
-	// the version (Datasource.ts:1672-1673, :1695 at db91886c).
+	// the version (Datasource.ts:1672-1673, :1695 at effbe2151).
 	before = tracked.MatterDataVersion()
 	if changedIDs, err := tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); err != nil || (len(changedIDs) > 0) || tracked.MatterDataVersion() != before {
 		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, tracked.MatterDataVersion())

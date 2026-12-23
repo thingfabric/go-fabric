@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -60,7 +60,7 @@ func dispatchReliabilityTestRequest(t *testing.T, proto, payload []byte) []byte 
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
 	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
+	peerAddr := udpRoute{peerConn.UDPAddr()}
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)

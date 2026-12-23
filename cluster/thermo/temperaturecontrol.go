@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2026 Project CHIP Authors, Apache-2.0.
 
 package thermo
 
@@ -35,19 +35,20 @@ import (
 // at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9):
 //
 //   - only the field of the server's own feature is read; the other one is
-//     ignored (HandleSetTemperature :174-217 reads TargetTemperature under
-//     TN, TargetTemperatureLevel under TL);
-//   - the own field missing is INVALID_COMMAND (:176, :196);
+//     ignored (HandleSetTemperature, TemperatureControlCluster.cpp:167-220,
+//     reads TargetTemperature under TN, TargetTemperatureLevel under TL);
+//   - the own field missing is INVALID_COMMAND;
 //   - a TargetTemperature outside MinTemperature..MaxTemperature, or with
 //     STEP not on a step from MinTemperature, is CONSTRAINT_ERROR
-//     (SetTemperatureSetpoint :119-125);
+//     (SetTemperatureSetpoint, :116-129);
 //   - a TargetTemperatureLevel not below the length of
-//     SupportedTemperatureLevels is CONSTRAINT_ERROR (:135);
+//     SupportedTemperatureLevels is CONSTRAINT_ERROR
+//     (SetSelectedTemperatureLevel, :131-140);
 //   - a change the device cannot accept now is INVALID_IN_STATE (:191,
 //     :215) — the host says so with [ErrTemperatureRefused]; any other
 //     host error is FAILURE;
 //   - on success TemperatureSetpoint / SelectedTemperatureLevel become the
-//     requested value (:127, :138);
+//     requested value;
 //   - MaxTemperature need not lie on a Step from MinTemperature: the
 //     constructor checks Step only against 1..Max-Min (:48-51).
 
@@ -82,11 +83,11 @@ var (
 )
 
 // ErrTemperatureRefused is what a [tc.TemperatureSetter] returns (or wraps)
-// when the device cannot accept a temperature change at the time — "due
-// to the design of a device it cannot accept a change in its temperature
-// setting after it has begun operation". The server answers
+// when the device cannot accept a temperature change at the time, such as
+// one built not to change its setting while it runs (Application Cluster
+// §8.2.6.1.3). The server answers
 // INVALID_IN_STATE, as connectedhomeip's HandleSetTemperature does
-// (TemperatureControlCluster.cpp:191, :215).
+// (TemperatureControlCluster.cpp:191, :215 at 043d5633).
 var ErrTemperatureRefused = errors.New("thermo: the device cannot accept the change now")
 
 // TemperatureControlServer implements [contract.ClusterServer] for
@@ -309,7 +310,7 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 		if err := s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel); err != nil {
 			if errors.Is(err, ErrTemperatureRefused) {
 				// INVALID_IN_STATE, as chip answers a change the device
-				// cannot accept (TemperatureControlCluster.cpp:191, :215).
+				// cannot accept (TemperatureControlCluster.cpp:191, :215 at 043d5633).
 				return 0, false, spec.Errorf(contract.StatusInvalidInState, "thermo: SetTemperature: %w", err)
 			}
 			return 0, false, fmt.Errorf("thermo: SetTemperature: %w", err)

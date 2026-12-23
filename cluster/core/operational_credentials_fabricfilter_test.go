@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
 import (
 	"context"
 	"testing"
+
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -17,9 +19,11 @@ import (
 // TestFabricFilteredFabricsRead — when the request has
 // FabricFiltered=true and fabricIndex=2, MatterReadFiltered(Fabrics)
 // returns only the fabric with FabricIndex==2.
-// Mirrors matter.js OperationalCredentialsBehavior.fabrics getter —
-// packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts.
+// Mirrors matter.js at effbe2151: the server keeps every fabric in its state
+// (packages/node/src/behaviors/operational-credentials/
+// OperationalCredentialsServer.ts:531-539) and a fabric-filtered read sees
+// the accessing fabric's entries
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:609-621).
 func TestFabricFilteredFabricsRead(t *testing.T) {
 	t.Parallel()
 
@@ -59,7 +63,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics): ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}
@@ -81,7 +85,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) unfiltered: ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}
@@ -101,7 +105,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase: ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}
@@ -120,7 +124,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase unfiltered: ok=false")
 		}
-		fabrics, ok := v.([]core.FabricDescriptorStruct)
+		fabrics, ok := v.([]opcredsdef.FabricDescriptorStruct)
 		if !ok {
 			t.Fatalf("expected []FabricDescriptorStruct, got %T", v)
 		}

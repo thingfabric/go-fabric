@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-func TestEventFiltersForParity(t *testing.T) {
+func TestEventFloorParity(t *testing.T) {
 	t.Parallel()
 	const self, other uint64 = 0x1111, 0x2222
 	cases := []struct {
@@ -24,6 +24,7 @@ func TestEventFiltersForParity(t *testing.T) {
 		want    uint64
 	}{
 		{"none", nil, 0},
+		{"one", []EventMinimumNumber{{EventMin: 7}}, 7},
 		{
 			"another node's filter first, then one without NodeID (the finding's input)",
 			[]EventMinimumNumber{{NodeID: datatype.NodeID(other), HasNodeID: true, EventMin: 1}, {EventMin: 500}},
@@ -36,7 +37,7 @@ func TestEventFiltersForParity(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := minEventNumberFromFilters(eventFiltersFor(tc.filters, datatype.NodeID(self))); got != datatype.EventNumber(tc.want) {
+			if got := eventFloor(tc.filters, datatype.NodeID(self)); got != datatype.EventNumber(tc.want) {
 				t.Errorf("floor = %d, want %d", got, tc.want)
 			}
 		})

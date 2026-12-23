@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -20,7 +20,7 @@ import (
 
 // encodeExtensionTLV returns a minimal well-formed TLV List — the shape
 // AccessControl.Extension's Data field must decode as per matter.js
-// AccessControlServer.ts:416-434 at db91886c (extensionEntryValidator). Test helper
+// AccessControlServer.ts:414-432 at effbe2151 (extensionEntryValidator). Test helper
 // for the entries validateAccessControlExtensionData is meant to accept.
 func encodeExtensionTLV(t *testing.T) []byte {
 	t.Helper()
@@ -136,7 +136,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 
 // TestAccessControl_Extension_Write_InvalidTLV rejects a Data blob that
 // does not decode as a well-formed TLV List — matter.js
-// AccessControlServer.ts:416-434 at db91886c (extensionEntryValidator) rejects the
+// AccessControlServer.ts:414-432 at effbe2151 (extensionEntryValidator) rejects the
 // same shape with ConstraintError so a garbage write cannot wedge a
 // later fabric-scoped read.
 func TestAccessControl_Extension_Write_InvalidTLV(t *testing.T) {
@@ -155,7 +155,7 @@ func TestAccessControl_Extension_Write_InvalidTLV(t *testing.T) {
 // write carrying more than one entry — every entry in a single write is
 // stamped to the writer's own fabric, so more than one entry always
 // means more than one entry for that fabric. Mirrors matter.js
-// AccessControlServer.ts:344-362 at db91886c
+// AccessControlServer.ts:343-361 at effbe2151
 // (#validateAccessControlExtensionChanges): "Extension list must
 // contain a single entry" (ConstraintError).
 func TestAccessControl_Extension_Write_MoreThanOneEntryPerFabric(t *testing.T) {
@@ -241,7 +241,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		if ev.priority != contract.EventPriorityInfo {
 			t.Errorf("event %d: priority = %v, want Info", i, ev.priority)
 		}
-		payload, ok := ev.data.(core.AccessControlExtensionChangedEvent)
+		payload, ok := ev.data.(acldef.AccessControlExtensionChangedEvent)
 		if !ok {
 			t.Fatalf("event %d: data = %T, want AccessControlExtensionChangedEvent", i, ev.data)
 		}
@@ -251,7 +251,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		if payload.FabricIndex != 1 {
 			t.Errorf("event %d: FabricIndex = %d, want 1", i, payload.FabricIndex)
 		}
-		if payload.LatestValue == nil || !bytes.Equal(payload.LatestValue.Data, wantLatest[i]) {
+		if payload.LatestValue.Null || !bytes.Equal(payload.LatestValue.Value.Data, wantLatest[i]) {
 			t.Errorf("event %d: LatestValue = %+v, want the entry with Data % X", i, payload.LatestValue, wantLatest[i])
 		}
 	}
@@ -360,8 +360,7 @@ func TestAccessControl_DropFabric_NoEntryIsNoop(t *testing.T) {
 	}
 }
 
-// settingsACLStore is a fakeACLStore with the settings side of
-// [core.ACLExtensionPersistence].
+// settingsACLStore is a fakeACLStore that keeps the Extension entries.
 type settingsACLStore struct {
 	fakeACLStore
 	settings map[string]string

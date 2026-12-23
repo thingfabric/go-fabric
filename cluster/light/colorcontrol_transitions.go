@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light
 
@@ -17,27 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
-// The transitionable properties, named as matter.js names them in its
-// Transitions configuration (ColorControlServer.ts #initializeTransitions).
-const (
-	propHue              = "currentHue"
-	propEnhancedHue      = "enhancedCurrentHue"
-	propSaturation       = "currentSaturation"
-	propColorTemperature = "colorTemperatureMireds"
-	propX                = "currentX"
-	propY                = "currentY"
-)
-
-// propAttribute maps a property to its attribute.
-var propAttribute = map[string]datatype.AttributeID{
-	propHue:              ccdef.AttrCurrentHue,
-	propEnhancedHue:      ccdef.AttrEnhancedCurrentHue,
-	propSaturation:       ccdef.AttrCurrentSaturation,
-	propColorTemperature: ccdef.AttrColorTemperatureMireds,
-	propX:                ccdef.AttrCurrentX,
-	propY:                ccdef.AttrCurrentY,
-}
-
 // quietAttributes are the attributes with the "Q" quality the server
 // changes (color-control.element.ts): reported at most once a second
 // while they change, the end of a transition flushing the last value.
@@ -49,7 +28,7 @@ var quietAttributes = []datatype.AttributeID{
 // The value ranges of ColorControlServer.ts (MIN_/MAX_ constants).
 const (
 	minCIEXYValue       = 0
-	maxCIEXYValue       = 0xFEFF // "comes directly from the ZCL specification table 5.3"
+	maxCIEXYValue       = 0xFEFF // matter.js cites table 5.3 of the ZCL specification
 	minHueValue         = 0
 	maxHueValue         = 0xFE
 	maxEnhancedHueValue = 0xFFFF
@@ -76,19 +55,19 @@ const (
 const optionExecuteIfOff uint8 = 0x01
 
 // property reads a transitionable property.
-func (st colorState) property(name string) (float64, bool) {
-	switch name {
-	case propHue:
+func (st colorState) property(attr datatype.AttributeID) (float64, bool) {
+	switch attr {
+	case ccdef.AttrCurrentHue:
 		return float64(st.hue), true
-	case propEnhancedHue:
+	case ccdef.AttrEnhancedCurrentHue:
 		return float64(st.enhancedHue), true
-	case propSaturation:
+	case ccdef.AttrCurrentSaturation:
 		return float64(st.saturation), true
-	case propColorTemperature:
+	case ccdef.AttrColorTemperatureMireds:
 		return float64(st.mireds), true
-	case propX:
+	case ccdef.AttrCurrentX:
 		return float64(st.x), true
-	case propY:
+	case ccdef.AttrCurrentY:
 		return float64(st.y), true
 	}
 	return 0, false
@@ -96,19 +75,19 @@ func (st colorState) property(name string) (float64, bool) {
 
 // setProperty writes a transitionable property; v is rounded and within
 // the property's bounds (the engine keeps it there).
-func (st *colorState) setProperty(name string, v float64) {
-	switch name {
-	case propHue:
+func (st *colorState) setProperty(attr datatype.AttributeID, v float64) {
+	switch attr {
+	case ccdef.AttrCurrentHue:
 		st.hue = uint8(cropValue(v, minHueValue, maxHueValue))
-	case propEnhancedHue:
+	case ccdef.AttrEnhancedCurrentHue:
 		st.enhancedHue = uint16(cropValue(v, minHueValue, maxEnhancedHueValue))
-	case propSaturation:
+	case ccdef.AttrCurrentSaturation:
 		st.saturation = uint8(cropValue(v, minSaturationValue, maxSaturationValue))
-	case propColorTemperature:
+	case ccdef.AttrColorTemperatureMireds:
 		st.mireds = uint16(cropValue(v, 0, float64(maxTemperatureMireds)))
-	case propX:
+	case ccdef.AttrCurrentX:
 		st.x = uint16(cropValue(v, minCIEXYValue, maxCIEXYValue))
-	case propY:
+	case ccdef.AttrCurrentY:
 		st.y = uint16(cropValue(v, minCIEXYValue, maxCIEXYValue))
 	}
 }
@@ -142,7 +121,7 @@ func (s *ColorControlServer) cropMireds(v float64) float64 {
 func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
 	return s.update(contract.WithOrigin(s.stepContext(), contract.OriginCommand), func(st *colorState) {
 		for _, c := range changes {
-			st.setProperty(c.Name, c.Value)
+			st.setProperty(c.Attribute, c.Value)
 		}
 	})
 }
@@ -211,17 +190,16 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 // attributes that differ between prev and next, from origin. The change
 // listeners see all of them at once, as matter.js's change observers do
 // — the Datasource queues each committed change's notification with its
-// session (Datasource.ts:1702-1708 at db91886c), and a QuietEvent's own
+// session (Datasource.ts:1702-1708 at effbe2151), and a QuietEvent's own
 // observers are not throttled (Events.ts:269-296, the throttle is its
 // `online` view); on the wire the "Q" attributes follow their quieter
-// rules (ServerBehaviorBacking.ts:258-266) — a quieter report it defers
-// carries the origin of the last change before it — and the rest go at
+// rules (ServerBehaviorBacking.ts:256-264) — a quieter report it defers
+// carries the origin of the attribute's last change before it — and the rest go at
 // once. tx is the host set the change is a part of (internal/changetx),
 // nil outside one: inside one it is told when the set closes tx, the
 // throttles after it. ctx is the change's context: the listeners and the
 // quieters' reports see it.
 func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
-	s.cause.Store(uint32(origin))
 	var all, quiet, plain []datatype.AttributeID
 	add := func(id datatype.AttributeID, changed, isQuiet bool) {
 		if !changed || !s.inst.Serves(id) {
@@ -254,7 +232,9 @@ func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin
 	tx = changetx.Or(tx, &s.changes)
 	tx.ChangedFrom(ctx, origin, all...)
 	for _, id := range quiet {
-		tx.After(func() { s.quiet[id].Changed(ctx, false, false) })
+		q := s.quiet[id]
+		q.origin.Store(uint32(origin))
+		tx.After(func() { q.Changed(ctx, false, false) })
 	}
 	tx.ReportFrom(ctx, origin, plain...)
 }
@@ -348,47 +328,47 @@ func (s *ColorControlServer) startTransition(ctx context.Context, t transition.T
 // (matter.js starts them inside the command's transaction, so the
 // immediate ones commit together — one update, one write to the
 // ColorWriter, #84): #startTransition's hue rule for each, then
-// [transition.Engine.StartAll]. The steps write to the host under ctx's
+// [transition.Engine.Start]. The steps write to the host under ctx's
 // values ([ColorControlServer.stepContext]).
 func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transition.Transition) error {
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	for _, t := range ts {
-		switch t.Name {
-		case propHue:
-			s.engine.Stop(propEnhancedHue)
-		case propEnhancedHue:
-			s.engine.Stop(propHue)
+		switch t.Attribute {
+		case ccdef.AttrCurrentHue:
+			s.engine.Stop(ccdef.AttrEnhancedCurrentHue)
+		case ccdef.AttrEnhancedCurrentHue:
+			s.engine.Stop(ccdef.AttrCurrentHue)
 		}
 	}
-	return s.engine.StartAll(ts...)
+	return s.engine.Start(ts...)
 }
 
 // The properties matter.js's stops name (HUE_SATURATION_PROPERTIES and
 // COLOR_PROPERTIES, ColorControlServer.ts:73-79 at effbe2151).
 var (
-	hueSaturationProperties = []string{propHue, propEnhancedHue, propSaturation}
-	colorProperties         = []string{propHue, propEnhancedHue, propSaturation, propX, propY, propColorTemperature}
+	hueSaturationProperties = []datatype.AttributeID{ccdef.AttrCurrentHue, ccdef.AttrEnhancedCurrentHue, ccdef.AttrCurrentSaturation}
+	colorProperties         = []datatype.AttributeID{ccdef.AttrCurrentHue, ccdef.AttrEnhancedCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrColorTemperatureMireds}
 )
 
 // stopHueAndSaturationMovement is matter.js stopHueAndSaturationMovement.
 func (s *ColorControlServer) stopHueAndSaturationMovement() {
-	s.engine.Stop(propHue)
-	s.engine.Stop(propEnhancedHue)
-	s.engine.Stop(propSaturation)
+	s.engine.Stop(ccdef.AttrCurrentHue)
+	s.engine.Stop(ccdef.AttrEnhancedCurrentHue)
+	s.engine.Stop(ccdef.AttrCurrentSaturation)
 }
 
 // stopAllColorMovement is matter.js stopAllColorMovement.
 func (s *ColorControlServer) stopAllColorMovement() {
-	s.engine.Stop(propX)
-	s.engine.Stop(propY)
-	s.engine.Stop(propColorTemperature)
+	s.engine.Stop(ccdef.AttrCurrentX)
+	s.engine.Stop(ccdef.AttrCurrentY)
+	s.engine.Stop(ccdef.AttrColorTemperatureMireds)
 	s.stopHueAndSaturationMovement()
 }
 
 // stopColorTemperatureMovement is matter.js stopColorTemperatureMovement
 // (ColorControlServer.ts:561-563 at effbe2151).
 func (s *ColorControlServer) stopColorTemperatureMovement() {
-	s.engine.Stop(propColorTemperature)
+	s.engine.Stop(ccdef.AttrColorTemperatureMireds)
 }
 
 // stopMoveStepLogic is matter.js stopMoveStepLogic
@@ -396,13 +376,13 @@ func (s *ColorControlServer) stopColorTemperatureMovement() {
 // stops except the enhanced hue of a moving colour loop.
 func (s *ColorControlServer) stopMoveStepLogic() {
 	if !s.colorLoopMovesHue() {
-		s.engine.Stop(propEnhancedHue)
+		s.engine.Stop(ccdef.AttrEnhancedCurrentHue)
 	}
-	s.engine.Stop(propHue)
-	s.engine.Stop(propSaturation)
-	s.engine.Stop(propX)
-	s.engine.Stop(propY)
-	s.engine.Stop(propColorTemperature)
+	s.engine.Stop(ccdef.AttrCurrentHue)
+	s.engine.Stop(ccdef.AttrCurrentSaturation)
+	s.engine.Stop(ccdef.AttrCurrentX)
+	s.engine.Stop(ccdef.AttrCurrentY)
+	s.engine.Stop(ccdef.AttrColorTemperatureMireds)
 }
 
 // stopHueAndSaturation is matter.js #stopHueAndSaturation
@@ -421,19 +401,19 @@ func (s *ColorControlServer) stopHueAndSaturation(ctx context.Context) {
 }
 
 // endTransitions is matter.js #endTransitions (ColorControlServer.ts
-// :1851-1866 at effbe2151): the transitions of names end as the command's
+// :1851-1866 at effbe2151): the transitions of attrs end as the command's
 // cancel — the enhanced hue of a moving colour loop excepted — which
 // reports their values, then RemainingTime where it changed (0 once
 // nothing steps). (The application-stated transitionEndTime it also
 // clears is not ported, BD-Matter-LevelControl-NativeRamp.) The reports
 // are told under ctx, the command's.
-func (s *ColorControlServer) endTransitions(ctx context.Context, names []string) {
+func (s *ColorControlServer) endTransitions(ctx context.Context, attrs []datatype.AttributeID) {
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	loopHueMoves := s.colorLoopMovesHue()
-	ended := make([]string, 0, len(names))
-	for _, name := range names {
-		if !loopHueMoves || name != propEnhancedHue {
-			ended = append(ended, name)
+	ended := make([]datatype.AttributeID, 0, len(attrs))
+	for _, attr := range attrs {
+		if !loopHueMoves || attr != ccdef.AttrEnhancedCurrentHue {
+			ended = append(ended, attr)
 		}
 	}
 	s.engine.Cancel(ended...)
@@ -443,11 +423,11 @@ func (s *ColorControlServer) endTransitions(ctx context.Context, names []string)
 // (ColorControlServer.ts:1879-1884 at effbe2151): a Stop for another
 // colour mode than the current one leaves the transition alone, as only a
 // movement of the current mode can run.
-func (s *ColorControlServer) endTransitionsOfMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum, names []string) {
+func (s *ColorControlServer) endTransitionsOfMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum, attrs []datatype.AttributeID) {
 	if s.state().mode != mode {
 		return
 	}
-	s.endTransitions(ctx, names)
+	s.endTransitions(ctx, attrs)
 }
 
 // colorLoopMovesHue is matter.js colorLoopMovesHue
@@ -465,23 +445,23 @@ func (s *ColorControlServer) colorLoopMovesHue() bool {
 // transition time. The rate comes from the engine's own read of the
 // current value (RateFrom), as matter.js computes it in the same
 // synchronous handler that starts the transition.
-func (s *ColorControlServer) transitionTo(name string, target, transitionTime float64) transition.Transition {
-	target = s.cropToRange(name, target)
+func (s *ColorControlServer) transitionTo(attr datatype.AttributeID, target, transitionTime float64) transition.Transition {
+	target = s.cropToRange(attr, target)
 	return transition.Transition{
-		Name: name, Target: target,
+		Attribute: attr, Target: target,
 		RateFrom: func(current float64) float64 { return (target - current) / transitionTime * 10 },
 	}
 }
 
 // cropToRange crops v to the range of a linear colour property (matter.js
 // rangeOf, ColorControlServer.ts:96-110 at effbe2151).
-func (s *ColorControlServer) cropToRange(name string, v float64) float64 {
-	switch name {
-	case propSaturation:
+func (s *ColorControlServer) cropToRange(attr datatype.AttributeID, v float64) float64 {
+	switch attr {
+	case ccdef.AttrCurrentSaturation:
 		return cropValue(v, minSaturationValue, maxSaturationValue)
-	case propX, propY:
+	case ccdef.AttrCurrentX, ccdef.AttrCurrentY:
 		return cropValue(v, minCIEXYValue, maxCIEXYValue)
-	case propColorTemperature:
+	case ccdef.AttrColorTemperatureMireds:
 		return s.cropMireds(v)
 	}
 	return v
@@ -494,7 +474,9 @@ func (s *ColorControlServer) cropToRange(name string, v float64) float64 {
 // "colorTemperatureMireds"), LevelControlServer.ts:637-642, Transitions.ts
 // :232-236 at effbe2151). It implements
 // levelcontrol.ColorTemperatureCoupling.
-func (s *ColorControlServer) ReportColorTemperatureNow() { s.engine.ReportNow(propColorTemperature) }
+func (s *ColorControlServer) ReportColorTemperatureNow() {
+	s.engine.ReportNow(ccdef.AttrColorTemperatureMireds)
+}
 
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
 // level maps to while LevelControl's CoupleColorTempToLevel option is in

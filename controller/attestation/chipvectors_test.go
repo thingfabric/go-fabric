@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -7,7 +7,7 @@ package attestation
 // 043d5633 (credentials/development/commissioner_dut/<name>/
 // test_case_vector.json, attestation/TestCredentials-FFF1-8001.json,
 // cd-certs/*.der), as testdata/chip-commissioner-dut/vectors.json holds
-// them, with the vector sets matter.js db91886c names in
+// them, with the vector sets matter.js effbe2151 names in
 // packages/protocol/test/certificate/ChipAttestationProfileVectors.ts and
 // ChipCdTestVectors.ts.
 
@@ -22,7 +22,6 @@ import (
 
 // chipVector is one test_case_vector.json.
 type chipVector struct {
-	Description              string `json:"description"`
 	BasicInfoPID             uint16 `json:"basic_info_pid"`
 	DACCert                  string `json:"dac_cert"`
 	PAICert                  string `json:"pai_cert"`
@@ -118,8 +117,8 @@ func derTLV(tag byte, content ...byte) []byte {
 	return append(out, content...)
 }
 
-// editTBS lets edit change the TBSCertificate elements of a certificate;
-// the signature no longer matches (:91-96 at db021da0).
+// editTBS rebuilds a certificate after edit; nobody signs the result anew
+// (AttestationCertificateProfileTest.ts:91-96 at effbe2151).
 func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	t.Helper()
 	cert, err := decodeDER(der)
@@ -130,8 +129,8 @@ func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	return encodeDER(cert)
 }
 
-// editExtensions lets edit change the extension list (:98-106 at
-// db021da0).
+// editExtensions is editTBS on the extensions alone
+// (AttestationCertificateProfileTest.ts:98-106 at effbe2151).
 func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte {
 	t.Helper()
 	return editTBS(t, der, func(tbs *[]derNode) {
@@ -146,7 +145,7 @@ func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte
 }
 
 // extensionNamed is the index of the extension whose OID content is oidHex
-// (:108-113 at db021da0).
+// (AttestationCertificateProfileTest.ts:108-113 at effbe2151).
 func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	t.Helper()
 	for i, e := range exts {
@@ -158,8 +157,8 @@ func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	return -1
 }
 
-// withExtensionValue replaces the value of an extension with DER given as
-// hex (:119-124 at db021da0).
+// withExtensionValue gives an extension the content value, DER in hex
+// (AttestationCertificateProfileTest.ts:119-124 at effbe2151).
 func withExtensionValue(t *testing.T, der []byte, oidHex, valueHex string) []byte {
 	t.Helper()
 	return editExtensions(t, der, func(exts *[]derNode) {

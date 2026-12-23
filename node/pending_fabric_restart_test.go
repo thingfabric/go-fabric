@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -27,8 +27,8 @@ import (
 // it serves: the host's OnFabricRemoved fires once, with the fabric's
 // identity, as connectedhomeip's Server::Init schedules the fail-safe
 // cleanup for the fabric FabricTable::Init deleted
-// (src/app/server/Server.cpp:662-685, src/credentials/FabricTable.cpp:1129-1140
-// at 6170af84).
+// (src/app/server/Server.cpp:672-695, src/credentials/FabricTable.cpp:1129-1140
+// at 043d5633).
 func TestRestartRollsBackAnUncommittedFabricWithItsRemoval(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")

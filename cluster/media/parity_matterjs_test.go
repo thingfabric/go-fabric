@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media_test
 
@@ -31,7 +31,7 @@ import (
 // TestParityMatterJS_MediaServers: each of the fourteen servers serves its
 // generated definition, held against the matter.js snapshot
 // (spectest.CheckDefinition), with the cluster id and revision of its
-// element file at 0ceb202d (packages/model/src/standard/elements/
+// element file at effbe2151 (packages/model/src/standard/elements/
 // <name>.element.ts: the Cluster(...) id and the ClusterRevision default),
 // and a full feature selection checked against the conformance
 // (spectest.CheckServer: mandatory elements present, disallowed ones

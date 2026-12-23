@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -90,7 +90,7 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 // responder exchange in the retransmit table, unacknowledged.
 func (r *deferredRevokeRig) trackResponse(t *testing.T) {
 	t.Helper()
-	if err := r.outbound.TrackOnExchange(datatype.MessageCounter(r.responseCount), r.sid, datatype.ExchangeID(r.responseExch), false, []byte{0}, r.sink, r.dev.br.clk().Now()); err != nil {
+	if err := r.outbound.TrackOnExchange(datatype.MessageCounter(r.responseCount), r.sid, datatype.ExchangeID(r.responseExch), false, []byte{0}, routeOf(r.sink), r.dev.br.clk().Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -100,11 +100,11 @@ func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader,
 	t.Helper()
 	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: r.sid}
-	enc, err := r.peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := r.peerSess.Encrypt(&hdr, body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(headerBytes(hdr), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc...)
 }
 
 // ackResponse has the commissioner acknowledge the tracked response with
@@ -115,7 +115,7 @@ func (r *deferredRevokeRig) ackResponse(t *testing.T) {
 		Initiator: true, HasAck: true, AckCounter: datatype.MessageCounter(r.responseCount),
 		Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: datatype.ExchangeID(r.responseExch), ProtocolID: mrp.SecureChannelProtocolID,
 	}, nil)
-	if err := r.dev.br.dispatch(context.Background(), d, r.peerAddr); err != nil {
+	if err := r.dev.br.dispatch(context.Background(), d, routeOf(r.peerAddr)); err != nil {
 		t.Fatalf("dispatch ack: %v", err)
 	}
 }
@@ -136,10 +136,10 @@ func (r *deferredRevokeRig) assertOpenAndQuiet(t *testing.T, when string) {
 // RevokeCommissioning's response is acknowledged or its retransmissions
 // are spent; revoked over CASE while the PASE session waits for an
 // acknowledgement, after that acknowledgement. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:304-320 at db91886c
-// (initiateClose), packages/protocol/src/session/NodeSession.ts:438-462 at db91886c
+// packages/protocol/src/session/Session.ts:304-320 at effbe2151
+// (initiateClose), packages/protocol/src/session/NodeSession.ts:438-462 at effbe2151
 // (deferredClose, the close when the last exchange closes) and
-// packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at effbe2151
 // (an exchange whose message is unacknowledged closes on the ack, :549-558,
 // or on the spent budget, :995-1006). No matter.js it( covers the
 // deferral (AdministratorCommissioningServerTest.ts has none).
@@ -174,7 +174,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			// A connection carries no MRP (matter.js
-			// MessageExchange.ts:1182-1190 at db91886c): the exchange closes
+			// MessageExchange.ts:1182-1190 at effbe2151): the exchange closes
 			// with the response, and the session with it.
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, false)
@@ -216,7 +216,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 			// its close was deferred; that rollback closes the PASE session it
 			// finds, and a closing one it does not find (matter.js
 			// packages/protocol/src/session/SessionManager.ts:660-664 at
-			// db91886c, getPaseSession skips a closing session).
+			// effbe2151, getPaseSession skips a closing session).
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, true)
 			r.dev.br.failSafeSessionsClosed(context.Background())
@@ -262,7 +262,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 			dev, w, sid, peerSID, peer := revokePASEDeviceWith(t, func(br *Bridge, _ *operational.Manager) {
 				br.clock = fake
 			})
-			dev.br.routing.timedDeadlines.Store(timedKey{sessionID: sid, exchangeID: 0x33}, fake.Now().Add(2*time.Second))
+			dev.br.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sid, ExchangeID: 0x33}, fake.Now().Add(2*time.Second))
 			if err := w.RevokeWindow(context.Background()); err != nil {
 				t.Fatalf("RevokeWindow: %v", err)
 			}
@@ -281,7 +281,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 // is dropped: no ack, no reply, the commissioning channel's implicit
 // Administer serves nothing more; a duplicate of a message handled before
 // is still acknowledged. Mirrors matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:433-438 at db91886c.
+// packages/protocol/src/protocol/ExchangeManager.ts:433-438 at effbe2151.
 func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -291,7 +291,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 		before := r.fromPeer(t, message.ProtocolHeader{
 			Initiator: true, NeedsAck: true, Opcode: im.OpcodeStatusResponse, ExchangeID: 0x0101, ProtocolID: im.InteractionModelProtocolID,
 		}, []byte{0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18})
-		if err := r.dev.br.dispatch(context.Background(), before, r.peerAddr); err != nil {
+		if err := r.dev.br.dispatch(context.Background(), before, routeOf(r.peerAddr)); err != nil {
 			t.Logf("dispatch before the revoke: %v", err)
 		}
 		_ = r.peer.read(t) // its ack
@@ -300,7 +300,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 		read := r.fromPeer(t, message.ProtocolHeader{
 			Initiator: true, NeedsAck: true, Opcode: im.OpcodeReadRequest, ExchangeID: 0x0202, ProtocolID: im.InteractionModelProtocolID,
 		}, []byte{0x15, 0x36, 0x00, 0x17, 0x24, 0x02, 0x28, 0x18, 0x18, 0x28, 0x03, 0x24, 0xFF, 0x0C, 0x18})
-		if err := r.dev.br.dispatch(context.Background(), read, r.peerAddr); !errors.Is(err, errNewExchangeOnClosingSession) {
+		if err := r.dev.br.dispatch(context.Background(), read, routeOf(r.peerAddr)); !errors.Is(err, errNewExchangeOnClosingSession) {
 			t.Fatalf("dispatch Read: %v, want %v", err, errNewExchangeOnClosingSession)
 		}
 		r.assertOpenAndQuiet(t, "after a Read on a new exchange")
@@ -308,7 +308,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 			t.Fatal("an ack is owed for a message on a closing session's new exchange")
 		}
 		// The duplicate of the message handled before is acknowledged.
-		if err := r.dev.br.dispatch(context.Background(), before, r.peerAddr); err != nil {
+		if err := r.dev.br.dispatch(context.Background(), before, routeOf(r.peerAddr)); err != nil {
 			t.Logf("dispatch duplicate: %v", err)
 		}
 		got := r.peer.read(t)
@@ -326,7 +326,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 // survives it, and the host's PaseSessionCloser runs at the revoke, not
 // at the deferred close. matter.js closes the one session getPaseSession()
 // returned (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at db91886c; packages/protocol/src/session/SessionManager.ts:660-664).
+// at effbe2151; packages/protocol/src/session/SessionManager.ts:660-664).
 func TestRevokeDeferredCloseClosesOnlyTheNamedSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -415,7 +415,7 @@ func TestStopEndsDeferredPASECloses(t *testing.T) {
 // CommissioningComplete named it) is closing; a revoke in between does not
 // mark it for a graceful close of its own, as matter.js's initiateClose
 // returns on a closing session
-// (packages/protocol/src/session/Session.ts:305-307 at db91886c).
+// (packages/protocol/src/session/Session.ts:305-307 at effbe2151).
 func TestRevokeLeavesAForceClosingPASESessionAlone(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

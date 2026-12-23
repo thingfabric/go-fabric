@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package store_test
 
@@ -444,9 +444,7 @@ func TestFabric_MSBRoundTrip(t *testing.T) {
 // was just removed) but a higher monotonically-advancing value. This
 // mirrors matter.js FabricManager.ts #nextFabricIndex behaviour.
 //
-// The old scan-based allocator always returned the lowest free slot
-// (1 after remove), which can confuse Apple Home's per-fabric cache
-// keyed by fabricIndex.
+// An allocator that scans for the lowest free slot would return 1 again.
 func TestFabric_MonotonicCounter_NoReuseAfterRemove(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -517,7 +515,7 @@ func TestAddFabric_MetadataCounterOutOfRange(t *testing.T) {
 	s := store.New(db)
 
 	// Corrupt the persisted counter by writing an out-of-range value.
-	// 0 is invalid per Matter §11.18.5 (fabric_index must be 1..254).
+	// 0 is invalid per Matter §11.18.4.5 (fabric_index must be 1..254).
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO matter_metadata (key, value) VALUES ('next_fabric_index', 0)
 		 ON CONFLICT(key) DO UPDATE SET value = 0`)
@@ -593,6 +591,31 @@ func TestAddFabric_ScanFallbackGapDetection(t *testing.T) {
 	}
 	if idx != 2 {
 		t.Errorf("scan fallback returned %d, want 2", idx)
+	}
+}
+
+// TestAddFabric_RepairsACounterOutOfRange: the add that met the corrupt
+// counter writes a valid one, so an index is not handed out again right
+// after its fabric was removed.
+func TestAddFabric_RepairsACounterOutOfRange(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := openTestDB(t)
+	s := store.New(db)
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO matter_metadata (key, value) VALUES ('next_fabric_index', 255)
+		 ON CONFLICT(key) DO UPDATE SET value = 255`); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.AddFabric(ctx, newFabricRecord(0, 71))
+	if err != nil || first != 1 {
+		t.Fatalf("AddFabric = %d, %v; want index 1", first, err)
+	}
+	if err := s.RemoveFabric(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if second, err := s.AddFabric(ctx, newFabricRecord(0, 72)); err != nil || second != 2 {
+		t.Fatalf("AddFabric after the removal = %d, %v; want index 2, not the one just removed", second, err)
 	}
 }
 

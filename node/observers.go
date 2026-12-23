@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -30,7 +30,7 @@ import (
 // observers attach to (packages/protocol/src/fabric/
 // FabricManager.ts:61-68 `#events`); a failing observer is logged and the
 // remaining observers still run (FabricManager.ts:434-440 `unhandled` at
-// db91886c, "Log unhandled errors but do not abort deletion").
+// effbe2151, for the deletion of a fabric).
 //
 // They follow the node's one callback rule (ADR 0025 principle 8):
 // [Config].Observers and [Node.Observe] run on the goroutine of the event
@@ -56,7 +56,7 @@ type Observers struct {
 	// OnFabricAdded runs after an AddNOC installed a fabric and the
 	// facade rebuilt the fabric's CASE identity and announced its
 	// operational record. Mirrors matter.js FabricManager `events.added`
-	// (FabricManager.ts:245 at db91886c; review II, R2-P6-doc-2906).
+	// (FabricManager.ts:245 at effbe2151; review II, R2-P6-doc-2906).
 	OnFabricAdded func(ctx context.Context, info FabricInfo)
 	// OnFabricRemoved runs after RemoveFabric (or the fail-safe rollback
 	// of an AddNOC) deleted a fabric and the facade's cleanup ran — for a
@@ -69,7 +69,7 @@ type Observers struct {
 	// node is idle — no fail-safe armed and no session left (matter.js
 	// #resetWhenIdle); OnWindowTransition reports that. Mirrors
 	// matter.js FabricManager `events.deleted` (FabricManager.ts:301 at
-	// db91886c).
+	// effbe2151).
 	// The removal a fail-safe rollback owes is kept in the store until it
 	// ran (store.OwedFabricEvent), so it reaches the host at least once:
 	// after a crash between the rollback and this hook — or in the
@@ -93,7 +93,7 @@ type Observers struct {
 	// FabricManager `events.replaced` (FabricManager.ts:265-278, :430),
 	// which a fabric's persist emits too, and CommissioningServer's
 	// fabricsChanged(index, "updated") (CommissioningServer.ts:118-141 at
-	// db91886c).
+	// effbe2151).
 	// The revert a fail-safe rollback of an UpdateNOC owes is delivered at
 	// least once, as OnFabricRemoved's removal is: a host may hear it
 	// twice after a crash.
@@ -136,15 +136,15 @@ type Observers struct {
 	// controller's subscription — with the session as [Node.SessionDiagnostics]
 	// lists it. A PASE session is not reported. Mirrors matter.js
 	// SessionsBehavior's `opened` event (packages/node/src/behavior/system/
-	// sessions/SessionsBehavior.ts:58-65, declared at :130, at db91886c).
+	// sessions/SessionsBehavior.ts:58-65, declared at :130, at effbe2151).
 	OnSessionOpened func(ctx context.Context, session SessionInfo)
 	// OnSessionClosed runs after a session OnSessionOpened reported closed,
 	// with its last state. Mirrors SessionsBehavior's `closed` event
-	// (SessionsBehavior.ts:67-74, :131 at db91886c).
+	// (SessionsBehavior.ts:67-74, :131 at effbe2151).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a session replaced under its id by a new one, that is inside the session table's
-	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.SetOnSessionSuperseded]):
+	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.OnSessionSuperseded]):
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.
@@ -152,12 +152,12 @@ type Observers struct {
 	// OnSubscriptionsChanged runs after a subscription was added to or
 	// closed on a session OnSessionOpened reported, with the session and
 	// its new Subscriptions count. Mirrors SessionsBehavior's
-	// `subscriptionsChanged` event (SessionsBehavior.ts:75-93, :126).
+	// `subscriptionsChanged` event (SessionsBehavior.ts:76-95, :132 at effbe2151).
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a subscription moved by a supersession (a newer session of the
 	// same subject), that is inside the session table's
-	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.SetOnSessionSuperseded]):
+	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.OnSessionSuperseded]):
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.
@@ -176,7 +176,7 @@ type Observers struct {
 	// ChangeNotificationService.change reports each state update with the
 	// endpoint, the behavior, the data version and the property names, no
 	// values (packages/node/src/node/integration/ChangeNotificationService.ts:79-94
-	// at db91886c). This hook is its counterpart, for a host that shows
+	// at effbe2151). This hook is its counterpart, for a host that shows
 	// every change.
 	OnAttributeChanged func(ctx context.Context, change AttributeChange)
 	// OnEvent runs after a cluster server on any endpoint emitted an
@@ -187,7 +187,7 @@ type Observers struct {
 	// broadcasts the occurrence node-wide through the
 	// ChangeNotificationService (packages/node/src/behavior/Events.ts:221,
 	// packages/node/src/node/integration/ChangeNotificationService.ts:97-113
-	// at db91886c) — this hook is that broadcast for a host.
+	// at effbe2151) — this hook is that broadcast for a host.
 	OnEvent func(ctx context.Context, event Event)
 }
 
@@ -237,7 +237,7 @@ func fabricInfoOf(rec store.FabricRecord) FabricInfo {
 // at any time. matter.js keeps the same state in DeviceCommissioner's
 // window — its status, byAdministrator and its timer
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:378-384,
-// :269-301 #openWindow at db91886c) — and the advertised discriminator
+// :269-301 #openWindow at effbe2151) — and the advertised discriminator
 // (`discriminator ?? commissioningConfig.discriminator`, :285).
 type WindowSnapshot struct {
 	// Open reports whether a window is open, whoever opened it.
@@ -279,7 +279,7 @@ type WindowSnapshot struct {
 	// window, read under the same lock as Open, Own, Administrator and
 	// the timing, as matter.js makes a new CommissioningWindow object on
 	// each open (packages/protocol/src/protocol/DeviceCommissioner.ts
-	// :274-299 at db91886c).
+	// :274-299 at effbe2151).
 	Generation uint64
 }
 
@@ -294,7 +294,7 @@ const (
 	// ([Config].Commissioning): the one an uncommissioned node opens, or
 	// one the host opened through CommissioningWindow().OpenOwnWindow —
 	// matter.js's window with byAdministrator false
-	// (DeviceCommissioner.ts:269-301 at db91886c).
+	// (DeviceCommissioner.ts:269-301 at effbe2151).
 	WindowOwn
 	// WindowBasic is the node's own window [Node.OpenBasicWindow] opened
 	// with the host's credentials (a host extension; see there).
@@ -398,7 +398,7 @@ func (n *Node) eventEmitted(ctx context.Context, rec im.EventRecord) {
 //
 // matter.js's node events are Observables a handler attaches to and
 // detaches from at any time (packages/general/src/util/Observable.ts:55
-// `on`, :70 `off` at db91886c — the FabricManager events of
+// `on`, :70 `off` at effbe2151 — the FabricManager events of
 // packages/protocol/src/fabric/FabricManager.ts:61-68 among them);
 // Config.Observers is the attach at construction, Observe the attach later.
 func (n *Node) Observe(o Observers) (unsubscribe func()) {

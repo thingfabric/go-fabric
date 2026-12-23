@@ -51,7 +51,7 @@ WebRtcTransportRequestor:
 2. The camera invokes `Offer`, `Answer`, `IceCandidates` and `End`. Each
    command must name a session that the invoking peer holds: the same id,
    on the peer's fabric, from the peer's node. The session is looked up
-   by all three, because each provider allocates its own ids.
+   by all three, as two providers may use the same id.
 3. A held session is handed to the `RequestorPort` with the signal:
    `Offer(session, request)`, `Answer(session, sdp)`,
    `IceCandidates(session, candidates)` or `End(session, reason)`. `End`
@@ -64,12 +64,12 @@ WebRtcTransportRequestor:
 6. The host calls `Requestor.RemoveSession` when it tears a stream down
    itself.
 
-The provider allocates the session id, and it may signal before its
+The camera gives the session its id, and it may signal before its
 SolicitOffer or ProvideOffer response reaches the host. A host that
 registers the session only after the response holds the provider's
 signals meanwhile: `release := Requestor.HoldUnknownSignals(fabricIndex,
-peerNodeID)` before it sends the request, `release()` after it tried
-to register the session and before any cleanup that ends the session at
+peerNodeID)` before it sends the request, `release()` once the
+registration succeeded or failed, and before it ends the session at
 the provider. While a hold for the peer exists, a signal for a session
 the requestor does not track waits for the registration — at most
 `camera.EarlySignalHoldTime` (5 s) from its arrival, timed on
@@ -263,7 +263,10 @@ bandwidth and `SupportedStreamUsages`. `StreamUsagePriorities` starts
 with the supported usages unless `Initial` names its own list. An
 attribute that the definition gives no default starts at
 connectedhomeip's value: NightVision On, the speaker and microphone
-maximum 254, StatusLightBrightness Medium, the rest 0 or false.
+maximum 254, StatusLightBrightness Medium, the rest 0 or false. Two values follow what
+`Initial` states instead: without a `Viewport` it is the whole sensor of
+`VideoSensorParams`, and a volume level that is not stated starts within
+the stated minimum and maximum.
 
 **Allocation.** The server checks a request before the port sees it, in
 connectedhomeip's order:
@@ -321,10 +324,12 @@ nor HardPrivacyModeOn may be on (`INVALID_IN_STATE`). An image larger
 than `AvStreamConfig.MaxSnapshotSize` — by default the session's 64000
 bytes less 100 — answers `RESOURCE_EXHAUSTED`.
 
-**Settings.** A Viewport, written or set, lies between
-MinViewportResolution and the sensor and has the sensor's aspect ratio
-to two decimal places; otherwise `CONSTRAINT_ERROR`. The volume levels
-lie between their minimum and maximum, and ImageRotation is at most 359,
+**Settings.** A Viewport, written or set, is an area of the sensor, at
+least MinViewportResolution large and in the sensor's aspect ratio
+to two decimal places; otherwise `CONSTRAINT_ERROR`. A stated one is
+held to that in the configuration too (`ErrAvStreamConfig`), so a camera
+with video needs `VideoSensorParams` of at least MinViewportResolution. The
+volume levels lie between their minimum and maximum, and ImageRotation is at most 359,
 as the definition says. The host sets its own changes with
 `SetAttributes` (CurrentFrameRate, HardPrivacyModeOn, the levels'
 bounds); the allocated streams are the server's.
@@ -344,7 +349,7 @@ MaxUserDefinedZones of at least 5 and at most MaxZones with USERDEFINED,
 SensitivityMax of 2 to 10, and TwoDCartesianMax, the largest vertex. The
 zones and triggers the host persisted arrive in `Zones` and `Triggers`.
 `LastZoneID` is the ID the server assigned last, as the host persisted it
-with the zones (nil: continue after the highest ID in use); a camera built
+with the zones (nil: one more than the highest); a camera built
 through the device facade, which cannot set it, has its `ZonePort` answer
 it through the optional `camera.LastZoneIDSource`, read once when the
 server is built. Zones repeating an ID are refused.
@@ -410,8 +415,9 @@ CurrentSessions, and for a solicited offer whether the offer is
 deferred. An error the port returns is the command's answer: its status
 when the error carries one (a `contract.StatusError` — `INVALID_IN_STATE`
 for a relay that cannot produce an offer of its own — or an error carrying
-an IM status), `FAILURE` otherwise. A `ProvideOffer` with a session id is a re-offer of the
-invoker's session (`NOT_FOUND` for another peer's). `ProvideAnswer`,
+an IM status), `FAILURE` otherwise. A `ProvideOffer` naming a session is a re-offer of the
+invoker's session (`NOT_FOUND` for another peer's); the port gets the streams the
+session uses from then on, its own where the re-offer names none of a kind. `ProvideAnswer`,
 `ProvideICECandidates` and `EndSession` name a session of the invoker's
 node and fabric; `EndSession` removes the session whatever the port
 answers. The host changes a session itself with `Provider.UpsertSession`
@@ -532,8 +538,13 @@ activates it, `ManuallyTriggerTransport` triggers an active, not
 continuous one. An ExpiryTime deallocates the transport after that many
 seconds, as chip counts it. The host reports an upload's start and end
 with `PushTransport.TransportStarted` and `TransportStopped`, the
-PushTransportBegin and PushTransportEnd events. A removed fabric's
-transports are deallocated through the port and leave CurrentConnections.
+PushTransportBegin and PushTransportEnd events; with the CMAF session
+number it can report the end of a transport that was deallocated or
+expired meanwhile. A removed fabric's transports are set inactive and
+deallocated through the port and leave CurrentConnections. Each transport
+counts on its TLS endpoint, which the TLS server then does not remove
+(`INVALID_IN_STATE`); `ModifyPushTransport` checks the endpoint again and
+hands the port its certificates.
 
 **TLS provisioning.** A controller provisions a root certificate
 (`ProvisionRootCertificate`), asks for a client CSR (`ClientCSR`; the
@@ -543,8 +554,14 @@ signed client certificate and then a TLS endpoint naming both
 with node-wide ids, refuses a duplicate (`ALREADY_EXISTS`), a full
 fabric (`RESOURCE_EXHAUSTED`) and a certificate the port judges invalid
 (`DYNAMIC_CONSTRAINT_ERROR`), and keeps a certificate an endpoint names
-(`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`)
-is not removed (EndpointInUse). A peer reads the certificate lists with
+(`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`,
+as each push transport does) is not removed (`INVALID_IN_STATE`), and a second
+`ProvisionEndpoint` of it keeps the count. Each user has a share under
+its own name, a camera under its stable key, stored with the endpoint: it is in
+use from the start, before its camera is added again. A camera removed from the
+node keeps its share as it keeps its transports; `Aggregator.Forget` ends both.
+A host that counts a user of its own ends its share with
+`HoldEndpoints(ctx, holder, nil)`. A peer reads the certificate lists with
 the certificates only over a session that carries Large Messages (TCP);
 over UDP or BLE each entry carries its id and fabric alone, as the
 specification requires and chip encodes it
@@ -634,12 +651,12 @@ onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 the controller's requestor, and `Controller.OnCameraSignal` hands each to
 its listeners as a `CameraSignal`: Offer, Answer, ICECandidates and End
 with the session they name, which `camera.Service` routes to the
-session's `Signals` (or to `Observer.Signal` for a session no `Session`
-holds). A `Session` holds what its host has not read yet up to 1024
+session's `Signals` (or to `Observer.Signal` when there is no such
+`Session`). A `Session` holds what its host has not read yet up to 1024
 signals and 1 MiB; a camera that signals past that while the host does
 not read ends the session (`camera.EndSignalOverflow`, the
-[limits page](limits.md) has the row). The requestor answers `NOT_FOUND` to a command for a session it
-does not hold — chip's camera app only logs a refused Answer and sends
+[limits page](limits.md) has the row). The requestor answers `NOT_FOUND` to a command whose session
+it does not know — chip's camera app only logs a refused Answer and sends
 nothing else — so the refusal is logged (`camera.requestor.refused`, with
 the command, the session id and the node) and surfaces as
 `controller.CameraSignalRefused`, the refused command in

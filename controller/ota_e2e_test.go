@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -41,6 +41,10 @@ type otaRig struct {
 	c      *controller.Controller
 	n      *client.Node
 	images *softwareupdate.Images
+	// version, when not 0, is the SoftwareVersion the device starts with;
+	// prepare, when set, runs with its node before each start.
+	version atomic.Uint32
+	prepare atomic.Pointer[func(*node.Node)]
 
 	mu       sync.Mutex
 	statuses []mattercore.OTAUpdateStatus
@@ -86,15 +90,23 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 		}
 		if harness {
 			o.CanConsent = true
-			if o.AnnouncedUpdateQueryDelay == nil {
+			if o.AnnouncedUpdateQueryDelay == 0 {
 				quick := 250 * time.Millisecond
-				o.AnnouncedUpdateQueryDelay = &quick
+				o.AnnouncedUpdateQueryDelay = quick
 			}
 		}
 		devOTA = &o
 	}
 	r.dev = r.site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 		cfg.OTA = devOTA
+		if v := r.version.Load(); v != 0 {
+			// The string follows the number (BasicInformationServer.ts:71).
+			cfg.BasicInformation.SoftwareVersion, cfg.BasicInformation.SoftwareVersionString = v, ""
+		}
+	}, Prepare: func(n *node.Node) {
+		if fn := r.prepare.Load(); fn != nil {
+			(*fn)(n)
+		}
 	}})
 	dev.Store(r.dev)
 	ota := &controller.OTAConfig{Images: r.images, AllowTestImages: true}
@@ -120,7 +132,7 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 	r.c.SoftwareUpdates().Observe(r.record)
 	installHooks(r.c, ota)
 	r.run(t, func(ctx context.Context) (err error) {
-		r.n, err = r.c.Pair(ctx, manualCode(t, r.dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		r.n, err = r.c.Pair(ctx, manualCode(t, r.dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	r.eventually(t, "the default subscription", r.n.SubscriptionActive)
@@ -201,8 +213,13 @@ func (r *otaRig) peer(t *testing.T) exchange.PeerAddress {
 }
 
 // storeImage stores an image of the device's next version (addTestOtaImage,
-// ota-utils.ts:183-206).
+// ota-utils.ts:179-202).
 func (r *otaRig) storeImage(t *testing.T, version uint32) {
+	t.Helper()
+	r.storeImageAs(t, version, softwareupdate.ModeTest)
+}
+
+func (r *otaRig) storeImageAs(t *testing.T, version uint32, mode softwareupdate.Mode) {
 	t.Helper()
 	image, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: version, SoftwareVersionString: "v2.0.0",
@@ -211,7 +228,7 @@ func (r *otaRig) storeImage(t *testing.T, version uint32) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.images.Store(context.Background(), image, softwareupdate.ModeTest, nil); err != nil {
+	if _, err := r.images.Store(context.Background(), image, mode, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -232,9 +249,9 @@ func (r *otaRig) updateDone() bool {
 // TestOTAPushFromTheController: the controller serves an image
 // the controller pushes to a device — consent, announcement, the image query,
 // a BDX download, the apply request and the applied notification — and the
-// device runs the new version (OtaTest.ts:262 at db91886c, "Successfully
+// device runs the new version (OtaTest.ts:273 at effbe2151, "Successfully
 // processes a software update", the download followed by the
-// applyUpdateRequest at :273 and :342). It is the end-to-end proof of brief
+// applyUpdateRequest at :284 and :353). It is the end-to-end proof of brief
 // CM §1.4. The provider reports the states in their order: the final
 // BlockAckEof marks the download finished — WaitForApply — before the
 // ApplyUpdateRequest that follows it is served (issue 462).
@@ -280,7 +297,7 @@ var wantPushStatuses = []mattercore.OTAUpdateStatus{mattercore.OTAUpdateQuerying
 // arrival, so the order still holds, the provider closes the transfer
 // without force — no ota.provider.bdx_close_failed, no failed transfer —
 // as matter.js's provider does once the transfer is known as completed
-// (OtaSoftwareUpdateProviderServer.ts:334-340 at db91886c).
+// (OtaSoftwareUpdateProviderServer.ts:341-347 at effbe2151).
 func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	t.Parallel()
 	applying := make(chan struct{})
@@ -324,13 +341,73 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	}
 }
 
+// TestOTAQueryDuringTheTransferIsBusy: a query the requestor repeats on the
+// session its transfer runs on is Busy, and the transfer goes on to the
+// update's end; the provider took it for the requestor's restart, cancelled
+// the transfer and offered the image again. Mirrors matter.js
+// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866 at effbe2151
+// (admitQuery).
+func TestOTAQueryDuringTheTransferIsBusy(t *testing.T) {
+	t.Parallel()
+	r := newOTARig(t, nil)
+	var again atomic.Pointer[func() (provdef.QueryImageResponse, error)]
+	controller.OnQueryImage(r.c, func(ctx context.Context, own func(context.Context) (provdef.QueryImageResponse, error)) {
+		repeat := func() (provdef.QueryImageResponse, error) { return own(context.WithoutCancel(ctx)) }
+		again.Store(&repeat)
+	})
+	var once sync.Once
+	var during atomic.Pointer[provdef.QueryImageResponse]
+	controller.HoldBDXReceive(r.c, func(ctx context.Context, m bdx.Message) {
+		if k := bdx.MessageType(m.Opcode); m.ProtocolID != bdx.ProtocolID || (k != bdx.MessageBlockQuery && k != bdx.MessageBlockAck) {
+			return
+		}
+		once.Do(func() {
+			// Later than the transfer's last block, as a repeated query is.
+			later := r.site.Clock().NewTimer(time.Second)
+			defer later.Stop()
+			<-later.C()
+			query := again.Load()
+			if query == nil {
+				return
+			}
+			answered := make(chan struct{})
+			go func() {
+				defer close(answered)
+				if resp, err := (*query)(); err == nil {
+					during.Store(&resp)
+				}
+			}()
+			select {
+			case <-answered:
+			case <-ctx.Done(): // the query cancels the transfer and waits for its end
+			}
+		})
+	})
+	r.storeImage(t, 2)
+	r.forceUpdate(t, 2)
+	r.eventually(t, "the update done", func() bool {
+		resp := during.Load()
+		return r.updateDone() || resp != nil && resp.Status != provdef.StatusBusy
+	})
+	resp := during.Load()
+	if resp == nil {
+		t.Fatal("no query during the transfer")
+	}
+	if resp.Status != provdef.StatusBusy {
+		t.Errorf("answered %+v, want Busy", *resp)
+	}
+	if statuses, _, failed := r.snapshot(); failed != 0 || !slices.Equal(statuses, wantPushStatuses) {
+		t.Errorf("statuses %v (%d failed), want %v", statuses, failed, wantPushStatuses)
+	}
+}
+
 // TestOTAPushScriptedProvider: the manager's script and exchange observer
 // reach the controller's provider on the wire (controller/ota_provider.go
 // installs them): a scripted Proceed with a DelayedActionTime is what the device
 // gets, and the QueryImage, the ApplyUpdateRequest and the
 // NotifyUpdateApplied are each reported with the answer — the record
 // matter.js's cert harness keeps (InProcessControllerAdapter.ts:632-818 at
-// db91886c).
+// effbe2151).
 func TestOTAPushScriptedProvider(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex

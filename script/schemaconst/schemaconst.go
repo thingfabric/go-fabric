@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package schemaconst reads the named constants of package schema from its
 // source, so the generators that state a snapshot value as one of them

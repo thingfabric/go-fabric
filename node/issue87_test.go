@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -174,7 +174,7 @@ func TestUniqueIDPinned(t *testing.T) {
 // TestLocationCapability: GeneralCommissioning LocationCapability and the
 // RegulatoryConfig the node starts with are the configured value,
 // IndoorOutdoor when unset as matter.js's model default
-// (general-commissioning.element.ts:31-38 at db91886c); IndoorOnly states
+// (general-commissioning.element.ts:31-38 at effbe2151); IndoorOnly states
 // Indoor; an undefined enum value, or IndoorOnly beside another value, is
 // refused.
 func TestLocationCapability(t *testing.T) {
@@ -287,8 +287,8 @@ func TestRemoveFabricFromHost(t *testing.T) {
 // commissioned, and Node.Subscriptions counts the subscription riding on
 // that CASE session — a controller subscribes over CASE only, matter.js
 // ClientInteraction.subscribe refusing a peer without a peer address
-// (packages/protocol/src/action/client/ClientInteraction.ts:1038-1041 at
-// db91886c).
+// (packages/protocol/src/action/client/ClientInteraction.ts:1039-1042 at
+// effbe2151).
 func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	// Not parallel: its second connection (PASE closed, then Commission over
 	// a fresh discovery) lost the node under the package's parallel live
@@ -317,7 +317,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	}
 	pase.Close()
 	// The device accepts the next PBKDFParamRequest once the PASE session
-	// is gone (matter.js PaseServer.ts:80-90 at db91886c: no new PASE
+	// is gone (matter.js PaseServer.ts:82-92 at effbe2151: no new PASE
 	// while one exists and is not closing). Its CloseSession and the
 	// commissioner's next request travel on separate handler goroutines
 	// here, where matter.js handles them in order on one thread; the test
@@ -413,7 +413,7 @@ func TestHostGroups(t *testing.T) {
 
 // TestLastFabricReopenWaitsForTheFailSafe: with a fail-safe armed when the
 // last fabric goes, the own window stays closed until the fail-safe ends —
-// matter.js #resetWhenIdle waits for it (CommissioningServer.ts:183-188),
+// matter.js #resetWhenIdle waits for it (CommissioningServer.ts:184-189),
 // since a commissioning under it may still add a fabric. The fail-safe is
 // a commissioner's armed over PASE: one the removed fabric armed itself
 // expires with the fabric (review II, R2-P3-admin-06), and its own window

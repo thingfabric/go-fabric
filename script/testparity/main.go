@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package main is the matter.js test-porting register: which of matter.js's
 // test files at the schema pin this module has ported to Go tests, which it
@@ -57,7 +57,7 @@
 // # The second register: matterjs-server
 //
 // matterjs-server (github.com/matter-js/matterjs-server), matter.js's own
-// server on top of it, is the behaviour source of what this module ports
+// server on top of it, is the behaviour source of what this module has
 // from it ahead of matter.js (notes/parity/by_design.md, the Ahead of
 // matter.js register). Its register has the same three artefacts —
 // matterjsserver_tests.json, matterjsserver_register.json and

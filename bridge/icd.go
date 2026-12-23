@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -42,12 +42,6 @@ type icdPorts struct {
 // (fixedBackoff). Zero, the default, pads nothing.
 func (b *Bridge) SetLocalFixedMRPBackoff(d time.Duration) {
 	b.icd.fixedBackoff.Store(int64(d))
-	b.mu.RLock()
-	t := b.outboundReliable
-	b.mu.RUnlock()
-	if t != nil {
-		t.fixedBackoff.Store(int64(d))
-	}
 }
 
 // LocalFixedMRPBackoff is the pad SetLocalFixedMRPBackoff set.
@@ -99,7 +93,7 @@ var ErrNoUnsecuredRoute = errors.New("bridge: no listener for an unsecured send"
 // SendUnsecured sends one unsecured Secure Channel message of opcode to
 // addr on an exchange of its own, from a random ephemeral node id,
 // without MRP: no acknowledgement is asked for and nothing is
-// retransmitted — the ICD Check-In (opcode 0x50, Core §4.22.3). It is the
+// retransmitted — the ICD Check-In (opcode 0x50, Core §4.22). It is the
 // one-shot form of the CASE initiator's unsecured send
 // (sendInitiatedUnsecured). Mirrors matter.js IcdManagementServer.ts:366-391
 // (sendUnsecured: an unsecured session, suppressAck, disableMrpLogic).
@@ -141,7 +135,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode mrp.SCOpcode, payload [
 // session of nodeID on fabricIndex the peer was active on last, nil when
 // the bridge holds none. matter.js's Check-In sender prefers the peer
 // descriptor's cached operationalAddress (IcdManagementServer.ts:362-365
-// at db91886c), which it sets when a session is added and when that
+// at effbe2151), which it sets when a session is added and when that
 // session's network address changes (packages/protocol/src/peer/Peer.ts:141-164,
 // PeerSet.ts:116-124, :317-318), not at each receive; this module takes
 // the session the peer sent on last, as [Bridge.livePeerLink] does — the
@@ -156,11 +150,11 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 	var found *net.UDPAddr
 	udp := func(id datatype.SessionID) bool {
 		raw, _ := b.routes.peerAddr(id)
-		addr, ok := raw.(*net.UDPAddr)
-		if !ok || addr == nil {
+		addr, ok := raw.(udpRoute)
+		if !ok {
 			return false
 		}
-		found = addr
+		found = addr.UDPAddr
 		return true
 	}
 	if f, ok := reg.(NewestPeerSessionFinder); ok {
@@ -178,15 +172,15 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 		}
 		return nil
 	}
-	b.routes.rangePeers(func(sid datatype.SessionID, v net.Addr) bool {
-		addr, ok := v.(*net.UDPAddr)
-		if !ok || addr == nil {
+	b.routes.rangePeers(func(sid datatype.SessionID, v peerRoute) bool {
+		addr, ok := v.(udpRoute)
+		if !ok {
 			return true
 		}
 		if d, known := b.describeSession(sid); !known || d.Fabric != fabricIndex || d.PeerNodeID != nodeID {
 			return true
 		}
-		found = addr
+		found = addr.UDPAddr
 		return false
 	})
 	return found
@@ -196,9 +190,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 // the attached operational resolver (AttachOperationalResolver); nil
 // without a resolver or an answer.
 func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (*net.UDPAddr, error) {
-	b.resumption.mu.Lock()
-	r := b.resumption.resolver
-	b.resumption.mu.Unlock()
+	_, r := b.initiations.ports()
 	if r == nil {
 		return nil, nil
 	}
@@ -216,17 +208,15 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []icd.SubscriptionSubject {
 	var out []icd.SubscriptionSubject
 	seen := map[datatype.SessionID]bool{}
-	b.reports.rangeTargets(func(_, v any) bool {
-		t, ok := v.(subTarget)
-		if !ok || t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
-			return true
+	for t := range b.reports.targets() {
+		if t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
+			continue
 		}
 		if b.resolveSessionFabric(t.sessionID) != fabricIndex {
-			return true // the session is gone, or closing
+			continue // the session is gone, or closing
 		}
 		seen[t.sessionID] = true
 		out = append(out, icd.SubscriptionSubject{NodeID: t.subject.NodeID, CATs: append([]uint32(nil), t.subject.CATs...)})
-		return true
-	})
+	}
 	return out
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -76,8 +76,8 @@ func (r *requestorStack) End(_ context.Context, _ wrdef.WebRTCSessionStruct, rea
 // session on both sides, as the controller's ProvideOffer and the
 // requestor's host would have, then the camera's Answer, IceCandidates and
 // End reach the requestor's port over a CASE session the camera's node
-// initiates (connectedhomeip webrtc-provider-manager.cpp:860-1328 at
-// 6170af84: FindOrEstablishSession on the session's ScopedNodeId, the
+// initiates (connectedhomeip webrtc-provider-manager.cpp:966-1462 at
+// 043d5633: FindOrEstablishSession on the session's ScopedNodeId, the
 // command at originatingEndpointId). The signals are Large Message
 // commands, so the session runs over TCP: both nodes take the TCP roles,
 // on a loopback site (docs/adr/0032). The requestor's Operate entry is the
@@ -184,7 +184,7 @@ func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 // overhead fit one) reaches the requestor: the signal is a Large Message
 // command and goes over TCP (connectedhomeip sends its signals with
 // TransportPayloadCapability::kLargePayload,
-// webrtc-provider-manager.cpp:860-942 at 6170af84). Without TCP the camera
+// webrtc-provider-manager.cpp:1029-1043 at 043d5633). Without TCP the camera
 // refuses it before sending (TestPeerPathWithoutTCPRefusesTheSignal).
 func TestCameraProviderLargeSignalOverTCP(t *testing.T) {
 	site := tcpSite(t)

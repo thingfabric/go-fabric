@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -25,7 +24,7 @@ type heardRig struct {
 	dev      *resumeDevice
 	sid      datatype.SessionID
 	peer     *channel.Session
-	peerAddr *net.UDPAddr
+	peerAddr udpRoute
 	ex       *initiatedSecureExchange
 }
 
@@ -88,11 +87,11 @@ func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) 
 		ExchangeID: r.ex.exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 	}
 	hdr := message.Header{SessionID: r.sid}
-	sealed, err := r.peer.Encrypt(&hdr, securityFlagsByte(&hdr), headerBytes(proto))
+	sealed, err := r.peer.Encrypt(&hdr, headerBytes(proto))
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed.Ciphertext...), r.peerAddr)
+	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed...), r.peerAddr.UDPAddr)
 }
 
 // giveUp drives the exchange's outstanding message to exhaustion without
@@ -123,11 +122,11 @@ func (r *heardRig) requireFailed(t *testing.T) {
 
 // TestInitiatedExchangePeerLossDeclarationParity ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:106-124 at
-// db91886c ("peer loss declaration" / "send()") by meaning onto an exchange
+// effbe2151 ("peer loss declaration" / "send()") by meaning onto an exchange
 // this node opened (the OTA requestor's, ota_provider_link.go): a message
 // given up reports the peer lost — every session with it force-closed —
 // only when the exchange never heard from the peer. Mirrors matter.js
-// MessageExchange.ts:674-681 at db91886c (#reportsPeerLoss: only while
+// MessageExchange.ts:674-681 at effbe2151 (#reportsPeerLoss: only while
 // #messageReceivedCounter === 0) and :490 (the counter counts every message
 // handed to the exchange, a standalone acknowledgement as much as any).
 func TestInitiatedExchangePeerLossDeclarationParity(t *testing.T) {
@@ -152,7 +151,7 @@ func TestInitiatedExchangePeerLossDeclarationParity(t *testing.T) {
 			r.dev.br.mu.RLock()
 			outbound := r.dev.br.outboundReliable
 			r.dev.br.mu.RUnlock()
-			if c, pending := outbound.pendingOnExchange(r.sid, r.ex.exchangeID, exchangeInitiator); pending {
+			if c, pending := outbound.pendingOnExchange(mrp.ExchangeKey{SessionID: r.sid, ExchangeID: r.ex.exchangeID, Initiator: true}); pending {
 				t.Fatalf("message %d still waits for its acknowledgement after the peer's standalone ack", c)
 			}
 			if err := r.ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, []byte{0x15, 0x18}); err != nil {

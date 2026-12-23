@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package schema_test
 
@@ -254,9 +254,9 @@ func TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue(t *testing.T) {
 		"cluster classification": {strings.Replace(base, `"classification":"application"`, `"classification":"novel"`, 1), "novel"},
 		"condition name":         {strings.Replace(base, `"conditions":[]`, `"conditions":["Not an identifier"]`, 1), "identifier"},
 		// A condition whose constant would take an identifier the package
-		// declares (wave C, N3): ConditionScopeOf beside func ScopeOf
-		// would not compile, so the generator names the clash.
-		"condition constant": {strings.Replace(base, `"conditions":[]`, `"conditions":["ScopeOf"]`, 1), "already declares"},
+		// declares (wave C, N3): ConditionLocation beside the type of that
+		// name would not compile, so the generator names the clash.
+		"condition constant": {strings.Replace(base, `"conditions":[]`, `"conditions":["Location"]`, 1), "already declares"},
 		"conformance node": {strings.Replace(base, `"requirements":[]}}]`,
 			`"requirements":[{"element":"serverCluster","name":"A","id":6,"conformance":{"text":"?","ast":{"type":"novel"}}}]}}]`, 1), "novel"},
 	} {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -24,7 +24,7 @@ import (
 // handed on before, so the answer to the flushed report is not queued
 // behind the command. matter.js's leave closes every session's
 // subscriptions with a flush, the invoking one included (Fabric.ts:456-466
-// at db91886c: one session after another, :459-463, each one's shutdown
+// at effbe2151: one session after another, :459-463, each one's shutdown
 // logic awaited at Session.ts:313).
 func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	t.Parallel()

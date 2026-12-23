@@ -1,10 +1,10 @@
-// Walks @matter/model's MatterDefinition tree and emits a parity-friendly
-// snapshot for this module's matter-side code: device types with revisions
-// and their cluster requirements (server/client + conformance),
-// clusters with revisions + featureMap + per-attribute IDs/types/conformance/
-// constraints + commands + events. Output is JSON on stdout — pipe to
-// parity/schema.json, the embed every parity test and the schema generator
-// read.
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+//
+// Emits @matter/model's MatterDefinition tree as JSON on stdout for
+// parity/schema.json: device types with their cluster requirements, clusters
+// with attributes, commands and events. It ports parts of matter.js: the
+// member identity of packages/model/src/models/Model.ts and its siblings below.
 //
 // Two layers, kept apart on purpose. The raw layer (every key the extract
 // carried before the "effective" additions) is the element files' own text,
@@ -448,13 +448,14 @@ function valueOut(m: any, role: "element" | "member" = "element"): any {
 
 // enumeratedOut describes one value of an enum or one bit (range) of a
 // bitmap: its id or bits, its name, and the conformance that gates it on a
-// feature ("Warning" of ChangeIndicationEnum needs WRN).
+// feature ("Warning" of ChangeIndicationEnum needs WRN). Its title is left
+// out: the name says it, and nothing reads it. A feature's title stays, which
+// the generated definitions carry.
 function enumeratedOut(f: any): any {
     const o: any = {};
     const id = f.effectiveId;
     if (id !== undefined) o.id = id;
     o.name = f.name;
-    if (f.title !== undefined) o.title = f.title;
     const conformance = conformanceOut(f.effectiveConformance);
     if (conformance !== undefined) o.conformance = conformance;
     const constraint = constraintOut(f.effectiveConstraint);
@@ -839,7 +840,7 @@ for (const raw of out.deviceTypes as any[]) {
 }
 
 // The Base device type has no id, so the loop above never emits it; its
-// requirements apply to every endpoint that lists a device type
+// requirements hold for an endpoint whatever device type it has
 // (DeviceTypeConformance.check, lookupsFor(model).baseDeviceTypes).
 const baseDeviceTypes: any[] = [];
 for (const m of (Matter as any).deviceTypes as any[]) {

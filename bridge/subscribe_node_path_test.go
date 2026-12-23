@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -22,6 +22,8 @@ import (
 // fabricSessionLookup resolves one CASE session on fabric 1 whose local
 // operational node id is the session's.
 type fabricSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	id   uint16
 	sess *channel.Session
 }
@@ -42,7 +44,7 @@ func (l fabricSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescri
 // the subscription's change reports as it does for its priming report —
 // matter.js filters a path's nodeId against the node's id on the session's
 // fabric only (packages/protocol/src/action/server/AttributeReadResponse.ts
-// :160-162 and :205-208 at db91886c, DataResponse.ts:57-62), and builds a
+// :160-162 and :205-208 at effbe2151, DataResponse.ts:57-62), and builds a
 // subscription's updates through the same reader. The change notification
 // names no node (review II, R2-P2-alloc-07).
 func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
@@ -69,7 +71,6 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 7}
 		req := im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{{
 				Node: localNodeID, Endpoint: 1, Cluster: 0x0006,
@@ -77,14 +78,9 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 			}},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
-		}
-		sub, err := mgr.Get(subID)
-		if err != nil {
-			t.Fatalf("Get: %v", err)
 		}
 		now := time.Now()
 		sub.EndPriming(now)
@@ -132,7 +128,6 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 8}
 		req := im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{
 				{Node: localNodeID, Endpoint: 2, Cluster: 0x0008, HasNode: true, HasEndpoint: true, HasCluster: true},
@@ -141,14 +136,9 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 			},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
-		}
-		sub, err := mgr.Get(subID)
-		if err != nil {
-			t.Fatalf("Get: %v", err)
 		}
 		now := time.Now()
 		sub.EndPriming(now)

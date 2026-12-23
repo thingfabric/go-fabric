@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/EventReadResponseTest.ts at
 // 862ad75f: event reads against a server node — concrete events with and
@@ -304,7 +304,7 @@ func oneEventStatus(t *testing.T, r *interaction.Report, p im.ConcreteEventPath,
 	}
 }
 
-// countEvents is matter.js countEvents (EventReadResponseTest.ts:481-496).
+// countEvents is matter.js countEvents (EventReadResponseTest.ts:490-503).
 func countEvents(r *interaction.Report) map[uint16]map[uint32]int {
 	out := map[uint16]map[uint32]int{}
 	for i := range r.Events {

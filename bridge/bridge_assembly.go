@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -107,7 +107,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		return fmt.Errorf("bridge: assemble: %w", err)
 	}
 	dispatcher := endpoint.NewTopologyDispatcher(topology)
-	// Wire ACL enforcement onto the fresh dispatcher (Matter §9.10). A nil
+	// Wire ACL enforcement onto the fresh dispatcher (Matter §6.6). A nil
 	// lister leaves CheckACL denying every operational request — production
 	// daemons attach a store-backed lister via AttachACLLister.
 	b.mu.RLock()
@@ -261,29 +261,28 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// A removed endpoint ends no subscription: the paths that name it
 	// select nothing from then on, and the subscription's other paths go
 	// on being reported. Mirrors matter.js
-	// packages/node/src/node/integration/ProtocolService.ts:225-229 at
-	// db91886c (deleteEndpoint drops the endpoint from the protocol
-	// collections and nothing else; called at :323).
+	// packages/node/src/node/integration/ProtocolService.ts:230-234 at
+	// effbe2151 (deleteEndpoint drops the endpoint from the protocol
+	// collections and nothing else; called at :316).
 
 	// Notify active subscribers that Descriptor.PartsList has changed
 	// on the endpoints that list the parts that moved. Mirrors
-	// matter.js packages/node/src/behaviors/descriptor/
-	// DescriptorServer.ts:27 — `this.reactTo(this.agent.get(IndexBehavior)
+	// matter.js packages/node/src/behaviors/descriptor/DescriptorServer.ts:29
+	// at effbe2151 — `this.reactTo(this.agent.get(IndexBehavior)
 	// .events.change, this.#updatePartsList)` which writes
-	// `this.state.partsList = numbers` on every topology mutation and
-	// the reactive state engine automatically marks the attribute dirty
-	// for all active subscriptions.
+	// `this.state.partsList = numbers` on every topology mutation and the
+	// reactive state engine automatically marks the attribute dirty for all
+	// active subscriptions.
 	//
 	// In go-fabric the state is not reactive (Go structs have no
 	// observable fields), so we call OnAttributeChanged explicitly after
 	// the topology swap. The manager propagates the dirty mark to every
-	// wildcard or concrete subscription that covers
-	// (endpoint, 0x001D, 0x0003); the next Tick flushes the report.
-	// Covers both the ADD case (new endpoint appeared) and the REMOVE case
-	// (endpoint vanished) — any topology change triggers the notification.
-	// chip equivalent: src/app/clusters/descriptor/descriptor.cpp +
-	// emberAfSetDynamicEndpoint which calls
-	// MatterReportingAttributeChangeCallback for Descriptor.PartsList.
+	// wildcard or concrete subscription that covers (endpoint, 0x001D,
+	// 0x0003); the next Tick flushes the report. Covers both the ADD case (new
+	// endpoint appeared) and the REMOVE case (endpoint vanished) — any
+	// topology change triggers the notification. chip equivalent:
+	// src/app/clusters/descriptor/DescriptorCluster.cpp:267-308 at 043d5633
+	// (OnEndpointChanged calls NotifyAttributeChanged for PartsList).
 	//
 	// The endpoints marked are the root, the Aggregator by its role — not
 	// endpoint 1 — and every endpoint whose own parts changed, with its
@@ -310,9 +309,8 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// decisions 592, 595). Judged once per reassembly, against the topology
 	// this one replaces. Mirrors matter.js
 	// packages/node/src/node/integration/ProtocolService.ts:290-296 at
-	// db91886c (addCluster: "Cluster added, emit all attributes as
-	// changed", the readable attributes without changes-omitted ones —
-	// OnAttributeChanged drops those).
+	// effbe2151 (addCluster: the readable attributes without changes-omitted
+	// ones — OnAttributeChanged drops those).
 	if prevTopology != nil {
 		b.announceNewEndpoints(ctx, prevTopology, topology, dispatcher)
 	}
@@ -494,7 +492,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	if err != nil {
 		return err
 	}
-	connectAdminEntry, err := rootAdminEntryLink(cp)
+	connectAdminEntry, err := rootAdminEntryLink(cp, b.eventLog)
 	if err != nil {
 		return err
 	}

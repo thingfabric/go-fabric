@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec
 
@@ -27,18 +27,19 @@ import (
 // command-line controller, and chip-tool's argument conventions are its
 // reference (connectedhomeip at 043d5633,
 // examples/chip-tool/commands/clusters/ComplexArgument.h — typed values —
-// and CustomArgument.h — untyped values):
+// and chip-tool/commands/clusters/CustomArgument.h — untyped values):
 //
 //   - an unsigned integer, enum or bitmap is a JSON number, or a string in
 //     decimal or "0x" hex (ComplexArgument.h:60-90; an enum or bitmap is its
-//     underlying integer, :105-133). Beyond chip-tool, an enum also takes
+//     underlying integer, ComplexArgument.h:105-133). Beyond chip-tool, an enum also takes
 //     the name of one of its values, and a bitmap an object of member names
 //     ({"onOff": true, "level": 3});
-//   - a signed integer is a JSON number (:92-103); a float or double a JSON
-//     number (:269-291); a boolean a JSON boolean (:293-303);
-//   - a character string is a JSON string (:251-267);
+//   - a signed integer is a JSON number (ComplexArgument.h:92-103); a float or double a JSON
+//     number (ComplexArgument.h:269-291); a boolean a JSON boolean (ComplexArgument.h:293-303);
+//   - a character string is a JSON string (ComplexArgument.h:251-267);
 //   - an octet string is a string: "hex:" followed by hex digits, "str:"
-//     followed by the bytes as text, or bare hex digits (:196-249); beyond
+//     followed by the bytes as text, or bare hex digits
+//     (ComplexArgument.h:196-249); beyond
 //     chip-tool's typed parser, "base64:" followed by standard base64
 //     (the prefix of examples/chip-tool/commands/common/CustomStringPrefix.h:28);
 //   - a struct is an object by field name (chip-tool's generated Setup
@@ -48,7 +49,7 @@ import (
 //     matches without regard to case; a decimal field id is accepted too,
 //     as CustomArgument.h:134-139 takes it;
 //   - a list is an array (ComplexArgument.h:161-194);
-//   - null is a nullable value's null (:145-159);
+//   - null is a nullable value's null (ComplexArgument.h:145-159);
 //   - a value of KindAny (no definition) follows CustomArgument.h:47-111:
 //     an object is a struct whose keys are context tags, an array an array,
 //     a string an octet string with "hex:", a number with "u:", "s:", "f:"
@@ -341,7 +342,7 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 			// set on a write; chip-tool's encoder leaves it out then
 			// (CustomArgument.h:292-294 — kIsFabricScoped).
 			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
-				return Node{}, jsonErr(path, "%s is required. Should be provided as {%q: value}", f.Name, camel(f.Name))
+				return Node{}, jsonErr(path, "no %s; its key is %q", f.Name, camel(f.Name))
 			}
 			continue
 		}
@@ -385,7 +386,7 @@ func memberOf(m map[string]any, f *Field) (key string, value any, ok bool) {
 // name one context tag, and a tag named twice is encoded twice: chip-tool
 // parses the key with std::stoul(id, nullptr, 0) and has no repeated-tag
 // check (connectedhomeip examples/chip-tool/commands/clusters/
-// CustomArgument.h:133-138 at 043d5633; review II, R2-P6-wire-1365). The
+// CustomArgument.h:134-138 at 043d5633; review II, R2-P6-wire-1365). The
 // device answers the struct as it decodes one ([DecodeFields]).
 //
 //nolint:cyclop // one case per JSON shape
@@ -442,7 +443,7 @@ func encodeAny(tag tlv.Tag, v any, path string) (Node, error) {
 	return Node{}, jsonErr(path, "unsupported JSON value %v", v)
 }
 
-// encodeAnyString is CustomArgument.h:59-82 (the prefixes :32-36).
+// encodeAnyString is CustomArgument.h:59-82 (the prefixes CustomArgument.h:32-36).
 func encodeAnyString(tag tlv.Tag, s, path string) (Node, error) {
 	switch {
 	case strings.HasPrefix(s, "hex:"), strings.HasPrefix(s, "base64:"):

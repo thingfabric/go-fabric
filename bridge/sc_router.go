@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
+	"fmt"
+	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // scRouter is the state of the SecureChannel router, a state component of
@@ -23,7 +26,7 @@ import (
 // Bridge and no port is called under it. Under it the router arms and
 // stops a record's deadline on the host's clock — whose expiry calls the
 // host after mu is released — and reads whether a record's adapter is
-// still held by its provider ([CaseAdapter.heldByProvider], the adapter's
+// still held by its provider ([CaseAdapter.heldByProvider], the provider's
 // own lock), as both ran under the Bridge's mu before. "Check a Sigma1 and
 // make its record" ([scRouter.markSigma1]) and "check the PASE claim and
 // take it" ([scRouter.claimPase]) are each one critical section.
@@ -36,11 +39,13 @@ import (
 type scRouter struct {
 	mu sync.Mutex
 	// paseProvider is the PASE acceptor: optional; without one every PASE
-	// opcode is refused.
+	// opcode is refused. paseStanding: the host attached it standing, not the
+	// commissioning window.
 	paseProvider PaseHandlerProvider
+	paseStanding bool
 	// paseInFlight / paseInFlightSince implement the
-	// single-active-PASE invariant (Matter §4.13.1): while one PASE
-	// handshake is in progress the bridge SHALL NOT accept another —
+	// single-active-PASE invariant (Matter §5.5): while one PASE
+	// handshake is in progress the bridge accepts no other —
 	// otherwise a second commissioner's PBKDFParamRequest silently
 	// replaces the first one's in-flight verifier state. Guarded by
 	// mu; zero key + zero time = idle. The claim names the handshake
@@ -48,11 +53,23 @@ type scRouter struct {
 	// same exchange id is not the claimed handshake. An abandoned handshake
 	// self-expires after [pasePairingTimeout] so a crashed
 	// commissioner cannot lock pairing out for the whole window.
-	// Mirrors matter.js PaseServer.ts:80-86 onNewExchange (reject
-	// while a pairing messenger / timer is active) + :127 the 60 s
+	// Mirrors matter.js PaseServer.ts:82-88 onNewExchange (reject
+	// while a pairing messenger / timer is active) + :129 the 60 s
 	// pairing timer.
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time
+	// paseClaimID numbers the claims: a step ends the claim it began under,
+	// never one the same handshake key took since. paseClaimStage is the
+	// message the claimed pairing takes next, paseBusy while one is with its
+	// handler ([scRouter.beginPaseStep]). paseClaimWindow is the
+	// generation of the window the claim was taken in, paseSteps are the PASE messages in their handlers, and
+	// paseEstablished are the PASE sessions established, each with its
+	// window, the last of each window (pase_step.go). Guarded by mu.
+	paseClaimID     uint64
+	paseClaimStage  paseStage
+	paseClaimWindow uint64
+	paseSteps       []*paseStep
+	paseEstablished []paseSessionOf
 	// paseBusyRecorded is set once a PBKDFParamRequest refused for the
 	// current claim was recorded into the diagnostics ring
 	// ([Bridge.firstBusyOfClaim]); claimPase clears it when it hands the
@@ -72,8 +89,8 @@ type scRouter struct {
 	// byte-identical Sigma2 bytes — but `sendReply` still fires for
 	// every invocation, putting 5 Sigma2 datagrams on the wire. Apple
 	// processes the first, advances to AwaitingStatusReport, sends
-	// Sigma3, and then receives our late Sigma2 copies in state 3 with
-	// `CASESession.cpp:2507: CHIP Error 0x0000002A: Invalid message
+	// Sigma3, and then receives our late Sigma2 copies in state 3, where
+	// its CASESession.cpp logs `CHIP Error 0x0000002A: Invalid message
 	// type` → commissioning aborts with "General error: 42".
 	//
 	// This map gates `sendReply` in the SC-router's Sigma1 branch: the
@@ -85,8 +102,8 @@ type scRouter struct {
 	// ([Bridge.sigma3Handled]).
 	// The gate is this module's own: matter.js's CASE server has no
 	// replay step (its entry points are onNewExchange and #handleSigma1,
-	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-148
-	// at db91886c). A retransmitted Sigma1 meets its exchange layer,
+	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-143 at
+	// effbe2151). A retransmitted Sigma1 meets its exchange layer,
 	// where a duplicate is acknowledged
 	// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 	// retransmission sent in the acknowledgement's place is for BDX
@@ -121,18 +138,29 @@ func (r *scRouter) init() {
 	r.sigma1Replied = make(map[HandshakeKey]sigma1Record)
 }
 
-// attachPase installs p as the PASE acceptor (nil: none) and frees the
-// single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]); it returns
-// the span of the handshake the claim held, for the caller to end.
-func (r *scRouter) attachPase(p PaseHandlerProvider) *handshakeTrace {
+// hasStandingPase reports that the PASE acceptor is one the host attached
+// standing ([Bridge.AttachPaseHandlerProvider]).
+func (r *scRouter) hasStandingPase() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.paseInFlight = HandshakeKey{}
-	r.paseInFlightSince = time.Time{}
-	r.paseProvider = p
-	t := r.paseTrace
-	r.paseTrace = nil
-	return t
+	return r.paseStanding
+}
+
+// attachPase installs p as the PASE acceptor (nil: none), standing or the
+// commissioning window's, and frees the
+// single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]), which ends
+// the handshake that held it, its messages in their handlers included. It
+// returns that handshake, if there was one, and its span, for the caller to
+// end.
+func (r *scRouter) attachPase(p PaseHandlerProvider, standing bool) (ended HandshakeKey, held bool, _ *handshakeTrace) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, s := range r.paseSteps {
+		s.aborted = true
+	}
+	ended, held = r.paseInFlight, !r.paseInFlightSince.IsZero()
+	r.paseProvider, r.paseStanding = p, standing
+	return ended, held, r.freeClaimLocked()
 }
 
 // paseHandlerProvider returns the PASE acceptor, nil when none is attached.
@@ -160,21 +188,14 @@ func (r *scRouter) paseClaimOfAnother(key HandshakeKey, now time.Time) bool {
 		now.Sub(r.paseInFlightSince) <= pasePairingTimeout
 }
 
-// paseClaimNamed reports whether the claim names the handshake key,
-// whatever its age.
-func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return !r.paseInFlightSince.IsZero() && r.paseInFlight == key
-}
-
 // claimPase takes the claim for key at now unless a claim younger than
 // [pasePairingTimeout] holds it — key's own ([paseClaimRepeated]) or
 // another's ([paseClaimBusy]). Taken, it reports whether it took the place
 // of a claim that ran out (held), that claim's handshake (expired) and its
 // span if it is still open (old), for the caller to end
-// ([Bridge.claimPase]).
-func (r *scRouter) claimPase(key HandshakeKey, now time.Time) (claim paseClaim, expired HandshakeKey, held bool, old *handshakeTrace) {
+// ([Bridge.claimPase]). window is the generation of the commissioning
+// window read before the claim.
+func (r *scRouter) claimPase(key HandshakeKey, now time.Time, window uint64) (claim paseClaim, expired HandshakeKey, held bool, old *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	held = !r.paseInFlightSince.IsZero()
@@ -187,10 +208,32 @@ func (r *scRouter) claimPase(key HandshakeKey, now time.Time) (claim paseClaim, 
 	expired = r.paseInFlight
 	r.paseInFlight = key
 	r.paseInFlightSince = now
+	r.paseClaimID++
+	r.paseClaimStage = paseAwaitRequest
+	r.paseClaimWindow = window
 	r.paseBusyRecorded = false
 	old = r.paseTrace
 	r.paseTrace = nil
 	return paseClaimTaken, expired, held, old
+}
+
+// expiredPaseClaim returns the handshake whose claim ran out by now and that
+// nobody took the slot from yet, and the time the claim ended.
+func (r *scRouter) expiredPaseClaim(now time.Time) (key HandshakeKey, end time.Time, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.paseInFlightSince.IsZero() || now.Sub(r.paseInFlightSince) <= pasePairingTimeout {
+		return HandshakeKey{}, time.Time{}, false
+	}
+	return r.paseInFlight, r.paseInFlightSince.Add(pasePairingTimeout), true
+}
+
+// paseClaimEnd is the handshake the claim names and when it runs out or ran
+// out; false without one.
+func (r *scRouter) paseClaimEnd() (key HandshakeKey, end time.Time, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.paseInFlight, r.paseInFlightSince.Add(pasePairingTimeout), !r.paseInFlightSince.IsZero()
 }
 
 // setPaseTrace gives the claim key holds its span t and arms, on clk, the
@@ -239,19 +282,6 @@ func (r *scRouter) paseTraceOf(key HandshakeKey) *handshakeTrace {
 	return r.paseTrace
 }
 
-// takePaseTrace is [scRouter.paseTraceOf] that takes the span off the
-// claim, which stays.
-func (r *scRouter) takePaseTrace(key HandshakeKey) *handshakeTrace {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
-		return nil
-	}
-	t := r.paseTrace
-	r.paseTrace = nil
-	return t
-}
-
 // takeAnyPaseTrace takes the claim's span, whichever handshake holds it
 // ([Bridge.endSigma1RecordsForStop]).
 func (r *scRouter) takeAnyPaseTrace() *handshakeTrace {
@@ -260,6 +290,86 @@ func (r *scRouter) takeAnyPaseTrace() *handshakeTrace {
 	t := r.paseTrace
 	r.paseTrace = nil
 	return t
+}
+
+// beginPaseStep enters the step of stage of the handshake key; nil when that
+// handshake does not hold the claim, which an acceptor's end takes from it
+// ([scRouter.attachPase]).
+//
+// This is where a pairing's order is kept, for every handler: the claim takes
+// the message its stage names and no other, and none while one is with its
+// handler. A message it does not take ends the pairing here —
+// [errPaseStepOutOfOrder], with the pairing's span for the caller to end —
+// and reaches no handler.
+func (r *scRouter) beginPaseStep(key HandshakeKey, stage paseStage) (step *paseStep, span *handshakeTrace, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
+		return nil, nil, errPairingAborted
+	}
+	if r.paseClaimStage != stage {
+		return nil, r.freeClaimLocked(), fmt.Errorf("%w: %s", errPaseStepOutOfOrder, stage)
+	}
+	r.paseClaimStage = paseBusy
+	step = &paseStep{claim: r.paseClaimID, stage: stage, window: r.paseClaimWindow}
+	r.paseSteps = append(r.paseSteps, step)
+	return step, nil, nil
+}
+
+// endPaseStep leaves step, which established the session id (0: none), and
+// reports whether its pairing was over by then: its acceptor went, another
+// message ended it, or its time ran out and another pairing took the slot. A
+// step that ends its pairing (ends) — refused, or established — ends it here,
+// so one of several messages in their handlers does, and gets the pairing's
+// span to end.
+//
+// The session of a pairing that was not over is recorded for a revoke of its
+// window ([Bridge.closePASESessionsOf]): whichever of the acceptor's end and
+// the step's end comes first, one of the two closes a session that outlived
+// its window's revoke. open names the PASE sessions open now; the record of
+// any other is dropped.
+func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, ends bool, open []datatype.SessionID) (span *handshakeTrace, over bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paseSteps = slices.DeleteFunc(r.paseSteps, func(s *paseStep) bool { return s == step })
+	if step.aborted || r.paseInFlightSince.IsZero() || r.paseClaimID != step.claim {
+		return nil, true
+	}
+	if id != 0 {
+		r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
+			return s.id == id || s.window == step.window || !slices.Contains(open, s.id)
+		})
+		r.paseEstablished = append(r.paseEstablished, paseSessionOf{id: id, window: step.window})
+	}
+	if ends {
+		return r.freeClaimLocked(), false
+	}
+	r.paseClaimStage = step.stage + 1
+	return nil, false
+}
+
+// paseSessionRecorded reports whether id is a session a step established
+// that was not aborted ([scRouter.endPaseStep]).
+func (r *scRouter) paseSessionRecorded(id datatype.SessionID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.paseEstablished, func(s paseSessionOf) bool { return s.id == id })
+}
+
+// takePaseSessions removes the PASE sessions of the window through names and
+// of every window before it from the record and returns them, for the caller to
+// close.
+func (r *scRouter) takePaseSessions(through uint64) (taken []paseSessionOf) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
+		if s.window > through {
+			return false
+		}
+		taken = append(taken, s)
+		return true
+	})
+	return taken
 }
 
 // firstBusyOfClaim reports whether a refused PBKDFParamRequest is the
@@ -275,20 +385,130 @@ func (r *scRouter) firstBusyOfClaim() bool {
 	return true
 }
 
-// releasePase frees the claim if the handshake key holds it
-// ([Bridge.releasePaseInFlight]) and returns the claim's span, for the
-// caller to end.
-func (r *scRouter) releasePase(key HandshakeKey) *handshakeTrace {
+// releasePase frees the claim if the handshake key holds it, reports whether
+// it did, and returns the claim's span for the caller to end.
+func (r *scRouter) releasePase(key HandshakeKey) (span *handshakeTrace, held bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.paseInFlight != key {
+	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
+		return nil, false
+	}
+	return r.freeClaimLocked(), true
+}
+
+// freeClaimLocked frees the claim and returns its span. The caller holds
+// r.mu.
+func (r *scRouter) freeClaimLocked() *handshakeTrace {
+	t := r.paseTrace
+	r.paseInFlight, r.paseInFlightSince, r.paseTrace = HandshakeKey{}, time.Time{}, nil
+	return t
+}
+
+// resumeWait is the wait of a resumed session, which the host installed
+// establishing ([CaseAdapter.completesEstablishment]), for the initiator's
+// Success on the exchange its Sigma2_Resume went out on. It is part of the
+// handshake's record ([sigma1Record].resume): it ends with the Success or
+// another message, at its deadline ([Bridge.awaitResume]) or with the record.
+// The router's mu guards timer and acked.
+type resumeWait struct {
+	// adapter is the one whose step installed session.
+	adapter *CaseAdapter
+	session datatype.SessionID
+	// timer ends the wait at its deadline, once armed.
+	timer clock.Timer
+	// acked is set once the Sigma2_Resume was acknowledged.
+	acked bool
+}
+
+// stopLocked stops the wait's deadline; a nil wait has none.
+func (w *resumeWait) stopLocked() {
+	if w != nil && w.timer != nil {
+		w.timer.Stop()
+	}
+}
+
+// endedSigma1 is what a deleted record held, for whoever had it deleted to end
+// once the router's mu is released.
+type endedSigma1 struct {
+	trace  *handshakeTrace
+	resume *resumeWait
+}
+
+// end ends the span of the handshake with cause and closes the resumed session
+// that still waited.
+func (e endedSigma1) end(cause error) {
+	e.trace.end(cause)
+	e.resume.fail()
+}
+
+// awaitSuccess makes w the wait of the handshake key and returns the one it
+// replaces, nil for none. held is false, and nothing waits, when the record of
+// the handshake ended.
+func (r *scRouter) awaitSuccess(key HandshakeKey, w *resumeWait) (replaced *resumeWait, held bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rec, held := r.sigma1Replied[key]
+	if !held {
+		return nil, false
+	}
+	replaced = rec.resume
+	replaced.stopLocked()
+	rec.resume = w
+	r.sigma1Replied[key] = rec
+	return replaced, true
+}
+
+// takeResume ends the wait of the handshake key and returns it, once; nil for
+// none. With only set, it ends that one alone.
+func (r *scRouter) takeResume(key HandshakeKey, only *resumeWait) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rec := r.sigma1Replied[key]
+	w := rec.resume
+	if w == nil || (only != nil && w != only) {
 		return nil
 	}
-	r.paseInFlight = HandshakeKey{}
-	r.paseInFlightSince = time.Time{}
-	t := r.paseTrace
-	r.paseTrace = nil
-	return t
+	w.stopLocked()
+	rec.resume = nil
+	r.sigma1Replied[key] = rec
+	return w
+}
+
+// resumeAcked is the wait of the handshake key at the first acknowledgement of
+// its Sigma2_Resume, nil for none and for every further one.
+func (r *scRouter) resumeAcked(key HandshakeKey) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	w := r.sigma1Replied[key].resume
+	if w == nil || w.acked {
+		return nil
+	}
+	w.acked = true
+	return w
+}
+
+// awaitsSuccess reports whether a resumed session of the handshake key waits
+// for the initiator's Success.
+func (r *scRouter) awaitsSuccess(key HandshakeKey) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sigma1Replied[key].resume != nil
+}
+
+// armResume (re)starts the deadline of the wait w of the handshake key: once d
+// passed on clk the wait ends, and expire runs.
+func (r *scRouter) armResume(key HandshakeKey, w *resumeWait, clk clock.Clock, d time.Duration, expire func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.sigma1Replied[key].resume != w {
+		return
+	}
+	w.stopLocked()
+	w.timer = clk.AfterFunc(d, func() {
+		if r.takeResume(key, w) != nil {
+			expire()
+		}
+	})
 }
 
 // sigma1Held reports whether a record of the handshake key is held.
@@ -385,18 +605,20 @@ func (r *scRouter) markSigma1(key HandshakeKey, hash [32]byte) (replay, overReco
 // ([Bridge.sigma1BeganHandshake]); d is the deadline it arms when the
 // record has none and is not completed. Over the record of another
 // handshake the new record takes t, the Sigma1's span, and the span of the
-// record it replaces is returned (replaced) for the caller to end. Reports
+// record it replaces is returned (replaced) for the caller to end; a wait for
+// the initiator's Success goes over with it, since the one of the handshake
+// before ended when this Sigma1 came ([Bridge.dispatchSecureChannel]) and what
+// waits is this one's. Reports
 // whether a record holds the handshake.
 func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, d time.Duration, t *handshakeTrace) (held bool, replaced *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if overRecord {
-		if old, ok := r.sigma1Replied[key]; ok {
-			stopSigma1Deadline(&old)
-			replaced = old.trace
-		}
+		old := r.sigma1Replied[key]
+		stopSigma1Deadline(&old)
+		replaced = old.trace
 		r.sigma1Seq++
-		r.sigma1Replied[key] = sigma1Record{hash: hash, seq: r.sigma1Seq, trace: t}
+		r.sigma1Replied[key] = sigma1Record{hash: hash, seq: r.sigma1Seq, trace: t, resume: old.resume}
 	}
 	rec, ok := r.sigma1Replied[key]
 	if !ok {
@@ -423,8 +645,8 @@ func (r *scRouter) unmarkJudged(key HandshakeKey, hash [32]byte) {
 }
 
 // evictPast deletes the oldest records past limit, never except's, and
-// returns their keys with the spans they held ([Bridge.boundSigma1Records]).
-func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []HandshakeKey, traces []*handshakeTrace) {
+// returns their keys with what each held ([Bridge.boundSigma1Records]).
+func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []HandshakeKey, held []endedSigma1) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for len(r.sigma1Replied) > limit {
@@ -432,35 +654,34 @@ func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []Handshak
 		if !found {
 			break
 		}
-		if t := r.deleteRecordLocked(oldest); t != nil {
-			traces = append(traces, t)
-		}
+		held = append(held, r.deleteRecordLocked(oldest))
 		evicted = append(evicted, oldest)
 	}
-	return evicted, traces
+	return evicted, held
 }
 
 // sigma3Handled records a Sigma3's outcome on key's record
-// ([Bridge.sigma3Handled]) and returns the span the record held when the
-// outcome ended the handshake — established, or failed — for the caller to
+// ([Bridge.sigma3Handled]) and returns what the record held when the
+// outcome ended the handshake — the span of one established, all of one that
+// failed — for the caller to
 // end; a completed record holds no span.
-func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome sigma3Outcome) *handshakeTrace {
+func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome stepOutcome) endedSigma1 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch outcome {
-	case sigma3OfCompleted, sigma3OfEnded:
-		return nil
-	case sigma3Established:
+	case stepOfCompleted, stepOfEnded:
+		return endedSigma1{}
+	case stepEstablished:
 		rec, ok := r.sigma1Replied[key]
 		if !ok {
-			return nil
+			return endedSigma1{}
 		}
 		t := rec.trace
 		rec.completed = true
 		rec.trace = nil
 		r.armLocked(h, key, &rec, unsecuredEntryLifetime)
 		r.sigma1Replied[key] = rec
-		return t
+		return endedSigma1{trace: t}
 	default:
 		return r.deleteRecordLocked(key)
 	}
@@ -522,41 +743,42 @@ func (r *scRouter) rearm(h scHost, key HandshakeKey, seq uint64, d time.Duration
 	r.sigma1Replied[key] = rec
 }
 
-// deleteRecord deletes key's record and stops its deadline; it returns the
-// span the record held, for the caller to end.
-func (r *scRouter) deleteRecord(key HandshakeKey) *handshakeTrace {
+// deleteRecord deletes key's record; it returns what the record held, for the
+// caller to end.
+func (r *scRouter) deleteRecord(key HandshakeKey) endedSigma1 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.deleteRecordLocked(key)
 }
 
-// deleteRecordLocked deletes key's record and stops its deadline: every
+// deleteRecordLocked deletes key's record and stops its deadlines: every
 // site that deletes a record goes through here, so no deadline outlives its
-// record. It returns the span the record held — nil for none — which the
-// caller ends once mu is released, so no span outlives its record either.
+// record. It returns the span and the wait the record held, which the
+// caller ends once mu is released, so neither outlives its record.
 // The caller holds mu.
-func (r *scRouter) deleteRecordLocked(key HandshakeKey) *handshakeTrace {
+func (r *scRouter) deleteRecordLocked(key HandshakeKey) endedSigma1 {
 	rec, ok := r.sigma1Replied[key]
 	if !ok {
-		return nil
+		return endedSigma1{}
 	}
 	stopSigma1Deadline(&rec)
+	rec.resume.stopLocked()
 	delete(r.sigma1Replied, key)
-	return rec.trace
+	return endedSigma1{rec.trace, rec.resume}
 }
 
 // endIfUnchanged deletes rec, the record of key, unless it changed since
 // it was read — replaced, or completed since — and returns the record it
-// deleted ([Bridge.endSigma1Record]).
-func (r *scRouter) endIfUnchanged(key HandshakeKey, rec sigma1Record) (cur sigma1Record, ended bool) {
+// deleted with what that held ([Bridge.endSigma1Record]).
+func (r *scRouter) endIfUnchanged(key HandshakeKey, rec sigma1Record) (cur sigma1Record, held endedSigma1, ended bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	cur, held := r.sigma1Replied[key]
-	ended = held && cur.seq == rec.seq && cur.completed == rec.completed
+	cur, ok := r.sigma1Replied[key]
+	ended = ok && cur.seq == rec.seq && cur.completed == rec.completed
 	if ended {
-		r.deleteRecordLocked(key)
+		held = r.deleteRecordLocked(key)
 	}
-	return cur, ended
+	return cur, held, ended
 }
 
 // stopDeadline stops the deadline of key's record seq, which stays
@@ -572,12 +794,12 @@ func (r *scRouter) stopDeadline(key HandshakeKey, seq uint64) {
 
 // forgetUnlessHeld deletes key's record unless its adapter is still held by
 // its provider, and reports whether it did ([Bridge.ForgetSigma1Replied]),
-// with the span the record held.
-func (r *scRouter) forgetUnlessHeld(key HandshakeKey) (bool, *handshakeTrace) {
+// with what the record held.
+func (r *scRouter) forgetUnlessHeld(key HandshakeKey) (bool, endedSigma1) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if rec, ok := r.sigma1Replied[key]; ok && rec.adapter != nil && rec.adapter.heldByProvider() {
-		return false, nil
+		return false, endedSigma1{}
 	}
 	return true, r.deleteRecordLocked(key)
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/SetRegulatoryConfigSideEffectTest.ts
-// at 862ad75f: a SetRegulatoryConfig that fails validation — Outdoor on an
+// at effbe2151: a SetRegulatoryConfig that fails validation — Outdoor on an
 // Indoor-only node — answers ValueOutsideRange and leaves
 // BasicInformation.Location as it was.
 //
@@ -46,8 +46,8 @@ func TestSetRegulatoryConfigSideEffectParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Outdoor is invalid for an Indoor-only capability; DE differs from
-		// the default to exercise the location write.
+		// Refused for the location type, which the Indoor capability does not
+		// allow; with DE a location that is written nevertheless shows.
 		res, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Cluster, Command: cmdPath(0, gencomm.ClusterID, gencomm.CmdSetRegulatoryConfig).Command, Fields: gencomm.SetRegulatoryConfigRequest{
 			NewRegulatoryConfig: gencomm.RegulatoryLocationTypeOutdoor, CountryCode: "DE", Breadcrumb: 2,
 		}})

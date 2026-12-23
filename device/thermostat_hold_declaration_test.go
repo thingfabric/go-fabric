@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device_test
 
@@ -44,7 +44,7 @@ func (h *holdSink) SetTemperatureSetpointHold(_ context.Context, hold thermostat
 // sets TemperatureSetpointHold and ThermostatRunningState serves them on
 // the kit's Thermostat server, with the hold also its duration, null —
 // matter.js sets temperatureSetpointHoldDuration to null
-// (ThermostatServer.ts:859-863 at db91886c) — and a controller's hold
+// (ThermostatServer.ts:851-855 at effbe2151) — and a controller's hold
 // write reaches the declared Sink,
 // whose refusal refuses the write with its status. A declaration that
 // sets neither serves neither.

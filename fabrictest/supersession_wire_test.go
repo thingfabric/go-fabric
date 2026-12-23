@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package fabrictest_test
 
@@ -24,8 +24,8 @@ import (
 // at effbe2151), which closes them without telling the device.
 var errDroppedOnController = errors.New("test: dropped on the controller")
 
-// dropSessionsOnController closes the controller's sessions with the
-// device without a CloseSession on the wire: the device keeps them.
+// dropSessionsOnController leaves the device with sessions the controller has
+// forgotten.
 func dropSessionsOnController(p *fabrictest.Pair) {
 	for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 		s.HandlePeerLoss(errDroppedOnController)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spake2
 
@@ -28,11 +28,11 @@ import (
 // Test inputs (all bytes-stable; do not change without bumping the
 // recorded outputs in lockstep):
 //
-//   passcode   = 20202021 (Matter §5.1.6 default-PIN test value)
+//   passcode   = 20202021 (the passcode test devices use)
 //   salt       = "SPAKE2P Key Salt" (16 bytes)
 //   iterations = 1000 (Matter §3.10 minimum)
 //   context    = MatterContext = "CHIP PAKE V1 Commissioning"
-//   idA / idB  = empty (Matter §3.10.4)
+//   idA / idB  = empty (Matter §3.10.3)
 //   x          = 0x11111111... (32 bytes)  — prover scalar override
 //   y          = 0x22222222... (32 bytes)  — verifier scalar override
 

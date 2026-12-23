@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package schema
 
@@ -107,9 +107,8 @@ func DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
 // a thermostat that serves either is non-conformant even though the cluster
 // appears in its requirement list.
 //
-// Callers must distinguish the two return values: an unknown device type
-// (known=false) means the snapshot cannot answer the question, which is not
-// the same as a definite "no".
+// Callers must distinguish the two return values: for an unknown device type
+// (known=false) the snapshot has no answer, and allowed is no "no" then.
 func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) (allowed, known bool) {
 	ids, ok := deviceTypeServerClusters[deviceType]
 	if !ok {

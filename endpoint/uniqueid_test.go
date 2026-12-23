@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -51,7 +51,7 @@ func TestUniqueIDFor_DistinctAcrossSourceKeys(t *testing.T) {
 }
 
 // TestUniqueIDFor_StableAcrossInvocations asserts the hash is purely
-// a function of the key — Matter §9.13.5.20 mandates a persistent
+// a function of the key — Matter §9.13.5.3 mandates a persistent
 // per-device identifier, and Apple Home pins HMAccessory state by it.
 func TestUniqueIDFor_StableAcrossInvocations(t *testing.T) {
 	t.Parallel()

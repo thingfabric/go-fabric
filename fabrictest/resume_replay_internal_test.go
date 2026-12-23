@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest
 
@@ -125,8 +125,8 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 		t.Fatal(err)
 	}
 	// b saves its record after the establishment, a before its connect
-	// returns: the resume below needs b's (matter.js CaseServer.ts:331,
-	// :356-357 and CaseClient.ts:336-384 at db91886c; #578).
+	// returns: the resume below needs b's (matter.js CaseServer.ts:341,
+	// :366-367 and CaseClient.ts:336-384 at effbe2151; #578).
 	mine, err := a.Node().Store().GetResumptionByPeer(ctx, af[0].FabricIndex, bf[0].NodeID)
 	if err != nil {
 		t.Fatalf("a's resumption record of b: %v", err)

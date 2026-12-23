@@ -73,7 +73,7 @@ Counts: 63 commits = 46 classified + 17 skipped. Commits with a **[security]** t
 
 ### c16c9564 fix(protocol): skip the failsafe re-arm between commissioning steps on a closed session (#4815)
 - Files: src `packages/protocol/src/peer/ControllerCommissioningFlow.ts`; test `packages/node/test/node/CommissioningClosedSessionReArmTest.ts`.
-- Behaviour: new `#reArmFailsafeBetweenSteps` (ControllerCommissioningFlow.ts:835-849) skips `armFailSafe` when the commissioning session is closed (e.g. device left BLE for its operational network); the Reconnect step then continues over CASE. Both call sites (:392, :422) use it and the "re-armed after previous step" flag takes its return value.
+- Behaviour: new `#reArmFailsafeBetweenSteps` (ControllerCommissioningFlow.ts:835-849) skips `armFailSafe` when the commissioning session is closed (e.g. on the change from BLE to the operational network); Reconnect, over CASE, is next. Both call sites (:392, :422) use it and the "re-armed after previous step" flag takes its return value.
 - Role: controller side.
 - go-fabric counterpart: `controller/commissioner/network.go:596` (debug `matter.controller.commissioning.rearm_skipped`, reason "session closed") and `flow.go:73-74` (reArmFailsafe flag on network steps): the same rule appears already present for the periodic re-arm; between-steps path not compared.
 
@@ -89,7 +89,7 @@ Counts: 63 commits = 46 classified + 17 skipped. Commits with a **[security]** t
 - Role: harness-only.
 - go-fabric counterpart: no counterpart found (nearest: internal/chiptool/ cases runner, `chipcases_test.go`).
 
-### 8cd672e8 test(testing): cert cases TC-OO-3.2, TC-I-3.2, TC-MOD-2.2, TC-LOWPOWER-2.2, TC-WNCV-6.1, TC-WNCV-7.1 (#4822)
+### 8cd672e8 test(testing): six cert cases (#4822)
 - Files: `support/chip-testing/test/cert/TC-{OO-3.2,I-3.2,MOD-2.2,LOWPOWER-2.2,WNCV-6.1,WNCV-7.1}.test.ts`, `tc-support.ts`, three controller adapters, `AGENTS.md`.
 - Behaviour: DUT-client cases (controller sends single commands to the TH; payload anchored to the command block). No product change.
 - Role: harness-only.
@@ -169,7 +169,7 @@ Counts: 63 commits = 46 classified + 17 skipped. Commits with a **[security]** t
 
 ### d87a6392 fix(node): isolate managed state writes (#4841)
 - Files: src `packages/node/src/behavior/state/managed/{Datasource,Internal,ManagedReference,ReadOnlyReference (new),ValReference}.ts`, `values/{ListManager,StructManager}.ts`, `packages/node/src/behaviors/thermostat/ThermostatServer.ts`, `packages/protocol/src/action/Val.ts`; test `ListManagerTest.ts` (+676), `StructManagerTest.ts`, `DatasourceTest.ts`, `PresetsAtomicWriteTest.ts`, `PresetsLocalWriteTest.ts`.
-- Behaviour: mostly JS managed-state (copies on assignment, transaction owns cloned containers, read-only list views; list writes leaving a gap / undefined entry / index > 65535 throw WriteError). Cluster-visible part: Thermostat Presets are validated against the presets the transaction replaces (`presets.stored`, ThermostatServer.ts:1306-1309 normalize + validate), a commit that removes a built-in or the active preset is refused with the failure naming the presets attribute (:1496-1500), null `builtIn` resolved from the stored preset with that handle (:1513-1530).
+- Behaviour: mostly JS managed-state (copies on assignment, transaction owns cloned containers, read-only list views; list writes leaving a gap / undefined entry / index > 65535 throw WriteError). Cluster-visible part: Thermostat Presets are validated against the presets the transaction replaces (`presets.stored`, ThermostatServer.ts:1306-1309 normalize + validate), a commit without a built-in or the active preset is refused with the failure naming the presets attribute (:1496-1500), null `builtIn` taken over from the stored preset of the same handle (:1513-1530).
 - Role: device side (Thermostat Presets part); rest JS-runtime-only.
 - go-fabric counterpart: `cluster/thermo/` (atomic.go, schedules_write.go:59-158 preset-handle presence checks, parity tests `atomic_*_parity_matterjs_test.go`); grep builtIn/PresetHandle found only schedule-side checks; Presets built-in/active-removal rule not located in the grep (grep: BuiltIn|builtIn in cluster/thermo).
 
@@ -205,7 +205,7 @@ Counts: 63 commits = 46 classified + 17 skipped. Commits with a **[security]** t
 
 ### 7e212184 fix(protocol): validate Certification Declarations and trust CD signers as CHIP does (#4871)  **[security]**
 - Files: src `packages/protocol/src/certificate/{CdSigners (new),DeviceAttestationValidator}.ts`, `kinds/CertificationDeclaration.ts`, `dcl/DclCertificateService.ts`, `packages/node/src/behavior/system/dcl/DclBehavior.ts`; test `CdSignersTest.ts`, `CertificationDeclarationTest.ts`, `DeviceAttestationValidatorChipCdTest.ts` (+234), `ChipCdTestVectors.ts` (+1046), `CsaCdCertificates.ts`.
-- Behaviour: controller side. CD must pass Core 6.3.1: CMS envelope (version, digest SHA-256, eContentType, signature algorithm, signerInfo version), `format_version` == 1, valid `certification_type`, 20-byte signer SKID; failures => `CertificationDeclarationFormatInvalid` (DeviceAttestationValidator.ts:64-84,137-159,456-515; CertificationDeclaration.ts:58-98,114-201). Unknown CD signer is now an error `CdSignerUnknown` (was warning) - trusted set = built-in CSA CD keys 001..005, test signer only while test certificates are accepted, certs issued by the CSA "Matter Certification and Testing CA" whose SKID matches the request (CdSigners.ts:1-137); signature always verified; an official CD signed by the test signer is refused; `getOrFetchCdSigner()` deprecated.
+- Behaviour: controller side. CD must pass Core 6.3.1: CMS envelope (version, digest SHA-256, eContentType, signature algorithm, signerInfo version), `format_version` == 1, valid `certification_type`, 20-byte signer SKID; failures => `CertificationDeclarationFormatInvalid` (DeviceAttestationValidator.ts:64-84,137-159,456-515; CertificationDeclaration.ts:58-98,114-201). Unknown CD signer is now an error `CdSignerUnknown` (was warning) - trusted set = built-in CSA CD keys 001..005, test signer only while test certificates are accepted, certs of the CSA's "Matter Certification and Testing CA" whose SKID matches the request (CdSigners.ts:1-137); signature always verified; an official CD signed by the test signer is refused; `getOrFetchCdSigner()` deprecated.
 - Role: controller side.
 - go-fabric counterpart: `controller/attestation/validate.go:120-145` (unknown CD signer => `CdSignerVerificationSkipped` WARNING and signature check skipped; no `CdSignerUnknown`), `controller/attestation/cd.go:22-30,177` (CertificationType parsed), `controller/dcl/certstore.go:500-503` (CDSigner lookup by SKID, no CSA-CA chain restriction visible); absent: CD format-invalid class, built-in CSA signer keys (grep: CdSignerUnknown|CertificationDeclarationFormatInvalid|FormatVersion in controller/attestation).
 

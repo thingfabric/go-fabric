@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/transport/mrp"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -24,9 +25,9 @@ import (
 // stored an entry, bounded only by the 16-bit exchange id space per
 // session until the deadlines ran out. connectedhomeip bounds its timed
 // handlers — a pool of CHIP_IM_MAX_NUM_TIMED_HANDLER = 8
-// (src/lib/core/CHIPConfig.h:1010-1011 at 6170af84), node-wide — and
+// (src/lib/core/CHIPConfig.h:1010-1011 at 043d5633), node-wide — and
 // answers Busy when it is exhausted
-// (src/app/InteractionModelEngine.cpp:963-973). The bound here is per
+// (src/app/InteractionModelEngine.cpp:992-1002). The bound here is per
 // session, so one session cannot take another's.
 func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
@@ -37,7 +38,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 
 		// send drives one TimedRequest of session on exchange through the
 		// receive path.
-		send := func(sess *channel.Session, session uint16, exchange datatype.ExchangeID, addr *net.UDPAddr) {
+		send := func(sess *channel.Session, session uint16, exchange datatype.ExchangeID, addr udpRoute) {
 			t.Helper()
 			datagram := encryptIMFromPeer(t, sess, datatype.SessionID(session), message.ProtocolHeader{
 				Opcode: im.OpcodeTimedRequest, ExchangeID: exchange, Initiator: true,
@@ -48,12 +49,9 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		}
 		pending := func(session uint16) int {
 			n := 0
-			b.routing.timedDeadlines.Range(func(k, _ any) bool {
-				if key, ok := k.(timedKey); ok && key.sessionID == datatype.SessionID(session) {
-					n++
-				}
-				return true
-			})
+			for range onSession(&b.routing.timedDeadlines, datatype.SessionID(session)) {
+				n++
+			}
 			return n
 		}
 
@@ -85,7 +83,7 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		// counted against the bound: it is the one the exchange's own window
 		// answers InvalidAction, ending that window (matter.js
 		// packages/protocol/src/protocol/MessageExchange.ts:1088-1092 at
-		// db91886c); another session's entries do not count.
+		// effbe2151); another session's entries do not count.
 		send(peerSess, uint16(sessionID), 0x3000, peerAddr)
 		if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != contract.StatusInvalidAction {
 			t.Error("a TimedRequest on an exchange that already waits was not answered InvalidAction")
@@ -111,7 +109,7 @@ func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		lapsed := b.clk().Now().Add(-time.Second)
 		for i := range uint16(maxPendingTimedRequests) {
-			b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(0x3000 + i)}, lapsed)
+			b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: datatype.ExchangeID(0x3000 + i)}, lapsed)
 		}
 		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeTimedRequest, ExchangeID: 0x3100, Initiator: true,

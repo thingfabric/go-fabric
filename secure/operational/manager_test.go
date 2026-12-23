@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational_test
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"strings"
 	"sync"
@@ -14,75 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	mstore "thingfabric.dev/go-fabric/store"
 )
 
 // --- In-memory fake ResumptionStore ---
-
-type fakeResumptionStore struct {
-	mu      sync.RWMutex
-	records map[string]mstore.ResumptionRecord // keyed by hex(resumptionID)
-	byPeer  map[[2]uint64]mstore.ResumptionRecord
-}
-
-func newFakeResumptionStore() *fakeResumptionStore {
-	return &fakeResumptionStore{
-		records: make(map[string]mstore.ResumptionRecord),
-		byPeer:  make(map[[2]uint64]mstore.ResumptionRecord),
-	}
-}
-
-func ridKey(rid []byte) string { return string(rid) }
-func peerKey(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) [2]uint64 {
-	return [2]uint64{uint64(fabricIndex), uint64(peerNodeID)}
-}
-
-func (f *fakeResumptionStore) UpsertResumption(_ context.Context, rec mstore.ResumptionRecord) error {
-	if len(rec.ResumptionID) != 16 {
-		return errors.New("fake: resumption_id must be 16 bytes")
-	}
-	if len(rec.SharedSecret) != 32 {
-		return errors.New("fake: shared_secret must be 32 bytes")
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.records[ridKey(rec.ResumptionID)] = rec
-	f.byPeer[peerKey(rec.FabricIndex, rec.PeerNodeID)] = rec
-	return nil
-}
-
-func (f *fakeResumptionStore) GetResumptionByID(_ context.Context, resumptionID []byte) (mstore.ResumptionRecord, error) {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
-	r, ok := f.records[ridKey(resumptionID)]
-	if !ok {
-		return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-	}
-	return r, nil
-}
-
-func (f *fakeResumptionStore) GetResumptionByPeer(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (mstore.ResumptionRecord, error) {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
-	r, ok := f.byPeer[peerKey(fabricIndex, peerNodeID)]
-	if !ok {
-		return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-	}
-	return r, nil
-}
-
-func (f *fakeResumptionStore) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	k := peerKey(fabricIndex, peerNodeID)
-	if rec, ok := f.byPeer[k]; ok {
-		delete(f.records, ridKey(rec.ResumptionID))
-		delete(f.byPeer, k)
-	}
-	return nil
-}
-
-// --- Helpers ---
 
 func testKeys() sigma.SessionKeys {
 	var keys sigma.SessionKeys
@@ -95,17 +28,11 @@ func testKeys() sigma.SessionKeys {
 	return keys
 }
 
-func newTestManager() (*operational.Manager, *fakeResumptionStore) {
-	fake := newFakeResumptionStore()
-	m := operational.NewManager(fake)
-	return m, fake
-}
-
 // --- Tests ---
 
 func TestManager_NewManager_ActiveZero(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	if n := m.Active(); n != 0 {
 		t.Fatalf("Active() = %d, want 0 for new manager", n)
 	}
@@ -113,7 +40,7 @@ func TestManager_NewManager_ActiveZero(t *testing.T) {
 
 func TestManager_OpenFromSigma_UniqueIDs(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	seen := make(map[uint16]bool)
@@ -137,7 +64,7 @@ func TestManager_OpenFromSigma_UniqueIDs(t *testing.T) {
 
 func TestManager_Get_Hit(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	e, err := openSigmaFresh(m, 1, 100, 200, keys)
@@ -156,7 +83,7 @@ func TestManager_Get_Hit(t *testing.T) {
 
 func TestManager_Get_Miss(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	_, err := m.Get(0xABCD)
 	if !errors.Is(err, operational.ErrSessionNotFound) {
@@ -168,17 +95,15 @@ func TestManager_Get_Miss(t *testing.T) {
 // After AddNOC succeeds the PASE session's FabricIndex must flip from 0
 // to the freshly-installed fabric so the follow-up CommissioningComplete
 // finds an accessing fabric. Mirrors chip
-// OperationalCredentialsCluster.cpp:510-514's
+// OperationalCredentialsCluster.cpp:545-547's
 // secureSession->AdoptFabricIndex(newFabricIndex).
 func TestManager_AdoptFabricIndex(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
-	// Open a "PASE-style" session with FabricIndex=0 (the established
-	// PASE state on chip's commissioner-side flow).
-	e, err := openSigmaFresh(m, 0, 1, 100, testKeys())
+	e, err := openPaseFresh(m, 1, 100, 0, make([]byte, 16))
 	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
+		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if e.FabricIndex() != 0 {
 		t.Fatalf("seed FabricIndex = %d, want 0", e.FabricIndex())
@@ -201,10 +126,35 @@ func TestManager_AdoptFabricIndex(t *testing.T) {
 // ErrSessionNotFound surface for the negative path.
 func TestManager_AdoptFabricIndex_UnknownSession(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	err := m.AdoptFabricIndex(0xBEEF, 1)
 	if !errors.Is(err, operational.ErrSessionNotFound) {
 		t.Fatalf("expected ErrSessionNotFound, got %v", err)
+	}
+}
+
+// TestManager_AdoptFabricIndex_NoPASESession: a CASE session keeps the
+// fabric its handshake proved, and an id that is only staked names no
+// session.
+func TestManager_AdoptFabricIndex_NoPASESession(t *testing.T) {
+	t.Parallel()
+	m := operational.NewManager()
+	e, err := openSigmaFresh(m, 1, 100, 200, testKeys())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.AdoptFabricIndex(e.SessionID(), 2); !errors.Is(err, operational.ErrNotPASE) {
+		t.Errorf("AdoptFabricIndex on a CASE session = %v, want ErrNotPASE", err)
+	}
+	if e.FabricIndex() != 1 {
+		t.Errorf("the CASE session moved to fabric %d", e.FabricIndex())
+	}
+	stake, err := m.AllocateStake()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.AdoptFabricIndex(stake.ID, 2); !errors.Is(err, operational.ErrSessionNotFound) {
+		t.Errorf("AdoptFabricIndex on a staked id = %v, want ErrSessionNotFound", err)
 	}
 }
 
@@ -212,8 +162,8 @@ func TestManager_AdoptFabricIndex_UnknownSession(t *testing.T) {
 // FabricIndex twice is a no-op (no double-commit, no error).
 func TestManager_AdoptFabricIndex_Idempotent(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
-	e, _ := openSigmaFresh(m, 2, 1, 100, testKeys())
+	m := operational.NewManager()
+	e, _ := openPaseFresh(m, 1, 100, 0, make([]byte, 16))
 	for i := range 3 {
 		if err := m.AdoptFabricIndex(e.SessionID(), 2); err != nil {
 			t.Fatalf("AdoptFabricIndex iteration %d: %v", i, err)
@@ -227,7 +177,7 @@ func TestManager_AdoptFabricIndex_Idempotent(t *testing.T) {
 
 func TestManager_Close_Hit(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	e, _ := openSigmaFresh(m, 1, 100, 200, keys)
@@ -241,7 +191,7 @@ func TestManager_Close_Hit(t *testing.T) {
 
 func TestManager_Close_Miss(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	err := m.Close(0xDEAD)
 	if !errors.Is(err, operational.ErrSessionNotFound) {
@@ -251,7 +201,7 @@ func TestManager_Close_Miss(t *testing.T) {
 
 func TestManager_Get_AfterClose_Miss(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	e, _ := openSigmaFresh(m, 1, 10, 20, keys)
@@ -263,16 +213,14 @@ func TestManager_Get_AfterClose_Miss(t *testing.T) {
 	}
 }
 
-// TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap asserts that
-// a new CASE does not close the peer's previous sessions: the same
-// (fabricIndex, peerNodeID) pair holds up to MaxSessionsPerPeer
-// sessions concurrently, and the one beyond the cap evicts the least
-// recently active. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:185-189 and
-// :647-680 (#evictExcessSessionsFor).
+// TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap: MaxSessionsPerPeer
+// sessions of one (fabricIndex, peerNodeID) pair are open side by side; one
+// more costs the least recently active its place.
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:202-206
+// and SessionManager.ts:779-810 (#evictExcessSessionsFor) at effbe2151.
 func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	opened := make([]*operational.Entry, 0, operational.MaxSessionsPerPeer+1)
@@ -322,20 +270,19 @@ func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	}
 }
 
-// TestManager_PeerCap_InitiatorSessionsNeverClaimASlot asserts that
-// sessions this node opened as the CASE initiator neither count
-// towards nor fall to the peer's cap (SessionManager.ts:650-652:
-// "ones we initiated are ours to manage").
+// TestManager_PeerCap_InitiatorSessionsNeverClaimASlot: a session this node
+// opened as the CASE initiator is not counted for the peer and not evicted for
+// it (SessionManager.ts:785-786).
 func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	stake, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	initiated, err := m.OpenFromSigmaAsInitiator(stake, 1, 0x100, 0xABCD, 0x300, nil, keys, nil, nil)
+	initiated, err := m.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: 1, LocalNodeID: 0x100, PeerNodeID: 0xABCD, PeerSessionID: 0x300, Keys: keys})
 	if err != nil {
 		t.Fatalf("OpenFromSigmaAsInitiator: %v", err)
 	}
@@ -358,7 +305,7 @@ func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 // fabric.
 func TestManager_OpenFromSigma_DifferentPeerKeepsExisting(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	a, _ := openSigmaFresh(m, 1, 0x100, 0xAAAA, keys)
@@ -379,7 +326,7 @@ func TestManager_OpenFromSigma_DifferentPeerKeepsExisting(t *testing.T) {
 // fabrics must NOT evict each other.
 func TestManager_OpenFromSigma_DifferentFabricKeepsExisting(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	f1, _ := openSigmaFresh(m, 1, 0x100, 0xCAFE, keys)
@@ -397,7 +344,7 @@ func TestManager_OpenFromSigma_DifferentFabricKeepsExisting(t *testing.T) {
 
 func TestManager_CloseFabric_OnlyAffectsTargetFabric(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	// Fabric 1: 2 sessions.
@@ -442,53 +389,11 @@ func TestManager_GenerateResumptionID_IsRandom(t *testing.T) {
 	}
 }
 
-func TestManager_PersistAndLookupResumption(t *testing.T) {
-	t.Parallel()
-	m, _ := newTestManager()
-	ctx := context.Background()
-
-	rid := make([]byte, 16)
-	for i := range rid {
-		rid[i] = byte(i + 1)
-	}
-	secret := make([]byte, 32)
-	for i := range secret {
-		secret[i] = byte(i + 50)
-	}
-
-	cats := []uint32{0x0001_0002, 0xABCD_0001}
-	if err := m.PersistResumption(ctx, mstore.ResumptionRecord{FabricIndex: 1, PeerNodeID: 0xABCD, ResumptionID: rid, SharedSecret: secret, CASEAuthTags: cats}); err != nil {
-		t.Fatalf("PersistResumption: %v", err)
-	}
-
-	got, err := m.LookupResumption(ctx, rid)
-	if err != nil {
-		t.Fatalf("LookupResumption: %v", err)
-	}
-	if !bytes.Equal(got.ResumptionID, rid) {
-		t.Error("ResumptionID mismatch")
-	}
-	if !bytes.Equal(got.SharedSecret, secret) {
-		t.Error("SharedSecret mismatch")
-	}
-	// CATs must survive the round-trip — the resume path re-grants them
-	// without re-validating the NOC, so a persist that drops them
-	// silently strips CAT-scoped ACL privilege from resumed sessions.
-	if len(got.CASEAuthTags) != len(cats) {
-		t.Fatalf("CASEAuthTags length=%d, want %d", len(got.CASEAuthTags), len(cats))
-	}
-	for i, want := range cats {
-		if got.CASEAuthTags[i] != want {
-			t.Errorf("CASEAuthTags[%d]=%#x, want %#x", i, got.CASEAuthTags[i], want)
-		}
-	}
-}
-
 // TestOpenFromPase_EmptySecretRejects — empty sharedSecret must return
 // a non-nil error containing "empty PASE shared secret".
 func TestOpenFromPase_EmptySecretRejects(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	_, err := openPaseFresh(m, 1, 2, 0, []byte{})
 	if err == nil {
 		t.Fatal("expected non-nil error for empty sharedSecret")
@@ -503,7 +408,7 @@ func TestOpenFromPase_EmptySecretRejects(t *testing.T) {
 // an Entry with SessionID > 0, FabricIndex == 0, and a non-nil Session.
 func TestOpenFromPase_AllocatesSessionID(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 1)
@@ -526,10 +431,10 @@ func TestOpenFromPase_AllocatesSessionID(t *testing.T) {
 // TestClosePASESessions_ClosesOnlyPASE verifies ClosePASESessions
 // tears down PASE sessions — including one whose FabricIndex was
 // rewritten by AdoptFabricIndex — while leaving CASE sessions intact
-// (Matter §11.10.6.6 step 4; matter.js FailsafeContext closePaseSession).
+// (Matter §11.10.7.6 step 4; matter.js FailsafeContext closePaseSession).
 func TestClosePASESessions_ClosesOnlyPASE(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 3)
@@ -573,7 +478,7 @@ func TestClosePASESessions_ClosesOnlyPASE(t *testing.T) {
 // the same sharedSecret must produce different SessionIDs.
 func TestOpenFromPase_AllocatesDistinctIDs(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 7)
@@ -595,7 +500,7 @@ func TestOpenFromPase_AllocatesDistinctIDs(t *testing.T) {
 // manager.Get(returnedID) must return the same Entry.
 func TestOpenFromPase_RegisteredInManager(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 3)
@@ -617,7 +522,7 @@ func TestOpenFromPase_RegisteredInManager(t *testing.T) {
 // the placeholder entry left by AllocateStake so the slot is recycled.
 func TestManager_ReleaseID_FreesPlaceholder(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	stake, err := m.AllocateStake()
 	if err != nil {
@@ -644,7 +549,7 @@ func TestManager_ReleaseID_FreesPlaceholder(t *testing.T) {
 // harmless when the stake's id is not in the table.
 func TestManager_ReleaseID_IgnoresUnknownID(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	// Must not panic or return error.
 	m.ReleaseStake(operational.Stake{ID: 0xDEAD})
 	if m.Active() != 0 {
@@ -657,7 +562,7 @@ func TestManager_ReleaseID_IgnoresUnknownID(t *testing.T) {
 // session under the stake's id in place.
 func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	e, err := openSigmaFresh(m, 1, 100, 200, keys)
@@ -676,8 +581,7 @@ func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 // slot is still allocatable when it is free.
 func TestManager_AllocateID_WrapAround(t *testing.T) {
 	t.Parallel()
-	fake := newFakeResumptionStore()
-	m := operational.NewManager(fake)
+	m := operational.NewManager()
 
 	// Force nextID to 0xFFFE so the next allocation returns that value
 	// and then wraps nextID back to 1 on the following call.
@@ -714,7 +618,7 @@ func TestManager_AllocateID_WrapAround(t *testing.T) {
 // the happy path still works after calling OpenFromPase multiple times.
 func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	secret := make([]byte, 16)
 
 	for i := range 5 {
@@ -732,34 +636,31 @@ func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 	}
 }
 
-// TestCloseStaleEntries_WithNilEntry verifies that closeStaleEntries
-// does not panic when the slice contains a nil element.
-// This exercises the nil-guard in closeStaleEntries.
-// We use CloseFabric with an empty manager to exercise the code path
-// indirectly — the internal slice may be nil or empty.
+// TestCloseStaleEntries_WithNilFabric verifies that closing a fabric without
+// sessions tears down nothing and does not panic.
 func TestCloseStaleEntries_WithNilFabric(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	// CloseFabric on an empty manager must not panic (exercises
-	// closeStaleEntries with an empty victims slice).
+	// teardown with an empty victims slice).
 	m.CloseFabric(99)
 	if m.Active() != 0 {
 		t.Fatalf("Active() = %d, want 0", m.Active())
 	}
 }
 
-// TestCloseStaleEntries_NilSessionGuard verifies that closeStaleEntries
+// TestCloseFabric_WithPlaceholderEntry verifies that a teardown
 // does not panic when a placeholder entry (Session==nil) ends up in the
 // victims slice. This happens when CloseFabric collects placeholder entries
 // (AllocateStake placeholders) from the map — those have Session==nil and are
 // silently skipped rather than dereferenced.
 func TestCloseFabric_WithPlaceholderEntry(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	// AllocateStake inserts a placeholder entry with FabricIndex==0 (zero
 	// value). CloseFabric(0) must collect it in the victims slice but
-	// closeStaleEntries must not panic on its nil Session.
+	// the teardown must not panic on its nil Session.
 	stake, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
@@ -791,7 +692,7 @@ func TestCloseFabric_WithPlaceholderEntry(t *testing.T) {
 // MaxSessionsPerPeer evicts the least recently active.
 func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	first, err := openSigmaFresh(m, 1, 0x100, 0xCAFE, keys)
@@ -868,7 +769,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// --- Path 1: Close(sessionID) ---
 	t.Run("Close", func(t *testing.T) {
 		t.Parallel()
-		m, _ := newTestManager()
+		m := operational.NewManager()
 		c := &hookCollector{}
 		m.OnSessionClose(collect(c))
 
@@ -896,7 +797,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// fires, the bystander is untouched).
 	t.Run("ClosePeerLostBefore", func(t *testing.T) {
 		t.Parallel()
-		m, _ := newTestManager()
+		m := operational.NewManager()
 		c := &hookCollector{}
 		m.OnSessionClose(collect(c))
 
@@ -922,7 +823,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// --- Path 3: CloseFabric(fabricIndex) ---
 	t.Run("CloseFabric", func(t *testing.T) {
 		t.Parallel()
-		m, _ := newTestManager()
+		m := operational.NewManager()
 		c := &hookCollector{}
 		m.OnSessionClose(collect(c))
 
@@ -953,7 +854,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// --- Path 4: OpenFromSigma stale-eviction ---
 	t.Run("OpenFromSigma_PeerCap", func(t *testing.T) {
 		t.Parallel()
-		m, _ := newTestManager()
+		m := operational.NewManager()
 		c := &hookCollector{}
 		m.OnSessionClose(collect(c))
 
@@ -991,7 +892,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// --- Path 5: openStaked per-peer cap ---
 	t.Run("OpenFromSigmaWithID_PeerCap", func(t *testing.T) {
 		t.Parallel()
-		m, _ := newTestManager()
+		m := operational.NewManager()
 		c := &hookCollector{}
 		m.OnSessionClose(collect(c))
 
@@ -1028,7 +929,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// --- Nil hook is a no-op ---
 	t.Run("NilHook_NoOp", func(t *testing.T) {
 		t.Parallel()
-		m, _ := newTestManager()
+		m := operational.NewManager()
 		// No OnSessionClose observer — none by default.
 
 		e, _ := openSigmaFresh(m, 1, 0x10, 0x20, keys)
@@ -1060,7 +961,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 // FabricTable::AbortAllOtherCommunicationOnFabric.
 func TestManager_CloseFabricExcept_PreservesExceptSession(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	// Three sessions on fabric 1 — IDs will be assigned by the manager.
@@ -1120,7 +1021,7 @@ func TestManager_CloseFabricExcept_PreservesExceptSession(t *testing.T) {
 // fabric is torn down because no operational session is keyed under ID 0.
 func TestManager_CloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 
 	_, _ = openSigmaFresh(m, 1, 0x10, 0xAAAA, keys)
@@ -1143,7 +1044,7 @@ func TestManager_CloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 	// Concurrency test — do NOT call t.Parallel() on the parent to avoid
 	// nesting issues; the goroutines themselves provide the parallelism.
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	keys := testKeys()
 	var wg sync.WaitGroup
 	const goroutines = 20
@@ -1197,7 +1098,7 @@ func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 // the PASE session right as another goroutine resolves the fabric for
 // an in-flight IM request. Run with `go test -race`.
 func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	e, err := openSigmaFresh(m, 0, 1, 100, testKeys())
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
@@ -1229,13 +1130,13 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 // openStaked populates Entry.AttestationChallenge from
 // keys.AttestationChallenge, matching the pattern in OpenFromPase.
 //
-// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:82 —
-// `const attestationKey = keys.slice(32, 48)` — and chip
-// CASESession.cpp:615 where the same 48-byte HKDF block provides the
-// attestation key.
+// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:98 at
+// effbe2151 — `const attestationKey = keys.slice(32, 48)` — and chip
+// CASESession.cpp:648-650 at 043d5633, where one derivation provides the
+// session keys and the attestation challenge.
 func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	// Build keys with a recognisable AttestationChallenge pattern.
 	var keys sigma.SessionKeys
@@ -1287,7 +1188,7 @@ func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 // session lookup would miss and the datagram would be dropped.
 func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	// Pre-allocate a session id, simulating what the daemon does
 	// before sending PBKDFParamResponse.
@@ -1305,7 +1206,7 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	}
 	peerSessionID := uint16(0xBEEF)
 
-	entry, err := m.OpenFromPase(preStake, 0, 0, datatype.SessionID(peerSessionID), secret, nil)
+	entry, err := m.OpenFromPase(preStake, operational.PASESession{PeerSessionID: datatype.SessionID(peerSessionID), SharedSecret: secret})
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -1339,14 +1240,14 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 // shared secret is rejected, consistent with OpenFromPase.
 func TestOpenFromPaseWithID_EmptySecretRejects(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	preStake, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
 
-	_, err = m.OpenFromPase(preStake, 0, 0, 0, []byte{}, nil)
+	_, err = m.OpenFromPase(preStake, operational.PASESession{SharedSecret: []byte{}})
 	if err == nil {
 		t.Fatal("expected error for empty secret, got nil")
 	}
@@ -1367,7 +1268,7 @@ func TestOpenFromPaseWithID_EmptySecretRejects(t *testing.T) {
 // would find the wrong (or missing) session.
 func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	secret := make([]byte, 16)
 	for i := range secret {
@@ -1379,7 +1280,7 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake (first): %v", err)
 	}
-	_, err = m.OpenFromPase(stake1, 0, 0, 0x1234, secret, nil)
+	_, err = m.OpenFromPase(stake1, operational.PASESession{PeerSessionID: 0x1234, SharedSecret: secret})
 	if err != nil {
 		t.Fatalf("OpenFromPase (first): %v", err)
 	}
@@ -1394,7 +1295,7 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	}
 
 	secret[0] ^= 0xFF // different secret for second session
-	_, err = m.OpenFromPase(stake2, 0, 0, 0x5678, secret, nil)
+	_, err = m.OpenFromPase(stake2, operational.PASESession{PeerSessionID: 0x5678, SharedSecret: secret})
 	if err != nil {
 		t.Fatalf("OpenFromPase (second): %v", err)
 	}
@@ -1422,7 +1323,7 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 // log line.
 func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	stake, err := m.AllocateStake()
 	if err != nil {
@@ -1453,7 +1354,7 @@ func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 	for i := range secret {
 		secret[i] = byte(i + 3)
 	}
-	if _, err := m.OpenFromPase(stake, 0, 0, 0x1234, secret, nil); err != nil {
+	if _, err := m.OpenFromPase(stake, operational.PASESession{PeerSessionID: 0x1234, SharedSecret: secret}); err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if _, err := m.Get(stake.ID); err != nil {
@@ -1467,7 +1368,7 @@ func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 // StatusReport for the id it was given in Sigma2.
 func TestManagerCloseDropsReservedButUnestablishedID(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 
 	stake, err := m.AllocateStake()
 	if err != nil {
@@ -1489,7 +1390,7 @@ func TestManagerCloseDropsReservedButUnestablishedID(t *testing.T) {
 // own challenge, and a miss for an unknown session.
 func TestManager_AttestationChallengeFor(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	e, err := openSigmaFresh(m, 1, 1, 100, testKeys())
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
@@ -1513,12 +1414,12 @@ func TestManager_AttestationChallengeFor(t *testing.T) {
 // over nothing else, so a miss here fails every commissioning.
 func TestManager_AttestationChallengeFor_PASE(t *testing.T) {
 	t.Parallel()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	stake, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	e, err := m.OpenFromPase(stake, 0, 0, 0x2222, []byte("shared-secret"), nil)
+	e, err := m.OpenFromPase(stake, operational.PASESession{PeerSessionID: 0x2222, SharedSecret: []byte("shared-secret")})
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}

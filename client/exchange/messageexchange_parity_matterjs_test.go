@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -84,7 +84,7 @@ type mxEnv struct {
 	lost  chan error
 }
 
-// mxNew is createExchange's setting (MessageExchangeTest.ts:43-60): a secure
+// mxNew is createExchange's setting (MessageExchangeTest.ts:58-75): a secure
 // session (ProtocolMocks.NodeSession) whose peer loss is recorded.
 func mxNew(t *testing.T, suppress bool, timing *sessionparams.Parameters) *mxEnv {
 	t.Helper()
@@ -142,7 +142,7 @@ func (e *mxEnv) firstCounter(t *testing.T) uint32 {
 	return uint32(e.peer.decode(t, e.conn.datagrams()[0]).hdr.MessageCounter)
 }
 
-// inbound is fakeInboundMessage (MessageExchangeTest.ts:67-87).
+// inbound is fakeInboundMessage (MessageExchangeTest.ts:82-103).
 func inbound(x *Exchange, counter datatype.MessageCounter, protocol uint16, opcode uint8) *Message {
 	return &Message{Counter: counter, ProtocolID: protocol, Opcode: opcode, ExchangeID: x.ID()}
 }
@@ -267,7 +267,7 @@ func TestMessageExchangeHasUnackedMessage(t *testing.T) {
 	})
 }
 
-// slowPeer is SLOW_PEER (MessageExchangeTest.ts:203): both intervals 7 s,
+// slowPeer is SLOW_PEER (MessageExchangeTest.ts:219): both intervals 7 s,
 // so the BDX cap of 7.4 s is the armed interval.
 func slowPeer(threshold uint16) *sessionparams.Parameters {
 	return &sessionparams.Parameters{SessionIdleInterval: 7000, SessionActiveInterval: 7000, SessionActiveThreshold: threshold}
@@ -281,7 +281,7 @@ type kickOptions struct {
 	drainToRemaining int // 0: no drain
 }
 
-// sendThenDuplicate is MessageExchangeTest.ts:209-285.
+// sendThenDuplicate is MessageExchangeTest.ts:225-301.
 func sendThenDuplicate(t *testing.T, o kickOptions) (retransmissions, standaloneAcks int) {
 	t.Helper()
 	if o.timing == nil {
@@ -390,7 +390,7 @@ func TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage(t *testing.
 	})
 }
 
-// retransmissionsWithin is MessageExchangeTest.ts:414-469 without the
+// retransmissionsWithin is MessageExchangeTest.ts:430-485 without the
 // network-profile delay.
 func retransmissionsWithin(t *testing.T, protocol uint16, window time.Duration, timing *sessionparams.Parameters) int {
 	t.Helper()
@@ -414,7 +414,7 @@ func retransmissionsWithin(t *testing.T, protocol uint16, window time.Duration, 
 
 func TestMessageExchangeBDXRetransmissionIntervalCap(t *testing.T) {
 	t.Parallel()
-	// SLEEPY, MessageExchangeTest.ts:501.
+	// SLEEPY, MessageExchangeTest.ts:517.
 	sleepy := &sessionparams.Parameters{SessionIdleInterval: 20000, SessionActiveInterval: 300}
 	t.Run("caps a slow peer's idle cadence too, since a peer mid-transfer is not idle", func(t *testing.T) {
 		t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -24,7 +24,7 @@ import (
 // for [operational.PlaceholderIDTTL] (review II, R2-P3-lan-dev-02).
 func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 	t.Parallel()
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	ids := newCaseIdentities(slog.New(slog.DiscardHandler), nil)
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
 		adapter, err := buildCaseAdapter(context.Background(), sessions, ids, nil, slog.New(slog.DiscardHandler), nil)
@@ -62,7 +62,7 @@ func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
 		adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 		if err != nil {
@@ -92,7 +92,7 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 		if reply, err := h.ProcessSigma1(sigma1); err != nil || reply.Opcode != mrp.SCOpcodeSigma2 {
 			t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", reply.Opcode, err)
 		}
-		return uint16(bridgeseam.AdapterOf(h).Responder().SessionID())
+		return uint16(bridgeseam.AdapterOf(h).StakedSessionID())
 	}
 	first := bridge.HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: 1}
 	staked := begin(first)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -28,8 +29,8 @@ import (
 // answer, or 500 ms on the bridge's clock, ends it. A flush that fits one
 // chunk waits for that chunk the same way. matter.js waits for the
 // Success to every chunk sendDataReportMessage sends, 500 ms for a closed
-// subscription's report (InteractionMessenger.ts:800-845, :845 at
-// db91886c) (issue 473, review M1 of #474).
+// subscription's report (InteractionMessenger.ts:813-858, :858 at
+// effbe2151) (issue 473, review M1 of #474).
 func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -79,7 +80,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 					Priority: im.EventPriorityInfo,
 					Data:     im.AttributeValue{Value: uint8(1)},
 				}}
-				target := subTarget{src: peerAddr, exchangeID: 5, sessionID: sessionID, peerInitiator: true, flush: true}
+				target := reportSend{subTarget: subTarget{src: peerAddr, sessionID: sessionID}, exchangeID: 5, flush: true}
 
 				done := make(chan struct{})
 				go func() {
@@ -102,7 +103,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 					if events != 0 {
 						t.Fatalf("chunk %d announces more and carries %d events, want the Leave last", chunks-1, events)
 					}
-					b.signalStatusResponseRX(sessionID, exch, true, contract.StatusSuccess)
+					b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exch, Initiator: true}, contract.StatusSuccess)
 					exch, more, events = readFlushChunk(t, peerConn, peerSess)
 					chunks++
 				}
@@ -131,7 +132,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				default:
 				}
 				if tc.answered {
-					if !b.signalStatusResponseRX(sessionID, exch, true, contract.StatusSuccess) {
+					if !b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exch, Initiator: true}, contract.StatusSuccess) {
 						t.Fatal("the last chunk's answer found no waiter")
 					}
 				} else {
@@ -142,7 +143,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				case <-ctx.Done():
 					t.Fatal("the flush did not end")
 				}
-				if b.signalStatusResponseRX(sessionID, exch, true, contract.StatusSuccess) {
+				if b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exch, Initiator: true}, contract.StatusSuccess) {
 					t.Fatal("the flush's waiter stayed armed after it ended")
 				}
 			})
@@ -168,7 +169,7 @@ func readFlushChunk(t *testing.T, peerConn deadlineConn, peerSess *channel.Sessi
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("Decrypt: %v", err)
 		}

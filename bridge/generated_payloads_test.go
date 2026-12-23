@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
@@ -24,7 +26,7 @@ func TestGeneratedResponsePayload(t *testing.T) {
 		Path:     im.ConcreteCommandPath{Cluster: rvcrunmode.ClusterID, Command: rvcrunmode.CmdChangeToMode},
 		Response: resp,
 	}
-	rewriteInvokeResponseCommand(&ent)
+	wire.ResponseCommandOf(&ent)
 	if ent.Path.Command != rvcrunmode.CmdChangeToModeResponse {
 		t.Errorf("response command 0x%02X", ent.Path.Command)
 	}

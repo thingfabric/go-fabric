@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -47,12 +48,15 @@ type chipSummary struct {
 	// (mention.ByFile) that name no file of the tree at the harness commit,
 	// nor one a chip sentence of the same Go file names, at no commit such
 	// a sentence names.
-	checked, offHarness, dropped int
-	byRule                       map[string]int
-	noLine, driftChecked         int
-	hard                         []chipHard
-	hardByKind                   map[string]int
-	drift                        []driftEntry
+	// ours are those a chip sentence names that are files of this
+	// repository, and none of chip's tree.
+	checked, offHarness, dropped, ours int
+	byRule                             map[string]int
+	noLine, driftChecked               int
+	hard                               []chipHard
+	hardByKind                         map[string]int
+	drift                              []driftEntry
+	edges                              []edgeEntry // the references of [edgeOf]
 }
 
 // chipIndex is connectedhomeip's tree at one commit, for resolution.
@@ -96,6 +100,101 @@ func (ix *chipIndex) resolve(cited string) (resolved, rule string, candidates []
 	return "", rule, candidates
 }
 
+// chipNames are the names the Go files give chip's files: a Go file that
+// names a file in full once writes its base name afterwards, or a shorter
+// name it defines ("Cluster — src/…/EnergyEvseCluster", with the extensions).
+type chipNames struct {
+	cited   map[string][]string            // by Go file, the paths it names
+	defined map[string]map[string][]string // by Go file and by directory, a short name's files
+}
+
+func newChipNames(ments []mention) *chipNames {
+	n := &chipNames{cited: map[string][]string{}, defined: map[string]map[string][]string{}}
+	for i := range ments {
+		m := &ments[i]
+		if m.Kind != mentionChip {
+			continue
+		}
+		if !slices.Contains(n.cited[m.File], m.Path) {
+			n.cited[m.File] = append(n.cited[m.File], m.Path)
+		}
+		if m.Defines == "" {
+			continue
+		}
+		for _, scope := range []string{m.File, path.Dir(m.File)} {
+			if n.defined[scope] == nil {
+				n.defined[scope] = map[string][]string{}
+			}
+			if !slices.Contains(n.defined[scope][m.Path], m.Defines) {
+				n.defined[scope][m.Path] = append(n.defined[scope][m.Path], m.Defines)
+			}
+		}
+	}
+	return n
+}
+
+// resolve finds the file cited in the Go file goFile: as chipIndex.resolve
+// does, and for a bare name that is no unique one the file the Go file, or
+// failing that its package, defines the name for; the one path of that base
+// name the Go file writes out; the one file it names whose own name ends
+// with it at a word boundary (DelegateImpl beside EnergyEvseDelegateImpl). Two that differ decide nothing.
+func (n *chipNames) resolve(ix *chipIndex, goFile, cited string) (resolved, rule string, candidates []string) {
+	resolved, rule, candidates = ix.resolve(cited)
+	if resolved != "" || strings.Contains(cited, "/") {
+		return resolved, rule, candidates
+	}
+	one := func(paths []string) string {
+		var files []string
+		for _, p := range paths {
+			if f, _, _ := ix.resolve(p); f != "" && !slices.Contains(files, f) {
+				files = append(files, f)
+			}
+		}
+		if len(files) == 1 {
+			return files[0]
+		}
+		return ""
+	}
+	if f := one(n.defined[goFile][cited]); f != "" {
+		return f, ruleDefined, nil
+	}
+	var same, longer []string
+	for _, p := range n.cited[goFile] {
+		switch base := path.Base(p); {
+		case base == cited:
+			same = append(same, p)
+		case wordSuffix(base, cited):
+			longer = append(longer, p)
+		}
+	}
+	if f := one(same); f != "" {
+		return f, ruleNamed, nil
+	}
+	if f := one(n.defined[path.Dir(goFile)][cited]); f != "" {
+		return f, ruleDefined, nil
+	}
+	if f := one(longer); f != "" && len(candidates) == 0 {
+		return f, ruleNamed, nil
+	}
+	return "", rule, candidates
+}
+
+// wordSuffix reports whether base ends with tail where a word of base
+// begins.
+func wordSuffix(base, tail string) bool {
+	if tail == "" || len(base) <= len(tail) || !strings.HasSuffix(base, tail) {
+		return false
+	}
+	before := base[len(base)-len(tail)-1]
+	return before == '-' || before == '_' || tail[0] >= 'A' && tail[0] <= 'Z'
+}
+
+// Resolution rules of a chip name only its Go file explains.
+const (
+	ruleDefined = "defined" // the Go file or its package defines the name
+	ruleNamed   = "named"   // the Go file names the file in full elsewhere
+)
+
 // checkChip resolves and checks the chip citations of ments at harness in
 // the connectedhomeip clone chipDir, and returns ments without the file
 // bound ones that name no chip file. chipDir "" skips the check (the
@@ -123,6 +222,7 @@ func checkChip(chipDir, harness string, ments []mention, matterCommit func(strin
 	}
 	ix := newChipIndex(t)
 	named, commits := chipNamed(ments, matterCommit)
+	names := newChipNames(ments)
 	out := ments[:0]
 	for i := range ments {
 		m := &ments[i]
@@ -130,7 +230,11 @@ func checkChip(chipDir, harness string, ments []mention, matterCommit func(strin
 			out = append(out, *m)
 			continue
 		}
-		resolved, rule, cands := ix.resolve(m.Path)
+		resolved, rule, cands := names.resolve(ix, m.File, m.Path)
+		if m.Repo && resolved == "" && len(cands) == 0 {
+			sum.ours++
+			continue
+		}
 		sha := chipCommit(m, matterCommit)
 		if m.ByFile && resolved == "" && len(cands) == 0 && !named[m.File][path.Base(m.Path)] && (sha == "" || !commits[m.File][sha]) {
 			sum.dropped++
@@ -184,6 +288,9 @@ func (sum *chipSummary) checkLines(t tree, m *mention, resolved, rule string) er
 	}
 	if r.drift != nil {
 		sum.drift = append(sum.drift, *r.drift)
+	}
+	if r.edge != "" {
+		sum.edges = append(sum.edges, edgeEntry{File: m.File, Line: m.Line, Citation: m.Text, Resolved: resolved, Starts: r.edge})
 	}
 	return nil
 }
@@ -284,11 +391,14 @@ func writeChipSummary(b *strings.Builder, s chipSummary) {
 	fmt.Fprintf(b, "| Metric | Count |\n|---|---|\n")
 	row := func(k string, v int) { fmt.Fprintf(b, "| %s | %d |\n", k, v) }
 	row("Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file", s.dropped)
+	row("Named in a chip sentence, dropped: a file of this repository, none of the tree", s.ours)
 	row("Not checked: naming another chip commit", s.offHarness)
 	row("Checked at the harness commit", s.checked)
 	row("… resolved: exact path", s.byRule[ruleExact])
 	row("… resolved: unique suffix", s.byRule[ruleSuffix])
 	row("… resolved: unique basename", s.byRule[ruleBasename])
+	row("… resolved: a name the Go file or its package defines", s.byRule[ruleDefined])
+	row("… resolved: named in full elsewhere in the Go file", s.byRule[ruleNamed])
 	row("… naming no line (resolution only)", s.noLine)
 	row("… drift-checked (the sentence names a name the file contains)", s.driftChecked)
 	for _, k := range []string{errNotFound, errAmbiguous, errLine} {

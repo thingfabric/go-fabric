@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package contract
 
@@ -38,7 +38,7 @@ const (
 	StatusUnsupportedEvent      Status = 0xc7
 
 	// Matter 1.4–1.5 additions per matter.js
-	// packages/types/src/globals/Status.ts (HEAD 2025-05).
+	// packages/types/src/globals/Status.ts:147-256 at effbe2151.
 	StatusUnsupportedNode           Status = 0x9b
 	StatusAccessRestricted          Status = 0x9d
 	StatusPathsExhausted            Status = 0xc8

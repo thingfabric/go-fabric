@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cli
 
@@ -78,7 +78,7 @@ func cmdOTAServe(e *env, args []string) error {
 		return fmt.Errorf("%s: %w", imagePath, err)
 	}
 	// The update manager offers an image by its header (matter.js's OTA
-	// store keys it so, DclOtaUpdateService.ts:555-557 at db91886c).
+	// store keys it so, DclOtaUpdateService.ts:555-557 at effbe2151).
 	if (version != 0 && version != uint(h.SoftwareVersion)) || (vendor != 0 && vendor != uint(h.VendorID)) || (product != 0 && product != uint(h.ProductID)) {
 		return fmt.Errorf("--version, --vendor and --product must match the image header (%d, %04X, %04X)", h.SoftwareVersion, h.VendorID, h.ProductID)
 	}
@@ -130,9 +130,10 @@ func cmdOTAServe(e *env, args []string) error {
 }
 
 // pushTo starts the node, waits for its subscription — the manager updates
-// a node on current data only (OtaAnnouncements.ts:208-240 at db91886c) —
+// a node on current data only (OtaAnnouncements.ts:208-241) —
 // asks the console unless yes, and hands the consent to the manager, which
-// announces the provider (SoftwareUpdateManager.addUpdateConsent, :1153-1196).
+// announces the provider (SoftwareUpdateManager.ts:1562-1567
+// addUpdateConsent, at effbe2151).
 func pushTo(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdates, arg string, t softwareupdate.Target, versionString string, yes bool) error {
 	n, id, err := s.node(arg)
 	if err != nil {
@@ -169,8 +170,8 @@ func pushTo(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdat
 
 // offerAll grants the consent for every paired node of the image's vendor
 // and product, after one question unless yes: a node that queries on its
-// own then gets the image (SoftwareUpdateManager.updateExistsFor,
-// :385-468, a consent held for the version).
+// own then gets the image (SoftwareUpdateManager.ts:673-700
+// updateExistsFor at effbe2151, a consent held for the version).
 func offerAll(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdates, t softwareupdate.Target, versionString string, yes bool) error {
 	nodes := s.reg.Commissioned()
 	if len(nodes) == 0 {

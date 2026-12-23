@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light
 
@@ -48,7 +48,7 @@ func checkMax(cmd, field string, v uint16) error {
 	return nil
 }
 
-// checkEnum refuses a value the enum does not define.
+// checkEnum refuses a value that is none of the enum's.
 func checkEnum[T ~uint8](cmd, field string, v T, defined ...T) error {
 	if !slices.Contains(defined, v) {
 		return spec.Errorf(contract.StatusConstraintError, "light: %s %s %d is not defined", cmd, field, v)

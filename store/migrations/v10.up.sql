@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v10 (review II, decision 108 and R2-P5-port-08): every table
 -- that holds a secret gains its row's seal mark, and the DoorLock users and

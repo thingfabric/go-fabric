@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package closure_test
 
@@ -242,7 +242,7 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 
 // TestClosureControlStopKeepsTheTarget pins that a stop changes MainState
 // only and keeps OverallTargetState, as connectedhomeip's HandleStop does
-// (ClosureControlCluster.cpp:531-551 at 6170af84; W3-club1-05); a
+// (ClosureControlCluster.cpp:536-556 at 043d5633; W3-club1-05); a
 // position on the way keeps it too, the target's own position clears it.
 func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 	t.Parallel()
@@ -330,9 +330,8 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 
 // TestClosureControlUnknownPositionIsNotMotion pins the two apart.
 //
-// A null Position means the drive's position is unknown — the spec says so
-// directly (matter.js closure-control.resource.ts:429-439: "If the closure
-// doesn't know accurately its current state the value null shall be used").
+// A null Position means the drive's position is unknown (matter.js
+// closure-control.resource.ts:429-439).
 // Whether the drive is MOVING is a separate attribute with a separate source:
 // the model's own motion signal, delivered through SetMainState.
 //

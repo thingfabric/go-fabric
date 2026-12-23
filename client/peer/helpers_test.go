@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package peer
 
@@ -134,12 +134,18 @@ type fakeMDNS struct {
 	// value per held Send.
 	gate    chan struct{}
 	entered chan struct{}
+	// record keeps every query sent in sent.
+	record bool
+	sent   [][]byte
 }
 
 func newFakeMDNS() *fakeMDNS { return &fakeMDNS{out: make(chan mdns.QueryResponse, 256)} }
 
-func (f *fakeMDNS) Send([]byte) error {
+func (f *fakeMDNS) Send(msg []byte) error {
 	f.mu.Lock()
+	if f.record {
+		f.sent = append(f.sent, append([]byte(nil), msg...))
+	}
 	gate, entered := f.gate, f.entered
 	f.mu.Unlock()
 	if gate != nil {

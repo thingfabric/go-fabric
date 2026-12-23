@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/on-off/OnOffServerTest.ts
-// at 862ad75f: an async observer of OnOff, the OnWithTimedOff countdowns
+// at effbe2151: an async observer of OnOff, the OnWithTimedOff countdowns
 // (0xFFFF holds, the timed-on and delayed-off timers, writes during a
 // countdown) and the OffOnly feature.
 //
@@ -267,8 +267,6 @@ func testOffOnlyCommands(t *testing.T) {
 func testOnWithTimedOff(t *testing.T) {
 	t.Run("holds OnTime indefinitely when set to 0xFFFF", func(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
-		// OffWaitTime is non-zero so a naive timer-start gate would still
-		// arm the timer.
 		m.onWithTimedOff(t, holdTime, 10)
 		// OnTime is held (not 0), so OffWaitTime is retained, not cleared.
 		m.want(t, true, holdTime, 10)
@@ -363,8 +361,7 @@ func testOnWithTimedOff(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})
 		m.onWithTimedOff(t, 5, 0)
 		m.wantTimers(t, true, false)
-		// Writing OnTime to 0 ends the timed-on phase but leaves the device
-		// on (CHIP UpdateTimer-on-write).
+		// Only the timer ends; OnOff is not written.
 		m.write(t, onoffdef.AttrOnTime, 0)
 		m.wantTimers(t, false, false)
 		m.advance(3, 100*time.Millisecond)

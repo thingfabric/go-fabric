@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver
 
@@ -49,12 +49,12 @@ type ChangeMarker interface {
 // ([Server.MarkQuietChanged]) rather than directly ([ErrNotReportable]).
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:179-211 at
-// db91886c (markChanged: the empty list :180-182, an attribute not among
-// the supported ones :189-191, the changesOmitted and quieter refusals
-// :194-205, then datasource.advanceVersion :208 and broadcastChanges
-// :210; Datasource.ts:251 advanceVersion). matter.js also refuses a call
-// before the behavior is initialized (:184-186); a Server exists only
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:178-210 at
+// effbe2151 (markChanged: the empty list :179-181, an attribute not among
+// the supported ones :188-190, the changesOmitted and quieter refusals
+// :193-204, then datasource.advanceVersion :207 and broadcastChanges
+// :209; Datasource.ts:251 advanceVersion). matter.js also refuses a call
+// before the behavior is initialized (ServerBehaviorBacking.ts:183-185); a Server exists only
 // constructed, so there is no such state.
 //
 // ctx is the host's: the call enters it as every host call that changes
@@ -72,16 +72,16 @@ func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeI
 // the host set commits ([Tx.MarkChanged]). ctx is the entered host call's.
 func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) error {
 	if len(attrIDs) == 0 {
-		return fmt.Errorf("%w: %s cannot report a change without naming an attribute", ErrNotReportable, s.def.Name)
+		return fmt.Errorf("%w: %s: no attribute named whose change is meant", ErrNotReportable, s.def.Name)
 	}
 	for _, id := range attrIDs {
 		if !s.Serves(id) {
-			return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, id)
+			return fmt.Errorf("%w: %s does not serve attribute 0x%04X and reports no change of it", ErrNotServed, s.def.Name, id)
 		}
 		a := s.def.Attribute(id)
 		switch {
 		case a.Quality.ChangesOmitted:
-			return fmt.Errorf("%w: %s cannot report %s; the specification omits change reporting for it", ErrNotReportable, s.def.Name, a.Name)
+			return fmt.Errorf("%w: %s never reports a change of %s, its quality rules that out", ErrNotReportable, s.def.Name, a.Name)
 		case a.Quality.Quieter:
 			return fmt.Errorf("%w: %s cannot report %s directly; report it with MarkQuietChanged so its throttle applies", ErrNotReportable, s.def.Name, a.Name)
 		}
@@ -117,8 +117,8 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 // MarkChanged.
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/BehaviorBacking.ts:448-452 at
-// db91886c: the base backing's markChanged refuses ("only a server
+// packages/node/src/behavior/internal/BehaviorBacking.ts:463-467 at
+// effbe2151: the base backing's markChanged refuses ("only a server
 // behavior reports changes"), so a backing that does not own its version
 // never advances it. ctx is the host's, entered here
 // (internal/hostcall.Enter) before srv sees it, so a ChangeMarker that is

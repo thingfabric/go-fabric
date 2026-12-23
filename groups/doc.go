@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 // Package groups is the node's operational view of group communication:
 // for every fabric, the group key sets in derived form (operational group
@@ -12,13 +12,13 @@
 // address of each group (the shared FF05::FA for the IanaAddr policy) and
 // the auxiliary access control entries.
 //
-// It is the Go counterpart of matter.js packages/protocol/src/groups
-// (FabricGroups, Groups, KeySets, MessagingState) together with the
-// receive half of packages/protocol/src/session/GroupSession.ts. The
-// GroupKeyManagement and Groups cluster servers write the state, the
-// bridge's receive path reads it to authenticate a group message and
-// route it to the member endpoints, and the bridge joins the multicast
-// address of every group that has a member endpoint.
+// Its behaviour is that of matter.js packages/protocol/src/groups
+// (FabricGroups, Groups, KeySets, MessagingState) together with
+// packages/protocol/src/session/GroupSession.ts. The
+// GroupKeyManagement and Groups cluster servers write the state, the bridge's
+// receive path reads it to authenticate a group message and route it to the
+// member endpoints, and the bridge listens on the multicast addresses of the
+// groups with members.
 //
 // Group membership is stack state, as in matter.js: a host neither
 // supplies nor observes it.

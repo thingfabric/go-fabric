@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -7,7 +7,7 @@ package bdx_test
 // whole transfers between an initiator (Send / Receive, matter.js
 // BdxClient.asSender / asReceiver) and a [bdx.Responder] serving the "ota"
 // scope (BdxProtocol.onNewExchange), every message both sides sent
-// recorded before an optional manipulation, as bdx-helpers.ts:85-207
+// recorded before an optional manipulation, as bdx-helpers.ts:89-242
 // (bdxTransfer) does. The matter.js PersistedFileDesignator of the client
 // is the Data / Sink of the Go initiator; its transferFileDesignator is
 // TransferFileDesignator.
@@ -33,7 +33,7 @@ import (
 
 // bdxTestPayload is the mock exchange's payload size: ProtocolMocks'
 // channel of 1024 bytes (bdx-helpers.ts:297 at effbe2151) less MATTER_MESSAGE_OVERHEAD,
-// 54 bytes (MessageExchange.ts:167, :449-453) — blocks of 966 bytes.
+// 54 bytes (MessageExchange.ts:189, :478-482) — blocks of 966 bytes.
 const bdxTestPayload = 970
 
 // bdxRandom is crypto.randomBytes, seeded so the test is deterministic.
@@ -131,7 +131,7 @@ type bdxRec struct {
 }
 
 // tapEnd records what its side sends — before manipulate rewrites it,
-// as bdx-helpers.ts:134-154 records before the manipulators run.
+// as bdx-helpers.ts:145-165 records before the manipulators run.
 type tapEnd struct {
 	*pipeEnd
 	manipulate func(opcode uint8, payload []byte) (uint8, []byte)
@@ -278,7 +278,7 @@ func runBdxTransfer(t *testing.T, c bdxCase) bdxRun {
 		fd = "ota/data"
 	}
 	run := bdxRun{serverStore: store}
-	m := bdx.NewMessenger(clientEnd, 0)
+	m := bdx.NewMessenger(clientEnd, nil, 0)
 	if c.sender {
 		var start uint64
 		if c.startOffset != nil {
@@ -612,7 +612,7 @@ func TestBdxPerBlockDebugLogging(t *testing.T) {
 		var announced bdx.Init
 		runBdxTransfer(t, bdxCase{
 			sender: true, data: bdxRandom(2*blockSize + tailSize), maxBlockSize: blockSize,
-			// Announced before it negotiates (BdxTest.ts:1396-1400).
+			// Announced before it negotiates (BdxTest.ts:1499-1502).
 			observe: func(s *bdx.ServerSession) {
 				responder = s
 				announced = s.Init()
@@ -631,7 +631,7 @@ func TestBdxPerBlockDebugLogging(t *testing.T) {
 			t.Fatalf("the session's Init changed with the observer's copy: %+v", in)
 		}
 
-		// Result carries no file designator (BdxTest.ts:1414).
+		// Result carries no file designator (BdxTest.ts:1515).
 		negotiated, ok := responder.Negotiated()
 		if !ok || negotiated.Mode != bdx.SenderDrive || negotiated.BlockSize != blockSize || negotiated.StartOffset != 0 {
 			t.Fatalf("negotiated %+v (%v)", negotiated, ok)

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
 import (
-	"math"
 	"math/rand/v2"
 	"time"
 
@@ -12,141 +11,82 @@ import (
 )
 
 // Announcements, the broadcast schedule and goodbyes. matter.js claims the
-// names without probing first (MdnsAdvertisement.ts:180-181 at db91886c),
+// names without probing first (MdnsAdvertisement.ts:180-181 at effbe2151),
 // and chip does not probe either; the responder announces at once.
 
 // broadcastEvent is what started a broadcast run, matter.js
 // Advertiser.BroadcastEvent (packages/protocol/src/advertisement/
-// Advertiser.ts:93 at db91886c).
+// Advertiser.ts:93 at effbe2151).
 type broadcastEvent int
 
 const (
 	// eventStartup is a new or changed publish: the full schedule.
 	eventStartup broadcastEvent = iota
 	// eventReconnect follows the loss of the last session of a peer
-	// (MdnsAdvertisement.ts:132-134 serviceDisconnected): the full
-	// schedule again.
+	// (MdnsAdvertisement.ts:134-136 at effbe2151, serviceDisconnected):
+	// the full schedule again.
 	eventReconnect
 	// eventRetransmit follows an MRP retransmission: one broadcast
 	// (MdnsAdvertiser.ts:237-242 RetransmissionBroadcastSchedule).
 	eventRetransmit
 )
 
-// broadcastSchedule is matter.js RetrySchedule.Configuration as the mDNS
-// advertiser fills it. A zero field is "unset".
-type broadcastSchedule struct {
-	initialInterval time.Duration
-	timeout         time.Duration
-	backoffFactor   float64
-	maximumInterval time.Duration
-	jitterFactor    float64
-	maximumCount    int
-}
-
 // defaultBroadcastSchedule is matter.js MdnsAdvertiser.DefaultBroadcastSchedule
 // (packages/protocol/src/advertisement/mdns/MdnsAdvertiser.ts:213-232 at
-// db91886c): 1 s, doubling, at most 90 s apart, 25 % jitter, for the
+// effbe2151): 1 s, doubling, at most 90 s apart, 25 % jitter, for the
 // maximum commissioning timeout of two days
 // (packages/types/src/commissioning/CommissioningConstants.ts:11). Its
 // broadcastAfterConnection is Instant: an operational connection ends the
 // run ([Responder.ServiceConnected]).
-var defaultBroadcastSchedule = broadcastSchedule{
-	initialInterval: time.Second,
-	timeout:         48 * time.Hour,
-	backoffFactor:   2,
-	maximumInterval: 90 * time.Second,
-	jitterFactor:    0.25,
+var defaultBroadcastSchedule = clock.RetrySchedule{
+	InitialInterval: time.Second,
+	Timeout:         48 * time.Hour,
+	BackoffFactor:   2,
+	MaximumInterval: 90 * time.Second,
+	JitterFactor:    0.25,
 }
 
 // scheduleFor is matter.js MdnsAdvertiser #scheduleFor (MdnsAdvertiser.ts:129-149
-// at db91886c) over its built-in list: the retransmit schedule for a
+// at effbe2151) over its built-in list: the retransmit schedule for a
 // retransmission — the default merged with maximumCount 1 (:109-119,
 // RetrySchedule.Configuration) — and the default for every other event.
-func scheduleFor(event broadcastEvent) broadcastSchedule {
+func scheduleFor(event broadcastEvent) clock.RetrySchedule {
 	s := defaultBroadcastSchedule
 	if event == eventRetransmit {
-		s.maximumCount = 1
+		s.MaximumCount = 1
 	}
 	return s
 }
 
-// retrySchedule yields the intervals of a schedule, matter.js RetrySchedule
-// (packages/general/src/net/RetrySchedule.ts:28-60 at db91886c).
-type retrySchedule struct {
-	cfg      broadcastSchedule
-	count    int
-	base     time.Duration
-	soFar    time.Duration
-	random32 func() uint32
-}
-
-func newRetrySchedule(cfg broadcastSchedule) *retrySchedule {
-	initial := cfg.initialInterval
-	if initial == 0 {
-		initial = time.Second
-	}
-	if cfg.backoffFactor == 0 {
-		cfg.backoffFactor = 2
-	}
-	return &retrySchedule{cfg: cfg, base: initial, random32: rand.Uint32} //nolint:gosec // G404: a timing jitter
-}
-
-// next is the next interval; false when the schedule is exhausted.
-func (s *retrySchedule) next() (time.Duration, bool) {
-	c := s.cfg
-	if (c.timeout != 0 && s.soFar >= c.timeout) || (c.maximumCount != 0 && s.count >= c.maximumCount) {
-		return 0, false
-	}
-	s.count++
-	maxJitter := c.jitterFactor * float64(s.base.Milliseconds())
-	jitter := time.Duration(maxJitter*float64(s.random32())/(1<<32)) * time.Millisecond
-	interval := s.base + jitter
-	if c.timeout != 0 && s.soFar+interval > c.timeout {
-		interval = c.timeout - s.soFar
-	}
-	if c.maximumInterval != 0 && interval > c.maximumInterval {
-		interval = c.maximumInterval
-	}
-	s.soFar += interval
-	// matter.js grows the base without bound (a float of milliseconds);
-	// once it reaches the cap every interval is the cap, so the base
-	// saturates there instead of overflowing a Duration.
-	if c.maximumInterval == 0 || s.base < c.maximumInterval {
-		if next := float64(s.base) * c.backoffFactor; next < float64(math.MaxInt64/2) {
-			s.base = time.Duration(next)
-		}
-	}
-	return interval, true
-}
-
 // broadcastRun is one running schedule of a service — matter.js
-// MdnsAdvertisement.run (MdnsAdvertisement.ts:66-82 at db91886c) over its
+// MdnsAdvertisement.run (MdnsAdvertisement.ts:66-82 at effbe2151) over its
 // activity.
 type broadcastRun struct {
-	sched *retrySchedule
+	sched *clock.RetryIntervals
 	timer clock.Timer
 	// stopAt ends the run at the first step at or past it; zero is none
-	// (#stopAt, :65, :68-70).
+	// (#stopAt, MdnsAdvertisement.ts:46, :67, :70-72).
 	stopAt time.Time
 }
 
 // startLocked begins a broadcast run of e for event, unless one runs:
 // matter.js Advertisement.start (packages/protocol/src/advertisement/
-// Advertisement.ts:78-91 at db91886c) does not reset a running schedule.
+// Advertisement.ts:78-91 at effbe2151) does not reset a running schedule.
 // The first broadcast goes out now. Caller holds r.mu.
 func (r *Responder) startLocked(e *entry, event broadcastEvent) {
 	if r.closed || e.run != nil {
 		return
 	}
-	run := &broadcastRun{sched: newRetrySchedule(scheduleFor(event))}
-	if r.random32 != nil {
-		run.sched.random32 = r.random32
+	random := r.random
+	if random == nil {
+		random = rand.Float64 // a timing jitter
 	}
+	run := &broadcastRun{sched: scheduleFor(event).Intervals(random)}
 	e.run = run
 	r.stepLocked(e, run)
 }
 
-// stepLocked is one turn of the run loop (MdnsAdvertisement.ts:67-79):
+// stepLocked is one turn of the run loop (MdnsAdvertisement.ts:69-81):
 // the next interval, the stop check, the broadcast, the sleep. A run whose
 // schedule is exhausted ends after its last sleep, as matter.js keeps the
 // run's broadcasting flag set through it (Advertisement.ts:278-290). Caller
@@ -155,7 +95,7 @@ func (r *Responder) stepLocked(e *entry, run *broadcastRun) {
 	if r.closed || e.run != run {
 		return
 	}
-	interval, ok := run.sched.next()
+	interval, ok := run.sched.Next()
 	now := r.clock.Load().Now()
 	if !ok || (!run.stopAt.IsZero() && !now.Before(run.stopAt)) {
 		e.run = nil
@@ -182,7 +122,7 @@ func (r *Responder) stopLocked(e *entry) {
 }
 
 // broadcastLocked announces e's service on every listed interface
-// (MdnsServer.broadcast, MdnsServer.ts:208-219 at db91886c), with the
+// (MdnsServer.broadcast, MdnsServer.ts:217-230 at effbe2151), with the
 // other announcements of the same turn. Caller holds r.mu.
 func (r *Responder) broadcastLocked(e *entry) { r.announceLocked([]string{e.key}, false) }
 
@@ -192,20 +132,17 @@ func (r *Responder) broadcastAllLocked() { r.announceLocked(nil, true) }
 
 // pendingAnnouncement collects the announcements requested before it goes
 // out (MdnsServer.ts PendingAnnouncement, #announce and
-// #startAnnouncement, :221-246 at db91886c).
+// #startAnnouncement, :232-259 at effbe2151).
 type pendingAnnouncement struct {
 	services map[string]bool
 	all      bool
 }
 
-// announceLocked joins the pending announcement, or starts one that goes
-// out once the requests of this turn are in: a timer of no delay on the
-// responder's clock, Go's form of matter.js's next macrotask. The
-// announcements of services published together — the commissionable and
-// the operational record of a starting node — share one message per
-// interface with each shared record once (MdnsServer.ts:209-214 at
-// db91886c). An announcement is never held by the one-second rule.
-// Caller holds r.mu.
+// announceLocked waits for the current turn of the program to end, by a timer
+// of no delay on the responder's clock (matter.js: the next macrotask). A
+// starting node registers two records that share most of their contents, and
+// peers get both in one message per interface. The one-second rule is not
+// asked (MdnsServer.ts:217-221 at effbe2151). Caller holds r.mu.
 func (r *Responder) announceLocked(keys []string, all bool) {
 	p := r.pending
 	if p == nil {
@@ -225,7 +162,7 @@ func (r *Responder) announceLocked(keys []string, all bool) {
 
 // sendAnnouncementLocked publishes the pending announcement on every
 // listed interface (#sendAnnouncement and #publishOnListedInterfaces,
-// :236-275 at db91886c); nothing after Close. Caller holds r.mu.
+// MdnsServer.ts:243-282 at effbe2151); nothing after Close. Caller holds r.mu.
 func (r *Responder) sendAnnouncementLocked(p *pendingAnnouncement) {
 	if r.pending == p {
 		r.pending = nil

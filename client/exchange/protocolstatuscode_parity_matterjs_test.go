@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/ProtocolStatusCodeTest.ts
-// at 862ad75f: the StatusReport body with and without protocol data, for a
-// standard and a vendor-specific protocol. The matter.js schema's
-// { protocolId, vendorId } are the ProtocolID and VendorID of
-// transport/mrp.StatusReport, the one codec the exchange layer sends and
-// reads StatusReports with.
+// at effbe2151: the StatusReport body with and without protocol data, for a
+// standard and a vendor-specific protocol, on values of this module's own.
+// The matter.js schema's { protocolId, vendorId } are the ProtocolID and
+// VendorID of transport/mrp.StatusReport, the one codec the exchange layer
+// sends and reads StatusReports with.
 
 import (
 	"bytes"
@@ -26,23 +26,23 @@ func TestProtocolStatusCode(t *testing.T) {
 		wire string
 	}{
 		{
-			// GeneralStatusCode.Failure, BDX_PROTOCOL_ID, BdxStatusCode.StartOffsetNotSupported.
+			// GeneralStatusCode.Failure, BDX_PROTOCOL_ID, BdxStatusCode.BadMessageContent.
 			name: "Encodes and decodes without protocol data",
-			in:   mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: 0x0002, Protocol: 0x52},
-			wire: "0100020000005200",
+			in:   mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: 0x0002, Protocol: 0x16},
+			wire: "0100020000001600",
 		},
 		{
 			name: "Encodes and decodes vendor specific without protocol data",
-			in:   mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: 0xaabb, VendorID: 0xfff1, Protocol: 0},
-			wire: "0000bbaaf1ff0000",
+			in:   mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: 0xc3d4, VendorID: 0xfff3, Protocol: 0},
+			wire: "0000d4c3f3ff0000",
 		},
 		{
 			name: "Encodes and decodes vendor specific with protocol data",
 			in: mrp.StatusReport{
-				General: mrp.GeneralStatusFailure, ProtocolID: 0xaabb, VendorID: 0xfff1, Protocol: 9921,
-				Data: []byte{0x55, 0x66, 0xee, 0xff},
+				General: mrp.GeneralStatusFailure, ProtocolID: 0xc3d4, VendorID: 0xfff3, Protocol: 31292,
+				Data: []byte{0x91, 0xa2, 0xb3, 0xc4},
 			},
-			wire: "0100bbaaf1ffc1265566eeff",
+			wire: "0100d4c3f3ff3c7a91a2b3c4",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

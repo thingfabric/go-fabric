@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package threadbr
 
@@ -26,42 +26,44 @@ import (
 // ThreadNetworkDiagnostics (0x0035) read from a border router. What each
 // attribute reads follows connectedhomeip's
 // src/app/clusters/thread-network-diagnostics-server/
-// DirectThreadNetworkDiagnosticsProvider.cpp at 6170af84 (DTNDP below),
+// DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633,
 // which reads an in-process OpenThread instance; here the instance is the
 // border router behind the [tbrm.BorderRouter] port, its active dataset and its
 // own diagnostics record (ADR 0027 decision 3).
 
 // DiagnosticsFeatures are the features the server serves: the MLE and MAC
-// counts (owner decision 2 of ADR 0027), and PacketCounts and ErrorCounts
-// as connectedhomeip serves them (phase 34, owner decision 2026-11-04):
-// no element of the cluster conforms to PacketCounts
-// (thread-network-diagnostics.element.ts:25 at matter.js db91886c), and
+// counts (owner decision 2 of ADR 0027), and PacketCounts and ErrorCounts as
+// connectedhomeip serves them (phase 34, owner decision 2026-11-04): no
+// element of the cluster conforms to PacketCounts
+// (thread-network-diagnostics.element.ts:25 at matter.js effbe2151), and
 // ErrorCounts' OverrunCount is the constant 0 chip's provider reads
-// (DTNDP :178-182, the overrun count is not tracked) — a border router's
-// REST record carries none either — with ResetCounts resetting it
-// (DTNDP :735-738 resets the stack's counters; the REST surface has no
-// reset, so the MLE and MAC counts stay the border router's). chip's
-// camera-app root serves the four (camera-app.matter, featureMap 0x000F).
+// (DirectThreadNetworkDiagnosticsProvider.cpp:178-182, the overrun count is
+// not tracked) — a border router's REST record carries none either — with
+// ResetCounts resetting it (:735-738 resets the stack's counters; the REST
+// surface has no reset, so the MLE and MAC counts stay the border router's).
+// chip's camera-app root serves the four (camera-app.matter, featureMap
+// 0x000F).
 const DiagnosticsFeatures = tnd.FeaturePacketCounts | tnd.FeatureErrorCounts | tnd.FeatureMleCounts | tnd.FeatureMacCounts
 
 // ErrDiagnosticsFeature is a feature selection the server does not serve.
 var ErrDiagnosticsFeature = errors.New("threadbr: ThreadNetworkDiagnostics serves PacketCounts, ErrorCounts, MleCounts and MacCounts only")
 
-// mleCountAttrs are the MleCounts attributes (DTNDP :325-371).
+// mleCountAttrs are the MleCounts attributes
+// (DirectThreadNetworkDiagnosticsProvider.cpp:325-371).
 var mleCountAttrs = []datatype.AttributeID{
 	tnd.AttrDetachedRoleCount, tnd.AttrChildRoleCount, tnd.AttrRouterRoleCount, tnd.AttrLeaderRoleCount,
 	tnd.AttrAttachAttemptCount, tnd.AttrPartitionIdChangeCount, tnd.AttrBetterPartitionAttachAttemptCount,
 	tnd.AttrParentChangeCount,
 }
 
-// macCountAttrs are the MacCounts attributes a border router's MAC
-// Counters record answers one to one: the unicast and broadcast frames
-// sent and received (DTNDP :379-390, :481-492 read mTxUnicast,
-// mTxBroadcast, mRxUnicast, mRxBroadcast; the record's ifOutUcastPkts,
-// ifOutBroadcastPkts, ifInUcastPkts, ifInBroadcastPkts,
-// tlv/diag/MacCounters.ts:17-27 at matter.js db91886c). The other
-// MacCounts attributes are optional under the feature ("[MACCNT]") and
-// have no counterpart in the record; they are not served.
+// macCountAttrs are the MacCounts attributes a border router's MAC Counters
+// record answers one to one: the unicast and broadcast frames sent and
+// received (DirectThreadNetworkDiagnosticsProvider.cpp:379-390, :481-492 read
+// mTxUnicast, mTxBroadcast, mRxUnicast, mRxBroadcast; the record's
+// ifOutUcastPkts, ifOutBroadcastPkts, ifInUcastPkts, ifInBroadcastPkts,
+// tlv/diag/MacCounters.ts:17-27 at matter.js effbe2151). The other MacCounts
+// attributes are optional under the feature ("[MACCNT]") and have no
+// counterpart in the record; they are not served.
 var macCountAttrs = []datatype.AttributeID{
 	tnd.AttrTxUnicastCount, tnd.AttrTxBroadcastCount, tnd.AttrRxUnicastCount, tnd.AttrRxBroadcastCount,
 }
@@ -106,9 +108,10 @@ var (
 )
 
 // NewDiagnostics builds the ThreadNetworkDiagnostics server over
-// cfg.BorderRouter and reads it once; a border router that does not
-// answer starts the server with the values of an unconfigured node
-// (DTNDP :65-92), and the error is logged.
+// cfg.BorderRouter and reads it once; a border router that does not answer
+// starts the server with the values of an unconfigured node
+// (DirectThreadNetworkDiagnosticsProvider.cpp:65-92), and the error is
+// logged.
 func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsServer, error) {
 	if cfg.BorderRouter == nil {
 		return nil, ErrNoBorderRouter
@@ -149,9 +152,9 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 	return s, nil
 }
 
-// resetCounts is ResetCounts (ThreadNetworkDiagnosticsCluster.cpp hands it
-// to the provider, DTNDP :735-738): OverrunCount reads 0 again, which it
-// always does here.
+// resetCounts is ResetCounts (ThreadNetworkDiagnosticsCluster.cpp hands it to
+// the provider, DirectThreadNetworkDiagnosticsProvider.cpp:735-738):
+// OverrunCount reads 0 again, which it always does here.
 func (s *DiagnosticsServer) resetCounts(ctx context.Context, _ any) (any, error) {
 	return nil, s.srv.SetAttributes(ctx, specbase.Values{tnd.AttrOverrunCount: uint64(0)})
 }
@@ -188,40 +191,40 @@ func (s *DiagnosticsServer) read(ctx context.Context) (map[datatype.AttributeID]
 		datasetValues(view, values)
 	}
 	if commissioned && diagErr == nil {
-		values[tnd.AttrPartitionId] = diag.LeaderData.PartitionID                     // DTNDP :295-299
-		values[tnd.AttrWeighting] = uint16(diag.LeaderData.Weighting)                 // :301-305
-		values[tnd.AttrDataVersion] = uint16(diag.LeaderData.DataVersion)             // :307-311
-		values[tnd.AttrStableDataVersion] = uint16(diag.LeaderData.StableDataVersion) // :313-317
-		values[tnd.AttrLeaderRouterId] = diag.LeaderData.LeaderRouterID               // :319-323
-		values[tnd.AttrExtAddress] = extAddress(diag.ExtAddress)                      // :672-686
-		values[tnd.AttrRloc16] = diag.Rloc16                                          // :687-689
+		values[tnd.AttrPartitionId] = diag.LeaderData.PartitionID
+		values[tnd.AttrWeighting] = uint16(diag.LeaderData.Weighting)
+		values[tnd.AttrDataVersion] = uint16(diag.LeaderData.DataVersion)
+		values[tnd.AttrStableDataVersion] = uint16(diag.LeaderData.StableDataVersion)
+		values[tnd.AttrLeaderRouterId] = diag.LeaderData.LeaderRouterID
+		values[tnd.AttrExtAddress] = extAddress(diag.ExtAddress)
+		values[tnd.AttrRloc16] = diag.Rloc16
 	}
 	if s.features&tnd.FeatureMleCounts != 0 {
 		var c thread.MleCounters
 		if diag.Self != nil && diag.Self.MleCounters != nil {
 			c = *diag.Self.MleCounters
 		}
-		values[tnd.AttrDetachedRoleCount] = c.DetachedRole // :325-329
+		values[tnd.AttrDetachedRoleCount] = c.DetachedRole
 		values[tnd.AttrChildRoleCount] = c.ChildRole
 		values[tnd.AttrRouterRoleCount] = c.RouterRole
 		values[tnd.AttrLeaderRoleCount] = c.LeaderRole
 		values[tnd.AttrAttachAttemptCount] = c.AttachAttempts
 		values[tnd.AttrPartitionIdChangeCount] = c.PartitionIDChanges
 		values[tnd.AttrBetterPartitionAttachAttemptCount] = c.BetterPartitionAttachAttempts
-		values[tnd.AttrParentChangeCount] = c.ParentChanges // :367-371
+		values[tnd.AttrParentChangeCount] = c.ParentChanges
 	}
 	if s.features&tnd.FeatureErrorCounts != 0 {
-		values[tnd.AttrOverrunCount] = uint64(0) // DTNDP :178-182
+		values[tnd.AttrOverrunCount] = uint64(0) // the overrun count is not tracked
 	}
 	if s.features&tnd.FeatureMacCounts != 0 {
 		var c thread.MacCounters
 		if diag.Self != nil && diag.Self.MacCounters != nil {
 			c = *diag.Self.MacCounters
 		}
-		values[tnd.AttrTxUnicastCount] = c.IfOutUcastPkts       // :379-383
-		values[tnd.AttrTxBroadcastCount] = c.IfOutBroadcastPkts // :385-389
-		values[tnd.AttrRxUnicastCount] = c.IfInUcastPkts        // :481-485
-		values[tnd.AttrRxBroadcastCount] = c.IfInBroadcastPkts  // :487-491
+		values[tnd.AttrTxUnicastCount] = c.IfOutUcastPkts
+		values[tnd.AttrTxBroadcastCount] = c.IfOutBroadcastPkts
+		values[tnd.AttrRxUnicastCount] = c.IfInUcastPkts
+		values[tnd.AttrRxBroadcastCount] = c.IfInBroadcastPkts
 	}
 	var errs []error
 	if diagErr != nil {
@@ -233,15 +236,16 @@ func (s *DiagnosticsServer) read(ctx context.Context) (map[datatype.AttributeID]
 	return values, errors.Join(errs...)
 }
 
-// unconfigured is a node without a configured dataset (DTNDP :65-92): the
-// nullable attributes null, RoutingRole Unspecified, the lists empty
-// (:699-702 serve them empty without a Thread stack).
+// unconfigured is a node without a configured dataset
+// (DirectThreadNetworkDiagnosticsProvider.cpp:65-92): the nullable attributes
+// null, RoutingRole Unspecified, the lists empty (:699-702 serve them empty
+// without a Thread stack).
 func unconfigured() map[datatype.AttributeID]any {
 	values := map[datatype.AttributeID]any{
 		tnd.AttrRoutingRole:             tnd.RoutingRoleUnspecified,
 		tnd.AttrNeighborTable:           spec.List[tnd.NeighborTableStruct]{},
 		tnd.AttrRouteTable:              spec.List[tnd.RouteTableStruct]{},
-		tnd.AttrActiveNetworkFaultsList: []any{}, // :666-670
+		tnd.AttrActiveNetworkFaultsList: []any{},
 	}
 	for _, id := range []datatype.AttributeID{
 		tnd.AttrChannel, tnd.AttrNetworkName, tnd.AttrPanId, tnd.AttrExtendedPanId, tnd.AttrMeshLocalPrefix,
@@ -254,13 +258,11 @@ func unconfigured() map[datatype.AttributeID]any {
 	return values
 }
 
-// datasetValues sets what DTNDP reads from the active dataset and the
-// network it describes: Channel (:98-102), NetworkName (:149-153), PanId
-// (:155-159), ExtendedPanId as a big-endian integer (:161-165),
-// MeshLocalPrefix with its prefix length first (:167-176), SecurityPolicy
-// (:606-622), ChannelPage0Mask (:624-641) and OperationalDatasetComponents
-// (:643-664). A sub-TLV the dataset does not carry in chip's size keeps
-// its attribute null.
+// datasetValues sets the attributes chip's provider answers from the active
+// dataset (DirectThreadNetworkDiagnosticsProvider.cpp:98-176, :606-664), in
+// chip's forms: ExtendedPanId is a big-endian integer, and MeshLocalPrefix
+// begins with the prefix length. A sub-TLV the dataset does not carry in
+// chip's size keeps its attribute null.
 func datasetValues(v thread.DatasetView, values map[datatype.AttributeID]any) {
 	if ch, err := v.Channel(); err == nil {
 		values[tnd.AttrChannel] = ch
@@ -299,12 +301,13 @@ func datasetValues(v thread.DatasetView, values map[datatype.AttributeID]any) {
 }
 
 // channelPage0Mask is the four-byte mask of channel page 0, the most
-// significant bit of its first byte channel 0 (DTNDP :624-641, which
-// bit-swaps OpenThread's mChannelMask back into that order). The dataset's
-// Channel Mask sub-TLV already carries it so: entries of [page][length]
-// [mask], the mask most significant bit first (Thread spec §8.10.1.18). A
-// mask of another length is cut or zero-filled to four bytes; a dataset
-// without one for page 0 reads all zeros, as chip's mask of no channel.
+// significant bit of its first byte channel 0
+// (DirectThreadNetworkDiagnosticsProvider.cpp:624-641, which bit-swaps
+// OpenThread's mChannelMask back into that order). The dataset's Channel Mask
+// sub-TLV already carries it so: entries of [page][length] [mask], the mask
+// most significant bit first (Thread spec §8.10.1.18). A mask of another
+// length is cut or zero-filled to four bytes; a dataset without one for page
+// 0 reads all zeros, as chip's mask of no channel.
 func channelPage0Mask(v thread.DatasetView) []byte {
 	out := make([]byte, 4)
 	entries, err := v.ChannelMask()
@@ -323,11 +326,12 @@ func channelPage0Mask(v thread.DatasetView) []byte {
 	return out
 }
 
-// routingRole maps the border router's role as DTNDP :104-145 maps
-// otDeviceRole: disabled Unspecified, detached Unassigned, router Router,
-// leader Leader; a child is a REED as a router-eligible FTD (:129-136), an
-// EndDevice when its record says it is not a full Thread device, a
-// SleepyEndDevice when it is not rx-on-when-idle (:126-141).
+// routingRole maps the border router's role as
+// DirectThreadNetworkDiagnosticsProvider.cpp:104-145 maps otDeviceRole:
+// disabled Unspecified, detached Unassigned, router Router, leader Leader; a
+// child is a REED as a router-eligible FTD, an EndDevice when its record says
+// it is not a full Thread device, a SleepyEndDevice when it is not
+// rx-on-when-idle.
 func routingRole(d thread.NodeDiagnostics) tnd.RoutingRoleEnum {
 	switch d.Role {
 	case thread.RoleDisabled:
@@ -371,11 +375,12 @@ func meshExtAddress(d thread.NodeDiagnostics, rloc16 uint16) uint64 {
 	return 0
 }
 
-// routeTable is RouteTable (DTNDP :242-293, one entry per allocated router)
-// from the border router's own Route64 record: a router's RLOC16 is its id
-// shifted, its extended address the one the mesh's record for that RLOC16
-// names, the path cost the route cost and the link qualities the
-// record's; a link is established where both qualities are non-zero, and
+// routeTable is RouteTable
+// (DirectThreadNetworkDiagnosticsProvider.cpp:242-293, one entry per
+// allocated router) from the border router's own Route64 record: a router's
+// RLOC16 is its id shifted, its extended address the one the mesh's record
+// for that RLOC16 names, the path cost the route cost and the link qualities
+// the record's; a link is established where both qualities are non-zero, and
 // such a router is its own next hop, any other the invalid router id. The
 // record carries no age; it reads 0.
 func routeTable(d thread.NodeDiagnostics) spec.List[tnd.RouteTableStruct] {
@@ -398,12 +403,13 @@ func routeTable(d thread.NodeDiagnostics) spec.List[tnd.RouteTableStruct] {
 	return out
 }
 
-// neighborTable is NeighborTable (DTNDP :184-240) from the border router's
-// own record: each child of its Child Table (RLOC16 the border router's
-// with the child id, the mode bits its record's, IsChild) and each router
-// its Route64 record has a link to (a full Thread device, rx-on, full
-// network data). The record carries neither frame counters, error rates
-// nor RSSI: they read 0 and null.
+// neighborTable is NeighborTable
+// (DirectThreadNetworkDiagnosticsProvider.cpp:184-240) from the border
+// router's own record: each child of its Child Table (RLOC16 the border
+// router's with the child id, the mode bits its record's, IsChild) and each
+// router its Route64 record has a link to (a full Thread device, rx-on, full
+// network data). The record carries neither frame counters, error rates nor
+// RSSI: they read 0 and null.
 func neighborTable(d thread.NodeDiagnostics) spec.List[tnd.NeighborTableStruct] {
 	out := spec.List[tnd.NeighborTableStruct]{}
 	if d.Self == nil {
@@ -433,8 +439,9 @@ func neighborTable(d thread.NodeDiagnostics) spec.List[tnd.NeighborTableStruct] 
 	return out
 }
 
-// extAddress is the border router's extended address as a big-endian
-// integer (DTNDP :672-686), null when it is not 8 bytes.
+// extAddress is the border router's extended address as a big-endian integer
+// (DirectThreadNetworkDiagnosticsProvider.cpp:672-686), null when it is not 8
+// bytes.
 func extAddress(b []byte) any {
 	if len(b) != 8 {
 		return nil
@@ -485,7 +492,7 @@ func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.Att
 
 // MatterInvoke implements [contract.ClusterServer]: with the ErrorCounts
 // feature the server registers ResetCounts
-// (ThreadNetworkDiagnosticsCluster.cpp:237-250 hands it to the provider),
+// (ThreadNetworkDiagnosticsCluster.cpp:241-254 hands it to the provider),
 // without it the definition answers; a host's handler runs in its place
 // ([specserver.SelfHeld.Handle]).
 func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -102,20 +102,26 @@ func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup}}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0}}})
 	for _, tc := range []struct {
-		featureMap uint32
+		featureMap any
 		want       contract.Status
 	}{
-		{0x1, contract.StatusSuccess},                 // EXTS only: no Auxiliary rule
-		{0x1 | 0x4, contract.StatusUnsupportedAccess}, // AUX advertised, no lister attached
+		{uint32(0x1), contract.StatusSuccess},                 // EXTS only: no Auxiliary rule
+		{uint32(0x1 | 0x4), contract.StatusUnsupportedAccess}, // AUX advertised, no lister attached
+		// A host's own server may answer its FeatureMap in another type.
+		{uint8(0x4), contract.StatusUnsupportedAccess},
+		{hostFeature(0x4), contract.StatusUnsupportedAccess},
 	} {
 		root := rootEndpointWith(&fakeServerFull{id: 0x001F, readVal: tc.featureMap, readOK: true})
 		d := &TopologyDispatcher{topology: &Topology{Endpoints: []*Endpoint{root}}}
 		d.SetACLLister(fakeACLLister{entries: wildcard})
 		if got := d.CheckACL(ctx, requestSubject(ctx, 1, 0x1B669), 0, 0x0006, privOperate); got != tc.want {
-			t.Errorf("FeatureMap 0x%X: a wildcard Group entry at endpoint 0 got %v, want %v", tc.featureMap, got, tc.want)
+			t.Errorf("FeatureMap %T(0x%X): a wildcard Group entry at endpoint 0 got %v, want %v", tc.featureMap, tc.featureMap, got, tc.want)
 		}
 	}
 }
+
+// hostFeature is a named FeatureMap type, as the generated Feature types are.
+type hostFeature uint32
 
 // requestSubject is the subject ctx carries with the fabric and node id of
 // the request: a unicast CASE one when ctx carries none.

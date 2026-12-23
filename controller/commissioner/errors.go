@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
@@ -24,24 +24,25 @@ var (
 	// ErrCommissioning is CommissioningError, the class of every kind.
 	ErrCommissioning = errors.New("commissioner: commissioning failed")
 	// ErrMaximumCommissionedFabricsReached: the device has no room for
-	// another fabric (:224).
+	// another fabric (ControllerCommissioningFlow.ts:240).
 	ErrMaximumCommissionedFabricsReached = errors.New("commissioner: maximum commissioned fabrics reached")
 	// ErrCommissioningTimeout: commissioning took longer than the
-	// device's maximum cumulative failsafe (:227).
+	// device's maximum cumulative failsafe (ControllerCommissioningFlow.ts:243).
 	ErrCommissioningTimeout = errors.New("commissioner: commissioning timeout")
 	// ErrDeviceAlreadyCommissionedToThisFabric: AddNOC answered
-	// FabricConflict (:230).
+	// FabricConflict. In matter.js it is a class
+	// (ControllerCommissioningFlow.ts:246).
 	ErrDeviceAlreadyCommissionedToThisFabric = errors.New("commissioner: device already commissioned to this fabric")
-	// ErrFabricLabelConflict: UpdateFabricLabel answered LabelConflict
-	// (:233).
+	// ErrFabricLabelConflict: UpdateFabricLabel answered LabelConflict. In
+	// matter.js it is a class (ControllerCommissioningFlow.ts:249).
 	ErrFabricLabelConflict = errors.New("commissioner: fabric label conflict")
 	// ErrNodeIDConflict: the node id is already a peer of the fabric
-	// (:245).
+	// (ControllerCommissioningFlow.ts:261).
 	ErrNodeIDConflict = errors.New("commissioner: node id conflict")
-	// ErrOperativeConnectionFailed: the operational CASE connection after
-	// AddNOC failed (:248).
+	// ErrOperativeConnectionFailed: there was no operational CASE connection
+	// (ControllerCommissioningFlow.ts:264).
 	ErrOperativeConnectionFailed = errors.New("commissioner: operative connection failed")
-	// errRecoverable is RecoverableCommissioningError (:251, not
+	// errRecoverable is RecoverableCommissioningError (ControllerCommissioningFlow.ts:267, not
 	// exported there either): the flow logs it and continues.
 	errRecoverable = errors.New("commissioner: recoverable commissioning error")
 	// ErrAttestationRejected: the device's attestation produced findings
@@ -201,7 +202,7 @@ func (e *PairRetransmissionLimitReachedError) Unwrap() error { return e.Cause }
 
 // PeerCommunicationError is matter.js PeerCommunicationError
 // (peer/PeerCommunicationError.ts:12): Commission's error when no
-// candidate address could be reached (ControllerCommissioner.ts:402-407).
+// candidate address could be reached (ControllerCommissioner.ts:420-425).
 type PeerCommunicationError struct {
 	Message string
 	Cause   error
@@ -222,14 +223,14 @@ func (e *PeerCommunicationError) Unwrap() error { return e.Cause }
 
 // CommissioningTransitionError is the cause a PASE session closes with
 // once commissioning moved on — matter.js CommissioningTransitionError
-// (peer/PeerCommunicationError.ts:117).
+// (peer/PeerCommunicationError.ts:127).
 type CommissioningTransitionError struct{ Message string }
 
 func (e *CommissioningTransitionError) Error() string { return "commissioner: " + e.Message }
 
 // isCommissioningError is causedBy(error, CommissioningError): a
 // CommissioningError anywhere in the chain, the attestation's
-// DeviceAttestationError (DeviceAttestationValidator.ts:67, a
+// DeviceAttestationError (DeviceAttestationValidator.ts:122, a
 // CommissioningError there) included.
 func isCommissioningError(err error) bool {
 	var ce *CommissioningError

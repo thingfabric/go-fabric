@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -14,7 +14,7 @@ import (
 // concept v14 (notes/reads/2026-12-14-fact-pairing-report.md §2).
 const (
 	// Secure Channel protocol status codes (chip
-	// src/protocols/secure_channel/Constants.h:80-83 at 6170af84).
+	// src/protocols/secure_channel/Constants.h:80-83 at 043d5633).
 	scNoSharedRoot = 0x0001
 	scInvalidParam = 0x0002
 	scBusy         = 0x0004
@@ -288,7 +288,7 @@ var (
 	}
 	// CertificateIdNotVerified is declared by matter.js and never emitted
 	// (DeviceAttestationValidator.ts:53, the TODO at :577-578 at
-	// db91886c): the certificate id could not be checked, which says
+	// effbe2151): the certificate id could not be checked, which says
 	// nothing about trust.
 	unverifiableChecks = map[string]bool{"DclServiceUnavailable": true, "PaaTrustStoreTimeMismatch": true, "CertificateIdNotVerified": true}
 	untrustedChecks    = map[string]bool{"PaaNotTrusted": true, "CdSignerUnknown": true}
@@ -388,7 +388,7 @@ func classifyOperational(r *Report, errs []*StepError, note func(string, ...any)
 	case sigma.noSharedRoot:
 		note("CASE was answered with StatusReport NoSharedRoot: the device no longer holds the new fabric.")
 		return CodeFailsafeExpired
-	case status != nil && status.Code == scBusy: // a CASE responder busy with another handshake (chip src/protocols/secure_channel/CASEServer.cpp:122 at 6170af84)
+	case status != nil && status.Code == scBusy: // a CASE responder busy with another handshake (chip src/protocols/secure_channel/CASEServer.cpp:122 at 043d5633)
 		note("CASE was answered with StatusReport Busy: the device is establishing another session.")
 		return CodeDeviceBusy
 	case status != nil:

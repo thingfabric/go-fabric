@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // White-box tests for two InvokeRequest conformance rules wired into
 // dispatchInvokeRequest in receive_dispatch.go:
@@ -7,10 +7,10 @@
 //   - a malformed batch invoke (concrete paths in a batch that omit their
 //     CommandRef) is rejected up front with StatusResponse(InvalidAction)
 //     instead of dispatching any command — mirrors matter.js
-//     CommandInvokeResponse.ts:68-99, :196-212 at db91886c
+//     CommandInvokeResponse.ts:68-99, :196-212 at effbe2151
 //     (process/#processConcrete);
 //   - a SuppressResponse invoke sends nothing — mirrors matter.js
-//     InteractionServer.ts:1109-1114 at db91886c (the suppressResponse branch runs
+//     InteractionServer.ts:1114-1119 at effbe2151 (the suppressResponse branch runs
 //     the commands and returns); the case with a CommandDataIB is
 //     TestInteractionProtocolBridgeParityMatterJS.
 //
@@ -90,7 +90,7 @@ func encodeInvokeRequestWithRefs(t *testing.T, paths ...im.ConcreteCommandPath) 
 func dispatchInvokeCapture(t *testing.T, b *Bridge, nw *memnet.Network, buf []byte, timeout time.Duration) ([]byte, bool) {
 	t.Helper()
 	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
+	peerAddr := udpRoute{peerConn.UDPAddr()}
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -147,7 +147,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 // CommandRef — and asserts the wire reply is a top-level
 // StatusResponse(InvalidAction), proving dispatchInvokeRequest's batch
 // guard rejects an over-sized batch before dispatching any command in
-// it. Mirrors matter.js InteractionServer.ts:1017-1022 at db91886c
+// it. Mirrors matter.js InteractionServer.ts:1022-1027 at effbe2151
 // (`if (invokeRequests.length > this.#maxPathsPerInvoke) throw new
 // StatusResponseError(..., Status.InvalidAction)`).
 func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *testing.T) {
@@ -182,10 +182,11 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 // TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing drives a
 // SuppressResponse invoke of a single command that resolves to a status-only
 // result (UnsupportedEndpoint on an endpoint absent from the topology) and
-// asserts NO datagram is emitted. Mirrors matter.js InteractionServer.ts:
-// 1104-1109 at db91886c — a suppress-response invoke sends nothing.
-// The paired positive control (suppressResponse=false → InvokeResponse) is
-// TestDispatchInvokeRequest_ReplyIsMRPReliable in reply_reliability_test.go.
+// asserts NO datagram is emitted. Mirrors matter.js
+// InteractionServer.ts:1114-1119 at effbe2151 — a suppress-response invoke
+// sends nothing. The paired positive control (suppressResponse=false →
+// InvokeResponse) is TestDispatchInvokeRequest_ReplyIsMRPReliable in
+// reply_reliability_test.go.
 func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to src/crypto/PersistentStorageOperationalKeystore.cpp (connectedhomeip) — pin lifts are followed function by function.
 
 package core
 

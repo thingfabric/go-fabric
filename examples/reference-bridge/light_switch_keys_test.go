@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -21,9 +21,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestLightSwitchEntryKeys: a binding entry's key names every field that
-// makes it a distinct target, an absent field as "" (entryKey,
-// LightSwitchTestInstance.ts:65-68 at effbe2151).
+// TestLightSwitchEntryKeys: all five fields of a binding entry are in its key,
+// a missing one as "" (entryKey, LightSwitchTestInstance.ts:65-68 at
+// effbe2151).
 func TestLightSwitchEntryKeys(t *testing.T) {
 	t.Parallel()
 	node, ep, cl := datatype.NodeID(5), datatype.EndpointNumber(0), datatype.ClusterID(6)

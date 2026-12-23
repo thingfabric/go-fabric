@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy_test
 
@@ -171,11 +171,12 @@ const demPFRSet = dem.FeaturePowerAdjustment | dem.FeaturePowerForecastReporting
 	dem.FeaturePausable | dem.FeatureForecastAdjustment | dem.FeatureConstraintBasedAdjustment
 
 // TestDEMPowerAdjustLifecycle follows chip's PowerAdjustRequest
-// (DeviceEnergyManagementCluster.cpp:324-379, DelegateImpl.cpp:100-241):
-// no capability or out of range is CONSTRAINT_ERROR; a request starts the
-// adjustment with PowerAdjustStart once, a second one restarts the timer
-// without another; the timer ends it with PowerAdjustEnd NormalCompletion;
-// a cancel ends it with Cancelled; a cancel without one is INVALID_IN_STATE.
+// (DeviceEnergyManagementCluster.cpp:336-391,
+// DeviceEnergyManagementDelegateImpl.cpp:100-241): no capability or out of
+// range is CONSTRAINT_ERROR; a request starts the adjustment with
+// PowerAdjustStart once, a second one restarts the timer without another; the
+// timer ends it with PowerAdjustEnd NormalCompletion; a cancel ends it with
+// Cancelled; a cancel without one is INVALID_IN_STATE.
 func TestDEMPowerAdjustLifecycle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -244,8 +245,9 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 	})
 }
 
-// TestDEMOptOut follows CheckOptOutAllowsRequest (Cluster.cpp:275-322) and
-// SetOptOutState (DelegateImpl.cpp:1274-1377).
+// TestDEMOptOut follows CheckOptOutAllowsRequest
+// (DeviceEnergyManagementCluster.cpp:288-334) and SetOptOutState
+// (DeviceEnergyManagementDelegateImpl.cpp:1274-1377).
 func TestDEMOptOut(t *testing.T) {
 	t.Parallel()
 	srv, ev := newDEM(t, demPFRSet, &demHost{})
@@ -289,9 +291,9 @@ func TestDEMOptOut(t *testing.T) {
 	}
 }
 
-// TestDEMPauseResume follows HandlePauseRequest (Cluster.cpp:522-594),
-// PauseRequest, ResumeRequest and the pause timer (DelegateImpl.cpp:
-// 425-646).
+// TestDEMPauseResume follows HandlePauseRequest
+// (DeviceEnergyManagementCluster.cpp:534-606), PauseRequest, ResumeRequest
+// and the pause timer (DeviceEnergyManagementDelegateImpl.cpp:425-646).
 func TestDEMPauseResume(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -340,7 +342,8 @@ func TestDEMPauseResume(t *testing.T) {
 }
 
 // TestDEMStartTimeAndCancel follows HandleStartTimeAdjustRequest
-// (Cluster.cpp:416-520) and HandleCancelRequest (:798-826).
+// (DeviceEnergyManagementCluster.cpp:428-532) and HandleCancelRequest
+// (:810-838).
 func TestDEMStartTimeAndCancel(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDEM(t, demPFRSet, &demHost{})
@@ -372,8 +375,8 @@ func TestDEMStartTimeAndCancel(t *testing.T) {
 }
 
 // TestDEMModifyAndConstraints follows HandleModifyForecastRequest
-// (Cluster.cpp:618-684) and HandleRequestConstraintBasedForecast
-// (:686-796).
+// (DeviceEnergyManagementCluster.cpp:630-696) and
+// HandleRequestConstraintBasedForecast (:699-808).
 func TestDEMModifyAndConstraints(t *testing.T) {
 	t.Parallel()
 	host := &demHost{}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -190,6 +190,13 @@ type mention struct {
 	HasLine bool
 	Lo, Hi  int
 	Idents  []string
+	// Defines is the file a chip citation says it stands for: the path
+	// after the dash of "Cluster — src/…/EnergyEvseCluster", both
+	// with their extension.
+	Defines string
+	// Repo is set on a chip citation that names a file of this repository
+	// too: it is chip's only when chip's tree has it.
+	Repo bool
 }
 
 // Mention kinds.
@@ -211,17 +218,31 @@ var (
 
 // segment is a run of text a sentence cannot cross: one paragraph of
 // consecutive full-line comments, or one line of anything else. lines[i]
-// is the Go line of text byte i.
+// is the Go line of text byte i,
+// offs[i] the offset of byte i in the file, -1 for a separator the join
+// put in.
 type segment struct {
 	text  string
 	lines []int
+	offs  []int
 	code  bool // a line of code: a citation's sentence is its string literal
+	// part is set on a line of code whose string literal goes on in the
+	// line before or after it: its sentence may be cut.
+	part bool
 }
 
-func (s *segment) add(text string, line int, sep string) {
+// noOffset is the offset of a text whose place in its file nobody asks for.
+const noOffset = -1 << 30
+
+func (s *segment) add(text string, line, off int, sep string) {
 	s.text += sep + text
-	for range len(sep) + len(text) { // bytes, not runes
+	for i := range len(sep) + len(text) { // bytes, not runes
 		s.lines = append(s.lines, line)
+		if i < len(sep) {
+			s.offs = append(s.offs, -1)
+			continue
+		}
+		s.offs = append(s.offs, off+i-len(sep))
 	}
 }
 
@@ -243,13 +264,16 @@ func segments(src string) []segment {
 		}
 		cur = nil
 	}
-	for i, raw := range strings.Split(src, "\n") {
-		line := i + 1
+	next := 0
+	rows := strings.Split(src, "\n")
+	for i, raw := range rows {
+		line, at := i+1, next
+		next += len(raw) + 1
 		trimmed := strings.TrimSpace(raw)
 		if !strings.HasPrefix(trimmed, "//") {
 			flush()
-			out = append(out, segment{code: true})
-			out[len(out)-1].add(raw, line, "")
+			out = append(out, segment{code: true, part: i > 0 && literalGoesOn(rows[i-1], raw) || i+1 < len(rows) && literalGoesOn(raw, rows[i+1])})
+			out[len(out)-1].add(raw, line, at, "")
 			continue
 		}
 		body := strings.TrimSpace(strings.TrimPrefix(trimmed, "//"))
@@ -257,19 +281,29 @@ func segments(src string) []segment {
 			flush()
 			continue
 		}
+		at += strings.Index(raw, "//") + 2
+		at += strings.Index(src[at:], body)
 		if cur == nil {
 			cur = &segment{}
-			cur.add(body, line, "")
+			cur.add(body, line, at, "")
 			continue
 		}
 		sep := " "
 		if strings.HasSuffix(cur.text, "/") || strings.HasSuffix(cur.text, ".ts") && lineStartRE.MatchString(body) {
 			sep = ""
 		}
-		cur.add(body, line, sep)
+		cur.add(body, line, at, sep)
 	}
 	flush()
 	return out
+}
+
+// literalGoesOn reports whether a string literal at the end of the line a
+// may go on in the line b: concatenated, or the next string of a list.
+func literalGoesOn(a, b string) bool {
+	a, b = strings.TrimRight(a, " \t"), strings.TrimLeft(b, " \t")
+	return strings.HasSuffix(a, `" +`) || strings.HasSuffix(a, "` +") ||
+		strings.HasSuffix(a, `",`) && strings.HasPrefix(b, `"`)
 }
 
 // sentenceBounds returns the sentence of text around [lo, hi): it ends at
@@ -481,6 +515,9 @@ func chipMentions(file string, seg segment) (bound, byFile []mention) {
 		if m[1] < len(seg.text) && isWordByte(seg.text[m[1]]) {
 			continue // a name such as "Server.commitAll", not a file
 		}
+		if m[0] > 0 && seg.text[m[0]-1] == '/' && (m[0] == 1 || !isWordByte(seg.text[m[0]-2]) && seg.text[m[0]-2] != '/') {
+			continue // an absolute path: a file of the harness image, not of the tree
+		}
 		s, e := sentenceAt(seg, m[0], m[1])
 		hits = append(hits, hit{m[0], m[1], s, e})
 	}
@@ -518,6 +555,9 @@ func chipMentions(file string, seg segment) (bound, byFile []mention) {
 				ment.Path = strings.TrimSuffix(text, lp)
 				ment.Lo, ment.Hi = lineRange(lp[1:])
 				ment.HasLine = true
+			}
+			if next := i + k + 1; next < j && !ment.HasLine && strings.TrimSpace(seg.text[h.hi:hits[next].lo]) == "—" {
+				ment.Defines = lineSuffixRE.ReplaceAllString(seg.text[hits[next].lo:hits[next].hi], "")
 			}
 			if keyed {
 				bound = append(bound, ment)
@@ -850,13 +890,11 @@ func lineRange(part string) (lo, hi int) {
 	return lo, hi
 }
 
-// collect walks root for *.go files — skipping every directory whose name
-// starts with "." (.git, .claude and its worktrees) and vendor — and
-// returns their citations and mentions in file order.
-func collect(root string) ([]citation, []mention, error) {
-	var out []citation
-	var ments []mention
-	var repo []string // every file of the walk, slash-separated, relative to root
+// walk calls source for every Go file under root — skipping every directory
+// whose name starts with "." (.git, .claude and its worktrees) and vendor —
+// and returns every file it saw, slash-separated and relative to root.
+func walk(root string, source func(file, src string) error) ([]string, error) {
+	var seen []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -868,9 +906,12 @@ func collect(root string) ([]citation, []mention, error) {
 			}
 			return nil
 		}
-		if rel, err := filepath.Rel(root, p); err == nil {
-			repo = append(repo, filepath.ToSlash(rel))
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
 		}
+		rel = filepath.ToSlash(rel)
+		seen = append(seen, rel)
 		if !strings.HasSuffix(p, ".go") {
 			return nil
 		}
@@ -878,11 +919,18 @@ func collect(root string) ([]citation, []mention, error) {
 		if err != nil {
 			return err
 		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		c, m := collectFile(filepath.ToSlash(rel), string(src))
+		return source(rel, string(src))
+	})
+	return seen, err
+}
+
+// collect returns the citations and mentions of the Go files under root in
+// file order.
+func collect(root string) ([]citation, []mention, error) {
+	var out []citation
+	var ments []mention
+	repo, err := walk(root, func(file, src string) error {
+		c, m := collectFile(file, src)
 		out = append(out, c...)
 		ments = append(ments, m...)
 		return nil
@@ -896,13 +944,16 @@ func collect(root string) ([]citation, []mention, error) {
 // dropRepoFiles drops the chip citations the Go file binds (ByFile) that
 // name a file of this repository: the path, without its line part, exists
 // under root or under the citing file's directory, or is the tail of a
-// path the walk saw. A file the sentence binds to chip by name stays as it
-// was.
+// path the walk saw. A file the sentence binds to chip by name stays,
+// marked (Repo): the check drops it when chip's tree has none of the name.
 func dropRepoFiles(root string, repo []string, ments []mention) []mention {
 	out := ments[:0]
 	for i := range ments {
-		if m := &ments[i]; m.ByFile && isRepoFile(root, repo, m.File, m.Text) {
-			continue
+		if m := &ments[i]; m.Kind == mentionChip && isRepoFile(root, repo, m.File, m.Text) {
+			if m.ByFile {
+				continue
+			}
+			m.Repo = true
 		}
 		out = append(out, ments[i])
 	}

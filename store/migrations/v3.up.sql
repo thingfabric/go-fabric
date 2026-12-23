@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v3 (go-fabric v0.2.0): matter_group_key_map loses its foreign
 -- key into matter_group_keys (CHANGELOG [0.2.0], Fixed: "A GroupKeyMap

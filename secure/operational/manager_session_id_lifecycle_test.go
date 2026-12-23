@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
@@ -30,17 +30,17 @@ func lifecycleKeys(seed byte) sigma.SessionKeys {
 }
 
 // TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID pins that a
-// session installed under a bare id (openFromSigma with no stake, the
+// session installed under a bare id (openBare, with no stake, the
 // install the test seam sessionseam.OpenAt runs) never silently displaces
 // a live session of a DIFFERENT peer that occupies the same slot: the
 // displaced session must go through the full teardown so its keys are
 // zeroised and the subscription manager (wired to onSessionClose) drops
 // the reports it was still encrypting for the old peer. Mirrors
-// matter.js packages/protocol/src/session/SessionManager.ts:490-508,
-// where getNextAvailableSessionId closes a session before reusing its id.
+// matter.js packages/protocol/src/session/SessionManager.ts:637-644 at
+// effbe2151, where getNextAvailableSessionId closes a session before reusing its id.
 func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -55,16 +55,16 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 
 	// A second, DIFFERENT peer grafts onto the same exchange and lands
 	// on the same pre-allocated id.
-	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false, nil, nil)
+	second, err := openBare(m, stake.ID, CASESession{FabricIndex: 2, LocalNodeID: 0xB0B, PeerNodeID: 0xB0B0B, PeerSessionID: 0x2222, Keys: lifecycleKeys(0x50)}, false, false)
 	if err != nil {
-		t.Fatalf("openFromSigma second peer: %v", err)
+		t.Fatalf("openBare second peer: %v", err)
 	}
 
 	_, closed, _, _ := rec.snapshot()
 	if len(closed) != 1 || closed[0] != stake.ID {
 		t.Fatalf("onSessionClose calls = %v, want [%d] — the displaced session never fired the close cascade", closed, stake.ID)
 	}
-	if _, err := first.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := first.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
 	got, err := m.Get(stake.ID)
@@ -78,11 +78,11 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 
 // TestOpenFromPaseWithID_ClosesSessionOccupyingTheID pins the same
 // contract on the PASE opener: a commissioning session installed under
-// a bare id (openFromPase with no stake) must not displace a live session
+// a bare id (without a stake) must not displace a live session
 // silently either.
 func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -94,15 +94,15 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openStaked: %v", err)
 	}
-	if _, err := m.openFromPase(stake.ID, nil, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret"), nil); err != nil {
-		t.Fatalf("openFromPase: %v", err)
+	if _, err := openBarePASE(m, stake.ID, PASESession{LocalNodeID: 0xB0B, PeerNodeID: 0xB0B0B, PeerSessionID: 0x2222, SharedSecret: []byte("shared-secret")}); err != nil {
+		t.Fatal(err)
 	}
 
 	_, closed, _, _ := rec.snapshot()
 	if len(closed) != 1 || closed[0] != stake.ID {
 		t.Fatalf("onSessionClose calls = %v, want [%d]", closed, stake.ID)
 	}
-	if _, err := occupant.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := occupant.session.Encrypt(&message.Header{}, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
 }
@@ -115,7 +115,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 // the 65534 session-id slots for the lifetime of the daemon.
 func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -139,7 +139,7 @@ func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 	// Age every placeholder past the TTL and sweep again.
 	m.mu.Lock()
 	for _, e := range m.sessions {
-		e.allocatedAt = e.allocatedAt.Add(-2 * PlaceholderIDTTL)
+		e.allocatedAtMono -= 2 * PlaceholderIDTTL
 	}
 	m.mu.Unlock()
 	m.reapIdle(time.Minute)
@@ -158,22 +158,22 @@ func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 // last-resort reclaim: with every id staked by a handshake that never
 // completed, a fresh allocation takes the oldest placeholder's slot
 // instead of failing the CASE exchange outright. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:537
+// packages/protocol/src/session/SessionManager.ts:627
 // (`getNextAvailableSessionId` → `findOldestInactiveSession`).
 func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 
-	base := time.Now()
+	base := time.Hour
 	const maxID = uint16(0xFFFE)
 	m.mu.Lock()
 	for id := uint16(1); id <= maxID; id++ {
 		// id 7 is the oldest placeholder; every other slot is younger.
 		age := base
 		if id == 7 {
-			age = base.Add(-time.Hour)
+			age = 0
 		}
-		e := &Entry{sessionID: datatype.SessionID(id), allocatedAt: age}
+		e := &Entry{sessionID: datatype.SessionID(id), allocatedAtMono: age}
 		m.sessions[datatype.SessionID(id)] = e
 		// AllocateStake queues each placeholder in allocation order
 		// (Manager.placeholders): the oldest first.

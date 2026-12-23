@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -21,6 +21,9 @@ const DefaultEventHistory = 100
 type RecordedEvent struct {
 	EventData
 	Decoded any
+	// live is whether the default subscription was active when the report
+	// that carried the event arrived.
+	live bool
 }
 
 // eventHistory is a node's bounded event history: a ring of the newest
@@ -31,7 +34,7 @@ type RecordedEvent struct {
 // BD-Matter-ClientNodeEventHistory): matter.js's ClientNode emits a peer's
 // event to its observers and the ChangeNotificationService and keeps none
 // (packages/node/src/node/client/ClientEventEmitter.ts:45-75 at
-// db91886c). matterjs-server keeps one global list of the last 25
+// effbe2151). matterjs-server keeps one global list of the last 25
 // events of every node (packages/ws-controller/src/server/
 // WebSocketControllerHandler.ts:112, :368-380 at 0bd06f22).
 type eventHistory struct {

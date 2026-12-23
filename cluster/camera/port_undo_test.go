@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -87,16 +86,6 @@ func (u *undoZones) RemoveZone(ctx context.Context, id uint16) error {
 	return u.mockZones.RemoveZone(ctx, id)
 }
 
-// refuseOnce refuses the first commit and admits every later one.
-func refuseOnce() func() error {
-	var once sync.Once
-	return func() error {
-		err := error(nil)
-		once.Do(func() { err = errors.New("table refused") })
-		return err
-	}
-}
-
 // TestRefusedCommitUndoesThePortsAllocation (R2-C2-err-1602, decision 534):
 // at every site where the port creates something before the table stores
 // it — the three stream allocations and the zone create — a refused
@@ -122,8 +111,9 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			a, u := newUndoAvStream(t)
-			camera.SetAvStreamCommitRefusal(a, refuseOnce())
+			mend := camera.SpoilAvStream(a)
 			_, st := invokeStream(a, c.cmd, c.req)
+			mend()
 			wantCode(t, c.name, st, contract.StatusFailure)
 			if got := u.undoneList(); !slices.Equal(got, []string{c.undone}) {
 				t.Errorf("deallocated at the port %v, want [%s]", got, c.undone)
@@ -140,15 +130,16 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 		t.Parallel()
 		u := &undoZones{mockZones: &mockZones{}}
 		z, _ := newChipZones(t, twoDUser, func(cfg *camera.ZonesConfig) { cfg.Port = u })
-		camera.SetZoneCommitRefusal(z, refuseOnce())
+		mend := camera.SpoilZones(z)
 		_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
 		wantCode(t, "create", st, contract.StatusFailure)
 		u.undoMu.Lock()
 		removed := slices.Clone(u.removed)
 		u.undoMu.Unlock()
-		if !slices.Equal(removed, []uint16{0}) {
-			t.Errorf("removed at the port %v, want [0]", removed)
+		if len(removed) != 1 {
+			t.Errorf("removed at the port %v, want the zone it created", removed)
 		}
+		mend()
 		if n := len(z.ZoneList()); n != 0 {
 			t.Errorf("%d zones stored", n)
 		}
@@ -171,10 +162,11 @@ func TestRefusedNarrowingKeepsTheReusedStream(t *testing.T) {
 	resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate()) // 30 to 120 fps
 	wantCode(t, "allocate", st, contract.StatusSuccess)
 	u.reuse = resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
-	camera.SetAvStreamCommitRefusal(a, refuseOnce())
+	mend := camera.SpoilAvStream(a)
 	req := videoAllocate()
 	req.MinFrameRate = 60 // narrows the stream to 60 to 120
 	_, st = invokeStream(a, csdef.CmdVideoStreamAllocate, req)
+	mend()
 	wantCode(t, "reuse", st, contract.StatusFailure)
 	if got := u.undoneList(); len(got) != 0 {
 		t.Errorf("deallocated at the port %v, want none", got)

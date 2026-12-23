@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -193,7 +193,7 @@ func TestTraceOTAStatus(t *testing.T) {
 func TestCameraPortRefusalTrace(t *testing.T) {
 	t.Parallel()
 	ring := diagevent.NewRing(8)
-	p := cameraPort{s: &served{listeners: map[uint64]func(context.Context, CameraSignal){}}, ring: ring}
+	p := cameraPort{s: &served{}, ring: ring}
 	p.Refused(context.Background(), wrdef.SignalOffer, 7, 1, 0x55)
 	p.Refused(context.Background(), wrdef.Signal("end"), 8, 1, 0x55)
 	events := ring.Snapshot()

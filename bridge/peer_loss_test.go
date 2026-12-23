@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -51,7 +51,7 @@ func peerLossKeys(t *testing.T) sigma.SessionKeys {
 // exchange is force-closed without a CloseSession, a session the peer
 // established afterwards survives, and the next connect no longer finds
 // a session to reuse. Mirrors matter.js MessageExchange.ts:656-664 →
-// ExchangeManager.ts:630-653 → SessionManager.ts:742-748 at db91886c. Observed in
+// ExchangeManager.ts:630-653 → SessionManager.ts:742-748 at effbe2151. Observed in
 // TC-SU-2.2 step 2: the provider restarted under the same node id, the
 // requestor kept invoking on the dead session and never reached it.
 func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
@@ -61,8 +61,6 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachAckTracker(mrp.NewAckTracker(0))
 		})
-		var graceful atomic.Int32
-		dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { graceful.Add(1) })
 
 		// A peer that never answers: a bound socket nobody reads.
 		peerAddr := silentPeer(t, nw)
@@ -121,7 +119,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		if _, err := dev.sessions.Get(laterSID); err != nil {
 			t.Errorf("session established after the exchange must survive: %v", err)
 		}
-		if n := graceful.Load(); n != 0 {
+		if n := dev.farewells.Load(); n != 0 {
 			t.Errorf("CloseSession sent %d times to a lost peer, want 0", n)
 		}
 		if _, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode)); ok {
@@ -129,7 +127,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		}
 		// The exchange itself ends with the exhaustion: a BDX transfer's
 		// pending Receive fails now, not after the 5-minute idle timeout
-		// (matter.js MessageExchange.send throws, MessageExchange.ts:604-624).
+		// (matter.js MessageExchange.send throws, MessageExchange.ts:648-668).
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		if _, err := ex.Receive(ctx); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) || !errors.Is(err, ErrExchangeClosed) {
@@ -199,10 +197,8 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 		// Long enough for the test to drive the first chunk to exhaustion
 		// while the send still waits for its StatusResponse.
-		br.reports.setChunkTimeoutOverride(2 * time.Second)
 	})
-	p := &chunkedReportPeer{dev: dev, graceful: &atomic.Int32{}, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
-	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { p.graceful.Add(1) })
+	p := &chunkedReportPeer{dev: dev, graceful: dev.farewells, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
 	peerAddr := silentPeer(t, nw)
 	for _, s := range []struct {
 		sid  datatype.SessionID
@@ -223,7 +219,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 	}
 	p.reportSub = sub.ID
 	p.target = subTarget{src: peerAddr, sessionID: p.reportSID, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}}
-	dev.br.reports.targetMap().Store(sub.ID, p.target)
+	dev.br.plantTarget(sub.ID, p.target)
 	dev.br.mu.RLock()
 	p.outbound = dev.br.outboundReliable
 	dev.br.mu.RUnlock()
@@ -239,7 +235,7 @@ func (p *chunkedReportPeer) send(t *testing.T) <-chan error {
 	done := make(chan error, 1)
 	report := threeChunkReport(t, p.reportSub)
 	go func() {
-		_, _, err := p.dev.br.sendInitiatedReport(p.target, report)
+		_, _, err := p.dev.br.sendInitiatedReport(reportSend{subTarget: p.target}, report)
 		done <- err
 	}()
 	return done
@@ -265,19 +261,17 @@ func (p *chunkedReportPeer) exhaust() {
 func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, counter datatype.MessageCounter) {
 	t.Helper()
 	settle(t, "the wait for the first chunk's StatusResponse armed", func() bool {
-		found := false
-		p.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			key, _ = k.(mrp.ExchangeKey)
-			found = key.SessionID == p.reportSID
-			return !found
-		})
-		return found
+		for held := range onSession(&p.dev.br.routing.statusResponseWaits, p.reportSID) {
+			key = held
+			return true
+		}
+		return false
 	})
 	p.outbound.mu.Lock()
 	defer p.outbound.mu.Unlock()
-	for k := range p.outbound.pending {
-		if k.sessionID == p.reportSID {
-			return key, k.counter
+	for _, e := range p.outbound.entriesLocked() {
+		if e.exchange.SessionID == p.reportSID {
+			return key, e.counter
 		}
 	}
 	t.Fatal("the first chunk is not tracked for retransmission")
@@ -289,7 +283,7 @@ func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, count
 // send waits for its StatusResponse. The send fails with that wait, the
 // reporter counts one failed update, and nothing else ends: report
 // exchanges suppress peer loss (matter.js
-// packages/node/src/node/server/InteractionServer.ts:96-97 at db91886c),
+// packages/node/src/node/server/InteractionServer.ts:96-97 at effbe2151),
 // so the subscription and every session of the peer stay, and no
 // CloseSession is sent. The other two chunks are never sent.
 func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {
@@ -314,8 +308,8 @@ func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {
 		if !errors.Is(err, errChunkUnanswered) {
 			t.Fatalf("send = %v, want the StatusResponse wait's timeout", err)
 		}
-		p.dev.br.noteSubscriptionSendError(p.reportSub, "report", err)
-		if raw, _ := p.dev.br.reports.sendErrorCountMap().Load(p.reportSub); raw != 1 {
+		p.dev.br.noteSubscriptionSendError(p.dev.br.subscriptionByID(p.reportSub), "report", err)
+		if raw, _ := p.dev.br.failedUpdatesOf(p.reportSub); raw != 1 {
 			t.Errorf("failed updates counted: %v, want 1", raw)
 		}
 		if _, err := p.dev.subs.Get(p.reportSub); err != nil {
@@ -340,8 +334,8 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 		p.awaitPending(t, 1)
 		key, first := p.firstChunk(t)
 		p.outbound.Ack(p.reportSID, first)
-		p.dev.br.releaseReportCounter(p.reportSID, first)
-		p.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, contract.StatusSuccess)
+		p.dev.br.releaseReportCounter(p.reportSID, key.ExchangeID, first)
+		p.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, contract.StatusSuccess)
 		p.awaitPending(t, 1) // the second chunk
 
 		p.exhaust()
@@ -362,6 +356,8 @@ func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 
 // lostPeerLookup holds one session, sid, with peer node and fabric.
 type lostPeerLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sid    datatype.SessionID
 	sess   *channel.Session
 	fabric datatype.FabricIndex

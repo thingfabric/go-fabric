@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -111,19 +111,18 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 		req := im.SubscribeRequest{AttributeRequests: surfacePaths(), MaxIntervalCeiling: 60}
 		pass("the Subscribe request and its priming report", func() {
-			if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+			if err := b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req); err != nil {
 				t.Fatalf("handleSubscribeRequest: %v", err)
 			}
 		})
 		var subID uint32
-		b.reports.targetMap().Range(func(k, _ any) bool {
-			subID, _ = k.(uint32)
-			return false
-		})
+		for sub := range b.subscriptionManagerLocked().All() {
+			subID = sub.ID
+		}
 		if subID == 0 {
 			t.Fatal("no subscription was routed")
 		}
-		sub := &subscription.Subscription{ID: subID}
+		sub := b.subscriptionByID(subID)
 
 		for range 2 {
 			pass("an attribute report", func() { b.reportSubscription(context.Background(), sub, surfacePaths()) })

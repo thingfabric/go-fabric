@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -14,22 +14,22 @@ import (
 )
 
 // The subscription re-establishment proof of phase 30 over the suite's
-// interactive chip-tool; connectedhomeip at the harness pin (6170af84) is
+// interactive chip-tool; connectedhomeip at the harness pin (043d5633) is
 // the authority on chip-tool's subscription client.
 
 const clusterBooleanState = 0x0045
 
 // testSubscriptionAcrossRestart proves subscription re-establishment
 // against chip-tool (ADR 0008): the interactive chip-tool holds a
-// subscription to the contact sensor (SubscribeAttribute, ReportCommand.h:
-// 248-317, its options :299-312), the daemon
+// subscription to the contact sensor (SubscribeAttribute, chip-tool's
+// examples/chip-tool/commands/clusters/ReportCommand.h:248-317), the daemon
 // restarts on its database and re-establishes it as the CASE initiator
 // (bridge/subscription_reestablish.go), and a state change reaches
 // chip-tool without a new SubscribeRequest — chip-tool's ReadClient takes
 // the unsolicited priming report on its subscription id
-// (src/app/ReadClient.cpp:595-625). chip-tool advertises its operational
+// (src/app/ReadClient.cpp:628-663). chip-tool advertises its operational
 // node (interactive --advertise-operational, default true,
-// InteractiveCommands.h:33-46), which the daemon resolves. auto-resubscribe
+// examples/chip-tool/commands/interactive/InteractiveCommands.h:34-44), which the daemon resolves. auto-resubscribe
 // stays off, so a report after the restart can only come from the
 // daemon's re-establishment. The negative leg (chip-tool itself
 // restarted, InvalidSubscription) is not run: chip-tool keeps no

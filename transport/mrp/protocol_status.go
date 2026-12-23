@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mrp
 
@@ -47,19 +47,19 @@ type SecureChannelStatusCode uint16
 // The Secure Channel protocol status codes, each as matter.js
 // packages/types/src/protocol/definitions/secure-channel.ts names it.
 const (
-	// SecureChannelStatusSuccess is Success (:67).
+	// SecureChannelStatusSuccess is Success (secure-channel.ts:67).
 	SecureChannelStatusSuccess SecureChannelStatusCode = 0x0000
-	// SecureChannelStatusNoSharedTrustRoots is NoSharedTrustRoots (:70).
+	// SecureChannelStatusNoSharedTrustRoots is NoSharedTrustRoots (secure-channel.ts:70).
 	SecureChannelStatusNoSharedTrustRoots SecureChannelStatusCode = 0x0001
-	// SecureChannelStatusInvalidParam is InvalidParam (:73).
+	// SecureChannelStatusInvalidParam is InvalidParam (secure-channel.ts:73).
 	SecureChannelStatusInvalidParam SecureChannelStatusCode = 0x0002
-	// SecureChannelStatusCloseSession is CloseSession (:76): sent with
+	// SecureChannelStatusCloseSession is CloseSession (secure-channel.ts:76): sent with
 	// [GeneralStatusSuccess], the only initial StatusReport matter.js
 	// accepts (packages/protocol/src/securechannel/SecureChannelProtocol.ts:69-70).
 	SecureChannelStatusCloseSession SecureChannelStatusCode = 0x0003
-	// SecureChannelStatusBusy is Busy (:79).
+	// SecureChannelStatusBusy is Busy (secure-channel.ts:79).
 	SecureChannelStatusBusy SecureChannelStatusCode = 0x0004
-	// SecureChannelStatusGeneralError is GeneralError (:84).
+	// SecureChannelStatusGeneralError is GeneralError (secure-channel.ts:84).
 	SecureChannelStatusGeneralError SecureChannelStatusCode = 0xffff
 )
 

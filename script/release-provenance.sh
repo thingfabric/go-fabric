@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # Where a release tag points (review II, R2-P5-sup-04). A tag can be pushed
 # at any commit; a published module version cannot be taken back. Before

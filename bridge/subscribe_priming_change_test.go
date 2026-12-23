@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -61,7 +61,7 @@ func changingPath() im.ConcreteAttributePath {
 // SubscribeResponse. matter.js attaches the subscription's change
 // handlers before it reads the initial report
 // (packages/node/src/node/server/ServerSubscription.ts:751-759 at
-// db91886c); a bridge that read first and admitted after lost the change
+// effbe2151); a bridge that read first and admitted after lost the change
 // (the controller-side CI flake "flips requiresAwait when a registered
 // DSLS peer switches SIT→LIT at runtime": the device's OperatingMode
 // flipped inside the recreated subscription's priming read).
@@ -96,7 +96,9 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 			t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
 		}
@@ -180,7 +182,7 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 		}
 		recovered := func() (p any) {
 			defer func() { p = recover() }()
-			_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+			_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
 			return nil
 		}()
 		if recovered == nil {

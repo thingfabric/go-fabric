@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -21,8 +21,8 @@ import (
 // TestUpdateNOCDropsResumptionRecordsParity pins that UpdateNOC's
 // fabric-updated hook deletes the fabric's resumption records, so no peer
 // resumes a session established under the replaced NOC. Mirrors matter.js
-// packages/protocol/src/common/FailsafeContext.ts:167-170 (replaceFabric →
-// SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:537).
+// packages/protocol/src/common/FailsafeContext.ts:171-174 (replaceFabric →
+// SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:583).
 // The node here holds only the store, an empty CASE identity table and an
 // unstarted bridge, so the hook ends the fabric's (no) sessions after the
 // drop and announces nothing (the identity reload fails).

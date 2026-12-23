@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -45,14 +45,15 @@ func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.Endpoi
 	return contract.StatusSuccess
 }
 
-// TestChunkedWriteIsAuthorizedOnce pins chip WriteHandler::CheckWriteAccess
-// ("only validate ACL if path has changed"): the appends that follow a
-// successful REPLACE-ALL of the same attribute in one WriteRequest are not
+// TestChunkedWriteIsAuthorizedOnce pins chip WriteHandler::CheckWriteAccess,
+// which checks a path again only after another one came between: the appends
+// that follow a successful REPLACE-ALL of the same attribute in one
+// WriteRequest are not
 // re-authorized, so an administrator rewriting the ACL in chunks keeps the
 // write its own empty replace would otherwise revoke (TC-ACL-2.6, 2.8). A
 // different attribute in between, or a later request, is authorized again
 // — a write of the attribute itself there, as an append after another
-// attribute or alone is BUSY (InteractionServer.ts:516-536 at db91886c).
+// attribute or alone is BUSY (InteractionServer.ts:516-536 at effbe2151).
 func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	t.Parallel()
 	acl := ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}

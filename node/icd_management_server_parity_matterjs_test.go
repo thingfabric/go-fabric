@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/icd-management/IcdManagementServerTest.ts
-// at 862ad75f: the device's ICD Management server on a node configured with
+// at effbe2151: the device's ICD Management server on a node configured with
 // node.Config.ICD — the attribute defaults, the constraint checks, the
 // counter, the MRP pad, subscription persistence, RegisterClient,
 // UnregisterClient and StayActiveRequest over the wire, the Manage-privilege

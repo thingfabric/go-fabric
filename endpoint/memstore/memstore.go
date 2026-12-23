@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package memstore is an in-memory [endpoint.Store]: endpoint/sqlitestore's
 // allocation rules, held in a map under a mutex.

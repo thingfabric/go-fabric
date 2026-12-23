@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -20,8 +20,8 @@ import (
 
 // TestParityMatterJS_ColorControlPrimaries ports matter.js's "accepts a
 // primary a light supplies without stating the number of primaries"
-// (packages/node/test/behaviors/color-control/ColorControlServerTest.ts:72-87
-// at db91886c) by meaning: a light that supplies Primary1X serves it with
+// (packages/node/test/behaviors/color-control/ColorControlServerTest.ts:1071-1083
+// at effbe2151) by meaning: a light that supplies Primary1X serves it with
 // the value supplied. matter.js leaves NumberOfPrimaries null there; the
 // server here derives it from the supplied primaries, as connectedhomeip
 // does (BD-chip-ColorControl-NumberOfPrimaries).

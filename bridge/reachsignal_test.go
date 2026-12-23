@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -54,14 +54,10 @@ func TestMarkPeerCancel(t *testing.T) {
 	}
 }
 
-// TestMarkPeerCancelWithoutRecorder does nothing without a recorder, and
-// an adapter without a responder resolved no fabric.
+// TestMarkPeerCancelWithoutRecorder does nothing without a recorder.
 func TestMarkPeerCancelWithoutRecorder(t *testing.T) {
 	t.Parallel()
 	b := newStartedBridge(t)
 	m := subscription.NewManager(subscription.Config{}, nil)
 	b.markPeerCancel(m, func(subscription.Info) bool { t.Fatal("a snapshot was taken without a recorder"); return false })()
-	if fi := (&CaseAdapter{}).resolvedFabric(); fi != 0 {
-		t.Fatalf("an adapter without a responder resolved fabric %d", fi)
-	}
 }

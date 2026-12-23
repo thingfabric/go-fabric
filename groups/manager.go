@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package groups
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -50,10 +52,10 @@ type Store interface {
 // members of it — one GroupInfoMapStruct of GroupKeyManagement.GroupTable.
 type TableEntry struct {
 	GroupID datatype.GroupID
-	// GroupName is the name the Groups cluster last wrote for the group,
-	// "" included; nil for a group that has none, such as one Groupcast
-	// JoinGroup created (matter.js GroupKeyManagementServer.ts:610-615 at
-	// effbe2151, groupName?: string).
+	// GroupName distinguishes no name, nil, from the name "". It comes from
+	// the Groups cluster; a group made by Groupcast's JoinGroup has none
+	// (matter.js GroupKeyManagementServer.ts:610-615 at effbe2151, groupName?:
+	// string).
 	GroupName *string
 	Endpoints []datatype.EndpointNumber
 }
@@ -68,11 +70,14 @@ func cloneName(name *string) *string {
 	return &n
 }
 
+// opKey is an operational group key as what finds the state kept for it.
+type opKey [keySize]byte
+
 // epochKey is one epoch of an operational key set: the operational group
 // key, its privacy key, its group session id and the AES-CCM instance
 // that opens messages under it.
 type epochKey struct {
-	key       []byte
+	key       opKey
 	privacy   []byte
 	sessionID datatype.SessionID
 	ccm       *aesccm.CCM
@@ -172,33 +177,28 @@ type Manager struct {
 	// ([Manager.receptionWindow] says what that keeps and what it costs).
 	// In memory only, as in matter.js.
 	receptionMu sync.Mutex
-	reception   map[string]map[uint64]*mrp.Window
-	// receptionFull marks the keys that refused a sender at
-	// maxGroupSendersPerKey, so the refusal is logged once per key.
-	receptionFull map[string]bool
+	reception   map[opKey]*keyReception
 	// parkedReception holds, per forgotten fabric, the replay windows
 	// ForgetFabric dropped with it, by operational key, until the fabric
 	// is loaded again (restoreParked): a key the load brings back under
 	// the same key set id gets its windows back, every other is dropped.
-	parkedReception map[datatype.FabricIndex]map[string]parkedKey
+	parkedReception map[datatype.FabricIndex]map[opKey]parkedKey
 
-	// observersMu guards observers and tableObservers.
-	observersMu        sync.Mutex
-	observers          []func()
-	tableObservers     []func(fabricIndex datatype.FabricIndex)
-	groupcastObservers []func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	// memberships, tables and groupcast are told a change of the state
+	// ([Manager.OnMembershipChanged], [Manager.OnGroupTableChanged],
+	// [Manager.OnGroupcastChanged]).
+	memberships observe.Listeners[struct{}]
+	tables      observe.Listeners[datatype.FabricIndex]
+	groupcast   observe.ContextListeners[datatype.FabricIndex]
 
-	// messageListeners receive the outcome of every group message
-	// (matter.js SessionManager.onGroupMessage); see ReportGroupMessage.
-	listenersMu      sync.Mutex
-	messageListeners map[uint64]func(GroupMessageEvent)
-	nextListener     uint64
+	// groupMessages are told the outcome of every group message
+	// ([Manager.ReportGroupMessage]).
+	groupMessages observe.Listeners[GroupMessageEvent]
 
-	// counter is the node-global group data message counter (counter.go),
-	// created on the first send; counterRandom is its random start.
-	// counterMu serialises its creation, held across the store's counter
-	// read: a one-slot channel, so that a waiter is durably blocked for a
-	// testing/synctest bubble.
+	// counter is the group data counter (counter.go), created on the first
+	// send; counterRandom is its random start. counterMu serialises its
+	// creation, held across the store's counter read: a one-slot channel, so
+	// that a waiter is durably blocked for a testing/synctest bubble.
 	counterMu     chan struct{}
 	counter       *dataCounter
 	counterRandom func() (uint32, error)
@@ -241,11 +241,10 @@ func NewManager(st Store, logger *slog.Logger) (*Manager, error) {
 		logger:    logger,
 		maxGroups: DefaultMaxGroupsPerFabric,
 		fabrics:   make(map[datatype.FabricIndex]*fabricGroups),
-		reception: make(map[string]map[uint64]*mrp.Window),
+		reception: make(map[opKey]*keyReception),
 
 		owed:            make(map[datatype.FabricIndex]bool),
-		receptionFull:   make(map[string]bool),
-		parkedReception: make(map[datatype.FabricIndex]map[string]parkedKey),
+		parkedReception: make(map[datatype.FabricIndex]map[opKey]parkedKey),
 
 		counterMu:     make(chan struct{}, 1),
 		counterRandom: randomCounterStart,
@@ -283,9 +282,7 @@ func (m *Manager) OnMembershipChanged(fn func()) {
 	if fn == nil {
 		return
 	}
-	m.observersMu.Lock()
-	m.observers = append(m.observers, fn)
-	m.observersMu.Unlock()
+	m.memberships.Add(func(struct{}) { fn() })
 }
 
 // OnGroupTableChanged registers fn to run after a fabric's group table
@@ -294,30 +291,19 @@ func (m *Manager) OnMembershipChanged(fn func()) {
 // (matter.js reports the attribute from its reactive state). fn runs
 // synchronously, outside the manager's locks.
 func (m *Manager) OnGroupTableChanged(fn func(fabricIndex datatype.FabricIndex)) {
-	if fn == nil {
-		return
-	}
-	m.observersMu.Lock()
-	m.tableObservers = append(m.tableObservers, fn)
-	m.observersMu.Unlock()
+	m.tables.Add(fn)
 }
 
+// observerPanic is the log message of a panic of an observer, which stops
+// neither the others nor the change it was told of.
+const observerPanic = "groups.observer_panic"
+
 func (m *Manager) notify() {
-	m.observersMu.Lock()
-	obs := slices.Clone(m.observers)
-	m.observersMu.Unlock()
-	for _, fn := range obs {
-		fn()
-	}
+	m.memberships.Emit(m.logger, observerPanic, "memberships", struct{}{})
 }
 
 func (m *Manager) notifyTable(fabricIndex datatype.FabricIndex) {
-	m.observersMu.Lock()
-	obs := slices.Clone(m.tableObservers)
-	m.observersMu.Unlock()
-	for _, fn := range obs {
-		fn(fabricIndex)
-	}
+	m.tables.Emit(m.logger, observerPanic, "group_table", fabricIndex)
 }
 
 // loadFabric reads one fabric's group state from the store. Called with
@@ -356,11 +342,11 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 		}
 		f.keySets[s.GroupKeySetID] = ks
 	}
-	maps, err := m.st.ListGroupKeyMappings(ctx, idx)
+	mappings, err := m.st.ListGroupKeyMappings(ctx, idx)
 	if err != nil {
 		return nil, fmt.Errorf("groups: load key map of fabric %d: %w", idx, err)
 	}
-	for _, mp := range maps {
+	for _, mp := range mappings {
 		f.idMap[mp.GroupID] = mp.GroupKeySetID
 	}
 	table, err := m.st.ListGroupTable(ctx, idx)
@@ -375,7 +361,7 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 		return nil, fmt.Errorf("groups: load groupcast groups of fabric %d: %w", idx, err)
 	}
 	for _, g := range props {
-		f.props[g.GroupID] = GroupProperties{McastAddrPolicy: g.McastAddrPolicy, HasAuxiliaryACL: g.HasAuxiliaryACL}
+		f.props[g.GroupID] = GroupProperties{McastAddrPolicy: groupcastdef.MulticastAddrPolicyEnum(g.McastAddrPolicy), HasAuxiliaryACL: g.HasAuxiliaryACL}
 	}
 	f.indexSessions()
 	return f, nil
@@ -427,7 +413,7 @@ func deriveKeySet(s store.GroupKeySet, compressed [8]byte) (*keySet, error) {
 		if err != nil {
 			return nil, err
 		}
-		ks.epochs = append(ks.epochs, epochKey{key: op, privacy: priv, sessionID: sid, ccm: ccm, start: starts[slot]})
+		ks.epochs = append(ks.epochs, epochKey{key: opKey(op), privacy: priv, sessionID: sid, ccm: ccm, start: starts[slot]})
 	}
 	if len(ks.epochs) == 0 {
 		return nil, fmt.Errorf("groups: key set %d has no epoch key", s.GroupKeySetID)
@@ -451,6 +437,21 @@ func (m *Manager) fabricStore(ctx context.Context, idx datatype.FabricIndex) (*f
 	}
 	m.installLocked(f)
 	return f, nil
+}
+
+// change runs fn, a mutation of the fabric idx, as one step of the store
+// queue. fn computes the change from the loaded state under mu, writes it to
+// the store without mu, and applies it under mu again; what it returns, change
+// returns. The queue is free once change returned: the caller tells the
+// observers then.
+func (m *Manager) change(ctx context.Context, idx datatype.FabricIndex, fn func(f *fabricGroups) error) error {
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	f, err := m.fabricStore(ctx, idx)
+	if err != nil {
+		return err
+	}
+	return fn(f)
 }
 
 // installLocked publishes the fabric f just loaded: its parked replay
@@ -513,27 +514,34 @@ func (m *Manager) reloadOwed(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// rlockFabric returns the loaded fabric with m.mu held for reading; the
-// caller releases it. A fabric not loaded yet is loaded first under
+// view runs fn on the loaded fabric with m.mu held for reading; what fn
+// returns, view returns. A fabric not loaded yet is loaded first under
 // m.storeMu, without mu (fabricStore).
-func (m *Manager) rlockFabric(ctx context.Context, idx datatype.FabricIndex) (*fabricGroups, error) {
+func (m *Manager) view(ctx context.Context, idx datatype.FabricIndex, fn func(f *fabricGroups) error) error {
 	for range 3 { // a ForgetFabric between the load and the read loads it again
-		m.mu.RLock()
-		if f, ok := m.fabrics[idx]; ok {
-			return f, nil
+		if seen, err := m.viewLoaded(idx, fn); seen {
+			return err
 		}
-		m.mu.RUnlock()
-		m.storeMu.Lock()
-		_, err := m.fabricStore(ctx, idx)
-		m.storeMu.Unlock()
-		if err != nil {
-			return nil, err
+		if err := m.change(ctx, idx, func(*fabricGroups) error { return nil }); err != nil {
+			return err
 		}
 	}
-	return nil, fmt.Errorf("%w: %d", ErrNoFabric, idx)
+	return fmt.Errorf("%w: %d", ErrNoFabric, idx)
 }
 
-// loadMode is who asks [Manager.loadAll] for every fabric.
+// viewLoaded is [Manager.view] of a fabric that is loaded; seen is false,
+// and fn did not run, for any other.
+func (m *Manager) viewLoaded(idx datatype.FabricIndex, fn func(f *fabricGroups) error) (seen bool, err error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	f, ok := m.fabrics[idx]
+	if !ok {
+		return false, nil
+	}
+	return true, fn(f)
+}
+
+// loadMode is who asks [Manager.ensureAllLoaded] for every fabric.
 type loadMode int
 
 const (
@@ -557,11 +565,6 @@ const (
 // map and the group endpoint map of every fabric at startup ("fd65e989:
 // restore group endpoint mappings").
 func (m *Manager) ensureAllLoaded(ctx context.Context, mode loadMode) error {
-	return m.loadAll(ctx, mode)
-}
-
-// loadAll is ensureAllLoaded.
-func (m *Manager) loadAll(ctx context.Context, mode loadMode) error {
 	m.mu.RLock()
 	done := m.allLoaded
 	m.mu.RUnlock()
@@ -676,7 +679,7 @@ func (m *Manager) loadAll(ctx context.Context, mode loadMode) error {
 // Only Load announces the multicast memberships again; a receive-path
 // reload restores the keys, not the memberships.
 func (m *Manager) Load(ctx context.Context) error {
-	if err := m.loadAll(ctx, loadForLoad); err != nil {
+	if err := m.ensureAllLoaded(ctx, loadForLoad); err != nil {
 		return err
 	}
 	err := m.reloadOwed(ctx)
@@ -764,15 +767,32 @@ func (m *Manager) monotonic() time.Duration {
 // GroupKeyMap write). The reception state of an operational key that no
 // key set derives any more is forgotten, so a later key set reusing that
 // epoch key re-synchronises on its first message instead of being taken
-// for a replay. Mirrors matter.js FabricGroups.setFromGroupKeySet /
+// for a replay. A [Sender] whose key is no longer its group's ends: once
+// Reload returned it sends nothing more ([ErrSenderEnded]). Mirrors
+// matter.js FabricGroups.setFromGroupKeySet /
 // removeGroupKeySet with #forgetUnreferencedReceptionState, and
 // Groups.idMap's setter.
 func (m *Manager) Reload(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	ended, err := m.reload(ctx, fabricIndex)
+	if err != nil {
+		return err
+	}
+	endSenders(ended, ErrSenderEnded)
+	// A GroupKeyMap change moves Membership's KeySetId. Mirrors
+	// GroupcastServer's groupKeyMap$Changed reactor (#deriveNow).
+	m.notifyGroupcast(ctx, fabricIndex)
+	return nil
+}
+
+// reload is the part of [Manager.Reload] that runs as one step of the store
+// queue: it installs the fabric as the store holds it and returns the senders
+// whose key its group lost, for the caller to end without a lock.
+func (m *Manager) reload(ctx context.Context, fabricIndex datatype.FabricIndex) ([]*Sender, error) {
 	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
 	f, err := m.loadFabric(ctx, fabricIndex)
 	if err != nil {
-		m.storeMu.Unlock()
-		return err
+		return nil, err
 	}
 	m.mu.Lock()
 	if prev := m.fabrics[fabricIndex]; prev != nil {
@@ -784,14 +804,11 @@ func (m *Manager) Reload(ctx context.Context, fabricIndex datatype.FabricIndex) 
 	}
 	m.mu.Unlock()
 	m.installLocked(f)
+	ended := m.takeSenders(fabricIndex, func(s *Sender) bool { return !f.hasKey(s.groupID, s.key) })
 	// Under storeMu: its live-key snapshot and its drop cannot straddle
 	// another fabric's install, whose restored windows it would drop.
 	m.forgetUnreferenced()
-	m.storeMu.Unlock()
-	// A GroupKeyMap change moves Membership's KeySetId. Mirrors
-	// GroupcastServer's groupKeyMap$Changed reactor (#deriveNow).
-	m.notifyGroupcast(ctx, fabricIndex)
-	return nil
+	return ended, nil
 }
 
 // ReloadNodeID re-reads this node's operational node id on one fabric from
@@ -877,28 +894,23 @@ func (m *Manager) ForgetFabric(fabricIndex datatype.FabricIndex) {
 
 // forgetUnreferenced drops reception state for operational keys no
 // loaded key set derives and returns what it dropped, by key.
-func (m *Manager) forgetUnreferenced() map[string]map[uint64]*mrp.Window {
-	live := make(map[string]struct{})
+func (m *Manager) forgetUnreferenced() map[opKey]*keyReception {
+	live := make(map[opKey]struct{})
 	m.mu.RLock()
 	for _, f := range m.fabrics {
 		for _, ks := range f.keySets {
 			for _, e := range ks.epochs {
-				live[hex.EncodeToString(e.key)] = struct{}{}
+				live[e.key] = struct{}{}
 			}
 		}
 	}
 	m.mu.RUnlock()
 	m.receptionMu.Lock()
-	dropped := map[string]map[uint64]*mrp.Window{}
-	for k, w := range m.reception {
+	dropped := map[opKey]*keyReception{}
+	for k, r := range m.reception {
 		if _, ok := live[k]; !ok {
-			dropped[k] = w
+			dropped[k] = r
 			delete(m.reception, k)
-		}
-	}
-	for k := range m.receptionFull {
-		if _, ok := live[k]; !ok {
-			delete(m.receptionFull, k)
 		}
 	}
 	m.receptionMu.Unlock()
@@ -912,6 +924,16 @@ func (m *Manager) dropParked(idx datatype.FabricIndex) {
 	m.receptionMu.Unlock()
 }
 
+// keyReception is what the manager keeps of the messages received under one
+// operational key.
+type keyReception struct {
+	// windows are the replay windows by source node id.
+	windows map[uint64]*mrp.Window
+	// full tells that the key refused a sender at maxGroupSendersPerKey;
+	// the refusal is logged once.
+	full bool
+}
+
 // parkedKey is one operational key's replay windows, parked by
 // ForgetFabric, and the ids of the fabric's key sets that derived it.
 type parkedKey struct {
@@ -923,7 +945,7 @@ type parkedKey struct {
 // next load of fabric idx; whatever an earlier forget parked for idx is
 // replaced. f nil (a fabric that was not loaded) parks nothing and keeps
 // what an earlier forget parked.
-func (m *Manager) park(idx datatype.FabricIndex, f *fabricGroups, dropped map[string]map[uint64]*mrp.Window) {
+func (m *Manager) park(idx datatype.FabricIndex, f *fabricGroups, dropped map[opKey]*keyReception) {
 	if f == nil {
 		// Not loaded since an earlier forget (its load failed): what that
 		// forget parked stays for the load that succeeds.
@@ -935,18 +957,17 @@ func (m *Manager) park(idx datatype.FabricIndex, f *fabricGroups, dropped map[st
 	if len(dropped) == 0 {
 		return
 	}
-	parked := map[string]parkedKey{}
+	parked := map[opKey]parkedKey{}
 	for id, ks := range f.keySets {
 		for _, e := range ks.epochs {
-			k := hex.EncodeToString(e.key)
-			w, ok := dropped[k]
+			r, ok := dropped[e.key]
 			if !ok {
 				continue
 			}
-			pk := parked[k]
-			pk.windows = w
+			pk := parked[e.key]
+			pk.windows = r.windows
 			pk.keySets = append(pk.keySets, id)
-			parked[k] = pk
+			parked[e.key] = pk
 		}
 	}
 	if len(parked) > 0 {
@@ -971,19 +992,16 @@ func (m *Manager) restoreParked(f *fabricGroups) {
 	delete(m.parkedReception, f.index)
 	for id, ks := range f.keySets {
 		for _, e := range ks.epochs {
-			k := hex.EncodeToString(e.key)
-			pk, ok := parked[k]
+			pk, ok := parked[e.key]
 			if !ok || !slices.Contains(pk.keySets, id) {
 				continue
 			}
-			cur, held := m.reception[k]
+			cur, held := m.reception[e.key]
 			if !held {
-				m.reception[k] = pk.windows
+				m.reception[e.key] = &keyReception{windows: pk.windows}
 				continue
 			}
-			for src, w := range pk.windows {
-				cur[src] = w
-			}
+			maps.Copy(cur.windows, pk.windows)
 		}
 	}
 }
@@ -1018,62 +1036,47 @@ func (m *Manager) StoredFabrics(ctx context.Context) ([]datatype.FabricIndex, er
 // fabricIndexesLocked returns the loaded fabric indexes ascending. Called
 // with m.mu held.
 func (m *Manager) fabricIndexesLocked() []datatype.FabricIndex {
-	idxs := make([]datatype.FabricIndex, 0, len(m.fabrics))
-	for idx := range m.fabrics {
-		idxs = append(idxs, idx)
-	}
-	slices.Sort(idxs)
-	return idxs
+	return slices.Sorted(maps.Keys(m.fabrics))
 }
 
 // HasKeyMapping reports whether the fabric's GroupKeyMap maps groupID to
 // a key set. matter.js GroupsServer.addGroup answers UnsupportedAccess for
 // a group without one (`fabric.groups.groupKeyIdMap.has(groupId)`).
 func (m *Manager) HasKeyMapping(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (bool, error) {
-	f, err := m.rlockFabric(ctx, fabricIndex)
-	if err != nil {
-		return false, err
-	}
-	defer m.mu.RUnlock()
-	_, ok := f.idMap[groupID]
-	return ok, nil
+	var mapped bool
+	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
+		_, mapped = f.idMap[groupID]
+		return nil
+	})
+	return mapped, err
 }
 
-// HasUsableKey reports whether the fabric maps the group to a key set it
-// holds — matter.js BindingManager #holdsGroupKey (BindingManager.ts:466-474
-// at effbe2151): the GroupKeyMap entry alone is not a key.
+// HasUsableKey tells whether a message to the group could be sealed:
+// GroupKeyMap may name a key set that was never written or is gone (matter.js
+// BindingManager #holdsGroupKey, BindingManager.ts:466-474 at effbe2151).
 func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (bool, error) {
-	f, err := m.rlockFabric(ctx, fabricIndex)
-	if err != nil {
-		return false, err
-	}
-	defer m.mu.RUnlock()
-	ksID, ok := f.idMap[groupID]
-	if !ok {
-		return false, nil
-	}
-	_, held := f.keySets[ksID]
-	return held, nil
+	var held bool
+	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
+		if ksID, ok := f.idMap[groupID]; ok {
+			_, held = f.keySets[ksID]
+		}
+		return nil
+	})
+	return held, err
 }
 
 // GroupTable returns the fabric's group table ordered by group id.
 func (m *Manager) GroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]TableEntry, error) {
-	f, err := m.rlockFabric(ctx, fabricIndex)
-	if err != nil {
-		return nil, err
-	}
-	defer m.mu.RUnlock()
-	ids := make([]datatype.GroupID, 0, len(f.table))
-	for id := range f.table {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	out := make([]TableEntry, 0, len(ids))
-	for _, id := range ids {
-		e := f.table[id]
-		out = append(out, TableEntry{GroupID: e.GroupID, GroupName: cloneName(e.GroupName), Endpoints: slices.Clone(e.Endpoints)})
-	}
-	return out, nil
+	var out []TableEntry
+	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
+		out = make([]TableEntry, 0, len(f.table))
+		for _, id := range slices.Sorted(maps.Keys(f.table)) {
+			e := f.table[id]
+			out = append(out, TableEntry{GroupID: e.GroupID, GroupName: cloneName(e.GroupName), Endpoints: slices.Clone(e.Endpoints)})
+		}
+		return nil
+	})
+	return out, err
 }
 
 // AddEndpointForGroup makes endpoint a member of groupID on the fabric and
@@ -1084,42 +1087,35 @@ func (m *Manager) GroupTable(ctx context.Context, fabricIndex datatype.FabricInd
 // gains the endpoint (once) and always takes the new name, nil included.
 func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, endpoint datatype.EndpointNumber, name *string) error {
 	name = cloneName(name)
-	// The entry is computed under mu, written to the store under storeMu
-	// alone, and installed under mu again.
-	m.storeMu.Lock()
-	f, err := m.fabricStore(ctx, fabricIndex)
-	if err != nil {
-		m.storeMu.Unlock()
-		return err
-	}
-	m.mu.RLock()
-	e, exists := f.table[groupID]
-	var next TableEntry
-	switch {
-	case exists:
-		next = TableEntry{GroupID: groupID, GroupName: name, Endpoints: slices.Clone(e.Endpoints)}
+	var exists bool
+	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
+		m.mu.RLock()
+		e, held := f.table[groupID]
+		full, maxGroups := len(f.table) >= m.maxGroups, m.maxGroups
+		next := TableEntry{GroupID: groupID, GroupName: name}
+		if held {
+			next.Endpoints = slices.Clone(e.Endpoints)
+		}
+		m.mu.RUnlock()
+		if !held && full {
+			return fmt.Errorf("%w: maximum is %d", ErrResourceExhausted, maxGroups)
+		}
 		if !slices.Contains(next.Endpoints, endpoint) {
 			next.Endpoints = append(next.Endpoints, endpoint)
 		}
-	case len(f.table) >= m.maxGroups:
-		maxGroups := m.maxGroups
-		m.mu.RUnlock()
-		m.storeMu.Unlock()
-		return fmt.Errorf("%w: maximum is %d", ErrResourceExhausted, maxGroups)
-	default:
-		next = TableEntry{GroupID: groupID, GroupName: name, Endpoints: []datatype.EndpointNumber{endpoint}}
-	}
-	m.mu.RUnlock()
-	if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
-		FabricIndex: fabricIndex, GroupID: groupID, GroupName: name, Endpoints: next.Endpoints,
+		if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
+			FabricIndex: fabricIndex, GroupID: groupID, GroupName: name, Endpoints: next.Endpoints,
+		}); err != nil {
+			return fmt.Errorf("groups: persist group %d: %w", groupID, err)
+		}
+		m.mu.Lock()
+		f.table[groupID] = &next
+		m.mu.Unlock()
+		exists = held
+		return nil
 	}); err != nil {
-		m.storeMu.Unlock()
-		return fmt.Errorf("groups: persist group %d: %w", groupID, err)
+		return err
 	}
-	m.mu.Lock()
-	f.table[groupID] = &next
-	m.mu.Unlock()
-	m.storeMu.Unlock()
 	attrs := []any{
 		slog.Int("fabric_index", int(fabricIndex)), slog.Int("group_id", int(groupID)),
 		slog.Int("endpoint", int(endpoint)),
@@ -1149,94 +1145,89 @@ func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 // endpoint keeps its Groupcast properties and so stays a sender-only
 // member of the Groupcast Membership list — the Sender feature's
 // kKeepGroupIfEmpty. The Groupcast server uses it where matter.js
-// GroupcastServer marks a group retainedSenderOnly (JoinGroup emptying a
-// group's endpoints, GroupcastServer.ts:313-343; LeaveGroup removing the
-// last endpoint, :397-408), a mark the groupTable$Changed prune consumes
-// instead of deleting the group (:685-700 at effbe2151). Here the prune runs inside the
-// removal, so the mark is this call.
+// GroupcastServer marks a group retainedSenderOnly (GroupcastServer.ts:341 for
+// a join, GroupcastServer.ts:366 for a leave, at effbe2151), a mark its prune
+// consumes instead of deleting the group (GroupcastServer.ts:685-700). Here the
+// prune runs inside the removal, so this call is the mark.
 func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID) (bool, error) {
 	return m.removeEndpoint(ctx, fabricIndex, endpoint, groupID, false, true)
 }
 
 func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID, all, retainSender bool) (bool, error) {
-	// Each group's change is computed under mu, written to the store
-	// under storeMu alone, and applied under mu again.
-	m.storeMu.Lock()
-	f, err := m.fabricStore(ctx, fabricIndex)
-	if err != nil {
-		m.storeMu.Unlock()
-		return false, err
-	}
+	// A store error ends the walk; what was removed before it is announced
+	// all the same, or the multicast memberships and the GroupTable
+	// subscribers would stay on the state before until the next change.
 	var (
-		existing bool
-		removed  bool
+		existing bool // the endpoint was in one of the groups
+		applied  bool // the table changed
+		removed  bool // a group lost its last endpoint
 	)
-	m.mu.RLock()
-	ids := make([]datatype.GroupID, 0, len(f.table))
-	for id := range f.table {
-		ids = append(ids, id)
-	}
-	m.mu.RUnlock()
-	slices.Sort(ids)
-	for _, id := range ids {
-		if !all && id != groupID {
-			continue
-		}
+	err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
 		m.mu.RLock()
-		e := *f.table[id]
-		_, hasProps := f.props[id]
-		m.mu.RUnlock()
-		if !slices.Contains(e.Endpoints, endpoint) {
-			continue
+		ids := make([]datatype.GroupID, 0, len(f.table))
+		for id := range f.table {
+			ids = append(ids, id)
 		}
-		existing = true
-		rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
-		if len(rest) == 0 {
-			if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
-				m.storeMu.Unlock()
-				return existing, fmt.Errorf("groups: remove group %d: %w", id, err)
+		m.mu.RUnlock()
+		slices.Sort(ids)
+		for _, id := range ids {
+			if !all && id != groupID {
+				continue
 			}
-			m.mu.Lock()
-			delete(f.table, id)
-			m.mu.Unlock()
-			removed = true
-			// A group that lost its last endpoint is deleted, not kept as
-			// a Groupcast member without endpoints: matter.js
-			// GroupcastServer #handleGroupTableChanged /
-			// #applyPendingAndDerive prune the groupProperties of a group
-			// that left the group table (CHIP kDeleteGroupIfEmpty) unless
-			// a Groupcast command kept it sender-only (retainSender, the
-			// retainedSenderOnly mark).
-			if hasProps && !retainSender {
-				if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, id); err != nil {
-					m.storeMu.Unlock()
-					return existing, fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
+			m.mu.RLock()
+			e := *f.table[id]
+			_, hasProps := f.props[id]
+			m.mu.RUnlock()
+			if !slices.Contains(e.Endpoints, endpoint) {
+				continue
+			}
+			existing = true
+			rest := slices.DeleteFunc(slices.Clone(e.Endpoints), func(ep datatype.EndpointNumber) bool { return ep == endpoint })
+			if len(rest) == 0 {
+				if err := m.st.RemoveGroupTableEntry(ctx, fabricIndex, id); err != nil {
+					return fmt.Errorf("groups: remove group %d: %w", id, err)
 				}
 				m.mu.Lock()
-				delete(f.props, id)
+				delete(f.table, id)
 				m.mu.Unlock()
+				applied, removed = true, true
+				// A group that lost its last endpoint is deleted, not kept as
+				// a Groupcast member without endpoints: matter.js
+				// GroupcastServer #handleGroupTableChanged /
+				// #applyPendingAndDerive prune the groupProperties of a group
+				// that left the group table (CHIP kDeleteGroupIfEmpty) unless
+				// a Groupcast command kept it sender-only (retainSender, the
+				// retainedSenderOnly mark).
+				if hasProps && !retainSender {
+					if err := m.st.RemoveGroupcastGroup(ctx, fabricIndex, id); err != nil {
+						return fmt.Errorf("groups: remove groupcast group %d: %w", id, err)
+					}
+					m.mu.Lock()
+					delete(f.props, id)
+					m.mu.Unlock()
+				}
+				continue
 			}
-			continue
+			if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
+				FabricIndex: fabricIndex, GroupID: id, GroupName: e.GroupName, Endpoints: rest,
+			}); err != nil {
+				return fmt.Errorf("groups: persist group %d: %w", id, err)
+			}
+			m.mu.Lock()
+			f.table[id] = &TableEntry{GroupID: id, GroupName: e.GroupName, Endpoints: rest}
+			m.mu.Unlock()
+			applied = true
 		}
-		if err := m.st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{
-			FabricIndex: fabricIndex, GroupID: id, GroupName: e.GroupName, Endpoints: rest,
-		}); err != nil {
-			m.storeMu.Unlock()
-			return existing, fmt.Errorf("groups: persist group %d: %w", id, err)
-		}
-		m.mu.Lock()
-		f.table[id] = &TableEntry{GroupID: id, GroupName: e.GroupName, Endpoints: rest}
-		m.mu.Unlock()
-	}
-	m.storeMu.Unlock()
-	if existing {
+		return nil
+	})
+	if applied {
 		m.notifyTable(fabricIndex)
 		m.notifyGroupcast(ctx, fabricIndex)
 	}
 	if removed {
 		m.notify()
 	}
-	return existing, nil
+	return existing, err
 }
 
 // Membership is one joined group of a fabric: the multicast address the
@@ -1261,12 +1252,7 @@ func (m *Manager) Memberships(ctx context.Context) ([]Membership, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var out []Membership
-	idxs := make([]datatype.FabricIndex, 0, len(m.fabrics))
-	for idx := range m.fabrics {
-		idxs = append(idxs, idx)
-	}
-	slices.Sort(idxs)
-	for _, idx := range idxs {
+	for _, idx := range m.fabricIndexesLocked() {
 		f := m.fabrics[idx]
 		ids := make([]datatype.GroupID, 0, len(f.table))
 		for id, e := range f.table {

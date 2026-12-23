@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -95,7 +95,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 
 	statuses := map[opcredsdef.NodeOperationalCertStatusEnum]int{}
 	for _, r := range []*invokeA1{first, second} {
-		noc, ok := r.resp.(core.NOCResponse)
+		noc, ok := nocAnswerOf(r.resp)
 		if r.err != nil || !ok {
 			t.Fatalf("UpdateFabricLabel = %#v, %v; want a NOCResponse", r.resp, r.err)
 		}

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
 // A port of matter.js packages/protocol/test/fabric/FabricTest.ts at
-// db91886c, the rows of Fabric.hasSessionForPeer with a session still
+// effbe2151, the rows of Fabric.hasSessionForPeer with a session still
 // establishing (:283-305). Go has no Fabric session set: the question is
 // the session table's (hasSessionForPeer, behind the reannounce trigger;
 // Fabric.ts:422-429 skips a session still establishing).

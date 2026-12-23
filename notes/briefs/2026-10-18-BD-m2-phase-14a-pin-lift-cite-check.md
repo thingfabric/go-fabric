@@ -32,8 +32,8 @@ hand-written switch on device-type ids is not acceptable (CLAUDE.md,
 
 1. **BridgedNode composes its full family.** The one model change of the
    lift: `BridgedNode` is `composition: "full-family"` (matter.js #4735,
-   Device Library 1.6.1 § 2.5.6). matter.js lists every descendant in the
-   PartsList of an endpoint whose device type list contains a full-family
+   Device Library 1.6.1 § 2.5.6). matter.js lists every descendant in an
+   endpoint's PartsList if its device types include a full-family
    type, and direct parts otherwise (`DescriptorServer.ts:227-270`). Our
    assembler lists direct parts for every non-root endpoint
    (`assembler.go:230-238`). Make `PartIDs` follow the composition read from

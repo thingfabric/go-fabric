@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -15,18 +15,18 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 )
 
-// The Go TH's mDNS evidence. Mirrors matter.js
-// support/chip-testing/src/cert/mdns-probe.ts (at effbe2151): a presence
-// or absence verdict rests only on answers received on the wire after the
-// check started, never on a cache that outlived the action the check
-// judges, and every absence check needs the control of a presence check
-// for the same target, run before the action (MdnsControl :96,
-// assertProbeOptions :372). matter.js recorded the failures of its earlier
-// cache-based checks (support/chip-testing/test/cert/AGENTS.md at
-// effbe2151): TC-DD-3.20 step 4's presence check passed off a record
-// cached in step 1, 35 ms before the device published it (:2241-2244), and
-// recordUnpair's absence check failed on chip-local with a live SRV after
-// its 30 s window (:2260-2262). The Go cache path allows both: a
+// The Go TH's mDNS evidence.
+// Mirrors matter.js support/chip-testing/src/cert/mdns-probe.ts (at
+// effbe2151): whether a record is there is judged by what the wire brings from
+// the check's start on, never by a cache, which may be older than the action
+// the check judges; and that one is gone counts only after a presence check
+// saw it, before the action (MdnsControl mdns-probe.ts:96, assertProbeOptions
+// mdns-probe.ts:372). matter.js recorded how its earlier cache-based checks
+// failed (support/chip-testing/test/cert/AGENTS.md at effbe2151): step 4 of
+// TC-DD-3.20 found a record from step 1, 35 ms before the device published the
+// new one (AGENTS.md:2241-2244), and recordUnpair's absence check still had an
+// SRV record 30 s later (AGENTS.md:2260-2262). The Go cache path
+// allows both: a
 // Scanner reports cached matches before it queries
 // (client/discovery/scanner.go FindCommissionable) and a Browse counts
 // cached instances at once (browse.go Browse), and a withdrawn record
@@ -37,7 +37,7 @@ import (
 // cache holds no known answers, so every record it reports arrived on the
 // wire after it opened — the Go form of matter.js's rule that an answer
 // counts only inside a probe's send→grace window (Observation.stateAt
-// :176-189). A goodbye (TTL 0) for a name the fresh cache does not hold
+// mdns-probe.ts:176-189). A goodbye (TTL 0) for a name the fresh cache does not hold
 // decides nothing, as there.
 const (
 	// mdnsProbeWindow is one probe: the queries the cache's solicitor sends
@@ -46,17 +46,16 @@ const (
 	// a Go probe also resolves SRV and AAAA before it reports an instance,
 	// so it takes the 3 s browse the Go TH used before.
 	mdnsProbeWindow = 3 * time.Second
-	// mdnsSilentProbes is SILENT_PROBES (mdns-probe.ts:43): unanswered
-	// probes in a row that show a target stopped answering.
+	// mdnsSilentProbes is SILENT_PROBES (mdns-probe.ts:43): so many probes in
+	// a row without an answer mean gone.
 	mdnsSilentProbes = 2
 	// mdnsMinAbsenceWindow is MIN_ABSENCE_WINDOW (mdns-probe.ts:49) for
 	// the Go probe: room for mdnsSilentProbes probes.
 	mdnsMinAbsenceWindow = mdnsSilentProbes * mdnsProbeWindow
 )
 
-// mdnsControl is matter.js's MdnsControl (mdns-probe.ts:96): what a
-// presence check proved, for a later absence check of the same target.
-// Only a presence check that passed returns one.
+// mdnsControl is matter.js's MdnsControl (mdns-probe.ts:96), the receipt of a
+// presence check that passed. An absence check asks for it.
 type mdnsControl struct {
 	target string
 }
@@ -75,9 +74,9 @@ func commissionableTarget(discriminator uint16) string {
 // of the daemon for the discriminator.
 var errNoCommissionableRecord = errors.New("no commissionable record")
 
-// assertAbsenceCheck is assertProbeOptions (mdns-probe.ts:372-388): an
-// absence check needs a window of at least mdnsMinAbsenceWindow and the
-// control of a presence check of the same target run before the action.
+// assertAbsenceCheck is assertProbeOptions (mdns-probe.ts:372-387): it refuses
+// an absence check with less than mdnsMinAbsenceWindow, or without the
+// mdnsControl for its target.
 func assertAbsenceCheck(target string, control *mdnsControl, d time.Duration) error {
 	if d < mdnsMinAbsenceWindow {
 		return fmt.Errorf("an mDNS absence check needs a window of at least %s, got %s", mdnsMinAbsenceWindow, d)
@@ -157,12 +156,11 @@ func (th *goTH) commissionablePresent(discriminator uint16, port int, instances 
 	return found, &mdnsControl{target: commissionableTarget(discriminator)}, nil
 }
 
-// commissionableAbsent waits up to d for the daemon on port to stop
-// answering for the discriminator within d: mdnsSilentProbes probes in a
-// row without its record, after the presence check whose control it
-// takes. A commissionable absence check takes no instance names (matter.js
-// at effbe2151, mdns-check.ts:128-133): any record of the daemon for the
-// discriminator is an answer.
+// commissionableAbsent waits up to d for the daemon on port to stop answering
+// for the discriminator within d: mdnsSilentProbes probes in a row without its
+// record, after the presence check whose control it takes. The record's name
+// does not matter (matter.js at effbe2151, mdns-check.ts:128-133): any record
+// of the daemon for the discriminator is an answer.
 func (th *goTH) commissionableAbsent(discriminator uint16, port int, control *mdnsControl, d time.Duration) error {
 	if err := assertAbsenceCheck(commissionableTarget(discriminator), control, d); err != nil {
 		return err

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -249,16 +249,11 @@ func (rec *pairRecorder) window(win *bridge.CommissioningWindow, st bridge.Windo
 		w.Kind, w.TimeoutS, w.Transports = "basic", uint32(st.Timeout/time.Second), []string{"ip"} //nolint:gosec // the bridge bounds a window to 48 h (MaxCommissioningTimeout)
 		w.OpenerFabric, w.OpenerVendorID, w.Discriminator = 0, 0, nil
 		if !st.Own {
-			if !st.Administrator.AdminFabricIsNull {
-				w.OpenerFabric = uint8(st.Administrator.AdminFabricIndex)
-			}
-			if !st.Administrator.AdminVendorIsNull {
-				w.OpenerVendorID = uint16(st.Administrator.AdminVendorID)
-			}
-			if win.HasSuppliedVerifier() {
+			w.OpenerFabric = uint8(st.Administrator.AdminFabricIndex)
+			w.OpenerVendorID = uint16(st.Administrator.AdminVendorID)
+			if st.SuppliedVerifier {
 				w.Kind = "enhanced"
-				d := win.Discriminator()
-				w.Discriminator = &d
+				w.Discriminator = new(st.Discriminator)
 			}
 		}
 		rec.adv = diagreport.Advertisement{
@@ -642,11 +637,7 @@ func (rec *pairRecorder) wifiLocked(e pairsignal.Event) {
 func (rec *pairRecorder) pollAddress(a *attemptRec, since time.Time) {
 	for {
 		if diagrecord.Environment("", false, false).IPv6 {
-			rec.mu.Lock()
-			if a.handover != nil && a.handover.AddressAt.IsZero() {
-				a.handover.AddressAt = rec.clk.Now()
-			}
-			rec.mu.Unlock()
+			rec.addressed(a)
 			return
 		}
 		rec.mu.Lock()
@@ -662,6 +653,17 @@ func (rec *pairRecorder) pollAddress(a *attemptRec, since time.Time) {
 			t.Stop()
 			return
 		}
+	}
+}
+
+// addressed records that the host has an IPv6 address, for the attempt that
+// still runs. One that ended has its report cut, which holds this very
+// timeline and is encoded without mu.
+func (rec *pairRecorder) addressed(a *attemptRec) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.cur == a && a.handover != nil && a.handover.AddressAt.IsZero() {
+		a.handover.AddressAt = rec.clk.Now()
 	}
 }
 
@@ -852,8 +854,9 @@ func (rec *pairRecorder) markRunningLocked(end string) {
 }
 
 // restarted turns the marker of an attempt a restart interrupted into its
-// report: cancelled, end "restart" (fact note §1.4: chip cleans such a
-// fail-safe up at boot, Server.cpp:666-679).
+// report: cancelled, end "restart" (fact note §1.4: chip cleans up at
+// boot when a restart hit the fabric commit under the fail-safe,
+// src/app/server/Server.cpp:672-690 at 043d5633).
 func (rec *pairRecorder) restarted(ctx context.Context) {
 	if rec.n.st == nil {
 		return

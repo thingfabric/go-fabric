@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package slogkeys guards the attribute-key convention of ADR 0026
 // principle 9 (docs/guides/observability.md): a log attribute built with
@@ -96,7 +96,7 @@ var areaKeys = []string{
 	"general_code", "github", "grace", "hint", "holds", "host",
 	"icac_bytes", "ideal", "ids", "iface", "ignored", "in",
 	"incoming", "initial_events", "initial_reports", "instance", "interval",
-	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6", "iterations",
+	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6",
 	"key", "key_set", "keys", "kind", "label", "last_counter", "left",
 	"listen", "location", "lockout", "max", "max_attempts", "max_bytes",
 	"max_errors", "max_interval", "measurement_seen", "message",
@@ -115,7 +115,7 @@ var areaKeys = []string{
 	"sessions", "since_last_restart", "skid", "source", "source_endpoint",
 	"source_node_id", "ssid", "stack", "stage", "state", "status_code",
 	// client/discovery sessions and the DCL vendor info (brief 27-A).
-	"built_at", "discovery", "instead_of", "superseded", "transport", "vendors",
+	"built_at", "discovery", "instead_of", "transport", "vendors",
 	// ble/esphome (brief BP1): the proxy, its advertisement and its link.
 	"encrypted", "feature_flags", "note", "proxy", "rssi", "silent",
 	// ble/bluez (#610, decision 678): the peripheral's adapter object path and,

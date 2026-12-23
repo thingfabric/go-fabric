@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -46,8 +46,8 @@ func (w *mrpRTTWindow) record(d time.Duration) {
 
 // MRPRTTStats summarises recent first-try round-trips to Matter controllers.
 //
-// Every field is published as a gauge; see [mqtt.LatencyStats] for why window
-// occupancy and the single most recent sample are not among them.
+// Every field is published as a gauge. Window occupancy and the single most
+// recent sample are not among them.
 type MRPRTTStats struct {
 	// Total counts every measurement since start. Zero is the steady state of
 	// a bridge nobody has paired; a total that stops advancing says the

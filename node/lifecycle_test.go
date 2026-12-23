@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -79,7 +79,8 @@ func TestDeviceReachableAndRename(t *testing.T) {
 // TestAggregatorReplaceAndTopology: a Replace keeps the endpoint number of
 // the key and changes the endpoint's Descriptor in one report (matter.js
 // closes the part, keeping its number, and adds the new one under the same
-// id: endpoint/Endpoint.ts:1024-1032, ServerEndpointInitializer.ts:34-42, :67-69);
+// id: endpoint/Endpoint.ts:998-1007 at effbe2151,
+// ServerEndpointInitializer.ts:34-43, :67-69);
 // Topology follows Add, Replace and Remove.
 func TestAggregatorReplaceAndTopology(t *testing.T) {
 	t.Parallel()

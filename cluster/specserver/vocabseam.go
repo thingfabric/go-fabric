@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/internal/vocabseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The vocabulary's helpers the runtime shares (ADR 0033 decision 6),
@@ -17,11 +18,8 @@ import (
 var (
 	held            = vocabseam.Held.(func(spec.Type, spec.Constraint, string) (spec.Type, spec.Constraint))
 	stored          = vocabseam.Stored.(func(spec.Type, any) any)
-	arg             = vocabseam.Arg.(func(spec.Conformance) spec.Conformance)
-	lhsOf           = vocabseam.LHSOf.(func(spec.Conformance) spec.Conformance)
-	rhsOf           = vocabseam.RHSOf.(func(spec.Conformance) spec.Conformance)
 	checkElementIDs = vocabseam.CheckElementIDs.(func(*spec.Cluster) error)
-	featuresOnly    = vocabseam.FeaturesOnly.(func(spec.FeatureContext) spec.FeatureContext)
+	featuresOnly    = vocabseam.FeaturesOnly.(func(schema.FeatureContext) schema.FeatureContext)
 	nullValue       = vocabseam.NullValue
 	nullableType    = vocabseam.NullableType
 )

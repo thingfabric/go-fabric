@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction
 
@@ -44,10 +44,10 @@ func values(n spec.Node) []uint64 {
 }
 
 // TestAssemblerTagCompression: a compressed path takes the missing fields
-// and the data version of the last complete path (InputChunk.ts:192-204,
-// :252-273); a compressed entry without a previous path and an incomplete
-// uncompressed one are skipped (:227-230); a status takes part in path
-// resolution and ends a group (:215-226).
+// and the data version of the last complete path (InputChunk.ts:195-207,
+// :261-282); a compressed entry without a previous path and an incomplete
+// uncompressed one are skipped (:236-239); a status takes part in path
+// resolution and ends a group (:218-235).
 func TestAssemblerTagCompression(t *testing.T) {
 	t.Parallel()
 	a := newAssembler(slog.New(slog.DiscardHandler))
@@ -80,7 +80,7 @@ func TestAssemblerTagCompression(t *testing.T) {
 // (decodeFromChunkedArray, TlvArray.ts:130-154): no index replaces, null
 // appends, an index with null removes, an index sets; a group whose first
 // entry carries an index is skipped; a list at the end of a chunk with more
-// to come waits for the next chunk (InputChunk.ts:233-241).
+// to come waits for the next chunk (InputChunk.ts:242-250).
 func TestAssemblerLists(t *testing.T) {
 	t.Parallel()
 	a := newAssembler(slog.New(slog.DiscardHandler))
@@ -125,7 +125,7 @@ func TestAssemblerLists(t *testing.T) {
 	}
 }
 
-// TestAssemblerEvents: the event value and status of InputChunk.ts:356-432:
+// TestAssemblerEvents: the event value and status of InputChunk.ts:417-498:
 // the timestamp precedence epoch, system, delta epoch, delta system; an
 // event without a complete path skipped.
 func TestAssemblerEvents(t *testing.T) {
@@ -159,7 +159,7 @@ func TestAssemblerEvents(t *testing.T) {
 
 // TestEncodeFitting: a request that fits is sent as it is; one that does
 // not loses DataVersionFilters from the end until it fits, the space of
-// the empty array counted (InteractionMessenger.ts:998-1050); one that
+// the empty array counted (InteractionMessenger.ts:1203-1256); one that
 // does not fit without any is refused.
 func TestEncodeFitting(t *testing.T) {
 	t.Parallel()
@@ -201,7 +201,7 @@ func TestEncodeFitting(t *testing.T) {
 		t.Fatal("a request too large without filters encoded")
 	}
 	// W4-ctlim-11: fitted to the exchange's session, a TCP exchange's
-	// larger payload keeps every filter (InteractionMessenger.ts:1145-1165,
+	// larger payload keeps every filter (InteractionMessenger.ts:1205-1223,
 	// this.exchange.maxPayloadSize).
 	req.DataVersionFilters = filters
 	b, err = encodeFitting(readRequest(req), 64000)
@@ -213,15 +213,15 @@ func TestEncodeFitting(t *testing.T) {
 	}
 }
 
-// TestSetActiveAnnouncesGoingLiveAgain (W4-ctlim-10): going live
-// announces even when already live, so a re-established subscription
-// (a mode-flip recreate keeps it live) is announced again; going not
-// live announces a change only. Mirrors matter.js
-// SustainedSubscription.ts:395-419 (#setLive).
+// TestSetActiveAnnouncesGoingLiveAgain (W4-ctlim-10): every call with true
+// reaches ActiveChanged, the second as well as the first — a subscription
+// made anew after a mode flip was live all the time; a call with false does
+// only after one with true. Mirrors matter.js
+// SustainedSubscription.ts:403-447 (#setLive) at effbe2151.
 func TestSetActiveAnnouncesGoingLiveAgain(t *testing.T) {
 	t.Parallel()
 	var got []bool
-	s := &Subscription{sustained: &sustainedState{}, request: SubscribeRequest{ActiveChanged: func(_ context.Context, a bool) { got = append(got, a) }}}
+	s := &Subscription{sustained: &sustainedState{opts: SustainOptions{ActiveChanged: func(_ context.Context, a bool) { got = append(got, a) }}}}
 	s.setActive(true)
 	s.setActive(true)
 	s.setActive(false)

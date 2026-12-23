@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command quickstart-device is the smallest Matter bridge on go-fabric: one
 // on/off light under the node's Aggregator, its state in one SQLite file,
@@ -36,7 +36,7 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	// The zero Network listens on :5540 and advertises over DNS-SD: a nil
+	// The zero Network listens on port 5540 and advertises over DNS-SD: a nil
 	// Network.MDNS is the node's own mDNS responder, which answers
 	// every commissioner's discriminator browse.
 	n, err := newNode(ctx, "quickstart-device.db", node.Network{})

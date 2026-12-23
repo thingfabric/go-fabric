@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
@@ -13,15 +13,17 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/thread"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
 
 // The cases of matter.js packages/thread-br-client/test/OtbrRestClientTest.ts
-// at 862ad75f, ported by meaning. matter.js stubs fetch (installFetch,
-// :28-41) and routes it (MockOtbrServer, :51-94); here an http.Client
+// at effbe2151, ported by meaning. matter.js stubs fetch (installFetch,
+// OtbrRestClientTest.ts:28-41) and routes it (MockOtbrServer, OtbrRestClientTest.ts:51-94); here an http.Client
 // whose transport is the stub does the same, so the host "br.example" is
 // never resolved. Left out: the cases of the mutations the client does not
 // wrap (deletePendingDataset, factoryReset ×2, setCommissionerState,
@@ -29,7 +31,7 @@ import (
 // (postAction ×2, getAction ×2, clearDiagnostics) — package doc, ADR 0027
 // decision 4.
 
-// stubRequest is one request the stub saw (RecordedRequest, :43-49).
+// stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:44-49).
 type stubRequest struct {
 	method, path, url, contentType, body string
 	hasBody                              bool
@@ -112,7 +114,7 @@ func expectCode(t *testing.T, err error, code Code) *Error {
 
 func hexOf(b []byte) string { return hex.EncodeToString(b) }
 
-// :118-138.
+// OtbrRestClientTest.ts:118-138.
 func TestOtbrRestClientGetNodePascal(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, otbrtest.NodePascal)
@@ -131,7 +133,7 @@ func TestOtbrRestClientGetNodePascal(t *testing.T) {
 	}
 }
 
-// :140-160.
+// OtbrRestClientTest.ts:140-160.
 func TestOtbrRestClientGetNodeCamel(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, otbrtest.NodeCamel)
@@ -162,7 +164,7 @@ func camelWith(t *testing.T, key string, v any) string {
 	return string(out)
 }
 
-// :161-173: nine malformed or out-of-range rloc16 values.
+// OtbrRestClientTest.ts:161-173: nine malformed or out-of-range rloc16 values.
 func TestOtbrRestClientGetNodeRejectsBadRloc16(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []any{"", "-5", "1e2", "0x10000", "99999", "0xzzzz", -1, 0x10000, 1.5} {
@@ -172,7 +174,7 @@ func TestOtbrRestClientGetNodeRejectsBadRloc16(t *testing.T) {
 	}
 }
 
-// :175-187.
+// OtbrRestClientTest.ts:175-187.
 func TestOtbrRestClientGetNodeWithoutRouterCount(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, camelWith(t, "routerCount", nil))
@@ -182,7 +184,7 @@ func TestOtbrRestClientGetNodeWithoutRouterCount(t *testing.T) {
 	}
 }
 
-// :189-207.
+// OtbrRestClientTest.ts:189-207.
 func TestOtbrRestClientGetDiagnostics(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/diagnostics", 200, otbrtest.Diagnostics)
@@ -190,18 +192,15 @@ func TestOtbrRestClientGetDiagnostics(t *testing.T) {
 	if err != nil || len(list) != 5 {
 		t.Fatalf("diagnostics %d, %v", len(list), err)
 	}
-	first := list[0].(map[string]any)
-	for _, key := range []string{"extAddress", "ip6AddressList", "macCounters"} {
-		if _, ok := first[key]; !ok {
-			t.Errorf("key %s not normalized", key)
-		}
+	if first := list[0]; len(first.ExtMACAddress) != 8 || first.MacCounters == nil {
+		t.Errorf("first record %+v", first)
 	}
 	if s.last(t).url != "http://br.example:8081/diagnostics" {
 		t.Errorf("url %s", s.last(t).url)
 	}
 }
 
-// :209-243.
+// OtbrRestClientTest.ts:209-243.
 func TestOtbrRestClientGetDataset(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node/dataset/active", 200, otbrtest.DatasetActiveHex).on("GET", "/node/dataset/pending", 204, "")
@@ -216,7 +215,7 @@ func TestOtbrRestClientGetDataset(t *testing.T) {
 	}
 }
 
-// :245-262.
+// OtbrRestClientTest.ts:245-262.
 func TestOtbrRestClientUnreachable(t *testing.T) {
 	t.Parallel()
 	c, _ := NewClient(Config{Host: "br.example", HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
@@ -226,7 +225,7 @@ func TestOtbrRestClientUnreachable(t *testing.T) {
 	expectCode(t, err, CodeUnreachable)
 }
 
-// :264-280.
+// OtbrRestClientTest.ts:264-280.
 func TestOtbrRestClientNon2xx(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 500, "nope")
@@ -236,7 +235,7 @@ func TestOtbrRestClientNon2xx(t *testing.T) {
 	}
 }
 
-// :282-308: a border router that never answers is unreachable once the
+// OtbrRestClientTest.ts:282-308: a border router that never answers is unreachable once the
 // timeout passes.
 func TestOtbrRestClientTimeout(t *testing.T) {
 	t.Parallel()
@@ -248,7 +247,7 @@ func TestOtbrRestClientTimeout(t *testing.T) {
 	expectCode(t, err, CodeUnreachable)
 }
 
-// :310-324.
+// OtbrRestClientTest.ts:310-324.
 func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	t.Parallel()
 	var seen string
@@ -267,7 +266,7 @@ func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	}
 }
 
-// :326-447, the read-only getters.
+// OtbrRestClientTest.ts:326-447, the read-only getters.
 func TestOtbrRestClientReadOnlyGetters(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -333,8 +332,8 @@ func TestOtbrRestClientReadOnlyGetters(t *testing.T) {
 	expectCode(t, err, CodeUnsupported)
 }
 
-// :397-415 and :432-446: the dataset's 204 and empty body, an undecodable
-// one, the normalized joiners, a state that is not a string.
+// OtbrRestClientTest.ts:397-415 and OtbrRestClientTest.ts:432-446: the dataset's 204 and empty body, an undecodable
+// one, the joiners as sent, a state that is not a string.
 func TestOtbrRestClientGetterEdges(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -358,15 +357,15 @@ func TestOtbrRestClientGetterEdges(t *testing.T) {
 	if err != nil || len(joiners) != 1 {
 		t.Fatalf("joiners %v, %v", joiners, err)
 	}
-	if _, ok := joiners[0].(map[string]any)["pskd"]; !ok {
-		t.Error("joiner keys not normalized")
+	if got := string(joiners[0]); got != `{"Pskd":"J01NME","Eui64":"*","Timeout":120}` {
+		t.Errorf("joiner %s, want it as sent", got)
 	}
 	s = newStub().on("GET", "/node/state", 200, "123")
 	_, err = s.client(t).State(ctx)
 	expectCode(t, err, CodeProtocol)
 }
 
-// :449-581, the mutations the client wraps.
+// OtbrRestClientTest.ts:449-581, the mutations the client wraps.
 func TestOtbrRestClientMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -382,7 +381,7 @@ func TestOtbrRestClientMutations(t *testing.T) {
 	if s.last(t).body != `"disable"` {
 		t.Errorf("setState(false) %+v", s.last(t))
 	}
-	// :479-497: the dataset as text/plain hex, the encoded TLVs of a
+	// OtbrRestClientTest.ts:479-497: the dataset as text/plain hex, the encoded TLVs of a
 	// decoded dataset equal to the source.
 	s.on("PUT", "/node/dataset/active", 200, "")
 	if err := c.setDataset(ctx, false, []byte{0xaa, 0xbb, 0xcc}); err != nil {
@@ -417,7 +416,7 @@ func TestOtbrRestClientMutations(t *testing.T) {
 	expectCode(t, c.setState(ctx, true), CodeConflict)
 }
 
-// :661-690, the collection API's reads.
+// OtbrRestClientTest.ts:661-690, the collection API's reads.
 func TestOtbrRestClientCollectionReads(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -439,7 +438,7 @@ func TestOtbrRestClientCollectionReads(t *testing.T) {
 	expectCode(t, err, CodeProtocol)
 }
 
-// :701-729.
+// OtbrRestClientTest.ts:701-729.
 func TestOtbrRestClientDetectDiagnosticsAPI(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -563,13 +562,73 @@ func camelWithBadField(t *testing.T) string {
 // refused, an infinite number is no number, a bool no RLOC16.
 func TestOtbrDecodeJSON(t *testing.T) {
 	t.Parallel()
-	if _, err := decodeJSON([]byte(`1 2`)); err == nil {
-		t.Error("two values accepted")
+	s := newStub().on("GET", "/node/state", 200, `"router" 2`)
+	_, err := s.client(t).State(t.Context())
+	expectCode(t, err, CodeProtocol)
+	for _, raw := range []string{"1e999", "null", `"5"`, "true", ""} {
+		if n, ok := asNumber(json.RawMessage(raw)); ok {
+			t.Errorf("%q is the number %v", raw, n)
+		}
 	}
-	if _, ok := asNumber(json.Number("1e999")); ok {
-		t.Error("an infinite number accepted")
+	for _, raw := range []string{"true", "null", "", "1.5", `"70000"`, `"0x"`} {
+		if n, ok := parseRloc16(json.RawMessage(raw)); ok {
+			t.Errorf("%q is the RLOC16 %#x", raw, n)
+		}
 	}
-	if _, ok := parseRloc16(true); ok {
-		t.Error("a bool rloc16 accepted")
+}
+
+// TestNodeErrorNamesTheField: a /node answer that lacks a field, or has it in
+// another shape, is refused with the field's name and place.
+func TestNodeErrorNamesTheField(t *testing.T) {
+	t.Parallel()
+	leader := map[string]any{"partitionId": 7, "weighting": 64, "dataVersion": 300, "stableDataVersion": 2, "leaderRouterId": 3}
+	for want, tc := range map[string]struct {
+		field string
+		value any
+	}{
+		"/node: field state is missing or not a string":                                 {"state", 5},
+		"/node: field rloc16 is missing or not an RLOC16":                               {"rloc16", nil},
+		"/node: field leaderData is missing or not an object":                           {"leaderData", "x"},
+		"/node.leaderData: field dataVersion is missing or not an integer in its range": {"leaderData", leader},
+		"/node.leaderData: field partitionId is missing or not an integer in its range": {"leaderData", map[string]any{}},
+		"/node.extAddress: expected 8 bytes, got 3":                                     {"extAddress", "001122"},
+		"/node.extPanId: not hex":                                                       {"extPanId", "zz"},
+		"/node: field numOfRouter is missing or not an integer in its range":            {"numOfRouter", 256},
+	} {
+		_, err := newStub().on("GET", "/node", 200, camelWith(t, tc.field, tc.value)).client(t).Node(t.Context())
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s = %v: error %v, want %q", tc.field, tc.value, err, want)
+		}
 	}
+}
+
+// TestClientTimeoutRunsOnItsClock: a request the border router does not answer
+// waits while Config.Clock stands, and ends once it passed the timeout.
+func TestClientTimeoutRunsOnItsClock(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		clk := clocktest.New(time.Unix(0, 0))
+		c, err := NewClient(Config{Host: "br.example", Timeout: time.Second, Clock: clk, HTTPClient: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			_, err := c.Node(context.Background())
+			done <- err
+		}()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("ended while the clock stood: %v", err)
+		default:
+		}
+		clk.Advance(time.Second)
+		if err := <-done; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("after the timeout: %v", err)
+		}
+	})
 }

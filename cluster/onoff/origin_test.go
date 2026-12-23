@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package onoff_test
 
@@ -17,7 +17,7 @@ import (
 // server's origin audit (brief BY-1 §2): each writable attribute of the
 // Lighting feature reaches the change listeners — the host's OnChanged —
 // as the written attribute, from the write (Datasource.ts:1702-1708 at
-// db91886c).
+// effbe2151).
 func TestOnOffWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {

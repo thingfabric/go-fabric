@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -59,5 +59,8 @@ func TestStopWaitsForTheFailSafeRollback(t *testing.T) {
 type blockingParticipant struct{ expired func() }
 
 func (*blockingParticipant) AttachFailSafe(func() (datatype.FabricIndex, bool), func(uint64)) {}
-func (p *blockingParticipant) OnFailSafeExpired(context.Context)                              { p.expired() }
-func (*blockingParticipant) OnCommissioningComplete(context.Context)                          {}
+func (p *blockingParticipant) OnFailSafeExpired(_ context.Context, _ datatype.FabricIndex) {
+	p.expired()
+}
+
+func (*blockingParticipant) OnCommissioningComplete(_ context.Context, _ datatype.FabricIndex) {}

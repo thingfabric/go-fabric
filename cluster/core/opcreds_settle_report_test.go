@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -90,7 +90,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
-	expired := make(chan struct{})
+	var expired <-chan struct{}
 	var once sync.Once
 	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) {
 		first := false
@@ -101,16 +101,11 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		// The window ends while the command is at its fail-safe check: the
 		// rollback either waits for the command (it holds nocMu) or runs
 		// to its end before the command goes on.
-		waits := make(chan struct{})
-		oc.OnRollbackWaitsForNOC(func() { close(waits) })
-		go func() {
-			oc.OnFailSafeExpiry(ctx, 0)
-			close(expired)
-		}()
-		select {
-		case <-waits:
-		case <-expired:
+		done, waits := expireAgainstNOC(ctx, t, oc)
+		if !waits {
+			t.Error("the expiry did not wait for AddTrustedRootCertificate")
 		}
+		expired = done
 		return 0, true
 	}))
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
@@ -149,7 +144,7 @@ func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 		NocValue: buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
 		IpkValue: make([]byte, 16), CaseAdminSubject: uint64(testDefaultNodeID), AdminVendorId: 0xFFF1,
 	})
-	if noc, ok := resp.(core.NOCResponse); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if noc, ok := nocAnswerOf(resp); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC = %#v, %v", resp, err)
 	}
 	for _, c := range []struct {
@@ -206,7 +201,7 @@ func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 		t.Errorf("RemoveFabric over a failing store = %#v, %v (status %v), want FAILURE", resp, err, got)
 	}
 	resp, err = oc.MatterInvoke(fabricCtx(1), 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: 9})
-	if noc, ok := resp.(core.NOCResponse); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
+	if noc, ok := nocAnswerOf(resp); err != nil || !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidFabricIndex {
 		t.Errorf("RemoveFabric of an unknown index = %#v, %v, want NOCResponse InvalidFabricIndex", resp, err)
 	}
 }

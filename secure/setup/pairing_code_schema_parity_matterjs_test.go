@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package setup
 
@@ -11,9 +11,12 @@ import (
 )
 
 // Parity with matter.js packages/types/test/schema/PairingCodeSchemaTest.ts
-// and Base38SchemaTest.ts at 862ad75f: the QR and manual pairing codes, the
+// and Base38SchemaTest.ts at effbe2151: the QR and manual pairing codes, the
 // QR code's TLV data, assertValidPayloadIdentity, isValidPasscode and the
-// base38 codec. The vectors are the file's own; each case names its it.
+// base38 codec. The vectors are the file's own but for the two TLV
+// structures it takes from the specification, which are this module's
+// (TestQrCodeTlvDataPinnedParityMatterJS reads the originals); each case
+// names its it.
 // Not here (BD-Matter-SetupCodecShape): matter.js's decode(…, false) that
 // skips validation, the flowType a manual-code encode takes, and the TLV
 // data encoder — the Go decoders always validate, ManualCode is the
@@ -140,7 +143,7 @@ func TestQrPairingCodeCodecParityMatterJS(t *testing.T) {
 	t.Run("rejects decoding a product ID of 0 beside a real vendor ID", func(t *testing.T) {
 		t.Parallel()
 		_, err := DecodeQRCode("MT:Y.K904KP00KA0648G00")
-		wantErr(t, err, "An onboarding payload naming vendor ID 65521 must name a product too")
+		wantErr(t, err, "the payload has vendor id 65521 and no product id")
 	})
 	t.Run("reports an unspecified vendor and product as absent, not as 0", func(t *testing.T) {
 		t.Parallel()
@@ -163,7 +166,7 @@ func TestQrPairingCodeCodecParityMatterJS(t *testing.T) {
 	t.Run("rejects decoding a vendor ID past the last test vendor", func(t *testing.T) {
 		t.Parallel()
 		_, err := DecodeQRCode("MT:U34J029Q00KA0648G00")
-		wantErr(t, err, "Invalid vendor ID 65525")
+		wantErr(t, err, "65525 is not a vendor id")
 	})
 }
 
@@ -179,8 +182,8 @@ func TestQrCodeTlvDataParityMatterJS(t *testing.T) {
 	}
 	t.Run("encodes and decodes just serialNumber as string", func(t *testing.T) {
 		t.Parallel()
-		e, err := decode(t, "152C000A3132333435363738393018")
-		if err != nil || e.SerialNumber != "1234567890" || e.SerialNumberNumeric {
+		e, err := decode(t, "152C000A3430373138323235363318")
+		if err != nil || e.SerialNumber != "4071822563" || e.SerialNumberNumeric {
 			t.Fatalf("DecodeExtra = %+v, %v", e, err)
 		}
 	})
@@ -193,8 +196,8 @@ func TestQrCodeTlvDataParityMatterJS(t *testing.T) {
 	})
 	t.Run("encodes and decodes serial and vendor specific field with custom schema", func(t *testing.T) {
 		t.Parallel()
-		e, err := decode(t, "152C810656656E646F722C000A3132333435363738393018")
-		if err != nil || e.SerialNumber != "1234567890" || hex.EncodeToString(e.Vendor[0x81]) != "2c810656656e646f72" {
+		e, err := decode(t, "152C81065769646765742C000A3430373138323235363318")
+		if err != nil || e.SerialNumber != "4071822563" || hex.EncodeToString(e.Vendor[0x81]) != "2c8106576964676574" {
 			t.Fatalf("DecodeExtra = %+v, %v", e, err)
 		}
 	})
@@ -208,25 +211,25 @@ func TestQrCodeTlvDataParityMatterJS(t *testing.T) {
 	t.Run("rejects decoding PBKDF iterations without salt", func(t *testing.T) {
 		t.Parallel()
 		_, err := decode(t, "152501e80318")
-		wantErr(t, err, "PBKDF iteration count and salt must both be present or both absent")
+		wantErr(t, err, "the TLV data has one of PBKDF iteration count and salt without the other")
 	})
 	t.Run("rejects decoding PBKDF salt without iterations", func(t *testing.T) {
 		t.Parallel()
 		_, err := decode(t, "1530021000112233445566778899aabbccddeeff18")
-		wantErr(t, err, "PBKDF iteration count and salt must both be present or both absent")
+		wantErr(t, err, "the TLV data has one of PBKDF iteration count and salt without the other")
 	})
 	t.Run("rejects decoding a reserved-range top-level tag", func(t *testing.T) {
 		t.Parallel()
 		for _, h := range []string{"1524050118", "15247f0118"} {
 			_, err := decode(t, h)
-			wantErr(t, err, "Reserved onboarding payload TLV tag")
+			wantErr(t, err, "of the TLV data is reserved")
 		}
 	})
 	t.Run("rejects a non-context-specific top-level tag", func(t *testing.T) {
 		t.Parallel()
 		for _, h := range []string{"154400000118", "15040118"} {
 			_, err := decode(t, h)
-			wantErr(t, err, "must use context-specific tags")
+			wantErr(t, err, "has no context tag")
 		}
 	})
 	t.Run("accepts a manufacturer-specific tag in range 0x80-0xFF", func(t *testing.T) {
@@ -244,7 +247,7 @@ func TestAssertValidPayloadIdentityParityMatterJS(t *testing.T) {
 	// "however it spells them" is one spelling here.
 	t.Run("reads a wire 0 the same as an absent identifier", func(t *testing.T) {
 		t.Parallel()
-		wantErr(t, assertValidPayloadIdentity(0xfff1, 0), "An onboarding payload naming vendor ID 65521 must name a product too")
+		wantErr(t, assertValidPayloadIdentity(0xfff1, 0), "the payload has vendor id 65521 and no product id")
 	})
 	t.Run("accepts a payload that names neither, however it spells them", func(t *testing.T) {
 		t.Parallel()
@@ -254,7 +257,7 @@ func TestAssertValidPayloadIdentityParityMatterJS(t *testing.T) {
 	})
 	t.Run("rejects a vendor past the last test vendor whichever form it arrives in", func(t *testing.T) {
 		t.Parallel()
-		wantErr(t, assertValidPayloadIdentity(0xfff5, 0x8001), "Invalid vendor ID 65525")
+		wantErr(t, assertValidPayloadIdentity(0xfff5, 0x8001), "65525 is not a vendor id")
 	})
 }
 
@@ -287,13 +290,13 @@ func TestManualPairingCodeCodecParityMatterJS(t *testing.T) {
 	})
 	for _, c := range []struct{ name, code, want string }{
 		{"rejects decoding an invalid passcode", "00852607537", "Invalid passcode"},
-		{"rejects decoding a manual code whose first digit marks a future format", "80000000000", "Unsupported onboarding payload version"},
-		{"rejects a 21-digit code whose VID_PID_PRESENT bit is clear", "349701123365521327696", "A 21-digit manual pairing code must set VID_PID_PRESENT"},
-		{"rejects an 11-digit code whose VID_PID_PRESENT bit is set", "74970112334", "An 11-digit manual pairing code must not set VID_PID_PRESENT"},
-		{"rejects a product ID of 0 beside a real vendor ID", "749701123365521000006", "An onboarding payload naming vendor ID 65521 must name a product too"},
-		{"rejects a product ID the field cannot hold", "749701123365521655363", "Invalid product ID 65536"},
-		{"rejects a vendor ID past the last test vendor as an invalid payload", "749701123370000327699", "Invalid vendor ID 70000"},
-		{"rejects a vendor ID past the last test vendor as an invalid payload (65525)", "749701123365525327699", "Invalid vendor ID 65525"},
+		{"rejects decoding a manual code whose first digit marks a future format", "80000000000", "is of a later format"},
+		{"rejects a 21-digit code whose VID_PID_PRESENT bit is clear", "349701123365521327696", "a code of 21 digits without VID_PID_PRESENT"},
+		{"rejects an 11-digit code whose VID_PID_PRESENT bit is set", "74970112334", "a code of 11 digits with VID_PID_PRESENT"},
+		{"rejects a product ID of 0 beside a real vendor ID", "749701123365521000006", "the payload has vendor id 65521 and no product id"},
+		{"rejects a product ID the field cannot hold", "749701123365521655363", "65536 is not a product id"},
+		{"rejects a vendor ID past the last test vendor as an invalid payload", "749701123370000327699", "70000 is not a vendor id"},
+		{"rejects a vendor ID past the last test vendor as an invalid payload (65525)", "749701123365525327699", "65525 is not a vendor id"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

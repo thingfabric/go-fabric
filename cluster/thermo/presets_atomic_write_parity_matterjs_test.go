@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts
 // at 862ad75f: presets written through BeginWrite, the write and
@@ -31,7 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// presetsThermostat is PresetsAtomicWriteTest.ts:15-27 commissionedThermostat
+// presetsThermostat is PresetsAtomicWriteTest.ts:23-34 commissionedThermostat
 // on presetsEndpoint() (thermostatConfig with five presets, none stored).
 func presetsThermostat(t *testing.T) *thermostatPair {
 	t.Helper()
@@ -102,8 +102,6 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		begin(t, p)
 		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset()}), contract.StatusSuccess, contract.StatusSuccess)
 
-		// The write is staged only; the device's stored value stays empty
-		// until commit.
 		if got := p.srv.Presets(); len(got) != 0 {
 			t.Fatalf("persisted presets before commit %+v, want none", got)
 		}
@@ -128,8 +126,6 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 			t.Errorf("Presets announced %d times, want 1", n)
 		}
 
-		// The controller learns the handle the device generated, so it can
-		// address the preset in a later write.
 		if err := p.site.Eventually(ctx, "a Presets report with the issued handle", func() bool {
 			last, ok := clientReports.last()
 			return ok && len(last) == 1 && !last[0].PresetHandle.Null && len(last[0].PresetHandle.Value) == 16
@@ -170,8 +166,6 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 	t.Run("declines two presets that share a scenario and carry no name", func(t *testing.T) {
 		p := presetsThermostat(t)
 		begin(t, p)
-		// The specification counts "no name" as a value that may not repeat
-		// within a scenario.
 		statusesAre(t, write(t, p, []tdef.PresetStruct{newPreset(), newPreset()}), contract.StatusSuccess, contract.StatusSuccess, contract.StatusConstraintError)
 		if got := p.srv.Presets(); len(got) != 0 {
 			t.Errorf("persisted presets %+v, want none", got)

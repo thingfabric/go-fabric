@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
@@ -13,12 +13,15 @@ package commissioner
 // not a cluster payload (review II, R2-P6-doc-1857).
 
 import (
+	"fmt"
 	"math"
+	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // opCredsCluster is the OperationalCredentials cluster id.
@@ -26,21 +29,31 @@ const opCredsCluster = opcredsdef.ClusterID
 
 // The NodeOperationalCertStatusEnum values the flow acts on.
 const (
-	nocStatusOk             = uint8(opcredsdef.NodeOperationalCertStatusOk)
-	nocStatusTableFull      = uint8(opcredsdef.NodeOperationalCertStatusTableFull)
-	nocStatusFabricConflict = uint8(opcredsdef.NodeOperationalCertStatusFabricConflict)
-	nocStatusLabelConflict  = uint8(opcredsdef.NodeOperationalCertStatusLabelConflict)
+	nocStatusOk             = opcredsdef.NodeOperationalCertStatusOk
+	nocStatusTableFull      = opcredsdef.NodeOperationalCertStatusTableFull
+	nocStatusFabricConflict = opcredsdef.NodeOperationalCertStatusFabricConflict
+	nocStatusLabelConflict  = opcredsdef.NodeOperationalCertStatusLabelConflict
 )
 
 // nocStatusName is the NodeOperationalCertStatusEnum name of status the
 // flow's messages print (ControllerCommissioningFlow.ts:679, :705), as
 // [enumName] gives it: "undefined" for a value the enum does not name.
-func nocStatusName(status uint8) string {
+func nocStatusName(status opcredsdef.NodeOperationalCertStatusEnum) string {
 	return enumName(opcredsdef.NodeOperationalCertStatusEnumDef, uint64(status))
 }
 
+// commandText is a command's name as the flow's messages write it, its
+// first letter small: "addNoc".
+func commandText(cluster datatype.ClusterID, command datatype.CommandID) string {
+	name, ok := schema.CommandName(cluster, command)
+	if !ok {
+		return fmt.Sprintf("command 0x%02X", command)
+	}
+	return strings.ToLower(name[:1]) + name[1:]
+}
+
 // addNOCRequest is the AddNoc payload; IcacValue is always sent, empty
-// without an ICAC (ControllerCommissioningFlow.ts:1466).
+// without an ICAC (ControllerCommissioningFlow.ts:1562).
 func addNOCRequest(noc, icac, ipk []byte, caseAdminSubject datatype.NodeID, adminVendorID datatype.VendorID) opcredsdef.AddNocRequest {
 	if icac == nil {
 		icac = []byte{}
@@ -63,7 +76,7 @@ func decodeCertificateChainResponse(n spec.Node) ([]byte, error) {
 // AttestationElements over RESP_MAX is the hard failure
 // AttestationElementsTooLong
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:316-321
-// at db91886c), which the flow hands to the attestation policy as an error
+// at effbe2151), which the flow hands to the attestation policy as an error
 // finding.
 type signedElements struct {
 	elements, signature []byte
@@ -75,8 +88,8 @@ type signedElements struct {
 // CSR signature verification failure (an empty one stays unexpected
 // data). Mirrors matter.js, whose client decodes the signature without
 // validating its length
-// (packages/protocol/src/action/client/ClientInteraction.ts:570, :579 at
-// db91886c) and judges the length in EcdsaSignature
+// (packages/protocol/src/action/client/ClientInteraction.ts:571, :580 at
+// effbe2151) and judges the length in EcdsaSignature
 // (packages/general/src/crypto/EcdsaSignature.ts:39-40):
 // DeviceAttestationValidator.ts:342-353 for the attestation,
 // packages/protocol/src/certificate/NocsrValidator.ts:86-91 (empty
@@ -100,7 +113,7 @@ func decodeSignedElements(n spec.Node, what string) (signedElements, error) {
 // ElementsTooLong). Mirrors matter.js, which hands the decoded response to
 // NocsrValidator.validate as a Partial<CsrResponse>
 // (packages/protocol/src/certificate/NocsrValidator.ts:63-64, :82-98 at
-// db91886c).
+// effbe2151).
 func decodeCSRResponse(n spec.Node) (attestation.NOCSRResponse, error) {
 	var elements, signature *[]byte
 	err := spec.DecodeFields(n, "CsrResponse",
@@ -122,7 +135,7 @@ func decodeCSRResponse(n spec.Node) (attestation.NOCSRResponse, error) {
 // nocResponse is NocResponse {[0] StatusCode, [1] FabricIndex, [2]
 // DebugText}.
 type nocResponse struct {
-	status      uint8
+	status      opcredsdef.NodeOperationalCertStatusEnum
 	fabricIndex *datatype.FabricIndex
 	debugText   *string
 }
@@ -132,5 +145,5 @@ func decodeNOCResponse(n spec.Node) (nocResponse, error) {
 	if err := g.DecodeTLV(n); err != nil {
 		return nocResponse{}, err
 	}
-	return nocResponse{status: uint8(g.StatusCode), fabricIndex: g.FabricIndex, debugText: g.DebugText}, nil
+	return nocResponse{status: g.StatusCode, fabricIndex: g.FabricIndex, debugText: g.DebugText}, nil
 }

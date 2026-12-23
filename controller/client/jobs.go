@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -10,15 +10,14 @@ import (
 
 // maxPendingJobs is the bound past which the report consumer waits for
 // the node's jobs to drain — matter.js MAX_PENDING_JOBS
-// (packages/node/src/node/client/ClientStructure.ts:57 at db91886c,
+// (packages/node/src/node/client/ClientStructure.ts:57 at effbe2151,
 // applied at :483-485).
 const maxPendingJobs = 100
 
 // jobQueue is a node's serial FIFO of the store writes and hook deliveries
 // of subscription reports, so a report's final StatusResponse is not gated
 // on the store or on host hooks: matter.js ClientStructure.mutate's queue
-// (ClientStructure.ts:417-439, "Serial FIFO for deferred persist/emit so
-// Status.Success is not gated on internal and consumer data processing").
+// (ClientStructure.ts:431-454).
 // One goroutine runs the jobs in insertion order while any are queued;
 // none runs while the queue is empty.
 type jobQueue struct {
@@ -33,7 +32,7 @@ type jobQueue struct {
 func newJobQueue() *jobQueue { return &jobQueue{} }
 
 // enqueue appends job; past maxPendingJobs it waits until the queue has
-// drained — the back-pressure of ClientStructure.ts:469-471 (`if
+// drained — the back-pressure of ClientStructure.ts:483-485 (`if
 // (pendingJobs > MAX_PENDING_JOBS) await queue`). That wait takes no
 // context, because the callers that reach it have none to give: a job is
 // queued from a subscription's callbacks (Updated, KeepaliveReceived,
@@ -129,7 +128,7 @@ func (q *jobQueue) run() {
 }
 
 // wait returns once every queued job has run — the drain of
-// ClientStructure.ts:482-486. A job must not call it.
+// ClientStructure.ts:496-501. A job must not call it.
 func (q *jobQueue) wait() { _ = q.waitContext(context.Background()) }
 
 // waitContext is wait within ctx: when ctx ends first it returns ctx's

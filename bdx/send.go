@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx
 
@@ -28,7 +28,7 @@ type SendOptions struct {
 	Data io.Reader
 	// Length is the content's size when it is known up front. matter.js
 	// always states it: its sender reads a stored blob and offers its size
-	// as the SendInit's definite length (bdx-session-initiator.ts:126-153,
+	// as the SendInit's definite length (bdx-session-initiator.ts:131-158,
 	// buildInitMessage). nil offers an indefinite length — what chip's
 	// DiagnosticLogs sender does, which streams a log whose end it learns
 	// as it reads (BDXDiagnosticLogsProvider.cpp:72-76: no MaxLength in
@@ -36,21 +36,21 @@ type SendOptions struct {
 	Length *uint64
 	// PreferredDriverModes are the modes offered, in order of preference;
 	// empty means matter.js's default [SenderDrive, ReceiverDrive]
-	// (BdxSessionConfiguration.ts:104-111).
+	// (BdxSessionConfiguration.ts:113-120).
 	PreferredDriverModes []DriverMode
 	// MaxBlockSize, when set, lowers the offered block size below what the
-	// exchange carries (bdx-session-initiator.ts:155-165).
+	// exchange carries (bdx-session-initiator.ts:160-170).
 	MaxBlockSize uint16
 	// MaxTransferSize refuses a Length above it; zero is
-	// [DefaultMaxTransferSize] (bdx-session-initiator.ts:137-143).
+	// [DefaultMaxTransferSize] (bdx-session-initiator.ts:142-148).
 	MaxTransferSize uint64
 	// StartOffset, when set, is stated in the SendInit as the offset in
 	// the file Data begins at (matter.js senderStartOffset); Data must
 	// already start there. Mirrors matter.js
-	// packages/protocol/src/bdx/bdx-session-initiator.ts:128-135 and :167-178.
+	// packages/protocol/src/bdx/bdx-session-initiator.ts:133-141 and :172-183.
 	StartOffset *uint64
 	// Progress, when set, is told the bytes transferred and the transfer's
-	// size (flow/Flow.ts:121-147, progressInfo). ctx is StartSend's
+	// size (flow/Flow.ts:122-148, progressInfo). ctx is StartSend's
 	// without its cancellation.
 	Progress func(ctx context.Context, transferred uint64, total *uint64)
 }
@@ -79,9 +79,9 @@ func (t *Transfer) Result() Result { return t.res }
 // returned as it is. The exchange is left open for the caller to close.
 //
 // Mirrors matter.js BdxClient.asSender → BdxSession.processTransfer
-// (BdxSession.ts:154-200) with bdxSessionInitiator's initiator/sender
-// branch (bdx-session-initiator.ts:35-45, buildInitMessage :114-179,
-// collectAcceptParameters :224-268) and the two outbound flows,
+// (BdxSession.ts:154-207) with bdxSessionInitiator's initiator/sender
+// branch (bdx-session-initiator.ts:35-46, buildInitMessage :119-184,
+// collectAcceptParameters :257-306) and the two outbound flows,
 // DrivenSendingFlow (sender drive) and FollowingReceivingFlow (receiver
 // drive).
 func Send(ctx context.Context, m *Messenger, opts SendOptions) (Result, error) {
@@ -102,7 +102,7 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 	if len(modes) == 0 {
 		modes = []DriverMode{SenderDrive, ReceiverDrive}
 	}
-	f := &outboundFlow{m: m, data: opts.Data, counter: -1}
+	f := &outboundFlow{flow: flow{m: m}, data: opts.Data}
 	// A messenger cancelled before the transfer starts ends it with the
 	// StatusReport of the reason, without a SendInit (cancelReason,
 	// BdxSession.ts:176-179 at effbe2151).
@@ -118,7 +118,7 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 }
 
 func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts SendOptions) (*Transfer, error) {
-	// buildInitMessage, sender branch (bdx-session-initiator.ts:126-153).
+	// buildInitMessage, sender branch (bdx-session-initiator.ts:131-158).
 	var maxLength *uint64
 	if opts.Length != nil {
 		limit := opts.MaxTransferSize
@@ -132,7 +132,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 		maxLength = &l
 	}
 	// At most a 16-bit block size: a TCP exchange may carry more than the
-	// field holds (bdx-session-initiator.ts:155 at db91886c, matter.js
+	// field holds (bdx-session-initiator.ts:160 at effbe2151, matter.js
 	// #4793).
 	maxBlockSize := min(f.m.MaxPayloadSize()-blockCounterOverhead, 0xFFFF)
 	if opts.MaxBlockSize != 0 && maxBlockSize > int(opts.MaxBlockSize) {
@@ -170,7 +170,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 	}
 	f.blockSize = int(accept.MaxBlockSize)
 	if maxLength != nil && *maxLength != 0 {
-		f.negotiate(*maxLength)
+		f.setLength(*maxLength)
 	}
 	mode := ReceiverDrive
 	if accept.TransferControl.SenderDrive {
@@ -178,19 +178,10 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 	}
 	return &Transfer{
 		f: f,
-		// :258: the sender drives exactly when the accept says senderDrive.
+		// As matter.js bdx-session-initiator.ts:295 at effbe2151.
 		isDriver: accept.TransferControl.SenderDrive,
-		res:      Result{Length: f.dataLength, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, //nolint:gosec // bounded by the accept's uint16
+		res:      Result{Length: f.total, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, //nolint:gosec // bounded by the accept's uint16
 	}, nil
-}
-
-// negotiate records the length the transfer must meet (Flow.ts:30-31).
-func (f *outboundFlow) negotiate(length uint64) {
-	l := length
-	f.negotiatedLength = &l
-	f.dataLength = &l
-	left := int64(l) //nolint:gosec // bounded by maxSafeInteger or the transfer limit
-	f.bytesLeft = &left
 }
 
 // Run is the second half of [Send]: the blocks until the peer's

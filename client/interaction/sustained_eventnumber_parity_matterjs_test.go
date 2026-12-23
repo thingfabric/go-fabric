@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts
-// at db91886c: the maxEventNumberChanged cases of its "event numbers" group
+// at effbe2151: the maxEventNumberChanged cases of its "event numbers" group
 // and the first case of "in maxEventNumberChanged" under its "when a report
 // fails" (SustainedSubscriptionTest.ts:1296-1477, :1613-1640), on the rig of
 // sustained_parity_matterjs_test.go.
@@ -93,7 +93,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		changes := &ssChanges{}
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Events: ssAllEvents, EventFilters: []im.EventMinimumNumber{{EventMin: 3}},
-			Sustain: true, ActiveChanged: states.record, Updated: consume, MaxEventNumberChanged: changes.record,
+			Sustain: &interaction.SustainOptions{ActiveChanged: states.record, MaxEventNumberChanged: changes.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -124,7 +124,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		states := newSSStates()
 		changes := &ssChanges{}
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume, MaxEventNumberChanged: changes.record,
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record, MaxEventNumberChanged: changes.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -155,7 +155,7 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		states := newSSStates()
 		changes := &ssChanges{}
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume, MaxEventNumberChanged: changes.record,
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{ActiveChanged: states.record, MaxEventNumberChanged: changes.record}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -191,12 +191,14 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		entered := make(chan uint64, 1)
 		release := make(chan struct{})
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			MaxEventNumberChanged: func(_ context.Context, n datatype.EventNumber) error {
-				entered <- uint64(n)
-				<-release
-				return nil
-			},
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{
+				ActiveChanged: states.record,
+				MaxEventNumberChanged: func(_ context.Context, n datatype.EventNumber) error {
+					entered <- uint64(n)
+					<-release
+					return nil
+				},
+			}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -230,8 +232,10 @@ func TestSustainedSubscriptionMaxEventNumberChanged(t *testing.T) {
 		r := &ssRig{s: s, reg: reg, c: c}
 		states := newSSStates()
 		sub, err := r.c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Events: ssAllEvents, Sustain: true, ActiveChanged: states.record, Updated: consume,
-			MaxEventNumberChanged: func(context.Context, datatype.EventNumber) error { return errors.New("storing the number failed") },
+			Events: ssAllEvents, Sustain: &interaction.SustainOptions{
+				ActiveChanged:         states.record,
+				MaxEventNumberChanged: func(context.Context, datatype.EventNumber) error { return errors.New("storing the number failed") },
+			}, Updated: consume,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -265,7 +269,7 @@ func ssNoAnswerYet(t *testing.T, s *scripted) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := s.peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+			plain, _, err := s.peer.Decrypt(&hdr, b[hl:])
 			if err != nil {
 				t.Fatal(err)
 			}

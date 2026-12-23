@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package threadbr_test
 
@@ -18,14 +18,14 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The cases of connectedhomeip's
-// src/app/clusters/thread-border-router-management-server/tests/
-// TestThreadBorderRouterManagementCluster.cpp at 6170af84, ported by
-// meaning, one test per TEST_F (all 22): chip's MockDelegate is
-// fakeBorderRouter, its FailSafeContext the FailSafe function (armed for the CASE fabric 1), its
-// BreadCrumbTracker breadcrumbs, and the platform events the server's
-// OnFailSafeExpired and OnCommissioningComplete. A delegate that defers
-// its completion is an activation the fake keeps waiting.
+// A port of connectedhomeip's TestThreadBorderRouterManagementCluster.cpp at
+// 6170af84, by meaning, one test per TEST_F (all 22): chip's MockDelegate is
+// fakeBorderRouter, its FailSafeContext the FailSafe function (armed for the
+// CASE fabric 1), its BreadCrumbTracker breadcrumbs, and the platform events
+// the server's OnFailSafeExpired and OnCommissioningComplete. A delegate that
+// defers its completion is an activation the fake keeps waiting. What the
+// cluster's rewrite before 043d5633 changed is in
+// management_driver_chip_test.go.
 
 const waitFor = 5 * time.Second
 
@@ -79,7 +79,6 @@ func awaitStarted(t *testing.T, br *fakeBorderRouter) []byte {
 	}
 }
 
-// :156-165.
 func TestThreadBorderRouterManagementCluster_TestReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
@@ -88,7 +87,7 @@ func TestThreadBorderRouterManagementCluster_TestReadClusterRevision(t *testing.
 	}
 }
 
-// :167-176: the attribute list is the mandatory set.
+// The attribute list is the mandatory set.
 func TestThreadBorderRouterManagementCluster_TestAttributesList(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
@@ -103,7 +102,6 @@ func TestThreadBorderRouterManagementCluster_TestAttributesList(t *testing.T) {
 	}
 }
 
-// :178-184.
 func TestThreadBorderRouterManagementCluster_TestGeneratedCommandsList(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
@@ -112,7 +110,6 @@ func TestThreadBorderRouterManagementCluster_TestGeneratedCommandsList(t *testin
 	}
 }
 
-// :186-215.
 func TestThreadBorderRouterManagementCluster_TestReadAttributes(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
@@ -134,7 +131,7 @@ func TestThreadBorderRouterManagementCluster_TestReadAttributes(t *testing.T) {
 	}
 }
 
-// :217-225: an agent id of 10 bytes fails. chip fails the read; this
+// An agent id of 10 bytes fails. chip fails the read; this
 // server reads the border router at construction and refuses it then.
 func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_InvalidLength(t *testing.T) {
 	t.Parallel()
@@ -146,7 +143,6 @@ func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_InvalidLength
 	}
 }
 
-// :227-236.
 func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_ValidLength(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
@@ -155,7 +151,6 @@ func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_ValidLength(t
 	}
 }
 
-// :238-247.
 func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
@@ -164,7 +159,6 @@ func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeSupported(t
 	}
 }
 
-// :249-265.
 func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeNotSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
@@ -173,7 +167,6 @@ func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeNotSupporte
 	}
 }
 
-// :267-278.
 func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequest(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
@@ -186,7 +179,6 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequest(t *test
 	}
 }
 
-// :280-291.
 func TestThreadBorderRouterManagementCluster_TestGetPendingDatasetRequest(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
@@ -199,7 +191,7 @@ func TestThreadBorderRouterManagementCluster_TestGetPendingDatasetRequest(t *tes
 	}
 }
 
-// :293-315: no active dataset, the fail-safe armed, a valid dataset and a
+// No active dataset, the fail-safe armed, a valid dataset and a
 // breadcrumb: the activation completes and the request succeeds.
 func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequest(t *testing.T) {
 	t.Parallel()
@@ -220,21 +212,19 @@ func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequest(t *test
 	}
 }
 
-// :317-335.
 func TestThreadBorderRouterManagementCluster_TestSetPendingDatasetRequest(t *testing.T) {
 	t.Parallel()
 	br := newFake()
 	s := newManagement(t, br, tbrm.FeaturePanChange, false, nil)
-	_, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset})
+	_, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: pendingDataset(7)})
 	if st != contract.StatusSuccess {
 		t.Fatalf("SetPendingDatasetRequest = %v", st)
 	}
-	if !slices.Equal(br.setPending, chipDataset) {
+	if !slices.Equal(br.setPending, pendingDataset(7)) {
 		t.Errorf("pending %x", br.setPending)
 	}
 }
 
-// :337-347.
 func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
@@ -244,7 +234,6 @@ func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeS
 	}
 }
 
-// :349-359.
 func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeNotSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
@@ -254,7 +243,6 @@ func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeN
 	}
 }
 
-// :361-375.
 func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequestFailsafeRequired(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
@@ -264,18 +252,23 @@ func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequestFailsafe
 	}
 }
 
-// :377-390.
+// With an activation to revert: at 043d5633 an expiry without one
+// does nothing (TestDriver_FailSafeExpiryWithoutMarkerDoesNothing).
 func TestThreadBorderRouterManagementCluster_TestFailSafeTimerExpired(t *testing.T) {
 	t.Parallel()
 	br := newFake()
-	s := newManagement(t, br, 0, false, nil)
-	s.OnFailSafeExpired(context.Background())
-	if !br.revertCalled {
-		t.Error("RevertActiveDataset not called")
+	br.notFound = true
+	s := newManagement(t, br, 0, true, nil)
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
+		t.Fatalf("SetActiveDatasetRequest = %v", st)
+	}
+	s.OnFailSafeExpired(context.Background(), 0)
+	if reverts, _ := br.counts(); reverts != 1 {
+		t.Errorf("RevertActiveDataset called %d times, want 1", reverts)
 	}
 }
 
-// :392-420: the activation waits, the fail-safe expires, the border router
+// The activation waits, the fail-safe expires, the border router
 // reports its cancelled activation: the cluster ignores it and answers
 // TIMEOUT, and writes no breadcrumb.
 func TestThreadBorderRouterManagementCluster_TestFailSafeExpiryRespondsTimeoutWhenDelegateCompletesInRevert(t *testing.T) {
@@ -285,9 +278,9 @@ func TestThreadBorderRouterManagementCluster_TestFailSafeExpiryRespondsTimeoutWh
 	bc := &breadcrumbs{}
 	s := newManagement(t, br, 0, true, bc)
 	crumb := uint64(42)
-	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: []byte{}, Breadcrumb: &crumb})
+	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb})
 	awaitStarted(t, br)
-	s.OnFailSafeExpired(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0)
 	if st := awaitStatus(t, answer); st != contract.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest = %v, want TIMEOUT", st)
 	}
@@ -296,7 +289,6 @@ func TestThreadBorderRouterManagementCluster_TestFailSafeExpiryRespondsTimeoutWh
 	}
 }
 
-// :422-444.
 func TestThreadBorderRouterManagementCluster_TestBreadcrumbHandling(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -304,9 +296,9 @@ func TestThreadBorderRouterManagementCluster_TestBreadcrumbHandling(t *testing.T
 	bc := &breadcrumbs{}
 	s := newManagement(t, br, 0, true, bc)
 	crumb := uint64(42)
-	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: []byte{}, Breadcrumb: &crumb})
+	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb})
 	awaitStarted(t, br)
-	br.release <- nil // the asynchronous completion (:438-439)
+	br.release <- nil // the asynchronous completion
 	if st := awaitStatus(t, answer); st != contract.StatusSuccess {
 		t.Errorf("SetActiveDatasetRequest = %v", st)
 	}
@@ -315,7 +307,7 @@ func TestThreadBorderRouterManagementCluster_TestBreadcrumbHandling(t *testing.T
 	}
 }
 
-// :446-465: a session that is not CASE is UNSUPPORTED_ACCESS; chip's
+// A session that is not CASE is UNSUPPORTED_ACCESS; chip's
 // AuthMode kNone, here PASE and a group message too.
 func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestRequiresCASE(t *testing.T) {
 	t.Parallel()
@@ -329,7 +321,6 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestRequires
 	}
 }
 
-// :467-482.
 func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestNotFoundReturnsEmpty(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -344,7 +335,6 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestNotFound
 	}
 }
 
-// :484-507.
 func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequestInvalidInState(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, true, nil)
@@ -353,21 +343,25 @@ func TestThreadBorderRouterManagementCluster_TestSetActiveDatasetRequestInvalidI
 	}
 }
 
-// :509-522.
+// With an activation to commit.
 func TestThreadBorderRouterManagementCluster_TestCommissioningComplete(t *testing.T) {
 	t.Parallel()
 	br := newFake()
-	s := newManagement(t, br, 0, false, nil)
-	s.OnCommissioningComplete(context.Background())
-	if !br.commitCalled {
-		t.Error("CommitActiveDataset not called")
+	br.notFound = true
+	s := newManagement(t, br, 0, true, nil)
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
+		t.Fatalf("SetActiveDatasetRequest = %v", st)
+	}
+	s.OnCommissioningComplete(context.Background(), 0)
+	if _, commits := br.counts(); commits != 1 {
+		t.Errorf("CommitActiveDataset called %d times, want 1", commits)
 	}
 }
 
 // TestThreadBorderRouterManagementCluster_FailsafeOfAnotherFabric pins
 // SetActiveDatasetRequest under a fail-safe armed for another fabric:
-// FAILSAFE_REQUIRED, as chip ThreadBorderRouterManagementCluster.cpp:212
-// at 6170af84 asks `IsFailSafeArmed(ctx->GetAccessingFabricIndex())`.
+// FAILSAFE_REQUIRED, as chip ThreadBorderRouterManagementCluster.cpp:242
+// at 043d5633 asks `IsFailSafeArmed(ctx->GetAccessingFabricIndex())`.
 func TestThreadBorderRouterManagementCluster_FailsafeOfAnotherFabric(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)

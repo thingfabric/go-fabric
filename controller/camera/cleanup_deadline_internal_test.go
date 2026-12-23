@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -26,7 +26,7 @@ import (
 func TestSettleBoundsItsGiveBacks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m := newManager(&fakeIO{}, clock.System{}, slog.New(slog.DiscardHandler))
+		m := newManager(&fakeIO{}, &fakeIO{}, &heardEvents{}, clock.System{}, slog.New(slog.DiscardHandler))
 		s := &allocationScope{}
 		var running atomic.Int32
 		var hadDeadline, laterSawEnded atomic.Bool
@@ -71,7 +71,7 @@ type cutWatchIO struct {
 	hadDeadline atomic.Bool
 }
 
-func (c *cutWatchIO) endSession(ctx context.Context, _ datatype.NodeID, _ datatype.EndpointNumber, _ uint16) error {
+func (c *cutWatchIO) endSession(ctx context.Context, _ sessionKey) error {
 	_, ok := ctx.Deadline()
 	c.hadDeadline.Store(ok)
 	<-ctx.Done()
@@ -89,7 +89,7 @@ func TestSweepEndSessionHasTheBudget(t *testing.T) {
 		io := &cutWatchIO{watchIO: serviceWatch{f.svc}}
 		w := newSessionWatch(context.Background(), io, clock.System{}, slog.New(slog.DiscardHandler))
 		start := time.Now()
-		if err := w.endLeftover(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9); err == nil {
+		if err := w.endLeftover(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9}); err == nil {
 			t.Error("an unanswered EndSession succeeded")
 		}
 		if took := time.Since(start); took != deviceCleanupBudget {

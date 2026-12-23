@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -17,7 +17,7 @@ import (
 )
 
 // The cases of matter.js packages/protocol/test/mdns/
-// MdnsServerAddressChangeTest.ts at db91886c (#4842), ported by meaning:
+// MdnsServerAddressChangeTest.ts at effbe2151 (#4842), ported by meaning:
 // the fake wire's addresses are the test network's interface details, and
 // CheckInterfaces is Network.checkInterfaces. The service's broadcast run
 // is ended after its first announcement (ServiceConnected), as the matter.js

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package appliance contains the servers of the appliance control
 // clusters a device of the laundry, kitchen or oven families carries
@@ -18,7 +18,7 @@
 // LaundryDryerControlsServer (packages/node/src/behaviors/<name>/
 // <Name>Server.ts) are empty subclasses — so the rules these servers add
 // are connectedhomeip's, at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20 (src/app/clusters/
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9 (src/app/clusters/
 // microwave-oven-control-server/, laundry-washer-controls-server/,
 // laundry-dryer-controls-server/). Each rule cites its line.
 package appliance
@@ -166,7 +166,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		if power == 0 {
 			// The cluster holds no start value: PowerSetting is the
 			// delegate's (connectedhomeip MicrowaveOvenControlCluster.cpp:109
-			// at 6170af84), and its example delegates start at kMaxPowerNum
+			// at 043d5633), and its example delegates start at kMaxPowerNum
 			// (chef-microwave-oven-control.h:96-98, microwave-oven-device.h:234,
 			// :248) — the start a zero takes here, as a zero CookTime takes
 			// DefaultCookTime (R2-P6-api-1592).
@@ -274,8 +274,9 @@ func (s *MicrowaveServer) powerLimits() (minPower, maxPower, step uint8) {
 	return s.uint8Value(mwo.AttrMinPower), s.uint8Value(mwo.AttrMaxPower), s.uint8Value(mwo.AttrPowerStep)
 }
 
-// checkPower is chip's power rule: within the limits and on a step from
-// the minimum, CONSTRAINT_ERROR otherwise (:251-260).
+// checkPower is chip's power rule: within the limits and on a step from the
+// minimum, CONSTRAINT_ERROR otherwise
+// (MicrowaveOvenControlCluster.cpp:251-260).
 func (s *MicrowaveServer) checkPower(p uint8) error {
 	minPower, maxPower, step := s.powerLimits()
 	if p < minPower || p > maxPower {
@@ -304,16 +305,18 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
-	// Only in Stopped (:206-207).
+	// Only in Stopped (MicrowaveOvenControlCluster.cpp:206-207).
 	if st := s.oven.OperationalState(ctx); st != operationalStopped {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "appliance: OperationalState %d is not Stopped", st)
 	}
-	// StartAfterSetting needs OperationalState's Start (:209-217).
+	// StartAfterSetting needs OperationalState's Start
+	// (MicrowaveOvenControlCluster.cpp:209-217).
 	if req.StartAfterSetting != nil && !s.oven.StartSupported(ctx) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: StartAfterSetting without OperationalState Start")
 	}
 	start := req.StartAfterSetting != nil && *req.StartAfterSetting
-	// CookMode defaults to the Normal mode, which must exist (:220-226).
+	// CookMode defaults to the Normal mode, which must exist
+	// (MicrowaveOvenControlCluster.cpp:220-226).
 	normal, ok := s.oven.NormalMode(ctx)
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: no Normal mode")
@@ -325,7 +328,8 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	if !s.oven.SupportedMode(ctx, mode) {
 		return nil, spec.Errorf(contract.StatusConstraintError, "appliance: CookMode %d not supported", mode)
 	}
-	// CookTime defaults to 30 s and lies within 1..MaxCookTime (:228-230).
+	// CookTime defaults to 30 s and lies within 1..MaxCookTime
+	// (MicrowaveOvenControlCluster.cpp:228-230).
 	cookTime := DefaultCookTime
 	if req.CookTime != nil {
 		cookTime = *req.CookTime
@@ -336,8 +340,9 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	var power, watt *uint8
 	values := map[datatype.AttributeID]any{mwo.AttrCookTime: cookTime}
 	if s.HasFeature(mwo.FeaturePowerAsNumber) {
-		// No WattSettingIndex (:239-242); PowerSetting defaults to the
-		// maximum and is checked against the limits (:251-260).
+		// No WattSettingIndex (MicrowaveOvenControlCluster.cpp:239-242);
+		// PowerSetting defaults to the maximum and is checked against the
+		// limits (:251-260).
 		if req.WattSettingIndex != nil {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: WattSettingIndex with PWRNUM")
 		}
@@ -352,8 +357,9 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 		power = &p
 		values[mwo.AttrPowerSetting] = p
 	} else {
-		// No PowerSetting (:278-280); WattSettingIndex defaults to the
-		// last index and must not exceed it (:283-291).
+		// No PowerSetting (MicrowaveOvenControlCluster.cpp:278-280);
+		// WattSettingIndex defaults to the last index and must not exceed it
+		// (:283-291).
 		if req.PowerSetting != nil {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: PowerSetting with WATTS")
 		}
@@ -371,7 +377,8 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	if err := s.oven.SetCookingParameters(ctx, mode, cookTime, start, power, watt); err != nil {
 		return nil, hostError("SetCookingParameters", err)
 	}
-	// On success CookTime becomes the requested one (:312-315).
+	// On success CookTime becomes the requested one
+	// (MicrowaveOvenControlCluster.cpp:312-315).
 	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values(values))
 }
 
@@ -386,11 +393,12 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
-	// Not in Error (:323-324).
+	// Not in Error (MicrowaveOvenControlCluster.cpp:323-324).
 	if st := s.oven.OperationalState(ctx); st == operationalStateErr {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "appliance: OperationalState is Error")
 	}
-	// The sum may not pass MaxCookTime (:327-330).
+	// The sum may not pass MaxCookTime
+	// (MicrowaveOvenControlCluster.cpp:327-330).
 	limit, current := s.MaxCookTime(), s.CookTime()
 	if req.TimeToAdd > limit || current > limit-req.TimeToAdd {
 		return nil, spec.Errorf(contract.StatusConstraintError, "appliance: %d + %d above MaxCookTime %d", current, req.TimeToAdd, limit)

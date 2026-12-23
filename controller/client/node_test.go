@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -61,7 +61,7 @@ func TestLifecycle(t *testing.T) {
 }
 
 // TestSettingsPersisted: disabled, autoSubscribe and the default
-// subscription are stored with the image (NetworkClient.ts:331-372) and
+// subscription are stored with the image (NetworkClient.ts:497-538) and
 // read back by the next node on the store; Erase removes them.
 func TestSettingsPersisted(t *testing.T) {
 	t.Parallel()

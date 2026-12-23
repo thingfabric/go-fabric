@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package fabrictest_test
 
@@ -48,14 +48,14 @@ func TestDeviceMulticastGroups(t *testing.T) {
 		t.Fatalf("fabrics %v, %v", fabrics, err)
 	}
 	fabric := fabrics[0].FabricIndex
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if err := p.Device.Act(func(n *node.Node) error {
 		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
 			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 				return contract.StatusSuccess
 			})
 		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
-			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
+			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(policy),
 		})
 		return err
 	}); err != nil {
@@ -99,14 +99,14 @@ func TestDeviceGroupSend(t *testing.T) {
 		t.Fatalf("fabrics %v, %v", fabrics, err)
 	}
 	fabric := fabrics[0].FabricIndex
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if err := p.Device.Act(func(n *node.Node) error {
 		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
 			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 				return contract.StatusSuccess
 			})
 		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
-			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
+			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(policy),
 		})
 		return err
 	}); err != nil {

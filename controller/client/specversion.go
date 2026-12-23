@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -8,8 +8,8 @@ import "fmt"
 // SpecVersion is a BasicInformation SpecificationVersion decoded into its
 // four component bytes, most significant first: 0x01040200 is version
 // 1.4.2, Reserved 0 — the layout matter.js documents for the attribute
-// (packages/types/src/clusters/basic-information.d.ts:168-200 at
-// db91886c; Specification.SPECIFICATION_VERSION 0x01060100 is 1.6.1,
+// (packages/types/src/clusters/basic-information.d.ts:169-200 at
+// effbe2151; Specification.SPECIFICATION_VERSION 0x01060100 is 1.6.1,
 // packages/model/src/common/Specification.ts:113). Compare versions by
 // [SpecVersion.Uint32], over all 32 bits, as the specification says.
 type SpecVersion struct {

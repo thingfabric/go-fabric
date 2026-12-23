@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package der is the module's one decoder of DER as a tree of nodes, for
 // input nobody vouches for: a device's attestation certificates and
@@ -174,7 +174,7 @@ func readLenient(data []byte, maxLengthOctets int) (tag byte, content, rest []by
 	if length&0x80 != 0 {
 		ll := length & 0x7f
 		if ll == 0 {
-			return 0, nil, nil, errors.New("der: DER forbids the indefinite-length encoding")
+			return 0, nil, nil, errors.New("der: indefinite length, which only BER has")
 		}
 		if ll > maxLengthOctets {
 			return 0, nil, nil, errors.New("der: DER length exceeds the maximum")
@@ -244,7 +244,7 @@ func readStrict(data []byte) (tag byte, content, rest []byte, err error) {
 	if b&0x80 != 0 {
 		octets := length
 		if octets == 0 {
-			return 0, nil, nil, errors.New("der: DER forbids the indefinite-length encoding")
+			return 0, nil, nil, errors.New("der: indefinite length, which only BER has")
 		}
 		length = 0
 		for range octets {

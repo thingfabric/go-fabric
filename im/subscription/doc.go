@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package subscription implements the Matter subscription state
 // machine layered on top of the [im] message codecs.
@@ -33,7 +33,7 @@
 // Subscriptions survive a restart the way matter.js keeps them
 // (docs/adr/0008): [Subscription.PeerSubscription] captures the persisted
 // form, [Manager.Restore] re-creates a former subscription under its old
-// id, and [Manager.SetOnSubscriptionTerminated] tells a subscription that
+// id, and [State.Ended] tells a subscription that
 // ended for good apart from one that merely lost its session. The bridge
 // drives the rest — the store, the CASE session to the controller, the
 // priming report.

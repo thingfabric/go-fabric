@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors in subscribe.go's change-notifier
 // wiring: wireMeasurementListeners, wireAttributeNotifiers,
-// detachListenersOfGeneration, reportServerChange and pathMemory.refresh
+// detachListenersOfGeneration, reportServerChange and valueMemory.refresh
 // (phase 8 wave 2b, #602, decision 692). The wiring is called directly on
 // an assembled topology; every assertion counts registrations or reads a
 // DataVersion, synchronously.
@@ -298,7 +298,7 @@ func TestPathMemoryRefreshLeavesAnUnheldPathUnheldW2B2b(t *testing.T) {
 	ep := assembleW2B2b(t, src).Bridged()[0]
 	p := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: datatype.ClusterID(cluster), Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 
-	m := &pathMemory{ep: ep, last: map[im.ConcreteAttributePath]attributeReading{}}
+	m := newValueMemory(ep)
 	m.refresh(p)
 	if !m.settle(p) {
 		t.Fatal("a path refresh found unheld settles as unmoved: refresh stored a reading of it")

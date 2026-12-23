@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo
 
@@ -30,9 +30,9 @@ func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 	heatBefore, _ := srv.MatterRead(ctx, tdef.AttrOccupiedHeatingSetpoint)
 	coolBefore, _ := srv.MatterRead(ctx, tdef.AttrOccupiedCoolingSetpoint)
 	srv.mu.Lock()
-	srv.minSetpointDeadBand = 127 // 12.7 °C: wider than the limits leave room for
+	srv.setpoints.deadband = 1270 // 12.7 °C: wider than the limits leave room for
 	srv.mu.Unlock()
-	err := srv.SetOccupiedHeatingSetpoint(context.Background(), srv.maxHeat)
+	err := srv.SetOccupiedHeatingSetpoint(context.Background(), int16(srv.setpoints.heat.max))
 	if !errors.Is(err, ErrSetpoints) {
 		t.Fatalf("SetOccupiedHeatingSetpoint the reconcile cannot fit: %v, want ErrSetpoints", err)
 	}
@@ -61,5 +61,21 @@ func TestSetpointHoldOutsideTheEnumIsRefused(t *testing.T) {
 	}
 	if srv.hold != 1 {
 		t.Errorf("a refused hold changed TemperatureSetpointHold to %d", srv.hold)
+	}
+}
+
+// TestLocalTemperatureIsACopy: a host that reuses the variable it handed
+// over does not change the attribute behind the server's back.
+func TestLocalTemperatureIsACopy(t *testing.T) {
+	t.Parallel()
+	srv := mustServer(NewThermostat(DefaultThermostatConfig()))
+	v := int16(2100)
+	if err := srv.SetLocalTemperature(context.Background(), &v); err != nil {
+		t.Fatal(err)
+	}
+	v = 1500
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if got, _ := srv.MatterRead(ctx, tdef.AttrLocalTemperature); got != int16(2100) {
+		t.Errorf("LocalTemperature %v, want 2100", got)
 	}
 }

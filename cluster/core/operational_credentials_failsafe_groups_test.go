@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -22,8 +22,8 @@ import (
 )
 
 // TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut: a fail-safe that
-// expires after AddNOC reverts the fabric with "the equivalent effect of
-// invoking the RemoveFabric command" (core§11.9.7.2 step 6; matter.js
+// expires after AddNOC reverts the fabric as a RemoveFabric
+// would (Core §11.10.7.2 step 7; matter.js
 // FailsafeContext.rollback deletes the fabric, and FabricManager's deleted
 // events reach every fabric-scoped holder). The revert therefore runs the
 // OnFabricRemoved hook — the one surface through which the host forgets
@@ -64,10 +64,10 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		CaseAdminSubject: 0x0001_0203_0405_0607,
 		AdminVendorId:    0x1234,
 	})
-	if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+	if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC: %+v, %v", resp, err)
 	}
-	idx := resp.(core.NOCResponse).FabricIndex
+	idx := nocAnswer(resp).FabricIndex
 
 	// The controller provisions a group before CommissioningComplete.
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr})
@@ -75,7 +75,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
-	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(core.GroupKeySetStruct{
+	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(keySet{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 	})); err != nil {
 		t.Fatal(err)

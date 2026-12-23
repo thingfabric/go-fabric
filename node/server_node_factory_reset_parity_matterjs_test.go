@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -93,7 +93,7 @@ func assertFactoryState(t *testing.T, d *fabrictest.Device, s resetStores, wantR
 }
 
 // TestServerNodeFactoryResetParityMatterJS ports the factory-reset cases of
-// matter.js packages/node/test/node/ServerNodeTest.ts at 862ad75f. A Go
+// matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151. A Go
 // node is single-use: node.FactoryReset removes the fabrics through the
 // RemoveFabric fan-out, stops the node and erases its stores, and the host
 // — fabrictest.Device.FactoryReset here — builds the node that comes back

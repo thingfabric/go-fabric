@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -21,8 +21,8 @@ import (
 
 // --- device: a smoke and CO alarm ---------------------------------------------
 
-// smokeExpiryDate is the alarm's end of service, 2036-01-01, in Matter
-// epoch seconds (seconds since 2000-01-01 UTC).
+// smokeExpiryDate is the alarm's end of service, 2036-01-01, as the wire has
+// it: in seconds since 2000 (UTC).
 var smokeExpiryDate = uint32(time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC).Sub(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) / time.Second)
 
 // demoSmokeAlarm is a battery-powered smoke and CO alarm.
@@ -117,7 +117,7 @@ func (a *demoSmokeAlarm) SelfTest(ctx context.Context) error {
 }
 
 // selfTestBusy are the ExpressedStates in which the alarm refuses a self
-// test (resource :201-204: SmokeAlarm, CoAlarm, Testing,
+// test (smoke-co-alarm-cluster.resource.ts:201-204 at effbe2151: SmokeAlarm, CoAlarm, Testing,
 // InterconnectSmoke, InterconnectCO — BUSY to a SelfTestRequest).
 var selfTestBusy = []smokedef.ExpressedStateEnum{
 	smokedef.ExpressedStateSmokeAlarm, smokedef.ExpressedStateCoAlarm, smokedef.ExpressedStateTesting,
@@ -162,15 +162,16 @@ func (a *demoSmokeAlarm) update(ctx context.Context, change func(*smokedef.State
 // --- device: a front-door lock ---------------------------------------------------
 
 // demoLock is a motorised door lock with a user database: the device kit's
-// DoorLock server serves users with PIN credentials, the three schedule
-// kinds, PINs over the air and Unbolting, with the limits matter.js's CHIP
-// test lock states (support/chip-testing/src/AllClustersTestInstance.ts:
-// 704-724 at 862ad75f), and keeps its users, credentials and schedules in
-// the node's store under the lock's StableKey. It emits LockOperation after
-// every successful remote command and LockOperationError for a refused
-// one; the device reports a jam on its own (control hook `lock jam`), which
-// the server reads back as LockState NotFullyLocked. A jammed bolt refuses
-// LockDoor / UnlockDoor, which the controller sees as FAILURE.
+// DoorLock server serves users with PIN, RFID, finger and face credentials,
+// the three schedule kinds, PINs over the air and Unbolting, with the limits
+// matter.js's CHIP test lock states
+// (support/chip-testing/src/AllClustersTestInstance.ts:733-768 at effbe2151),
+// and keeps its users, credentials and schedules in the node's store under
+// the lock's StableKey. It emits LockOperation after every successful remote
+// command and LockOperationError for a refused one; the device reports a jam
+// on its own (control hook `lock jam`), which the server reads back as
+// LockState NotFullyLocked. A jammed bolt refuses LockDoor / UnlockDoor,
+// which the controller sees as FAILURE.
 type demoLock struct {
 	name string
 	notifier
@@ -192,7 +193,7 @@ func newDemoLock(name string) *demoLock { return &demoLock{name: name, locked: t
 func (l *demoLock) declaration() device.Declaration {
 	users, pinUsers, perUser := uint16(10), uint16(10), uint8(5)
 	rules, maxPIN, minPIN := lockdef.CredentialRulesSingle, uint8(8), uint8(4)
-	rfidUsers, maxRFID, minRFID := uint16(10), uint8(20), uint8(8)
+	rfidUsers, maxRFID, minRFID := uint16(10), uint8(20), uint8(4)
 	weekDay, yearDay, holiday := uint8(10), uint8(10), uint8(10)
 	wrongCodes, disable, relock := uint8(3), uint8(10), uint32(60)
 	return lockdef.Declare{

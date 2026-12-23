@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -203,10 +203,10 @@ func (h *hookLog) wait(t *testing.T, want client.ConnectionState) {
 // TestDefaultSubscription: a newly commissioned node reads first
 // (NetworkClient.ts:137-143) and then subscribes, sustained, with the
 // versions the read brought as filters and the event minimum
-// (:149-156, ClientNodeInteraction.ts:128); a re-subscription after the
+// (:149-156, ClientNodeInteraction.ts:136); a re-subscription after the
 // loss carries the refreshed filters and the event minimum past the
-// highest event seen (ClientNodeInteraction.ts:148-155). The next node on
-// the store bootstraps with a read carrying them (SustainedSubscription.ts:187-204).
+// highest event seen (ClientNodeInteraction.ts:162-168). The next node on
+// the store bootstraps with a read carrying them (SustainedSubscription.ts:209-223).
 func TestDefaultSubscription(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -330,7 +330,7 @@ func TestDefaultSubscription(t *testing.T) {
 }
 
 // TestIncludeKnownVersions: a read carries the cached versions unless
-// IncludeKnownVersions (ClientNodeInteraction.ts:103-108), and not when
+// IncludeKnownVersions (ClientNodeInteraction.ts:92-94), and not when
 // its fabric filter differs from the default subscription's.
 func TestIncludeKnownVersions(t *testing.T) {
 	t.Parallel()
@@ -378,7 +378,7 @@ func TestIncludeKnownVersions(t *testing.T) {
 	})
 }
 
-// TestConnectionStateTable is NetworkClient.ts:223-235.
+// TestConnectionStateTable is NetworkClient.ts:382-395.
 func TestConnectionStateTable(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -403,7 +403,7 @@ func TestConnectionStateTable(t *testing.T) {
 }
 
 // TestWriteAndInvokeForward: Write and Invoke go to the peer
-// (ClientNodeInteraction.ts:175-186, :197-210); the image is not touched.
+// (ClientNodeInteraction.ts:188-199, :212-225); the image is not touched.
 func TestWriteAndInvokeForward(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -469,7 +469,7 @@ func TestSustainedHostSubscriptionKeepsEventFilters(t *testing.T) {
 		done := make(chan result, 1)
 		go func() {
 			s, err := sn.node.Subscribe(ctx, interaction.SubscribeRequest{
-				Events: []im.ConcreteEventPath{{}}, EventFilters: []im.EventMinimumNumber{{EventMin: 0}}, Sustain: true,
+				Events: []im.ConcreteEventPath{{}}, EventFilters: []im.EventMinimumNumber{{EventMin: 0}}, Sustain: &interaction.SustainOptions{},
 			})
 			done <- result{s, err}
 		}()
@@ -502,7 +502,7 @@ func (s *scripted) within(t *testing.T, d time.Duration) (msg, bool) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := s.peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+			plain, _, err := s.peer.Decrypt(&hdr, b[hl:])
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -556,7 +556,7 @@ func (s *scripted) nextAdvancing(t *testing.T) msg {
 // a newly commissioned node's initial read runs leaves the node without a
 // default subscription — the sync re-checks the node after the read, and
 // a subscription that completes after the Stop closes. Mirrors matter.js
-// NetworkClient.ts:113-131 and :207-221 (isCurrent after subscribe).
+// NetworkClient.ts:114-132 and :208-222 (isCurrent after subscribe).
 func TestStopDuringInitialReadEstablishesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Tests for global attribute (FeatureMap 0xFFFC, ClusterRevision 0xFFFD),
 // OccupancySensing server, Pressure/BooleanState extras, luxToMatter edge cases,
@@ -462,13 +462,13 @@ func TestElectricalEnergyServer_MatterRead_Unknown(t *testing.T) {
 // has one entry per measurement type the server serves — Voltage,
 // ActiveCurrent, ActivePower and Frequency, each within its attribute's
 // constraint — and NumberOfMeasurementTypes is their count, as the
-// cluster's model text asks ("an entry for ActivePower, as well as any
-// other measurement types implemented by this server").
+// cluster's model text asks (ActivePower's entry and one for each further
+// type served).
 func TestElectricalPowerAccuracyPerServedType(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
-	list, ok := v.([]measurement.AccuracyStruct)
+	list, ok := v.([]epmdef.MeasurementAccuracyStruct)
 	if !ok {
 		t.Fatalf("Accuracy = %T", v)
 	}
@@ -486,7 +486,7 @@ func TestElectricalPowerAccuracyPerServedType(t *testing.T) {
 	}
 	for i, w := range want {
 		e := list[i]
-		if e.MeasurementType != uint16(w.typ) || e.MinMeasuredValue != w.min || e.MaxMeasuredValue != w.max ||
+		if e.MeasurementType != w.typ || e.MinMeasuredValue != w.min || e.MaxMeasuredValue != w.max ||
 			len(e.AccuracyRanges) != 1 || e.AccuracyRanges[0].RangeMin != w.min || e.AccuracyRanges[0].RangeMax != w.max {
 			t.Errorf("Accuracy[%d] = %+v, want type %d over %d..%d", i, e, w.typ, w.min, w.max)
 		}

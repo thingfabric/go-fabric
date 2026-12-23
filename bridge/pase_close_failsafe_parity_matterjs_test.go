@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -30,12 +30,15 @@ type armedFailSafe struct{ armed atomic.Bool }
 func (f *armedFailSafe) FailSafeArmed() bool                         { return f.armed.Load() }
 func (f *armedFailSafe) ExpireFailSafeArmedOverPASE(context.Context) { f.armed.Store(false) }
 func (f *armedFailSafe) ExpireFailSafeOnPASEClosed(context.Context)  { f.armed.Store(false) }
+func (f *armedFailSafe) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
+	f.armed.Store(false)
+}
 
 // TestPeerCloseSessionOnPASEEndsTheFailSafe: the peer's CloseSession on a
 // PASE session ends the fail-safe (matter.js
 // packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151;
-// connectedhomeip src/app/server/CommissioningWindowManager.cpp:623-637 at
-// 6170af84); one on a CASE session does not reach the fail-safe, as in
+// connectedhomeip src/app/server/CommissioningWindowManager.cpp:676-690 at
+// 043d5633); one on a CASE session does not reach the fail-safe, as in
 // connectedhomeip — matter.js would end a fail-safe that CASE session
 // armed (by_design BD-chip-FailSafeEndsOnPASECloseOnly).
 func TestPeerCloseSessionOnPASEEndsTheFailSafe(t *testing.T) {
@@ -54,13 +57,13 @@ func TestPeerCloseSessionOnPASEEndsTheFailSafe(t *testing.T) {
 		}
 		fs.armed.Store(true)
 		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 7, MessageCounter: 1}, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 7, MessageCounter: 1}, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatal(err)
 		}
 		if !fs.armed.Load() {
 			t.Fatal("a CASE session's CloseSession ended the fail-safe")
 		}
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 1}, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 9, MessageCounter: 1}, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatal(err)
 		}
 		if fs.armed.Load() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package docscheck
 
@@ -254,12 +254,10 @@ var variableKeySites = map[string][]string{
 	"node/nonvolatile.go:nonVolatile.PersistWrite": {
 		"nonvolatile.<key>.<cluster>.<attribute>", "nonvolatile.@<endpoint>.<cluster>.<attribute>", "bridged_user_label.<key>",
 	},
-	// PersistWrite's key, never a bridged_user_label one
-	"node/nonvolatile.go:nonVolatile.storeHeld": {
-		"nonvolatile.<key>.<cluster>.<attribute>", "nonvolatile.@<endpoint>.<cluster>.<attribute>",
+	// PersistWrite's key
+	"node/nonvolatile.go:nonVolatile.set": {
+		"nonvolatile.<key>.<cluster>.<attribute>", "nonvolatile.@<endpoint>.<cluster>.<attribute>", "bridged_user_label.<key>",
 	},
-	// PersistWrite's key, a bridged_user_label one only
-	"node/nonvolatile.go:nonVolatile.storeLabel": {"bridged_user_label.<key>"},
 	// bindingKeyRoot + key, or + "@" + the endpoint number
 	"node/persist.go:persisted.bindingConfig": {"binding.<key>", "binding.@<endpoint>"},
 	// SetSettings of configVersionValues: rootConfigVersionKey and

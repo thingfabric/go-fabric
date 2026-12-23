@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The whole-node cases of matter.js
 // packages/node/test/endpoint/validation/ConstructionValidationTest.ts and
-// RuntimeValidationTest.ts at 862ad75f — the ones endpoint's ports
+// RuntimeValidationTest.ts at effbe2151 — the ones endpoint's ports
 // (TestConstructionValidationParityMatterJS,
 // TestRuntimeValidationParityMatterJS) skip with "needs a whole node": a
 // strict node in its default configuration, an unknown mode, and a node in

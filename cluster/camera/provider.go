@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
 
 package camera
 
@@ -26,8 +28,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp: the commands and the checks of the ICE servers;
+//   - examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp: the rules cited below.
+
 // MaxSessionID is the highest WebRTC session id (chip
-// WebRTCTransportProviderCluster.cpp:42).
+// WebRTCTransportProviderCluster.cpp:41).
 const MaxSessionID uint16 = 65534
 
 // ErrNoProviderPort reports a WebRtcTransportProvider built without its
@@ -52,7 +58,7 @@ type ProviderConfig struct {
 	Streams StreamSource
 	// UTCTimeKnown reports whether the node's UTCTime is not null — a
 	// turns: or stuns: ICE server needs it. nil reports known, as the
-	// camera app's IsUTCTimeNull (webrtc-provider-manager.cpp:830-836).
+	// camera app's IsUTCTimeNull (webrtc-provider-manager.cpp:937-943).
 	UTCTimeKnown func() bool
 	// MaxSessions bounds the provider's sessions, CurrentSessions entries
 	// the host set included: a new session over it is refused before a
@@ -61,7 +67,7 @@ type ProviderConfig struct {
 	// the requestor is then sent End with OutOfResources. The bound of the
 	// camera app's delegate, kMaxConcurrentWebRTCSessions (5; connectedhomeip
 	// examples/camera-app/linux/src/clusters/webrtc-provider/
-	// webrtc-provider-manager.cpp:39 at 6170af84). 0 is no bound beyond the
+	// webrtc-provider-manager.cpp:39 at 043d5633). 0 is no bound beyond the
 	// session ids; negative is [ErrNegativeMaxSessions]. The refused
 	// SolicitOffer answers DeferredOffer false (decision 621). Its End has
 	// no deadline of its own: the PeerConnector's response timeouts bound
@@ -102,8 +108,8 @@ type ProviderConfig struct {
 	// without a bound it is inert. connectedhomeip's camera app cleans
 	// up on time only a session whose peer connection reported no state
 	// within 30 s (kConnectionTimeoutSeconds, webrtc-provider-manager.cpp:40,
-	// the timer :305-306, :526-527, cancelled at :1163, the cleanup
-	// :1408-1420 at 6170af84): a value below that lets a session still
+	// the timer :334-335, :602-603, cancelled at :1309, the cleanup
+	// :1549-1561 at 043d5633): a value below that lets a session still
 	// being set up be taken. A camera run against the certification cases keeps 0, or a
 	// value longer than the run, as those cases expect the refusal.
 	EvictIdle time.Duration
@@ -148,7 +154,7 @@ type ProviderConfig struct {
 // requestor's node and fabric matched on every signal — while the
 // [wpdef.ProviderPort] runs the WebRTC stack. The streams are checked against
 // the camera's [StreamSource]. Mirrors WebRTCTransportProviderCluster.cpp
-// at 6170af84 (matter.js's server is the generated behaviour). The
+// at 043d5633 (matter.js's server is the generated behaviour). The
 // camera's own signals to the requestor — [Provider.Offer], [Provider.Answer],
 // [Provider.IceCandidates], [Provider.End] — go through the
 // [PeerConnector] the node attaches (provider_peer.go).
@@ -196,10 +202,6 @@ type Provider struct {
 	// ends sends the End of a SolicitOffer refused at a session bound
 	// (provider_cap.go).
 	ends endQueue
-	// refuseForTests, nil in production, stands for a table the schema
-	// refuses: a non-nil error from it fails [Provider.change] before the
-	// store, as a refused value does.
-	refuseForTests func() error
 }
 
 // Compile-time assertions.
@@ -229,8 +231,8 @@ func (p *Provider) MatterClose(ctx context.Context) error {
 	return errors.Join(p.ends.life.Close(ctx), p.srv.MatterClose(ctx))
 }
 
-// NewProvider builds a WebRtcTransportProvider server with no session
-// (chip's constructor takes no configuration, :216-219).
+// NewProvider builds a WebRtcTransportProvider server with no session, as
+// chip's constructor does (WebRTCTransportProviderCluster.cpp:245-255).
 func NewProvider(cfg ProviderConfig) (*Provider, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoProviderPort
@@ -273,10 +275,10 @@ func (p *Provider) Sessions() []wpdef.WebRTCSessionStruct {
 }
 
 // UpsertSession implements [wpdef.Host]. Mirrors chip UpsertSession
-// (:308-330): the session of the id is replaced in place, else appended.
-// A table the schema refuses is not stored; the error says why. ctx is
-// the host's: entered (internal/hostcall.Enter), the change's observers
-// see it, and the call is not abortable.
+// (WebRTCTransportProviderCluster.cpp:372-394): the session of the id is
+// replaced in place, else appended. A table the schema refuses is not stored;
+// the error says why. ctx is the host's: entered (internal/hostcall.Enter),
+// the change's observers see it, and the call is not abortable.
 func (p *Provider) UpsertSession(ctx context.Context, session wpdef.WebRTCSessionStruct) error {
 	return p.upsertSession(hostcall.Enter(ctx), contract.OriginHostSet, session)
 }
@@ -294,8 +296,8 @@ func (p *Provider) upsertSession(ctx context.Context, origin contract.Origin, se
 }
 
 // RemoveSession implements [wpdef.Host]. Mirrors chip RemoveSession
-// (:332-348): only a removal reports a change. ctx is the host's, entered
-// as [Provider.UpsertSession] enters it.
+// (WebRTCTransportProviderCluster.cpp:396-412): only a removal reports a
+// change. ctx is the host's, entered as [Provider.UpsertSession] enters it.
 func (p *Provider) RemoveSession(ctx context.Context, sessionID uint16) {
 	_ = p.removeSession(hostcall.Enter(ctx), contract.OriginHostSet, sessionID) // a shorter table the schema refused before cannot fail now
 }
@@ -334,41 +336,32 @@ func (p *Provider) removeSessionReport(ctx context.Context, origin contract.Orig
 // and a refused commit's values never become canonical (rollback,
 // :1539-1540). The table is published under ctx.
 func (p *Provider) change(ctx context.Context, origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
-	tx, tell := begin(ctx, p.srv)
-	defer tell() // after pub's release, or op's: see begin
-	p.pub.Lock()
-	defer p.pub.Unlock()
-	next, changed := edit(p.Sessions())
-	if !changed {
-		return nil
-	}
-	if next == nil {
-		next = []wpdef.WebRTCSessionStruct{}
-	}
-	if p.refuseForTests != nil {
-		if err := p.refuseForTests(); err != nil {
-			return fmt.Errorf("camera: CurrentSessions: %w", err)
-		}
-	}
+	type sessions = []wpdef.WebRTCSessionStruct
 	var now time.Time
-	if p.activity != nil {
-		now = p.clock.Now()
+	table := kept[sessions]{
+		pub: &p.pub, mu: &p.mu, state: &p.sessions, clone: deepcopy.Each[wpdef.WebRTCSessionStruct],
+		then: func() { p.stampLocked(now) },
 	}
-	keep := func() {
-		p.mu.Lock()
-		p.sessions = next
-		p.stampLocked(now)
-		p.mu.Unlock()
-	}
-	if err := tx.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := table.change(ctx, p.srv, origin, func(next *sessions) map[datatype.AttributeID]any {
+		list, changed := edit(*next)
+		if !changed {
+			return nil
+		}
+		*next = nonNil(list)
+		if p.activity != nil {
+			now = p.clock.Now()
+		}
+		value := deepcopy.Each(*next)
+		return wpdef.Patch{CurrentSessions: &value}.AttributeValues()
+	}); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
 }
 
-// generateSessionID is chip's GenerateSessionId (:371-398): the next id
-// no session holds, wrapping after 65534; RESOURCE_EXHAUSTED when all are
-// in use.
+// generateSessionID is chip's GenerateSessionId
+// (WebRTCTransportProviderCluster.cpp:435-462): the next id no session holds,
+// wrapping after 65534; RESOURCE_EXHAUSTED when all are in use.
 func (p *Provider) generateSessionID() (uint16, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -385,8 +378,9 @@ func (p *Provider) generateSessionID() (uint16, error) {
 	return 0, spec.Errorf(contract.StatusResourceExhausted, "WebRtcTransportProvider: every session id is in use")
 }
 
-// peerOf is the invoker's node (chip's GetNodeIdFromCtx, :54-62: 0, the
-// undefined node, without a CASE session) and fabric.
+// peerOf is the invoker's node (chip's GetNodeIdFromCtx,
+// WebRTCTransportProviderCluster.cpp:53-62: 0, the undefined node, without a
+// CASE session) and fabric.
 func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIndex) {
 	subject := contract.SubjectOf(ctx)
 	fabric, _ = subject.AccessingFabric()
@@ -396,8 +390,9 @@ func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIn
 	return node, fabric
 }
 
-// matchingSession is chip's CheckForMatchingSession (:350-369): the
-// session of the id, if the invoker is its peer on its fabric.
+// matchingSession is chip's CheckForMatchingSession
+// (WebRTCTransportProviderCluster.cpp:414-433): the session of the id, if the
+// invoker is its peer on its fabric.
 func (p *Provider) matchingSession(ctx context.Context, id uint16) (wpdef.WebRTCSessionStruct, bool) {
 	node, fabric := peerOf(ctx)
 	p.mu.Lock()
@@ -410,32 +405,33 @@ func (p *Provider) matchingSession(ctx context.Context, id uint16) (wpdef.WebRTC
 	return wpdef.WebRTCSessionStruct{}, false
 }
 
-// checkICEServers is chip's ICEServersFollowsSpecConstraints (:133-209):
-// at most 10 servers of at most 10 URLs of at most 2000 characters, a
-// username of at most 508 and a credential of at most 512 bytes, a CAID
-// up to 65534 — CONSTRAINT_ERROR otherwise.
+// checkICEServers is chip's ICEServersFollowsSpecConstraints
+// (WebRTCTransportProviderCluster.cpp:132-208): at most 10 servers of at most
+// 10 URLs of at most 2000 characters, a username of at most 508 and a
+// credential of at most 512 bytes, a CAID up to 65534 — CONSTRAINT_ERROR
+// otherwise.
 func checkICEServers(servers *[]wpdef.ICEServerStruct) error {
 	if servers == nil {
 		return nil
 	}
-	if len(*servers) > 10 { // :144
+	if len(*servers) > 10 {
 		return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: %d ICE servers", len(*servers))
 	}
 	for _, s := range *servers {
-		if len(s.Urls) > 10 { // :158
+		if len(s.Urls) > 10 {
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: %d ICE server URLs", len(s.Urls))
 		}
 		for _, u := range s.Urls {
-			if len(u) > 2000 { // :166
+			if len(u) > 2000 {
 				return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server URL of %d characters", len(u))
 			}
 		}
 		switch {
-		case s.Username != nil && len(*s.Username) > 508: // :182
+		case s.Username != nil && len(*s.Username) > 508:
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server username of %d bytes", len(*s.Username))
-		case s.Credential != nil && len(*s.Credential) > 512: // :189
+		case s.Credential != nil && len(*s.Credential) > 512:
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server credential of %d bytes", len(*s.Credential))
-		case s.Caid != nil && *s.Caid > 65534: // :196
+		case s.Caid != nil && *s.Caid > 65534:
 			return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICE server CAID %d", *s.Caid)
 		}
 	}
@@ -443,8 +439,9 @@ func checkICEServers(servers *[]wpdef.ICEServerStruct) error {
 }
 
 // checkTurnsOrStuns is chip's CheckTurnsOrStunsRequiresUTCTime
-// (:447-495) with HasTurnsOrStunsScheme (:107-115): a turns: or stuns: URL
-// needs a known UTCTime (INVALID_IN_STATE).
+// (WebRTCTransportProviderCluster.cpp:511-559) with HasTurnsOrStunsScheme
+// (:106-113): a turns: or stuns: URL needs a known UTCTime
+// (INVALID_IN_STATE).
 func (p *Provider) checkTurnsOrStuns(servers *[]wpdef.ICEServerStruct) error {
 	if servers == nil || p.cfg.UTCTimeKnown == nil || p.cfg.UTCTimeKnown() {
 		return nil
@@ -459,10 +456,11 @@ func (p *Provider) checkTurnsOrStuns(servers *[]wpdef.ICEServerStruct) error {
 	return nil
 }
 
-// streamID is chip's ValidateStreamID (:497-538) for a deprecated
-// VideoStreamID or AudioStreamID: absent leaves the kind out, null asks
-// for automatic selection (INVALID_IN_STATE without an allocated stream),
-// an id must name an allocated stream (DYNAMIC_CONSTRAINT_ERROR).
+// streamID is chip's ValidateStreamID
+// (WebRTCTransportProviderCluster.cpp:561-602) for a deprecated VideoStreamID
+// or AudioStreamID: absent leaves the kind out, null asks for automatic
+// selection (INVALID_IN_STATE without an allocated stream), an id must name
+// an allocated stream (DYNAMIC_CONSTRAINT_ERROR).
 func (p *Provider) streamID(id *spec.Nullable[uint16], video bool) (*[]uint16, error) {
 	if id == nil {
 		return nil, nil
@@ -472,18 +470,19 @@ func (p *Provider) streamID(id *spec.Nullable[uint16], video bool) (*[]uint16, e
 		kind, has = "video", len(p.view.videos()) > 0
 	}
 	if id.Null {
-		if !has { // :517
+		if !has {
 			return nil, spec.Errorf(contract.StatusInvalidInState, "WebRtcTransportProvider: no allocated %s stream", kind)
 		}
 		return &[]uint16{}, nil
 	}
-	if !p.view.allocated(id.Value, video) { // :531
+	if !p.view.allocated(id.Value, video) {
 		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: %s stream %d is not allocated", kind, id.Value)
 	}
 	return &[]uint16{id.Value}, nil
 }
 
-// streamList is chip's ValidateStreams (:540-592) for VideoStreams or
+// streamList is chip's ValidateStreams
+// (WebRTCTransportProviderCluster.cpp:604-656) for VideoStreams or
 // AudioStreams: INVALID_IN_STATE without allocated streams, ALREADY_EXISTS
 // for a duplicate, DYNAMIC_CONSTRAINT_ERROR for an id not allocated.
 func (p *Provider) streamList(in *[]uint16, video bool, out *[]uint16) (*[]uint16, error) {
@@ -494,18 +493,18 @@ func (p *Provider) streamList(in *[]uint16, video bool, out *[]uint16) (*[]uint1
 	if video {
 		kind, has = "video", len(p.view.videos()) > 0
 	}
-	if !has { // :567
+	if !has {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "WebRtcTransportProvider: no allocated %s stream", kind)
 	}
 	seen := map[uint16]bool{}
 	for _, id := range *in {
-		if seen[id] { // :576
+		if seen[id] {
 			return nil, spec.Errorf(contract.StatusAlreadyExists, "WebRtcTransportProvider: %s stream %d twice", kind, id)
 		}
 		seen[id] = true
 	}
 	for _, id := range *in {
-		if !p.view.allocated(id, video) { // :587
+		if !p.view.allocated(id, video) {
 			return nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: %s stream %d is not allocated", kind, id)
 		}
 	}
@@ -523,54 +522,54 @@ type offerRequest struct {
 }
 
 // checkConstraints is the data model validation both offers open with
-// (SolicitOffer :597-643, ProvideOffer :858-901): the usage, one stream
-// field at least, the ICE servers and the transport policy.
-// Mirrors chip WebRTCTransportProviderCluster.cpp:866-872 and :982-988: a ProvideOffer naming none
-// of VideoStreamID, AudioStreamID, VideoStreams, AudioStreams is INVALID_COMMAND. matter.js has no provider
-// server (WebRtcTransportProviderServer.ts:14).
-// A session that names no stream — as the port may return one — fails
-// CurrentSessions' "O.a+" and is not stored (FAILURE; review II,
-// R2-P6-par-1304).
+// (SolicitOffer WebRTCTransportProviderCluster.cpp:663-709, ProvideOffer
+// :921-967): the usage, one stream field at least, the ICE servers and the
+// transport policy. Mirrors chip WebRTCTransportProviderCluster.cpp:930-936
+// and :1075-1081: a ProvideOffer naming none of VideoStreamID, AudioStreamID,
+// VideoStreams, AudioStreams is INVALID_COMMAND. matter.js has no provider
+// server (WebRtcTransportProviderServer.ts:14). A session that names no
+// stream — as the port may return one — fails CurrentSessions' "O.a+" and is
+// not stored (FAILURE; review II, R2-P6-par-1304).
 func checkConstraints(r offerRequest) error {
 	switch {
-	case r.usage > usageLiveView: // :601-605, :859-863
+	case r.usage > usageLiveView:
 		return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: StreamUsage %d", r.usage)
-	case r.videoID == nil && r.audioID == nil && r.videoStreams == nil && r.audioStreams == nil: // :608-613, :866-871
+	case r.videoID == nil && r.audioID == nil && r.videoStreams == nil && r.audioStreams == nil:
 		return spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportProvider: no stream requested")
 	}
-	if err := checkICEServers(r.iceServers); err != nil { // :625-633
+	if err := checkICEServers(r.iceServers); err != nil {
 		return err
 	}
-	if r.policy != nil && len(*r.policy) > 16 { // :636-643
+	if r.policy != nil && len(*r.policy) > 16 {
 		return spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: ICETransportPolicy of %d characters", len(*r.policy))
 	}
 	return nil
 }
 
 // checkStreams is the effect-on-receipt validation of a new offer
-// (SolicitOffer :647-711, ProvideOffer :955-1016): the privacy modes, the
-// prioritised usage, the deprecated and the list fields exclusive, each
-// stream field against the allocated streams.
+// (SolicitOffer WebRTCTransportProviderCluster.cpp:711-775, ProvideOffer
+// :1048-1109): the privacy modes, the prioritised usage, the deprecated and
+// the list fields exclusive, each stream field against the allocated streams.
 func (p *Provider) checkStreams(r offerRequest) (videos, audios *[]uint16, err error) {
-	if err := p.view.checkPrivacy("WebRtcTransportProvider", r.usage); err != nil { // :647-652
+	if err := p.view.checkPrivacy("WebRtcTransportProvider", r.usage); err != nil {
 		return nil, nil, err
 	}
-	if !p.view.usagePrioritised(r.usage) { // :654-659
+	if !p.view.usagePrioritised(r.usage) {
 		return nil, nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: StreamUsage %d is not in StreamUsagePriorities", r.usage)
 	}
-	if (r.videoStreams != nil || r.audioStreams != nil) && (r.videoID != nil || r.audioID != nil) { // :663-668
-		return nil, nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportProvider: the stream lists and the stream ids together")
+	if (r.videoStreams != nil || r.audioStreams != nil) && (r.videoID != nil || r.audioID != nil) {
+		return nil, nil, spec.Errorf(contract.StatusInvalidCommand, "WebRtcTransportProvider: a stream list beside a deprecated stream id")
 	}
-	if videos, err = p.streamID(r.videoID, true); err != nil { // :686-690
+	if videos, err = p.streamID(r.videoID, true); err != nil {
 		return nil, nil, err
 	}
-	if audios, err = p.streamID(r.audioID, false); err != nil { // :693-697
+	if audios, err = p.streamID(r.audioID, false); err != nil {
 		return nil, nil, err
 	}
-	if videos, err = p.streamList(r.videoStreams, true, videos); err != nil { // :700-704
+	if videos, err = p.streamList(r.videoStreams, true, videos); err != nil {
 		return nil, nil, err
 	}
-	if audios, err = p.streamList(r.audioStreams, false, audios); err != nil { // :707-711
+	if audios, err = p.streamList(r.audioStreams, false, audios); err != nil {
 		return nil, nil, err
 	}
 	return videos, audios, nil
@@ -585,10 +584,11 @@ func providerRequest[T any](fields any, name string) (T, error) {
 }
 
 // solicitOffer carries out SolicitOffer. Mirrors chip HandleSolicitOffer
-// (:595-842): the constraints, the streams, the turns/stuns rule, the
-// camera's stream selection (DYNAMIC_CONSTRAINT_ERROR), a new session id,
-// then the port; the session it returns is stored, and the response
-// carries the stream ids the request named.
+// (WebRTCTransportProviderCluster.cpp:660-905): the constraints, the streams,
+// the turns/stuns rule, the camera's stream selection
+// (DYNAMIC_CONSTRAINT_ERROR), a new session id, then the port; the session it
+// returns is stored, and the response carries the stream ids the request
+// named.
 func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 	req, err := providerRequest[wpdef.SolicitOfferRequest](fields, "SolicitOffer")
 	if err != nil {
@@ -605,10 +605,10 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := p.checkTurnsOrStuns(req.IceServers); err != nil { // :724-730
+	if err := p.checkTurnsOrStuns(req.IceServers); err != nil {
 		return nil, err
 	}
-	if !p.view.autoSelect(r.usage, videos, audios) { // :735-740
+	if !p.view.autoSelect(r.usage, videos, audios) {
 		return nil, spec.Errorf(contract.StatusDynamicConstraintError, "WebRtcTransportProvider: the camera cannot provide StreamUsage %d", r.usage)
 	}
 	node, fabric := peerOf(ctx)
@@ -618,7 +618,7 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 	} else if refused {
 		return p.refuseSolicitOffer(ctx, req, node, fabric, videos, audios)
 	}
-	id, err := p.generateSessionID() // :744-750
+	id, err := p.generateSessionID()
 	if err != nil {
 		return nil, err
 	}
@@ -627,21 +627,21 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 		IceServers: req.IceServers, IceTransportPolicy: req.IceTransportPolicy, MetadataEnabled: req.MetadataEnabled,
 		PeerNodeID: node, FabricIndex: fabric, OriginatingEndpointID: req.OriginatingEndpointId,
 	}
-	session, deferred, err := p.port.SolicitOffer(ctx, args) // :801-808
+	session, deferred, err := p.port.SolicitOffer(ctx, args)
 	if err != nil {
 		p.settleClaim(fabric, crossed, false)
 		return nil, portError("SolicitOffer", err)
 	}
-	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil { // :811
+	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil {
 		p.settleClaim(fabric, crossed, false)
 		return nil, p.abandonSession(ctx, session.Id, err)
 	}
 	p.settleClaim(fabric, crossed, true)
 	resp := wpdef.SolicitOfferResponse{WebRtcSessionId: session.Id, DeferredOffer: deferred}
-	if req.VideoStreamId != nil { // :826-830
+	if req.VideoStreamId != nil {
 		resp.VideoStreamId = streamIDOf(session.VideoStreamId)
 	}
-	if req.AudioStreamId != nil { // :832-836
+	if req.AudioStreamId != nil {
 		resp.AudioStreamId = streamIDOf(session.AudioStreamId)
 	}
 	return resp, nil
@@ -658,12 +658,14 @@ func streamIDOf(id *spec.Nullable[uint16]) *spec.Nullable[uint16] {
 }
 
 // provideOffer carries out ProvideOffer. Mirrors chip HandleProvideOffer
-// (:843-1133): the constraints; a session id names the invoker's session
-// (NOT_FOUND otherwise) and a re-offer keeps its id, taking the stream
-// ids (VideoStreamID, AudioStreamID) the request names; a null id is a new session,
-// validated as SolicitOffer's but RESOURCE_EXHAUSTED when the camera
-// cannot provide the usage; then the port, and the session it returns is
-// stored.
+// (WebRTCTransportProviderCluster.cpp:908-1226): the constraints; a session
+// id names the invoker's session (NOT_FOUND otherwise) and a re-offer keeps
+// its id, taking of each kind the stream id (VideoStreamID, AudioStreamID) or
+// the list the request names and the session's streams when it names neither
+// (WebRTCTransportProviderCluster.cpp:982-1044 at 043d5633); a null id is a
+// new session, validated as SolicitOffer's but RESOURCE_EXHAUSTED when the
+// camera cannot provide the usage; then the port, and the session it returns
+// is stored.
 func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	req, err := providerRequest[wpdef.ProvideOfferRequest](fields, "ProvideOffer")
 	if err != nil {
@@ -677,13 +679,13 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		usage: uint8(usage), videoID: req.VideoStreamId, audioID: req.AudioStreamId,
 		videoStreams: req.VideoStreams, audioStreams: req.AudioStreams, iceServers: req.IceServers, policy: req.IceTransportPolicy,
 	}
-	if err := checkConstraints(r); err != nil { // :855-901
+	if err := checkConstraints(r); err != nil {
 		return nil, err
 	}
 	var existing wpdef.WebRTCSessionStruct
 	if !req.WebRtcSessionId.Null {
 		var ok bool
-		if existing, ok = p.matchingSession(ctx, req.WebRtcSessionId.Value); !ok { // :916-923
+		if existing, ok = p.matchingSession(ctx, req.WebRtcSessionId.Value); !ok {
 			return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId.Value)
 		}
 		if req.StreamUsage == nil {
@@ -704,22 +706,22 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		args.OriginatingEndpointID = existing.PeerEndpointId
 	}
 	if !req.WebRtcSessionId.Null {
-		args.SessionID = existing.Id // :926-948
-		if req.VideoStreamId != nil {
-			args.VideoStreams = nullableList(req.VideoStreamId)
+		args.SessionID = existing.Id
+		if args.VideoStreams, err = p.reofferedStreams(req.VideoStreamId, req.VideoStreams, true, existing.VideoStreams); err != nil {
+			return nil, err
 		}
-		if req.AudioStreamId != nil {
-			args.AudioStreams = nullableList(req.AudioStreamId)
+		if args.AudioStreams, err = p.reofferedStreams(req.AudioStreamId, req.AudioStreams, false, existing.AudioStreams); err != nil {
+			return nil, err
 		}
 	} else {
-		videos, audios, err := p.checkStreams(r) // :955-1016
+		videos, audios, err := p.checkStreams(r)
 		if err != nil {
 			return nil, err
 		}
-		if !p.view.autoSelect(r.usage, videos, audios) { // :1020-1026
+		if !p.view.autoSelect(r.usage, videos, audios) {
 			return nil, spec.Errorf(contract.StatusResourceExhausted, "WebRtcTransportProvider: the camera cannot provide StreamUsage %d", r.usage)
 		}
-		if err := p.checkTurnsOrStuns(req.IceServers); err != nil { // :1046-1051
+		if err := p.checkTurnsOrStuns(req.IceServers); err != nil {
 			return nil, err
 		}
 		var refused bool
@@ -728,19 +730,19 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		} else if refused {
 			return nil, errSessionBound
 		}
-		if args.SessionID, err = p.generateSessionID(); err != nil { // :1054-1060
+		if args.SessionID, err = p.generateSessionID(); err != nil {
 			return nil, err
 		}
 		args.VideoStreams, args.AudioStreams = videos, audios
 	}
-	session, err := p.port.ProvideOffer(ctx, args) // :1101-1108
+	session, err := p.port.ProvideOffer(ctx, args)
 	if err != nil {
 		if newSession {
 			p.settleClaim(fabric, crossed, false)
 		}
 		return nil, portError("ProvideOffer", err)
 	}
-	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil { // :1111
+	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil {
 		if newSession {
 			p.settleClaim(fabric, crossed, false)
 			return nil, p.abandonSession(ctx, session.Id, err)
@@ -755,17 +757,33 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		p.touch(existing.Id) // an accepted re-offer (decision 704)
 	}
 	resp := wpdef.ProvideOfferResponse{WebRtcSessionId: session.Id}
-	if req.VideoStreamId != nil { // :1117-1121
+	if req.VideoStreamId != nil {
 		resp.VideoStreamId = streamIDOf(session.VideoStreamId)
 	}
-	if req.AudioStreamId != nil { // :1123-1127
+	if req.AudioStreamId != nil {
 		resp.AudioStreamId = streamIDOf(session.AudioStreamId)
 	}
 	return resp, nil
 }
 
-// nullableList is a re-offer's deprecated stream id as a list: empty for
-// null (:931-946).
+// reofferedStreams are a re-offer's streams of one kind: the deprecated
+// id's, else the validated list, else the session's own, so that the camera
+// goes on using and counting them.
+func (p *Provider) reofferedStreams(id *spec.Nullable[uint16], list *[]uint16, video bool, current *[]uint16) (*[]uint16, error) {
+	if id != nil {
+		return nullableList(id), nil
+	}
+	if list != nil {
+		return p.streamList(list, video, nil)
+	}
+	if current == nil {
+		return nil, nil
+	}
+	return new(slices.Clone(*current)), nil
+}
+
+// nullableList is a re-offer's deprecated stream id as a list: empty for null
+// (WebRTCTransportProviderCluster.cpp:995-1015).
 func nullableList(id *spec.Nullable[uint16]) *[]uint16 {
 	out := []uint16{}
 	if !id.Null {
@@ -774,17 +792,17 @@ func nullableList(id *spec.Nullable[uint16]) *[]uint16 {
 	return &out
 }
 
-// provideAnswer carries out ProvideAnswer. Mirrors chip
-// HandleProvideAnswer (:1135-1151).
+// provideAnswer carries out ProvideAnswer. Mirrors chip HandleProvideAnswer
+// (WebRTCTransportProviderCluster.cpp:1229-1243).
 func (p *Provider) provideAnswer(ctx context.Context, fields any) (any, error) {
 	req, err := providerRequest[wpdef.ProvideAnswerRequest](fields, "ProvideAnswer")
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1145
+	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	if err := p.port.ProvideAnswer(ctx, req.WebRtcSessionId, req.Sdp); err != nil { // :1149
+	if err := p.port.ProvideAnswer(ctx, req.WebRtcSessionId, req.Sdp); err != nil {
 		return nil, portError("ProvideAnswer", err)
 	}
 	p.touch(req.WebRtcSessionId)
@@ -792,22 +810,22 @@ func (p *Provider) provideAnswer(ctx context.Context, fields any) (any, error) {
 }
 
 // provideIceCandidates carries out ProvideICECandidates. Mirrors chip
-// HandleProvideICECandidates (:1153-1193): an empty SDPMid is
-// CONSTRAINT_ERROR before the session is looked up.
+// HandleProvideICECandidates (WebRTCTransportProviderCluster.cpp:1246-1285):
+// an empty SDPMid is CONSTRAINT_ERROR before the session is looked up.
 func (p *Provider) provideIceCandidates(ctx context.Context, fields any) (any, error) {
 	req, err := providerRequest[wpdef.ProvideIceCandidatesRequest](fields, "ProvideICECandidates")
 	if err != nil {
 		return nil, err
 	}
 	for _, c := range req.IceCandidates {
-		if !c.SdpMid.Null && c.SdpMid.Value == "" { // :1166-1171
+		if !c.SdpMid.Null && c.SdpMid.Value == "" {
 			return nil, spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: an empty SDPMid")
 		}
 	}
-	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1187
+	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	if err := p.port.ProvideIceCandidates(ctx, req.WebRtcSessionId, slices.Clone(req.IceCandidates)); err != nil { // :1191
+	if err := p.port.ProvideIceCandidates(ctx, req.WebRtcSessionId, slices.Clone(req.IceCandidates)); err != nil {
 		return nil, portError("ProvideICECandidates", err)
 	}
 	p.touch(req.WebRtcSessionId)
@@ -832,22 +850,22 @@ func (p *Provider) abandonSession(ctx context.Context, id uint16, cause error) e
 const maxEndReason = uint8(wpdef.WebRTCEndReasonUnknownReason)
 
 // endSession carries out EndSession. Mirrors chip HandleEndSession
-// (:1194-1213): an unknown reason is CONSTRAINT_ERROR; the session leaves
-// CurrentSessions whatever the port answers, and the port's error is the
-// command's.
+// (WebRTCTransportProviderCluster.cpp:1288-1314): an unknown reason is
+// CONSTRAINT_ERROR; the session leaves CurrentSessions whatever the port
+// answers, and the port's error is the command's.
 func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 	req, err := providerRequest[wpdef.EndSessionRequest](fields, "EndSession")
 	if err != nil {
 		return nil, err
 	}
-	if req.Reason > maxEndReason { // :1201-1205
+	if req.Reason > maxEndReason {
 		return nil, spec.Errorf(contract.StatusConstraintError, "WebRtcTransportProvider: end reason %d", req.Reason)
 	}
-	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok { // :1211
+	if _, ok := p.matchingSession(ctx, req.WebRtcSessionId); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
-	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason)) // :1215
-	serr := p.removeSession(ctx, contract.OriginCommand, req.WebRtcSessionId)                  // :1218
+	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason))
+	serr := p.removeSession(ctx, contract.OriginCommand, req.WebRtcSessionId)
 	if perr != nil {
 		return nil, portError("EndSession", perr)
 	}
@@ -876,7 +894,7 @@ func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
 
 // readScoped is MatterRead's read by its reader:
 // CurrentSessions is fabric-sensitive ("R S M"), so a peer's read sees its
-// own fabric's sessions only (matter.js ListManager.ts:461-478, as the
+// own fabric's sessions only (matter.js ListManager.ts:608-627, as the
 // requestor's).
 func (p *Provider) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)

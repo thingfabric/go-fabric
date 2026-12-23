@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -24,9 +24,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:471-478
+// TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:551-558
 // stepLogic (current + stepSize * direction) under the transition bounds
-// minLevel..maxLevel (:186-195).
+// minLevel..maxLevel (:190-200), at effbe2151.
 func TestStepLevel(t *testing.T) {
 	t.Parallel()
 	up, down := uint8(lvldef.StepModeUp), uint8(lvldef.StepModeDown)
@@ -42,7 +42,7 @@ func TestStepLevel(t *testing.T) {
 		{254, up, 255, 0, 254}, // no uint8 overflow
 		{200, down, 255, 0, 0}, // no uint8 underflow
 		{100, up, 0, 0, 100},   // a zero step stays
-		{120, 7, 10, 0, 110},   // any mode but Up steps down (`=== Up ? 1 : -1`, :471)
+		{120, 7, 10, 0, 110},   // any mode but Up steps down, as matter.js's stepLogic (LevelControlServer.ts:551)
 	} {
 		want := c.want
 		if got := levelcontrol.StepLevel(c.current, c.mode, c.size, c.min); got != want {
@@ -51,8 +51,8 @@ func TestStepLevel(t *testing.T) {
 	}
 }
 
-// TestCropLevel holds CropLevel to matter.js LevelControlServer.ts:274 /
-// :291 cropValueRange(level, minLevel, maxLevel).
+// TestCropLevel holds CropLevel to matter.js LevelControlServer.ts:304 /
+// :321 cropValueRange(level, minLevel, maxLevel) at effbe2151.
 func TestCropLevel(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ level, min, want uint8 }{
@@ -66,7 +66,8 @@ func TestCropLevel(t *testing.T) {
 
 // TestTransitionDuration holds TransitionDuration to matter.js
 // moveToLevelLogic (a falsy transition time is at once,
-// LevelControlServer.ts:332-338) in tenths (Transitions.ts:698).
+// LevelControlServer.ts:395-402) in tenths (transitionTimeOf :994-996), at
+// effbe2151.
 func TestTransitionDuration(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -85,9 +86,9 @@ func TestTransitionDuration(t *testing.T) {
 	}
 }
 
-// TestMoveTransition holds MoveTransition to matter.js Transitions.ts:429
-// (distance / changePerMs) in tenths, Math.round (:645-647), a zero rate at
-// once (:133).
+// TestMoveTransition holds MoveTransition to matter.js Transitions.ts:628
+// (distance / changePerMs) in tenths, Math.round (:911-913), a zero rate at
+// once (:260), at effbe2151.
 func TestMoveTransition(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -236,8 +237,8 @@ func wantLog(t *testing.T, d *rampDevice, want ...string) {
 
 // TestNativeSourceCommands drives every command through the server and
 // checks the one ramp each becomes. Mirrors matter.js
-// LevelControlServer.ts moveToLevelLogic :326-342, moveLogic :388-405,
-// stepLogic :464-479 and stopLogic :505-506.
+// LevelControlServer.ts moveToLevelLogic :389-406, moveLogic :456-473,
+// stepLogic :544-559 and stopLogic :585-599 at effbe2151.
 func TestNativeSourceCommands(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -378,7 +379,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 }
 
 // TestNativeSourceOnOffCoupling holds the "with On/Off" coupling to
-// matter.js LevelControlServer.ts:529-550 transition and :557-633: on
+// matter.js LevelControlServer.ts:611-645 transition and :661-757 at effbe2151: on
 // before a ramp whose target lies above the minimum (the switch-on applies
 // OnLevel, from which the ramp's duration is taken), off once a ramp to
 // the minimum has arrived, and a later command cancels a pending
@@ -395,7 +396,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "on", "ramp 254 20.3s true")
+		wantLog(t, d, "on", "ramp 254 20.3s false")
 		sleep(21 * time.Second)
 
 		// MoveToLevelWithOnOff to the minimum over 1 s: the device stays
@@ -404,7 +405,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 1s true")
+		wantLog(t, d, "ramp 1 1s false")
 		sleep(500 * time.Millisecond)
 		if !d.OnOff() {
 			t.Fatal("switched off before the ramp arrived")
@@ -420,14 +421,14 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		}
 		wantLog(t, d)
 
-		// StepWithOnOff up from off: on (OnLevel 51) — the target was
-		// taken from the level before the coupling (1 + 20), as matter.js
-		// evaluates it (:478), and the rest of the way at 20 per 2 s.
+		// StepWithOnOff up from off: on (OnLevel 51) — the target was taken
+		// from the level before the coupling (1 + 20), as in stepLogic
+		// (LevelControlServer.ts:558), and the rest of the way at 20 per 2 s.
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 20, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "on", "ramp 21 3s true")
+		wantLog(t, d, "on", "ramp 21 3s false")
 		sleep(4 * time.Second)
 
 		// MoveWithOnOff down, then StopWithOnOff part-way: the pending
@@ -436,7 +437,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 2s true")
+		wantLog(t, d, "ramp 1 2s false")
 		sleep(time.Second)
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
 			t.Fatal(err)
@@ -480,7 +481,7 @@ func TestNativeSourceOwedOffAfterHostSwitchedOff(t *testing.T) {
 			lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(10))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 1s true")
+		wantLog(t, d, "ramp 1 1s false")
 		if err := d.SetOnOff(ctx, false); err != nil {
 			t.Fatal(err)
 		}
@@ -560,8 +561,8 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 		t.Errorf("refused ramp: %v, want %v", err, fail)
 	}
 	// A null level cannot be stepped (matter.js stepLogic reads the
-	// currentLevel getter, LevelControlServer.ts:478, which throws
-	// Failure, :103-111).
+	// currentLevel getter, LevelControlServer.ts:558, which throws
+	// Failure, :104-112).
 	d.mu.Lock()
 	d.refuse, d.known = nil, false
 	d.mu.Unlock()
@@ -597,7 +598,8 @@ func (s *silentRamp) Ramp(_ context.Context, l uint8, d time.Duration, w bool) e
 func (s *silentRamp) Stop(context.Context) error { s.log = append(s.log, "stop"); return nil }
 
 // TestNativeSourceWithoutOnOff: no On/Off cluster means every command
-// executes and none couples (matter.js LevelControlServer.ts:733, :558).
+// executes and none couples (matter.js LevelControlServer.ts:862, :834 at
+// effbe2151).
 func TestNativeSourceWithoutOnOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -617,7 +619,7 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"ramp 0 0s false", "ramp 0 300ms true", "stop"}; !slices.Equal(dev.log, want) {
+	if want := []string{"ramp 0 0s false", "ramp 0 300ms false", "stop"}; !slices.Equal(dev.log, want) {
 		t.Errorf("device saw %q, want %q", dev.log, want)
 	}
 }
@@ -700,7 +702,7 @@ func (m *moverDevice) MoveLevel(_ context.Context, req lvldef.MoveRequest, _ boo
 
 // TestNativeSourceMover (#129): a device implementing NativeMover takes
 // Move and MoveWithOnOff itself (matter.js moveLogic override,
-// LevelControlServer.ts:378-403) — no ramp, no stop, no coupling; one
+// LevelControlServer.ts:456-473 at effbe2151) — no ramp, no stop, no coupling; one
 // without it ramps to the bound.
 func TestNativeSourceMover(t *testing.T) {
 	t.Parallel()
@@ -749,8 +751,8 @@ func (s *slowReportDevice) Ramp(_ context.Context, level uint8, dur time.Duratio
 // TestNativeSourceImmediateSwitchOff (#129): MoveToLevelWithOnOff to the
 // minimum with no transition switches off before the command returns,
 // without waiting for the device's report — matter.js sets the target in
-// state at once (Transitions.ts:147, :238-241) and couples off on that
-// commit (LevelControlServer.ts:624-627).
+// state at once (Transitions.ts:274, :377-380) and couples off on that
+// commit (LevelControlServer.ts:744-757, :820), at effbe2151.
 func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -770,12 +772,14 @@ func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 }
 
 // failingOnOff refuses to switch off.
-type failingOnOff struct{ on bool }
+type failingOnOff struct {
+	on, both bool // both refuses On as well
+}
 
 func (f *failingOnOff) OnOff() bool { return f.on }
 
 func (f *failingOnOff) SetOnOff(_ context.Context, on bool) error {
-	if !on {
+	if !on || f.both {
 		return errors.New("refused")
 	}
 	f.on = on
@@ -840,8 +844,8 @@ func TestNativeSourceSwitcher(t *testing.T) {
 
 // TestNativeSourceSettlesAtDeadline (#131): a "with On/Off" ramp to the
 // minimum with a duration switches off when the duration has elapsed even
-// if the device never reports a level — matter.js's transition ends at
-// its target by construction (LevelControlServer.ts:624-627).
+// if the device never reports a level — matter.js's last step
+// writes the target itself (Transitions.ts:705-716 at effbe2151).
 func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -862,4 +866,89 @@ func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	if d.OnOff() {
 		t.Error("OnOff still true after the ramp's duration on a device that never reported its level")
 	}
+}
+
+// TestNativeSourceSwitchRefused: a host that refuses the On of a "with On/Off"
+// command is not ramped, and the refusal is the command's; so is a
+// [lvldef.NativeSwitcher]'s, on and off.
+func TestNativeSourceSwitchRefused(t *testing.T) {
+	t.Parallel()
+	up, down := lvldef.MoveToLevelWithOnOffRequest{Level: 200}, lvldef.MoveToLevelWithOnOffRequest{}
+	_, dev := nativeServer(10, false, true, levelcontrol.NativeConfig{})
+	src := levelcontrol.NewNativeSource(dev, &failingOnOff{both: true}, levelcontrol.NativeConfig{Lighting: true})
+	if err := src.MoveToLevelWithOnOff(t.Context(), up); err == nil {
+		t.Error("the refused On was taken")
+	}
+	wantLog(t, dev)
+	for name, tc := range map[string]struct {
+		on  bool
+		req lvldef.MoveToLevelWithOnOffRequest
+	}{"SwitchOn": {false, up}, "SwitchOff": {true, down}} {
+		src := levelcontrol.NewNativeSource(refusingSwitcher{dev}, &failingOnOff{on: tc.on}, levelcontrol.NativeConfig{Lighting: true})
+		if err := src.MoveToLevelWithOnOff(t.Context(), tc.req); !errors.Is(err, errSwitch) {
+			t.Errorf("%s: %v, want the device's refusal", name, err)
+		}
+		wantLog(t, dev)
+	}
+}
+
+var errSwitch = errors.New("no switch")
+
+type refusingSwitcher struct{ *rampDevice }
+
+func (refusingSwitcher) SwitchOn(context.Context, uint8, time.Duration) error { return errSwitch }
+func (refusingSwitcher) SwitchOff(context.Context, time.Duration) error       { return errSwitch }
+
+// wrappedSource is a host's own LevelSource around the module's.
+type wrappedSource struct{ lvldef.LevelSource }
+
+// TestNativeSourceBehindAHostsSource: a host may put the source behind a
+// LevelSource of its own; every command and attribute reaches the device as
+// without it.
+func TestNativeSourceBehindAHostsSource(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
+		drive := func(wrap bool) (log []string, options, onLevel any) {
+			_, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
+			var src lvldef.LevelSource = d.src
+			if wrap {
+				src = wrappedSource{d.src}
+			}
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
+			for _, w := range []struct {
+				id datatype.AttributeID
+				v  any
+			}{{lvldef.AttrOptions, uint8(1)}, {lvldef.AttrOnLevel, uint8(60)}} {
+				if _, err := srv.MatterWrite(ctx, w.id, w.v); err != nil {
+					t.Errorf("wrapped %v: write 0x%04X: %v", wrap, uint32(w.id), err)
+				}
+			}
+			for _, c := range []struct {
+				cmd datatype.CommandID
+				req any
+			}{
+				{lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 40}},
+				{lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.ValueOf(uint8(50))}},
+				{lvldef.CmdStop, lvldef.StopRequest{}},
+				{lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 5}},
+				{lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1}},
+				{lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 5}},
+				{lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.ValueOf(uint8(5))}},
+				{lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}},
+			} {
+				if err := invoke(t, srv, c.cmd, c.req); err != nil {
+					t.Errorf("wrapped %v: command 0x%02X: %v", wrap, uint32(c.cmd), err)
+				}
+			}
+			options, _ = srv.MatterRead(ctx, lvldef.AttrOptions)
+			onLevel, _ = srv.MatterRead(ctx, lvldef.AttrOnLevel)
+			return d.take(), options, onLevel
+		}
+		log, options, onLevel := drive(false)
+		wrapped, wOptions, wOnLevel := drive(true)
+		if len(log) < 8 || !slices.Equal(log, wrapped) || options != wOptions || onLevel != wOnLevel || options != uint8(1) || onLevel != uint8(60) {
+			t.Errorf("alone %q, Options %v, OnLevel %v; behind a host's source %q, %v, %v", log, options, onLevel, wrapped, wOptions, wOnLevel)
+		}
+	})
 }

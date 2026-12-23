@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package observe_test
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -199,4 +201,78 @@ func TestConcurrentAddStopEmit(t *testing.T) {
 			t.Errorf("goroutine %d: its callback missed its own emission", i)
 		}
 	}
+}
+
+func TestLenCountsTheRegistered(t *testing.T) {
+	t.Parallel()
+	var l observe.Listeners[int]
+	a, b := l.Add(func(int) {}), l.Add(func(int) {})
+	if l.Len() != 2 {
+		t.Fatalf("%d registered, want 2", l.Len())
+	}
+	a()
+	a()
+	if l.Len() != 1 {
+		t.Fatalf("%d registered, want 1", l.Len())
+	}
+	b()
+	if l.Len() != 0 {
+		t.Fatalf("%d registered, want 0", l.Len())
+	}
+}
+
+// TestContextListeners: the callbacks get the event's values without its
+// cancellation, a nil context as the background one, in registration order;
+// a nil callback registers nothing.
+func TestContextListeners(t *testing.T) {
+	t.Parallel()
+	type key struct{}
+	var l observe.ContextListeners[int]
+	l.Add(nil)()
+	var got []string
+	on := func(tag string) func() {
+		return l.Add(func(ctx context.Context, v int) {
+			if ctx.Err() != nil {
+				t.Errorf("%s ran under a cancelled context", tag)
+			}
+			got = append(got, fmt.Sprintf("%s%d %v", tag, v, ctx.Value(key{})))
+		})
+	}
+	stop := on("a")
+	on("b")
+	ctx, cancel := context.WithCancel(context.WithValue(t.Context(), key{}, "v"))
+	cancel()
+	l.Emit(ctx, discard(), "m", "e", 1)
+	stop()
+	l.Emit(nil, discard(), "m", "e", 2) //nolint:staticcheck // the nil context is the case
+	if want := []string{"a1 v", "b1 v", "b2 <nil>"}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("ran %q, want %q", got, want)
+	}
+}
+
+// TestLogToNamesTheLoggerOfAnEmission: an emission without a logger logs its
+// panics to the first one a callback names, wherever that callback stands
+// among them, and one with a logger keeps its own.
+func TestLogToNamesTheLoggerOfAnEmission(t *testing.T) {
+	t.Parallel()
+	text := func(b *bytes.Buffer) *slog.Logger { return slog.New(slog.NewTextHandler(b, nil)) }
+	var own, named, late bytes.Buffer
+	var l observe.ContextListeners[int]
+	var kept context.Context
+	l.Add(func(context.Context, int) { panic("first") })
+	l.Add(func(ctx context.Context, _ int) { observe.LogTo(ctx, text(&named)); kept = ctx })
+	l.Add(func(ctx context.Context, _ int) { observe.LogTo(ctx, text(&late)); panic("third") })
+	l.Emit(t.Context(), nil, "x.panic", "ev", 1)
+	if s := named.String(); !strings.Contains(s, "first") || !strings.Contains(s, "third") || late.Len() != 0 {
+		t.Errorf("named logger %q, the later one %q", s, late.String())
+	}
+	if kept == nil || kept.Value(struct{}{}) != nil {
+		t.Error("the callback got no context")
+	}
+	named.Reset()
+	l.Emit(t.Context(), text(&own), "x.panic", "ev", 1)
+	if s := own.String(); !strings.Contains(s, "first") || !strings.Contains(s, "third") || named.Len() != 0 {
+		t.Errorf("own logger %q, the named one %q", s, named.String())
+	}
+	observe.LogTo(t.Context(), text(&own)) // no emission: nothing to name it for
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -35,7 +35,7 @@ func TestSubscriptionSnapshot(t *testing.T) {
 	p := site.CommissionedPair(fabrictest.PairOptions{})
 	ctx := parityCtx(t)
 	path := lifecycleAttr(0, bidef.ClusterID, bidef.AttrNodeLabel)
-	sub, err := fabrictest.Subscribe(ctx, p, client.SubscribeRequest{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
+	sub, err := fabrictest.Subscribe(ctx, p, client.SubscribeRequest{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: client.Interval(time.Second), MaxIntervalCeiling: client.Interval(30 * time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 // the cluster, the attribute and OriginControllerWrite — inline through
 // Config.Observers and queued through ObserveAsync. The node observer
 // tests' counterpart in matter.js is the per-behavior `$Changed` event
-// (packages/node/src/behavior/Events.ts:52-56 at effbe2151); matter.js has
+// (packages/node/src/behavior/Events.ts:53-56 at effbe2151); matter.js has
 // no node-wide one to port.
 func TestOnAttributeChanged(t *testing.T) {
 	t.Parallel()

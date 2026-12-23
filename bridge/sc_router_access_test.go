@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -39,14 +39,6 @@ func (r *scRouter) putRecord(key HandshakeKey, rec sigma1Record) {
 	r.sigma1Replied[key] = rec
 }
 
-// dropRecord removes the Sigma1 record of key without stopping its
-// deadline, as a record lost by another path would be.
-func (r *scRouter) dropRecord(key HandshakeKey) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	delete(r.sigma1Replied, key)
-}
-
 // paseClaimHeld reports whether a handshake holds the single-active-PASE
 // claim, whatever its age.
 func (r *scRouter) paseClaimHeld() bool {
@@ -70,4 +62,46 @@ func (r *scRouter) lockFree() bool {
 	}
 	r.mu.Unlock()
 	return true
+}
+
+// paseClaimNamed reports whether the claim names the handshake key,
+// whatever its age.
+func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.paseInFlightSince.IsZero() && r.paseInFlight == key
+}
+
+// setPaseStage sets the message the claimed pairing takes next.
+func (r *scRouter) setPaseStage(stage paseStage) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paseClaimStage = stage
+}
+
+// paseStepsRunning is the number of PASE messages in their handlers.
+func (r *scRouter) paseStepsRunning() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.paseSteps)
+}
+
+// resumeWaitOf is the wait for the initiator's Success on key, nil for none.
+func (r *scRouter) resumeWaitOf(key HandshakeKey) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sigma1Replied[key].resume
+}
+
+// resumeWaits is the number of resumed sessions that wait.
+func (r *scRouter) resumeWaits() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, rec := range r.sigma1Replied {
+		if rec.resume != nil {
+			n++
+		}
+	}
+	return n
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -43,6 +43,13 @@ type fakeWindowController struct {
 	capturedParams  core.OpenWindowParams
 	openWindowCalls int
 	revokeCalls     int
+	windowChanged   func()
+}
+
+// OnWindowChange implements [core.WindowController].
+func (f *fakeWindowController) OnWindowChange(fn func()) (stop func()) {
+	f.windowChanged = fn
+	return func() {}
 }
 
 func (f *fakeWindowController) CurrentWindow(context.Context) core.WindowStatusSnapshot {
@@ -154,9 +161,7 @@ func TestAdmComm_Read_WindowStatus_WithController_Enhanced(t *testing.T) {
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{
 		snapshot: core.WindowStatusSnapshot{
-			Status:            admdef.CommissioningWindowStatusEnhancedWindowOpen,
-			AdminFabricIsNull: true,
-			AdminVendorIsNull: true,
+			Status: admdef.CommissioningWindowStatusEnhancedWindowOpen,
 		},
 	}
 	ac.SetControllerForTest(ctrl)
@@ -175,10 +180,8 @@ func TestAdmComm_Read_AdminFabricIndex_NotNull_ReturnsFabricIndex(t *testing.T) 
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{
 		snapshot: core.WindowStatusSnapshot{
-			Status:            admdef.CommissioningWindowStatusEnhancedWindowOpen,
-			AdminFabricIndex:  7,
-			AdminFabricIsNull: false,
-			AdminVendorIsNull: true,
+			Status:           admdef.CommissioningWindowStatusEnhancedWindowOpen,
+			AdminFabricIndex: 7,
 		},
 	}
 	ac.SetControllerForTest(ctrl)
@@ -197,10 +200,8 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{
 		snapshot: core.WindowStatusSnapshot{
-			Status:            admdef.CommissioningWindowStatusEnhancedWindowOpen,
-			AdminFabricIsNull: true,
-			AdminVendorID:     0x1234,
-			AdminVendorIsNull: false,
+			Status:        admdef.CommissioningWindowStatusEnhancedWindowOpen,
+			AdminVendorID: 0x1234,
 		},
 	}
 	ac.SetControllerForTest(ctrl)
@@ -239,11 +240,11 @@ func TestAdmComm_Invoke_OpenWindow_NoController_ReturnsBusy(t *testing.T) {
 	ac := newAdmComm()
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
+	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
+		PakePasscodeVerifier: make([]byte, 97),
 	})
 	if !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("MatterInvoke(OpenWindow, no controller): want ErrAdmCommBusy, got %v", err)
@@ -256,13 +257,13 @@ func TestAdmComm_Invoke_OpenWindow_WithController_ForwardsParams(t *testing.T) {
 	ctrl := &fakeWindowController{}
 	ac.SetControllerForTest(ctrl)
 
-	params := core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-		Discriminator:               0xABC,
-		// PAKE params per Matter §11.19.8.1.2.
+	params := admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 600,
+		Discriminator:        0xABC,
+		// PAKE params per Matter §11.19.8.1.
 		Iterations:           1000,
 		Salt:                 make([]byte, 16),
-		PAKEPasscodeVerifier: make([]byte, 97),
+		PakePasscodeVerifier: make([]byte, 97),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -276,7 +277,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_ForwardsParams(t *testing.T) {
 	// Compare the scalar fields forwarded by the cluster (slices are not
 	// comparable with ==, but the cluster passes them through verbatim).
 	got := ctrl.capturedParams
-	if got.CommissioningTimeoutSeconds != params.CommissioningTimeoutSeconds ||
+	if got.CommissioningTimeoutSeconds != params.CommissioningTimeout ||
 		got.Discriminator != params.Discriminator {
 		t.Errorf("captured params = %+v, want %+v", got, params)
 	}
@@ -291,11 +292,11 @@ func TestAdmComm_Invoke_OpenWindow_WithController_PropagatesError(t *testing.T) 
 
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
+	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
+		PakePasscodeVerifier: make([]byte, 97),
 	})
 	if !errors.Is(err, sentinelErr) {
 		t.Errorf("MatterInvoke(OpenWindow) error = %v, want sentinel %v", err, sentinelErr)
@@ -350,7 +351,7 @@ func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 }
 
 // TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext locks the
-// matter.js parity: AdministratorCommissioningServer.ts:176-180 sets
+// matter.js parity: AdministratorCommissioningServer.ts:203 at effbe2151 sets
 // `this.state.adminFabricIndex = adminFabric.fabricIndex` on every
 // OpenCommissioningWindow invoke. go-fabric mirrors that by reading the
 // IM dispatcher's FabricFilterFromContext.
@@ -361,11 +362,11 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 	ac.SetControllerForTest(ctrl)
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true})
-	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
+	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
+		PakePasscodeVerifier: make([]byte, 97),
 	})
 	if err != nil {
 		t.Fatalf("MatterInvoke(OpenWindow): %v", err)
@@ -380,7 +381,7 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 // CASE (fabricIndex != 0) and the daemon wired a VendorIDResolver, the
 // cluster server populates AdminVendorID from the resolver before forwarding
 // to the controller. Mirrors matter.js
-// AdministratorCommissioningServer.ts:176-180 (`adminFabric.rootVendorId`).
+// AdministratorCommissioningServer.ts:204 at effbe2151 (`adminFabric.rootVendorId`).
 func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
@@ -396,11 +397,11 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 	})
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
-	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
+	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
+		PakePasscodeVerifier: make([]byte, 97),
 	})
 	if err != nil {
 		t.Fatalf("MatterInvoke(OpenWindow): %v", err)
@@ -435,12 +436,12 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 
 	// No WithFabricFilter wrapping → FabricFilterFromContext returns fabricIndex == 0 (PASE).
 	// The cluster must reject the command with ErrAdmCommPakeParameter
-	// (matter.js AdministratorCommissioningServer.ts:167-180 at db91886c).
-	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
+	// (matter.js AdministratorCommissioningServer.ts:167-180 at effbe2151).
+	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
+		PakePasscodeVerifier: make([]byte, 97),
 	})
 	if !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Errorf("MatterInvoke(OpenWindow, PASE): want ErrAdmCommPakeParameter, got %v", err)
@@ -448,36 +449,6 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 	// Resolver must not be called when the request was rejected before vendor lookup.
 	if resolverCalls != 0 {
 		t.Errorf("resolver call count = %d, want 0 (rejected before resolver reached)", resolverCalls)
-	}
-}
-
-// TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins guards the
-// explicit-caller path: when the controller-side caller pre-populates
-// AdminVendorID (test scenario, or alternative wiring), the resolver does
-// not overwrite it. This keeps the resolver strictly opt-in.
-func TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins(t *testing.T) {
-	t.Parallel()
-	ac := newAdmComm()
-	ctrl := &fakeWindowController{}
-	ac.SetControllerForTest(ctrl)
-
-	ac.SetVendorIDResolverForTest(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
-		return 0x1349
-	})
-
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
-	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
-		AdminVendorID:               0xABCD,
-	})
-	if err != nil {
-		t.Fatalf("MatterInvoke(OpenWindow): %v", err)
-	}
-	if got := ctrl.capturedParams.AdminVendorID; got != 0xABCD {
-		t.Errorf("AdminVendorID = 0x%04X, want 0xABCD (caller-provided wins)", got)
 	}
 }
 
@@ -494,11 +465,11 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
-		PAKEPasscodeVerifier:        make([]byte, 97),
+	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
+		PakePasscodeVerifier: make([]byte, 97),
 	})
 	if err == nil {
 		t.Fatal("expected error from PAKE controller, got nil")
@@ -538,11 +509,11 @@ func TestAdmComm_FabricCounter_SetsIsUncommissioned(t *testing.T) {
 	// Wire a FabricCounter that returns 0 (no fabrics yet — uncommissioned).
 	ac.SetFabricCounterForTest(func(_ context.Context) (int, error) { return 0, nil })
 
-	params := core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 180,
-		PAKEPasscodeVerifier:        make([]byte, 97),
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
+	params := admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 180,
+		PakePasscodeVerifier: make([]byte, 97),
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -567,11 +538,11 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 	// Wire a FabricCounter that returns 1 (bridge already commissioned).
 	ac.SetFabricCounterForTest(func(_ context.Context) (int, error) { return 1, nil })
 
-	params := core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 180,
-		PAKEPasscodeVerifier:        make([]byte, 97),
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
+	params := admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 180,
+		PakePasscodeVerifier: make([]byte, 97),
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -654,19 +625,19 @@ func TestAdmComm_TypedErrors_Interface(t *testing.T) {
 
 // TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE pins the check
 // order of matter.js AdministratorCommissioningServer.ts:70-97 at
-// db91886c (#4878): the Busy gates — an armed fail-safe, an
+// effbe2151 (#4878): the Busy gates — an armed fail-safe, an
 // administrator's open window — run before the PAKE parameters are
 // looked at, so a request that is both malformed (bad verifier length)
 // and busy surfaces Busy, not the PAKEParameterError; and a 13-bit
 // discriminator, checked last, is INVALID_COMMAND (:92-97).
 func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 	t.Parallel()
-	malformed := func() core.OpenWindowParams {
-		return core.OpenWindowParams{
-			CommissioningTimeoutSeconds: 300,
-			Iterations:                  1000,
-			Salt:                        make([]byte, 16),
-			PAKEPasscodeVerifier:        make([]byte, 10), // wrong length
+	malformed := func() admdef.OpenCommissioningWindowRequest {
+		return admdef.OpenCommissioningWindowRequest{
+			CommissioningTimeout: 300,
+			Iterations:           1000,
+			Salt:                 make([]byte, 16),
+			PakePasscodeVerifier: make([]byte, 10), // wrong length
 		}
 	}
 	// CASE session so the fabric check does not pre-empt anything.
@@ -701,7 +672,7 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 	}
 
 	wide := malformed()
-	wide.PAKEPasscodeVerifier = make([]byte, 97)
+	wide.PakePasscodeVerifier = make([]byte, 97)
 	wide.Discriminator = 0x1000
 	_, err = ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, wide)
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusInvalidCommand {
@@ -716,30 +687,33 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 	}
 }
 
-// TestAdmComm_DataVersionFollowsTheWindow pins the content-derived
-// DataVersion: stable while the window snapshot is unchanged (so a
-// DataVersionFilter matches), advancing when the window opens, never the
-// sentinel — with or without a controller.
+// TestAdmComm_DataVersionFollowsTheWindow: the DataVersion stays while the
+// controller tells of no change, so a DataVersionFilter matches, advances
+// with every one it tells, and is never the sentinel — with or without a
+// controller.
 func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 	t.Parallel()
 	a := newAdmComm()
 	if v := a.MatterDataVersion(); v <= 1 {
 		t.Fatalf("DataVersion without a controller = %d, the sentinel", v)
 	}
-	ctl := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen, AdminFabricIsNull: true, AdminVendorIsNull: true}}
-	a.SetControllerForTest(ctl)
+	ctl := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen}}
+	if err := a.AttachWindowController(ctl); err != nil {
+		t.Fatal(err)
+	}
 	v1 := a.MatterDataVersion()
 	if v2 := a.MatterDataVersion(); v2 != v1 {
 		t.Errorf("unchanged window moved the version %d → %d", v1, v2)
 	}
 	ctl.snapshot = core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen, AdminFabricIndex: 1, AdminVendorID: 0xFFF1}
+	ctl.windowChanged()
 	if v3 := a.MatterDataVersion(); v3 == v1 {
 		t.Error("an opened window kept the version")
 	}
 }
 
 // TestAdmComm_OpenWindow_PinDB021da0Cases ports the remaining cases of
-// matter.js AdministratorCommissioningServerTest.ts at db91886c that the
+// matter.js AdministratorCommissioningServerTest.ts at effbe2151 that the
 // command gates decide: the PAKE parameter bounds by value (:306-340 —
 // verifier 96 and 98 bytes, iterations 999 and 100001, salt 15 and 33
 // bytes refused, the valid boundary pairs accepted), a session without
@@ -750,12 +724,12 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	t.Parallel()
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	params := func(verifier, salt int, iterations uint32) core.OpenWindowParams {
-		return core.OpenWindowParams{
-			CommissioningTimeoutSeconds: 300,
-			Iterations:                  iterations,
-			Salt:                        make([]byte, salt),
-			PAKEPasscodeVerifier:        make([]byte, verifier),
+	params := func(verifier, salt int, iterations uint32) admdef.OpenCommissioningWindowRequest {
+		return admdef.OpenCommissioningWindowRequest{
+			CommissioningTimeout: 300,
+			Iterations:           iterations,
+			Salt:                 make([]byte, salt),
+			PakePasscodeVerifier: make([]byte, verifier),
 		}
 	}
 	for _, tc := range []struct {

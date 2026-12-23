@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tlv
 
@@ -88,7 +88,7 @@ func encode(t *testing.T, label string) []byte {
 	case "uint32_explicit_1":
 		enc.PutUint32(AnonymousTag(), 1)
 	case "uint64_explicit_1":
-		enc.PutUint64(AnonymousTag(), 1)
+		enc.PutUint(AnonymousTag(), 1)
 
 	// Signed ints.
 	case "int_anon_minus1":
@@ -219,7 +219,7 @@ func encode(t *testing.T, label string) []byte {
 	case "int_anon_127":
 		enc.PutInt(AnonymousTag(), 127)
 
-	// Nullable signed-int sentinel values per Matter §6.6.4.5 Table 26.
+	// Nullable signed-int sentinel values per Matter §7.19.1.4.
 	// These encode via the ordinary PutInt / PutInt16 / PutInt32 paths
 	// (the fixture locks the wire bytes); PutInt8Bounded / PutInt16Bounded /
 	// PutInt32Bounded intentionally REJECT these values — see

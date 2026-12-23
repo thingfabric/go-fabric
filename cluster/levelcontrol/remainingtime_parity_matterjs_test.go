@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/RemainingTimeTest.ts
-// at 862ad75f: the cases the register listed as missing — RemainingTime
+// at effbe2151: the cases the register listed as missing — RemainingTime
 // part-way through a managed transition and after it completed, and with an
 // application-supplied initial RemainingTime of 0. The two stop cases are
 // ported in cluster/transition (TestCancelReportsZero).

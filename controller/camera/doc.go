@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 // Package camera is the controller side of Matter camera streaming: how
 // the controller picks, allocates, reuses and frees a camera's streams and
-// keeps the WebRTC sessions it opens on them. It is a port of
+// keeps the WebRTC sessions it opens on them. Its behaviour is that of
 // matterjs-server's stream management at 0bd06f2
 // (github.com/matter-js/matterjs-server,
 // packages/ws-controller/src/camera/), whose behaviour this package
-// mirrors; matter.js itself models only the WebRTC requestor of a camera
+// mirrors. matter.js itself models only the WebRTC requestor of a camera
 // controller, so this package is ahead of matter.js.
 //
 // The policies are pure functions over small types:

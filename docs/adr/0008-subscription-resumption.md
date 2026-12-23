@@ -36,7 +36,7 @@ matter.js HEAD. `SubscriptionsServer`
 (`packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts`)
 records every server subscription of a CASE session, persists it (enabled by
 default, `persistenceEnabled`), and on the next start re-establishes it towards
-the controller: it opens a CASE session to the peer **as the initiator**, then
+the controller: it dials the peer, by CASE **as the initiator**, then
 sends the priming report of the former subscription under its **old
 SubscriptionId**, so the controller's still-waiting `ReadClient` resumes as if
 nothing happened. Recent fixes keep it on that path: #4519 (persist the
@@ -63,7 +63,7 @@ Build it the way matter.js does.
 | matter.js | go-fabric |
 | --- | --- |
 | `SubscriptionsServer.#addSubscription` (`SubscriptionsServer.ts:134-166`) — record a subscription its session gained (`subscriptionAdded`, `:55`); `SessionsBehavior` skips a PASE session (`SessionsBehavior.ts:75-83`) | `Bridge.persistSubscription`, called after the SubscribeResponse (and after a re-established priming report) |
-| `#subscriptionCancelled` (`SubscriptionsServer.ts:168-187`) — drop the record when the subscription is **terminated**, keep it otherwise. Every close but the shutdown's terminates: a peer's cancel (`ServerSubscription.ts:256-258`), a report the peer answers with an error status, `InvalidSubscription` and `Failure` among them (`:938-950`), and the close of the subscription's session, which closes its subscriptions with `close` (`NodeSession.ts:312-324`, `ServerSubscription.ts:768-770`). Only `closeForShutdown` keeps the record (`:772-774`) | `subscription.Manager` tells *terminated* closes (`Close`, `ClosePeer`, `CloseEndpoint`, `CloseFabric`, replace-on-resubscribe) apart from non-terminating ones (`CloseSession`, `CloseFabricExcept`, `Release`); only the former fire `SetOnSubscriptionTerminated`. **Not mirrored for a session's close:** `CloseSession` keeps the record whenever a session ends, where matter.js keeps it at shutdown only — the open finding "A subscription that ends while the node runs stays persisted" of the findings register. The shutdown keeps the record, as matter.js does |
+| `#subscriptionCancelled` (`SubscriptionsServer.ts:168-187`) — drop the record when the subscription is **terminated**, keep it otherwise. Every close but the shutdown's terminates: a peer's cancel (`ServerSubscription.ts:256-258`), a report answered with an error, `InvalidSubscription` and `Failure` among them (`:938-950`), and the close of the subscription's session, which closes its subscriptions with `close` (`NodeSession.ts:312-324`, `ServerSubscription.ts:768-770`). Only `closeForShutdown` keeps the record (`:772-774`) | `subscription.Manager` tells *terminated* closes (`Close`, `ClosePeer`, `CloseEndpoint`, `CloseFabric`, replace-on-resubscribe) apart from non-terminating ones (`CloseSession`, `CloseFabricExcept`, `Release`); only the former fire `SetOnSubscriptionTerminated`. **Not mirrored for a session's close:** `CloseSession` keeps the record whenever a session ends, where matter.js keeps it at shutdown only — the open finding "A subscription that ends while the node runs stays persisted" of the findings register. The shutdown keeps the record, as matter.js does |
 | `beginRun` (`SubscriptionsServer.ts:223-234`) — the stored list becomes the *former* subscriptions, the store is cleared and recording restarts from empty | `Bridge.Start` loads the store into the former set and clears the store |
 | `reestablishFormerSubscriptions` (`SubscriptionsServer.ts:252-376`) — group by peer (`:274-284`), connect with `REESTABLISH_SUBSCRIPTIONS_TIMEOUT` = 2 s (`:38`, `:306-309`), skip a peer that already began a normal subscribe (`subscriptionEstablishmentStarted` block-list, `:268-272`), walk a peer's subscriptions newest first (`:323-325`), stop the peer's loop on a transport failure or `InvalidSubscription` (`:349-360`), then put the records back into creation order (`#restoreCreationOrder`, `:193-204`, called at `:371`) | `Bridge.ReestablishFormerSubscriptions` — same grouping, timeout, block-list and break rules; newest first, and the creation order restored afterwards (`Bridge.restoreCreationOrder`), since review II (R2-P2-sess-01) — the store keeps the save order exactly (`save_seq`, schema `v8`) |
 | `InteractionServer.establishFormerSubscription` (`InteractionServer.ts:851-938`) — new `ServerSubscription` with the old id and the stored `maxInterval`/`sendInterval` (`:888-901`), priming report on a device-initiated exchange (`:864`) with status responses suppressed (`:906-910`) and no SubscribeResponse, then `activate()` (`:911`) | `subscription.Manager.Restore` + `Bridge.establishFormerSubscription` |
@@ -120,7 +120,7 @@ ADR (its liveness timeout, then a fresh subscribe). Nothing fails `Start`.
 - Priming report rejected with `InvalidSubscription`: the controller no longer
   knows the subscription; the remaining subscriptions of that peer are skipped.
 - Transport failure while priming: the remaining subscriptions of that peer are
-  skipped (matter.js: "report sends do not declare peer loss").
+  skipped (in matter.js too, a failed report does not make the peer lost).
 - Any other error: that subscription is dropped, the next one is tried.
 
 ### How a host controls it

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -41,7 +41,7 @@ func TestConcurrentStartsWithOneClientSessionKey(t *testing.T) {
 		}
 		keyed := 0
 		for _, s := range m.sessions.trackedSessions() {
-			if s.scope().clientSessionKey == "k" {
+			if s.scope.clientSessionKey == "k" {
 				keyed++
 			}
 		}

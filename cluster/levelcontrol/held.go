@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol
 
@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -17,13 +18,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
 // HeldConfig carries the construction parameters of a LevelControl server
 // that holds its level itself ([New]). It is the device layer's default for
 // LevelControl. matter.js's server keeps its attributes in its behavior
-// state (packages/node/src/behaviors/level-control/LevelControlServer.ts:783-824
-// at db91886c, the State class with managedTransitionTimeHandling, :791).
+// state (packages/node/src/behaviors/level-control/LevelControlServer.ts:909-950
+// at effbe2151, the State class with managedTransitionTimeHandling, :917).
 type HeldConfig struct {
 	// Features is the FeatureMap: [lvldef.FeatureOnOff] and [lvldef.FeatureLighting],
 	// each optional (matter.js's LevelControlServer without features is a
@@ -41,32 +43,41 @@ type HeldConfig struct {
 	// unless the boot reason is SoftwareUpdateCompleted or the server is
 	// Bridged (matter.js LevelControlServer.ts:222-245).
 	StartUpCurrentLevel *uint8
+	// OnOffTransitionTime and DefaultMoveRate, when not nil, are the values the
+	// two optional attributes start with; nil leaves the attribute out. The
+	// first, in tenths of a second, is the TransitionTime of a MoveToLevel that
+	// gives none, the second the Rate of a Move that gives none
+	// (LevelControlServer.ts:340, :395 at effbe2151); a controller may write
+	// both, and neither is kept over a restart.
+	OnOffTransitionTime *uint16
+	DefaultMoveRate     *spec.Nullable[uint8]
 	// BootReason is the node's GeneralDiagnostics BootReason
 	// (BootReasonEnum); SoftwareUpdateCompleted (5) skips
 	// StartUpCurrentLevel, and the zero value, Unspecified, applies it.
 	BootReason gddef.BootReasonEnum
 	// Bridged marks a server on an endpoint under the Aggregator, where
 	// matter.js does not apply StartUpCurrentLevel
-	// (`!this.endpoint.ownerOfType(AggregatorEndpoint)`, :224); the device
-	// layer sets it, as it sets onoff.Config.Bridged.
+	// (`!this.endpoint.ownerOfType(AggregatorEndpoint)`,
+	// LevelControlServer.ts:224); the device layer sets it, as it sets
+	// onoff.Config.Bridged.
 	Bridged bool
 	// ManageTransitions runs the commands as gradual transitions, stepping
 	// the level every StepInterval and reporting RemainingTime (matter.js
-	// managedTransitionTimeHandling). Without it every command applies
-	// its target level at once, matter.js's default (:782-790: "The
-	// default implementation always set the target level immediately").
+	// managedTransitionTimeHandling). Without it every command applies its
+	// target level at once, matter.js's default
+	// (LevelControlServer.ts:910-917).
 	ManageTransitions bool
 	// StepInterval is the time between two steps; zero is
 	// [transition.DefaultStepInterval].
 	StepInterval time.Duration
-	// OnOff is the On/Off cluster on the same endpoint, as
+	// OnOff is the On/Off cluster beside this one on the endpoint, as
 	// [Transitions.OnOff]: the gate and the "with On/Off" coupling use it
 	// with or without [lvldef.FeatureOnOff]. With the feature, and when it
 	// also reports its changes ([contract.AttributeChangeNotifier]), the
 	// server follows it ([Server.followOnOff]): OnOff turning on moves
 	// CurrentLevel to a non-null OnLevel, turning off stops a running
 	// transition (matter.js initializeOnOff and handleOnOffChange,
-	// LevelControlServer.ts:144-146, :785-796 at effbe2151).
+	// LevelControlServer.ts:144-146, :786-797 at effbe2151).
 	OnOff OnOff
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// as [Transitions.ColorTemperature].
@@ -80,7 +91,7 @@ type HeldConfig struct {
 // run on the module's transition engine against the server's state. A host
 // that owns the level in its device builds the server over its port with a
 // [PortConfig] instead. matter.js sets the transitions up over its own
-// state in initialize (LevelControlServer.ts:113-147).
+// state in initialize (LevelControlServer.ts:114-150).
 func newHeldServer(cfg HeldConfig) (*Server, error) {
 	if extra := cfg.Features &^ servedFeatures; extra != 0 {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
@@ -88,13 +99,16 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 	h := &heldLevel{options: cfg.Options}
 	h.level, h.levelKnown = levelOf(cfg.CurrentLevel)
 	h.onLevel = clonePtr(cfg.OnLevel)
-	s := newServer(h, cfg.Features)
+	s, err := newServer(h, cfg.Features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
+	if err != nil {
+		return nil, err
+	}
 	s.held = h
 	if s.lighting {
 		s.startUp = clonePtr(cfg.StartUpCurrentLevel)
 		// Mirrors matter.js
-		// packages/node/src/behaviors/level-control/LevelControlServer.ts:205-245
-		// at db91886c (initializeLighting): not after a software update,
+		// packages/node/src/behaviors/level-control/LevelControlServer.ts:209-246
+		// at effbe2151 (initializeLighting): not after a software update,
 		// not under an Aggregator (W3-clua2-02).
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
 			s.startUpRule = true
@@ -146,7 +160,7 @@ func (s *Server) limitCurrentLevelToRange() {
 	}
 }
 
-// applyStartUpLevel is the switch of LevelControlServer.ts:229-244: a
+// applyStartUpLevel is the switch of LevelControlServer.ts:230-244: a
 // StartUpCurrentLevel of 0 sets CurrentLevel to MinLevel, null keeps it,
 // any other value sets it. The held level is not reported: the server is
 // being built, or restored before it is served.
@@ -185,6 +199,9 @@ type heldLevel struct {
 	levelKnown bool
 	onLevel    *uint8
 	options    uint8
+	// moved counts what set the level but the reaction to an On
+	// ([heldLevel.followOn]).
+	moved uint64
 }
 
 func levelOf(p *uint8) (uint8, bool) {
@@ -194,7 +211,7 @@ func levelOf(p *uint8) (uint8, bool) {
 	return *p, true
 }
 
-func clonePtr(p *uint8) *uint8 {
+func clonePtr[T any](p *T) *T {
 	if p == nil {
 		return nil
 	}
@@ -207,7 +224,29 @@ func (h *heldLevel) setLevel(p *uint8) {
 	level, known := levelOf(p)
 	h.mu.Lock()
 	h.level, h.levelKnown = level, known
+	h.moved++
 	h.mu.Unlock()
+}
+
+// followOn is what an On that happens now makes of the level: move, run when
+// the On is told, sets it to the OnLevel of now, unless anything set it since,
+// and reports whether it did. nil for a null OnLevel.
+func (h *heldLevel) followOn() (move func() bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.onLevel == nil {
+		return nil
+	}
+	at, onLevel := h.moved, *h.onLevel
+	return func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.moved != at {
+			return false
+		}
+		h.level, h.levelKnown = onLevel, true
+		return true
+	}
 }
 
 // CurrentLevel implements [lvldef.LevelSource].
@@ -270,29 +309,28 @@ func (*heldLevel) StopWithOnOff(context.Context, lvldef.StopRequest) error { ret
 var _ source = (*heldLevel)(nil)
 
 // followOnOff is matter.js initializeOnOff and #reactToOnOffChange
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:277-285,
-// handleOnOffChange :785-796 at effbe2151): with the OO feature the server
-// reacts to every change of OnOff that no level command of its own made —
-// an On/Off command, a host's set, a scene recall, an On/Off timer. Off
-// stops a running level transition, as the Stop command's logic does (a
-// cancel: the level settles, RemainingTime 0); on moves a held server's
-// CurrentLevel to a non-null OnLevel, from the origin of the change it
-// follows (on a host's port the host applies OnLevel itself). The switch
-// of a "with On/Off" command is skipped ([Server.switchOnOff]), so its
-// transition starts from CurrentLevel: matter.js skips only the change in
-// the transaction in which the level command called on() or off()
-// (#reactToOnOffChange :279-282, #expectOnOffChange :763-765), "a later
-// write of hardware feedback is not" (handleOnOffChange's doc, :770-773).
-// Here the skip covers the change the call is making: a change towards
-// the value a level command's switch is setting while that switch runs
-// (s.levelSwitch, per direction), so a change the other way meanwhile —
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:279-285,
+// handleOnOffChange :786-797 at effbe2151): with the OO feature the server
+// reacts to every change of OnOff that no level command of its own made — an
+// On/Off command, a host's set, a scene recall, an On/Off timer. Off stops a
+// running level transition, as the Stop command's logic does (a cancel: the
+// level settles, RemainingTime 0); on moves a held server's CurrentLevel to a
+// non-null OnLevel, from the origin of the change it follows (on a host's
+// port the host applies OnLevel itself). The switch of a "with On/Off"
+// command is skipped ([Server.switchOnOff]), so its transition starts from
+// CurrentLevel: matter.js binds the skip to the level command's own
+// transaction (#reactToOnOffChange, :279-282, #expectOnOffChange, :763-765),
+// so what the hardware feeds back afterwards is followed (handleOnOffChange,
+// :767-797). Here the skip covers the change the call is making: a change
+// towards the value a level command's switch is setting while that switch
+// runs (s.levelSwitch, per direction), so a change the other way meanwhile —
 // another goroutine's Off while the command switches on — is not the
 // command's and is followed.
 //
 // An Off that is not skipped cancels what ran when it arrived, and the
 // listener never waits for the engine: it runs where the On/Off cluster
-// tells its change, which may hold that cluster's command queue
-// (onoff.Server's op), while an engine operation may wait for that queue
+// tells its change, which may hold that cluster's command queue (a host's own
+// OnOff server), while an engine operation may wait for that queue
 // from inside (a step's commit switches the device off through the On/Off
 // command, [Server.switchOnOff]; a host's write may do the same). So the
 // cancel runs at once when the engine is free ([transition.Engine.TryCancelAllAt])
@@ -305,7 +343,30 @@ var _ source = (*heldLevel)(nil)
 // it ends only the transitions that ran when the Off arrived, not one a
 // later command started, and nothing after MatterClose; it reports with
 // the Off's own context, set when the cancel runs.
+//
+// The module's OnOff server tells its changes after its queue is released, by
+// when OnOff may have changed again and a later command may run. There the
+// server follows each change as it is stored, its value and who switched with
+// it ([onoffseam.Follower]): the mark is the engine's when the Off was stored,
+// and an On moves to the OnLevel of then, unless since then a transition
+// started (the mark) or anything moved the level: the host, a command, or a
+// step of a transition that was running. matter.js runs the reaction with the change, so nothing
+// comes between the two there.
+// A host's own On/Off port is followed by its change listener and the OnOff it
+// reads then.
 func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
+	if f, ok := n.(onoffseam.Follower); ok && f.FollowOnOff(func(sw onoffseam.Switched) func(ctx context.Context) {
+		if sw.By == s {
+			return nil
+		}
+		react := s.onOffChanged(sw.On)
+		if react == nil {
+			return nil
+		}
+		return func(ctx context.Context) { react(ctx, sw.Origin) }
+	}) {
+		return
+	}
 	s.mu.Lock()
 	s.wasOn = s.onOff.OnOff()
 	s.mu.Unlock()
@@ -315,24 +376,41 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 		changed := on != s.wasOn
 		s.wasOn = on
 		s.mu.Unlock()
-		if !changed || s.levelSwitch[switchIndex(on)].Load() > 0 {
+		if !changed {
 			return
 		}
-		if !on {
-			at := s.engine.Mark()
+		if react := s.onOffChanged(on); react != nil {
+			react(ctx, c.Origin)
+		}
+	})
+}
+
+// onOffChanged is the reaction to a change of OnOff to on that happens now,
+// nil for none: what follows from it, to be run when the change is told. It
+// waits for nothing.
+func (s *Server) onOffChanged(on bool) (react func(ctx context.Context, origin contract.Origin)) {
+	switch {
+	case s.levelSwitch[switchIndex(on)].Load() > 0:
+		return nil
+	case !on:
+		at := s.engine.Mark()
+		return func(ctx context.Context, _ contract.Origin) {
 			offCtx := hostcall.Enter(ctx)
 			report := func() { s.stepCtx.Store(&armedContext{ctx: offCtx}) }
 			if !s.engine.TryCancelAllAt(at, report) {
 				go s.engine.CancelAllAt(at, report) // after the running operation
 			}
-			return
 		}
-		if s.held == nil {
-			return
+	case s.held == nil:
+		return nil
+	}
+	move, at := s.held.followOn(), s.engine.Mark()
+	if move == nil {
+		return nil
+	}
+	return func(ctx context.Context, origin contract.Origin) {
+		if s.engine.Mark() == at && move() {
+			s.observeLevel(ctx, nil, origin)
 		}
-		if onLevel, known := s.held.OnLevel(ctx); known {
-			s.held.setLevel(&onLevel)
-			s.observeLevel(ctx, nil, c.Origin)
-		}
-	})
+	}
 }

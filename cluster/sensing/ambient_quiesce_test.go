@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sensing_test
 
@@ -9,15 +9,17 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestAmbientContextMatterClose: the bridge's MatterClose cancels the
-// hold-time timer, so the detection does not end — and emits no
-// AmbientContextDetectEnded — after the server left the topology, as
-// connectedhomeip's Shutdown cancels it
-// (AmbientContextSensingCluster.cpp:90-98 at 6170af84; W3-club2-02).
+// hold-time timer, so no AmbientContextDetectEnded is emitted after the
+// server left the topology, and forgets what was detected: a server that
+// comes back starts without it, with its settings, and detects anew.
+// connectedhomeip's does so after a Shutdown
+// (AmbientContextSensingCluster.cpp:91-118 at 043d5633; W3-club2-02).
 func TestAmbientContextMatterClose(t *testing.T) {
 	t.Parallel()
 	clk := newFake()
@@ -31,12 +33,23 @@ func TestAmbientContextMatterClose(t *testing.T) {
 	if n := clk.Pending(); n != 1 {
 		t.Fatalf("%d timers armed, want the hold-time timer", n)
 	}
+	emitted := &events{}
+	c.SetMatterEventEmitter(emitted)
 	_ = q.MatterClose(context.Background())
 	if n := clk.Pending(); n != 0 {
 		t.Fatalf("%d timers armed after MatterClose, want 0", n)
 	}
 	clk.Advance(time.Hour)
-	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
-		t.Error("the detection ended after MatterClose")
+	if len(emitted.all()) != 0 {
+		t.Errorf("events after MatterClose")
+	}
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) || len(read[spec.List[def.AmbientContextTypeStruct]](t, c, uint32(def.AttrAmbientContextType))) != 0 {
+		t.Error("the closed server still shows its detection")
+	}
+	if c.HoldTime() != 20 {
+		t.Errorf("HoldTime %d after MatterClose", c.HoldTime())
+	}
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil || !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
+		t.Errorf("a detection after the return: %v", err)
 	}
 }

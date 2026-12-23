@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge_test
 
@@ -123,27 +123,25 @@ func TestStartRefusesAMissingRequiredPort(t *testing.T) {
 	})
 }
 
-// TestStartRequiresTheSessionDescriptorResolver pins decision A55 and
-// finding A-1 of the PR 2 review in the one capability that replaced the
-// fabric, subject and PASE resolvers (#719): the session lookup must
-// describe a session. Start refuses a lookup that cannot — an
-// OperationalSessionLookup not built by its constructor, a lookup
-// without DescriptorFor — with ErrSessionDescriptorResolverMissing, an
-// ErrPortMissing, before it binds a socket; the helper's lookup describes
+// TestTheSessionLookupDescribesSessions pins decision A55 and
+// finding A-1 of the PR 2 review (#719): the session lookup must
+// describe a session, which [bridge.SessionLookup] makes a condition of the
+// attach. An OperationalSessionLookup without a session table is refused there,
+// with ErrSessionLookupMissing, and leaves no lookup attached, so Start refuses
+// the bridge before it binds a socket; the helper's lookup describes
 // sessions, and a CASE read on it is served.
-func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
+func TestTheSessionLookupDescribesSessions(t *testing.T) {
 	t.Parallel()
-	for name, lookup := range map[string]bridge.SessionLookup{
-		"the zero adapter":               &bridge.OperationalSessionLookup{},
-		"a lookup without DescriptorFor": lookupOnly{},
+	for name, lookup := range map[string]*bridge.OperationalSessionLookup{
+		"the zero lookup": {}, "a lookup over no manager": bridge.NewOperationalSessionLookup(nil),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newPortRig(t)
-			if err := r.b.AttachSessionLookup(lookup); err != nil {
-				t.Fatal(err)
+			if err := r.b.AttachSessionLookup(lookup); !errors.Is(err, bridge.ErrSessionLookupMissing) {
+				t.Errorf("AttachSessionLookup = %v, want ErrSessionLookupMissing", err)
 			}
-			r.refused(t, bridge.ErrSessionDescriptorResolverMissing)
+			r.refused(t, bridge.ErrSessionLookupMissing)
 		})
 	}
 
@@ -182,14 +180,11 @@ func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 	})
 }
 
-// lookupOnly is a session lookup with no capability beyond Lookup.
-type lookupOnly struct{}
-
-func (lookupOnly) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
-
 // describedAs describes one session with a fixed descriptor and knows no
 // other.
 type describedAs struct {
+	*bridge.OperationalSessionLookup // nil: knows no session
+
 	id datatype.SessionID
 	d  bridge.SessionDescriptor
 }

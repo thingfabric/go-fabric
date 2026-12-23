@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
-// TimeSynchronization's features after connectedhomeip at 6170af84:
+// TimeSynchronization's features, a port of connectedhomeip at 043d5633:
 // src/app/clusters/time-synchronization-server/tests/
-// TestTimeSynchronizationCluster.cpp (AttributeTest :71-181,
-// ReadAttributeTest :183-363, SetTrustedTimeSourceTest :365-418), ported
+// TestTimeSynchronizationCluster.cpp (AttributeTest TestTimeSynchronizationCluster.cpp:142-252,
+// ReadAttributeTest TestTimeSynchronizationCluster.cpp:254-434, SetTrustedTimeSourceTest TestTimeSynchronizationCluster.cpp:436-489), ported
 // by meaning. The server serves the optional TimeSource always, so the
 // blocks with it are the ones ported. chip's fixture stubs the platform
-// source (:41-51) so that no attempt reaches the trusted node; here the
+// source (TestTimeSynchronizationCluster.cpp:67-92) so that no attempt reaches the trusted node; here the
 // default platform source — the test clock, past the Matter epoch — gives
 // the time, and no attempt starts either. The client itself is
 // time_synchronization_client_test.go's.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -58,7 +58,7 @@ import (
 // without resetting anything. Mirrors matter.js
 // ServerNode.erase / eraseWithMutex (packages/node/src/node/ServerNode.ts:
 // 159-200: go offline, reset, erase the storage, come back online if the
-// node was) and resetStorage (:242-256, peers first, then the sessions,
+// node was) and resetStorage (:243-258, peers first, then the sessions,
 // fabrics, occurrences, credentials and the node store); the node that
 // comes back is a new one here (BD-Matter-FactoryResetEndsTheNode).
 func (n *Node) FactoryReset(ctx context.Context) error {
@@ -151,7 +151,7 @@ func (n *Node) eraseStores(ctx context.Context) error {
 // DeriveUniqueID's shape — in the erased store, so the node that comes back
 // serves another one (persisted.uniqueID reads a stored pin first). matter.js
 // draws one when the erased state holds none (BasicInformationServer.ts:89-91,
-// createUniqueId :161-170 at db91886c), so its reset node serves a new
+// createUniqueId :161-170 at effbe2151), so its reset node serves a new
 // UniqueID (testing/node-helpers.ts:164-165). With UniqueID rotation on the
 // pin is never read, and none is written.
 func (n *Node) pinFreshUniqueID(ctx context.Context, st Settings) error {
@@ -170,7 +170,7 @@ func (n *Node) pinFreshUniqueID(ctx context.Context, st Settings) error {
 // numbers as a fresh install. Mirrors matter.js
 // packages/node/src/storage/server/ServerNodeStore.ts erase (:137-142),
 // which erases the endpoint stores, and ServerEndpointStores.ts erase
-// (:63-80 at db91886c): storage.clearAll(), a fresh holder map, #nextNumber = 1.
+// (:63-80 at effbe2151): storage.clearAll(), a fresh holder map, #nextNumber = 1.
 func eraseEndpointRecords(ctx context.Context, s EndpointStore) error {
 	if err := s.EraseEndpoints(ctx); err != nil {
 		return fmt.Errorf("node: factory reset: erase endpoints: %w", err)

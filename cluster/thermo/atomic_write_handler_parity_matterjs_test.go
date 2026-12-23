@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts
 // at 862ad75f: BeginWrite's command-level and per-attribute answers, the
@@ -83,8 +83,6 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 
 		p.site.Fake().Advance(5001 * time.Millisecond)
 
-		// The state was discarded on timeout, so a fresh BeginWrite succeeds
-		// instead of failing with INVALID_IN_STATE.
 		second, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout)
 		if err != nil {
 			t.Fatal(err)
@@ -168,12 +166,12 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		})
 	})
 
-	// §7.15.3 mandates INVALID_IN_STATE, but CHIP and TC_TSTAT_4_2 step 15
-	// expect BUSY when another peer holds the atomic write
-	// (AtomicWriteHandlerTest.ts:371-372).
+	// matter.js answers for Schedules what §7.15.3 has, chip BUSY, as step 15
+	// of TC_TSTAT_4_2 (AtomicWriteHandlerTest.ts:371-372).
 	t.Run("rejects a Schedules write held by a different peer with INVALID_IN_STATE", func(t *testing.T) {
-		// createPresetsAndSchedulesNode (:184-214): the presets thermostat
-		// with one Heat schedule type of two schedules with setpoints.
+		// createPresetsAndSchedulesNode (AtomicWriteHandlerTest.ts:184-214):
+		// the presets thermostat with one Heat schedule type of two schedules
+		// with setpoints.
 		p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig {
 			cfg := thermostatConfig(5, []tdef.PresetStruct{})
 			cfg.Features |= tdef.FeatureMatterScheduleConfiguration
@@ -198,9 +196,8 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		}
 	})
 
-	// §7.15.3 mandates INVALID_IN_STATE, but CHIP and TC_TSTAT_4_2 step 15
-	// expect BUSY when another peer holds the atomic write; matter.js
-	// matches CHIP for Presets (AtomicWriteHandlerTest.ts:397-398).
+	// For Presets matter.js answers chip's BUSY
+	// (AtomicWriteHandlerTest.ts:397-398).
 	t.Run("rejects a write to Presets held by a different peer with BUSY", func(t *testing.T) {
 		p := createNode(t, datatype.PrivilegeAdminister)
 		ctx := parityCtx(t)

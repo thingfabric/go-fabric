@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -164,10 +164,9 @@ var (
 	_ dwmdef.ModeChanger = (*demoDishwasher)(nil)
 )
 
-// The dishwasher's programmes (DishwasherMode SupportedModes), as
-// connectedhomeip's all-clusters app serves them
-// (examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h:32-55
-// at the harness commit 043d5633): Normal, Heavy and Light.
+// The dishwasher's programmes, the three of connectedhomeip's all-clusters app
+// (all-clusters-common/include/dishwasher-mode.h:32-55 at the harness commit
+// 043d5633).
 const (
 	dishwasherNormal uint8 = 0
 	dishwasherHeavy  uint8 = 1
@@ -216,16 +215,15 @@ func (d *demoDishwasher) device(ctx context.Context, opts device.Options) (*devi
 }
 
 // ChangeToMode implements [dwmdef.ModeChanger]: the dishwasher takes every
-// programme the server lets through, unless the app pipe made mode
-// changes fail — then InvalidInMode with connectedhomeip's text
-// (examples/all-clusters-app/all-clusters-common/src/dishwasher-mode.cpp:37-46
-// at 043d5633).
+// programme the server lets through, unless the app pipe made mode changes
+// fail — then InvalidInMode, as from connectedhomeip's app
+// (all-clusters-common/src/dishwasher-mode.cpp:37-46 at 043d5633).
 func (d *demoDishwasher) ChangeToMode(_ context.Context, newMode uint8) (status dwmdef.ModeChangeStatus, text string, err error) {
 	d.mu.Lock()
 	fail := d.failModeChange
 	d.mu.Unlock()
 	if fail {
-		return dwmdef.ModeChangeStatusInvalidInMode, "Mode change not allowed due to device state", nil
+		return dwmdef.ModeChangeStatusInvalidInMode, "the dishwasher keeps its programme for now", nil
 	}
 	slog.Info("dishwasher.mode", slog.String("device", d.name), slog.Int("mode", int(newMode)))
 	return dwmdef.ModeChangeStatusSuccess, "", nil

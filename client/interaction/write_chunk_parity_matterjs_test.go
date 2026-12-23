@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -114,7 +114,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 
 	t.Run("leaves false flags out of every chunk when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:612-624 at db91886c (#5069): the
+		// InteractionClientMessengerTest.ts:612-624 at effbe2151 (#5069): the
 		// flags are decided before the write is chunked, so no chunk carries
 		// them, and every chunk still fits the payload it was sized for.
 		s := newScripted(t)
@@ -497,7 +497,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	})
 }
 
-// sentList is sentList of InteractionClientMessengerTest.ts:675-684: the
+// sentList is sentList of InteractionClientMessengerTest.ts:691-699: the
 // first write, the REPLACE's entries and the ADDs, each ADD of ENTRY on
 // the REPLACE's path.
 func sentList(t *testing.T, writes []im.AttributeWrite) (first im.AttributeWrite, replaced []spec.Node, adds []im.AttributeWrite) {
@@ -538,7 +538,7 @@ func requestSize(t *testing.T, writes []interaction.WriteRequest) int {
 }
 
 // worstResponseSize and worstResponseOf are worstResponseSize of
-// InteractionClientMessengerTest.ts:621-629: the WriteResponse with every
+// InteractionClientMessengerTest.ts:659-666: the WriteResponse with every
 // status Failure with a cluster status.
 func worstResponseSize(t *testing.T, writes []interaction.WriteRequest) int {
 	t.Helper()

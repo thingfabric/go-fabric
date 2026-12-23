@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -19,8 +19,8 @@ import (
 // node opened on the updated fabric and that has not finished — the peer
 // here never answers its Sigma1 — while an update of another fabric
 // leaves it running. connectedhomeip aborts a pending establishment on the
-// updated fabric in either role (src/protocols/secure_channel/CASESession.cpp:476,
-// :529, :423-433 at 6170af84). Review II, R2-P6-sec-2412, owner decision
+// updated fabric in either role (src/protocols/secure_channel/CASESession.cpp:507,
+// :560, :454-464 at 043d5633). Review II, R2-P6-sec-2412, owner decision
 // 233.
 func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 	t.Parallel()
@@ -30,7 +30,7 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 		silent := silentPeer(t, nw)
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-			br.AttachOperationalResolver(staticResolver{addr: silent})
+			br.AttachOperationalResolver(staticResolver{addr: silent.UDPAddr})
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -40,9 +40,9 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 			result <- err
 		}()
 		initiating := func() int {
-			dev.br.resumption.mu.Lock()
-			defer dev.br.resumption.mu.Unlock()
-			return len(dev.br.resumption.initiating)
+			dev.br.initiations.mu.Lock()
+			defer dev.br.initiations.mu.Unlock()
+			return len(dev.br.initiations.running)
 		}
 		settle(t, "the initiation to begin", func() bool { return initiating() > 0 })
 		// The abort cancels synchronously (abortFabricInitiations); the yields

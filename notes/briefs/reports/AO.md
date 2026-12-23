@@ -44,10 +44,10 @@ at the pin. Each commit carries its regenerated reachability inventory
   matter.js device file and its client set against the snapshot;
   `TestControllerDeviceDeclaresClients`. `make chipdm-check` green (needs
   `CHIP_ROOT=<absolute>` from a worktree, see question 6).
-  Client clusters without a `cluster/spec` definition: WakeOnLan,
-  Channel, TargetNavigator, MediaPlayback, MediaInput, LowPower,
-  KeypadInput, ContentLauncher, AudioOutput, ApplicationLauncher,
-  AccountLogin, ContentControl (all VideoRemoteControl's media clients);
+  Client clusters without a `cluster/spec` definition: AccountLogin,
+  ApplicationLauncher, AudioOutput, Channel, ContentControl,
+  ContentLauncher, KeypadInput, LowPower, MediaInput, MediaPlayback,
+  TargetNavigator, WakeOnLan (all VideoRemoteControl's media clients);
   every other client cluster of the eleven has one.
 - **§3** `core.Binding`: `OnChange(fn) (stop func())` after each committed
   write, per fabric, diffed by `TargetStruct.Key` (BM:714-718; change =

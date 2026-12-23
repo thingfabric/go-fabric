@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 import (
 	"errors"
 	"testing"
+
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -37,7 +39,14 @@ func TestParityMatterJS_BridgedIdentityIsRefused(t *testing.T) {
 			t.Errorf("ProductID 0x%04X stated=%v: %v, want ok=%v", c.pid, c.stated, err, c.ok)
 		}
 	}
-	if _, err := NewBridgedDeviceBasicInformation(BridgedConfig{UniqueID: "u", VendorID: 0xFFF5}); !errors.Is(err, ErrBridgedIdentity) {
-		t.Errorf("a server with VendorID 0xFFF5: %v, want ErrBridgedIdentity", err)
+	for name, st := range map[string]bdbidef.Patch{
+		"VendorID 0xFFF5": {VendorId: new(datatype.VendorID(0xFFF5))},
+		"VendorID 0":      {VendorId: new(datatype.VendorID(0))},
+		"ProductID 0":     {ProductId: new(uint16(0))},
+		"no UniqueID":     {UniqueId: new("")},
+	} {
+		if _, err := NewBridgedDeviceBasicInformation(BridgedConfig{UniqueID: "u", Stated: st}); !errors.Is(err, ErrBridgedIdentity) {
+			t.Errorf("a server with %s: %v, want ErrBridgedIdentity", name, err)
+		}
 	}
 }

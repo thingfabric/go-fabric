@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package alarm
 
 // The SmokeCoAlarm test event triggers, connectedhomeip's values
-// (src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h:41-68 at 043d5633; handler :75-79).
+// (src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h:41-68 at 043d5633; handler SmokeCOTestEventTriggerHandler.h:75-79).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.

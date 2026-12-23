@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package transition_test
 
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/transition"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // markEngine is a managed engine over one "level" property that counts
@@ -27,7 +28,7 @@ func newMarkEngine() *markEngine {
 	m.e = transition.New(transition.Config{
 		Manage:     true,
 		Properties: level,
-		Read: func(string) (float64, bool) {
+		Read: func(datatype.AttributeID) (float64, bool) {
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			return m.value, true
@@ -65,7 +66,7 @@ func (m *markEngine) reported() int {
 // prepare runs only when the cancel does something (opus review F1, F4).
 func TestCancelAllAt(t *testing.T) {
 	gradual := func(target float64) transition.Transition {
-		return transition.Transition{Name: "level", Rate: 10, Target: target}
+		return transition.Transition{Attribute: attrLevel, Rate: 10, Target: target}
 	}
 	t.Run("nothing started since: CancelAll", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -76,8 +77,8 @@ func TestCancelAllAt(t *testing.T) {
 			at := m.e.Mark()
 			prepared := 0
 			m.e.CancelAllAt(at, func() { prepared++ })
-			if m.e.Active("level") || m.e.RemainingTime() != 0 || prepared != 1 {
-				t.Errorf("active %v remaining %d prepared %d, want the transition cancelled once", m.e.Active("level"), m.e.RemainingTime(), prepared)
+			if m.e.Active(attrLevel) || m.e.RemainingTime() != 0 || prepared != 1 {
+				t.Errorf("active %v remaining %d prepared %d, want the transition cancelled once", m.e.Active(attrLevel), m.e.RemainingTime(), prepared)
 			}
 		})
 	})
@@ -95,8 +96,8 @@ func TestCancelAllAt(t *testing.T) {
 			before := m.e.RemainingTime()
 			prepared := 0
 			m.e.CancelAllAt(at, func() { prepared++ })
-			if !m.e.Active("level") || m.e.RemainingTime() != before || prepared != 0 {
-				t.Errorf("active %v remaining %d (was %d) prepared %d, want the later transition untouched", m.e.Active("level"), m.e.RemainingTime(), before, prepared)
+			if !m.e.Active(attrLevel) || m.e.RemainingTime() != before || prepared != 0 {
+				t.Errorf("active %v remaining %d (was %d) prepared %d, want the later transition untouched", m.e.Active(attrLevel), m.e.RemainingTime(), before, prepared)
 			}
 		})
 	})
@@ -104,7 +105,7 @@ func TestCancelAllAt(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			m := newMarkEngine()
 			at := m.e.Mark()
-			if err := m.e.Start(transition.Transition{Name: "level", Target: 50}); err != nil {
+			if err := m.e.Start(transition.Transition{Attribute: attrLevel, Target: 50}); err != nil {
 				t.Fatal(err)
 			}
 			n := m.reported()
@@ -147,10 +148,10 @@ func TestCancelAllAt(t *testing.T) {
 			}
 			m.mu.Unlock()
 			sleep(time.Second)
-			if !tried || ok || !m.e.Active("level") {
-				t.Fatalf("tried %v ok %v active %v: want false from inside a step, the transition running", tried, ok, m.e.Active("level"))
+			if !tried || ok || !m.e.Active(attrLevel) {
+				t.Fatalf("tried %v ok %v active %v: want false from inside a step, the transition running", tried, ok, m.e.Active(attrLevel))
 			}
-			if !m.e.TryCancelAllAt(at, nil) || m.e.Active("level") {
+			if !m.e.TryCancelAllAt(at, nil) || m.e.Active(attrLevel) {
 				t.Error("TryCancelAllAt on a free engine did not cancel")
 			}
 		})
@@ -164,8 +165,8 @@ func TestCancelAllAt(t *testing.T) {
 			n := m.reported()
 			c := m.e.Command()
 			c.CancelAll()
-			if m.e.Active("level") || m.reported() != n {
-				t.Fatalf("active %v, reports %d → %d before the conclusion; want ended, none yet", m.e.Active("level"), n, m.reported())
+			if m.e.Active(attrLevel) || m.reported() != n {
+				t.Fatalf("active %v, reports %d → %d before the conclusion; want ended, none yet", m.e.Active(attrLevel), n, m.reported())
 			}
 			c.Conclude()
 			if m.reported() != n+1 || m.e.RemainingTime() != 0 {

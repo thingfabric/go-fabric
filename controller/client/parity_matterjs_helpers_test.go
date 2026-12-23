@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -24,7 +24,7 @@ import (
 // its siblings at 862ad75f: matter.js MockSite (node/src/testing/mock-site.ts)
 // is fabrictest's Site, controller.peers the controller's client.Registry,
 // and a pair commissioned as MockSite.addCommissionedPair does it
-// (mock-site.ts:156 at effbe2151, controller.peers.commission) is
+// (mock-site.ts:156-177 at effbe2151, controller.peers.commission at :170) is
 // fabrictest.Controller.CommissionNode.
 
 // parityCtx bounds one port on the wall clock.
@@ -74,7 +74,7 @@ type clientPairOptions struct {
 }
 
 // clientPair is MockSite.addCommissionedPair with
-// subscribedPeer(controller, "peer1") (node-helpers.ts:548): a controller
+// subscribedPeer(controller, "peer1") (node-helpers.ts:552): a controller
 // and a device with an OnOffLight, commissioned through the controller's
 // registry, the node's default subscription active (unless the commission
 // turned it off).
@@ -102,6 +102,7 @@ func newClientPair(t *testing.T, o clientPairOptions) *clientPair {
 		topo.Bridged = []node.Endpoint{l}
 	}
 	cp.pair = site.UncommissionedPair(fabrictest.PairOptions{Device: topo, Controller: o.controller})
+	o.commission.OnAttestationFailure = unjudged
 	n, err := cp.pair.Controller.CommissionNode(parityCtx(t), cp.pair.Device, o.commission)
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +115,7 @@ func newClientPair(t *testing.T, o clientPairOptions) *clientPair {
 		}
 		cp.lightEP = ep
 	}
-	if o.commission.AutoSubscribe == nil || *o.commission.AutoSubscribe {
+	if o.commission.AutoSubscribe != client.AutoSubscribeOff {
 		cp.eventually(t, "the default subscription", n.SubscriptionActive)
 	}
 	return cp
@@ -146,25 +147,12 @@ func (cp *clientPair) run(t *testing.T, fn func(ctx context.Context) error) {
 	}
 }
 
-// advanceStep is the step of [clientPair.advance].
-const advanceStep = 2 * time.Second
-
-// advance moves the site's fake clock by d in steps of advanceStep (or a
-// sixtieth of d when that is longer) under the quiet protocol
-// (Site.Step), so the work a step's timers start runs before the next —
-// MockTime.advance stepping the timers in order. (Moving deadline by
-// deadline under Site.Run is too slow for minutes of fake time; a single
-// jump fires an exchange's timeouts before its answers.)
+// advance moves the site's fake clock by d (Site.Advance) — MockTime.advance
+// stepping the timers in order.
 func (cp *clientPair) advance(t *testing.T, d time.Duration) {
 	t.Helper()
-	// A long advance takes at most about sixty steps.
-	unit := max(advanceStep, d/60)
-	for d > 0 {
-		step := min(d, unit)
-		d -= step
-		if err := cp.site.Step(parityCtx(t), step); err != nil {
-			t.Fatal(err)
-		}
+	if err := cp.site.Advance(parityCtx(t), d); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -183,8 +171,8 @@ func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr 
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-// clustersOf is ClientSubscribeTest.ts:75-84 clustersOf: the data
-// version of each cluster with attribute data in r.
+// clustersOf is clustersOf (ClientSubscribeTest.ts:75-83): the clusters r
+// reports attributes of, with their versions.
 func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 	if r == nil {
 		return
@@ -193,9 +181,6 @@ func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 		into[uint32(r.Attributes[i].Path.Cluster)] = uint32(r.Attributes[i].DataVersion)
 	}
 }
-
-// boolPtr is a *bool.
-func boolPtr(v bool) *bool { return &v }
 
 // newLight is an OnOffLight on the site's clock.
 func newLight(site *fabrictest.Site, key string) (*device.OnOffLight, error) {

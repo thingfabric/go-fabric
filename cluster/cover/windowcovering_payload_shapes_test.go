@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cover_test
 
@@ -110,8 +110,8 @@ func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.
 // TestWindowCoveringConstraintErrorNamesTheLimit pins the two
 // constraint-violating writes and the message each carries. The limits
 // are read from matter.js, not chosen here: LiftPercent100thsValue is a
-// percent100ths with constraint "max 10000"
-// (window-covering-cluster.element.ts:71,95) and Mode carries constraint
+// percent100ths (window-covering-cluster.element.ts:95), a type whose constraint
+// is "max 10000" (percent100ths.element.ts:12), and Mode carries constraint
 // "max 15" (window-covering-cluster.element.ts:79).
 //
 // The message is asserted because a bare ConstraintError tells an

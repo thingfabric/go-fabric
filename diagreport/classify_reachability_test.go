@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport_test
 
@@ -93,7 +93,7 @@ func reachCases() []struct {
 		{"session evicted", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(10 * time.Minute), Kind: diagreport.ReachSessionClosed, FabricIndex: 1, Session: 7, Reason: diagreport.CloseEvictedTableFull})), diagreport.CodeSessionEvicted},
 		{"node restarted", reach(dev, diagreport.Reachability{FabricIndex: 1, FabricPresent: true, Events: []diagreport.ReachEvent{{At: rt(0), Kind: diagreport.ReachStarted}}}), diagreport.CodeNodeRestarted},
 		{"refused by peer", reach(dev, nodeBody(diagreport.EndPeerRefused)), diagreport.CodeSubscriptionRefusedByPeer},
-		{"announce missing", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange, Interface: "eth0", Reason: diagreport.ChangeGained})), diagreport.CodeMDNSAnnounceMissing},
+		{"announce missing", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange, Interface: "eth0", Reason: string(diagreport.ChangeGained)})), diagreport.CodeMDNSAnnounceMissing},
 		{"send failed", reach(dev, nodeBody(diagreport.EndSessionClosed, diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachDNSSDAnnounce, FabricIndex: 1, Interface: "eth0", Reach: "failed"})), diagreport.CodeMDNSSendFailed},
 		{"self unresolvable", reach(dev, nodeBody(diagreport.EndSessionClosed), failedProbe(diagreport.ProbeOwnRecord)), diagreport.CodeMDNSSelfUnresolvable},
 		{"device no ipv6", noV6, diagreport.CodeHostNoIPv6},
@@ -223,8 +223,8 @@ func TestClassifyReachabilityEcosystem(t *testing.T) {
 // ids, the remover's node id and the addresses never appear in it.
 func TestReachabilityPublicLeaksNothing(t *testing.T) {
 	const (
-		instance = "2906C908D115D362-8FC7772401CD0696"
-		nodeID   = "8FC7772401CD0696"
+		instance = "5B7D20E4A1936CF8-1E94C3705DA62B8F"
+		nodeID   = "1E94C3705DA62B8F"
 		remover  = "000000000001B669"
 		addr     = "fd12:3456:789a::42"
 		query    = "[fd12:3456:789a::43]:5353"
@@ -340,8 +340,8 @@ func TestClassifyReachabilityEvictionAtTheEnd(t *testing.T) {
 // address and was not announced on is mdns-announce-missing; a loss, and
 // a gain announced on that interface, are not.
 func TestClassifyReachabilityAddressChange(t *testing.T) {
-	change := func(reason string) diagreport.ReachEvent {
-		return diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange, Interface: "eth0", Reason: reason}
+	change := func(direction diagreport.AddressChange) diagreport.ReachEvent {
+		return diagreport.ReachEvent{At: rt(20 * time.Minute), Kind: diagreport.ReachAddressChange, Interface: "eth0", Reason: string(direction)}
 	}
 	announce := func(iface string) diagreport.ReachEvent {
 		return diagreport.ReachEvent{At: rt(20*time.Minute + time.Second), Kind: diagreport.ReachDNSSDAnnounce, Interface: iface, Reach: "all"}

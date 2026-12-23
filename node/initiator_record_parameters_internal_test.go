@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -13,7 +13,7 @@ import (
 // TestInitiatorRecordKeepsTheMergedParameters (fable-c6-sec B1): the
 // node's initiator saves the session's merged parameters in the new
 // resumption record, as matter.js does (CaseClient.ts:218, :365 at
-// db91886c): a resumption whose Sigma2Resume states none keeps the old
+// effbe2151): a resumption whose Sigma2Resume states none keeps the old
 // record's, so a second such resumption still knows the peer's
 // intervals; a field the peer states replaces the record's; a full CASE
 // saves what the Sigma2 stated, the old record not read.
@@ -35,7 +35,7 @@ func TestInitiatorRecordKeepsTheMergedParameters(t *testing.T) {
 	// A full CASE whose Sigma2 states a struct keeps the record's other
 	// fields under the Sigma2's, the three intervals reset to the Sigma2's
 	// or the default (matter.js CaseClient.ts:246-248, :252-255, :365 at
-	// db91886c).
+	// effbe2151).
 	full := initiatorRecordParameters(sigma.InitiatorResult{PeerSessionParams: &sessionparams.Parameters{SessionActiveInterval: 300}}, record, nil)
 	if want := (sessionparams.Parameters{SessionActiveInterval: 300, MaxPathsPerInvoke: 4}); full != want {
 		t.Fatalf("full CASE saved %+v, want the record's MaxPathsPerInvoke under the Sigma2's intervals %+v", full, want)
@@ -49,7 +49,7 @@ func TestInitiatorRecordKeepsTheMergedParameters(t *testing.T) {
 	// record's parameters, with the intervals the session ran on (the
 	// bridge's composed known) laid over them — matter.js keeps the last
 	// report when a session reported nothing (PeerDescriptor.ts:141-143 at
-	// db91886c) and saves the session's parameters (CaseClient.ts:365).
+	// effbe2151) and saves the session's parameters (CaseClient.ts:365).
 	known := &sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, SessionActiveThreshold: 2000}
 	silent := initiatorRecordParameters(sigma.InitiatorResult{}, record, known)
 	if want := (sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 765, SessionActiveThreshold: 2000, MaxPathsPerInvoke: 4}); silent != want {

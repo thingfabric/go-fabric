@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -124,10 +124,10 @@ func (t *imTrace) noteStatus(s contract.Status) {
 }
 
 // noteDecodeError records a request that did not decode: answered with
-// the status of decodeErr ([decodeErrorStatus]), an outcome meant for the
+// the status of decodeErr ([im.StatusOf]), an outcome meant for the
 // requester, so the error the arm returns fails no span.
 func (t *imTrace) noteDecodeError(decodeErr error) {
-	t.noteDecodeErrorStatus(decodeErrorStatus(decodeErr))
+	t.noteDecodeErrorStatus(im.StatusOf(decodeErr))
 }
 
 // noteDecodeErrorStatus is [imTrace.noteDecodeError] with the status a
@@ -324,14 +324,14 @@ func imServerSpanName(opcode uint8) (string, bool) {
 // returns — a chunked read or invoke response holds the handler until its
 // last chunk is answered, so the span covers every chunk — and on a panic,
 // which goes on.
-func (b *Bridge) serveIMTraced(ctx context.Context, name string, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, dispatcher im.Dispatcher) error {
+func (b *Bridge) serveIMTraced(ctx context.Context, name string, rx inbound, payload []byte, dispatcher im.Dispatcher) error {
 	ctx, t := b.beginIMTrace(ctx, name, contract.SpanServer)
 	if t == nil { // detached meanwhile
-		return b.serveIMRequest(b.withoutIMTrace(ctx), src, requestHdr, proto, payload, dispatcher)
+		return b.serveIMRequest(b.withoutIMTrace(ctx), rx, payload, dispatcher)
 	}
 	t.served = true
-	t.sessionID, t.hasSession = requestHdr.SessionID, true
-	t.exchangeID, t.hasExchange = proto.ExchangeID, true
+	t.sessionID, t.hasSession = rx.hdr.SessionID, true
+	t.exchangeID, t.hasExchange = rx.proto.ExchangeID, true
 	ended := false
 	defer func() {
 		if !ended {
@@ -339,7 +339,7 @@ func (b *Bridge) serveIMTraced(ctx context.Context, name string, src net.Addr, r
 			t.finish(nil)
 		}
 	}()
-	err := b.serveIMRequest(ctx, src, requestHdr, proto, payload, dispatcher)
+	err := b.serveIMRequest(ctx, rx, payload, dispatcher)
 	ended = true
 	t.finish(err)
 	return err
@@ -380,7 +380,7 @@ func (b *Bridge) sendSubscriptionReportTraced(ctx context.Context, sub *subscrip
 // and the status it ended with, which nothing sends (a group request is
 // never answered). A request that does not decode is InvalidAction and
 // fails no span.
-func (b *Bridge) serveGroupTraced(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src *net.UDPAddr, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
+func (b *Bridge) serveGroupTraced(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src peerRoute, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
 	name := contract.SpanIMInvoke
 	if proto.Opcode == im.OpcodeWriteRequest {
 		name = contract.SpanIMWrite

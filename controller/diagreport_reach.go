@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
 import (
-	"context"
 	"log/slog"
 	"net/netip"
 	"sync"
@@ -12,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/diagreport"
@@ -207,9 +207,8 @@ func (rec *reachRecorder) addressOf(n *client.Node) (client.PeerAddress, bool) {
 	return a, ok
 }
 
-// forget drops the record of a node the registry decommissioned or
-// deleted, found by its peer address or, once that is cleared, by the
-// operational id last seen for its local id.
+// forget is the registry's removal hook. The peer address may be cleared by
+// then, so the operational id last seen for the local id finds the record too.
 func (rec *reachRecorder) forget(n *client.Node) {
 	if rec == nil || n == nil {
 		return
@@ -398,7 +397,8 @@ func (rec *reachRecorder) subscription(n *client.Node, active bool) {
 
 // event records a root BasicInformation StartUp, ShutDown or Leave; OK
 // marks one that arrived while the subscription was active, not in
-// priming data (matter.js Peers.ts:899-908, :929-938 at db91886c ignores
+// priming data (matter.js #onShutdown Peers.ts:894-908 and #onStartUp
+// Peers.ts:921-938 at effbe2151 ignore
 // an event without an active subscription; a report still reads it as
 // evidence, fact note §7.2). A Leave cuts a report.
 func (rec *reachRecorder) event(n *client.Node, e client.RecordedEvent) {
@@ -451,7 +451,7 @@ func (rec *reachRecorder) cutOnce(node string) {
 	rec.mu.Unlock()
 	go func() {
 		defer rec.wg.Done()
-		ctx, cancel := context.WithTimeout(rec.c.lifeValues(), 4*reachProbeLimit)
+		ctx, cancel := clock.WithTimeout(rec.c.lifeValues(), rec.clk, 4*reachProbeLimit)
 		defer cancel()
 		if _, err := rec.c.reachabilityReport(ctx, "", node, diagreport.TriggerOffline, false); err != nil {
 			rec.log.DebugContext(ctx, diagReportLogs+".reachability", slog.String("node_id", node), slog.Any("err", err))

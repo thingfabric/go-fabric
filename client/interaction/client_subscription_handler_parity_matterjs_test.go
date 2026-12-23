@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
 // A port of matter.js
 // packages/protocol/test/action/client/subscription/ClientSubscriptionHandlerTest.ts
-// at db91886c (#4943, #5046): a subscription closed when the peer never
+// at effbe2151 (#4943, #5046): a subscription closed when the peer never
 // acknowledged our status to its report or to a report chunk, or never
 // sent the next chunk after acknowledging our status to one.
 //
@@ -14,7 +14,7 @@ package interaction_test
 // pushes a keepalive and never acknowledges our StatusResponse, so the
 // exchange's MRP gives up as it does on the wire. compactPriming is the
 // estimate of the subscribe request (ClientInteraction.ts:88-99 at
-// db91886c): a subscription to the concrete OnOff attribute primes
+// effbe2151): a subscription to the concrete OnOff attribute primes
 // compactly, a wildcard one without DataVersionFilters does not.
 
 import (
@@ -203,7 +203,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			sub.Close()
 		})
 	})
-	// ClientSubscriptionHandlerTest.ts:167-175 at db91886c: the wait for the
+	// ClientSubscriptionHandlerTest.ts:167-175 at effbe2151: the wait for the
 	// next chunk ends without one, the report is interrupted chunk-missing,
 	// which closes the subscription whatever its priming, and the report's
 	// error is swallowed.
@@ -221,8 +221,8 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			}
 		})
 	})
-	// :177-184: the wait for the next chunk fails for another reason — here
-	// the peer answers with a StatusResponse Failure in place of the chunk —
+	// ClientSubscriptionHandlerTest.ts:177-184: the wait for the next chunk fails for another reason — here
+	// the peer answers with the status Failure in place of the chunk —
 	// so no interruption is recorded, the subscription is kept and the error
 	// surfaces.
 	t.Run("keeps a subscription when waiting for the next chunk fails for another reason", func(t *testing.T) {
@@ -241,12 +241,12 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			sub.Close()
 		})
 	})
-	// :186-197: the next chunk goes missing while the registry shuts down —
+	// ClientSubscriptionHandlerTest.ts:186-197: the next chunk goes missing while the registry shuts down —
 	// the interruption is recorded but not handed over, the subscription is
 	// kept. matter.js blocks the handler while it waits and then lets the
 	// wait fail with PeerMessageMissingError; a Go shutdown would end the
 	// wait itself, so the wait expires first and the registry is blocked
-	// at the end of the report, before the handler asks IsBlocked
+	// at the end of the report, before the handler asks isBlocked
 	// (interaction.BlockAtReportEnd).
 	t.Run("keeps a subscription whose next chunk goes missing during shutdown", func(t *testing.T) {
 		t.Parallel()
@@ -260,7 +260,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			})
 			arm(reg)
 			unanswered(t, s, timeout)
-			if !reg.IsBlocked() {
+			if !interaction.Blocked(reg) {
 				t.Fatal("the registry was not blocked at the end of the report")
 			}
 			if err := reg.BlockNewActivity(context.Background()); err != nil {

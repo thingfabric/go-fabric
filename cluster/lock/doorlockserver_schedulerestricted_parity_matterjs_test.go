@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db91886c: describe("schedule-restricted access (spec § 5.2.6.18.2, .3,
+// at effbe2151: describe("schedule-restricted access (spec § 5.2.6.18.2, .3,
 // .9)") (:847-1060, without its nested "week day window bounds") — users
 // whose WeekDay and YearDay schedules decide an unlock, on
 // setUpScheduledLock (doorlockserver_harness_test.go). The schedules are
@@ -20,7 +20,8 @@ import (
 )
 
 func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
-	// `denies a ${UserType[userType]} with no schedules configured` (:853-856 at db91886c).
+	// `denies a ${UserType[userType]} with no schedules configured`
+	// (DoorLockServerTest.ts:853-856 at effbe2151).
 	for _, userType := range []lockdef.UserTypeEnum{
 		lockdef.UserTypeWeekDayScheduleUser, lockdef.UserTypeYearDayScheduleUser, lockdef.UserTypeScheduleRestrictedUser,
 	} {
@@ -93,11 +94,11 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 		f.expectScheduledDenial(lockdef.OperationErrorRestricted)
 	})
 
-	// :859-894 at db91886c: GetWeekDaySchedule's index fields are not held
-	// to their constraint (constraint = false,
+	// DoorLockServerTest.ts:859-894 at effbe2151: GetWeekDaySchedule's index
+	// fields are not held to their constraint (constraint = false,
 	// DoorLockServer.ts:1520-1522), so the handler answers index 0 in its
-	// response; the response echoes the index, so its Status is read raw,
-	// as matter.js decodes it without validating.
+	// response; the response echoes the index, so its Status is read raw, as
+	// matter.js decodes it without validating.
 	t.Run("answers a GetWeekDaySchedule index outside the supported range in the response", func(t *testing.T) {
 		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeWeekDayScheduleUser, nil))
 		res := f.must(lockdef.CmdGetWeekDaySchedule, lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1})
@@ -106,10 +107,10 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 		}
 	})
 
-	// :896-919 at db91886c: a request without command fields is validated
-	// as {} (ProtocolService.ts:624-625), its mandatory fields missing, and
-	// the command's onValidationError answers INVALID_COMMAND
-	// (DoorLockServer.ts:1509).
+	// DoorLockServerTest.ts:896-919 at effbe2151: a request without command
+	// fields is validated as {} (ProtocolService.ts:617-618), its mandatory
+	// fields missing, and the command's onValidationError answers
+	// INVALID_COMMAND (DoorLockServer.ts:1509).
 	t.Run("answers a GetWeekDaySchedule without command fields with INVALID_COMMAND", func(t *testing.T) {
 		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeWeekDayScheduleUser, nil))
 		if se := f.refused(lockdef.CmdGetWeekDaySchedule, nil); se.Status != contract.StatusInvalidCommand {

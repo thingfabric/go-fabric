@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 // AmbientContextSensing: a port of connectedhomeip
 // src/app/clusters/ambient-context-sensing-server/tests/
@@ -10,10 +10,10 @@
 // SetHoldTimeLimits, SetSimultaneousDetectionLimit, SetObjectCountConfig
 // and SetPredictedActivity are the server's SetAttributes (the typed Set),
 // AddDetection and SetObjectCount its own methods. TestACSDelegate
-// (:113-231) is the server's own state, TimerDelegateMock the fake clock,
+// (TestAmbientContextSensingCluster.cpp:113-231) is the server's own state, TimerDelegateMock the fake clock,
 // and chip's attribute persistence the host's store fed from the change
 // notification. chip's SensorFusion feature is not in the matter.js model
-// (TestSensorFusionSupported, :1100-1151, becomes the check that the
+// (TestSensorFusionSupported, TestAmbientContextSensingCluster.cpp:1100-1151, becomes the check that the
 // attribute is not served).
 package sensing_test
 
@@ -37,7 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
-// allFeatures is kFeaturesAllForACSTest (:49-51) without SensorFusion.
+// allFeatures is kFeaturesAllForACSTest (TestAmbientContextSensingCluster.cpp:49-51) without SensorFusion.
 const allFeatures = def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeatureObjectIdentification |
 	def.FeatureSoundIdentification | def.FeaturePredictedActivity
 
@@ -56,12 +56,12 @@ var (
 	audSnoring = tag(def.NamespaceIdentifiedSound, 0x02)
 )
 
-// supportedArray is g_kACTSupportedArray (:52-77).
+// supportedArray is g_kACTSupportedArray (TestAmbientContextSensingCluster.cpp:52-77).
 func supportedArray() []def.Semtag {
 	return []def.Semtag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
 }
 
-// detect is a detection of the given tags (g_kACTDetectArray, :98-111).
+// detect is a detection of the given tags (g_kACTDetectArray, TestAmbientContextSensingCluster.cpp:98-111).
 func detect(tags ...def.Semtag) def.AmbientContextTypeStruct {
 	return def.AmbientContextTypeStruct{AmbientContextSensed: &tags}
 }
@@ -136,7 +136,7 @@ func (e *events) all() []recorded {
 	return slices.Clone(e.list)
 }
 
-// TestAttributes ports :241-323.
+// TestAttributes ports TestAmbientContextSensingCluster.cpp:241-323.
 func TestAttributes(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	if got := read[uint16](t, c, uint32(spec.AttrClusterRevision)); got != def.Revision {
@@ -167,7 +167,7 @@ func TestAttributes(t *testing.T) {
 	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
-	if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
+	if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCount); ok { // TestAmbientContextSensingCluster.cpp:306-307 UnsupportedAttribute
 		t.Error("ObjectCount served without the optional attribute")
 	}
 	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != sensing.DefaultSimultaneousDetectionLimit {
@@ -182,7 +182,7 @@ func TestAttributes(t *testing.T) {
 	}
 }
 
-// TestAmbientContextTypeSupported ports :325-434.
+// TestAmbientContextTypeSupported ports TestAmbientContextSensingCluster.cpp:325-434.
 func TestAmbientContextTypeSupported(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
 		Features: def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeatureObjectIdentification | def.FeaturePredictedActivity,
@@ -209,12 +209,12 @@ func TestAmbientContextTypeSupported(t *testing.T) {
 	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 4 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
-	if err := c.AddDetection(context.Background(), detect(audFall)); !errors.Is(err, sensing.ErrNotSupported) { // :422-432
+	if err := c.AddDetection(context.Background(), detect(audFall)); !errors.Is(err, sensing.ErrNotSupported) { // TestAmbientContextSensingCluster.cpp:422-432
 		t.Errorf("an unsupported detection: %v", err)
 	}
 }
 
-// TestHoldTimeAttribute ports :436-489.
+// TestHoldTimeAttribute ports TestAmbientContextSensingCluster.cpp:436-489.
 func TestHoldTimeAttribute(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake()})
 	if err := set(c, def.Patch{HoldTime: ptr[uint16](150)}); err != nil {
@@ -223,10 +223,10 @@ func TestHoldTimeAttribute(t *testing.T) {
 	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != 150 || c.HoldTime() != 150 {
 		t.Errorf("HoldTime %d / %d", got, c.HoldTime())
 	}
-	if err := set(c, def.Patch{HoldTime: ptr[uint16](150)}); err != nil { // :459 kWriteSuccessNoOp
+	if err := set(c, def.Patch{HoldTime: ptr[uint16](150)}); err != nil { // TestAmbientContextSensingCluster.cpp:459 kWriteSuccessNoOp
 		t.Errorf("the same HoldTime: %v", err)
 	}
-	for _, h := range []uint16{5, 250} { // :462, :465
+	for _, h := range []uint16{5, 250} { // TestAmbientContextSensingCluster.cpp:462, TestAmbientContextSensingCluster.cpp:465
 		if err := set(c, def.Patch{HoldTime: &h}); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("HoldTime %d: %v", h, err)
 		}
@@ -238,12 +238,12 @@ func TestHoldTimeAttribute(t *testing.T) {
 	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != 180 || c.HoldTime() != 180 {
 		t.Errorf("HoldTime %d / %d", got, c.HoldTime())
 	}
-	for _, h := range []uint64{5, 250} { // :474-479
+	for _, h := range []uint64{5, 250} { // TestAmbientContextSensingCluster.cpp:474-479
 		if _, err := c.MatterWrite(ctx, def.AttrHoldTime, h); statusOf(err) != contract.StatusConstraintError {
 			t.Errorf("write HoldTime %d: %v", h, err)
 		}
 	}
-	if err := set(c, def.Patch{HoldTimeLimits: limits(201, 300, 250)}); err != nil { // :481-486
+	if err := set(c, def.Patch{HoldTimeLimits: limits(201, 300, 250)}); err != nil { // TestAmbientContextSensingCluster.cpp:481-486
 		t.Fatal(err)
 	}
 	if c.HoldTime() != 250 {
@@ -276,7 +276,7 @@ func (p *persisted) watch(c *sensing.AmbientContext) {
 	})
 }
 
-// TestHoldTimePersistence ports :491-550.
+// TestHoldTimePersistence ports TestAmbientContextSensingCluster.cpp:491-550.
 func TestHoldTimePersistence(t *testing.T) {
 	store := &persisted{}
 	build := func() *sensing.AmbientContext {
@@ -302,7 +302,7 @@ func TestHoldTimePersistence(t *testing.T) {
 	}
 }
 
-// TestAmbientContextDetect ports :552-641.
+// TestAmbientContextDetect ports TestAmbientContextSensingCluster.cpp:552-641.
 func TestAmbientContextDetect(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk})
@@ -337,7 +337,7 @@ func TestAmbientContextDetect(t *testing.T) {
 	}
 }
 
-// TestSimultaneousDetectLimit ports :643-701.
+// TestSimultaneousDetectLimit ports TestAmbientContextSensingCluster.cpp:643-701.
 func TestSimultaneousDetectLimit(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk})
@@ -351,7 +351,7 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr(sensing.DefaultSimultaneousDetectionLimit + 1)}); err != nil {
 		t.Fatal(err)
 	}
-	for i, d := range []def.Semtag{haFall, oiAdult, oiChild} { // :673-677
+	for i, d := range []def.Semtag{haFall, oiAdult, oiChild} { // TestAmbientContextSensingCluster.cpp:673-677
 		if i > 0 {
 			clk.Advance(time.Second)
 		}
@@ -365,18 +365,18 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr[uint8](2)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr[uint8](2)}); err != nil { // :689-690 kWriteSuccessNoOp
+	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr[uint8](2)}); err != nil { // TestAmbientContextSensingCluster.cpp:689-690 kWriteSuccessNoOp
 		t.Errorf("the same limit: %v", err)
 	}
 	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != 2 {
 		t.Errorf("SimultaneousDetectionLimit %d", got)
 	}
-	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) { // :696-698: the oldest went
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) { // TestAmbientContextSensingCluster.cpp:696-698: the oldest went
 		t.Error("the oldest detection kept")
 	}
 }
 
-// TestObjectCount ports :703-784.
+// TestObjectCount ports TestAmbientContextSensingCluster.cpp:703-784.
 func TestObjectCount(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
@@ -384,7 +384,7 @@ func TestObjectCount(t *testing.T) {
 		HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk,
 	})
 	cfg := def.ObjectCountConfigStruct{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
-	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError { // :727-728
+	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError { // TestAmbientContextSensingCluster.cpp:727-728
 		t.Errorf("before the supported list: %v", err)
 	}
 	sup := supportedArray()
@@ -422,7 +422,7 @@ func TestObjectCount(t *testing.T) {
 	}
 }
 
-// TestObjCntThresholdPersistence ports :786-859.
+// TestObjCntThresholdPersistence ports TestAmbientContextSensingCluster.cpp:786-859.
 func TestObjCntThresholdPersistence(t *testing.T) {
 	store := &persisted{}
 	build := func() *sensing.AmbientContext {
@@ -453,7 +453,7 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 	}
 }
 
-// TestPredictActivity ports :861-918.
+// TestPredictActivity ports TestAmbientContextSensingCluster.cpp:861-918.
 func TestPredictActivity(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: clk})
@@ -495,7 +495,7 @@ const (
 	testVendor2 uint16 = 0xFFF2
 )
 
-// TestObjectCountConfigLabelOutlivesRequestBuffer ports :922-984: the
+// TestObjectCountConfigLabelOutlivesRequestBuffer ports TestAmbientContextSensingCluster.cpp:922-984: the
 // label a controller wrote reads back as written (chip's aliasing of the
 // request buffer has no Go counterpart; the read back is the contract).
 func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
@@ -511,7 +511,7 @@ func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 	}
 }
 
-// TestObjectCountConfigRejectsOverlongLabel ports :987-1008.
+// TestObjectCountConfigRejectsOverlongLabel ports TestAmbientContextSensingCluster.cpp:987-1008.
 func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("a", 200)
@@ -521,7 +521,7 @@ func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 	}
 }
 
-// TestObjectCountConfigRequiresLabelWithMfgCode ports :1011-1029.
+// TestObjectCountConfigRequiresLabelWithMfgCode ports TestAmbientContextSensingCluster.cpp:1011-1029.
 func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)}
@@ -530,7 +530,7 @@ func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 	}
 }
 
-// TestObjectCountConfigMfgCodeOnlyChangeIsStored ports :1033-1063.
+// TestObjectCountConfigMfgCodeOnlyChangeIsStored ports TestAmbientContextSensingCluster.cpp:1033-1063.
 func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := "counted"
@@ -548,7 +548,7 @@ func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 	}
 }
 
-// TestObjectCountConfigLabelOnlyChangeIsStored ports :1066-1098.
+// TestObjectCountConfigLabelOnlyChangeIsStored ports TestAmbientContextSensingCluster.cpp:1066-1098.
 func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	first, second := "first", "second"
@@ -566,7 +566,7 @@ func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 	}
 }
 
-// TestSensorFusionSupported stands for :1100-1151: chip's
+// TestSensorFusionSupported stands for TestAmbientContextSensingCluster.cpp:1100-1151: chip's
 // SensorFusionSupported (0x000C) and its feature are not in the matter.js
 // model at the pin, so the attribute is not served.
 func TestSensorFusionSupported(t *testing.T) {

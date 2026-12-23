@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package measurement_test
 
@@ -76,8 +76,8 @@ func TestFurtherConcentrationServers(t *testing.T) {
 			if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil); err == nil {
 				t.Error("MatterInvoke succeeded on a cluster without commands")
 			}
-			if _, ok := s.(contract.ClusterDataVersion); !ok {
-				t.Error("server does not track its DataVersion")
+			if _, ok := s.(contract.ChangeNotifier); !ok {
+				t.Error("server does not forward its source's notifier")
 			}
 			unobserved := tc.mk(fakeFloat{obs: false})
 			if v, ok := unobserved.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); !ok || v != nil {

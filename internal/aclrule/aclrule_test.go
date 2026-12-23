@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package aclrule
 
@@ -56,6 +56,7 @@ func TestCASEGrant(t *testing.T) {
 		{"Manage brings Operate", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeManage; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeOperate, true},
 		{"ProxyView brings View", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeProxyView; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeView, true},
 		{"View is View only", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeView; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeOperate, false},
+		{"CAT entry of version 0", func(e contract.ACLEntry) contract.ACLEntry { e.Subjects = []uint64{0xFFFF_FFFD_0001_0000}; return e }, 0x99, []uint32{0x0001_0001, 0x0001_0002}, onOff, noDeviceType, datatype.PrivilegeOperate, false},
 		{"CAT of another identifier, a zero CAT, a CAT without version", func(e contract.ACLEntry) contract.ACLEntry { e.Subjects = []uint64{cat}; return e }, 0x99, []uint32{0, 0x0002_0005, 0x0001_0000}, onOff, noDeviceType, datatype.PrivilegeOperate, false},
 		{"another target endpoint", func(e contract.ACLEntry) contract.ACLEntry {
 			other := datatype.EndpointNumber(2)

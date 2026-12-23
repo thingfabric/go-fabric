@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -29,7 +29,7 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, MaxNetworks: 2, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, MaxNetworks: 2, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 
 	armed.Store(false)
 	before := d.joinCount()
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	clk.Advance(0)
 	if n := d.joinCount() - before; n != 0 {
 		t.Fatalf("the expiry joined %d times with the radio on the committed network home", n)

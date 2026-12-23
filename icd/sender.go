@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/icd/IcdCheckInSender.ts (matter.js) — pin lifts are followed function by function.
 
 package icd
 
@@ -21,8 +23,8 @@ type SenderContext struct {
 	// ResolveAddress returns a client's operational address, nil when it
 	// is unknown; best effort.
 	ResolveAddress func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*net.UDPAddr, error)
-	// SendUnsecured sends payload as an unsecured Secure Channel message
-	// of opcode to addr, without MRP, and reports whether it went out.
+	// SendUnsecured sends a message for which there is no session, once. The
+	// result is whether it left the host.
 	SendUnsecured func(ctx context.Context, addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) (bool, error)
 	// Logger receives the debug lines of a failed delivery; nil is
 	// slog.Default.
@@ -40,10 +42,9 @@ type CheckInRequest struct {
 	ActiveModeThreshold uint16
 }
 
-// Sender builds and sends the device's Check-In messages (Secure Channel
-// opcode 0x50), unsecured, to a registered client. Delivery is best effort:
-// an unresolvable client or a failed send is false, never an error. An
-// encoding failure is a defect, not a delivery failure, and is returned.
+// Sender turns a registration into a Check-In on the wire. false without an
+// error is an ordinary loss, no address or no network, and the next wake makes
+// up for it. An error points at a defect: the payload could not be built.
 //
 // Mirrors matter.js protocol/src/icd/IcdCheckInSender.ts:38-70
 // (IcdCheckInSender).

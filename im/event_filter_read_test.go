@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -225,35 +225,46 @@ func TestConcreteEventPath_WildcardHelpers(t *testing.T) {
 	}
 }
 
-// TestUnmarshalReadRequest_ScalarEventFiltersFieldIsSkipped pins the
-// malformed-but-non-fatal contract: a controller that encodes
-// EventFilters as a scalar instead of an array must have the field
-// skipped, leaving the remaining ReadRequest fields decodable. Skipping
-// it as if it were a container consumes the enclosing struct's
-// EndContainer and rejects the whole request.
-func TestUnmarshalReadRequest_ScalarEventFiltersFieldIsSkipped(t *testing.T) {
+// TestEventFiltersOfAnotherTypeRefuseTheRequest: EventFilters sent as
+// something other than an array refuses a ReadRequest and a SubscribeRequest,
+// as the other arrays of the two do; served as no filter, the client would
+// get the events it asked to leave out. matter.js's array decoder refuses
+// another type as well (packages/types/src/tlv/TlvArray.ts:73-74 at
+// effbe2151).
+func TestEventFiltersOfAnotherTypeRefuseTheRequest(t *testing.T) {
 	t.Parallel()
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutUint(tlv.ContextTag(tagReadReqEventFilters), 1) // scalar, not an array
-	enc.PutBool(tlv.ContextTag(tagReadReqFabricFiltered), true)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("EndContainer ReadRequest: %v", err)
-	}
-	wire, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("Bytes: %v", err)
-	}
-
-	req, err := UnmarshalReadRequestTLV(tlv.NewDecoder(wire))
-	if err != nil {
-		t.Fatalf("UnmarshalReadRequestTLV: %v", err)
-	}
-	if len(req.EventFilters) != 0 {
-		t.Errorf("EventFilters: got %d entries, want 0", len(req.EventFilters))
-	}
-	if !req.FabricFiltered {
-		t.Error("FabricFiltered: got false — the field after the malformed one was not decoded")
+	for name, put := range map[string]func(*tlv.Encoder, uint8){
+		"unsigned integer": func(enc *tlv.Encoder, tag uint8) { enc.PutUint(tlv.ContextTag(tag), 1) },
+		"structure": func(enc *tlv.Encoder, tag uint8) {
+			enc.StartStruct(tlv.ContextTag(tag))
+			enc.PutUint(tlv.ContextTag(1), 7)
+			_ = enc.EndContainer()
+		},
+		"list": func(enc *tlv.Encoder, tag uint8) { enc.StartList(tlv.ContextTag(tag)); _ = enc.EndContainer() },
+	} {
+		message := func(tag, filtered uint8, before func(*tlv.Encoder)) *tlv.Decoder {
+			enc := tlv.NewEncoder()
+			enc.StartStruct(tlv.AnonymousTag())
+			before(enc)
+			put(enc, tag)
+			enc.PutBool(tlv.ContextTag(filtered), true)
+			_ = enc.EndContainer()
+			wire, err := enc.Bytes()
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			return tlv.NewDecoder(wire)
+		}
+		if req, err := UnmarshalReadRequestTLV(message(tagReadReqEventFilters, tagReadReqFabricFiltered, func(*tlv.Encoder) {})); !errors.Is(err, ErrInvalidReadRequest) {
+			t.Errorf("ReadRequest with EventFilters as %s: %+v, %v; want ErrInvalidReadRequest", name, req, err)
+		}
+		if req, err := UnmarshalSubscribeRequestTLV(message(tagSubReqEventFilters, tagSubReqFabricFiltered, func(enc *tlv.Encoder) {
+			enc.PutBool(tlv.ContextTag(tagSubReqKeepSubscriptions), false)
+			enc.PutUint(tlv.ContextTag(tagSubReqMinIntervalFloor), 0)
+			enc.PutUint(tlv.ContextTag(tagSubReqMaxIntervalCeiling), 60)
+		})); !errors.Is(err, ErrInvalidSubscribeRequest) {
+			t.Errorf("SubscribeRequest with EventFilters as %s: %+v, %v; want ErrInvalidSubscribeRequest", name, req, err)
+		}
 	}
 }
 
@@ -309,37 +320,6 @@ func TestReadEventFilterArray_WrongTypeElementRefusesTheRequest(t *testing.T) {
 	}
 	if req, err := UnmarshalReadRequestTLV(tlv.NewDecoder(wire)); !errors.Is(err, errFilterElement) {
 		t.Fatalf("a scalar in EventFilters: %+v, err %v; want errFilterElement", req, err)
-	}
-}
-
-// TestUnmarshalSubscribeRequest_ScalarEventFiltersFieldIsSkipped is the
-// SubscribeRequest twin of the ReadRequest case above.
-func TestUnmarshalSubscribeRequest_ScalarEventFiltersFieldIsSkipped(t *testing.T) {
-	t.Parallel()
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutBool(tlv.ContextTag(tagSubReqKeepSubscriptions), false)
-	enc.PutUint(tlv.ContextTag(tagSubReqMinIntervalFloor), 0)
-	enc.PutUint(tlv.ContextTag(tagSubReqMaxIntervalCeiling), 60)
-	enc.PutUint(tlv.ContextTag(tagSubReqEventFilters), 1) // scalar, not an array
-	enc.PutBool(tlv.ContextTag(tagSubReqFabricFiltered), true)
-	if err := enc.EndContainer(); err != nil {
-		t.Fatalf("EndContainer SubscribeRequest: %v", err)
-	}
-	wire, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("Bytes: %v", err)
-	}
-
-	req, err := UnmarshalSubscribeRequestTLV(tlv.NewDecoder(wire))
-	if err != nil {
-		t.Fatalf("UnmarshalSubscribeRequestTLV: %v", err)
-	}
-	if len(req.EventFilters) != 0 {
-		t.Errorf("EventFilters: got %d entries, want 0", len(req.EventFilters))
-	}
-	if !req.FabricFiltered {
-		t.Error("FabricFiltered: got false — the field after the malformed one was not decoded")
 	}
 }
 

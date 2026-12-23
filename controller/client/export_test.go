@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/netip"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -23,12 +25,78 @@ import (
 // ConnectionStateFor exposes the connection-state decision to the tests.
 var ConnectionStateFor = connectionStateFor
 
-// ObserveRequests sets the test seam that sees every subscription request
-// the node hands to its interaction — the first one and each refreshed one.
-func ObserveRequests(n *Node, f func(interaction.SubscribeRequest)) {
+// testRequests stands in for a node's requests: what a case does not set
+// goes to the peer.
+type testRequests struct {
+	peerRequests
+	mu        sync.Mutex // guards the fields below
+	observe   func(interaction.SubscribeRequest)
+	intercept func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)
+	remove    func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
+}
+
+func (q *testRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
+	if r.Sustain != nil {
+		sustain, refresh := *r.Sustain, r.Sustain.RefreshRequest
+		sustain.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
+			x = refresh(x)
+			q.see(x)
+			return x
+		}
+		r.Sustain = &sustain
+	}
+	q.see(r)
+	q.mu.Lock()
+	intercept := q.intercept
+	q.mu.Unlock()
+	if intercept != nil {
+		return intercept(r, func() (*Subscription, error) { return q.peerRequests.subscribe(ctx, ia, r) })
+	}
+	return q.peerRequests.subscribe(ctx, ia, r)
+}
+
+func (q *testRequests) see(r SubscribeRequest) {
+	q.mu.Lock()
+	observe := q.observe
+	q.mu.Unlock()
+	if observe != nil {
+		observe(r)
+	}
+}
+
+func (q *testRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
+	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
+		return q.peerRequests.removeFabric(ctx, n, fabricIndex)
+	}
+	q.mu.Lock()
+	remove := q.remove
+	q.mu.Unlock()
+	if remove != nil {
+		return remove(fabricIndex, invoke)
+	}
+	return invoke(fabricIndex)
+}
+
+// setRequests changes what stands in for n's requests.
+func setRequests(n *Node, set func(q *testRequests)) {
 	n.mu.Lock()
-	n.requestObserver = f
+	q, ok := n.requests.(*testRequests)
+	if !ok {
+		q = &testRequests{}
+		n.requests = q
+	}
 	n.mu.Unlock()
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	set(q)
+}
+
+// ObserveRequests shows f every subscription request the node makes — the
+// first one and each refreshed one. The refreshed requests of a subscription
+// made before the first ObserveRequests of n are not seen: a case that needs
+// them calls it, with nil, when the node is commissioned.
+func ObserveRequests(n *Node, f func(interaction.SubscribeRequest)) {
+	setRequests(n, func(q *testRequests) { q.observe = f })
 }
 
 // SaveRecord stores rec as node id's commissioning record.
@@ -42,54 +110,43 @@ func SaveRecord(st Store, id string, rec Record) error {
 
 // WaitRegistry waits for the registry's background work (the reactions
 // and the label reconciliation) to end. The work it is to cover must have
-// started before the call: an Add from a zero counter concurrent with
-// Wait is a misuse of sync.WaitGroup ("calls with a positive delta that
-// occur when the counter is zero must happen before a Wait",
-// sync/waitgroup.go:68-69 at go1.27.4), which the race detector reports
-// as a read in Registry.goWork against the write in Wait. In a synctest
-// bubble, call synctest.Wait first: a bubble goroutine that parks or
-// exits happens before it returns (runtime/synctest.go:89-93,
-// runtime/proc.go:4491-4494, and the Wait's acquire at
-// runtime/synctest.go:307-311, go1.27.4). Review II, phase 5: the
-// alive-order tests waited right after the subscribe, while the
-// going-live alive could still start the label reconciliation.
-func WaitRegistry(r *Registry) { r.work.Wait() }
+// started before the call. In a synctest bubble, call synctest.Wait first:
+// the going-live alive could still start the label reconciliation (review
+// II, phase 5: the alive-order tests waited right after the subscribe).
+func WaitRegistry(r *Registry) { _ = r.work.wait(context.Background(), &r.mu) }
 
 // HoldOperation registers a fabric operation of kind on n, as Commission
 // and Decommission do, until release is called.
 func HoldOperation(r *Registry, n *Node, kind string) (release func(), err error) {
-	op, err := r.registerOperation(n, kind)
-	if err != nil {
-		return nil, err
+	for _, k := range []operationKind{opCommission, opDecommission, opCertificateUpdate} {
+		if k.String() == kind {
+			h, op, err := r.registerOperation(context.Background(), n, k)
+			return func() { r.endOperation(h, op) }, err
+		}
 	}
-	return func() {
-		r.mu.Lock()
-		delete(r.ops, n)
-		r.mu.Unlock()
-		close(op.done)
-	}, nil
+	return nil, fmt.Errorf("no operation %q", kind)
 }
 
 // SaveSettingsAutoSubscribe sets and stores the node's autoSubscribe.
 func SaveSettingsAutoSubscribe(n *Node) error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	n.settings.autoSubscribe = true
-	n.saveSettingsLocked()
-	return nil
+	w := n.saveSettingsLocked()
+	n.mu.Unlock()
+	return n.settingsSaved(context.Background(), w)
 }
 
 // KnownVersions is the version filters a read of req sends — matter.js
 // clientStructureOf(peer).injectVersionFilters(request)
-// (node/src/testing/node-helpers.ts:540, ClientStructure.ts:286-323).
+// (node/src/testing/node-helpers.ts:544-546, ClientStructure.ts:300-338).
 func KnownVersions(n *Node, req interaction.ReadRequest) []im.DataVersionFilter {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.s.withKnownVersions(newScope(req.Attributes, req.NoFabricFilter), req.DataVersionFilters, false)
 }
 
-// CacheFabricFiltered is the fabric filter of the interactions the cache
-// takes data from — matter.js clientStructureOf(peer).cacheFabricFiltered.
+// CacheFabricFiltered is matter.js's
+// clientStructureOf(peer).cacheFabricFiltered.
 func CacheFabricFiltered(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -98,7 +155,7 @@ func CacheFabricFiltered(n *Node) bool {
 
 // UpdateRecord edits the node's commissioning record and stores it — what
 // matter.js does with peer.set({ commissioning: … }).
-func UpdateRecord(n *Node, f func(r *Record)) { n.updateRecord(f) }
+func UpdateRecord(n *Node, f func(r *Record)) { _ = n.updateRecord(context.Background(), f) }
 
 // MaxEventNumber is the highest event number the node stored —
 // matter.js peer.stateOf(NetworkClient).maxEventNumber.
@@ -109,7 +166,7 @@ func MaxEventNumber(n *Node) datatype.EventNumber {
 }
 
 // DeliverEvent hands e to the node as an event of a report.
-func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e) }
+func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e, false) }
 
 // ICDTable is the registry's ICD peer table of a fabric — matter.js
 // FabricManager.for(index).icd in the IcdClient tests.
@@ -132,7 +189,7 @@ func SetICDCounterStart(n *Node, start uint32) {
 func RebaseICDPeer(n *Node, counterStart, lastOffset uint32) {
 	c := n.icd
 	c.mu.Lock()
-	fed, h := c.fed, c.handler
+	fed, h := c.fed, c.onCheckIn
 	if c.reg != nil {
 		c.reg.CounterStart, c.reg.LastOffset = counterStart, lastOffset
 	}
@@ -152,7 +209,7 @@ func RebaseICDPeer(n *Node, counterStart, lastOffset uint32) {
 func SetICDFedOffset(n *Node, lastOffset uint32) {
 	c := n.icd
 	c.mu.Lock()
-	fed, h := c.fed, c.handler
+	fed, h := c.fed, c.onCheckIn
 	c.mu.Unlock()
 	t := c.env.table(fed.FabricIndex)
 	if e, ok := t.PeerFor(fed.NodeID); ok {
@@ -162,52 +219,44 @@ func SetICDFedOffset(n *Node, lastOffset uint32) {
 }
 
 // SetNewlyCommissioned marks n newly commissioned, so its next Start runs
-// the initial read that emits events (NetworkClient.ts:303-308).
+// the initial read that emits events (NetworkClient.ts:304-308).
 func SetNewlyCommissioned(n *Node) {
 	n.mu.Lock()
 	n.newlyCommissioned = true
 	n.mu.Unlock()
 }
 
-// PatchRemoveFabric makes r's decommissions call fn in place of their
+// PatchRemoveFabric makes the decommissions of r's nodes call fn in place of their
 // RemoveFabric invoke — matter.js patchRemoveFabric
 // (DecommissionTest.ts:48-58 at effbe2151), which replaces the peer's
 // OperationalCredentialsClient.removeFabric. fn gets the fabric index the
 // decommission removes and the invoke it replaces, which it may call with
 // any index. The returned restore removes the patch.
 func PatchRemoveFabric(r *Registry, fn func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)) (restore func()) {
-	r.mu.Lock()
-	r.removeFabric = fn
-	r.mu.Unlock()
-	return func() {
-		r.mu.Lock()
-		r.removeFabric = nil
-		r.mu.Unlock()
+	patch := func(fn func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error)) {
+		for _, n := range r.Nodes() {
+			setRequests(n, func(q *testRequests) { q.remove = fn })
+		}
 	}
+	patch(fn)
+	return func() { patch(nil) }
 }
 
-// SetReactionGate sets the test seam every reaction of r to a
-// BasicInformation event calls, with the node and the event id, before it
-// runs.
-func SetReactionGate(r *Registry, gate func(n *Node, event datatype.EventID)) {
-	r.mu.Lock()
-	r.reactionGate = gate
-	r.mu.Unlock()
+// LateReaction is r's reaction to the event n is just telling its observers
+// of, for the case to run whenever it likes — nil when there is none.
+func LateReaction(r *Registry, n *Node, e RecordedEvent) func() {
+	return r.reactionTo(n, e.Path.Event, e.Decoded, e.live)
 }
 
 // NoteLeaveOnLatch arms a decommission's leave latch for fabricIndex on n,
 // delivers a Leave of fabricIndex to it as a report does — live as the
 // report's — and reports whether the latch saw it.
 func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex datatype.FabricIndex, live bool) bool {
-	latch := &leaveLatch{fabricIndex: fabricIndex}
 	r.mu.Lock()
-	r.leaves[n] = latch
+	h := r.heldLocked(n)
 	r.mu.Unlock()
-	defer func() {
-		r.mu.Lock()
-		delete(r.leaves, n)
-		r.mu.Unlock()
-	}()
+	latch, stop := r.watchLeave(h, fabricIndex)
+	defer stop()
 	r.noteLeave(n, fabricIndex, live)
 	return latch.seen.Load()
 }
@@ -218,7 +267,7 @@ func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex datatype.FabricIndex, li
 // (DecommissionTest.ts:239 at effbe2151).
 func EmitLeave(r *Registry, n *Node, fabricIndex datatype.FabricIndex) {
 	r.onEvent(n, 0, basicinformation.ClusterID, basicinformation.EventLeave, basicinformation.LeaveEvent{FabricIndex: fabricIndex}, true)
-	r.work.Wait()
+	WaitRegistry(r)
 }
 
 // HoldsDefaultSubscription reports whether n holds a default subscription,
@@ -226,7 +275,7 @@ func EmitLeave(r *Registry, n *Node, fabricIndex datatype.FabricIndex) {
 func HoldsDefaultSubscription(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.subOwner != nil
+	return n.defaultSub != nil
 }
 
 // Started reports whether n is started.
@@ -267,19 +316,39 @@ type NodeConfig struct {
 	// [RegistryConfig].MaxImageBytesPerNode sets it for a registry's.
 	MaxImageBytes int
 
+	// observe registers observers before the node reads its store, so a
+	// case sees the events of the load (ClientStructure.ts:183-232).
 	observe func(*Node)
 }
 
 // NewNode builds the node c describes without a registry: no owner and no
 // ICD client.
 func NewNode(ctx context.Context, c NodeConfig) (*Node, error) {
-	return newNode(ctx, nodeSpec{
+	n := unloadedNode(ctx, nodeSpec{
 		Config: Config{FlushInterval: c.FlushInterval, EventHistory: c.EventHistory, Logger: c.Logger, Clock: c.Clock, Rand: c.Rand},
-		ID:     c.ID, Peer: c.Peer, Interaction: c.Interaction, Store: c.Store,
-		AutoSubscribe: c.AutoSubscribe, DefaultSubscription: c.DefaultSubscription,
-		NewlyCommissioned: c.NewlyCommissioned, NoInitialRead: c.NoInitialRead,
-		observe: c.observe, maxImageBytes: c.MaxImageBytes,
+		ID:     c.ID, Store: c.Store, maxImageBytes: c.MaxImageBytes,
 	})
+	n.bind(c.Peer, c.Interaction)
+	n.newlyCommissioned, n.noInitialRead = c.NewlyCommissioned, c.NoInitialRead
+	if c.observe != nil {
+		c.observe(n)
+	}
+	if err := n.load(ctx); err != nil {
+		return nil, err
+	}
+	n.mu.Lock()
+	changed := c.AutoSubscribe && !n.settings.autoSubscribe || c.DefaultSubscription != nil
+	n.settings.autoSubscribe = n.settings.autoSubscribe || c.AutoSubscribe
+	if c.DefaultSubscription != nil {
+		n.settings.defaultSubscription = c.DefaultSubscription.clone()
+	}
+	var w *storeWrite
+	if changed {
+		w = n.saveSettingsLocked()
+	}
+	n.mu.Unlock()
+	err := n.settingsSaved(ctx, w)
+	return n, err
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the
@@ -294,12 +363,16 @@ func ApplyAsked(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID,
 	n.apply(askedFor(ep, cluster), &b.r, true)
 }
 
-// OnRegisterChecked sets the test seam Register calls once its checks
-// outside the ICD client's lock passed, before it starts the operation.
-func OnRegisterChecked(c *ICDClient, fn func()) {
-	c.mu.Lock()
-	c.registerChecked = fn
-	c.mu.Unlock()
+// RegisterChecked is [ICDClient.Register], with checked run between its
+// checks of the node and the start of its operation.
+func RegisterChecked(ctx context.Context, c *ICDClient, opts ICDRegisterOptions, checked func()) error {
+	return c.register(ctx, opts, func() error {
+		if err := c.registerPreconditions(); err != nil {
+			return err
+		}
+		checked()
+		return nil
+	})
 }
 
 // DefaultSubscriptionLatched reports whether the default subscription's
@@ -307,24 +380,7 @@ func OnRegisterChecked(c *ICDClient, fn func()) {
 func DefaultSubscriptionLatched(n *Node) bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	return n.subLatched
-}
-
-// OnAdoptAnnouncing sets the test seam adoptDefaultSubscription calls
-// between adopting a subscription that latched true and announcing it.
-func OnAdoptAnnouncing(n *Node, fn func()) {
-	n.mu.Lock()
-	n.adoptAnnouncing = fn
-	n.mu.Unlock()
-}
-
-// OnSubOwnerLocking sets the test seam an ender (Stop,
-// endDefaultSubscription) calls before it takes the current default
-// subscription owner's announce lock.
-func OnSubOwnerLocking(n *Node, fn func()) {
-	n.mu.Lock()
-	n.subOwnerLocking = fn
-	n.mu.Unlock()
+	return n.defaultSub != nil && n.defaultSub.sub == nil && n.defaultSub.active
 }
 
 // AwaitICDCommit waits until the registration commit in flight on c, if
@@ -351,7 +407,26 @@ func CompleteOperation(ctx context.Context, r *Registry, n *Node, o CompleteOpti
 
 // AddRecordAddress adds a to n's record addresses, as a discovery would.
 func AddRecordAddress(n *Node, a netip.AddrPort) {
-	n.updateRecord(func(r *Record) {
+	n.updateRecord(context.Background(), func(r *Record) {
 		r.Addresses = append(r.Addresses, NetworkAddress{IP: a.Addr(), Port: a.Port()})
 	})
+}
+
+// StoredAsLeft reports node id's stored record noting that its device left.
+func StoredAsLeft(st Store, id string) (bool, error) {
+	values, err := st.LoadEntry(context.Background(), id, entryRecord)
+	if err != nil {
+		return false, err
+	}
+	rec, err := decodeRecord(values)
+	return rec.leaving, err
+}
+
+// PeerLimits are the limits n's interaction has of its peer.
+func PeerLimits(n *Node) (interaction.PeerLimits, error) {
+	ia, err := n.interaction()
+	if err != nil {
+		return interaction.PeerLimits{}, err
+	}
+	return ia.Provider().Limits(), nil
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package transition_test
 
@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/transition"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // attr is one transitionable attribute the tests own, with a log of what
@@ -20,34 +21,34 @@ import (
 type attr struct {
 	mu       sync.Mutex
 	start    time.Time
-	values   map[string]float64
-	known    map[string]bool
+	values   map[datatype.AttributeID]float64
+	known    map[datatype.AttributeID]bool
 	applied  []sample
 	applies  int   // Apply calls
 	reports  []int // RemainingTime at each RemainingTimeChanged
-	settled  []string
+	settled  []datatype.AttributeID
 	applyErr error
 	engine   *transition.Engine
 }
 
 type sample struct {
 	ms    int64
-	name  string
+	id    datatype.AttributeID
 	value float64
 }
 
-func newAttr(manage bool, props map[string]transition.Property, values map[string]float64) *attr {
-	a := &attr{start: time.Now(), values: values, known: map[string]bool{}}
+func newAttr(manage bool, props []transition.Property, values map[datatype.AttributeID]float64) *attr {
+	a := &attr{start: time.Now(), values: values, known: map[datatype.AttributeID]bool{}}
 	for n := range values {
 		a.known[n] = true
 	}
 	a.engine = transition.New(transition.Config{
 		Manage:     manage,
 		Properties: props,
-		Read: func(name string) (float64, bool) {
+		Read: func(id datatype.AttributeID) (float64, bool) {
 			a.mu.Lock()
 			defer a.mu.Unlock()
-			return a.values[name], a.known[name]
+			return a.values[id], a.known[id]
 		},
 		Apply: func(changes []transition.Change) error {
 			a.mu.Lock()
@@ -57,8 +58,8 @@ func newAttr(manage bool, props map[string]transition.Property, values map[strin
 				return a.applyErr
 			}
 			for _, c := range changes {
-				a.values[c.Name], a.known[c.Name] = c.Value, true
-				a.applied = append(a.applied, sample{time.Since(a.start).Milliseconds(), c.Name, c.Value})
+				a.values[c.Attribute], a.known[c.Attribute] = c.Value, true
+				a.applied = append(a.applied, sample{time.Since(a.start).Milliseconds(), c.Attribute, c.Value})
 			}
 			return nil
 		},
@@ -68,19 +69,19 @@ func newAttr(manage bool, props map[string]transition.Property, values map[strin
 			a.reports = append(a.reports, rt)
 			a.mu.Unlock()
 		},
-		Settled: func(name string) {
+		Settled: func(id datatype.AttributeID) {
 			a.mu.Lock()
-			a.settled = append(a.settled, name)
+			a.settled = append(a.settled, id)
 			a.mu.Unlock()
 		},
 	})
 	return a
 }
 
-func (a *attr) value(name string) float64 {
+func (a *attr) value(id datatype.AttributeID) float64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.values[name]
+	return a.values[id]
 }
 
 func (a *attr) reported() []int {
@@ -106,7 +107,17 @@ func sleep(d time.Duration) {
 	synctest.Wait()
 }
 
-var level = map[string]transition.Property{"level": {Min: 1, Max: 254}}
+// The attributes the tests move; the ids only tell them apart.
+const (
+	attrLevel datatype.AttributeID = iota
+	attrHue
+	attrX
+	attrY
+	attrA
+	attrB
+)
+
+var level = []transition.Property{{Attribute: attrLevel, Min: 1, Max: 254}}
 
 // TestStepCadenceRoundingAndFinish ports matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts
@@ -116,21 +127,21 @@ var level = map[string]transition.Property{"level": {Min: 1, Max: 254}}
 // rounded half up; RemainingTime reports 40 at the start and 0 at the end.
 func TestStepCadenceRoundingAndFinish(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 128})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 128})
 		rate := (1.0 - 128.0) / 40 * 10
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: rate, Target: 1}); err != nil {
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: rate, Target: 1}); err != nil {
 			t.Fatal(err)
 		}
 		if got := a.engine.RemainingTime(); got != 40 {
 			t.Fatalf("RemainingTime at the start = %d, want 40", got)
 		}
 		sleep(50 * time.Millisecond)
-		if v := a.value("level"); v != 128 {
+		if v := a.value(attrLevel); v != 128 {
 			t.Fatalf("value before the first step = %v, want 128", v)
 		}
 		sleep(50 * time.Millisecond)
 		// 128 - 31.75/s * 0.1 s = 124.825
-		if v := a.value("level"); v != 125 {
+		if v := a.value(attrLevel); v != 125 {
 			t.Fatalf("value at the first step = %v, want 125", v)
 		}
 		sleep(900 * time.Millisecond)
@@ -149,13 +160,13 @@ func TestStepCadenceRoundingAndFinish(t *testing.T) {
 		if v, ok := a.appliedAt(4000); !ok || v != 1 {
 			t.Errorf("value at 4 s = %v (%v), want the target 1", v, ok)
 		}
-		if a.engine.Active("level") || a.engine.RemainingTime() != 0 {
+		if a.engine.Active(attrLevel) || a.engine.RemainingTime() != 0 {
 			t.Error("the transition is still running after it reached its target")
 		}
 		if got := a.reported(); !slices.Equal(got, []int{40, 0}) {
 			t.Errorf("RemainingTime reports %v, want [40 0]", got)
 		}
-		if !slices.Equal(a.settled, []string{"level"}) {
+		if !slices.Equal(a.settled, []datatype.AttributeID{attrLevel}) {
 			t.Errorf("settled %v, want [level]", a.settled)
 		}
 		// Nothing runs afterwards.
@@ -174,10 +185,10 @@ func TestStepCadenceRoundingAndFinish(t *testing.T) {
 // [150 0].
 func TestRemainingTimeReportsOnCommandChanges(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
 		moveTo := func() {
-			rate := (254 - a.value("level")) / 150 * 10
-			if err := a.engine.Start(transition.Transition{Name: "level", Rate: rate, Target: 254}); err != nil {
+			rate := (254 - a.value(attrLevel)) / 150 * 10
+			if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: rate, Target: 254}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -188,7 +199,7 @@ func TestRemainingTimeReportsOnCommandChanges(t *testing.T) {
 		if got := a.reported(); !slices.Equal(got, []int{150, 0}) {
 			t.Errorf("RemainingTime reports %v, want [150 0]", got)
 		}
-		if v := a.value("level"); v != 254 {
+		if v := a.value(attrLevel); v != 254 {
 			t.Errorf("level = %v, want 254", v)
 		}
 	})
@@ -199,10 +210,10 @@ func TestRemainingTimeReportsOnCommandChanges(t *testing.T) {
 // 15 s command after 5 s, then the end — three reports, ~100, ~150, 0.
 func TestRemainingTimeReportsTCLVL23(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 254})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 254})
 		start := func(tenths float64) {
-			rate := (1 - a.value("level")) / tenths * 10
-			if err := a.engine.Start(transition.Transition{Name: "level", Rate: rate, Target: 1}); err != nil {
+			rate := (1 - a.value(attrLevel)) / tenths * 10
+			if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: rate, Target: 1}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -217,26 +228,26 @@ func TestRemainingTimeReportsTCLVL23(t *testing.T) {
 	})
 }
 
-// TestShortTransitionIsNotReported: "For commands with a transition time
-// … less than 1 second, changes to this attribute SHALL NOT be reported"
-// (matter.js Transitions.start, suppressReportingRemainingTimeOnFinish).
+// TestShortTransitionIsNotReported: a transition shorter than one second
+// reports no RemainingTime (matter.js Transitions.start,
+// suppressReportingRemainingTimeOnFinish).
 func TestShortTransitionIsNotReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 100})
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: 200, Target: 200}); err != nil {
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 100})
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 200, Target: 200}); err != nil {
 			t.Fatal(err)
 		}
 		if got := a.engine.RemainingTime(); got != 5 {
 			t.Fatalf("RemainingTime = %d, want 5", got)
 		}
 		sleep(time.Second)
-		if v := a.value("level"); v != 200 {
+		if v := a.value(attrLevel); v != 200 {
 			t.Fatalf("level = %v, want 200", v)
 		}
 		if got := a.reported(); len(got) != 0 {
 			t.Errorf("RemainingTime reports %v, want none", got)
 		}
-		if !slices.Equal(a.settled, []string{"level"}) {
+		if !slices.Equal(a.settled, []datatype.AttributeID{attrLevel}) {
 			t.Errorf("settled %v: the quieter report is still flushed at the end", a.settled)
 		}
 	})
@@ -248,12 +259,12 @@ func TestShortTransitionIsNotReported(t *testing.T) {
 // nothing for a stop with no transition underway".
 func TestCancelReportsZero(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
 		a.engine.CancelAll()
 		if got := a.reported(); len(got) != 0 {
 			t.Fatalf("a stop with nothing running reported %v", got)
 		}
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: 253.0 / 15, Target: 254}); err != nil {
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 253.0 / 15, Target: 254}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(time.Second)
@@ -261,18 +272,18 @@ func TestCancelReportsZero(t *testing.T) {
 		if got := a.reported(); !slices.Equal(got, []int{150, 0}) {
 			t.Errorf("RemainingTime reports %v, want [150 0]", got)
 		}
-		at := a.value("level")
+		at := a.value(attrLevel)
 		if at <= 1 || at >= 254 {
 			t.Errorf("level %v: a stop holds the value it had reached", at)
 		}
 		sleep(time.Minute)
-		if a.value("level") != at || a.engine.RemainingTime() != 0 {
+		if a.value(attrLevel) != at || a.engine.RemainingTime() != 0 {
 			t.Error("the transition went on after the stop")
 		}
 		// A cancel without names reports every configured property's value
 		// at its conclusion, also with nothing running (Transitions.ts
-		// cancel :549-551, conclusion :190-196 at effbe2151).
-		if !slices.Equal(a.settled, []string{"level", "level"}) {
+		// cancel :550-551, conclusion :190-196 at effbe2151).
+		if !slices.Equal(a.settled, []datatype.AttributeID{attrLevel, attrLevel}) {
 			t.Errorf("settled %v, want [level level]: a stop flushes the quieter report", a.settled)
 		}
 	})
@@ -283,11 +294,11 @@ func TestCancelReportsZero(t *testing.T) {
 // (matter.js Transitions.cancel with other transitions ongoing).
 func TestCancelOneOfTwo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		props := map[string]transition.Property{"x": {Max: 1000}, "y": {Max: 1000}}
-		a := newAttr(true, props, map[string]float64{"x": 0, "y": 0})
-		_ = a.engine.Start(transition.Transition{Name: "x", Rate: 10, Target: 100}) // 10 s
-		_ = a.engine.Start(transition.Transition{Name: "y", Rate: 10, Target: 300}) // 30 s
-		a.engine.Cancel("y")
+		props := []transition.Property{{Attribute: attrX, Max: 1000}, {Attribute: attrY, Max: 1000}}
+		a := newAttr(true, props, map[datatype.AttributeID]float64{attrX: 0, attrY: 0})
+		_ = a.engine.Start(transition.Transition{Attribute: attrX, Rate: 10, Target: 100}) // 10 s
+		_ = a.engine.Start(transition.Transition{Attribute: attrY, Rate: 10, Target: 300}) // 30 s
+		a.engine.Cancel(attrY)
 		if got := a.reported(); !slices.Equal(got, []int{100, 300, 100}) {
 			t.Errorf("RemainingTime reports %v, want [100 300 100]", got)
 		}
@@ -320,14 +331,14 @@ func TestImmediate(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				a := newAttr(tc.manage, level, map[string]float64{"level": 100})
-				if err := a.engine.Start(transition.Transition{Name: "level", Rate: tc.rate, Target: tc.target}); err != nil {
+				a := newAttr(tc.manage, level, map[datatype.AttributeID]float64{attrLevel: 100})
+				if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: tc.rate, Target: tc.target}); err != nil {
 					t.Fatal(err)
 				}
-				if v := a.value("level"); v != tc.want {
+				if v := a.value(attrLevel); v != tc.want {
 					t.Errorf("level = %v, want %v", v, tc.want)
 				}
-				if a.engine.Active("level") || a.engine.RemainingTime() != 0 || len(a.reported()) != 0 {
+				if a.engine.Active(attrLevel) || a.engine.RemainingTime() != 0 || len(a.reported()) != 0 {
 					t.Error("an immediate transition left something running or reported")
 				}
 			})
@@ -341,28 +352,28 @@ func TestImmediate(t *testing.T) {
 // #determineTargetValue and start).
 func TestBoundsAndNoTarget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 250})
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: 10, Target: math.Inf(1)}); err != nil {
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 250})
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 10, Target: math.Inf(1)}); err != nil {
 			t.Fatal(err)
 		}
 		if got := a.engine.RemainingTime(); got != 4 {
 			t.Errorf("RemainingTime towards +Inf = %d, want 4 (to 254)", got)
 		}
 		sleep(time.Second)
-		if v := a.value("level"); v != 254 || a.engine.Active("level") {
+		if v := a.value(attrLevel); v != 254 || a.engine.Active(attrLevel) {
 			t.Fatalf("level = %v, want 254 and done", v)
 		}
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: 10, NoTarget: true}); err != nil {
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 10, NoTarget: true}); err != nil {
 			t.Fatal(err)
 		}
-		if a.engine.Active("level") {
+		if a.engine.Active(attrLevel) {
 			t.Error("a move up started at the maximum")
 		}
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: -100, Target: -40}); err != nil {
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: -100, Target: -40}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(5 * time.Second)
-		if v := a.value("level"); v != 1 {
+		if v := a.value(attrLevel); v != 1 {
 			t.Errorf("level = %v, want the minimum 1", v)
 		}
 	})
@@ -372,8 +383,8 @@ func TestBoundsAndNoTarget(t *testing.T) {
 // MoveToLevel carries, 6553.4 s) runs gradually and reports it.
 func TestMaximumTransitionTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
-		if err := a.engine.Start(transition.Transition{Name: "level", Rate: 253.0 / 0xFFFE * 10, Target: 254}); err != nil {
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 253.0 / 0xFFFE * 10, Target: 254}); err != nil {
 			t.Fatal(err)
 		}
 		if got := a.reported(); !slices.Equal(got, []int{0xFFFE}) {
@@ -391,12 +402,12 @@ func TestMaximumTransitionTime(t *testing.T) {
 // one silently; one timer drives both properties of an engine.
 func TestReplace(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
-		_ = a.engine.Start(transition.Transition{Name: "level", Rate: 10, Target: 254})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
+		_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 10, Target: 254})
 		sleep(time.Second)
-		_ = a.engine.Start(transition.Transition{Name: "level", Rate: -10, Target: 1})
+		_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: -10, Target: 1})
 		sleep(1500 * time.Millisecond)
-		if v := a.value("level"); v != 1 || a.engine.Active("level") {
+		if v := a.value(attrLevel); v != 1 || a.engine.Active(attrLevel) {
 			t.Errorf("level = %v, want the replacing transition's target 1", v)
 		}
 	})
@@ -406,10 +417,10 @@ func TestReplace(t *testing.T) {
 // no timer — nothing is applied however long the clock runs.
 func TestStopAllLeavesNoTimer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		props := map[string]transition.Property{"a": {Max: 100, Cyclic: true}, "b": {Max: 100}}
-		a := newAttr(true, props, map[string]float64{"a": 0, "b": 0})
-		_ = a.engine.Start(transition.Transition{Name: "a", Rate: 1, NoTarget: true}) // endless
-		_ = a.engine.Start(transition.Transition{Name: "b", Rate: 1, Target: 100})
+		props := []transition.Property{{Attribute: attrA, Max: 100, Cyclic: true}, {Attribute: attrB, Max: 100}}
+		a := newAttr(true, props, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
+		_ = a.engine.Start(transition.Transition{Attribute: attrA, Rate: 1, NoTarget: true}) // endless
+		_ = a.engine.Start(transition.Transition{Attribute: attrB, Rate: 1, Target: 100})
 		sleep(time.Second)
 		a.engine.Close()
 		a.mu.Lock()
@@ -431,49 +442,20 @@ func TestStopAllLeavesNoTimer(t *testing.T) {
 // as matter.js aborts on an unhandled error during a step.
 func TestApplyErrorAborts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
-		_ = a.engine.Start(transition.Transition{Name: "level", Rate: 10, Target: 254})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
+		_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 10, Target: 254})
 		sleep(time.Second)
 		a.mu.Lock()
 		a.applyErr = errors.New("device gone")
 		a.mu.Unlock()
 		sleep(time.Second)
-		if a.engine.Active("level") {
+		if a.engine.Active(attrLevel) {
 			t.Error("the transition survived a failed step")
 		}
-		if err := a.engine.Start(transition.Transition{Name: "level", Target: 50}); err == nil {
+		if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Target: 50}); err == nil {
 			t.Error("an immediate transition swallowed Apply's error")
 		}
 	})
-}
-
-// TestHueDistanceByDirection pins matter.js ColorControlServer
-// #getHueDistanceByDirection (ColorControlServer.ts:1720-1746 at
-// effbe2151) for the four directions, on a wheel of 255 hues.
-func TestHueDistanceByDirection(t *testing.T) {
-	const maxHue = 254
-	for _, tc := range []struct {
-		current, target float64
-		dir             transition.HueDirection
-		want            float64
-	}{
-		{128, 129, transition.HueUp, 1},
-		{128, 129, transition.HueDown, -254},
-		{128, 129, transition.HueShortest, 1},
-		{128, 129, transition.HueLongest, -254},
-		{200, 10, transition.HueUp, 65},
-		{200, 10, transition.HueDown, -190},
-		{200, 10, transition.HueShortest, 65},
-		{200, 10, transition.HueLongest, -190},
-		{10, 200, transition.HueShortest, -65},
-		{10, 200, transition.HueLongest, 190},
-		{50, 50, transition.HueUp, 0}, // an equal hue is no distance
-		{50, 50, 9, 0},                // unknown direction
-	} {
-		if got := transition.HueDistance(tc.current, tc.target, tc.dir, maxHue); got != tc.want {
-			t.Errorf("HueDistance(%v, %v, %v) = %v, want %v", tc.current, tc.target, tc.dir, got, tc.want)
-		}
-	}
 }
 
 // TestCyclicHueDownwards ports matter.js
@@ -485,10 +467,10 @@ func TestHueDistanceByDirection(t *testing.T) {
 // 100 ms earlier, on its mock clock).
 func TestCyclicHueDownwards(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		props := map[string]transition.Property{"hue": {Min: 0, Max: 254, Cyclic: true}}
-		a := newAttr(true, props, map[string]float64{"hue": 128})
-		rate := transition.HueDistance(128, 129, transition.HueDown, 254) / 60 * 10
-		if err := a.engine.Start(transition.Transition{Name: "hue", Rate: rate, Target: 129}); err != nil {
+		props := []transition.Property{{Attribute: attrHue, Min: 0, Max: 254, Cyclic: true}}
+		a := newAttr(true, props, map[datatype.AttributeID]float64{attrHue: 128})
+		rate := -254.0 / 60 * 10 // the way down from 128 to 129
+		if err := a.engine.Start(transition.Transition{Attribute: attrHue, Rate: rate, Target: 129}); err != nil {
 			t.Fatal(err)
 		}
 		if got := a.reported(); !slices.Equal(got, []int{60}) {
@@ -503,7 +485,7 @@ func TestCyclicHueDownwards(t *testing.T) {
 		if v, ok := a.appliedAt(6000); !ok || v != 129 {
 			t.Errorf("hue at 6 s = %v (%v), want the target 129", v, ok)
 		}
-		if a.engine.Active("hue") {
+		if a.engine.Active(attrHue) {
 			t.Error("the cyclic transition did not end")
 		}
 		if got := a.reported(); !slices.Equal(got, []int{60, 0}) {
@@ -516,14 +498,14 @@ func TestCyclicHueDownwards(t *testing.T) {
 // stopped, wrapping, and reports no remaining time (a color loop).
 func TestCyclicEndless(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		props := map[string]transition.Property{"hue": {Min: 0, Max: 0xFFFF, Cyclic: true}}
-		a := newAttr(true, props, map[string]float64{"hue": 0xFF00})
-		_ = a.engine.Start(transition.Transition{Name: "hue", Rate: 0xFFFF / 25.0, NoTarget: true})
+		props := []transition.Property{{Attribute: attrHue, Min: 0, Max: 0xFFFF, Cyclic: true}}
+		a := newAttr(true, props, map[datatype.AttributeID]float64{attrHue: 0xFF00})
+		_ = a.engine.Start(transition.Transition{Attribute: attrHue, Rate: 0xFFFF / 25.0, NoTarget: true})
 		if a.engine.RemainingTime() != 0 {
 			t.Error("an endless transition reports a remaining time")
 		}
 		sleep(time.Minute)
-		if !a.engine.Active("hue") {
+		if !a.engine.Active(attrHue) {
 			t.Fatal("the endless transition ended by itself")
 		}
 		a.mu.Lock()
@@ -560,16 +542,16 @@ func TestDirectionalDistance(t *testing.T) {
 // it steps; run with -race.
 func TestConcurrentCommands(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
 		var wg sync.WaitGroup
 		for i := range 4 {
 			wg.Go(func() {
 				for j := range 20 {
 					switch (i + j) % 4 {
 					case 0:
-						_ = a.engine.Start(transition.Transition{Name: "level", Rate: 50, Target: 254})
+						_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 50, Target: 254})
 					case 1:
-						_ = a.engine.Start(transition.Transition{Name: "level", Rate: -50, Target: 1})
+						_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: -50, Target: 1})
 					case 2:
 						a.engine.CancelAll()
 					default:
@@ -591,23 +573,23 @@ func TestConcurrentCommands(t *testing.T) {
 // report still steps.
 func TestStopFinishAndEdgeCases(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		props := map[string]transition.Property{"x": {Max: 100}, "y": {Max: 100}, "h": {Max: 99, Cyclic: true}}
-		a := newAttr(true, props, map[string]float64{"x": 0, "y": 0, "h": 90})
+		props := []transition.Property{{Attribute: attrX, Max: 100}, {Attribute: attrY, Max: 100}, {Attribute: attrHue, Max: 99, Cyclic: true}}
+		a := newAttr(true, props, map[datatype.AttributeID]float64{attrX: 0, attrY: 0, attrHue: 90})
 
-		_ = a.engine.Start(transition.Transition{Name: "x", Rate: 1, Target: 50})
-		a.engine.Stop("x")
-		if a.engine.Active("x") || len(a.settled) != 0 {
+		_ = a.engine.Start(transition.Transition{Attribute: attrX, Rate: 1, Target: 50})
+		a.engine.Stop(attrX)
+		if a.engine.Active(attrX) || len(a.settled) != 0 {
 			t.Error("Stop reported or left the transition running")
 		}
 
-		_ = a.engine.Start(transition.Transition{Name: "x", Rate: 1, Target: 50})
-		_ = a.engine.Start(transition.Transition{Name: "y", Rate: 1, Target: 60})
-		a.engine.Finish("x")
-		if a.engine.Active("x") || !a.engine.Active("y") {
+		_ = a.engine.Start(transition.Transition{Attribute: attrX, Rate: 1, Target: 50})
+		_ = a.engine.Start(transition.Transition{Attribute: attrY, Rate: 1, Target: 60})
+		a.engine.Finish(attrX)
+		if a.engine.Active(attrX) || !a.engine.Active(attrY) {
 			t.Error("Finish(x) did not end x alone")
 		}
 		a.engine.FinishAll()
-		if a.engine.Active("y") || !slices.Equal(a.settled, []string{"x", "y"}) {
+		if a.engine.Active(attrY) || !slices.Equal(a.settled, []datatype.AttributeID{attrX, attrY}) {
 			t.Errorf("FinishAll left y running or settled %v", a.settled)
 		}
 		if got := a.reported(); !slices.Equal(got, []int{500, 600, 0}) {
@@ -616,39 +598,39 @@ func TestStopFinishAndEdgeCases(t *testing.T) {
 
 		// The default cyclic distance: 90 up to 10 on the wheel 0..99 runs
 		// 20 units (matter.js calculateCyclicDistance), 2 s at 10/s.
-		_ = a.engine.Start(transition.Transition{Name: "h", Rate: 10, Target: 10})
+		_ = a.engine.Start(transition.Transition{Attribute: attrHue, Rate: 10, Target: 10})
 		if got := a.engine.RemainingTime(); got != 20 {
 			t.Errorf("cyclic RemainingTime = %d, want 20", got)
 		}
 		sleep(10 * time.Second)
-		if v := a.value("h"); v != 10 {
+		if v := a.value(attrHue); v != 10 {
 			t.Errorf("h = %v, want 10", v)
 		}
 
 		// Already at the target; and a null value cannot step.
-		_ = a.engine.Start(transition.Transition{Name: "h", Rate: 10, Target: 10})
+		_ = a.engine.Start(transition.Transition{Attribute: attrHue, Rate: 10, Target: 10})
 		a.mu.Lock()
-		a.known["x"] = false
+		a.known[attrX] = false
 		a.mu.Unlock()
-		_ = a.engine.Start(transition.Transition{Name: "x", Rate: 1, Target: 50})
-		if a.engine.Active("h") || a.engine.Active("x") {
+		_ = a.engine.Start(transition.Transition{Attribute: attrX, Rate: 1, Target: 50})
+		if a.engine.Active(attrHue) || a.engine.Active(attrX) {
 			t.Error("a transition started at its target, or from a null value")
 		}
 		// A null value is still set by an immediate transition.
-		_ = a.engine.Start(transition.Transition{Name: "x", Target: 7})
-		if v := a.value("x"); v != 7 {
+		_ = a.engine.Start(transition.Transition{Attribute: attrX, Target: 7})
+		if v := a.value(attrX); v != 7 {
 			t.Errorf("x = %v, want 7", v)
 		}
 
 		quiet := transition.New(transition.Config{
 			Manage:     true,
-			Properties: map[string]transition.Property{"z": {Max: 10}},
-			Read:       func(string) (float64, bool) { return 0, true },
+			Properties: []transition.Property{{Attribute: attrB, Max: 10}},
+			Read:       func(datatype.AttributeID) (float64, bool) { return 0, true },
 			Apply:      func([]transition.Change) error { return nil },
 		})
-		_ = quiet.Start(transition.Transition{Name: "z", Rate: 10, Target: 10})
+		_ = quiet.Start(transition.Transition{Attribute: attrB, Rate: 10, Target: 10})
 		quiet.CancelAll()
-		_ = quiet.Start(transition.Transition{Name: "z", Rate: 10, NoTarget: true})
+		_ = quiet.Start(transition.Transition{Attribute: attrB, Rate: 10, NoTarget: true})
 		sleep(2 * time.Second)
 		quiet.Close()
 	})
@@ -680,19 +662,19 @@ func TestAddWithOverflow(t *testing.T) {
 	}
 }
 
-var xy = map[string]transition.Property{"currentX": {Min: 0, Max: 0xFEFF}, "currentY": {Min: 0, Max: 0xFEFF}}
+var xy = []transition.Property{{Attribute: attrX, Min: 0, Max: 0xFEFF}, {Attribute: attrY, Min: 0, Max: 0xFEFF}}
 
-// TestStartAllAppliesOneCommandTogether: the transitions of one command
+// TestStartAppliesOneCommandTogether: the transitions of one command
 // started as one — matter.js starts them inside the command's transaction
-// (moveToColorLogic, ColorControlServer.ts:797-813 at db91886c), so the
+// (moveToColorLogic, ColorControlServer.ts:857-861 at effbe2151), so the
 // immediate ones reach the state in one commit; a step applies every
-// property together (Transitions.ts:537-574). Issue #84.
-func TestStartAllAppliesOneCommandTogether(t *testing.T) {
+// property together (Transitions.ts:755-803). Issue #84.
+func TestStartAppliesOneCommandTogether(t *testing.T) {
 	t.Run("immediate: one Apply with both values", func(t *testing.T) {
-		a := newAttr(false, xy, map[string]float64{"currentX": 13102, "currentY": 22196})
-		if err := a.engine.StartAll(
-			transition.Transition{Name: "currentX", Rate: 1, Target: 45914},
-			transition.Transition{Name: "currentY", Rate: 1, Target: 19615},
+		a := newAttr(false, xy, map[datatype.AttributeID]float64{attrX: 13102, attrY: 22196})
+		if err := a.engine.Start(
+			transition.Transition{Attribute: attrX, Rate: 1, Target: 45914},
+			transition.Transition{Attribute: attrY, Rate: 1, Target: 19615},
 		); err != nil {
 			t.Fatal(err)
 		}
@@ -701,27 +683,27 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 		if a.applies != 1 || len(a.applied) != 2 {
 			t.Fatalf("Apply calls = %d with %d changes, want 1 call with 2", a.applies, len(a.applied))
 		}
-		if a.values["currentX"] != 45914 || a.values["currentY"] != 19615 {
+		if a.values[attrX] != 45914 || a.values[attrY] != 19615 {
 			t.Errorf("values = %v", a.values)
 		}
 	})
 	t.Run("one already at its target: one Apply with the other", func(t *testing.T) {
-		a := newAttr(false, xy, map[string]float64{"currentX": 45914, "currentY": 22196})
-		if err := a.engine.StartAll(
-			transition.Transition{Name: "currentX", Rate: 1, Target: 45914},
-			transition.Transition{Name: "currentY", Rate: 1, Target: 19615},
+		a := newAttr(false, xy, map[datatype.AttributeID]float64{attrX: 45914, attrY: 22196})
+		if err := a.engine.Start(
+			transition.Transition{Attribute: attrX, Rate: 1, Target: 45914},
+			transition.Transition{Attribute: attrY, Rate: 1, Target: 19615},
 		); err != nil {
 			t.Fatal(err)
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if a.applies != 1 || len(a.applied) != 1 || a.applied[0].name != "currentY" {
+		if a.applies != 1 || len(a.applied) != 1 || a.applied[0].id != attrY {
 			t.Fatalf("applies = %d, applied = %v", a.applies, a.applied)
 		}
 	})
 	t.Run("nothing to do: no Apply", func(t *testing.T) {
-		a := newAttr(false, xy, map[string]float64{"currentX": 1, "currentY": 2})
-		if err := a.engine.StartAll(transition.Transition{Name: "currentX", Rate: 1, Target: 1}); err != nil {
+		a := newAttr(false, xy, map[datatype.AttributeID]float64{attrX: 1, attrY: 2})
+		if err := a.engine.Start(transition.Transition{Attribute: attrX, Rate: 1, Target: 1}); err != nil {
 			t.Fatal(err)
 		}
 		if a.applies != 0 {
@@ -730,14 +712,14 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 	})
 	t.Run("gradual: both run and each step applies both", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			a := newAttr(true, xy, map[string]float64{"currentX": 0, "currentY": 0})
-			if err := a.engine.StartAll(
-				transition.Transition{Name: "currentX", Rate: 1000, Target: 1000},
-				transition.Transition{Name: "currentY", Rate: 2000, Target: 2000},
+			a := newAttr(true, xy, map[datatype.AttributeID]float64{attrX: 0, attrY: 0})
+			if err := a.engine.Start(
+				transition.Transition{Attribute: attrX, Rate: 1000, Target: 1000},
+				transition.Transition{Attribute: attrY, Rate: 2000, Target: 2000},
 			); err != nil {
 				t.Fatal(err)
 			}
-			if !a.engine.Active("currentX") || !a.engine.Active("currentY") {
+			if !a.engine.Active(attrX) || !a.engine.Active(attrY) {
 				t.Fatal("both transitions should run")
 			}
 			sleep(100 * time.Millisecond)
@@ -749,9 +731,9 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 		})
 	})
 	t.Run("Apply error is returned", func(t *testing.T) {
-		a := newAttr(false, xy, map[string]float64{"currentX": 0, "currentY": 0})
+		a := newAttr(false, xy, map[datatype.AttributeID]float64{attrX: 0, attrY: 0})
 		a.applyErr = errors.New("refused")
-		if err := a.engine.StartAll(transition.Transition{Name: "currentX", Rate: 1, Target: 5}); !errors.Is(err, a.applyErr) {
+		if err := a.engine.Start(transition.Transition{Attribute: attrX, Rate: 1, Target: 5}); !errors.Is(err, a.applyErr) {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -763,16 +745,16 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 // value and then RemainingTime 0 (matter.js Transitions.start,
 // Transitions.ts:150-172, #reportCommandEnd :215-221 at effbe2151; the
 // rule connectedhomeip implements as well, LevelControlCluster.cpp:351,
-// :731-735 at 6170af84).
+// :731-735 at 043d5633).
 func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	for name, next := range map[string]transition.Transition{
-		"immediate":         {Name: "level", Target: 50},
-		"at its target now": {Name: "level", Rate: 10, TargetFrom: func(current float64) float64 { return current }},
+		"immediate":         {Attribute: attrLevel, Target: 50},
+		"at its target now": {Attribute: attrLevel, Rate: 10, TargetFrom: func(current float64) float64 { return current }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				a := newAttr(true, level, map[string]float64{"level": 1})
-				if err := a.engine.Start(transition.Transition{Name: "level", Rate: 253.0 / 15, Target: 254}); err != nil {
+				a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
+				if err := a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 253.0 / 15, Target: 254}); err != nil {
 					t.Fatal(err)
 				}
 				sleep(time.Second)
@@ -785,10 +767,10 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 				a.mu.Lock()
 				settled := slices.Clone(a.settled)
 				a.mu.Unlock()
-				if !slices.Equal(settled, []string{"level"}) {
+				if !slices.Equal(settled, []datatype.AttributeID{attrLevel}) {
 					t.Errorf("settled %v, want [level]", settled)
 				}
-				if a.engine.Active("level") {
+				if a.engine.Active(attrLevel) {
 					t.Error("the replaced transition still runs")
 				}
 			})
@@ -797,10 +779,10 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	// A replace by a gradual transition reports its own RemainingTime and
 	// settles nothing.
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
-		_ = a.engine.Start(transition.Transition{Name: "level", Rate: 253.0 / 15, Target: 254})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
+		_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 253.0 / 15, Target: 254})
 		sleep(time.Second)
-		_ = a.engine.Start(transition.Transition{Name: "level", Rate: -253.0 / 30, Target: 1})
+		_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: -253.0 / 30, Target: 1})
 		a.mu.Lock()
 		settled := slices.Clone(a.settled)
 		a.mu.Unlock()
@@ -821,8 +803,8 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 // at effbe2151; BD-Matter-Transition-StepErrorEndsAsCancel).
 func TestApplyErrorEndsAsACancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := newAttr(true, level, map[string]float64{"level": 1})
-		_ = a.engine.Start(transition.Transition{Name: "level", Rate: 253.0 / 15, Target: 254})
+		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})
+		_ = a.engine.Start(transition.Transition{Attribute: attrLevel, Rate: 253.0 / 15, Target: 254})
 		sleep(time.Second)
 		a.mu.Lock()
 		a.applyErr = errors.New("device gone")
@@ -834,10 +816,10 @@ func TestApplyErrorEndsAsACancel(t *testing.T) {
 		a.mu.Lock()
 		settled := slices.Clone(a.settled)
 		a.mu.Unlock()
-		if !slices.Equal(settled, []string{"level"}) {
+		if !slices.Equal(settled, []datatype.AttributeID{attrLevel}) {
 			t.Errorf("settled %v, want [level]", settled)
 		}
-		if a.engine.Active("level") || a.engine.RemainingTime() != 0 {
+		if a.engine.Active(attrLevel) || a.engine.RemainingTime() != 0 {
 			t.Error("the transition survived a failed step")
 		}
 	})

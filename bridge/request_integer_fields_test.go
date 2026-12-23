@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -36,11 +36,11 @@ func integerFieldRequest(t *testing.T, body func(enc *tlv.Encoder, end func())) 
 // field — a path, filter or header integer — carries another TLV type, a
 // signed integer included, is answered with a StatusResponse FAILURE and
 // not processed; an unsigned value out of the field's range stays
-// CONSTRAINT_ERROR. Mirrors matter.js at db91886c: TlvNumber.ts:124-131
+// CONSTRAINT_ERROR. Mirrors matter.js at effbe2151: TlvNumber.ts:124-131
 // throws UnexpectedDataError for a wrong type (no StatusResponseError,
 // packages/general/src/MatterError.ts:188), which
 // InteractionMessenger.handleRequest answers with Status.Failure
-// (packages/protocol/src/interaction/InteractionMessenger.ts:426-461);
+// (packages/protocol/src/interaction/InteractionMessenger.ts:439-474);
 // out of bounds is ValidationOutOfBoundsError (TlvNumber.ts:145-155), a
 // ConstraintError (packages/types/src/common/ValidationError.ts:16-29).
 func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {

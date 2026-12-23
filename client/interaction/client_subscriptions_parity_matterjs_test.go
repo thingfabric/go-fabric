@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -128,8 +128,9 @@ func TestClientSubscriptionsReportStarted(t *testing.T) {
 	t.Run("contains an observer that throws", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// Go has one callback, not a list of observers: a panic in it must
-			// not abort the report being read (ClientSubscriptionsTest.ts:131-133).
+			// Go has one callback, not a list of observers: the report is read
+			// to its end although it panics (ClientSubscriptionsTest.ts:162 at
+			// effbe2151).
 			s := newScripted(t)
 			reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock, ReportStarted: func(context.Context, *exchange.Session) {
 				panic("observer is broken")

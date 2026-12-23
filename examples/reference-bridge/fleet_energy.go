@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp (connectedhomeip) — pin lifts are followed function by function.
 
 package main
 
@@ -30,7 +32,7 @@ const deviceTypeWaterHeater uint16 = 0x050F
 // Water-heater modes (WaterHeaterMode SupportedModes): connectedhomeip's
 // water-heater app's three, values and tags (examples/water-heater-app/
 // water-heater-common/include/water-heater-mode.h:29-48 at
-// 6170af84), so the certification cases' trigger semantics hold.
+// 043d5633), so the certification cases' trigger semantics hold.
 const (
 	waterHeaterOff    uint8 = 0
 	waterHeaterManual uint8 = 1
@@ -47,9 +49,9 @@ const (
 )
 
 // The WaterHeaterManagement test event triggers (connectedhomeip
-// src/app/clusters/water-heater-management-server/
-// WaterHeaterManagementTestEventTriggerHandler.h:46-70). The handler
-// clears the endpoint bits first (:75, clearEndpointInEventTrigger), the
+// WaterHeaterManagementTestEventTriggerHandler.h:46-70). The handler clears
+// the endpoint bits first (WaterHeaterManagementTestEventTriggerHandler.h:78,
+// clearEndpointInEventTrigger), the
 // same mask the SmokeCoAlarm triggers use here (control.go
 // smokeTriggerMask).
 const (
@@ -64,11 +66,11 @@ const (
 )
 
 // demoWaterHeater is a hot-water tank with two immersion elements. Its
-// tank model is a transcription of connectedhomeip's water-heater app
+// tank model is a port of connectedhomeip's water-heater app
 // (examples/water-heater-app/water-heater-common/src/
 // WaterHeaterDelegateImpl.cpp and WaterHeaterManufacturer.cpp at
-// 6170af84), the device the EWATERHTR certification cases are written
-// against: the tank's average temperature against a target decides the
+// 043d5633) transcribed rule by rule, the device the EWATERHTR certification
+// cases are written against: the tank's average temperature against a target decides the
 // heat demand, the hot-water share is the tank percentage, and a boost
 // heats regardless of the mode until its duration ends or — one-shot —
 // its target is reached.
@@ -261,8 +263,8 @@ func (w *demoWaterHeater) changeHeatingLocked(ctx context.Context) {
 		}
 		w.setDemandLocked(ctx, next)
 	case off:
-		// A one-shot boost whose heating stops has reached its target:
-		// the boost is complete (:437-455).
+		// Here the heat goes off at the boost's target, and a one-shot boost
+		// ends with that (WaterHeaterDelegateImpl.cpp:437-455).
 		if w.boosting && w.boost.OneShot != nil && *w.boost.OneShot {
 			w.boosting = false
 			w.stopTimerLocked()
@@ -361,10 +363,11 @@ func (w *demoWaterHeater) testEventTrigger(ctx context.Context, trigger uint64) 
 // more: the energy readings it may carry are ElectricalMeter parts
 // ("[ElectricalEnergy].a+", optional) it does not have.
 //
-// MeterType starts null, as CHIP's server starts every attribute
-// (meter-identification-server.cpp:59-65 at 6170af84, Instance::Init): TC-MTRID-3.1
+// MeterType starts null, as in CHIP's energy-gateway app, whose Instance::Init
+// gives the cluster no start value (meter-identification-server/
+// CodegenIntegration.cpp:30-41 at 043d5633): TC-MTRID-3.1
 // requires the first test event to change MeterType, PointOfDelivery and
-// MeterSerialNumber (TC_MTRIDTestBase.py:113-120, :152-158 at 6170af84), and the
+// MeterSerialNumber (mtrid_testbase.py:113-120, :152-158 at 043d5633), and the
 // first preset's MeterType is Utility (MeterIdentificationEventTriggers.cpp:56).
 type demoMeter struct {
 	name string
@@ -406,15 +409,18 @@ func identification(st mtrid.State) mtrid.Patch {
 
 // The MeterIdentification test event triggers (connectedhomeip
 // src/app/clusters/meter-identification-server/
-// MeterIdentificationTestEventTriggerHandler.h:44-51). The handler clears
-// the endpoint bits first (:64, clearEndpointInEventTrigger), the same
+// MeterIdentificationTestEventTriggerHandler.h:43-50). The handler clears
+// the endpoint bits first (MeterIdentificationTestEventTriggerHandler.h:63,
+// clearEndpointInEventTrigger), the same
 // mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
 const (
 	triggerMeterAttributesValueUpdate      = energy.TriggerMeterIdentificationAttributesValueUpdate
 	triggerMeterAttributesValueUpdateClear = energy.TriggerMeterIdentificationAttributesValueUpdateClear
 )
 
-// meterPresets are the energy-gateway app's TestsDataPresets
+// meterPresets and [demoMeter.testEventTrigger] are a port of
+// connectedhomeip's energy-gateway app at 043d5633, transcribed rule by
+// rule. meterPresets are its TestsDataPresets
 // (examples/energy-gateway-app/meter-identification/src/
 // MeterIdentificationEventTriggers.cpp:55-68), for the attributes this
 // meter serves: ProtocolVersion and PowerThreshold (the PTH feature) are

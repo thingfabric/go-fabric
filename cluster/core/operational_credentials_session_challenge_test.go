@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -24,11 +24,11 @@ import (
 // attestation challenge the three signing commands have: the session the
 // invoke arrived on. matter.js signs with the session and nothing else —
 // packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:114
-// and :149 (`certification.sign(session, …)`), :492
+// and OperationalCredentialsServer.ts:149 (`certification.sign(session, …)`), OperationalCredentialsServer.ts:492
 // (`this.context.session.attestationChallengeKey`) and
-// packages/protocol/src/certificate/DeviceCertification.ts:149 at db91886c;
-// a context without a secure session throws (`NodeSession.assert`, :106,
-// :127, :483). Without a stamped challenge AttestationRequest, CSRRequest
+// packages/protocol/src/certificate/DeviceCertification.ts:149 at effbe2151;
+// a context without a secure session throws (`NodeSession.assert`, OperationalCredentialsServer.ts:106,
+// OperationalCredentialsServer.ts:127, OperationalCredentialsServer.ts:483). Without a stamped challenge AttestationRequest, CSRRequest
 // and SignVIDVerificationRequest fail; with one they verify against it.
 func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 	t.Parallel()
@@ -99,7 +99,7 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SignVIDVerificationRequest with the session challenge: %v", err)
 		}
-		r := resp.(core.SignVidVerificationResponse)
+		r := resp.(opcredsdef.SignVidVerificationResponse)
 		fabric, _ := fs.GetFabric(bg, fabricIndex)
 		id, _ := fs.GetIdentity(bg, fabricIndex)
 		priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), id.PrivateKey)

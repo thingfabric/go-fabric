@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Reverts v10. A v9 store has no seal mark and would read a sealed value
 -- as the secret itself, so the step refuses while any row is sealed: the

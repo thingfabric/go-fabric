@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -32,7 +32,7 @@ func TestCaseProvider_Resolve_AllocatesFreshAdapter(t *testing.T) {
 		var count atomic.Int32
 		p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			count.Add(1)
-			return &CaseAdapter{}
+			return NewCaseAdapter(CaseConfig{})
 		})
 		h1 := p.Resolve(onExchange(10))
 		if h1 == nil {
@@ -50,7 +50,7 @@ func TestCaseProvider_Resolve_ReusesByExchangeID(t *testing.T) {
 		var count atomic.Int32
 		p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			count.Add(1)
-			return &CaseAdapter{}
+			return NewCaseAdapter(CaseConfig{})
 		})
 		h1 := p.Resolve(onExchange(10))
 		h2 := p.Resolve(onExchange(10))
@@ -67,7 +67,7 @@ func TestCaseProvider_Resolve_DifferentExchanges(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			return &CaseAdapter{}
+			return NewCaseAdapter(CaseConfig{})
 		})
 		h10 := p.Resolve(onExchange(10))
 		h20 := p.Resolve(onExchange(20))
@@ -101,7 +101,7 @@ func TestCaseProvider_Resolve_FactoryReturnsNil(t *testing.T) {
 func TestCaseProvider_Forget_RemovesEntry(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.Resolve(onExchange(7))
 		if p.Active() != 1 {
 			t.Fatalf("expected 1 active before Forget, got %d", p.Active())
@@ -116,7 +116,7 @@ func TestCaseProvider_Forget_RemovesEntry(t *testing.T) {
 func TestCaseProvider_Forget_UnknownIDIsNoop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.Resolve(onExchange(7))
 		p.Forget(onExchange(99)) // does not exist — must not panic
 		if p.Active() != 1 {
@@ -131,7 +131,7 @@ func TestCaseProvider_ForgetCausesNextResolveFresh(t *testing.T) {
 		var count atomic.Int32
 		p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			count.Add(1)
-			return &CaseAdapter{}
+			return NewCaseAdapter(CaseConfig{})
 		})
 		h1 := p.Resolve(onExchange(10))
 		p.Forget(onExchange(10))
@@ -150,7 +150,7 @@ func TestCaseProvider_ForgetCausesNextResolveFresh(t *testing.T) {
 func TestCaseProvider_Reset_DropsAll(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.Resolve(onExchange(1))
 		p.Resolve(onExchange(2))
 		p.Resolve(onExchange(3))
@@ -167,7 +167,7 @@ func TestCaseProvider_Reset_DropsAll(t *testing.T) {
 func TestCaseProvider_Reset_CallsOnEvict(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		var evicted []HandshakeKey
 		p.OnEvict(func(key HandshakeKey) { evicted = append(evicted, key) })
 		p.Resolve(onExchange(10))
@@ -182,7 +182,7 @@ func TestCaseProvider_Reset_CallsOnEvict(t *testing.T) {
 func TestCaseProvider_Reset_NoOnEvictIsNoop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.Resolve(onExchange(1))
 		p.Reset() // must not panic
 		if p.Active() != 0 {
@@ -208,7 +208,7 @@ func TestCaseProvider_Active_EmptyZero(t *testing.T) {
 func TestCaseProvider_Reaper_EvictsStaleEntries(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.Resolve(onExchange(42))
 
 		// Manually backdate the entry so it looks stale.
@@ -232,7 +232,7 @@ func TestCaseProvider_Reaper_CallsOnEvict(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var evictedID atomic.Uint32
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.OnEvict(func(key HandshakeKey) { evictedID.Store(uint32(key.ExchangeID)) })
 		p.Resolve(onExchange(77))
 
@@ -274,7 +274,7 @@ func TestCaseProvider_StopReaper_WithoutStart_IsNoop(t *testing.T) {
 func TestCaseProvider_Reaper_DoesNotEvictRecentEntries(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 		p.Resolve(onExchange(33))
 
 		ctx := t.Context()

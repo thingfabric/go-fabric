@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -32,7 +33,7 @@ func TestGroupMessageOutcomes(t *testing.T) {
 	// without members no access evaluation and the field absent.
 	evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 5, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}, src,
 		im.GroupInvokeReport{Processed: true, Requested: []im.WildcardCommandPath{path}})
-	if len(evs) != 1 || evs[0].Result != groups.TestResultSuccess || evs[0].AccessAllowed == nil || *evs[0].AccessAllowed || evs[0].HasEndpoint {
+	if len(evs) != 1 || evs[0].Result != groupcastdef.GroupcastTestResultSuccess || evs[0].AccessAllowed == nil || *evs[0].AccessAllowed || evs[0].HasEndpoint {
 		t.Errorf("denied everywhere: %+v", evs)
 	}
 	evs = invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 5, HasValidMapping: true}, src,
@@ -49,10 +50,10 @@ func TestGroupMessageOutcomes(t *testing.T) {
 	})
 	if !ok || ev.FabricIndex != 0 || ev.HasGroupID || !slices.Equal(ev.CandidateFabrics, []datatype.FabricIndex{2}) ||
 		!ev.HasHeaderGroupID || ev.HeaderGroupID != 0x0303 || ev.HeaderGroupFabricIndex != 2 || !ev.SourceIP.Equal(src) ||
-		ev.ResultFor(2) != groups.TestResultFailedAuth || ev.ResultFor(1) != groups.TestResultNoAvailableKey {
+		ev.ResultFor(2) != groupcastdef.GroupcastTestResultFailedAuth || ev.ResultFor(1) != groupcastdef.GroupcastTestResultNoAvailableKey {
 		t.Errorf("rejection: %+v", ev)
 	}
-	if ev, ok = decodeFailureEvent(src, fmt.Errorf("wrapped: %w", &groups.DecodeError{})); !ok || ev.HasHeaderGroupID || ev.ResultFor(1) != groups.TestResultNoAvailableKey {
+	if ev, ok = decodeFailureEvent(src, fmt.Errorf("wrapped: %w", &groups.DecodeError{})); !ok || ev.HasHeaderGroupID || ev.ResultFor(1) != groupcastdef.GroupcastTestResultNoAvailableKey {
 		t.Errorf("rejection without candidates or group: %+v", ev)
 	}
 	for _, err := range []error{groups.ErrMalformed, groups.ErrNoKey, groups.ErrDecrypt, errGroupMessagingMissing, errors.New("other")} {

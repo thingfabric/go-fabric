@@ -111,7 +111,7 @@ that serves as `core.OtaProviderConnector` and `camera.PeerConnector`:
 keep their behaviour until their removal, permissible in `v0.25.0`. The ADR 0008 initiator
 stays in `bridge` for the re-establishment of former subscriptions, its one
 caller again; that re-establishment stays on UDP — matter.js prefers TCP
-there when the peer's last known address was TCP
+there for a peer last reached over TCP
 (`packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:298-309`),
 a gap recorded in the findings register, not a deliberate divergence.
 
@@ -164,8 +164,8 @@ note `peer`, Shape 2).
   route, the client stack's server from the session's transport.
 - `secure/operational`: `Entry.LastPeerActivity`,
   `Entry.LastPeerActivityMonotonic`, `Manager.NewestSessionForPeer`,
-  `Manager.PersistResumption` (the responder's record carries the
-  peer's session parameters). `bridge`: `PeerSessionRequirement`,
+  the responder's resumption record with the peer's session
+  parameters. `bridge`: `PeerSessionRequirement`,
   `LivePeerSession`, `PeerSession.LastActivityMonotonic`,
   `Bridge.ElementQualities`. `client/exchange`: `BDXExchange`.
   `client/handshake`: `StoreResumption`. `client/interaction`:
@@ -211,3 +211,63 @@ servers — `camera.PeerConnector.ConnectPeer`
 (`cluster/core/ota_software_update_requestor.go`) — which the node
 implements over its peer path (`node/peer_path.go`). The Context paragraph keeps
 its wording as the history of the decision.
+
+## Amendment of 2026-12-22 — one session-id space and one Interaction Model server
+
+What this ADR left open for the requests on a session the node opened is
+closed; two exchange layers remain.
+
+**One id space.** A node's client stacks take their local session ids from
+the bridge's session table: `operational.Manager.AllocateStake` reserves one
+for a handshake, `Manager.HoldStake` keeps it for the session, and its close
+gives it back (`exchange.Config.Table`, implemented in
+`node/client_sessions.go`). A session id names one session of the node, on
+the wire, in the logs and in the subscription manager. Of the alternatives, a
+second name for the foreign session would give one session two ids, and an
+opaque key in `im/subscription` would be a public break taken back at the
+single session layer.
+
+**One server.** A request on a session the node opened goes to
+`bridge.Bridge.ServeRequest` as it arrived and runs through the bridge's own
+Interaction Model entry, with the messages that follow in its interaction:
+the same refusals in the same order, the same subject rules on that
+session's CASE identity, one set of write holds, bounds and timed windows,
+the same quota, priming, reports, persistence. Only the sending differs — a
+port of two interfaces, `bridge.ForeignSession` and `ForeignExchange`, that
+the node implements over its client stack, so `bridge` still imports nothing
+of `client/`. A command reads the session's identity and attestation
+challenge from the port; what closes the session after its response stays the
+node's. matter.js cuts a subscription at the same place, a session and a way
+to open an exchange on it
+(`packages/node/src/node/server/ServerSubscription.ts:118-124` at effbe2151),
+and has one server for every session (`InteractionServer.ts:240-268`).
+
+**Supersession across the stacks.** A held session takes part in the session
+table's supersession rule once established (`Manager.EstablishHeld`), in both
+directions and in one order with the table's own sessions; the subscriptions
+move as within the bridge. matter.js: `SessionManager.ts:750-769`,
+`:1233-1250`.
+
+**Compared.** With matter.js: equal in what a subscriber sees, whoever opened
+the session, with one exception, the one the bridge's own sessions have. When
+a session closes while the node runs, matter.js ends its subscriptions for
+good and drops their records (`NodeSession.ts:383-395`,
+`ServerSubscription.ts:785-790` at effbe2151); here the subscription closes
+and its record stays, so a restart establishes it again
+(`notes/parity/matter_behaviour_findings.md`, the point on matter.js #4742). With connectedhomeip: equal, its engine takes every request the
+same way (`src/app/InteractionModelEngine.cpp:1094-1110` at 043d5633) and a
+newer session shifts the holders of the older whatever the role
+(`src/transport/SecureSessionTable.h:100-121`). With before: a peer whose
+only live session is one the node opened gets its subscription; it was
+answered InvalidAction at every retry while that session lived. The cut
+between module and host is unchanged, a host wires nothing.
+
+**What stays.** The controller has no bridge: its few endpoints are served by
+the handlers of `client/interaction.Server`, which a node no longer uses. One
+server for both roles is the single session layer's. The "Except" of
+*Compared* above no longer holds: BDX runs on such a session in both
+directions, a log transfer the node starts (`bridge.ForeignSession.InitiateBDX`)
+and an image a requestor downloads from the node's provider.
+`interaction.ServerConfig.Dispatch` and `Bridge.ElementQualities` of the
+Consequences above are removed with the handlers they fed; `RequestContext`
+stays for the controller, whose OTA provider compares sessions.

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
 // "delivers the timestamps the report decoder resolved", the case matter.js
 // #4832 added to packages/node/test/node/ClientEventNotificationTest.ts at
-// db91886c: three InitialPress events of one ReportData message — a
+// effbe2151: three InitialPress events of one ReportData message — a
 // system timestamp and two system deltas — reach the node's event
 // delivery with the delta as the wire value and the absolute time the
-// report decoder resolved (InputChunk.ts:360-405). matter.js observes
+// report decoder resolved (InputChunk.ts:369-414). matter.js observes
 // ChangeNotificationService's EventOccurrence; the Go delivery is
 // OnEvent with the report's interaction.EventData.
 

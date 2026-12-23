@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package schema_test
 
@@ -13,7 +13,7 @@ import (
 )
 
 // TestCommandLargeMessage pins representative request commands that carry
-// the matter.js "L" quality at 862ad75f (camera-av-stream-management,
+// the matter.js "L" quality at effbe2151 (camera-av-stream-management,
 // commodity-price, push-av-stream-transport and tls-certificate-management
 // elements) and commands that do not.
 func TestCommandLargeMessage(t *testing.T) {

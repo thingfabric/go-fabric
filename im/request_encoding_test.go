@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -59,7 +59,7 @@ func TestRequestEncodingOmitFalseFlags(t *testing.T) {
 		{"zero encoding writes both", false, false, false, true, true, false, true},
 		{"omit drops false flags", true, false, false, false, false, false, false},
 		{"omit keeps true flags", true, true, true, true, true, true, true},
-		// InteractionClientMessengerTest.ts:931-938 at db91886c: the false
+		// InteractionClientMessengerTest.ts:1054-1061 at effbe2151: the false
 		// SuppressResponse is left out, the true TimedRequest stays.
 		{"omit drops a false flag beside a true one", true, false, true, false, true, false, true},
 	} {

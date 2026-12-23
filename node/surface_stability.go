@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -179,10 +179,9 @@ type surfaceDrift struct {
 // nothing.
 //
 // matter.js provides the raise and leaves the "when" to the application
-// (packages/node/src/behaviors/basic-information/BasicInformationServer.ts:35-37
-// at db91886c, "When the node's configuration changes in a way clients
-// should detect, bump it with increaseConfigurationVersion"; the method at
-// :132-138). Its only production caller at the pin is the bridged node's
+// (increaseConfigurationVersion,
+// packages/node/src/behaviors/basic-information/BasicInformationServer.ts:132-138
+// at effbe2151; its documentation :35-37). Its only production caller at the pin is the bridged node's
 // coupled raise
 // (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:86);
 // raising it on a surface change is this module's own rule, ahead of
@@ -304,15 +303,14 @@ func (n *Node) announceSurface(ctx context.Context) {
 
 // deliverSurfaceChanges hands the queued surface changes to the
 // OnSurfaceChanged observers, one change at a time in announcement order,
-// with no node lock held. One goroutine delivers at a time: a caller that
-// finds a delivery running leaves its changes to it and returns, and the
-// running one takes them once the observer it is in returned — so a
+// with no node lock held. While one goroutine delivers, others only queue:
+// their changes are taken by it once the observer it is in returned — so a
 // change an observer causes is delivered after that observer, not inside
 // it. Called after announceSurface with announceMu and the Aggregator's
 // reassembleMu released.
 //
 // Mirrors matter.js packages/node/src/endpoint/properties/
-// EndpointLifecycle.ts:271-296 at db91886c: a change raised while one is
+// EndpointLifecycle.ts:272-296 at effbe2151: a change raised while one is
 // being emitted is enqueued (#queuedUpdates, "if we're currently
 // emitting, enqueue") and emitted by the running loop after the current
 // emit returns.

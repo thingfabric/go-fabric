@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package btp
 
@@ -11,9 +11,20 @@ import (
 // ProtocolError is a BTP protocol violation — matter.js BtpProtocolError
 // (packages/protocol/src/ble/BtpSessionHandler.ts:24). Its message is
 // matter.js's, verbatim.
-type ProtocolError struct{ Message string }
+type ProtocolError struct {
+	Message string
+	// Cause, when set, names what the violation was ([ErrVersion]).
+	Cause error
+}
 
 func (e *ProtocolError) Error() string { return e.Message }
+
+// Unwrap returns the cause.
+func (e *ProtocolError) Unwrap() error { return e.Cause }
+
+// ErrVersion is the cause of the [ProtocolError] of a handshake request that
+// names no BTP version this side speaks.
+var ErrVersion = errors.New("btp: no BTP version in common")
 
 func protocolError(msg string) error { return &ProtocolError{Message: msg} }
 
@@ -50,14 +61,14 @@ const (
 )
 
 // HandshakeRequest is the central's BTP handshake request
-// (BtpCodec.ts:10-14). ATTMTU is the segment size the central offers.
+// (BtpCodec.ts:11-15). ATTMTU is the segment size the central offers.
 type HandshakeRequest struct {
 	Versions         []int
 	ATTMTU           uint16
 	ClientWindowSize uint8
 }
 
-// HandshakeResponse is the peripheral's answer (BtpCodec.ts:16-20).
+// HandshakeResponse is the peripheral's answer (BtpCodec.ts:17-21).
 type HandshakeResponse struct {
 	Version    int
 	ATTMTU     uint16
@@ -74,7 +85,7 @@ type Header struct {
 	IsBeginningSegment  bool
 }
 
-// Payload is a data packet's fields after the flags (BtpCodec.ts:22-27):
+// Payload is a data packet's fields after the flags (BtpCodec.ts:23-28):
 // the optional acknowledgement, the sequence number, the message length
 // of a beginning segment and the segment's bytes.
 type Payload struct {
@@ -90,9 +101,8 @@ type Packet struct {
 	Payload Payload
 }
 
-// IsHandshakeResponse reports whether data is a handshake response, so a
-// central can tell it from other data on C2 before it has a session
-// (BtpCodec.ts:72-83).
+// IsHandshakeResponse lets a central without a session yet pick the handshake
+// response out of what arrives on C2 (BtpCodec.ts:72-83).
 func IsHandshakeResponse(data []byte) bool {
 	return len(data) == handshakeResponseLength && data[0] == handshakeHeader && data[1] == handshakeManagementOpcode
 }
@@ -132,10 +142,10 @@ func DecodeHandshakeRequest(data []byte) (HandshakeRequest, error) {
 		return HandshakeRequest{}, ErrTruncated
 	}
 	if data[0] != handshakeHeader {
-		return HandshakeRequest{}, protocolError("Header for expected BTP Handshake Request is incorrect.")
+		return HandshakeRequest{}, protocolError("not a BTP handshake, by its flags")
 	}
 	if data[1] != handshakeManagementOpcode {
-		return HandshakeRequest{}, protocolError("Management Opcode for BTP Handshake Request is incorrect.")
+		return HandshakeRequest{}, protocolError("not a BTP handshake, by its opcode")
 	}
 	if len(data) < 6 {
 		return HandshakeRequest{}, ErrTruncated
@@ -169,13 +179,13 @@ func DecodeHandshakeResponse(data []byte) (HandshakeResponse, error) {
 		return HandshakeResponse{}, ErrTruncated
 	}
 	if data[0] != handshakeHeader {
-		return HandshakeResponse{}, protocolError("Header for expected BTP Handshake Request is incorrect.")
+		return HandshakeResponse{}, protocolError("not a BTP handshake, by its flags")
 	}
 	if len(data) < 2 {
 		return HandshakeResponse{}, ErrTruncated
 	}
 	if data[1] != handshakeManagementOpcode {
-		return HandshakeResponse{}, protocolError("Management Opcode for BTP Handshake Request is incorrect.")
+		return HandshakeResponse{}, protocolError("not a BTP handshake, by its opcode")
 	}
 	if len(data) < 6 {
 		return HandshakeResponse{}, ErrTruncated
@@ -201,7 +211,7 @@ func DecodePacket(data []byte) (Packet, error) {
 		IsBeginningSegment:  bits&headerBeginSegment != 0,
 	}
 	if h.HasManagementOpcode {
-		return Packet{}, protocolError("Management Opcode for BTPHandshake Request is not expected")
+		return Packet{}, protocolError("a BTP handshake inside a session")
 	}
 	rest := data[1:]
 	var p Payload
@@ -237,23 +247,23 @@ func DecodePacket(data []byte) (Packet, error) {
 func EncodePacket(pk Packet) ([]byte, error) {
 	h, p := pk.Header, pk.Payload
 	if h.IsHandshakeRequest || h.HasManagementOpcode {
-		return nil, protocolError("Please use the specific methods to encode a Handshake packet")
+		return nil, protocolError("a handshake is not encoded as a data packet")
 	}
 	switch {
 	case !h.HasAckNumber && p.AckNumber != nil:
-		return nil, protocolError("Ack number shouldn't be set because header flag is not set.")
+		return nil, protocolError("an ack number without its header flag")
 	case h.HasAckNumber && p.AckNumber == nil:
-		return nil, protocolError("Ack number needs to be set because header flag is set.")
+		return nil, protocolError("the ack flag without an ack number")
 	case h.IsBeginningSegment && h.IsContinuingSegment:
-		return nil, protocolError("Beginning and continuing segment flags can't be set at the same time.")
+		return nil, protocolError("a segment both beginning and continuing")
 	case h.IsEndingSegment && !h.IsContinuingSegment && !h.IsBeginningSegment:
-		return nil, protocolError("Ending segment flag can't be set without continuing segment flag.")
+		return nil, protocolError("an ending segment that neither begins nor continues")
 	case (h.IsBeginningSegment || h.IsContinuingSegment) && len(p.SegmentPayload) == 0:
-		return nil, protocolError("Payload needs to be set because header flag indicates a message with payload.")
+		return nil, protocolError("a segment without a payload")
 	case h.IsBeginningSegment && p.MessageLength == nil:
-		return nil, protocolError("Message length needs to be set because packet is a beginning segment.")
+		return nil, protocolError("a beginning segment without the message length")
 	case !h.IsBeginningSegment && p.MessageLength != nil:
-		return nil, protocolError("Message length shouldn't be set because the package is not a beginning segment.")
+		return nil, protocolError("a message length outside the beginning segment")
 	}
 	var bits byte
 	if h.HasAckNumber {

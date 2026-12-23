@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package lock contains the DoorLock cluster server (0x0101): a port of
-// matter.js DoorLockBaseServer (packages/node/src/behaviors/
+// Structure: parallel to packages/node/src/behaviors/door-lock/DoorLockServer.ts (matter.js) — pin lifts are followed function by function.
+
+// Package lock contains the DoorLock cluster server (0x0101), with the
+// behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/
 // door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at
-// db91886c).
+// effbe2151).
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // doorlock, ADR 0013): ids, revision, the enums, the attribute, command
@@ -14,11 +16,11 @@
 // each part behind its feature bit:
 //
 //   - LockDoor, UnlockDoor, UnlockWithTimeout and UnboltDoor pass one
-//     authorization (#authorize :1049-1080) before the lock moves: the
+//     authorization (#authorize, DoorLockServer.ts:1049-1080) before the lock moves: the
 //     operating mode, the wrong-code lockout, the PIN a COTA lock may
 //     require, the user the PIN identifies, that user's status, type and
 //     schedules; then the hardware moves ([LockOperationHandler], matter.js
-//     handleLockOperation :236) and the lock reports the operation.
+//     handleLockOperation, :236) and the lock reports the operation.
 //   - Users, credentials and the three schedule kinds (USR, PIN, RID, FGP,
 //     FACE, WDSCH, YDSCH, HDSCH) with every status matter.js answers, the
 //     LockUserChange events, auto-relock (AutoRelockTime, UnlockWithTimeout)
@@ -68,30 +70,13 @@ const defaultSupportedOperatingModes = lockdef.OperatingModesAlwaysSet | lockdef
 // initialize, refuses.
 var ErrConfig = errors.New("lock: configuration outside the cluster's model")
 
-// LockOperationEvent is the cluster-native payload for the DoorLock
-// LockOperation event (id 0x02, priority critical) per Matter §5.2.10.3
-// of a server without the User feature. Field set mirrors matter.js
-// door-lock-cluster.element.ts:181-195; UserIndex, FabricIndex and
-// SourceNode are nullable (nil pointer → TLV null). The Credentials field
-// ([USR]-gated) is omitted entirely. A server with USR emits the
-// generated [lockdef.LockOperationEvent], which carries it.
-//
-//nolint:revive // LockOperationEvent mirrors the Matter event name verbatim.
-type LockOperationEvent struct {
-	LockOperationType uint8
-	OperationSource   uint8
-	UserIndex         *uint16
-	FabricIndex       *datatype.FabricIndex
-	SourceNode        *datatype.NodeID
-}
-
 var errUnknownCommand = errors.New("lock: unknown command")
 
-// Actuation is the movement a lock operation asks of the hardware:
-// matter.js DoorLockBaseServer.Actuation (DoorLockServer.ts:1525).
+// Actuation is matter.js's DoorLockBaseServer.Actuation
+// (DoorLockServer.ts:1530).
 type Actuation uint8
 
-// The actuations. Unbolting retracts the bolt without pulling the latch.
+// The actuations.
 const (
 	ActuationLock Actuation = iota
 	ActuationUnlock
@@ -113,27 +98,25 @@ func (a Actuation) String() string {
 }
 
 // LockOperation is one movement of the lock hardware and who asked for
-// it: matter.js DoorLockBaseServer.LockOperation (DoorLockServer.ts:1528-1536).
+// it: matter.js DoorLockBaseServer.LockOperation (DoorLockServer.ts:1533-1541).
 //
 //nolint:revive // LockOperation mirrors matter.js DoorLockBaseServer.LockOperation.
 type LockOperation struct {
 	Actuation Actuation
-	// Source is Remote for a command, Auto for auto-relock.
+	// Source is OperationSourceRemote for the commands and
+	// OperationSourceAuto for the auto-relock.
 	Source lockdef.OperationSourceEnum
-	// UserIndex is the user the PIN of a remote operation identifies; nil
-	// for none.
+	// UserIndex is set when a command's PIN belongs to a user.
 	UserIndex *uint16
 }
 
-// LockOperationHandler moves the lock hardware: matter.js
-// handleLockOperation (DoorLockServer.ts:218-236). The server calls it
-// once a remote lock command is authorized, before it sets LockState and
-// reports the operation, and for auto-relock; the calls never overlap. An
-// error fails the operation: LockState stays as it was and
-// LockOperationError reports the reason of a [LockOperationFailedError],
-// Unspecified for any other error; a failed command is answered with the
-// error's IM status if it carries one, FAILURE otherwise, and a failed
-// auto-relock is not retried.
+// LockOperationHandler moves the lock hardware, one call at a time, for the
+// commands and the auto-relock. LockState changes only after it returned nil.
+// Its error becomes a LockOperationError, with the reason of a
+// [LockOperationFailedError] or else Unspecified; the command answers the
+// error's IM status if it carries one, FAILURE otherwise, and an auto-relock
+// is not tried again. Mirrors matter.js handleLockOperation
+// (DoorLockServer.ts:218-236).
 //
 //nolint:revive // LockOperationHandler mirrors matter.js handleLockOperation.
 type LockOperationHandler interface {
@@ -234,9 +217,9 @@ type Config struct {
 	Auth    lockdef.AuthStore
 	AuthKey string
 	// Cipher encrypts the stored credential data; nil is AES-128-GCM under
-	// the node's credential key ([store.SettingDoorLockCredentialKey], a
-	// key in memory without Auth). matter.js DoorLockServer.cipher
-	// (:245-250), which a server overrides for an HSM.
+	// the node's credential key ([store.SettingDoorLockCredentialKey], a key
+	// in memory without Auth). matter.js DoorLockServer.cipher
+	// (DoorLockServer.ts:248-250), which a server overrides for an HSM.
 	Cipher Cipher
 
 	// Clock runs the auto-relock, lockout and expiry timers; nil is
@@ -287,7 +270,7 @@ type DoorLockServer struct {
 	dirty    bool
 	queue    []queuedEvent
 
-	// Internal (DoorLockServer.ts:1576-1583).
+	// Internal (DoorLockServer.ts:1581-1588).
 	wrongCodeCount int
 	lockoutEndsAt  time.Time
 	autoRelock     *serverTimer
@@ -329,8 +312,8 @@ type serverTimer struct {
 // values, none of its request's module values. The timer's events name no
 // source: matter.js emits the auto relock and the expiry with fabricIndex
 // and sourceNode null (DoorLockServer.ts:984-1010, :1273-1284 at
-// db91886c), chip locks with kAuto and null defaults
-// (CodegenIntegration.cpp:4371-4381 at 6170af84), and emitAuto /
+// effbe2151), chip locks with kAuto and null defaults
+// (door-lock-server/CodegenIntegration.cpp:4379-4389 at 043d5633), and emitAuto /
 // disableUserLocked pass nulls.
 func timerContext(ctx context.Context) context.Context {
 	return hostcall.Enter(ctx)
@@ -444,8 +427,8 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 	s.supportedModes = supported
 	mode := cfg.OperatingMode
 	if !modeSupported(supported, mode) {
-		// A controller may have stored a mode a later SupportedOperatingModes
-		// no longer supports (DoorLockServer.ts:129-133).
+		// SupportedOperatingModes can be another than when the mode was
+		// stored (DoorLockServer.ts:129-133).
 		mode = lockdef.OperatingModeNormal
 	}
 
@@ -814,7 +797,7 @@ func (s *DoorLockServer) SetLockState(ctx context.Context, state lockdef.LockSta
 // (#handleDoorStateChange, the doorState$Changed reactor :179). A state
 // equal to the stored one is no change: matter.js's $Changed does not
 // fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
-// at db91886c, #noteIfChanged: an equal value notes no change), so
+// at effbe2151, #noteIfChanged: an equal value notes no change), so
 // nothing is emitted or counted (W3-clua2-03).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
@@ -866,7 +849,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// The PINCode is authorized whatever the features, although its
 		// conformance is "[COTA & PIN]": matter.js passes request.pinCode
 		// to #actuate and #authorize identifies it without a feature test
-		// (DoorLockServer.ts:198-201, :1049-1080 at db91886c).
+		// (DoorLockServer.ts:198-201, :1049-1080 at effbe2151).
 		s.op.Lock()
 		defer s.op.Unlock()
 		err = s.actuate(ctx, actuation, pinCode)
@@ -893,7 +876,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 // state is the hardware's — and the auto-relock follows the lock. The
 // command answers FAILURE, as matter.js answers a commit that fails after
 // the hardware moved: it moves the hardware inside the command
-// (DoorLockServer.ts:1033-1041 at db91886c), saves at the transaction
+// (DoorLockServer.ts:1033-1041 at effbe2151), saves at the transaction
 // commit after it (CommandInvokeResponse.ts:493) and answers a failed
 // commit FAILURE (:509-520) with the state rolled back
 // (Datasource.ts:1539-1550), where go-fabric keeps it (R2-P6-err-1504).
@@ -943,14 +926,13 @@ func (r requester) userIndex() *uint16 {
 // actuate mirrors matter.js DoorLockServer.ts:1015-1042 (#actuate); the
 // caller holds op.
 func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCode *[]byte) error {
-	// Events of a lock operation name the requesting fabric; without one
-	// the hardware must not move (:1016-1022).
+	// As matter.js, no command without an accessing fabric
+	// (DoorLockServer.ts:1016-1022).
 	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex == 0 {
-		return spec.Errorf(contract.StatusUnsupportedAccess, "lock: lock commands need the fabric of a remote requester")
+		return spec.Errorf(contract.StatusUnsupportedAccess, "lock: a lock command without an accessing fabric")
 	}
-	// UnboltDoor retracts the bolt without pulling the latch: the lock ends
-	// up Unlocked and reports an Unlock (§ 5.2.10.25, § 5.2.11.3;
-	// :1024-1025).
+	// Only the hardware tells an unbolt from an unlock (§ 5.2.10.25, §
+	// 5.2.11.3; DoorLockServer.ts:1024-1025).
 	locking := actuation == ActuationLock
 	opType := lockdef.LockOperationTypeUnlock
 	if locking {
@@ -1009,11 +991,11 @@ func (s *DoorLockServer) moveHardware(ctx context.Context, op LockOperation) err
 	return s.src.UnlockDoor(ctx)
 }
 
-// setActuated records the lock state an operation reached: a server
-// without Source sets LockState (:1040); one with a Source marks LockState
-// changed ([specserver.Server.MarkChanged]: the data version advances and the
-// change is reported), which the host's lock now answers. The change is
-// told under ctx.
+// setActuated records the lock state an operation reached: a server without
+// Source sets LockState (DoorLockServer.ts:1040); one with a Source marks
+// LockState changed ([specserver.Server.MarkChanged]: the data version
+// advances and the change is reported), which the host's lock now answers.
+// The change is told under ctx.
 func (s *DoorLockServer) setActuated(ctx context.Context, locked bool) error {
 	if s.src != nil {
 		return s.MarkChanged(ctx, lockdef.AttrLockState)
@@ -1064,7 +1046,7 @@ func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSe
 	t := &serverTimer{ctx: timerContext(ctx)}
 	// The action takes op, which a lock operation may hold: it runs in a
 	// goroutine of its own, as matter.js's callback waits for the lock
-	// (:167, `{ lock: true }`).
+	// (DoorLockServer.ts:167, `{ lock: true }`).
 	t.t = s.clock.AfterFunc(time.Duration(seconds)*time.Second, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
 	s.autoRelock = t
 }
@@ -1074,8 +1056,8 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
-	// A lock operation that ran while this relock waited for the lock
-	// replaced or stopped its timer (:970-972).
+	// Stale: the relock was armed anew or stopped before op was free, or the
+	// lock is locked already (DoorLockServer.ts:970-972).
 	if t != s.autoRelock || s.isLocked() {
 		s.mu.Unlock()
 		return
@@ -1120,17 +1102,17 @@ func (s *DoorLockServer) emitAuto(ctx context.Context, eventID datatype.EventID,
 
 // ── Authorization ───────────────────────────────────────────────────────
 
-// authorizeLocked is the single decision every remote lock operation
-// passes before the lock moves. Mirrors matter.js DoorLockServer.ts:1049-1080
-// (#authorize); the caller holds op and mu.
+// authorizeLocked returns the requester a remote operation is reported with,
+// or the refusal the command answers. Mirrors matter.js
+// DoorLockServer.ts:1049-1080 (#authorize); the caller holds op and mu.
 func (s *DoorLockServer) authorizeLocked(ctx context.Context, opType lockdef.LockOperationTypeEnum, pinCode *[]byte) (requester, error) {
 	mode := s.operatingMode()
 	if mode == lockdef.OperatingModePrivacy || mode == lockdef.OperatingModeNoRemoteLockUnlock {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorUnspecified, anonymous)
-		return anonymous, spec.Errorf(contract.StatusFailure, "lock: remote lock operations are disabled in operating mode %d", mode)
+		return anonymous, spec.Errorf(contract.StatusFailure, "lock: operating mode %d allows no remote operation", mode)
 	}
 	if s.isLockedOutLocked() {
-		return anonymous, spec.Errorf(contract.StatusFailure, "lock: lock operations are ignored during the wrong code lockout")
+		return anonymous, spec.Errorf(contract.StatusFailure, "lock: locked out after wrong codes")
 	}
 	if pinCode == nil {
 		if s.requirePin() {
@@ -1170,7 +1152,7 @@ func (s *DoorLockServer) authorizeUserLocked(ctx context.Context, opType lockdef
 	}
 	if userType == lockdef.UserTypeExpiringUser && !s.Serves(lockdef.AttrExpiringUserTimeout) {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorRestricted, req)
-		return spec.Errorf(contract.StatusFailure, "lock: an ExpiringUser cannot be granted access without ExpiringUserTimeout")
+		return spec.Errorf(contract.StatusFailure, "lock: an ExpiringUser, but no ExpiringUserTimeout is served")
 	}
 	if userType == lockdef.UserTypeNonAccessUser {
 		s.emitLockOperationLocked(ctx, lockdef.LockOperationTypeNonAccessUserEvent, req)
@@ -1195,8 +1177,7 @@ func (s *DoorLockServer) completeOperationLocked(ctx context.Context, opType loc
 	if user == nil {
 		return
 	}
-	// A DisposableUser may open the lock once; locking does not use that
-	// up (:1138-1141).
+	// An unlock spends a DisposableUser (DoorLockServer.ts:1138-1141).
 	if lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeDisposableUser && opType == lockdef.LockOperationTypeUnlock {
 		s.disableUserLocked(user.UserIndex)
 	}
@@ -1225,9 +1206,10 @@ func (s *DoorLockServer) identifyPinLocked(pinCode []byte) (requester, bool) {
 	return anonymous, false
 }
 
-// refuseWrongCodeLocked counts a wrong or missing code and starts the
-// lockout once WrongCodeEntryLimit is reached; both lockout attributes
-// must be served for either to happen. Mirrors matter.js
+// refuseWrongCodeLocked answers FAILURE and queues LockOperationError
+// InvalidCredential, and DoorLockAlarm at WrongCodeEntryLimit, where the
+// count starts anew and the lockout runs for UserCodeTemporaryDisableTime. It
+// counts only with both attributes served. Mirrors matter.js
 // DoorLockServer.ts:1175-1190 (#refuseWrongCode).
 func (s *DoorLockServer) refuseWrongCodeLocked(ctx context.Context, opType lockdef.LockOperationTypeEnum, message string) error {
 	limit, okLimit := s.uint8Attr(lockdef.AttrWrongCodeEntryLimit)
@@ -1295,12 +1277,12 @@ func modeSupported(supported lockdef.OperatingModesBitmap, mode lockdef.Operatin
 }
 
 func unsupportedOperatingMode(mode lockdef.OperatingModeEnum) string {
-	return fmt.Sprintf("OperatingMode %d is marked unsupported (bit set) in SupportedOperatingModes", mode)
+	return fmt.Sprintf("SupportedOperatingModes has the bit of OperatingMode %d set, which means unsupported", mode)
 }
 
 // hardwareFailureReason is the reason the error event reports for a
 // failed hardware operation: the [LockOperationFailedError]'s, Unspecified
-// for any other error. Mirrors matter.js DoorLockServer.ts:1605-1624.
+// for any other error. Mirrors matter.js DoorLockServer.ts:1610-1629.
 func hardwareFailureReason(err error) lockdef.OperationErrorEnum {
 	var failed *LockOperationFailedError
 	if errors.As(err, &failed) {
@@ -1323,11 +1305,11 @@ func (s *DoorLockServer) emitLockOperationLocked(ctx context.Context, opType loc
 	})
 }
 
-// lockOperationPayload is the LockOperation payload: the generated event
-// with Credentials for a server with USR, [LockOperationEvent] without.
+// lockOperationPayload is the LockOperation payload: Credentials
+// only for a server with USR.
 func (s *DoorLockServer) lockOperationPayload(opType lockdef.LockOperationTypeEnum, source lockdef.OperationSourceEnum,
 	userIndex *uint16, fabricIndex datatype.FabricIndex, sourceNode *datatype.NodeID, credentials []lockdef.CredentialStruct, remote bool,
-) any {
+) lockdef.LockOperationEvent {
 	var fabric *datatype.FabricIndex
 	if remote && fabricIndex != 0 {
 		fabric = &fabricIndex
@@ -1336,17 +1318,14 @@ func (s *DoorLockServer) lockOperationPayload(opType lockdef.LockOperationTypeEn
 	if remote && sourceNode != nil && *sourceNode != 0 {
 		node = sourceNode
 	}
-	if !s.usr {
-		return LockOperationEvent{
-			LockOperationType: uint8(opType), OperationSource: uint8(source),
-			UserIndex: userIndex, FabricIndex: fabric, SourceNode: node,
-		}
-	}
-	return lockdef.LockOperationEvent{
+	event := lockdef.LockOperationEvent{
 		LockOperationType: opType, OperationSource: source,
 		UserIndex: nullable(userIndex), FabricIndex: nullable(fabric), SourceNode: nullable(node),
-		Credentials: credentialsField(credentials),
 	}
+	if s.usr {
+		event.Credentials = credentialsField(credentials)
+	}
+	return event
 }
 
 // emitLockOperationErrorLocked mirrors matter.js DoorLockServer.ts:1303-1320

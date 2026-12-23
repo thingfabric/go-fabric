@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -79,7 +79,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 			want: contract.StatusConstraintError,
 		},
 		{
-			// NocValue "max 400" (:96).
+			// NocValue "max 400" (operational-credentials.element.ts:96).
 			name: "AddNOC with a NOC of 401 bytes", cluster: 0x003E, cmd: 0x06,
 			body: func(e *tlv.Encoder) {
 				e.PutOctets(tlv.ContextTag(0), make([]byte, 401))
@@ -91,7 +91,8 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 		},
 		{
 			// A mandatory field missing: ValidationMandatoryFieldMissingError,
-			// InvalidAction answered INVALID_COMMAND (:529-535).
+			// InvalidAction answered INVALID_COMMAND
+			// (CommandInvokeResponse.ts:529-535).
 			name: "AddNOC without its IPK", cluster: 0x003E, cmd: 0x06,
 			body: func(e *tlv.Encoder) {
 				e.PutOctets(tlv.ContextTag(0), []byte{1})
@@ -115,7 +116,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 			want: contract.StatusConstraintError,
 		},
 		{
-			// CsrNonce relaxed (OperationalCredentialsServer.ts:53-66): the
+			// CsrNonce relaxed (OperationalCredentialsServer.ts:54-67): the
 			// server answers the length.
 			name: "CSRRequest with a nonce of 31 bytes", cluster: 0x003E, cmd: 0x04,
 			body:          func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(0), make([]byte, 31)) },

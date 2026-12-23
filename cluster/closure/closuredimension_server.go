@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package closure
 
@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -23,6 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp: the commands SetTarget and Step.
+
 // ClosureDimension (0x0105) is built on its generated definition
 // (cluster/spec/closuredimension; ADR 0013): the ids, the structs and
 // enums with their codecs, the feature selection check, the
@@ -33,62 +35,65 @@ import (
 // connectedhomeip's server — the authority for a cluster matter.js has no
 // server logic for (src/app/clusters/closure-dimension-server/
 // ClosureDimensionCluster.cpp at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20; line numbers below are that
-// file's):
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9):
 //
-//   - SetTarget with no field is INVALID_COMMAND (:461); a field of a
-//     feature the server lacks is ignored (:476, :510, :524);
-//   - a Position above 100.00 % is CONSTRAINT_ERROR (:478); with LM it is
-//     clamped into LimitRange (:482-494), then rounded to the nearest
-//     multiple of Resolution (:496-505);
+//   - SetTarget (HandleSetTargetCommand,
+//     ClosureDimensionCluster.cpp:464-567) with no field is INVALID_COMMAND;
+//     a field of a feature the server lacks is ignored;
+//   - a Position above 100.00 % is CONSTRAINT_ERROR; with LM it is
+//     clamped into LimitRange, then rounded to the nearest multiple of
+//     Resolution;
 //   - a Latch the LatchControlModes do not allow remotely is
-//     INVALID_IN_STATE (:514-518); an unknown Speed is CONSTRAINT_ERROR
-//     (:526);
+//     INVALID_IN_STATE; an unknown Speed is CONSTRAINT_ERROR;
 //   - a null CurrentState, or with PS a missing or null current Position,
-//     is INVALID_IN_STATE (:531-537); a Position while latched, unless the
-//     same command unlatches, is INVALID_IN_STATE (:541-552);
-//   - Step: an unknown Direction or zero NumberOfSteps is CONSTRAINT_ERROR
-//     (:566-567); a null CurrentState or Position, or a latched closure,
-//     is INVALID_IN_STATE (:589-605); the new target is the current
-//     Position moved by NumberOfSteps × StepValue, a decrease clamped at 0
-//     (LimitRange.Min with LM) and an increase at 100.00 % (LimitRange.Max
-//     with LM) — one bound each, so a Position outside LimitRange can step
-//     to a target still outside it (:607-653, :632-646; R2-P6-fsm-1587) —
+//     is INVALID_IN_STATE; a Position while latched, unless the same
+//     command unlatches, is INVALID_IN_STATE;
+//   - Step (HandleStepCommand, :569-669): an unknown Direction or zero
+//     NumberOfSteps is CONSTRAINT_ERROR; a null CurrentState or Position,
+//     or a latched closure, is INVALID_IN_STATE; the new target is the
+//     current Position moved by NumberOfSteps × StepValue, a decrease
+//     clamped at 0 (LimitRange.Min with LM) and an increase at 100.00 %
+//     (LimitRange.Max with LM) — one bound each, so a Position outside
+//     LimitRange can step to a target still outside it (R2-P6-fsm-1587) —
 //     and put on no Resolution grid;
 //   - the host's handler runs before TargetState changes, and its error is
-//     FAILURE (:555, :656), as is a target TargetState refuses (:557,
-//     :659) — after the handler ran: a SetTarget Position the rounding
+//     FAILURE (:562, :663), as is a target TargetState refuses (:564,
+//     :666) — after the handler ran: a SetTarget Position the rounding
 //     takes above 100.00 % (a Resolution that does not divide 10000) and
 //     a Step target off the Resolution grid (a StepValue, a current
 //     Position or a ceiling that is not a multiple of Resolution) move the
 //     device and answer FAILURE with TargetState unchanged (R2-P6-fsm-1581,
 //     -1582);
 //   - TargetState: a Position above 100.00 % or off the Resolution grid,
-//     or a field of a feature the server lacks, is refused (:326-378);
-//   - CurrentState (quality Q) is reported when it changes to or from
-//     null, when Position changes to or from null, when Position reaches
-//     the target's, when Latch or Speed changes, and otherwise at most once
-//     every 5 s (:210-324);
+//     or a field of a feature the server lacks, is refused (SetTargetState,
+//     :333-385);
+//   - CurrentState (quality Q) is reported when it turns null or stops being
+//     null, when its Position does, when Position reaches the target's, when
+//     Latch or Speed changes, and otherwise at most once every 5 s
+//     (SetCurrentState, :217-331);
 //   - UnitRange: Min ≤ Max; with Millimeter both in 0..32767, with Degree
-//     both in -360..360 and Max - Min ≤ 360 (:380-427); LimitRange: Min ≤
-//     Max ≤ 100.00 %, both multiples of Resolution (:429-455).
+//     both in -360..360 and Max - Min ≤ 360 (SetUnitRange, :387-434);
+//     LimitRange: Min ≤ Max ≤ 100.00 %, both multiples of Resolution
+//     (SetLimitRange, :436-462).
 //
-// chip's constructor checks the feature selection (:53-78); the
-// definition's check is matter.js's and is stricter in one place: with
-// PS it requires exactly one of Translation, Rotation and Modulation
-// ("[PS].b"), where chip requires at most one.
+// chip's constructor checks the feature selection
+// (ClosureDimensionCluster.cpp:53-85); the definition's check is matter.js's
+// and is stricter in one place: with PS it requires exactly one of
+// Translation, Rotation and Modulation ("[PS].b"), where chip requires at
+// most one.
 
 // DeviceTypeClosurePanel is the ClosurePanel device type
 // (closure-panel-device.element.ts:13 at effbe2151, id 0x231), which
 // mandates ClosureDimension.
 const DeviceTypeClosurePanel datatype.DeviceTypeID = 0x0231
 
-// Percent100thsMax is 100.00 % (chip kPercents100thsMaxValue, :41).
+// Percent100thsMax is 100.00 % (chip kPercents100thsMaxValue,
+// ClosureDimensionCluster.cpp:41).
 const Percent100thsMax uint16 = 10000
 
-// positionQuietInterval is how often a Position change between two
-// non-null values is reported at most (chip
-// kPositionQuietReportingInterval, :42).
+// positionQuietInterval is how often a Position change between two non-null
+// values is reported at most (chip kPositionQuietReportingInterval,
+// ClosureDimensionCluster.cpp:42).
 const positionQuietInterval = 5 * time.Second
 
 // DimensionConfig carries the construction parameters.
@@ -147,17 +152,9 @@ type DimensionServer struct {
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([DimensionServer.Handle]) ahead of the server's own
 	// logic (decision 154); events and veto are the server's.
-	held   specserver.SelfHeld
-	events specserver.Events
-	veto   specserver.WriteVeto
-	// commands counts the commands whose handlers run: the changes made
-	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, which take no context. A count, not a flag, so a
-	// command that ends does not clear another's (R2-P6-conc-1509); a host
-	// setter on another goroutine while a command runs is still counted
-	// as the command's.
-	commands atomic.Int32
-
+	held     specserver.SelfHeld
+	events   specserver.Events
+	veto     specserver.WriteVeto
 	embedded contract.DataVersionTracker
 	cfg      DimensionConfig
 
@@ -277,7 +274,8 @@ func (s *DimensionServer) checkFixed() error {
 	return nil
 }
 
-// checkUnitRange is chip's SetUnitRange (:380-427).
+// checkUnitRange is chip's SetUnitRange
+// (ClosureDimensionCluster.cpp:387-434).
 func (s *DimensionServer) checkUnitRange(r *cd.UnitRangeStruct) error {
 	if r == nil {
 		return nil
@@ -298,7 +296,8 @@ func (s *DimensionServer) checkUnitRange(r *cd.UnitRangeStruct) error {
 	return nil
 }
 
-// checkLimitRange is chip's SetLimitRange (:429-455).
+// checkLimitRange is chip's SetLimitRange
+// (ClosureDimensionCluster.cpp:436-462).
 func (s *DimensionServer) checkLimitRange(r cd.RangePercent100thsStruct) error {
 	switch {
 	case r.Min > r.Max || r.Max > Percent100thsMax:
@@ -309,10 +308,10 @@ func (s *DimensionServer) checkLimitRange(r cd.RangePercent100thsStruct) error {
 	return nil
 }
 
-// checkState is chip's validation in SetCurrentState (:231-310) and
-// SetTargetState (:332-373): each field needs its feature, a Position is
-// at most 100.00 % (and for a target on the Resolution grid), a Speed is
-// a known value.
+// checkState is chip's validation in SetCurrentState
+// (ClosureDimensionCluster.cpp:238-310) and SetTargetState (:339-380): each
+// field needs its feature, a Position is at most 100.00 % (and for a target
+// on the Resolution grid), a Speed is a known value.
 func (s *DimensionServer) checkState(st cd.DimensionStateStruct, target bool) error {
 	if st.Position != nil {
 		if !s.has(cd.FeaturePositioning) {
@@ -345,28 +344,19 @@ func (s *DimensionServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// changed advances the data version and reports attrIDs: a change a
-// command makes is the command's, any other the device's own report.
+// changed advances the data version and reports attrIDs as a change of
+// origin.
 // Inside a host set (tx collects, internal/changetx) the version advances
 // once, and the listeners are told once, when the set closes tx; nil
 // outside one. The listeners are told under ctx (a tx's under its own).
-func (s *DimensionServer) changed(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+func (s *DimensionServer) changed(ctx context.Context, origin contract.Origin, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.NotifyFrom(ctx, s.origin(), attrIDs...)
+	tx.NotifyFrom(hostcall.PastCommand(ctx), origin, attrIDs...)
 }
 
 // bump advances the data version once.
 func (s *DimensionServer) bump() { s.tracker().Bump() }
-
-// origin is where a change comes from: a command's while one runs, the
-// device's own otherwise.
-func (s *DimensionServer) origin() contract.Origin {
-	if s.commands.Load() > 0 {
-		return contract.OriginCommand
-	}
-	return contract.OriginHostSet
-}
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
 func (s *DimensionServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
@@ -485,14 +475,14 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID datatype.Comma
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("closure: command 0x%02X is not supported", cmdID)
 	}
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
 // invoke is the server's own SetTarget and Step, which [specserver.InvokeHeld]
 // runs when the host registered no handler.
 func (s *DimensionServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	s.commands.Add(1)
-	defer s.commands.Add(-1)
 	if cmdID == cd.CmdSetTarget {
 		req, ok := dimRequest[cd.SetTargetRequest](fields)
 		if !ok {
@@ -522,7 +512,8 @@ func dimRequest[T any](fields any) (T, bool) {
 	return zero, false
 }
 
-// setTarget is chip's HandleSetTargetCommand (:457-560).
+// setTarget is chip's HandleSetTargetCommand
+// (ClosureDimensionCluster.cpp:464-567).
 func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest) error {
 	if req.Position == nil && req.Latch == nil && req.Speed == nil {
 		return spec.Errorf(contract.StatusInvalidCommand, "closure: SetTarget without a field")
@@ -570,8 +561,8 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 		return spec.Errorf(contract.StatusInvalidInState, "closure: the current Position is unknown")
 	}
 	// A position change while latched needs the same command to unlatch
-	// (:541-552); chip asks for the request's Position, whatever the
-	// feature selection.
+	// (ClosureDimensionCluster.cpp:548-559); chip asks for the request's
+	// Position, whatever the feature selection.
 	if s.has(cd.FeatureMotionLatching) && req.Position != nil && latched(current) && (req.Latch == nil || *req.Latch) {
 		return spec.Errorf(contract.StatusInvalidInState, "closure: latched; a position change must unlatch")
 	}
@@ -622,7 +613,7 @@ func (s *DimensionServer) mergeTarget(ctx context.Context, set cd.DimensionState
 		}
 		s.target = cloneState(&next)
 		s.mu.Unlock()
-		s.changed(ctx, nil, cd.AttrTargetState)
+		s.changed(ctx, contract.OriginCommand, nil, cd.AttrTargetState)
 		return nil
 	}
 }
@@ -642,7 +633,7 @@ func latched(st *cd.DimensionStateStruct) bool {
 	return st.Latch != nil && !st.Latch.Null && st.Latch.Value
 }
 
-// step is chip's HandleStepCommand (:562-662).
+// step is chip's HandleStepCommand (ClosureDimensionCluster.cpp:569-669).
 func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
 	if !s.EnumSupported(cd.StepDirectionEnumDef, uint64(req.Direction)) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: Direction %d", req.Direction)
@@ -708,29 +699,31 @@ func (s *DimensionServer) TargetState() *cd.DimensionStateStruct {
 	return cloneState(s.target)
 }
 
-// SetCurrentState records the device's state; nil is null. It is refused
-// as chip's SetCurrentState refuses a value (:231-310), and reported per
-// its rules (:210-222, :247-316): at once when CurrentState or its
-// Position changes to or from null, when the Position reaches the
-// target's, when Latch or Speed changes; any other Position change at
-// most once every 5 s. A change held back is stored and read, and advances
-// the data version — the change listeners are told — but is not reported,
-// then or later: chip's quiet change (R2-P6-wire-1583). Mirrors
-// connectedhomeip ClosureDimensionCluster.cpp:320-321 at 6170af84, which
-// notifies a held-back Position with kQuiet, and DefaultServerCluster.cpp:100-102,
-// which increases the data version for every notification type
+// SetCurrentState records the device's state; nil is null. It is refused as
+// chip's SetCurrentState refuses a value
+// (ClosureDimensionCluster.cpp:230-331), and reported per its rules
+// (:217-229): at once when CurrentState or its Position changes to or from
+// null, when the Position reaches the target's, when Latch or Speed changes;
+// any other Position change at most once every 5 s. A change held back is
+// stored and read, and advances the data version — the change listeners are
+// told — but is not reported, then or later: chip's quiet change
+// (R2-P6-wire-1583). Mirrors connectedhomeip
+// ClosureDimensionCluster.cpp:327-328 at 043d5633, which notifies a held-back
+// Position with kQuiet, and DefaultServerCluster.cpp:100-102, which increases
+// the data version for every notification type
 // (AttributeChangeListener.h:42-48: kQuiet is visible on a read, not
 // reported).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (s *DimensionServer) SetCurrentState(ctx context.Context, st *cd.DimensionStateStruct) error {
-	return s.setCurrentState(hostcall.Enter(ctx), nil, st)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setCurrentState(ctx, origin, nil, st)
 }
 
 // setCurrentState is [DimensionServer.SetCurrentState] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
+func (s *DimensionServer) setCurrentState(ctx context.Context, origin contract.Origin, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, false); err != nil {
 			return err
@@ -764,27 +757,28 @@ func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, 
 	s.current = cloneState(st)
 	s.mu.Unlock()
 	if dirty {
-		s.changed(ctx, tx, cd.AttrCurrentState)
+		s.changed(ctx, origin, tx, cd.AttrCurrentState)
 	} else {
 		tx = changetx.Or(tx, &s.AttributeChanges)
 		tx.Before(s, s.bump)
-		tx.ChangedFrom(ctx, s.origin(), cd.AttrCurrentState)
+		tx.ChangedFrom(ctx, origin, cd.AttrCurrentState)
 	}
 	return nil
 }
 
-// SetTargetState records a target the device took on its own; nil is
-// null. It is refused as chip's SetTargetState refuses a value
-// (:332-373).
+// SetTargetState records a target the device took on its own; nil is null. It
+// is refused as chip's SetTargetState refuses a value
+// (ClosureDimensionCluster.cpp:339-380).
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetTargetState(ctx context.Context, st *cd.DimensionStateStruct) error {
-	return s.setTargetState(hostcall.Enter(ctx), nil, st)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setTargetState(ctx, origin, nil, st)
 }
 
 // setTargetState is [DimensionServer.SetTargetState] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
+func (s *DimensionServer) setTargetState(ctx context.Context, origin contract.Origin, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, true); err != nil {
 			return err
@@ -797,7 +791,7 @@ func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, s
 	}
 	s.target = cloneState(st)
 	s.mu.Unlock()
-	s.changed(ctx, tx, cd.AttrTargetState)
+	s.changed(ctx, origin, tx, cd.AttrTargetState)
 	return nil
 }
 
@@ -805,12 +799,13 @@ func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, s
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetUnitRange(ctx context.Context, r *cd.UnitRangeStruct) error {
-	return s.setUnitRange(hostcall.Enter(ctx), nil, r)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setUnitRange(ctx, origin, nil, r)
 }
 
 // setUnitRange is [DimensionServer.SetUnitRange] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *cd.UnitRangeStruct) error {
+func (s *DimensionServer) setUnitRange(ctx context.Context, origin contract.Origin, tx *changetx.Tx, r *cd.UnitRangeStruct) error {
 	if !s.has(cd.FeatureUnit) {
 		return dimInvalid("UnitRange without Unit")
 	}
@@ -822,7 +817,7 @@ func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *
 	s.unitRange = clone(r)
 	s.mu.Unlock()
 	if !same {
-		s.changed(ctx, tx, cd.AttrUnitRange)
+		s.changed(ctx, origin, tx, cd.AttrUnitRange)
 	}
 	return nil
 }
@@ -831,12 +826,13 @@ func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetLimitRange(ctx context.Context, r cd.RangePercent100thsStruct) error {
-	return s.setLimitRange(hostcall.Enter(ctx), nil, r)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setLimitRange(ctx, origin, nil, r)
 }
 
 // setLimitRange is [DimensionServer.SetLimitRange] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setLimitRange(ctx context.Context, tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
+func (s *DimensionServer) setLimitRange(ctx context.Context, origin contract.Origin, tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
 	if !s.has(cd.FeatureLimitation) {
 		return dimInvalid("LimitRange without Limitation")
 	}
@@ -848,7 +844,7 @@ func (s *DimensionServer) setLimitRange(ctx context.Context, tx *changetx.Tx, r 
 	s.limit = r
 	s.mu.Unlock()
 	if !same {
-		s.changed(ctx, tx, cd.AttrLimitRange)
+		s.changed(ctx, origin, tx, cd.AttrLimitRange)
 	}
 	return nil
 }

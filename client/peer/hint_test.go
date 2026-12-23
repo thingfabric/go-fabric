@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package peer
 
@@ -52,13 +52,13 @@ func attemptsAt(c *connection, addr string) int {
 	defer c.mu.Unlock()
 	ap := addressOf(udpAddr(addr)).AddrPort()
 	n := 0
-	for k := range c.attempts {
+	for k := range c.candidates.attempts.Keys() {
 		if k.ap == ap {
 			n++
 		}
 	}
-	for _, x := range c.pending {
-		if x.addr.AddrPort() == ap {
+	for k := range c.candidates.queue.Keys() {
+		if k.ap == ap {
 			n++
 		}
 	}
@@ -69,7 +69,7 @@ func attemptsAt(c *connection, addr string) int {
 func hintedCount(c *connection) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return len(c.hinted)
+	return c.candidates.hinted()
 }
 
 // TestHintAddressesBounded (review II, R2-P0-bound-E01): one connection
@@ -113,7 +113,7 @@ func TestHintAddressesBounded(t *testing.T) {
 			t.Fatalf("the process holds %d hinted addresses, want %d", got, MaxHintedAddresses)
 		}
 		c.mu.Lock()
-		queued := len(c.pending) + len(c.attempts)
+		queued := c.candidates.queue.Len() + c.candidates.attempts.Len()
 		c.mu.Unlock()
 		if queued > MaxHintedAddresses {
 			t.Fatalf("%d targets pending or attempted, want at most %d", queued, MaxHintedAddresses)

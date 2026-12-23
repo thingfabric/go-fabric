@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -24,7 +24,7 @@ import (
 // construct a real AccessControl cluster server. MinWritePrivilege is a
 // pure (attrID) → privilege switch that never touches the backing store,
 // so the facade need not hold any data.
-type stubACLStore struct{}
+type stubACLStore struct{ noACLExtensions }
 
 func (stubACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]store.ACLEntry, error) {
 	return nil, nil
@@ -34,12 +34,18 @@ func (stubACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []st
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (stubACLStore) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 var _ mattercore.ACLStoreFacade = stubACLStore{}
 
 // recordingACLStore is a [mattercore.ACLStoreFacade] that counts
 // ReplaceACL calls, so a test can assert that a denied write never
 // reached the persistent ACL table.
 type recordingACLStore struct {
+	noACLExtensions
 	replaced int
 }
 
@@ -50,6 +56,11 @@ func (r *recordingACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) (
 func (r *recordingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
 	r.replaced++
 	return nil
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*recordingACLStore) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
 }
 
 var _ mattercore.ACLStoreFacade = (*recordingACLStore)(nil)
@@ -67,7 +78,7 @@ func (stubOpCredsStore) GetFabric(_ context.Context, _ datatype.FabricIndex) (st
 	return store.FabricRecord{}, nil
 }
 
-func (stubOpCredsStore) AddFabric(_ context.Context, _ store.FabricRecord) (datatype.FabricIndex, error) {
+func (stubOpCredsStore) AddFabric(_ context.Context, _ store.FabricRecord, _ ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	return 0, nil
 }
 
@@ -126,7 +137,7 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // (0x0030). It stands in for an ordinary cluster that implements neither
 // [contract.ClusterDescription] nor
 // [contract.ClusterDescription], so the dispatcher
-// falls back to the Matter §9.10.4.4 default (Operate, 3) for every
+// falls back to the Matter §7.6 default (Operate, 3) for every
 // attribute/command on it.
 const plainClusterID datatype.ClusterID = 0x0201
 
@@ -168,10 +179,10 @@ func privilegeTestTopology(t *testing.T) *Topology {
 // TestTopologyDispatcher_MinWritePrivilege locks the per-attribute write
 // privilege the dispatcher reports for the mounted root clusters, the
 // Operate default for non-elevated attributes and View for a path that does
-// not resolve. Mirrors Matter §9.10.5.3 (AccessControl.ACL /
+// not resolve. Mirrors Matter §9.10.6 (AccessControl.ACL /
 // Extension → Administer) and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:28,32 +
-// general-commissioning.element.ts:26.
+// packages/model/src/standard/elements/access-control.element.ts:31,35 +
+// general-commissioning.element.ts:26 at effbe2151.
 func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
@@ -197,9 +208,9 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		{"AccessControl.Extension requires Administer", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlExt), 5},
 		// A read-only attribute needs View only: both references answer
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
-		// pass (AttributeWriteResponse.ts:222, :238-241, :243-248 at
-		// db91886c; chip src/app/WriteHandler.cpp:777, :790-791, :794-795
-		// at 6170af84). These three rows read Operate before review II,
+		// pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
+		// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794
+		// at 043d5633). These three rows read Operate before review II,
 		// W3-clugen-05, and a View subject was answered UNSUPPORTED_ACCESS.
 		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},
 		// GeneralCommissioning.Breadcrumb is itself Administer-gated
@@ -215,7 +226,7 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// precedes the existence checks, the write privilege applies to
 		// an attribute that exists (matter.js
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:207-248
-		// at db91886c; chip src/app/WriteHandler.cpp CheckWriteAllowed).
+		// at effbe2151; chip src/app/WriteHandler.cpp CheckWriteAllowed).
 		{"unmounted cluster on a real endpoint needs View", 0, 0x9999, 0x0000, 1},
 		{"unmounted endpoint needs View", 42, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlACL), 1},
 		{"unmounted endpoint needs View for BridgedDeviceBasicInformation.NodeLabel", 42, 0x0039, 0x0005, 1},
@@ -269,7 +280,7 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 		// resolves the model's limits for it, but the Operate pass and the
 		// existence checks come first, so the model's privilege is never
 		// reached (packages/protocol/src/action/server/CommandInvokeResponse.ts:241-278
-		// at db91886c).
+		// at effbe2151).
 		{"unmounted endpoint needs Operate", 42, datatype.ClusterID(opCredsID), datatype.CommandID(opCredsRemoveFab), 3},
 		{"unmounted endpoint needs Operate for Identify.Identify", 42, 0x0003, 0x00, 3},
 	}
@@ -312,8 +323,8 @@ func privilegeEnforcementCtx() context.Context {
 // StatusUnsupportedAccess — the write dispatcher no longer applies a flat
 // Operate gate. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:243-248 at
-// db91886c (the access pass at the attribute's write privilege) and chip
-// src/app/WriteHandler.cpp:793-795 at 6170af84.
+// effbe2151 (the access pass at the attribute's write privilege) and chip
+// src/app/WriteHandler.cpp:792-794 at 043d5633.
 func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
@@ -339,8 +350,8 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 // fabric must be rejected with StatusUnsupportedAccess before the command
 // ever reaches the cluster server. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:273-279 at
-// db91886c (the access pass at the command's privilege) and chip
-// src/app/InteractionModelEngine.cpp:1832-1842 at 6170af84 (the command's
+// effbe2151 (the access pass at the command's privilege) and chip
+// src/app/InteractionModelEngine.cpp:1843-1853 at 043d5633 (the command's
 // invoke privilege, checked before it is dispatched).
 func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
 	t.Parallel()
@@ -444,9 +455,9 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 // attribute the cluster exposes — including AccessControl.ACL, which is
 // Administer-gated. Matter reserves wildcard paths for Read/Subscribe;
 // mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:278-283
-// ("Wildcard path write must specify a clusterId and attributeId") and
-// :308-311 ("Wildcard path write must specify an attributeId").
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
+// (a wildcard write without a cluster or an attribute id is InvalidAction)
+// and :318-319 (without an attribute id) at effbe2151.
 func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	t.Parallel()
 	aclStore := &recordingACLStore{}
@@ -495,7 +506,7 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 // endpoint 0, so the write must land on endpoint 0 and be silently skipped
 // on the bridged endpoint — a wildcard path discloses only authorized
 // locations. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:324-343
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:333-352
 // (#writeAttributeForWildcard authorizes each resolved attribute at its own
 // location and returns without a status on denial).
 func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *testing.T) {
@@ -549,7 +560,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 // attribute its cluster does not list included, so a View subject is told
 // that it is absent (matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:250-274 at
-// db91886c: the View pass, the existence statuses, then readLevel).
+// effbe2151: the View pass, the existence statuses, then readLevel).
 func TestTopologyDispatcher_MinReadPrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
@@ -578,3 +589,13 @@ func TestTopologyDispatcher_MinReadPrivilege(t *testing.T) {
 		})
 	}
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, store.SettingKey, string) error { return nil }

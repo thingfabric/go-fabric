@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package boolcfg_test
 
@@ -128,8 +128,9 @@ func read(t *testing.T, srv *boolcfg.Server, attr datatype.AttributeID) any {
 	return v
 }
 
-// TestSensitivityLevels holds the start-up clamps (chip .cpp:85-87,
-// :97-103) and the CurrentSensitivityLevel write (chip .cpp:321-337).
+// TestSensitivityLevels holds the start-up clamps (chip
+// BooleanStateConfigurationCluster.cpp:85-87,
+// BooleanStateConfigurationCluster.cpp:97-103) and the CurrentSensitivityLevel write (chip BooleanStateConfigurationCluster.cpp:321-337).
 func TestSensitivityLevels(t *testing.T) {
 	t.Parallel()
 	cfg := full(nil)
@@ -196,7 +197,7 @@ func TestSensitivityLevels(t *testing.T) {
 	}
 }
 
-// TestEnableDisableAlarm follows chip .cpp:148-218.
+// TestEnableDisableAlarm follows chip BooleanStateConfigurationCluster.cpp:148-218.
 func TestEnableDisableAlarm(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -268,7 +269,8 @@ func TestEnableDisableAlarm(t *testing.T) {
 }
 
 // TestEnableDisableAlarmRefusals covers the delegate refusing the active
-// and the suppressed change (chip .cpp:192-195, :204-207).
+// and the suppressed change (chip
+// BooleanStateConfigurationCluster.cpp:192-195, BooleanStateConfigurationCluster.cpp:204-207).
 func TestEnableDisableAlarmRefusals(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -311,7 +313,7 @@ func (r *refuser) AlarmsSuppressedChanged(_ context.Context, m def.AlarmModeBitm
 	return nil
 }
 
-// TestSuppressAlarm follows chip .cpp:403-429.
+// TestSuppressAlarm follows chip BooleanStateConfigurationCluster.cpp:403-429.
 func TestSuppressAlarm(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -369,8 +371,9 @@ func TestSuppressAlarm(t *testing.T) {
 	}
 }
 
-// TestDeviceSideAlarms follows chip SetAlarmsActive (.cpp:339-357),
-// SetAllEnabledAlarmsActive (:359-375) and ClearAllAlarms (:377-401).
+// TestDeviceSideAlarms follows chip SetAlarmsActive (BooleanStateConfigurationCluster.cpp:339-357),
+// SetAllEnabledAlarmsActive (BooleanStateConfigurationCluster.cpp:359-375) and ClearAllAlarms
+// (BooleanStateConfigurationCluster.cpp:377-401).
 func TestDeviceSideAlarms(t *testing.T) {
 	t.Parallel()
 	cfg := full(nil)
@@ -415,7 +418,7 @@ func TestDeviceSideAlarms(t *testing.T) {
 	}
 }
 
-// TestSensorFault follows chip GenerateSensorFault (.cpp:302-319).
+// TestSensorFault follows chip GenerateSensorFault (BooleanStateConfigurationCluster.cpp:302-319).
 func TestSensorFault(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
@@ -539,21 +542,5 @@ func TestCurrentSensitivityLevelWriteVerdict(t *testing.T) {
 	changed = len(changedIDs) > 0
 	if changed || status(t, err) != contract.StatusUnsupportedWrite || status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0)); return err }()) != contract.StatusUnsupportedWrite {
 		t.Errorf("AlarmsActive write: changed %v, %v; want unchanged and UNSUPPORTED_WRITE as MatterWrite", changed, err)
-	}
-}
-
-// TestSensitivitySinkSkipsTheHeldLevel: the Sink handed the level the
-// server holds succeeds without a delegate call (chip .cpp:325: no change
-// is a success without one); another level is the delegate's to accept.
-func TestSensitivitySinkSkipsTheHeldLevel(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	d := &delegate{}
-	srv, _ := newServer(t, full(d)) // CurrentSensitivityLevel starts at the default 1
-	if err := boolcfg.WriteSensitivityThroughSink(ctx, srv, 1); err != nil || len(d.calls) != 0 {
-		t.Errorf("the held level: %v, delegate %v; want success without a call", err, d.calls)
-	}
-	if err := boolcfg.WriteSensitivityThroughSink(ctx, srv, 2); err != nil || !slices.Equal(d.calls, []string{"level"}) || srv.State().CurrentSensitivityLevel != 2 {
-		t.Errorf("level 2: %v, delegate %v, state %+v; want one call and level 2", err, d.calls, srv.State())
 	}
 }

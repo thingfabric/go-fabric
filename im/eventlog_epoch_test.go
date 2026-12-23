@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -9,7 +9,7 @@ import (
 )
 
 // TestEventLog_Append_StampsEpochMilliseconds locks that Append auto-stamps
-// EpochMS in POSIX milliseconds (Matter §10.6.6.1 EpochTimestamp is POSIX
+// EpochMS in POSIX milliseconds (Matter §7.14.1.2 EpochTimestamp is POSIX
 // ms — matter.js TlvPosixMs), not microseconds. A microsecond stamp would be
 // ~1000× larger than the current millisecond wall-clock, putting the wire
 // timestamp in the year ~55000 and reading 1000× off from the subscribe

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media
 
@@ -16,7 +16,7 @@ import (
 func channelValues(st channeldef.State) map[datatype.AttributeID]any {
 	list := st.ChannelList
 	if list == nil {
-		list = []channeldef.ChannelInfoStruct{} // the element's default, :31
+		list = []channeldef.ChannelInfoStruct{} // the element's default, channel.element.ts:31
 	}
 	return map[datatype.AttributeID]any{
 		channeldef.AttrChannelList:    spec.List[channeldef.ChannelInfoStruct](list),

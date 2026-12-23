@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -44,17 +44,17 @@ func newFabricGroupSender(t *testing.T, epochKey []byte, compressed [8]byte) *gr
 
 // TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest holds the
 // receive path of a group message that no candidate key passes to
-// matter.js at db91886c: the candidates are the keys of mapped key sets
+// matter.js at effbe2151: the candidates are the keys of mapped key sets
 // with the message's session id (packages/protocol/src/session/
 // GroupSession.ts:367-377); one that decrypts names the owning group and
 // fabric and still fails when GroupKeyMap does not map the group to its
 // key (:426-434); the rejection carries the candidate fabrics and that
-// group (:455-462) and is reported on the fabric under test — FailedAuth
+// group (:455-462). The fabric under test gets the event — FailedAuth
 // when a key of that fabric was a candidate, NoAvailableKey otherwise
-// (:74-81) — from the owning fabric's address for the group when its
+// (:74-81) —, with the owning fabric's address for the group when its
 // table holds endpoints for it, the IANA address otherwise
-// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:478-487,
-// :514-520). None of these messages reaches a lamp.
+// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:530-538,
+// :565-571). None of these messages reaches a lamp.
 func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -74,9 +74,9 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 			key    []byte
 			policy uint8
 		}{
-			{0x0101, 0x0042, kitchenKey, groups.PolicyIanaAddr},
-			{0x0202, 0x0043, hallKey, groups.PolicyPerGroup},
-			{0x0303, 0x0044, bytes.Repeat([]byte{0x7C}, 16), groups.PolicyPerGroup},
+			{0x0101, 0x0042, kitchenKey, uint8(groupcastdef.MulticastAddrPolicyIanaAddr)},
+			{0x0202, 0x0043, hallKey, uint8(groupcastdef.MulticastAddrPolicyPerGroup)},
+			{0x0303, 0x0044, bytes.Repeat([]byte{0x7C}, 16), uint8(groupcastdef.MulticastAddrPolicyPerGroup)},
 		} {
 			if st := gh.gcStatus(t, 0x00, joinGroupFields(j.group, []datatype.EndpointNumber{lamps[0]}, j.keySet, j.key, bptr(true), nil, u8ptr(j.policy))); st != contract.StatusSuccess {
 				t.Fatalf("fabric 1 JoinGroup 0x%04X: %v", j.group, st)
@@ -94,8 +94,8 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)
 		for _, req := range []groupcastdef.JoinGroupRequest{
-			{GroupId: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0052, Key: new(keyY), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(groups.PolicyIanaAddr)))},
-			{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0051, Key: new(bytes.Repeat([]byte{0x8D}, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(groups.PolicyPerGroup)))},
+			{GroupId: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0052, Key: new(keyY), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr))))},
+			{GroupId: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetId: 0x0051, Key: new(bytes.Repeat([]byte{0x8D}, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(*u8ptr(uint8(groupcastdef.MulticastAddrPolicyPerGroup))))},
 		} {
 			if _, err := gh.groupcast.MatterInvoke(admin2, 0x00, req); err != nil {
 				t.Fatalf("fabric 2 JoinGroup 0x%04X: %v", req.GroupId, err)
@@ -119,7 +119,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		for _, row := range []struct {
 			name     string
 			datagram []byte
-			result   uint8
+			result   groupcastdef.GroupcastTestResultEnum
 			dest     net.IP
 		}{
 			{
@@ -127,7 +127,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				// maps to another key set and holds endpoints for.
 				name:     "a key of another fabric authenticates a group it is not mapped to",
 				datagram: newFabricGroupSender(t, keyY, rejectionCompressedID).seal(0x0101, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     fabric2Kitchen,
 			},
 			{
@@ -135,7 +135,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				// 2 — which owns the id here — does not.
 				name:     "the owning fabric has not joined the group",
 				datagram: newFabricGroupSender(t, keyY, rejectionCompressedID).seal(0x0303, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     iana,
 			},
 			{
@@ -143,19 +143,19 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				// message for the hall.
 				name:     "a key of the fabric under test authenticates another of its groups",
 				datagram: newGroupSender(t, kitchenKey).seal(0x0202, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultFailedAuth,
+				result:   groupcastdef.GroupcastTestResultFailedAuth,
 				dest:     fabric1Hall,
 			},
 			{
 				name:     "only another fabric held a candidate and it does not decrypt",
 				datagram: tamper(newFabricGroupSender(t, keyY, rejectionCompressedID).seal(0x0505, im.OpcodeInvokeRequest, toggle)),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     iana,
 			},
 			{
 				name:     "only an unmapped key set of another fabric would open it",
 				datagram: newFabricGroupSender(t, keyZ, rejectionCompressedID).seal(0x0505, im.OpcodeInvokeRequest, toggle),
-				result:   groups.TestResultNoAvailableKey,
+				result:   groupcastdef.GroupcastTestResultNoAvailableKey,
 				dest:     iana,
 			},
 		} {
@@ -167,8 +167,8 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 				continue
 			}
 			ev := evs[0]
-			if ev.FabricIndex != gh.fabric || ev.GroupcastTestResult != row.result || ev.GroupID != nil ||
-				ev.EndpointID != nil || ev.AccessAllowed != nil || !slices.Equal(ev.DestinationIPAddress, row.dest) {
+			if ev.FabricIndex != gh.fabric || ev.GroupcastTestResult != row.result || ev.GroupId != nil ||
+				ev.EndpointId != nil || ev.AccessAllowed != nil || ev.DestinationIpAddress == nil || !slices.Equal(*ev.DestinationIpAddress, row.dest) {
 				t.Errorf("%s: event %+v, want result %d on fabric %d from %v without a group id", row.name, ev, row.result, gh.fabric, row.dest)
 			}
 		}

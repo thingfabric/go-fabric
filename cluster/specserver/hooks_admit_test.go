@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -33,7 +33,7 @@ func hooksAdmitDefinition() *spec.Cluster {
 // answers the command's Refusal there, so neither the host's handler nor
 // the server's own logic runs; HostHandlers.Invoke itself is a local call
 // and does not validate (matter.js validates only the commands its
-// interaction layer invokes, ProtocolService.ts:347-350 at db91886c).
+// interaction layer invokes, ProtocolService.ts:340-343 at effbe2151).
 // Before decision 339 the gate sat in the removed Hooks.Invoke (review II,
 // DR5b-c2-06, R2-P6-api-1307).
 func TestHostHandlersInvokeAdmitsTheRequestFirst(t *testing.T) {

@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package peer is the controller's view of the nodes on its fabrics: a
 // [Set] of [Peer]s, each with its [Descriptor], its sessions, the
 // connection process that establishes a CASE session when none is live,
 // and the address monitor that follows the node's operational address
-// (ADR 0020, stage 1). It is the port of matter.js
-// packages/protocol/src/peer/ (PeerSet.ts, Peer.ts, PeerConnection.ts,
-// PeerAddressMonitor.ts, PeerDescriptor.ts, PeerTimingParameters.ts) at
-// db91886c, composed of client/discovery (the node's operational
-// DNS-SD service and its status), client/exchange (the sessions and
-// exchanges) and client/handshake (the CASE client).
+// (ADR 0020, stage 1). It is composed of client/discovery (the node's
+// operational DNS-SD service and its status), client/exchange (the sessions
+// and exchanges) and client/handshake (the CASE client). Its behaviour is
+// that of matter.js's peers (packages/protocol/src/peer/ at effbe2151:
+// PeerSet.ts, Peer.ts, PeerConnection.ts, PeerAddressMonitor.ts,
+// PeerDescriptor.ts, PeerTimingParameters.ts); each file says what it has
+// from there.
 //
-// The network profiles (network.go, NetworkProfile.ts at db91886c)
+// The network profiles (network.go, NetworkProfile.ts at effbe2151)
 // throttle the peers' connections, exchanges and probes per network and
 // pad their MRP backoff with the network's margin; a peer's profile
 // follows its medium ([Peer.SetMedium]).

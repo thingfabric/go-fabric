@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -16,8 +16,8 @@ import (
 // TestIdentifyTypeIsTheConfiguredOne (#137): matter.js's IdentifyServer
 // sets IdentifyType to None only when the state carries none, so the
 // value is the behavior's configuration
-// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-40 at
-// db91886c). The server serves IdentifyConfig.Type, None by default, and
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:36-39 at
+// effbe2151). The server serves IdentifyConfig.Type, None by default, and
 // a controller's write stays refused whatever the type; a value outside
 // IdentifyTypeEnum is refused at construction.
 func TestIdentifyTypeIsTheConfiguredOne(t *testing.T) {

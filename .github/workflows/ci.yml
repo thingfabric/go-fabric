@@ -293,6 +293,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # header-check compares its record with the parent's
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -364,11 +365,22 @@ jobs:
           du -sh "$CHIP_DIR"
       - name: cite-check
         run: make cite-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server" CHIP_ROOT="$RUNNER_TEMP/connectedhomeip"
+      # The comment text the Go files share with the three sources
+      # (script/headercheck), read from the same clones: a file names the
+      # source of it, and a file gets no new text.
+      - name: header-check
+        run: make header-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server" CHIP_ROOT="$RUNNER_TEMP/connectedhomeip"
       # The test-porting snapshots (script/testparity) regenerated from the
       # same two clones: testparity-check holds the register to the committed
       # snapshots, this step the snapshots to the pinned trees.
       - name: testparity snapshots
         run: make testparity-snapshot-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server"
+      # The certificates and setup data the tests of controller/attestation,
+      # secure/mattercert and secure/setup carry in place of matter.js's, held
+      # to the originals at the pin; every other job sees no clone and the
+      # comparisons skip there.
+      - name: pinned examples
+        run: make pinned-examples-check MATTERJS_DIR="$RUNNER_TEMP/matter.js"
 
   chipdm:
     name: chip data model cross-check

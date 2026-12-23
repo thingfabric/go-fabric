@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command quickstart-controller is the smallest Matter controller on
 // go-fabric: it keeps one fabric in a SQLite file, pairs a node by its QR or
@@ -57,8 +57,8 @@ func run(ctx context.Context, dbPath, code string, edit func(*controller.Config)
 	}
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 	if code != "" {
-		noSubscribe := false // this program exits; a resident host keeps the default subscription
-		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: &noSubscribe})
+		// This program exits; a resident host keeps the default subscription.
+		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
 		if err != nil {
 			return err
 		}

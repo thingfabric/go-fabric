@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational_test
 
@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -26,8 +27,8 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	}
 	const deviceNode, controllerNode = datatype.NodeID(0xD0D0), uint64(0xC0C0)
 
-	device, _ := newTestManager()
-	controller, _ := newTestManager()
+	device := operational.NewManager()
+	controller := operational.NewManager()
 	initStake, err := device.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +37,7 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys, nil, nil)
+	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, operational.CASESession{FabricIndex: 1, LocalNodeID: deviceNode, PeerNodeID: datatype.NodeID(controllerNode), PeerSessionID: respStake.ID, Keys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,11 +53,11 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 		t.Helper()
 		var hdr message.Header
 		hdr.SessionID = 0x1
-		out, err := from.Encrypt(&hdr, 0, payload)
+		out, err := from.Encrypt(&hdr, payload)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, _, err := to.Decrypt(&hdr, 0, out.Ciphertext)
+		got, _, err := to.Decrypt(&hdr, out)
 		if err != nil {
 			t.Fatalf("decrypt: %v", err)
 		}

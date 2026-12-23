@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at db91886c: describe("SetpointRaiseLower through the interaction
-// layer") (:511-551) — the request gate before the handler
-// (packages/node/src/node/integration/ProtocolService.ts:671-704 at
-// db91886c): a member its conformance disallows only gets a warning and
-// the handler refuses it, a value the enum does not define is refused
-// before the handler. matter.js invokes over the wire of a MockServerNode;
-// the port invokes the server, whose request gate is the same.
+// A port of matter.js
+// packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts at
+// effbe2151: describe("SetpointRaiseLower through the interaction layer")
+// (:511-551) — the request gate before the handler
+// (packages/node/src/node/integration/ProtocolService.ts:664-697 at
+// effbe2151): a member its conformance disallows only gets a warning and the
+// handler refuses it, a value that is none of the enum's does not reach the
+// handler. matter.js invokes over the wire of a MockServerNode; the port
+// invokes the server, whose request gate is the same.
 
 package thermo_test
 
@@ -25,8 +26,9 @@ import (
 
 func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	t.Parallel()
-	// raiseLowerOnCoolingThermostat is :491-519: a thermostat with the
-	// Cooling feature alone, CoolingOnly and SystemMode Cool.
+	// raiseLowerOnCoolingThermostat is ThermostatBehaviorTest.ts:512-540: a
+	// thermostat with the Cooling feature alone, CoolingOnly and SystemMode
+	// Cool.
 	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) contract.Status {
 		t.Helper()
 		srv := mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
@@ -49,13 +51,13 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	}
 	t.Run("SetpointRaiseLower through the interaction layer", func(t *testing.T) {
 		t.Parallel()
-		t.Run("leaves refusing Heat without the Heating feature to the handler, with INVALID_COMMAND", func(t *testing.T) { // :521-525
+		t.Run("leaves refusing Heat without the Heating feature to the handler, with INVALID_COMMAND", func(t *testing.T) {
 			t.Parallel()
 			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeHeat); got != contract.StatusInvalidCommand {
 				t.Errorf("status %v, want INVALID_COMMAND", got)
 			}
 		})
-		t.Run("refuses a mode the enum does not define with CONSTRAINT_ERROR", func(t *testing.T) { // :527-529
+		t.Run("refuses a mode the enum does not define with CONSTRAINT_ERROR", func(t *testing.T) {
 			t.Parallel()
 			if got := raiseLowerOnCoolingThermostat(t, tdef.SetpointRaiseLowerModeEnum(3)); got != contract.StatusConstraintError {
 				t.Errorf("status %v, want CONSTRAINT_ERROR", got)

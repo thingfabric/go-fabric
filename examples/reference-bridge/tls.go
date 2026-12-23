@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -27,7 +27,8 @@ import (
 // and TLSCLIENT certification families and for the camera's
 // PushAvStreamTransport, which reaches its TLS endpoints through the node.
 // connectedhomeip serves both clusters on the root of its all-clusters and
-// camera apps (camera-app.matter's endpoint 0 at the harness pin 6170af84);
+// camera apps (all-clusters-common/all-clusters-app.matter:8072, :8094, camera-app.matter:3282,
+// :3304 at 043d5633);
 // its certificate table makes a P-256 key pair per client certificate
 // (CertificateTableImpl.cpp PrepareClientCertificate: NewCertificateSigningRequest,
 // ECDSA_sign_msg of the nonce) and matches a provisioned certificate's

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -8,6 +8,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
@@ -52,24 +54,35 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 }
 
 // TestScenesDropFabricForgetsTheSceneInfo: the removal contract drops a
-// fabric's scenes and its scene info entry, so a fabric reusing the index
-// starts without the old current scene.
+// fabric's scenes and its current scene, so a fabric reusing the index
+// starts without the old one. A read holds nothing for a fabric.
 func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	state := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       state,
-		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2, 3}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.StoreGlobalScene(ctx, 1)
-	// A read creates both fabrics' scene info entries.
-	if _, ok := srv.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), 0x0002); !ok {
-		t.Fatal("FabricSceneInfo not read")
+	info := func(fabric datatype.FabricIndex) scenesdef.SceneInfoStruct {
+		t.Helper()
+		v, _ := srv.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
+		list, _ := v.([]scenesdef.SceneInfoStruct)
+		if len(list) != 1 {
+			t.Fatalf("FabricSceneInfo of fabric %d: %v", fabric, v)
+		}
+		return list[0]
 	}
+	srv.StoreGlobalScene(ctx, 1)
+	srv.StoreGlobalScene(ctx, 2)
+	srv.RecallGlobalScene(ctx, 1)
+	if got := info(1); !got.SceneValid || got.CurrentScene != 0 {
+		t.Fatalf("after the recall %+v, want scene 0 valid", got)
+	}
+	none := info(3)
 	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
@@ -78,5 +91,8 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	}
 	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after dropping fabric 1 %v, want [2]", got)
+	}
+	if got := info(1); got.SceneValid || got.CurrentScene != none.CurrentScene || got.SceneCount != 0 {
+		t.Errorf("after the drop %+v, want no current scene", got)
 	}
 }

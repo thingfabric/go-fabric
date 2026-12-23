@@ -6,12 +6,17 @@ module `thingfabric.dev/go-fabric`, whose own
 [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) covers everything that
 module links. This file records only what this module adds to a build.
 
-No third-party source is copied into this tree. The ESPHome native API is
-encoded by hand from its message definitions in aioesphomeapi
-(https://github.com/esphome/aioesphomeapi, `aioesphomeapi/api.proto`, MIT),
-cited by file and line; ESPHome's firmware
+No third-party source file is in this tree. In `internal/wire` the ESPHome
+native API is encoded by hand from its message definitions in aioesphomeapi
+(https://github.com/esphome/aioesphomeapi, `aioesphomeapi/api.proto`), and the
+client side of the plaintext and the Noise transport follows that project's
+`_frame_helper/plain_text.py`, `noise.py` and `noise_encryption.py` step by
+step, all at `3b2a4a2d` and cited by file and line. aioesphomeapi is MIT, Copyright (c)
+2018 Otto Winter; its licence is reproduced in
+[`licenses/LICENSE-aioesphomeapi.txt`](./licenses/LICENSE-aioesphomeapi.txt).
+ESPHome's firmware
 (https://github.com/esphome/esphome) is read for its behaviour and cited, not
-copied. Neither is linked: a proxy is a device reached over TCP.
+copied. Neither project is linked: a proxy is a device reached over TCP.
 
 ## Go module dependencies
 

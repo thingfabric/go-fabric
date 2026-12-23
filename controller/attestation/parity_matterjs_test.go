@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation_test
 
@@ -11,7 +11,7 @@ import (
 
 // TestParityChecks: the DeviceAttestationCheck values of matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:32-107 at
-// db91886c, in declaration order, without the deprecated
+// effbe2151, in declaration order, without the deprecated
 // CdSignerVerificationSkipped (:95-96), which matter.js no longer emits.
 func TestParityChecks(t *testing.T) {
 	t.Parallel()

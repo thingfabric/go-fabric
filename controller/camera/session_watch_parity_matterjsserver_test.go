@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -67,14 +67,14 @@ func (f *watchFixture) providerEndpoints(datatype.NodeID) []datatype.EndpointNum
 	return out
 }
 
-func (f *watchFixture) currentSessions(_ datatype.NodeID, ep datatype.EndpointNumber) ([]sessionPeer, bool) {
+func (f *watchFixture) currentSessions(t target) ([]sessionPeer, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s, ok := f.sessions[uint16(ep)]
+	s, ok := f.sessions[uint16(t.endpointID)]
 	return slices.Clone(s), ok
 }
 
-func (f *watchFixture) requestorSessionIDs(datatype.NodeID, datatype.EndpointNumber) map[uint16]bool {
+func (f *watchFixture) requestorSessionIDs(target) map[uint16]bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := map[uint16]bool{}
@@ -84,7 +84,7 @@ func (f *watchFixture) requestorSessionIDs(datatype.NodeID, datatype.EndpointNum
 	return out
 }
 
-func (f *watchFixture) endSession(_ context.Context, _ datatype.NodeID, _ datatype.EndpointNumber, id uint16) error {
+func (f *watchFixture) endSession(_ context.Context, k sessionKey) error {
 	f.mu.Lock()
 	f.endAttempts++
 	gate := f.endGate
@@ -97,11 +97,11 @@ func (f *watchFixture) endSession(_ context.Context, _ datatype.NodeID, _ dataty
 	if f.endFailure != nil {
 		return f.endFailure
 	}
-	f.ended = append(f.ended, id)
+	f.ended = append(f.ended, k.id)
 	return nil
 }
 
-func (f *watchFixture) reported(node datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+func (f *watchFixture) reported(t target, present map[uint16]bool, restarted bool) {
 	ids := make([]int, 0, len(present))
 	for id := range present {
 		ids = append(ids, int(id))
@@ -112,11 +112,11 @@ func (f *watchFixture) reported(node datatype.NodeID, ep datatype.EndpointNumber
 		parts[i] = strconv.Itoa(id)
 	}
 	f.mu.Lock()
-	f.reports = append(f.reports, fmt.Sprintf("%d/%d [%s] restarted=%v", node, ep, strings.Join(parts, ","), restarted))
+	f.reports = append(f.reports, fmt.Sprintf("%d/%d [%s] restarted=%v", t.nodeID, t.endpointID, strings.Join(parts, ","), restarted))
 	onReport := f.onReport
 	f.mu.Unlock()
 	if onReport != nil {
-		onReport(ep)
+		onReport(t.endpointID)
 	}
 }
 
@@ -179,9 +179,8 @@ func newWatchFixture() (*watchFixture, *sessionWatch, *clocktest.Fake, func() []
 	}
 }
 
-// pastFirstBatch: the first batch end of a run reports every provider
-// endpoint (WebRtcProviderSessionWatchTest.ts:69-73, matterjs-server at
-// 0bd06f2).
+// pastFirstBatch gets the reports of the first batch out of a test's way
+// (WebRtcProviderSessionWatchTest.ts:71-73, matterjs-server at 0bd06f2).
 func pastFirstBatch(f *watchFixture, w *sessionWatch) {
 	w.reportCompleted(datatype.NodeID(wCamera))
 	w.wait()
@@ -222,7 +221,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		f, w, _, _ := newWatchFixture()
 		pastFirstBatch(f, w)
 		f.set(datatype.EndpointNumber(wEndpoint), append(ours(3), sessionPeer{id: 4, peerNodeID: datatype.NodeID(wController)}))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		wantReports(t, f)
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [3] restarted=false")
@@ -230,10 +229,10 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 	t.Run("marks the report as a restart when the batch carried a StartUp event, in either order", func(t *testing.T) {
 		f, w, _, _ := newWatchFixture()
 		pastFirstBatch(f, w)
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.startedUp(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=true", "5/1 [] restarted=false")
 	})
@@ -244,9 +243,9 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=true", "5/1 [] restarted=false")
 	})
@@ -256,7 +255,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		w.startedUp(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
 		f.set(datatype.EndpointNumber(wEndpoint), nil)
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [3] restarted=false", "5/1 [] restarted=true")
 	})
@@ -264,11 +263,11 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		f, w, _, _ := newWatchFixture()
 		pastFirstBatch(f, w)
 		w.startedUp(datatype.NodeID(wCamera))
-		w.sweepAgain(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.sweepAgain(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.endpointAdded(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=false", "5/1 [] restarted=false", "5/1 [] restarted=true")
 	})
@@ -277,11 +276,11 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		pastFirstBatch(f, w)
 		w.startedUp(datatype.NodeID(wCamera))
 		clk.Advance(restartMarkTimeout - time.Millisecond)
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.startedUp(datatype.NodeID(wCamera))
 		clk.Advance(restartMarkTimeout)
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=true", "5/1 [] restarted=false")
 	})
@@ -295,9 +294,9 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 			}
 		}
 		w.startedUp(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		wantReports(t, f, "5/1 [1] restarted=true", "5/2 [2] restarted=false", "5/1 [1] restarted=false")
@@ -314,17 +313,17 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		f.set(2, nil)
 		pastFirstBatch(f, w)
 		w.startedUp(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), 2)
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), 2})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=true", "5/1 [] restarted=false", "5/2 [] restarted=true")
 	})
 	t.Run("reports a changed endpoint once: the batch end consumes its change", func(t *testing.T) {
 		f, w, _, _ := newWatchFixture()
 		pastFirstBatch(f, w)
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=false")
@@ -335,7 +334,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		f.mu.Lock()
 		delete(f.sessions, wEndpoint)
 		f.mu.Unlock()
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f)
 	})
@@ -345,7 +344,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		w.startedUp(datatype.NodeID(wCamera))
 		w.nodeRemoved(datatype.NodeID(wCamera))
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		wantReports(t, f, "5/1 [] restarted=false", "5/1 [] restarted=false")
 	})
@@ -367,7 +366,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		w.reportCompleted(datatype.NodeID(wCamera))
 		f.set(datatype.EndpointNumber(wEndpoint), ours(4, 5))
 		f.requestor[5] = true
-		w.sweepAgain(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.sweepAgain(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		wantEnded(t, f, 4)
@@ -440,7 +439,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		f.set(datatype.EndpointNumber(wEndpoint), append(ours(1, 2), sessionPeer{id: 3, peerNodeID: datatype.NodeID(wController)}))
 		f.requestor[2] = true
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.currentSessionsChanged(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.currentSessionsChanged(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		wantEnded(t, f, 1)
@@ -457,8 +456,6 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		wantEnded(t, f)
-		// The establishing call returns once the local requestor holds the
-		// session.
 		f.mu.Lock()
 		f.requestor[7] = true
 		f.mu.Unlock()
@@ -535,7 +532,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		if got := logs(); got[len(got)-1] != "WARN camera.sweep.given_up count=3" {
 			t.Errorf("last log %q", got[len(got)-1])
 		}
-		w.sweepAgain(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.sweepAgain(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		if _, _, n := f.snapshot(); n != maxFailedLeftoverSweeps+1 {
@@ -549,7 +546,7 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		gate := make(chan struct{})
 		f.endGate = gate
 		w.reportCompleted(datatype.NodeID(wCamera))
-		w.sweepAgain(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint))
+		w.sweepAgain(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
 		close(gate)
 		w.wait()
 		f.mu.Lock()
@@ -563,7 +560,9 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		what  string
 		reset func(*sessionWatch)
 	}{
-		{"sweepAgain", func(w *sessionWatch) { w.sweepAgain(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)) }},
+		{"sweepAgain", func(w *sessionWatch) {
+			w.sweepAgain(target{datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint)})
+		}},
 		{"a node removal", func(w *sessionWatch) { w.nodeRemoved(datatype.NodeID(wCamera)) }},
 	} {
 		t.Run("drops the retry delay of a failed sweep on ${what} ("+c.what+")", func(t *testing.T) {

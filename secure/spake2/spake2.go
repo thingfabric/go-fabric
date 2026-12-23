@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spake2
 
@@ -21,7 +21,7 @@ import (
 )
 
 // MatterContext is the SPAKE2+ context string Matter mandates for
-// PASE (Core Spec §3.10.4 / Table 13).
+// PASE (Core Spec §3.10.3).
 const MatterContext = "CHIP PAKE V1 Commissioning"
 
 // Sizes per Matter Core Spec §3.10.
@@ -53,8 +53,10 @@ var (
 	// reset the exchange — it is the canonical "wrong passcode" or
 	// "tampered transcript" signal.
 	ErrConfirmationFailed = errors.New("spake2: peer confirmation tag mismatch")
-	// ErrInvalidPasscode is reserved for future use when the passcode
-	// is outside the allowed range (1..99999998 per Matter §5.1.1.6).
+	// ErrInvalidPasscode refuses what a verifier is made of: an iteration
+	// count outside [IterationsMin] to [IterationsMax], and a w0 that is none
+	// — missing, of another length, or zero modulo the group order. The
+	// passcode itself is not checked here (setup.IsValidSetupPIN).
 	ErrInvalidPasscode = errors.New("spake2: passcode out of range")
 	// ErrSessionState surfaces when methods are invoked out of order
 	// (e.g., calling [Verifier.Finish] before [Verifier.Pake1]).
@@ -72,20 +74,20 @@ var (
 func curve() elliptic.Curve { return elliptic.P256() }
 
 // Matter-mandated SPAKE2+ generator points M and N. Bytes are taken
-// from Matter Core Specification §3.10.1, which references the
+// from Matter Core Specification §3.10, which references the
 // SPAKE2+ test-vector points from RFC 9383.
 //
 // Encoded as uncompressed (0x04 || X || Y): the compressed form with its
 // 0x02/0x03 prefix is harder to verify against the spec by eye, so the
 // uncompressed serialisation is used throughout.
 var (
-	// matterMHex is the M point per Matter §3.10.1 (uncompressed).
+	// matterMHex is the M point per Matter §3.10 (uncompressed).
 	matterMHex = "" +
 		"04" +
 		"886e2f97ace46e55ba9dd7242579f2993b64e16ef3dcab95afd497333d8fa12f" +
 		"5ff355163e43ce224e0b0e65ff02ac8e5c7be09419c785e0ca547d55a12e2d20"
 
-	// matterNHex is the N point per Matter §3.10.1 (uncompressed).
+	// matterNHex is the N point per Matter §3.10 (uncompressed).
 	matterNHex = "" +
 		"04" +
 		"d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292b49" +
@@ -164,7 +166,7 @@ func unmarshalUncompressed(hexStr string) (*nistec.P256Point, error) {
 }
 
 // PBKDF derives (w0, w1) from a passcode + salt + iterations. Matter
-// Core Spec §3.10.3 mandates SHA-256 and a 40-byte output per scalar
+// Core Spec §3.10 mandates SHA-256 and a 40-byte output per scalar
 // (the modular reduction below maps the wider value into the curve
 // order).
 func PBKDF(passcode uint32, salt []byte, iterations int) (w0, w1 *big.Int, err error) {
@@ -203,7 +205,7 @@ type VerifierContext struct {
 	L  *ecdsa.PublicKey // w1·G
 }
 
-// Matter Core Spec §3.10.1 PBKDF iteration bounds.
+// Matter Core Spec §3.9 PBKDF iteration bounds.
 const (
 	// IterationsMin is the spec-mandated minimum PBKDF2 iteration count.
 	IterationsMin = 1000
@@ -240,7 +242,7 @@ func NewVerifierContext(passcode uint32, salt []byte, iterations int) (*Verifier
 }
 
 // VerifierW0Size is the byte length of the w0 scalar as it appears in a
-// Matter PAKE passcode verifier (Matter §3.10.5): a 32-byte P-256 scalar
+// Matter PAKE passcode verifier (Matter §11.19.8.1): a 32-byte P-256 scalar
 // (the reduced value), distinct from the wider [WSize] PBKDF2 output.
 const VerifierW0Size = 32
 
@@ -250,13 +252,13 @@ const VerifierLSize = 65
 
 // NewVerifierFromValue builds a VerifierContext directly from a Matter
 // PAKE passcode verifier: the w0 scalar (32 bytes) followed by
-// L = w1·G (65-byte uncompressed P-256 point), Matter §3.10.5. This is
+// L = w1·G (65-byte uncompressed P-256 point), Matter §11.19.8.1. This is
 // the path a commissioner uses for an Enhanced Commissioning Window — it
 // computes the verifier from a passcode it chose and hands the device
 // only the (w0, L) pair, never the passcode, so the device can run PASE
 // against the commissioner-selected passcode. Mirrors matter.js
 // PaseServer.fromVerificationValue
-// (packages/protocol/src/session/pase/PaseServer.ts:52-61 —
+// (packages/protocol/src/session/pase/PaseServer.ts:58-67 at effbe2151 —
 // `w0 = asBigInt(slice(0,32)); L = slice(32, 32+65)`).
 //
 // L is validated on the curve: ParseUncompressedPublicKey rejects
@@ -282,10 +284,12 @@ func NewVerifierFromValue(w0Bytes, lBytes []byte) (*VerifierContext, error) {
 	// against a verifier that proves nothing. The verifier is
 	// commissioner-supplied (OpenCommissioningWindow carries the
 	// PAKEPasscodeVerifier verbatim), so the degenerate value has to be
-	// rejected here rather than reaching the Pake1 arithmetic. Every
-	// verifier a conformant commissioner derives lands in [1, n-1]
-	// (chip Spake2p::ComputeW0W1 reduces mod n-1 and adds 1), so this
-	// rejects only malformed input.
+	// rejected here rather than reaching the Pake1 arithmetic. A
+	// commissioner derives w0 as the PBKDF output modulo the group order
+	// (connectedhomeip src/crypto/CHIPCryptoPAL.cpp:548-551 with FELoad,
+	// src/crypto/CHIPCryptoPALOpenSSL.cpp:1182-1194; [PBKDF] here), which
+	// is zero only with negligible probability, so this rejects malformed
+	// input.
 	if new(big.Int).Mod(w0, curve().Params().N).Sign() == 0 {
 		return nil, fmt.Errorf("%w: w0 is zero modulo the group order", ErrInvalidPasscode)
 	}
@@ -340,7 +344,7 @@ const (
 // NewVerifier returns a Verifier ready to process Pake1.
 //
 // The optional idA / idB peer-identity strings ride into the
-// transcript hash. Matter sets both to empty per Core Spec §3.10.4
+// transcript hash. Matter sets both to empty per Core Spec §3.10.3
 // — pass nil for the default. context defaults to [MatterContext].
 func NewVerifier(vc *VerifierContext, idA, idB, context []byte) *Verifier {
 	if context == nil {
@@ -426,7 +430,8 @@ func (v *Verifier) ProcessPake1(pA []byte) (*Pake2Output, error) {
 	// Carrying on would fix Z and V to a value the peer chose, so the
 	// transcript would no longer bind the passcode. RFC 9383 §3.3 requires
 	// the abort; chip validates the peer point on the same step
-	// (CHIPCryptoPAL.cpp:424 PointIsValid inside ComputeRoundTwo).
+	// (CHIPCryptoPAL.cpp:426 at 043d5633, PointIsValid inside
+	// ComputeRoundTwo).
 	if xMinusW0M.IsInfinity() == 1 {
 		return nil, fmt.Errorf("%w: X equals w0*M (X - w0*M is the identity)", ErrInvalidPoint)
 	}
@@ -659,7 +664,7 @@ func (p *Prover) ProcessPake2(yBytes, cB []byte) (cA []byte, err error) {
 	// and V would collapse to a value the peer chose, so the transcript
 	// would stop binding the passcode. RFC 9383 §3.3 requires the abort for
 	// both roles; chip runs the same peer-point validation on the prover
-	// side (CHIPCryptoPAL.cpp:424 PointIsValid inside ComputeRoundTwo,
+	// side (CHIPCryptoPAL.cpp:426 at 043d5633, PointIsValid inside ComputeRoundTwo,
 	// which serves PROVER and VERIFIER alike).
 	if yMinusW0N.IsInfinity() == 1 {
 		return nil, fmt.Errorf("%w: Y equals w0*N (Y - w0*N is the identity)", ErrInvalidPoint)
@@ -727,9 +732,9 @@ func (p *Prover) Close() {
 // the key schedule derives from it — once the value has served or the
 // handshake has failed; connectedhomeip does the same in Spake2p's Clear
 // and with its SensitiveDataBuffer (src/crypto/CHIPCryptoPALOpenSSL.cpp:
-// 1119-1154, src/crypto/CHIPCryptoPAL.h:299-306 at 6170af84), matter.js
-// does not (packages/protocol/src/session/pase/PaseServer.ts:174-190 at
-// db91886c hands Ke on and drops the rest to the collector).
+// 1120-1155, src/crypto/CHIPCryptoPAL.h:299-306 at 043d5633), matter.js
+// does not (packages/protocol/src/session/pase/PaseServer.ts:181-197 at
+// effbe2151 hands Ke on and drops the rest to the collector).
 //
 // It is a best effort, and Go sets its limit: the runtime gives no
 // guarantee that the bytes overwritten here were the only copy. Values
@@ -839,15 +844,14 @@ func deriveKeys(context, idA, idB, x, y, z, v []byte, w0 *big.Int) (kcA, kcB, ke
 	return kcA, kcB, ke
 }
 
-// buildTranscript assembles TT per Matter §3.10.4 / RFC 9383 §3.3:
+// buildTranscript assembles TT per Matter §3.10.3 / RFC 9383 §3.3:
 // each field is length-prefixed (8-byte little-endian length).
 //
 // The w0 scalar is encoded as a fixed-length [ScalarSize]-byte (32)
 // big-endian unsigned integer — connectedhomeip's Spake2p uses
-// `FEWrite(w0, point_buffer, fe_size=32)` regardless of Matter
-// §3.10.4's published "40-byte" wording. The 40-byte width applies
-// only to the pre-reduction PBKDF2 output, not to the post-mod-n
-// scalar that participates in the transcript hash.
+// `FEWrite(w0, point_buffer, fe_size=32)`. The 40 bytes of Matter
+// §3.10 are the width of the PBKDF2 output before the reduction, not
+// of the reduced scalar that enters the transcript hash.
 func buildTranscript(context, idA, idB, x, y, z, v []byte, w0 *big.Int) []byte {
 	mBytes := mPoint.Bytes()
 	nBytes := nPoint.Bytes()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -73,7 +73,7 @@ func signal(fn func()) func(struct{}) {
 // OnSessionAdded registers fn for every session the peer takes — the
 // peer's session set's added event (Peer.ts:68, :264-266, a BasicSet),
 // which matter.js's node layer observes per peer (NetworkClient.ts:85-87
-// at db91886c).
+// at effbe2151).
 func (p *Peer) OnSessionAdded(fn func(s *exchange.Session)) (stop func()) {
 	return p.events.sessionAdded.Add(fn)
 }
@@ -87,8 +87,8 @@ func (p *Peer) OnSessionDeleted(fn func(s *exchange.Session)) (stop func()) {
 
 // OnUpdated registers fn for every save of the peer's descriptor —
 // matter.js Peer.updated, emitted by #save (Peer.ts:190-195, :566-570 at
-// db91886c), which CommissioningClient observes per node
-// (CommissioningClient.ts:743).
+// effbe2151), which CommissioningClient observes per node
+// (CommissioningClient.ts:836).
 func (p *Peer) OnUpdated(fn func()) (stop func()) {
 	return p.events.updated.Add(signal(fn))
 }
@@ -119,7 +119,7 @@ func (p *Peer) OnReachabilityVerified(fn func(r Reachability)) (stop func()) {
 // goroutine hands the already published peer in between (an Adopt of the
 // same address), or fn itself, is announced once every fn returned. Mirrors
 // matter.js PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
-// at db91886c, emitted inside BasicSet.add,
+// at effbe2151, emitted inside BasicSet.add,
 // `#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
 // call adds its session (PeerSet.ts:121-124). The controller's reboot
 // armer and diagnostic trace observe its peers from here.
@@ -141,7 +141,7 @@ func (s *Set) OnDisconnected(fn func(p *Peer)) (stop func()) {
 // OnSessionMigrated registers fn for every move of a session the address
 // monitor made to another of its peer's addresses. matter.js closes the
 // peer's subscriptions after such a move, to be re-established
-// (PeerAddressMonitor.ts:243-246 at db91886c,
+// (PeerAddressMonitor.ts:243-246 at effbe2151,
 // ClientSubscriptions.closeForPeer, ClientSubscriptions.ts:163-171); the
 // reason its comment gives is the peer's side: the peer still sends its
 // reports to the address it holds for this client, and the new

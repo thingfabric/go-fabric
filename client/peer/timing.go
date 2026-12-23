@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -8,46 +8,49 @@ import "time"
 // Timing are the parameters that pace the connection process and the
 // address monitor of a peer — matter.js PeerTimingParameters
 // (packages/protocol/src/peer/PeerTimingParameters.ts:21-135 at
-// db91886c). A zero field is unset: [DefaultTiming] or the base of [Merge]
+// effbe2151). A zero field is unset: [DefaultTiming] or the base of [Merge]
 // supplies it. So is a negative one, but for ProvenAddressRetention: no
 // other parameter gives a negative value a meaning, and a negative pause
 // would make the connection process retry at once — after a peer's
 // refusal, a tight loop of handshakes (review II, R2-P6-api-2155).
 type Timing struct {
-	// DefaultConnectionTimeout bounds [Peer.Connect] when the caller sets
-	// no timeout (:22-28).
+	// DefaultConnectionTimeout bounds [Peer.Connect] when the caller sets no
+	// timeout.
 	DefaultConnectionTimeout time.Duration
-	// MaxDelayBetweenInitialContactRetries caps the backoff between the
-	// retransmissions of the first CASE message (:30-37).
+	// MaxDelayBetweenInitialContactRetries caps the backoff between two
+	// transmissions of the first CASE message, and is how long one such
+	// message is repeated before a fresh one takes its place
+	// (initialContactSchedule).
 	MaxDelayBetweenInitialContactRetries time.Duration
-	// DelayBeforeNextAddress staggers the first attempts of two addresses
-	// (:39-44).
+	// DelayBeforeNextAddress is the time from the start of the attempt at one
+	// address to that at the next; the earlier attempt goes on.
 	DelayBeforeNextAddress time.Duration
-	// DelayAfterNetworkError is the pause after a transient error (:46-54).
+	// DelayAfterNetworkError is the pause at an address after an error that
+	// may pass: the peer was not reached, or fell silent.
 	DelayAfterNetworkError time.Duration
-	// DelayAfterPeerError is the pause after the peer refused the session
-	// (:56-61).
+	// DelayAfterPeerError is the pause after the peer refused the session.
 	DelayAfterPeerError time.Duration
-	// DelayAfterUnhandledError is the pause after any other error (:63-68).
+	// DelayAfterUnhandledError is the pause after any other error.
 	DelayAfterUnhandledError time.Duration
 	// KickThrottleInterval is the shortest interval between two kicks that
-	// reach the attempts (:70-76).
+	// reach the attempts.
 	KickThrottleInterval time.Duration
-	// KickMinRetransmissions is the retransmissions an exchange must have
-	// made before a kick may restart it (:78-84).
+	// KickMinRetransmissions is how often Sigma1 must have been repeated at
+	// an address, over all its exchanges, before a kick may restart the
+	// attempt there.
 	KickMinRetransmissions int
 	// KickMinRestartSaving is the least a restart must shorten the wait for
-	// the next retransmission to be worth it (:86-94).
+	// the next retransmission to be worth it.
 	KickMinRestartSaving time.Duration
-	// KickRestartCooldown is the shortest interval between two
-	// kick-triggered restarts, per trigger (:96-108).
+	// KickRestartCooldown is the shortest interval between two kick-triggered
+	// restarts, per trigger.
 	KickRestartCooldown KickRestartCooldown
 	// AddressChangeStabilizationDelay is the quiet time after an address
 	// change before the session's address is checked, and before a stale
-	// fallback address is retired (:110-116).
+	// fallback address is retired.
 	AddressChangeStabilizationDelay time.Duration
 	// AddressChangeProbeCooldown bounds the growing interval between
-	// address-change probes (:118-134).
+	// address-change probes.
 	AddressChangeProbeCooldown ProbeCooldown
 	// ProvenAddressRetention is how long a connection process goes on
 	// attempting an address discovery stopped advertising: the last
@@ -86,12 +89,13 @@ type ProbeCooldown struct {
 	Max time.Duration
 }
 
-// maxInitialContactRetryInterval is PeerTimingParameters.ts:186.
+// maxInitialContactRetryInterval is the default
+// MaxDelayBetweenInitialContactRetries, which another default is half of.
 const maxInitialContactRetryInterval = 2 * time.Minute
 
-// DefaultTiming is matter.js PeerTimingParameters.defaults
-// (PeerTimingParameters.ts:189-211), with this module's
-// ProvenAddressRetention of 10 minutes.
+// DefaultTiming is the timing where the host sets none: matter.js's values
+// (packages/protocol/src/peer/PeerTimingParameters.ts:186-211 at effbe2151),
+// and 10 minutes for this module's ProvenAddressRetention.
 func DefaultTiming() Timing {
 	return Timing{
 		DefaultConnectionTimeout:             90 * time.Second,
@@ -110,12 +114,9 @@ func DefaultTiming() Timing {
 	}
 }
 
-// Merge layers the set fields of over onto base, the groups field-wise so
-// one member of a group leaves its sibling alone — matter.js
-// PeerTimingParameters.merge and applyOverrides
-// (PeerTimingParameters.ts:179-184, :155-170).
-// A negative field of over is unset as a zero one is ([Timing]), except
-// ProvenAddressRetention.
+// Merge is base with the fields over sets; of a group each field counts for
+// itself. A negative field of over is unset as a zero one is ([Timing]),
+// except ProvenAddressRetention.
 func Merge(base, over Timing) Timing {
 	set := func(dst *time.Duration, v time.Duration) {
 		if v > 0 {

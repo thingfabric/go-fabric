@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge_test
 
@@ -20,25 +20,27 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// The node's own commissioning window, matter.js DeviceCommissioner.ts
-// (9397828d, #4602): a window the node opens itself is open — the ArmFailSafe
-// guard and RevokeCommissioning see it — but WindowStatus reads WindowNotOpen;
-// an administrator's window replaces it instead of answering Busy;
-// CommissioningComplete, RevokeCommissioning and its timer close it.
+// The node's own commissioning window. The ArmFailSafe guard and
+// RevokeCommissioning see it, WindowStatus reads WindowNotOpen; an
+// administrator's window takes its place and is not Busy for it;
+// CommissioningComplete, RevokeCommissioning and its timer close it. matter.js:
+// packages/protocol/src/protocol/DeviceCommissioner.ts:213-259 at effbe2151
+// (#open replaces a window no administrator opened) and
+// DeviceCommissioner.ts:289-300 (the timer).
 
 func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		w := bridge.NewDisarmedWindowForTest()
 		var transitions atomic.Int32
-		w.OnTransition(func() { transitions.Add(1) })
+		w.OnTransition(func(bridge.WindowState) { transitions.Add(1) })
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 			t.Fatal(err)
 		}
 		if !w.IsOpen(context.Background()) || !w.IsOwnWindow() {
 			t.Fatalf("IsOpen=%v IsOwnWindow=%v after OpenOwnWindow", w.IsOpen(context.Background()), w.IsOwnWindow())
 		}
-		if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || !snap.AdminFabricIsNull || !snap.AdminVendorIsNull {
+		if snap := w.CurrentWindow(context.Background()); snap.Status != admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminFabricIndex != 0 || snap.AdminVendorID != 0 {
 			t.Fatalf("CurrentWindow = %+v; the node's own window reads WindowNotOpen", snap)
 		}
 		if got := w.RequestedDurationSeconds(); got != 0xFFFF {
@@ -80,7 +82,7 @@ func TestOwnWindow_TimerClosesIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := bridge.NewDisarmedWindowForTest()
 		closed := make(chan struct{}, 2)
-		w.OnTransition(func() {
+		w.OnTransition(func(bridge.WindowState) {
 			if !w.IsOpen(context.Background()) {
 				closed <- struct{}{}
 			}

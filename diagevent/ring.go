@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package diagevent keeps a bounded, in-memory trace of the Matter
 // events that explain a failed pairing.
@@ -21,13 +21,13 @@ package diagevent
 import (
 	"context"
 	"maps"
-	"slices"
 	"strconv"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Kind buckets an event so a reader can filter without parsing prose.
@@ -76,8 +76,8 @@ const (
 // [Ring.Snapshot] and the node's DiagnosticLogs provider share; the
 // values are decimal or the address's text.
 const (
-	// DetailPeer is the network address of the controller at the other
-	// end of the session or the handshake.
+	// DetailPeer is the network address of the controller the session or the
+	// handshake is with.
 	DetailPeer = "peer"
 	// DetailSessionID is the secure session's local id (decimal).
 	DetailSessionID = "session_id"
@@ -118,17 +118,14 @@ type Ring struct {
 	full   bool
 	clock  clock.Clock // stamps an event recorded without At; nil is clock.System
 
-	// obsMu guards observers and nextObserver; it is never held while an
-	// observer runs.
-	obsMu        sync.Mutex
-	observers    map[uint64]func(context.Context, Event)
-	nextObserver uint64
+	observers observe.ContextListeners[Event]
 }
 
 // Observe registers fn to receive every event [Ring.Record] records from
 // now on, stamped and defaulted as the ring stores it. fn runs inline on
 // the recording goroutine — the receive path — after the ring's lock is
-// released, so it may call [Ring.Snapshot] but must not block. ctx is the
+// released, so it may call [Ring.Snapshot] but must not block; a panic in
+// it is logged and keeps the event from no one else. ctx is the
 // context [Ring.Record] was given, without its cancellation. It returns
 // the function that removes fn. Safe on a nil receiver, which never calls
 // fn.
@@ -136,19 +133,8 @@ func (r *Ring) Observe(fn func(ctx context.Context, e Event)) (unsubscribe func(
 	if r == nil || fn == nil {
 		return func() {}
 	}
-	r.obsMu.Lock()
-	defer r.obsMu.Unlock()
-	if r.observers == nil {
-		r.observers = map[uint64]func(context.Context, Event){}
-	}
-	id := r.nextObserver
-	r.nextObserver++
-	r.observers[id] = fn
-	return func() {
-		r.obsMu.Lock()
-		delete(r.observers, id)
-		r.obsMu.Unlock()
-	}
+	// Each observer has a Detail of its own.
+	return r.observers.Add(func(ctx context.Context, e Event) { fn(ctx, cloneEvent(e)) })
 }
 
 // SetClock sets the clock that stamps an event recorded without At; nil
@@ -213,26 +199,9 @@ func (r *Ring) Record(ctx context.Context, e Event) {
 		r.full = true
 	}
 	r.mu.Unlock()
-	// The observers run outside both locks, in registration order: one
-	// that records or reads the ring does not deadlock it.
-	r.obsMu.Lock()
-	if len(r.observers) == 0 {
-		r.obsMu.Unlock()
-		return
-	}
-	ids := slices.Sorted(maps.Keys(r.observers))
-	fns := make([]func(context.Context, Event), 0, len(ids))
-	for _, id := range ids {
-		fns = append(fns, r.observers[id])
-	}
-	r.obsMu.Unlock()
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx = context.WithoutCancel(ctx)
-	for _, fn := range fns {
-		fn(ctx, cloneEvent(e))
-	}
+	// The observers run outside the lock: one that records or reads the
+	// ring does not deadlock it.
+	r.observers.Emit(ctx, nil, "matter.diagevent.observer_panic", "diagnostic_event", e)
 }
 
 // ForgetFabric removes fabricIndex from the events the ring holds: an

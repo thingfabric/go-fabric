@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package chiptool
 
@@ -36,8 +36,8 @@ const (
 )
 
 // What the harness image carries for the SU cases, per matter.js HEAD's
-// support/chip/Dockerfile: chip's OTA image tool (:234 copies it to this
-// path) and the provider app (:159 builds it), which the runner locates
+// support/chip/Dockerfile: chip's OTA image tool (line 234 copies it to this
+// path) and the provider app (line 159 builds it), which the runner locates
 // with `which`. Whether the pinned image digest already carries both is
 // what prepareOta finds out in the container.
 const (
@@ -46,7 +46,7 @@ const (
 )
 
 // otaImageCommand is the argv that builds the staged image, as chip's own
-// caller does (scripts/build/build_ota_images.sh:106 at 6170af84:
+// caller does (scripts/build/build_ota_images.sh:106 at 043d5633:
 // `ota_image_tool.py create -v VID -p PID -vn N -vs "N.0" -da sha256
 // <payload> <image>`).
 func otaImageCommand(payload, image string) []string {
@@ -62,10 +62,8 @@ func otaImageCommand(payload, image string) []string {
 }
 
 // The --string-arg values of the SU cases that name the provider app and
-// the staged image (TC_SU_2_2.py:39-40, TC_SU_2_4.py:39,42,
-// TC_SU_2_5.py:40-41, TC_SU_2_7.py:41,44 at 6170af84; TC_SU_2_7.py is
-// gone at 043d5633, merged into TC_SU_2_2.py). Their
-// descriptor values are chip CI's environment variables
+// the staged image (TC_SU_2_2.py:41-42, TC_SU_2_4.py:39,42,
+// TC_SU_2_5.py:40-41 at 043d5633). Their descriptor values are chip CI's environment variables
 // (${OTA_PROVIDER_APP}, ${SU_OTA_REQUESTOR_V2}), which name nothing here.
 const (
 	otaArgProvider = "provider_app_path:"
@@ -103,12 +101,11 @@ func otaArgs(args []string, provider, image string) []string {
 const otaCaseMargin = 5 * time.Minute
 
 // otaCaseTimeout is the runner budget of an SU case: at least the
-// --timeout its descriptor arguments give (TC_SU_2_2.py:42 and
-// TC_SU_2_4.py:44 at 6170af84: `--timeout 2100`) plus
-// otaCaseMargin. The family default (10 min) cut TC-SU-2.2 off in CI
-// families run 38136443914 at 600 s of a case that budgets 2100 s for its
-// six steps (two 120 s guards, a 180 s delay and a full download among
-// them).
+// --timeout its descriptor arguments give (`--timeout 3100` at TC_SU_2_2.py:46,
+// `--timeout 2100` at TC_SU_2_4.py:44, at 043d5633) plus otaCaseMargin. The
+// family default (10 min) ends TC-SU-2.2 long before its own budget, as CI
+// families run 38136443914 showed at 600 s: its guards, delays and full
+// download take about 35 minutes (TC_SU_2_2.py:49).
 func otaCaseTimeout(args []string, base time.Duration) time.Duration {
 	for i, a := range args {
 		if a != "--timeout" || i+1 >= len(args) {
@@ -124,15 +121,15 @@ func otaCaseTimeout(args []string, base time.Duration) time.Duration {
 }
 
 // otaPayloadSize sizes the staged image so that a download is observable.
-// TC-SU-2.2 step 3 waits for UpdateState=Downloading on its subscription
-// and terminates the provider at that moment (TC_SU_2_2.py:146-156 and
-// :858-870 at 6170af84); with a 44-byte payload the BDX transfer
+// TC-SU-2.2 step 3 waits for UpdateState=Downloading on its subscription and
+// step 4 kills the provider during that download (TC_SU_2_2.py:143-152,
+// :799-820, :835-878 at 043d5633); with a 44-byte payload the BDX transfer
 // was one block, the requestor went Querying → Downloading → Applying →
 // Idle within 200 ms and the subscription reported only Idle (run
 // 38146455037, SU_2.2-daemon.log 14:34:08.017-.222). One MiB is 1024 BDX
 // blocks of 1024 bytes, each its own round trip, which keeps Downloading
 // visible for seconds and stays far inside TC-SU-2.4's 360 s download
-// budget (TC_SU_2_4.py:69).
+// budget (TC_SU_2_4.py:43).
 const otaPayloadSize = 1 << 20
 
 // otaPayload is the staged image's payload: opaque to the provider and the
@@ -144,9 +141,9 @@ func otaPayload() []byte {
 }
 
 // otaProviderKVS is the provider's persistent store every SU case names
-// (TC_SU_2_2.py:41 KVS_PATH, TC_SU_2_4.py:107 provider_kvs_path default:
+// (TC_SU_2_2.py:316 KVS_PATH, TC_SU_2_4.py:109 provider_kvs_path default:
 // /tmp/chip_kvs_provider); the cases remove it by prefix in their
-// teardown (TC_SUTestBase.py:405-423 at 6170af84, clear_kvs).
+// teardown (su_support.py:561-579 at 043d5633, clear_kvs).
 const otaProviderKVS = "/tmp/chip_kvs_provider"
 
 // otaDownloadLink is where TC-SU-2.5 finds the image the daemon downloads.
@@ -173,19 +170,20 @@ func otaDownloadLinkCommand(work string) []string {
 
 // otaCleanupCommand stops the provider app an SU case started and removes
 // its store, in that order. The case starts the provider as its own child
-// (TC_SUTestBase.py at 6170af84, start_provider → OTAProviderSubprocess) and stops it
-// in its teardown; a case the runner kills never gets there, and killing
+// (support_modules/su_support.py:238-299 at 043d5633, start_provider →
+// OTAProviderSubprocess) and stops it in its teardown; a case the runner
+// kills never gets there, and killing
 // `docker exec` does not reach the processes inside the container (the
 // same reason runYamlCase pkills the chip-tool server). The provider left
 // behind by TC-SU-2.2 would hold UDP 5541 and the store, which every SU
-// case's provider uses (TC_SU_2_2.py:41 and :435, TC_SU_2_4.py:106-107).
+// case's provider uses (TC_SU_2_2.py:316, :345, TC_SU_2_4.py:108-109).
 //
 // The store goes after the process is gone, not before: TC-SU-2.2's own
 // teardown removes the store first and terminates the provider second
-// (TC_SU_2_2.py:186-190), and chip's Linux store writes its whole content
+// (TC_SU_2_2.py:203-207), and chip's Linux store writes its whole content
 // back on every commit — a temp file renamed over the path
 // (src/platform/Linux/CHIPLinuxStorageIni.cpp:92-105 CommitConfig at
-// 6170af84) — so the provider's shutdown recreated the store with the
+// 043d5633) — so the provider's shutdown recreated the store with the
 // fabric TC-SU-2.2 had commissioned it into. TC-SU-2.4's provider then
 // came up operational on that fabric and advertised no commissionable
 // service (its log in run 38142202247: "Advertise operational node
@@ -206,7 +204,7 @@ func otaCleanupCommand() []string {
 // case left in the container: the fixed /tmp/provider_*.log a case names
 // (TC_SU_2_4.py:108: provider_log_path default
 // /tmp/provider_2_4.log) and the per-start logs TC-SU-2.2 writes under its
-// Mobly output directory (TC_SU_2_2.py:431: <output_path>/provider_logs).
+// Mobly output directory (TC_SU_2_2.py:312: <output_path>/provider_logs).
 // class is the case's test class, TC_SU_2_2.
 func otaProviderLogsScript(class string) string {
 	return "for f in /tmp/provider_*.log /tmp/matter_testing/logs/*/*/" + class + "/*/provider_logs/*.log; " +

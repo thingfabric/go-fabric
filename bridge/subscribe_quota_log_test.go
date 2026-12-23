@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -61,7 +61,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(200 + i)}
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(10 + i)}
 			done := make(chan error, 1)
-			go func() { done <- b.handleSubscribeRequest(ctx, peerAddr, hdr, proto, req) }()
+			go func() { done <- b.handleSubscribeRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, req) }()
 			if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 				t.Fatalf("subscription %d: first reply opcode = 0x%02X, want ReportData", i+1, op)
 			}

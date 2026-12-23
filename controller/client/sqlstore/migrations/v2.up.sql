@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v2: what a sealed store (sqlstore.NewSealed) needs. The seal
 -- mark of a secret value on matter_client_values — the kept onboarding

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -8,37 +8,45 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"thingfabric.dev/go-fabric/client/exchange"
 )
 
-// TestOTAHandoffReleasedOnlyWhenItsNodeDeletedReturned holds
-// R2-C2-conc-2301: a hand-off is released only when its own NodeDeleted
-// returned — a host OnUpdateFailed for p, reported from q's NodeDeleted
-// run, releases nothing (the manager calls the host's callback itself) —
-// so Close waits for p's hand-off while p's NodeDeleted still runs.
-func TestOTAHandoffReleasedOnlyWhenItsNodeDeletedReturned(t *testing.T) {
+// TestOTAHandoffsCloseWaitsForNodeDeleted: Close waits for every NodeDeleted under
+// way, within its ctx, also when another one returned meanwhile (review II,
+// R2-C2-conc-2301), and none is begun after it.
+func TestOTAHandoffsCloseWaitsForNodeDeleted(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		c := &Controller{}
-		p := exchange.PeerAddress{FabricIndex: 1, NodeID: 1}
-		q := exchange.PeerAddress{FabricIndex: 1, NodeID: 2}
-		op := c.otaHandoffs.start(p)
-		oq := c.otaHandoffs.start(q)
-		// q's run reported p failed to the host, then returned.
-		c.otaHandoffs.done(q, oq)
+		h := &otaHandoffs{}
+		for range 2 {
+			if !h.start() {
+				t.Fatal("not begun")
+			}
+		}
+		h.done()
 
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		defer cancel()
+		h.close(ctx) // the bubble's clock ends ctx; a close that ignores it deadlocks the bubble
+		if ctx.Err() == nil {
+			t.Error("close returned while a NodeDeleted was still running")
+		}
+		if h.start() {
+			t.Error("a NodeDeleted began after close")
+		}
+
 		closed := make(chan struct{})
 		go func() {
-			c.otaHandoffs.close(ctx)
+			h.close(context.Background())
 			close(closed)
 		}()
-		<-closed // the bubble's clock ends ctx once close waits; a close that ignores it deadlocks the bubble
-		if ctx.Err() == nil {
-			t.Fatal("close returned while p's NodeDeleted was still running")
+		synctest.Wait()
+		select {
+		case <-closed:
+			t.Error("close returned while a NodeDeleted was still running")
+		default:
 		}
-		c.otaHandoffs.done(p, op)
+		h.done()
+		<-closed
+		h.close(context.Background())
 	})
 }

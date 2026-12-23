@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package chiptool
 
@@ -51,9 +51,9 @@ var prefixNotFamilies = map[string]string{
 	// (BR_1..BR_4 are "manual" in the harness image's descriptor; TC-BR-4 runs
 	// in the Go-TH leg, gocert_br_test.go).
 	"BR": "the bridge cases are manual in the harness image, and TC-BR-4 runs in the Go-TH leg (gocert_br_test.go)",
-	// Test_TC_MCORE_FS_1_*: the Fabric Synchronization cases, a
-	// controller-role pairing of fabric-admin and fabric-bridge apps.
-	"MCORE": "a PICS area, not a cluster family: the MCORE_FS cases drive chip's fabric-sync apps, a controller role",
+	// TC_MCORE_FS_1_*.py are the only files of the prefix, and the image's
+	// descriptor files them under MCORE_FS, a family of its own here.
+	"MCORE": "the file prefix of the MCORE_FS family (chipFamilies)",
 }
 
 // chipPrefixListing is testdata/chip-prefixes.json: every case file prefix

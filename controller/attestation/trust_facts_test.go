@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation_test
 
@@ -11,12 +11,10 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// TestResultCarriesTheTrustFacts: Validate says whether the chain ended
-// in a root the store holds as not production (TestPAA) and whether the
-// Certification Declaration was signed by the Matter test CD signer
-// (TestCDSigner) — the two facts the commissioner records the attested
-// pair on — without changing the findings (review II, R2-P6-sec-1803,
-// owner decisions 192 and 214).
+// TestResultCarriesTheTrustFacts: two facts of a Result say that test material
+// was involved, TestPAA for the root and TestCDSigner for the CD — the two
+// facts the commissioner records the attested pair on. They do not change the
+// findings (review II, R2-P6-sec-1803, owner decisions 192 and 214).
 func TestResultCarriesTheTrustFacts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -28,15 +26,11 @@ func TestResultCarriesTheTrustFacts(t *testing.T) {
 	}{
 		{"test root, test CD signer", attestation.TestStore, nil, true, true, []string{"info:CertificationTypeTest"}},
 		{"production root, test CD signer", func() *attestation.StaticStore {
-			s := attestation.TestStore()
-			s.PAAs = []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}
-			return s
+			return roots(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 		}, nil, false, true, []string{"info:CertificationTypeTest"}},
 		{"test root, store CD signer", storeWithSigner, storeSigned, true, false, []string{"info:CertificationTypeTest"}},
 		{"production root, store CD signer", func() *attestation.StaticStore {
-			s := storeWithSigner()
-			s.PAAs = []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}
-			return s
+			return vouched(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 		}, storeSigned, false, false, []string{"info:CertificationTypeTest"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -57,12 +57,13 @@ const (
 
 // bindDeclare are the codes of the --light-switch composition, which the
 // committed slices (generated from the default composition) cannot state:
-// matter.js's declarations for its cert light switch, a binding client
-// that sends OnOff On and Off (LIGHT_SWITCH_PICS,
-// support/chip-testing/src/cert/index.ts:335-342 at db91886c), and
-// GRPKEY.C, which TC-BIND-2.3 gates on and matter.js takes from CHIP's
-// shared PICS file (:331-334 there; ci-pics-values:655 at 6170af84 answers 1): the switch has no
-// GroupKeyManagement client of its own, TH1 provisions it.
+// those matter.js declares for its cert light switch, whose binding client
+// switches lights (LIGHT_SWITCH_PICS,
+// support/chip-testing/src/cert/index.ts:335-342 at effbe2151), and
+// TC-BIND-2.3's gate GRPKEY.C, which matter.js takes from CHIP's shared PICS
+// file (support/chip-testing/src/cert/index.ts:331-334; ci-pics-values:659 at
+// 043d5633 answers 1): the switch has no GroupKeyManagement client of its own,
+// TH1 provisions it.
 var bindDeclare = map[string]string{
 	"BIND.C": "1", "OO.C": "1", "OO.C.C00.Tx": "1", "OO.C.C01.Tx": "1",
 	"MCORE.ROLE.CONTROLLER": "1", "MCORE.DT_SW_COMP": "0", "GRPKEY.C": "1",
@@ -96,10 +97,9 @@ func (b *bindRun) nodeID(role string) (datatype.NodeID, error) {
 	return a.NodeID, nil
 }
 
-// factoryReset is the plan's "Factory Reset DUT" (factoryResetStep,
-// tc-bind-support.ts:161-183): the DUT is a daemon started for this case on
-// an empty database, and it advertises as commissionable — it holds no
-// fabric.
+// factoryReset is factoryResetStep (tc-bind-support.ts:161-183). A daemon
+// started on an empty database is as good as one reset: no fabric, and an
+// advertisement as commissionable.
 func (b *bindRun) factoryReset(th *goTH) error {
 	b.nodes, b.devs = map[string]*client.Node{}, map[string]*bridgeProcess{"dut": th.dut}
 	if len(th.extraEPs) != 1 {
@@ -152,8 +152,8 @@ func (b *bindRun) writeBinding(specs ...bindEntry) func(th *goTH) error {
 		if err != nil {
 			return err
 		}
-		// The accessing fabric's index, as the ACL writes carry it: the
-		// field is mandatory on the wire and the server holds it to 1-254.
+		// The struct cannot go without its FabricIndex, 1-254; the ACL writes
+		// put the accessing fabric's in it.
 		fi, err := th.ownFabricIndex(dut)
 		if err != nil {
 			return err
@@ -254,14 +254,14 @@ func onOffTarget(endpoint datatype.EndpointNumber) spec.Nullable[[]accesscontrol
 	}})
 }
 
-// grantOperate is grantOperate (tc-bind-support.ts:254-270): role lets the
-// DUT operate OnOff on endpoint over CASE.
+// grantOperate is grantOperate (tc-bind-support.ts:254-270): an ACL entry for
+// the DUT's OnOff commands to endpoint, written by role.
 func (b *bindRun) grantOperate(th *goTH, role string, endpoint datatype.EndpointNumber) error {
 	dut, err := b.nodeID("dut")
 	if err != nil {
 		return err
 	}
-	const authModeCASE = 2 // AUTH_MODE_CASE (:63)
+	const authModeCASE = 2 // AUTH_MODE_CASE (tc-bind-support.ts:63)
 	err = b.appendACL(th, role, accesscontrol.AccessControlEntryStruct{
 		Privilege: privOperate, AuthMode: authModeCASE, Subjects: spec.ValueOf([]uint64{uint64(dut)}), Targets: onOffTarget(endpoint),
 	}, func(e accesscontrol.AccessControlEntryStruct) bool {
@@ -388,7 +388,7 @@ func (th *goTH) onOffEndpoints() []uint16 {
 }
 
 // caseBIND21 is TC-BIND-2.1: unicast bindings to two nodes, one removed.
-// The TS binds TH2 endpoint 1 and TH3 endpoint 2 (:19-21); here the
+// The TS binds TH2 endpoint 1 and TH3 endpoint 2 (TC-BIND-2.1.test.ts:19-21); here the
 // daemons' first and second OnOff servers.
 func caseBIND21() goCertCase {
 	b := &bindRun{}
@@ -449,7 +449,7 @@ const (
 // caseBIND23 is TC-BIND-2.3 on the branch the daemons' roots call for: a
 // group binding, the group provisioned on TH2 and the key given to the
 // DUT, and a group On that reaches TH2. matter.js runs it twice
-// (TC-BIND-2.3-Groupcast and -NoGroupcast, :369-371), once per kind of
+// (TC-BIND-2.3-Groupcast and -NoGroupcast, TC-BIND-2.3.test.ts:369-371), once per kind of
 // root; the reference daemon's root serves Groupcast, so this is the
 // Groupcast run — the family id BIND/2.3 names both. TH2 takes the Matter
 // port: a group message goes to it (:167-169).
@@ -535,7 +535,7 @@ func caseBIND23() goCertCase {
 				na: "a group command is admitted by TH2's ACL entry with the AuthMode Group, not by an entry naming the DUT (TC-BIND-2.3.test.ts:184-186)",
 			},
 			{n: "4", line: 188, title: "Commission TH2 to TH1's fabric", run: func(th *goTH) error {
-				// TH2 on the Matter port (:167-169); the DUT runs on another.
+				// TH2 on the Matter port (TC-BIND-2.3.test.ts:167-169); the DUT runs on another.
 				b.devs["th2"] = th.deviceOn(1, fmt.Sprintf(":%d", matterPort))
 				if oo := th.onOffEndpoints(); len(oo) > 0 {
 					th2EP = oo[0]
@@ -553,7 +553,7 @@ func caseBIND23() goCertCase {
 				}
 				return err
 			}},
-			// chooseBranch (:84-108).
+			// chooseBranch (TC-BIND-2.3.test.ts:84-108).
 			{n: "5", line: 201, title: "the branch the roots call for, and Key1", run: func(th *goTH) error {
 				key = make([]byte, 16)
 				if _, err := rand.Read(key); err != nil {
@@ -619,7 +619,7 @@ func caseBIND23() goCertCase {
 				return nil
 			}},
 			{n: "13b", line: 314, pics: "OO.C.C01.Tx", title: "TH1 reads OnOff from TH2", run: b.readOnOff("th2", func() uint16 { return th2EP }, false)},
-			// groupOnReachesTh2 (:110-162).
+			// groupOnReachesTh2 (TC-BIND-2.3.test.ts:110-162).
 			{n: "14a", line: 318, pics: "OO.C.C01.Tx", title: "DUT is triggered to send a group On", run: func(th *goTH) error {
 				if err := b.trigger(th, "on"); err != nil {
 					return err
@@ -628,7 +628,7 @@ func caseBIND23() goCertCase {
 				if m == nil {
 					return errors.New("the DUT logged no group sender for its group send")
 				}
-				if m[1] != strconv.Itoa(int(bindGroupID)) || m[2] != "ff05::fa" { // IANA_GROUPCAST_MULTICAST_ADDRESS under the Groupcast branch (:143-146)
+				if m[1] != strconv.Itoa(int(bindGroupID)) || m[2] != "ff05::fa" { // IANA_GROUPCAST_MULTICAST_ADDRESS under the Groupcast branch (TC-BIND-2.3.test.ts:143-146)
 					return fmt.Errorf("the DUT sent group %s's command to [%s], where Groupcast's IanaAddr policy makes it ff05::fa", m[1], m[2])
 				}
 				if err := b.onOffIs(th, "th2", datatype.EndpointNumber(th2EP), true, bindLogTimeout); err != nil {

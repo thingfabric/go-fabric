@@ -65,8 +65,8 @@ PIN, user, schedule and lockout changes upstream do not apply. Four do:
 
 - **UnboltDoor ends Unlocked and reports Unlock.**
   `packages/node/src/behaviors/door-lock/DoorLockServer.ts:208-217`
-  ("Unbolting retracts the bolt without pulling the latch, so the lock
-  ends up Unlocked and reports an Unlock", § 5.2.10.25, § 5.2.11.3) and
+  (an unbolt leaves the latch alone; state Unlocked,
+  event Unlock, § 5.2.10.25, § 5.2.11.3) and
   `:1024-1025` (`operationType = locking ? Lock : Unlock`), `:1040`
   (`lockState = locking ? Locked : Unlocked`). Go reports **Unlatch**
   (`doorlock_server.go:288-291`, citing the old `:140-142`). Change the
@@ -142,8 +142,8 @@ only when it is a one-commit change; otherwise describe it.
 
 - RemoveFabric under a foreign fail-safe counts as final
   (`packages/node/src/behavior/system/commissioning/CommissioningServer.ts:114-116`,
-  `3b4864b2`) and the factory reset after the last fabric waits for the
-  fail-safe to end and for open sessions to close, cancelled when a
+  `3b4864b2`) and the factory reset after the last fabric waits for a
+  disarmed fail-safe and for open sessions to close, cancelled when a
   fabric exists afterwards (`:178-199`). Go: `node/commissioning.go:282`
   `reopenIfDecommissioned`, `node/node.go:287`, the RemoveFabric hook in
   `cluster/core/operational_credentials.go`.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -202,7 +202,7 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 // TestOTAProviderACLNotWrittenUnasked: without
 // OTAProviderConfig.GrantFabric no fabric's ACL gets the provider's entry.
 // matter.js writes it only into the first fabric its own controller
-// administers (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c,
+// administers (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151,
 // FabricAuthority.ts:112-114, :126-128), and a node has no controller of
 // its own.
 func TestOTAProviderACLNotWrittenUnasked(t *testing.T) {

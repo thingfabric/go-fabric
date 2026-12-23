@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/request/SubscribeTest.ts at
-// 862ad75f: the SubscribeRequest a client formulates — paths with
+// effbe2151: the SubscribeRequest a client formulates — paths with
 // wildcards, keepSubscriptions, the interval bounds and their range,
 // fabric filtering, data version and event filters.
 //
@@ -12,7 +12,7 @@ package interaction_test
 // formulates the request inside Interaction.Subscribe, so each case reads
 // the SubscribeRequest off the wire of a scripted peer. Unset interval
 // bounds are not left out on the wire: the request then carries the
-// defaults ClientInteraction.subscribe fills in (ClientInteraction.ts:1043-1046).
+// defaults ClientInteraction.subscribe fills in (ClientInteraction.ts:1058-1061).
 
 import (
 	"context"
@@ -136,7 +136,7 @@ func TestSubscribeRequestBuildIntervals(t *testing.T) {
 	t.Run("allows undefined intervals for default behavior", func(t *testing.T) {
 		t.Parallel()
 		// DEFAULT_MIN_INTERVAL_FLOOR 1 s and SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT
-		// 60 min (ClientInteraction.ts:165, :173).
+		// 60 min (ClientInteraction.ts:184, :192).
 		req := subscribeCaptured(t, interaction.SubscribeRequest{Attributes: subscribeOnOff})
 		if req.MinIntervalFloor != 1 || req.MaxIntervalCeiling != 3600 {
 			t.Fatalf("intervals %d/%d, want the defaults 1/3600", req.MinIntervalFloor, req.MaxIntervalCeiling)

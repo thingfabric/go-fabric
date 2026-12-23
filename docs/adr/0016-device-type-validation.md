@@ -12,8 +12,7 @@
   authority.
   Note (2026-11-18, review II, R2-P6-doc-3082, -3302, -3316): since
   [ADR 0031](./0031-ble-and-wifi-provisioning-on-the-device-side.md)
-  CustomNetworkConfig holds only for a node that does not commission over
-  BLE (`endpoint/devicetype_validation.go`, `assembledNodeConditions`;
+  CustomNetworkConfig holds only without commissioning over BLE (`endpoint/devicetype_validation.go`, `assembledNodeConditions`;
   `Topology.CommissionsOverBLE`), as matter.js derives it
   (`ServerEndpointFacts.ts:135-144` at `db021da0`): a BLE node's RootNode
   requires NetworkCommissioning. Of Ip, Udp and IPv6, a requirement at the
@@ -92,7 +91,7 @@ optional):
 | Server, Client | an application server; a bindable application client in the Descriptor ClientList |
 | Duplicate | a sibling sharing an application device type; Base's TagList requirement is waived for a BridgedNode child of an Aggregator (matter.js `baseWaiversOf`) |
 | conditions a device type asserts (GroupcastListenerCond, Cooler, …) | condition requirements at Root, Self or Descendant whose conformance is mandatory |
-| CustomNetworkConfig | always true: matter.js answers it for a node that does not commission over BLE, and this module has no BLE |
+| CustomNetworkConfig | always true: in matter.js it depends on BLE commissioning, and this module has no BLE |
 | Ethernet, WiFi, Thread | the features of a NetworkCommissioning server in the node scope |
 | everything else (LanguageLocale, Sit, Lit, Active, FabricSynchronization, PhysicalInputs, Ip, Udp, IPv6, …) | what the host states: `Spec.DeviceConditions`, `Config.RootDeviceConditions` (matter.js `deviceConditions`) |
 

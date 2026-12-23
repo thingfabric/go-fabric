@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/energy-evse-mode/EnergyEvsModeServerTest.ts
-// at 862ad75f. matter.js adds OnOffPlugInUnitDevice.with(EnergyEvseModeServer)
+// at effbe2151. matter.js adds OnOffPlugInUnitDevice.with(EnergyEvseModeServer)
 // to a MockServerNode with the modes Manual (tag Manual) and Quick (tag
 // TimeOfUse), current mode 0 (createNode :16-50); the Go form is the
 // server built with those modes. "supports extension of inherited
@@ -19,7 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modebase"
 )
 
-// evseTestModes are createNode's supportedModes (:23-44).
+// evseTestModes are createNode's supportedModes
+// (EnergyEvsModeServerTest.ts:21-46).
 var evseTestModes = []modebase.ModeOption{
 	{Label: "Manual", Mode: 0, Tags: tags(modebase.EvseTagManual)},
 	{Label: "Quick", Mode: 1, Tags: tags(modebase.EvseTagTimeOfUse)},
@@ -30,8 +31,8 @@ var evseTestModes = []modebase.ModeOption{
 func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :54-58. The node starts and closes with the local mode tags: the
-	// server builds with them and serves them.
+	// EnergyEvsModeServerTest.ts:54-58. The node starts and closes with the
+	// local mode tags: the server builds with them and serves them.
 	t.Run("accepts local mode tags", func(t *testing.T) {
 		t.Parallel()
 		srv, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: &changer{}, SupportedModes: evseTestModes, CurrentMode: 0})
@@ -43,8 +44,8 @@ func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :60-67. `typeof changeToMode === "function"`: the inherited ModeBase
-	// command is accepted and changes the mode.
+	// EnergyEvsModeServerTest.ts:60-67. `typeof changeToMode === "function"`:
+	// the inherited ModeBase command is accepted and changes the mode.
 	t.Run("supports inherited commands", func(t *testing.T) {
 		t.Parallel()
 		c := &changer{}

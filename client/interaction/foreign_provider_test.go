@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction_test
 
@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 )
 
 // foreignProvider is a Provider of another package: it states its own
@@ -21,9 +22,11 @@ type foreignProvider struct {
 	connects atomic.Int32
 }
 
-func (f *foreignProvider) MaxPathsPerInvoke() int { return f.maxPaths }
+func (f *foreignProvider) Limits() interaction.PeerLimits {
+	return interaction.PeerLimits{MaxPathsPerInvoke: f.maxPaths}
+}
 
-func (f *foreignProvider) Connect(ctx context.Context, opts interaction.ExchangeOptions) error {
+func (f *foreignProvider) Connect(ctx context.Context, opts peer.ExchangeOptions) error {
 	f.connects.Add(1)
 	return f.Provider.Connect(ctx, opts)
 }

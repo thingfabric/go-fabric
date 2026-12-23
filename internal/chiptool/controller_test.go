@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -427,16 +427,16 @@ var (
 // the connectedhomeip tree AT THE PINNED COMMITS — not from a newer checkout
 // and not from convention — in examples/chip-tool/commands/pairing/
 // PairingCommand.cpp: at 6feac778f196483b6355d35fc529f183b293b71f, the tag in
-// the Makefile's CHIP_CERT_BINS_IMAGE (the host fallback), and at 6170af84,
+// the Makefile's CHIP_CERT_BINS_IMAGE (the host fallback), and at 043d5633,
 // the harness commit of the CHIP image the suite runs in
 // (CHIP_TEST_IMAGE_COMMIT):
 //
-//	6feac778 6170af84
-//	:489     :590      "Secure Pairing Success"
-//	:490     :591      "CASE establishment successful"   — OnStatusUpdate
-//	:503     :604      "Pairing Success"
-//	:504     :605      "PASE establishment successful"   — OnPairingComplete
-//	:539     :644      "Device commissioning completed with success" — OnCommissioningComplete
+//	6feac778 043d5633
+//	489      590       "Secure Pairing Success"
+//	490      591       "CASE establishment successful"   — OnStatusUpdate
+//	503      604       "Pairing Success"
+//	504      605       "PASE establishment successful"   — OnPairingComplete
+//	539      644       "Device commissioning completed with success" — OnCommissioningComplete
 //
 // The distinction is the whole point of this guard. "Pairing Success" is
 // printed when PASE alone has finished; a run that establishes PASE and then
@@ -514,25 +514,4 @@ func listAfter(out, marker string) []uint32 {
 		}
 	}
 	return ids
-}
-
-// stripANSI removes ECMA-48 colour escape sequences, so a runner that reads
-// TERM differently than expected cannot break a substring match.
-func stripANSI(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0x1B && i+1 < len(s) && s[i+1] == '[' {
-			j := i + 2
-			for j < len(s) && (s[j] < 0x40 || s[j] > 0x7E) {
-				j++
-			}
-			if j < len(s) {
-				i = j
-			}
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
 }

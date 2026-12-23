@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tlv
 
@@ -23,9 +23,9 @@ func TestLoggerFollowsSlogSetDefault(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&host, &slog.HandlerOptions{Level: slog.LevelWarn})))
 
 	enc := NewEncoder()
-	enc.PutUTF8WithMax(AnonymousTag(), "abcdef", 3)
-	if out := host.String(); !strings.Contains(out, "level=WARN") || !strings.Contains(out, "tlv.utf8_trimmed") {
-		t.Fatalf("host default handler got %q, want a WARN tlv.utf8_trimmed record", out)
+	enc.PutUTF8Bounded(AnonymousTag(), "abcdef", 3)
+	if out := host.String(); !strings.Contains(out, "level=WARN") || !strings.Contains(out, "tlv.utf8_truncated") {
+		t.Fatalf("host default handler got %q, want a WARN tlv.utf8_truncated record", out)
 	}
 
 	var own bytes.Buffer
@@ -33,15 +33,15 @@ func TestLoggerFollowsSlogSetDefault(t *testing.T) {
 	t.Cleanup(func() { Logger = saved })
 	Logger = slog.New(slog.NewTextHandler(&own, nil))
 	host.Reset()
-	NewEncoder().PutUTF8WithMax(AnonymousTag(), "abcdef", 3)
-	if !strings.Contains(own.String(), "tlv.utf8_trimmed") || host.Len() != 0 {
+	NewEncoder().PutUTF8Bounded(AnonymousTag(), "abcdef", 3)
+	if !strings.Contains(own.String(), "tlv.utf8_truncated") || host.Len() != 0 {
 		t.Fatalf("explicit Logger: own %q, default %q; want the record on the explicit Logger only", own.String(), host.String())
 	}
 
 	Logger = nil
 	host.Reset()
-	NewEncoder().PutUTF8WithMax(AnonymousTag(), "abcdef", 3)
-	if !strings.Contains(host.String(), "tlv.utf8_trimmed") {
+	NewEncoder().PutUTF8Bounded(AnonymousTag(), "abcdef", 3)
+	if !strings.Contains(host.String(), "tlv.utf8_truncated") {
 		t.Fatalf("nil Logger: default handler got %q, want the record", host.String())
 	}
 }

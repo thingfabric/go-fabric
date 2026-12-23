@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package exchange is the controller's message layer: the sessions and
 // the exchanges of the initiator role over one UDP socket, with the
-// Message Reliability Protocol (MRP) on every exchange. It is the port
-// of matter.js packages/protocol/src/protocol/ExchangeManager.ts and
+// Message Reliability Protocol (MRP) on every exchange. Its behaviour is
+// that of matter.js packages/protocol/src/protocol/ExchangeManager.ts and
 // MessageExchange.ts for the client role (ADR 0020, stage 1), and the
 // layer the PASE and CASE clients of client/handshake run on.
 //

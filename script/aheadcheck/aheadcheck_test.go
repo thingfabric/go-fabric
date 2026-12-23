@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The fixture tests build a matter.js stand-in as a git repository in a
 // temporary directory (the marker text present, then removed) and run the

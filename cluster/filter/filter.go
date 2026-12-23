@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 // Package filter contains one server for the Matter ResourceMonitoring
 // cluster family, instantiated for the two derivations the AirPurifier and
@@ -20,9 +20,8 @@
 // behavior state does, checks what the host sets against the model
 // (ChangeIndication Warning needs WRN, Condition is a percent), and carries
 // out ResetCondition as the specification text matter.js ships with it
-// describes (resource-monitoring.resource.ts, cluster §2.8.7.1): "the
-// device shall reset the Condition and ChangeIndicator attributes,
-// indicating full resource availability and readiness for use".
+// describes (resource-monitoring.resource.ts, cluster §2.8.7.1): Condition
+// and ChangeIndication go back to the values of a new, usable resource.
 package filter
 
 import (
@@ -346,9 +345,8 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // resetCondition carries out ResetCondition: the host resets the
 // resource, then Condition shows full availability and ChangeIndication
 // Ok. Full availability is 100 % for a condition that degrades downwards
-// and 0 % for one that degrades upwards (DegradationDirectionEnum Up: "the
-// degradation of the resource is indicated by an upwards
-// moving/increasing value"). The command answers with a status only.
+// and 0 % for one whose value rises as it wears
+// (DegradationDirectionEnum Up). The command answers with a status only.
 func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 	if err := s.cfg.Resetter.ResetCondition(ctx); err != nil {
 		return nil, fmt.Errorf("filter: ResetCondition: %w", err)
@@ -363,8 +361,8 @@ func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 	st.ChangeIndication = hepa.ChangeIndicationOk
 	// A served LastChangedTime takes the time of the reset. Mirrors
 	// connectedhomeip
-	// src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp:375-385
-	// at 6170af84 (W3-club2-03), in the attribute's epoch-s, seconds since
+	// src/app/clusters/resource-monitoring-server/ResourceMonitoringCluster.cpp:372-382
+	// at 043d5633 (W3-club2-03), in the attribute's epoch-s, seconds since
 	// the Matter epoch 2000-01-01 (chip stores its real-time clock's Unix
 	// seconds there). A clock before the epoch or past the range leaves it.
 	if s.Serves(hepa.AttrLastChangedTime) {
@@ -391,7 +389,7 @@ func (s *Server) matterNow() (uint32, bool) {
 // ResetCondition stamps LastChangedTime with; nil leaves it unchanged. A
 // node calls it as the server joins its topology, with its root
 // TimeSynchronization's UTC: connectedhomeip stamps it from the one system
-// clock SetUTCTime sets (ResourceMonitoringCluster.cpp:379 at 6170af84,
+// clock SetUTCTime sets (ResourceMonitoringCluster.cpp:376 at 043d5633,
 // GetClock_RealTimeMS), so after SetUTCTime the stamp follows the node's
 // UTCTime (issue 445).
 func (s *Server) AttachMatterTime(matterTime clock.MatterTime) {
@@ -401,12 +399,12 @@ func (s *Server) AttachMatterTime(matterTime clock.MatterTime) {
 }
 
 // MatterTimeChanged does nothing: LastChangedTime is the time of the last
-// reset, read when it happens (ResourceMonitoringCluster.cpp:375-385).
+// reset, read when it happens (ResourceMonitoringCluster.cpp:372-382).
 func (s *Server) MatterTimeChanged() {}
 
 // RequiresMatterTime is false: without a time ResetCondition leaves
-// LastChangedTime as it was, as connectedhomeip does when
-// GetClock_RealTimeMS fails (:379-384).
+// LastChangedTime as it was, as connectedhomeip does when GetClock_RealTimeMS
+// fails (ResourceMonitoringCluster.cpp:376-381).
 func (s *Server) RequiresMatterTime() bool { return false }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -71,11 +71,10 @@ var (
 	_ DataVersionReader = (*fabricScopedRecorder)(nil)
 )
 
-// fabricScopedWritableOfSnapshot is every attribute of parity/schema.json
-// whose effective access is writable and fabric-scoped ("F") or
-// fabric-sensitive ("S") — matter.js's limits.fabricScoped on a writable
-// attribute, read from the snapshot itself rather than from the generated
-// table the gate uses.
+// fabricScopedWritableOfSnapshot is every attribute of parity/schema.json with
+// a writable access that has an "F" or an "S" — matter.js's
+// limits.fabricScoped on a writable attribute, read from the snapshot itself
+// rather than from the generated table the gate uses.
 func fabricScopedWritableOfSnapshot(t *testing.T) []ConcreteAttributePath {
 	t.Helper()
 	var snap struct {
@@ -127,9 +126,9 @@ func fabricScopedCtx(fabricIndex datatype.FabricIndex, pase bool) context.Contex
 // UNSUPPORTED_ACCESS before a cluster server sees it, for every writable
 // fabric-scoped attribute of the snapshot. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:255-258 at
-// db91886c (`limits.fabricScoped && !this.session.fabric` →
-// Status.UnsupportedAccess); chip src/app/WriteHandler.cpp:804-812 at
-// 6170af84 answers the same status for a fabric-scoped list. A PASE session
+// effbe2151 (`limits.fabricScoped && !this.session.fabric` →
+// Status.UnsupportedAccess); chip src/app/WriteHandler.cpp:803-811 at
+// 043d5633 answers the same status for a fabric-scoped list. A PASE session
 // before AddNOC has no fabric (matter.js RemoteActorContext.ts:211,
 // `fabric?.fabricIndex ?? FabricIndex.NO_FABRIC`; chip
 // SecureSession.cpp:175-177); after AddNOC it carries the new one
@@ -169,7 +168,7 @@ func TestWriteFabricScopedAttributeNeedsAccessingFabric(t *testing.T) {
 
 // TestWriteFabricScopedGateOrder: the statuses matter.js answers before the
 // accessing-fabric check stay the answer (AttributeWriteResponse.ts:228-258
-// at db91886c: existence, writable, write privilege, timed, then the
+// at effbe2151: existence, writable, write privilege, timed, then the
 // fabric), and the check comes before the DataVersion (:261-264).
 func TestWriteFabricScopedGateOrder(t *testing.T) {
 	t.Parallel()

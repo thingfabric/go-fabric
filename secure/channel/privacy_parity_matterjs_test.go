@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2022 Project CHIP Authors, Apache-2.0.
 
 package channel_test
 
 // A port of matter.js packages/protocol/test/codec/MessagePrivacyTest.ts at
-// 862ad75f: the privacy nonce, key derivation and header obfuscation
-// against the CHIP vectors.
+// effbe2151: the privacy nonce, key derivation and header obfuscation
+// against connectedhomeip's vectors at 043d5633: the nonce of
+// src/transport/tests/TestCryptoContext.cpp:42-44, the keys and the header of
+// src/transport/tests/TestSessionManagerDispatch.cpp:261-262 and TestSessionManagerDispatch.cpp:314-318.
 
 import (
 	"bytes"
@@ -104,8 +106,8 @@ func TestMessagePrivacyBuildNonce(t *testing.T) {
 	t.Run("rejects a MIC that is not 16 bytes", func(t *testing.T) {
 		t.Parallel()
 		_, err := channel.PrivacyNonce(0x002a, mustHex(t, "c5a0063ad5d2518191400d"))
-		if !errors.Is(err, channel.ErrPrivacyMICShort) || !strings.Contains(err.Error(), "requires a 16-byte MIC") {
-			t.Fatalf("err = %v, want ErrPrivacyMICShort naming the 16-byte MIC", err)
+		if !errors.Is(err, channel.ErrPrivacyMICShort) || !strings.Contains(err.Error(), "want 16 bytes") {
+			t.Fatalf("err = %v, want ErrPrivacyMICShort naming the 16 bytes", err)
 		}
 	})
 }

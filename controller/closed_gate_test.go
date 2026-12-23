@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -115,7 +115,7 @@ func TestMethodsDuringClose(t *testing.T) {
 			_, _, _, _ = c.BDX(), c.SoftwareUpdates(), c.BorderRouters(), c.CameraRequestor()
 		},
 		"lists": func() {
-			_, _ = c.Nodes(), c.Inventory()
+			_, _, _ = c.Nodes(), c.Inventory(), c.UnfinishedDecommissions()
 			_ = c.SessionDiagnostics()
 			_ = c.DiagnoseMDNS()
 		},

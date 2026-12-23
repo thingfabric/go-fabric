@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientNodePhysicalPropertiesTest.ts
-// at 862ad75f: the controller retains a peer's physical properties across
+// at effbe2151: the controller retains a peer's physical properties across
 // teardown and evaluates them again once the node is back. matter.js holds
 // a live accessor object; client.Node.Properties returns a value, frozen
 // from Stop until Start, so the port compares values where matter.js also

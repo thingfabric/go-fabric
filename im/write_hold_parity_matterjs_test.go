@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the chunked-write hold cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at db91886c
-// (:1615-1926, #4768): an attribute a chunked write holds is answered BUSY
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at effbe2151
+// (:1619-1973): an attribute a chunked write holds is answered BUSY
 // to another exchange's concrete write and skipped by its wildcard write;
 // the hold moves with the chunk and lasts until the chunk's writes are done;
 // a write that fits one message holds nothing.
@@ -134,7 +134,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1667-1731.
+	// InteractionProtocolTest.ts:1681-1745.
 	t.Run("releases the attribute a chunked write held once the write moves to another attribute", func(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
@@ -173,7 +173,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1783-1823: the competing write overlaps the
+	// InteractionProtocolTest.ts:1840-1880: the competing write overlaps the
 	// first chunk's write — the hold is taken before the value is applied.
 	t.Run("answers BUSY to a write that overlaps another exchange's first chunk of the same attribute", func(t *testing.T) {
 		t.Parallel()

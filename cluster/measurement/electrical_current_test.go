@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package measurement
 
@@ -52,12 +52,17 @@ func TestElectricalPowerCurrentKind(t *testing.T) {
 			if got := slices.Contains(s.MatterDescribe().Attributes, epmdef.AttrFrequency); got != c.frequency {
 				t.Errorf("%s: Frequency served %v, want %v", c.name, got, c.frequency)
 			}
+			if got := slices.Contains(s.MatterDescribe().Reportable, epmdef.AttrFrequency); got != c.frequency {
+				t.Errorf("%s: Frequency reported %v, want %v", c.name, got, c.frequency)
+			}
 			if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrFrequency); ok != c.frequency {
 				t.Errorf("%s: Frequency read %v, want %v", c.name, ok, c.frequency)
 			}
 			acc, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
-			list, _ := acc.([]AccuracyStruct)
-			hasFreq := slices.ContainsFunc(list, func(a AccuracyStruct) bool { return a.MeasurementType == uint16(epmdef.MeasurementTypeFrequency) })
+			list, _ := acc.([]epmdef.MeasurementAccuracyStruct)
+			hasFreq := slices.ContainsFunc(list, func(a epmdef.MeasurementAccuracyStruct) bool {
+				return a.MeasurementType == epmdef.MeasurementTypeFrequency
+			})
 			if hasFreq != c.frequency {
 				t.Errorf("%s: Accuracy %+v lists Frequency %v, want %v", c.name, list, hasFreq, c.frequency)
 			}

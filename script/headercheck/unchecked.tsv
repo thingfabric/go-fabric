@@ -1,0 +1,93 @@
+# pattern	checks	class	reason
+*.der	header,overlap	data	binary: a certificate or a signature
+*.json	header,overlap	data	JSON has no comments; NOTICE and THIRD-PARTY-NOTICES.md name what is derived
+*.md	header	own	a page has no file header; its text is measured
+.github/dependabot.yml	header	own	configuration of a service; its comments are measured
+.github/workflows/	header	own	workflow configuration; its comments are measured
+.gitignore	header,overlap	own	a list of patterns
+.golangci.yaml	header	own	tool configuration; its comments are measured
+AUTHORS	header,overlap	own	the list the header names
+LICENSE	header,overlap	third party	the licence text, verbatim
+LICENSE-*.txt	header,overlap	third party	a third party's licence text, verbatim
+NOTICE	header,overlap	own	the notice itself
+ble/bluez/LICENSE	header,overlap	third party	the licence text, verbatim
+ble/bluez/NOTICE	header,overlap	own	the notice itself
+ble/bluez/go.mod	header,overlap	own	written by the go command
+ble/bluez/go.sum	header,overlap	generated	written by the go command
+ble/bluez/licenses/	header,overlap	third party	licence texts and notices of third parties, verbatim
+ble/esphome/LICENSE	header,overlap	third party	the licence text, verbatim
+ble/esphome/NOTICE	header,overlap	own	the notice itself
+ble/esphome/go.mod	header,overlap	own	written by the go command
+ble/esphome/go.sum	header,overlap	generated	written by the go command
+ble/esphome/licenses/	header,overlap	third party	licence texts and notices of third parties, verbatim
+cluster/specserver/testdata/bits.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/bounds.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/conformance.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/defaults.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/fields.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/switch/testdata/transcripts.golden	header,overlap	data	test data: the digests a test compares with
+controller/dcl/snapshot/data/SOURCE	header,overlap	data	the record of a download
+docs/requirements.in	header,overlap	own	a list of packages
+docs/requirements.txt	header,overlap	generated	a list of packages, written by pip-compile
+endpoint/testdata/condition_scopes.golden	header,overlap	data	test data: the judgements a test compares with
+endpoint/testdata/stored_acl_decisions_713.golden	header,overlap	data	test data: the decisions a test compares with
+examples/ble-wifi-light/go.mod	header,overlap	own	written by the go command
+examples/ble-wifi-light/go.sum	header,overlap	generated	written by the go command
+go.mod	header,overlap	own	written by the go command
+go.sum	header,overlap	generated	written by the go command
+internal/chiptool/long-exercised-paths.txt	header,overlap	own	a list of paths a test reads
+internal/chiptool/testdata/pics-camera-sim/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-fabric-sync-sim/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-icd/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-jointfabric-sim/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-tc/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-thermostat-schedules/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-thread/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-timesync-full/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-tls-sim/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics-wifi-sim/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/pics/	header,overlap	generated	PICS slices make generates from the running daemon
+internal/chiptool/testdata/reference-bridge.pics	header,overlap	generated	a PICS file: codes and values
+licenses/	header,overlap	third party	licence texts and notices of third parties, verbatim
+mkdocs.yml	header	own	tool configuration; its comments are measured
+notes/briefs/reports/BX3-scripts/	header	own	scripts kept with a dated report; their comments are measured
+notes/briefs/reports/BX4-scripts/	header	own	scripts kept with a dated report; their comments are measured
+notes/parity/matter/	header	own	fixture generators without a header line, which run inside the matter.js tree; their comments are measured
+notes/reads/2026-12-21-gkm-max64-probe.js	header	own	a probe kept with a dated read; its comments are measured
+script/aheadcheck/caught-up.txt	header,overlap	own	a list a check reads
+script/citecheck/chip.json	header	generated	a list its guard writes from the tree
+script/citecheck/drift.json	header	generated	a list its guard writes from the tree
+script/citecheck/registers.json	header	generated	a list its guard writes from the tree
+script/citecheck/summary.md	header	generated	a list its guard writes from the tree
+script/citecheck/testdata/sample.go.txt	header	own	a test fixture whose line numbers a test states; its comments are measured
+script/extract-levels-from-matter-js.ts	header	own	a script without a header line; its comments are measured
+script/headercheck/carried.tsv	header,overlap	own	a list of paths
+script/headercheck/kept.tsv	header,overlap	own	a list of paths
+script/headercheck/chip.tsv	header,overlap	own	a list of paths
+script/headercheck/compared.tsv	header,overlap	generated	a list of paths and lines
+script/headercheck/decided.tsv	header,overlap	own	a list of paths and hashes
+script/headercheck/exempt.tsv	header,overlap	own	a list of paths
+script/headercheck/judging.tsv	header,overlap	own	a list of words
+script/headercheck/licences.tsv	header,overlap	own	the names and licences of projects, data of the check
+script/headercheck/notices.tsv	header,overlap	generated	a list of paths and notices
+script/headercheck/overlap.json	header	generated	a list its guard writes from the tree
+script/headercheck/parallel.tsv	header,overlap	generated	a list of paths
+script/headercheck/plants.tsv	header,overlap	generated	a list of rates
+script/headercheck/reads.tsv	header,overlap	own	a list of paths and hashes
+script/headercheck/spectext.tsv	header,overlap	generated	a list of paths and hashes
+script/headercheck/unchecked.tsv	header,overlap	own	this list
+script/headercheck/worded.tsv	header,overlap	data	texts written to be found, each with the passage it is of
+script/headercheck/works.tsv	header,overlap	own	a list of works
+script/reachability/inventory.json	header	generated	a list its guard writes from the tree
+script/reachability/summary.md	header	generated	a list its guard writes from the tree
+script/reachability/testdata/edges/go.mod	header,overlap	own	the module file of a test fixture
+script/reachability/testdata/fixture/go.mod	header,overlap	own	the module file of a test fixture
+script/requiredchecks/required.txt	header,overlap	own	a list of job names
+secure/mattercert/testdata/fuzz/	header,overlap	data	fuzz corpus: input bytes
+secure/setup/testdata/fuzz/	header,overlap	data	fuzz corpus: input bytes
+tlv/testdata/fuzz/	header,overlap	data	fuzz corpus: input bytes
+wifi/wpasupplicant/LICENSE	header,overlap	third party	the licence text, verbatim
+wifi/wpasupplicant/NOTICE	header,overlap	own	the notice itself
+wifi/wpasupplicant/go.mod	header,overlap	own	written by the go command
+wifi/wpasupplicant/go.sum	header,overlap	generated	written by the go command
+wifi/wpasupplicant/licenses/NOTICE-connectedhomeip.txt	header,overlap	third party	a third party's notice, verbatim

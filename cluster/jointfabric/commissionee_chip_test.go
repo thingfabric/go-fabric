@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // JCMCommissionee: a port of connectedhomeip
 // src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp
-// at 6170af84 (13 TEST_F), by meaning. chip's ProgressionJCMCommissionee
-// (:102-134) is a commissionee whose perform records the stages;
-// SingleStageJCMCommissionee (:139-345) runs one stage on its overridden
-// reads, here a fakeReach; the use-after-free cases (:684-838) become the
-// verification's context, which the fail-safe ends.
+// at 043d5633, by meaning (its case of the root key's length is in
+// jcm_attempt_chip_test.go). Its fixture that records the stages is
+// the whole run over a recordingReach, the one that runs a single stage a call
+// of the step; its cases of a commissionee freed under a read in flight are
+// the end of the verification's context, which the fail-safe brings.
 package jointfabric
 
 import (
@@ -18,84 +18,33 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
-// progression is ProgressionJCMCommissionee (:102-134).
-type progression struct {
-	c      *commissionee
-	stages []jcm.Stage
-}
-
-func newProgression(t *testing.T, endpoint datatype.EndpointNumber) *progression {
+// resultOf is the result of one step.
+func resultOf(t *testing.T, do func(context.Context) (jcm.Result, error)) jcm.Result {
 	t.Helper()
-	fx := newAdminFixture(t, AdministratorConfig{})
-	p := &progression{c: fx.a.newCommissionee(3, endpoint)}
-	p.c.perform = func(_ context.Context, s jcm.Stage) { p.stages = append(p.stages, s) }
-	return p
+	r, _ := do(t.Context())
+	return r
 }
 
-// singleStage is SingleStageJCMCommissionee (:139-167): it runs one stage.
-func singleStage(fx *adminFixture, endpoint datatype.EndpointNumber, stage jcm.Stage) *commissionee {
-	c := fx.a.newCommissionee(3, endpoint)
-	c.next = func(s jcm.Stage) jcm.Stage {
-		if s == stage {
-			return jcm.StageComplete
-		}
-		return stage
-	}
-	return c
-}
+// TestNextStageFollowsExpectedOrder and TestSuccessfulProgressionAdvancesAllStages
+// (TestJCMCommissionee.cpp:387-457) are TestCommissioneeStageOrder, and
+// TestRun of client/jcm for the order of any steps.
 
-// stageResult runs c and returns the result its one stage finished with.
-func stageResult(t *testing.T, c *commissionee) jcm.Result {
-	t.Helper()
-	return c.run(t.Context())
-}
-
-// TestNextStageFollowsExpectedOrder is :382-408.
-func TestNextStageFollowsExpectedOrder(t *testing.T) {
-	order := []jcm.Stage{jcm.StageIdle, jcm.StageStoringEndpointID, jcm.StageReadingCommissionerAdminFabricIndex, jcm.StagePerformingVendorIDVerification, jcm.StageCrossCheckingAdministratorIDs, jcm.StageComplete}
-	for i := 0; i+1 < len(order); i++ {
-		if got := nextCommissioneeStage(order[i]); got != order[i+1] {
-			t.Errorf("after %s: %s, want %s", order[i], got, order[i+1])
-		}
-	}
-}
-
-// TestSuccessfulProgressionAdvancesAllStages is :410-452.
-func TestSuccessfulProgressionAdvancesAllStages(t *testing.T) {
-	p := newProgression(t, 2)
-	p.c.start(t.Context())
-	want := make([]jcm.Stage, 0, 5)
-	want = append(want, jcm.StageStoringEndpointID)
-	for _, s := range []jcm.Stage{jcm.StageStoringEndpointID, jcm.StageReadingCommissionerAdminFabricIndex, jcm.StagePerformingVendorIDVerification, jcm.StageCrossCheckingAdministratorIDs} {
-		if !slices.Equal(p.stages, want) {
-			t.Fatalf("stages %v, want %v", p.stages, want)
-		}
-		p.c.machine.Finished(s, jcm.Success)
-		want = append(want, nextCommissioneeStage(s))
-	}
-	p.c.machine.Finished(jcm.StageComplete, jcm.Success)
-	if !p.c.done || p.c.result != jcm.Success {
-		t.Fatalf("completion %v %v", p.c.done, p.c.result)
-	}
-}
-
-// TestErrorDuringStagePropagatesToCompletion is :454-479.
+// TestErrorDuringStagePropagatesToCompletion is TestJCMCommissionee.cpp:459-484.
 func TestErrorDuringStagePropagatesToCompletion(t *testing.T) {
-	p := newProgression(t, 3)
-	p.c.start(t.Context())
-	p.c.machine.Finished(jcm.StageStoringEndpointID, jcm.InternalError)
-	if !p.c.done || p.c.result != jcm.InternalError {
-		t.Fatalf("completion %v %v", p.c.done, p.c.result)
+	fx := newExitFixture(t)
+	fx.endpoint = jcm.InvalidEndpointID
+	fx.attach()
+	if r := fx.a.newCommissionee(fx.fabric, fx.endpoint).run(t.Context()); r != jcm.InvalidAdministratorEndpointID || len(fx.reach.calls) != 0 {
+		t.Fatalf("result %s after the calls %v", r, fx.reach.calls)
 	}
 }
 
-// TestStoreEndpointIdSuccess is :481-504.
+// TestStoreEndpointIdSuccess is TestJCMCommissionee.cpp:486-509.
 func TestStoreEndpointIdSuccess(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
-	if r := stageResult(t, singleStage(fx, 55, jcm.StageStoringEndpointID)); r != jcm.Success {
+	if r := resultOf(t, fx.a.newCommissionee(3, 55).storeEndpointID); r != jcm.Success {
 		t.Fatalf("result %s", r)
 	}
 	if got := fx.a.PeerAdministratorEndpoint(); got != 55 {
@@ -103,11 +52,11 @@ func TestStoreEndpointIdSuccess(t *testing.T) {
 	}
 }
 
-// TestStoreEndpointIdError is :506-529.
+// TestStoreEndpointIdError is TestJCMCommissionee.cpp:511-534.
 func TestStoreEndpointIdError(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
-	_ = stageResult(t, singleStage(fx, 55, jcm.StageStoringEndpointID))
-	if r := stageResult(t, singleStage(fx, jcm.InvalidEndpointID, jcm.StageStoringEndpointID)); r != jcm.InvalidAdministratorEndpointID {
+	_ = resultOf(t, fx.a.newCommissionee(3, 55).storeEndpointID)
+	if r := resultOf(t, fx.a.newCommissionee(3, jcm.InvalidEndpointID).storeEndpointID); r != jcm.InvalidAdministratorEndpointID {
 		t.Fatalf("result %s", r)
 	}
 	if got := fx.a.PeerAdministratorEndpoint(); got != 55 {
@@ -115,29 +64,29 @@ func TestStoreEndpointIdError(t *testing.T) {
 	}
 }
 
-// TestReadCommissionerAdminFabricIndexSuccess is :531-545.
+// TestReadCommissionerAdminFabricIndexSuccess is TestJCMCommissionee.cpp:536-550.
 func TestReadCommissionerAdminFabricIndexSuccess(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	fx.a.reach = &fakeReach{f: fx.f, adminIndex: 1}
-	c := singleStage(fx, 77, jcm.StageReadingCommissionerAdminFabricIndex)
-	if r := stageResult(t, c); r != jcm.Success || c.info.AdminFabricIndex != 1 {
+	c := fx.a.newCommissionee(3, 77)
+	if r := resultOf(t, c.readCommissionerAdminFabricIndex); r != jcm.Success || c.info.AdminFabricIndex != 1 {
 		t.Fatalf("result %s, index %d", r, c.info.AdminFabricIndex)
 	}
 	// A failed read and a null index are ReadAdminAttributeFailed, index 0
-	// InvalidAdministratorFabricIndex (:185-211).
+	// InvalidAdministratorFabricIndex.
 	for _, r := range []*fakeReach{{f: fx.f, readErr: errors.New("read")}, {f: fx.f, null: true}} {
 		fx.a.reach = r
-		if got := stageResult(t, singleStage(fx, 77, jcm.StageReadingCommissionerAdminFabricIndex)); got != jcm.ReadAdminAttributeFailed {
+		if got := resultOf(t, fx.a.newCommissionee(3, 77).readCommissionerAdminFabricIndex); got != jcm.ReadAdminAttributeFailed {
 			t.Errorf("result %s", got)
 		}
 	}
 	fx.a.reach = &fakeReach{f: fx.f, adminIndex: 0}
-	if got := stageResult(t, singleStage(fx, 77, jcm.StageReadingCommissionerAdminFabricIndex)); got != jcm.InvalidAdministratorFabricIndex {
+	if got := resultOf(t, fx.a.newCommissionee(3, 77).readCommissionerAdminFabricIndex); got != jcm.InvalidAdministratorFabricIndex {
 		t.Errorf("index 0: %s", got)
 	}
 }
 
-// TestReadAdminFabricsPopulatesCommissionerInfo is :547-578.
+// TestReadAdminFabricsPopulatesCommissionerInfo is TestJCMCommissionee.cpp:552-583.
 func TestReadAdminFabricsPopulatesCommissionerInfo(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 78)
@@ -154,7 +103,7 @@ func TestReadAdminFabricsPopulatesCommissionerInfo(t *testing.T) {
 	}
 }
 
-// TestReadAdminCertsPopulatesCommissionerRcac is :580-607.
+// TestReadAdminCertsPopulatesCommissionerRcac is TestJCMCommissionee.cpp:615-642.
 func TestReadAdminCertsPopulatesCommissionerRcac(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 79)
@@ -171,7 +120,7 @@ func TestReadAdminCertsPopulatesCommissionerRcac(t *testing.T) {
 	}
 }
 
-// TestReadAdminNOCsPopulatesCommissionerCerts is :609-641.
+// TestReadAdminNOCsPopulatesCommissionerCerts is TestJCMCommissionee.cpp:644-676.
 func TestReadAdminNOCsPopulatesCommissionerCerts(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 80)
@@ -184,7 +133,7 @@ func TestReadAdminNOCsPopulatesCommissionerCerts(t *testing.T) {
 	}
 }
 
-// TestValidateAdministratorIdsMatch is :643-682.
+// TestValidateAdministratorIdsMatch is TestJCMCommissionee.cpp:678-717.
 func TestValidateAdministratorIdsMatch(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	c := fx.a.newCommissionee(3, 92)
@@ -212,41 +161,34 @@ func TestValidateAdministratorIdsMatch(t *testing.T) {
 	}
 }
 
-// TestPerformVendorIdVerificationCompletesOnceOnReadFailure is :684-743: a
-// failed commissioner read completes the stage once, with
-// VendorIDVerificationFailed, and does not go on to the signing.
+// TestPerformVendorIdVerificationCompletesOnceOnReadFailure is
+// TestJCMCommissionee.cpp:761-778: a failed read of the commissioner ends the
+// verification with VendorIDVerificationFailed, and nothing after it runs.
 func TestPerformVendorIdVerificationCompletesOnceOnReadFailure(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
-	reach := &fakeReach{f: fx.f, adminIndex: 3, fabricsErr: errors.New("read")}
-	fx.a.reach = reach
-	completions := 0
-	c := singleStage(fx, 41, jcm.StagePerformingVendorIDVerification)
-	c.start(t.Context())
-	c.machine.Complete = func(jcm.Result) { completions++ }
-	if !c.done || c.result != jcm.VendorIDVerificationFailed {
-		t.Fatalf("result %v %s", c.done, c.result)
-	}
-	c.machine.Finished(jcm.StagePerformingVendorIDVerification, jcm.Success)
-	if completions != 0 || reach.signs != 0 {
-		t.Fatalf("completed again (%d) or signed (%d)", completions, reach.signs)
+	fx := newExitFixture(t)
+	fx.reach.fabricsErr = errors.New("read")
+	fx.attach()
+	r := fx.a.newCommissionee(fx.fabric, fx.endpoint).run(t.Context())
+	if want := []string{"AdministratorFabricIndex", "Fabrics"}; r != jcm.VendorIDVerificationFailed || !slices.Equal(fx.reach.calls, want) {
+		t.Fatalf("result %s after the calls %v, want %v", r, fx.reach.calls, want)
 	}
 }
 
 // TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure
-// is :745-765: after the failure nothing of the verification runs on — the
-// commissioner is not asked to sign.
+// is TestJCMCommissionee.cpp:784-801: after the failure nothing of the
+// verification runs on; the commissioner is not asked to sign.
 func TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	reach := &fakeReach{f: fx.f, adminIndex: 3, fabricsErr: errors.New("read")}
 	fx.a.reach = reach
-	if r := stageResult(t, singleStage(fx, 41, jcm.StagePerformingVendorIDVerification)); r != jcm.VendorIDVerificationFailed || reach.signs != 0 {
+	if r := resultOf(t, fx.a.newCommissionee(3, 41).performVendorIDVerification); r != jcm.VendorIDVerificationFailed || reach.signs != 0 {
 		t.Fatalf("result %s, signs %d", r, reach.signs)
 	}
 }
 
-// TestFailSafeAsyncReadUseAfterFree is :767-838: the fail-safe ends an
-// announcement whose read is in flight; the late answer completes nothing
-// and the fabric's VID stays unverified.
+// TestFailSafeAsyncReadUseAfterFree is TestJCMCommissionee.cpp:845-873: the
+// fail-safe ends an announcement whose read is in flight; the late answer
+// completes nothing and the fabric's VID stays unverified.
 func TestFailSafeAsyncReadUseAfterFree(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
 	reach := &fakeReach{f: fx.f, adminIndex: 3, block: true, waiting: make(chan struct{})}
@@ -257,7 +199,7 @@ func TestFailSafeAsyncReadUseAfterFree(t *testing.T) {
 		done <- err
 	}()
 	<-reach.waiting
-	fx.a.OnFailSafeExpired(t.Context())
+	fx.a.OnFailSafeExpired(t.Context(), 3)
 	if err := <-done; statusOf(err) != 0x01 {
 		t.Fatalf("announce = %v, want FAILURE", err)
 	}

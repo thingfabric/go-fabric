@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 // This file, gridconditions.go, commoditymetering.go and
 // commoditytariff.go add the energy-market clusters the ElectricalEnergyTariff
@@ -30,6 +30,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp: the detail filter and the checks of a price.
 
 // CommodityPrice (0x0095). One chip source carries its rules, cited below
 // by file name and line: CommodityPriceCluster.cpp and
@@ -145,16 +148,16 @@ func validatePrice(p cp.CommodityPriceStruct) error {
 	constraint := func(msg string) error {
 		return spec.Errorf(contract.StatusConstraintError, "%s", "energy: CommodityPrice: "+msg)
 	}
-	if !p.PeriodEnd.Null && p.PeriodStart > p.PeriodEnd.Value { // :93-94
+	if !p.PeriodEnd.Null && p.PeriodStart > p.PeriodEnd.Value {
 		return constraint("PeriodEnd before PeriodStart")
 	}
-	if p.Price == nil && p.PriceLevel == nil { // :97
+	if p.Price == nil && p.PriceLevel == nil {
 		return constraint("neither Price nor PriceLevel")
 	}
-	if p.Description != nil && len(*p.Description) > commodityPriceMaxDescriptionLength { // :98
+	if p.Description != nil && len(*p.Description) > commodityPriceMaxDescriptionLength {
 		return constraint("Description too long")
 	}
-	if p.Components != nil { // :100-109
+	if p.Components != nil {
 		if len(*p.Components) > commodityPriceMaxComponentsPerPriceEntry {
 			return constraint("too many Components")
 		}
@@ -350,13 +353,13 @@ func (s *CommodityPriceServer) getDetailedPrice(_ context.Context, fields any) (
 	if err != nil {
 		return nil, err
 	}
-	if !validDetails(details) { // :341
+	if !validDetails(details) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: GetDetailedPriceRequest: invalid Details")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	resp := cp.GetDetailedPriceResponse{CurrentPrice: spec.NullOf[cp.CommodityPriceStruct]()}
-	if s.current != nil { // GetCurrentPrice, :272-284
+	if s.current != nil { // GetCurrentPrice
 		resp.CurrentPrice = spec.ValueOf(filterDetails(*s.current, details))
 	}
 	return resp, nil
@@ -369,13 +372,13 @@ func (s *CommodityPriceServer) getDetailedForecast(_ context.Context, fields any
 	if err != nil {
 		return nil, err
 	}
-	if !validDetails(details) { // :355
+	if !validDetails(details) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "energy: GetDetailedForecastRequest: invalid Details")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]cp.CommodityPriceStruct, len(s.forecast))
-	for i, p := range s.forecast { // :361-371
+	for i, p := range s.forecast {
 		out[i] = filterDetails(p, details)
 	}
 	return cp.GetDetailedForecastResponse{PriceForecast: out}, nil

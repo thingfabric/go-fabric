@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational_test
 
@@ -17,7 +17,7 @@ import (
 // CompleteEstablishment. There is no install of an established responder
 // session (review wave B, #75).
 func openStaked(m *operational.Manager, s operational.Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
-	e, err := m.OpenEstablishing(s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, nil)
+	e, err := m.OpenEstablishing(s, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, PeerCATs: peerCATs, Keys: keys})
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func openPaseFresh(m *operational.Manager, localNodeID, peerNodeID datatype.Node
 	if err != nil {
 		return nil, err
 	}
-	return m.OpenFromPase(s, localNodeID, peerNodeID, peerSessionID, sharedSecret, nil)
+	return m.OpenFromPase(s, operational.PASESession{LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, SharedSecret: sharedSecret})
 }
 
 // openSigmaAdvertised is openSigmaFresh for a peer that stated the
@@ -57,7 +57,7 @@ func openSigmaAdvertised(m *operational.Manager, fabricIndex datatype.FabricInde
 	if err != nil {
 		return nil, err
 	}
-	e, err := m.OpenEstablishing(s, fabricIndex, localNodeID, peerNodeID, 0, nil, keys, p)
+	e, err := m.OpenEstablishing(s, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, Keys: keys, PeerParameters: p})
 	if err != nil {
 		return nil, err
 	}

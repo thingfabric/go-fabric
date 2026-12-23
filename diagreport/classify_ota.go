@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -20,11 +20,11 @@ const (
 	bdxTransferFailedUnknown = 0x1F
 	// otaBusyRetries is how often a requestor retries a Busy provider
 	// (matter.js MAX_BUSY_RETRIES,
-	// OtaSoftwareUpdateRequestorServer.ts:61, :669-688; chip
+	// OtaSoftwareUpdateRequestorServer.ts:63, :678-697; chip
 	// kMaxBusyProviderRetryCount, DefaultOTARequestorDriver.h:117,
 	// DefaultOTARequestorDriver.cpp:222-229, :363, :517-521 — three each);
 	// the Busy answer after the last retry, the fourth in a row, is the
-	// finding (chip then moves on to its next provider, :223-227).
+	// finding (chip asks the next provider then, :223-227).
 	otaBusyRetries = 3
 	// otaRestartGrace is the time after an apply's delay in which a
 	// restarted node is expected back (matter.js RebootResubscribeArmer,
@@ -209,8 +209,9 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 				return CodeOTAPeerStuckDownloading
 			}
 			if code == bdxBadMessageContent {
-				// matter.js: an empty block, BdxMessenger.ts:204-206 at db91886c
-				// (fact note §D.1); the verdict is inferred, [otaImageRejectInferred].
+				// matter.js: an empty Block, InboundFlow.ts:87-89 at effbe2151, or
+				// one above the negotiated size, :90-95 (fact note
+				// §D.1); the verdict is inferred, [otaImageRejectInferred].
 				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block, not for a refused image.")
 				return CodeOTAImageRejected
 			}

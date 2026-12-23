@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"sort"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -18,15 +17,13 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// TestBoundNodeTypesAreComputed holds the generator's list of bound
-// expression nodes (boundOperators, boundFunctions, a reference, a dotted
-// reference, a number) against the runtime that computes them
-// (cluster/specserver/bound_expr.go): for each node type the generator accepts,
-// a "max" bound stated with it refuses the value above what it computes.
-// A node type the runtime does not know has no number and admits every
-// value — the degradation checkBoundExpr refuses at generation
-// (R2-P0-par-B05) — so a type accepted here without the runtime's half
-// fails this test.
+// TestBoundNodeTypesAreComputed holds the bound expressions the generator
+// reads (boundOperators, a reference, a dotted reference, a number) against
+// the runtime that computes them (cluster/specserver/bound_expr.go): for
+// each node type a "max" bound stated with it refuses the value above what
+// it computes. A node the runtime does not know has no number and admits
+// every value, so a type accepted here without the runtime's half fails
+// this test (R2-P0-par-B05).
 func TestBoundNodeTypesAreComputed(t *testing.T) {
 	t.Parallel()
 	const ref = `{"type":"reference","name":"peer"}`
@@ -45,17 +42,9 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 		"reference": {`{"type":"+","lhs":` + ref + `,"rhs":1}`, 41},
 		".":         {`{"type":"+","lhs":{"type":".","lhs":{"type":"reference","name":"limits"},"rhs":{"type":"reference","name":"max"}},"rhs":1}`, 31},
 	}
-	// Every node type of the generator's lists has a case.
-	var listed []string
-	for _, m := range []map[string]bool{boundOperators, boundFunctions} {
-		for name := range m {
-			listed = append(listed, name)
-		}
-	}
-	sort.Strings(listed)
-	for _, name := range listed {
-		if _, ok := cases[name]; !ok {
-			t.Errorf("node type %q is accepted by the generator and has no case here", name)
+	for _, o := range boundOperators {
+		if _, ok := cases[o.node]; !ok {
+			t.Errorf("node type %q is accepted by the generator and has no case here", o.node)
 		}
 	}
 
@@ -69,7 +58,7 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 		}
 		return nil, false
 	}
-	mandatory := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	mandatory := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	attr := func(id uint32, name string, typ spec.Type, c spec.Constraint) spec.Attribute {
 		return spec.Attribute{
 			ID: matterid.AttributeID(id), Name: name, Type: typ, Conformance: mandatory, Constraint: c,
@@ -78,9 +67,13 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 	}
 	admits := func(t *testing.T, expr string, value uint64) bool {
 		t.Helper()
+		bound, err := boundOf(json.RawMessage(expr), "uint8", "integer")
+		if err != nil {
+			t.Fatalf("the generator refuses %s: %v", expr, err)
+		}
 		uint8Type := spec.Type{Kind: spec.KindUint, Bits: 8}
 		inst, err := specserver.NewElements(&spec.Cluster{ID: 0xFFF1_FC03, Name: "Bound", Revision: 1, Attributes: []spec.Attribute{
-			attr(0, "Test", uint8Type, spec.Constraint{Text: "max …", Max: &spec.Bound{Expr: expr}}),
+			attr(0, "Test", uint8Type, spec.Constraint{Text: "max …", Max: &bound}),
 			attr(1, "Peer", uint8Type, spec.Constraint{}),
 			attr(2, "Limits", uint8Type, spec.Constraint{}),
 		}}, specserver.Selection{})
@@ -104,21 +97,18 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 	slices.Sort(names)
 	for _, name := range names {
 		c := cases[name]
-		if err := checkBoundExpr(json.RawMessage(c.expr)); err != nil {
-			t.Errorf("%s: the generator refuses %s: %v", name, c.expr, err)
-		}
 		if !admits(t, c.expr, c.max) || admits(t, c.expr, c.max+1) {
 			t.Errorf("%s: max %s does not hold at %d: the runtime computes another bound or none", name, c.expr, c.max)
 		}
 	}
 
-	// What the guard is for: a node type the runtime does not know admits
-	// every value, and the generator refuses it.
-	const unknown = `{"type":"%","lhs":6,"rhs":2}`
-	if !admits(t, unknown, 255) {
-		t.Errorf("the runtime refuses a value under the unknown node %s; this test's premise moved", unknown)
+	// What the guard is for: a bound without a number admits every value,
+	// so the generator refuses a node type it does not know and keeps a unit
+	// the type does not scale as one.
+	if _, err := boundOf(json.RawMessage(`{"type":"%","lhs":6,"rhs":2}`), "uint8", "integer"); err == nil {
+		t.Error("the generator accepts an unknown node")
 	}
-	if checkBoundExpr(json.RawMessage(unknown)) == nil {
-		t.Errorf("the generator accepts the unknown node %s", unknown)
+	if !admits(t, `{"type":"celsius","value":12.7}`, 255) {
+		t.Error("a unit its type does not scale refuses a value")
 	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -15,7 +15,7 @@ import (
 
 // The shared support of the ports of matter.js's device-type validation
 // service tests (packages/node/test/endpoint/validation/
-// validation-helpers.ts at 862ad75f): fake trees standing in for a node's
+// validation-helpers.ts at effbe2151): fake trees standing in for a node's
 // endpoints, and a service that judges each state of a tree as one
 // reassembly — the Go validator judges the whole tree once per Start or
 // Reassemble (ADR 0016), where matter.js judges what each construction

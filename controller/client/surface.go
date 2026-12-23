@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -52,10 +52,13 @@ type (
 	// subscriptions with the peer — matter.js keepSubscriptions true);
 	// Updated, called with every report that carries data, the priming
 	// report too, on the report's exchange (keep it short); Closed,
-	// called once the subscription ended; Sustain, which re-establishes a
-	// lost subscription. The [Subscription] it returns ends with
+	// called once the subscription ended; Sustain ([SustainOptions]), which
+	// re-establishes a lost subscription. The [Subscription] it returns ends with
 	// [Subscription.Close] or with the node; its Done channel closes then.
 	SubscribeRequest = interaction.SubscribeRequest
+	// SustainOptions keep a subscription alive ([SubscribeRequest].Sustain);
+	// the zero value retries on the default schedule.
+	SustainOptions = interaction.SustainOptions
 	// Subscription is an established subscription: ID, MaxInterval, Done
 	// (closed when it ended) and Close (idempotent; the peer learns of it
 	// from the next report it sends).
@@ -114,7 +117,7 @@ type (
 	// offline): no session came up, so the request was never sent. It
 	// matches [exchange.ErrTransient]. matter.js PeerUnreachableError
 	// (packages/protocol/src/peer/PeerCommunicationError.ts:28-35 at
-	// db91886c), thrown by Peer.connect (Peer.ts:464-489); the client
+	// effbe2151), thrown by Peer.connect (Peer.ts:464-489); the client
 	// machinery's [peer.UnreachableError].
 	PeerUnreachableError = peer.UnreachableError
 
@@ -152,5 +155,6 @@ func EventAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, event datat
 	return EventPath{Endpoint: ep, Cluster: cluster, Event: event, HasEndpoint: true, HasCluster: true, HasEvent: true}
 }
 
-// Interval is d as the pointer a [SubscribeRequest]'s interval bounds take.
-func Interval(d time.Duration) *time.Duration { return interaction.Interval(d) }
+// Interval is d as an interval bound of a [SubscribeRequest] or of
+// [SubscribeOptions].
+func Interval(d time.Duration) peer.Setting[time.Duration] { return interaction.Interval(d) }

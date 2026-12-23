@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package quiescecheck guards that a cluster server type which runs
 // timers can stop them (review II, R2-P1-clu-02, guard G5; per receiver
@@ -71,12 +71,14 @@ const modulePath = "thingfabric.dev/go-fabric/"
 // that own them, each a finding to fix or to record there — the reason
 // says what the timer is, not that it is safe.
 var exceptions = map[string]string{
+	"cluster/energy.heldTimer": "a timer of DeviceEnergyManagementServer, whose MatterClose holds both it has",
 	// Helpers: each arms the timer of the type that holds it, which the
 	// rule holds instead.
 	"cluster.Quieter":                 "helper: the throttle of a quieter attribute; its holder quiesces it (Quieter.Stop)",
 	"cluster/transition.Engine":       "helper: the transition step timer; its holder quiesces it",
 	"cluster/transition.Command":      "helper: one command's scope over its Engine, whose holder quiesces it",
 	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterClose stops each (quiet.go)",
+	"cluster/light.quietAttribute":    "helper: embeds a quieter attribute's Quieter; ColorControlServer.MatterClose stops each (colorcontrol_transitions.go)",
 	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterClose closes every one (s.atomic.closeAll)",
 	"cluster/core.otaIdleTimer":       "helper: the OTA requestor's BDX idle timer, held by otaHTTPSWriter",
 	"cluster/core.otaHTTPSWriter":     "holds otaIdleTimer: the OTA download's idle timeout",
@@ -84,7 +86,7 @@ var exceptions = map[string]string{
 	// whether the timer outlives the server: each is its owner unit's.
 	"cluster/core.GeneralCommissioning":       "general_commissioning.go: the fail-safe watch timer (unit coresys)",
 	"cluster/core.OTASoftwareUpdateRequestor": "ota_requestor_query.go: the query timer and the update delay (unit coresys)",
-	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer, the disconnect and the connect / scan deadlines (unit coresec)",
+	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer and the disconnect (unit coresec)",
 	"cluster/levelcontrol.NativeSource":       "native.go: the ramp deadline of the host's native transition (unit applight)",
 	"cluster/levelcontrol.nativeDriven":       "holds NativeSource (unit applight)",
 }

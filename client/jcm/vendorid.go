@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package jcm
 
@@ -9,28 +9,17 @@ import (
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"math/big"
+	"slices"
 
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
-
-// FabricBindingVersion1 is the only fabric binding version
-// (CHIPCryptoPAL.cpp:936-943, kVersion1).
-const FabricBindingVersion1 uint8 = 1
-
-// ClientChallengeSize is the SignVIDVerificationRequest client challenge
-// (VendorIdVerificationClient.cpp:135, kVendorIdVerificationClientChallengeSize).
-const ClientChallengeSize = 32
-
-// attestationChallengeSize is a session's AttestationChallenge
-// (CHIPCryptoPAL.cpp:964, CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
-const attestationChallengeSize = 16
 
 // Errors of the Vendor ID Verification procedure.
 var (
@@ -42,29 +31,23 @@ var (
 	// (CHIP_ERROR_CERT_NOT_FOUND of the delegate).
 	ErrNoTrustAnchor = errors.New("jcm: no operational trust anchor")
 	// ErrSignature is a signature that does not verify — chip's
-	// CHIP_ERROR_INVALID_SIGNATURE (:95-96).
+	// CHIP_ERROR_INVALID_SIGNATURE (VendorIdVerificationClient.cpp:95-96).
 	ErrSignature = errors.New("jcm: VID verification signature does not verify")
-	// ErrBindingInput is a fabric binding input outside its form: a root
-	// public key, challenge or binding version chip refuses
-	// (CHIP_ERROR_INVALID_ARGUMENT, CHIPCryptoPAL.cpp:936-943, :964-971).
-	ErrBindingInput = errors.New("jcm: VID verification input out of form")
 	// ErrStatement is a VID Verification Statement that does not hold: not
 	// version 1 of its 85-byte form, no VVSC to check it with, a signer
 	// key identifier other than the VVSC's, or a VVSC that fails its
-	// profile (matter.js VendorIdVerification.ts:230-293 at db91886c).
+	// profile (matter.js VendorIdVerification.ts:230-293 at effbe2151).
 	ErrStatement = errors.New("jcm: VID Verification Statement does not verify")
 )
 
 // Statement layout, version 1 — VIDVerificationStatement := statement_version
 // || vid_verification_signer_skid || vid_verification_statement_signature
-// (chip CHIPCryptoPAL.h:127-141 at 6170af84, kVendorIdVerificationStatementV1Size
+// (chip CHIPCryptoPAL.h:127-141 at 043d5633, kVendorIdVerificationStatementV1Size
 // == 85; matter.js VERIFICATION_STATEMENT_VERSION 0x21,
 // VendorIdVerification.ts:36, VERIFICATION_STATEMENT_SIZE :44).
 const (
-	statementVersion1    = 0x21
-	statementSize        = 1 + 20 + 64
-	fabricBindingSize    = 1 + 65 + 8 + 2
-	tbsBindingMessageOff = 1 + ClientChallengeSize + attestationChallengeSize + 1
+	statementVersion1 = 0x21
+	statementSize     = 1 + 20 + 64
 )
 
 // Signer sends SignVIDVerificationRequest to the peer and returns its
@@ -111,20 +94,20 @@ func (adminRCACKey) ModuleRequestKey() {}
 // response callback :145-162.
 func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup TrustAnchorLookup, random io.Reader) error {
 	if signer == nil {
-		return ErrNoSession // :169-174
+		return ErrNoSession // VendorIdVerificationClient.cpp:169-174
 	}
 	if random == nil {
 		random = rand.Reader
 	}
-	challenge := make([]byte, ClientChallengeSize) // :135-137
+	challenge := make([]byte, attestation.VendorChallengeSize) // VendorIdVerificationClient.cpp:135-137
 	if _, err := io.ReadFull(random, challenge); err != nil {
 		return fmt.Errorf("jcm: client challenge: %w", err)
 	}
-	resp, attestation, err := signer.SignVIDVerification(ctx, info.AdminFabricIndex, challenge) // :142-143, :178-179
+	resp, sessionChallenge, err := signer.SignVIDVerification(ctx, info.AdminFabricIndex, challenge) // VendorIdVerificationClient.cpp:142-143, :178-179
 	if err != nil {
-		return err // :164-167
+		return err // VendorIdVerificationClient.cpp:164-167
 	}
-	return Verify(ctx, info, challenge, attestation, resp, lookup) // :158-161
+	return Verify(ctx, info, challenge, sessionChallenge, resp, lookup) // VendorIdVerificationClient.cpp:158-161
 }
 
 // Verify checks a SignVIDVerificationResponse against info: the fabric
@@ -134,29 +117,25 @@ func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup Trust
 // the chain against the globally trusted root lookup finds for the vendor
 // id and the RCAC's SubjectKeyID (step 12b). Mirrors
 // VendorIdVerificationClient.cpp:51-125 (Verify), :28-49
-// (VerifyNOCCertificateChain), CHIPCryptoPAL.cpp:933-958
-// (GenerateVendorFabricBindingMessage) and :960-990
+// (VerifyNOCCertificateChain), CHIPCryptoPAL.cpp:943-968
+// (GenerateVendorFabricBindingMessage) and :970-1000
 // (GenerateVendorIdVerificationToBeSigned). With a statement in info
 // (step 12a, which chip does not support, :103-104) the to-be-signed
 // message carries it, and [verifyStatement] checks it.
 func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallenge []byte, resp opcreds.SignVidVerificationResponse, lookup TrustAnchorLookup) error {
 	// The administrator's RCAC travels to SelfAnchored in the context.
 	ctx = context.WithValue(ctx, adminRCACKey{}, info.AdminRCAC)
-	rcac, err := mattercert.Decode(info.AdminRCAC) // :64-66
+	rcac, err := mattercert.Decode(info.AdminRCAC) // CHIPCryptoPAL.cpp:64-66
 	if err != nil {
 		return fmt.Errorf("jcm: RCAC: %w", err)
 	}
-	tbs, err := toBeSigned(info.AdminFabricIndex, clientChallenge, attestationChallenge, rcac.PublicKey, info.AdminFabricID, info.AdminVendorID) // :68-82
-	if err != nil {
-		return err
-	}
 	statement := info.AdminVIDVerificationStatement
-	if len(statement) > 0 {
-		// vendor_id_verification_tbs ends with the statement
-		// (CHIPCryptoPAL.h:150-155; VendorIdVerification.ts:89-91).
-		tbs = append(tbs, statement...)
+	binding := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: info.AdminFabricID, VendorID: info.AdminVendorID}
+	tbs, err := binding.ToBeSigned(clientChallenge, attestationChallenge, info.AdminFabricIndex, statement) // CHIPCryptoPAL.cpp:68-82
+	if err != nil {
+		return fmt.Errorf("jcm: %w", err)
 	}
-	noc, err := mattercert.Decode(info.AdminNOC) // :84-87
+	noc, err := mattercert.Decode(info.AdminNOC) // CHIPCryptoPAL.cpp:84-87
 	if err != nil {
 		return fmt.Errorf("jcm: NOC: %w", err)
 	}
@@ -164,19 +143,19 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: NOC: %w", err)
 	}
-	if !verifyRaw(nocKey, tbs, resp.Signature) { // :89-96
+	if !verifyRaw(nocKey, tbs, resp.Signature) { // CHIPCryptoPAL.cpp:89-96
 		return ErrSignature
 	}
-	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // :98-101
+	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // CHIPCryptoPAL.cpp:98-101
 		return err
 	}
 	if len(statement) > 0 {
-		return verifyStatement(ctx, info, tbs[tbsBindingMessageOff:tbsBindingMessageOff+fabricBindingSize], lookup)
+		return verifyStatement(ctx, info, binding, lookup)
 	}
 	if lookup == nil {
 		return ErrNoTrustAnchor
 	}
-	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID) // :110-114
+	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID()) // CHIPCryptoPAL.cpp:110-114
 	if err != nil {
 		return err
 	}
@@ -184,18 +163,18 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: globally trusted root: %w", err)
 	}
-	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // :116-120
+	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // CHIPCryptoPAL.cpp:116-120
 }
 
 // verifyStatement is step 12a, the VID Verification Statement path: the
 // statement is version 1 of its 85-byte form; the administrator's VVSC
-// holds the VVSC profile (mattercert.DecodeVVSC, Vvsc.ts at db91886c); its
+// holds the VVSC profile (mattercert.DecodeVVSC, Vvsc.ts at effbe2151); its
 // SubjectKeyID is the statement's signer key identifier; its key signed
 // statement_version || vendor_fabric_binding_message || signer_skid; and
 // a trust anchor of the vendor — lookup for the vendor id and the VVSC's
 // AuthorityKeyID — signed the VVSC. Mirrors matter.js
 // VendorIdVerification.verifyData (VendorIdVerification.ts:177-293 at
-// db91886c, the statement part :230-293) with three differences, each failing closed where matter.js
+// effbe2151, the statement part :230-293) with three differences, each failing closed where matter.js
 // does not: a statement without a VVSC fails (matter.js returns true,
 // "TODO Fail if not available!", :263-271); the VVSC's issuer is checked
 // against a trust anchor (a TODO at :232-240); and the statement signature
@@ -206,7 +185,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 // per fabric (SetVIDVerificationStatement, FabricDescriptorStruct field
 // 6) cannot have been signed over. A VVSC under an intermediate
 // certificate is refused: lookup's answer must have signed it.
-func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup TrustAnchorLookup) error {
+func verifyStatement(ctx context.Context, info *Info, binding attestation.VendorBinding, lookup TrustAnchorLookup) error {
 	s := info.AdminVIDVerificationStatement
 	if len(s) != statementSize {
 		return fmt.Errorf("%w: %d bytes, want %d", ErrStatement, len(s), statementSize)
@@ -222,24 +201,25 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 	if err != nil {
 		return fmt.Errorf("%w: VVSC: %w", ErrStatement, err)
 	}
-	if !bytes.Equal(vvsc.Extensions.SubjectKeyID, skid) {
+	if !bytes.Equal(vvsc.Extensions.SubjectKeyID(), skid) {
 		return fmt.Errorf("%w: the signer key identifier is not the VVSC's", ErrStatement)
 	}
 	key, err := vvsc.PublicKeyECDSA()
 	if err != nil {
 		return fmt.Errorf("%w: VVSC: %w", ErrStatement, err)
 	}
-	msg := make([]byte, 0, 1+fabricBindingSize+len(skid))
-	msg = append(msg, statementVersion1)
-	msg = append(msg, binding...)
-	msg = append(msg, skid...)
+	bound, err := binding.Message()
+	if err != nil {
+		return fmt.Errorf("jcm: %w", err)
+	}
+	msg := slices.Concat([]byte{statementVersion1}, bound, skid)
 	if !verifyRaw(key, msg, sig) {
 		return ErrSignature
 	}
 	if lookup == nil {
 		return ErrNoTrustAnchor
 	}
-	anchor, err := lookup(ctx, info.AdminVendorID, vvsc.Extensions.AuthorityKeyID)
+	anchor, err := lookup(ctx, info.AdminVendorID, vvsc.Extensions.AuthorityKeyID())
 	if err != nil {
 		return err
 	}
@@ -251,31 +231,6 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 		return fmt.Errorf("%w: VVSC issuer: %w", ErrStatement, err)
 	}
 	return nil
-}
-
-// toBeSigned is vendor_id_verification_tbs := version || client_challenge
-// || attestation_challenge || fabric_index || vendor_fabric_binding_message,
-// the binding message version || root_public_key || fabric_id || vendor_id,
-// big endian, without a statement (CHIPCryptoPAL.cpp:946-950, :973-981).
-func toBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
-	if len(clientChallenge) != ClientChallengeSize || len(attestationChallenge) != attestationChallengeSize || len(rootPublicKey) != 65 { // :964-967
-		return nil, ErrBindingInput
-	}
-	out := make([]byte, 0, 1+ClientChallengeSize+attestationChallengeSize+1+1+65+8+2)
-	out = append(out, FabricBindingVersion1)
-	out = append(out, clientChallenge...)
-	out = append(out, attestationChallenge...)
-	out = append(out, byte(fabricIndex), FabricBindingVersion1)
-	out = append(out, rootPublicKey...)
-	out = binary.BigEndian.AppendUint64(out, uint64(fabricID))
-	return binary.BigEndian.AppendUint16(out, uint16(vendorID)), nil
-}
-
-// ToBeSigned is the message a fabric's operational key signs for a
-// SignVIDVerificationRequest without a statement — what a peer under test
-// signs; see [Verify].
-func ToBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
-	return toBeSigned(fabricIndex, clientChallenge, attestationChallenge, rootPublicKey, fabricID, vendorID)
 }
 
 // verifyRaw verifies a 64-byte r||s P-256 signature over SHA-256(msg)
@@ -294,7 +249,7 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // (VendorIdVerificationClient.cpp:28-49). mattercert's NOC check requires
 // serverAuth since the db021da0 lift, as matter.js's VendorIdVerification
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
-// at db91886c, which notes chip's clientAuth there).
+// at effbe2151, which notes chip's clientAuth there).
 func verifyChain(noc, icac, rootPublicKey []byte) error {
 	v, err := mattercert.NewVerifier(rootPublicKey)
 	if err != nil {

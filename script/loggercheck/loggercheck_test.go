@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package loggercheck guards the passing half of ADR 0026 principle 9:
 // a component that holds a logger hands it to what it builds. script/

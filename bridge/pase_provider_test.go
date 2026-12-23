@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
-	"context"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -23,7 +25,7 @@ func TestPerExchangePaseProvider_Reuses(t *testing.T) {
 		var calls atomic.Int32
 		p := NewPerExchangePaseProvider(func() *PaseAdapter {
 			calls.Add(1)
-			return NewPaseAdapter(nil)
+			return newPaseAdapterOn(nil)
 		})
 		first := p.Resolve(onExchange(42))
 		second := p.Resolve(onExchange(42))
@@ -48,7 +50,7 @@ func TestPerExchangePaseProvider_IsolatesExchanges(t *testing.T) {
 		var calls atomic.Int32
 		p := NewPerExchangePaseProvider(func() *PaseAdapter {
 			calls.Add(1)
-			return NewPaseAdapter(nil)
+			return newPaseAdapterOn(nil)
 		})
 		a1 := p.Resolve(onExchange(1))
 		a2 := p.Resolve(onExchange(2))
@@ -101,7 +103,7 @@ func TestPerExchangePaseProvider_FactoryReturnsNil(t *testing.T) {
 func TestPerExchangePaseProvider_ForgetReleases(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 		first := p.Resolve(onExchange(5))
 		p.Forget(onExchange(5))
 		if got := p.Active(); got != 0 {
@@ -119,7 +121,7 @@ func TestPerExchangePaseProvider_ForgetReleases(t *testing.T) {
 func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
+		p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
 		for id := uint16(1); id <= 5; id++ {
 			p.Resolve(onExchange(datatype.ExchangeID(id)))
 		}
@@ -133,70 +135,35 @@ func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 	})
 }
 
-// TestPerExchangePaseProvider_ReapBefore_EvictsStale verifies that
-// reapBefore drops every entry whose lastTouched is at or before the
-// supplied cutoff, while preserving entries touched after the cutoff.
-// Drives the reaper deterministically without spinning a real ticker.
-func TestPerExchangePaseProvider_ReapBefore_EvictsStale(t *testing.T) {
+// TestPerExchangePaseProviderEndsWithThePairingsMinute: an adapter goes when
+// the minute the bridge's claim runs for ran out, counted from its first
+// Resolve, and gives its staked id back. The minute is matter.js's
+// PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:35 at
+// effbe2151).
+func TestPerExchangePaseProviderEndsWithThePairingsMinute(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
-
-		// First Resolve populates exchange 1.
-		_ = p.Resolve(onExchange(1))
-		earlyTouch := time.Now()
-
-		// The bubble's virtual clock moves 10 ms: the second entry's
-		// timestamp is strictly later.
-		time.Sleep(10 * time.Millisecond)
-
-		// Second Resolve populates exchange 2.
-		_ = p.Resolve(onExchange(2))
-
-		// Reap with a cutoff between the two — exchange 1 must die,
-		// exchange 2 must survive.
-		p.reapBefore(earlyTouch.Add(time.Millisecond))
-		if got := p.Active(); got != 1 {
-			t.Errorf("Active after partial reap = %d, want 1", got)
-		}
-
-		// Reap with a future cutoff — both die.
-		p.reapBefore(time.Now().Add(time.Hour))
-		if got := p.Active(); got != 0 {
-			t.Errorf("Active after wide reap = %d, want 0", got)
-		}
+	if pasePairingTimeout != time.Minute {
+		t.Errorf("the pairing's time is %v, want one minute", pasePairingTimeout)
+	}
+	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
+	var released []datatype.SessionID
+	p := NewPerExchangePaseProvider(func() *PaseAdapter {
+		return NewPaseAdapter(PaseConfig{SessionID: 0x3001, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
 	})
-}
-
-// TestPerExchangePaseProvider_StartReaper_Cancels verifies that
-// StartReaper followed by Stop returns cleanly and that a second
-// StartReaper is idempotent (cancels the first goroutine).
-func TestPerExchangePaseProvider_StartReaper_Cancels(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-
-		p.StartReaper(ctx, 5*time.Millisecond, time.Millisecond)
-		p.StartReaper(ctx, 5*time.Millisecond, time.Millisecond) // idempotent
-		// With the context still live, only Stop can end the reaper: a
-		// reaper the second StartReaper left running would hold Stop's
-		// wait (review II, R2-P5-tassert-05).
-		stopped := make(chan struct{})
-		go func() {
-			p.Stop()
-			p.Stop() // idempotent
-			close(stopped)
-		}()
-		synctest.Wait()
-		select {
-		case <-stopped:
-		default:
-			cancel() // let the bubble drain before failing
-			t.Fatal("Stop did not return: a reaper outlived it")
-		}
-	})
+	p.SetClock(clk)
+	p.Resolve(onExchange(1))
+	clk.Advance(pasePairingTimeout - time.Nanosecond)
+	p.Resolve(onExchange(1))
+	if n := p.Active(); n != 1 || len(released) != 0 {
+		t.Fatalf("within the minute: %d adapters, ids returned %v; want one, none", n, released)
+	}
+	clk.Advance(time.Nanosecond)
+	if n := p.Active(); n != 0 || len(released) != 1 || released[0] != 0x3001 {
+		t.Fatalf("after the minute: %d adapters, ids returned %#x; want none, [0x3001]", n, released)
+	}
+	if armed := clk.Armed(); len(armed) != 0 {
+		t.Errorf("timers armed: %v", armed)
+	}
 }
 
 // TestPerExchangePaseProvider_FactoryProducesRealAdapter — sanity
@@ -211,7 +178,7 @@ func TestPerExchangePaseProvider_FactoryProducesRealAdapter(t *testing.T) {
 			t.Fatalf("NewVerifierContext: %v", err)
 		}
 		p := NewPerExchangePaseProvider(func() *PaseAdapter {
-			return NewPaseAdapter(spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext)))
+			return newPaseAdapterOn(spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext)))
 		})
 		if h := p.Resolve(onExchange(11)); h == nil {
 			t.Error("Resolve returned nil for a fully-functional factory")
@@ -219,23 +186,99 @@ func TestPerExchangePaseProvider_FactoryProducesRealAdapter(t *testing.T) {
 	})
 }
 
-// TestStartReaperRefusesNonPositiveDurations: StartReaper with an interval
-// or a TTL that is not positive starts nothing — no ticker of 0 (which
-// panics), and no reaper that would end every handshake at once
-// (R2-P6-test-0819).
-func TestStartReaperRefusesNonPositiveDurations(t *testing.T) {
+// firedTimers keeps the function of every one-shot timer armed on it, for a
+// test to run as a timer that had fired already.
+type firedTimers struct {
+	*clocktest.Fake
+	fns []func()
+}
+
+func (c *firedTimers) AfterFunc(d time.Duration, fn func()) clock.Timer {
+	c.fns = append(c.fns, fn)
+	return c.Fake.AfterFunc(d, fn)
+}
+
+// TestPerExchangePaseProvider_StaleTimerSparesTheNextHandshake: a 60 s timer
+// that fired while its entry was forgotten does not end the handshake that
+// started under the same key since.
+func TestPerExchangePaseProvider_StaleTimerSparesTheNextHandshake(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		p := NewPerExchangePaseProvider(func() *PaseAdapter { return NewPaseAdapter(nil) })
-		defer p.Stop()
-		_ = p.Resolve(onExchange(1))
-		p.StartReaper(t.Context(), 0, time.Minute)
-		p.StartReaper(t.Context(), time.Millisecond, 0)
-		p.StartReaper(t.Context(), -time.Millisecond, time.Minute)
-		time.Sleep(10 * time.Millisecond)
-		synctest.Wait()
-		if got := p.Active(); got != 1 {
-			t.Fatalf("Active = %d after StartReaper with non-positive durations, want 1", got)
-		}
+	clk := &firedTimers{Fake: clocktest.New(time.UnixMilli(1_700_000_000_000))}
+	p := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterOn(nil) })
+	p.SetClock(clk)
+	p.Resolve(onExchange(1))
+	p.Forget(onExchange(1))
+	next := p.Resolve(onExchange(1))
+	clk.fns[0]()
+	if got := p.Resolve(onExchange(1)); got != next {
+		t.Error("the first handshake's timer ended the second")
+	}
+	clk.fns[1]()
+	if n := p.Active(); n != 0 {
+		t.Errorf("Active = %d after the entry's own timer, want 0", n)
+	}
+}
+
+// TestPerExchangePaseProviderAfterAPairingsEnd: a pairing that ended — a
+// message refused at any stage — leaves the next one under its key an adapter
+// of its own, with its own minute, and its staked id goes back.
+func TestPerExchangePaseProviderAfterAPairingsEnd(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
+	next, released := datatype.SessionID(0x3000), []datatype.SessionID(nil)
+	p := NewPerExchangePaseProvider(func() *PaseAdapter {
+		next++
+		return NewPaseAdapter(PaseConfig{SessionID: next, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
 	})
+	p.SetClock(clk)
+	first := p.Resolve(onExchange(1))
+	clk.Advance(pasePairingTimeout / 2)
+	if _, err := first.ProcessPBKDFParamRequest(nil); err == nil {
+		t.Fatal("an empty PBKDFParamRequest was taken")
+	}
+	second := p.Resolve(onExchange(1))
+	if second == first || !slices.Equal(released, []datatype.SessionID{0x3001}) {
+		t.Fatalf("after the first pairing's end: the same adapter %v, ids returned %v", second == first, released)
+	}
+	clk.Advance(pasePairingTimeout / 2)
+	if p.Resolve(onExchange(1)) != second {
+		t.Error("the second pairing's adapter went with the first one's minute")
+	}
+	clk.Advance(pasePairingTimeout / 2)
+	if n := p.Active(); n != 0 || len(released) != 2 {
+		t.Errorf("after the second pairing's minute: %d adapters, ids returned %v", n, released)
+	}
+}
+
+// TestPerExchangePaseProviderTakesNothingOnceClosed: a Resolve that comes
+// after the acceptor's window makes no adapter, which nobody would end.
+func TestPerExchangePaseProviderTakesNothingOnceClosed(t *testing.T) {
+	t.Parallel()
+	made := 0
+	p := NewPerExchangePaseProvider(func() *PaseAdapter { made++; return NewPaseAdapter(PaseConfig{}) })
+	p.SetClock(clocktest.New(time.UnixMilli(1_700_000_000_000)))
+	p.Resolve(onExchange(1))
+	p.Close()
+	if h := p.Resolve(onExchange(1)); h != nil || p.Active() != 0 || made != 1 {
+		t.Errorf("after Close: handler %v, %d adapters, %d made; want none, 0, 1", h, p.Active(), made)
+	}
+}
+
+// TestPerExchangePaseProviderNamesItsWindow: a host reads off the provider
+// which window its sessions came from ([PaseSessionCloser]).
+func TestPerExchangePaseProviderNamesItsWindow(t *testing.T) {
+	t.Parallel()
+	w := NewDisarmedWindowForTest()
+	for range 2 {
+		p := NewPerExchangePaseProvider(nil)
+		if p.Window() != 0 {
+			t.Errorf("window %d before the open, want 0", p.Window())
+		}
+		if err := w.OpenOwnWindowWith(t.Context(), 0, p); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := p.Window(), w.Snapshot().Generation; got != want {
+			t.Errorf("window %d, want %d", got, want)
+		}
+	}
 }

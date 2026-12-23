@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -10,9 +10,10 @@ import (
 )
 
 // fabricScope is the scope [Elements.MatterDescribe] states for attrID
-// from the definition ([contract.ClusterDescription.FabricScopes]): an attribute whose access is fabric-scoped ("F") or
-// fabric-sensitive ("S") declares Sensitive for "S" and, for a list of
-// structs, the ids of the entry struct's fields marked FabricSensitive. A
+// from the definition ([contract.ClusterDescription.FabricScopes]). An
+// attribute with the access flag "F" (scoped) or "S" (sensitive) declares
+// Sensitive for "S" and, for a list of structs, the ids of the entry struct's
+// fields marked FabricSensitive. A
 // write-only attribute, one the definition does not hold and one without
 // a fabric flag declare nothing.
 //

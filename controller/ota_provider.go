@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -28,7 +28,7 @@ import (
 // fabric as RootNodeID — matter.js's OtaSoftwareUpdateProviderServer on
 // the controller's ServerNode, whose announced providerNodeId is the
 // fabric's root node id and whose endpoint is one of the controller's own
-// (OtaAnnouncements.ts:34-45, :263-271 at db91886c). matterjs-server adds
+// (OtaAnnouncements.ts:34-45, :263-271 at effbe2151). matterjs-server adds
 // that endpoint (packages/ws-controller/src/controller/ControllerNode.ts:140-141
 // at 0bd06f2). Until phase 37 the provider ran
 // on a second node of its own (`node/controllernode`, `OTAConfig.StartNode`);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/CertificationDeclarationTest.ts at
-// db91886c: CertificationDeclaration.generate (secure/attestation's
+// effbe2151: CertificationDeclaration.generate (secure/attestation's
 // BuildTestCertificationDeclaration) parsed back by CertificationDeclaration.parse
 // (parseDeclaration here).
 
@@ -24,7 +24,9 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// The Appendix F test values of CertificationDeclarationTest.ts:16-17.
+// The private key and the subject key identifier of connectedhomeip's test CD
+// signer, from credentials/test/certification-declaration at 043d5633
+// (CertificationDeclarationTest.ts:30-31 at effbe2151).
 const (
 	certificationDeclarationSignerPrivateKey = "AEF3484116E9481EC57BE0472DF41BF499064E5024AD869ECA5E889802D48075"
 	certificationDeclarationSignerSKID       = "62FA823359ACFAA9963E1CFA140ADDF504F37160"
@@ -111,8 +113,8 @@ func TestCertificationDeclarationParse(t *testing.T) {
 }
 
 // cdEnvelope is signedData (CertificationDeclarationTest.ts:158-196 at
-// db91886c): a CMS SignedData for a valid CD content with the stated parts
-// replaced; nil keeps the valid part.
+// effbe2151): the envelope of a CD the validator takes, for a case to put one
+// other part in; nil leaves a part alone.
 type cdEnvelope struct {
 	digestAlgorithms      [][]byte
 	signerDigestAlgorithm []byte
@@ -177,11 +179,11 @@ func TestCertificationDeclarationEnvelope(t *testing.T) {
 			t.Fatal("no signedData OID")
 		}
 		cdFormatRefused(t, unhex(t, strings.Replace(cdHex, signedDataOID, dataOID, 1)),
-			"CMS contentType must be pkcs7-signedData, found OID 2a864886f70d010701")
+			"the CMS content is no pkcs7-signedData, found OID 2a864886f70d010701")
 	})
 	t.Run("rejects a CMS version that is not an INTEGER", func(t *testing.T) {
 		t.Parallel()
-		// The version INTEGER 3, then the digestAlgorithms SET.
+		// SignedData up to its digest algorithms, the version first.
 		re := regexp.MustCompile(`020103(31)`)
 		if !re.MatchString(cdHex) {
 			t.Fatal("no CMS version")
@@ -191,16 +193,16 @@ func TestCertificationDeclarationEnvelope(t *testing.T) {
 	t.Run("rejects a signer subject key identifier that is not 20 bytes", func(t *testing.T) {
 		t.Parallel()
 		cdFormatRefused(t, cdEnvelope{skid: unhex(t, certificationDeclarationSignerSKID)[:19]}.encode(t),
-			"CMS SignerInfo subjectKeyIdentifier must be 20 bytes, found 19")
+			"want a signer key identifier of 20 bytes, got 19")
 	})
 	t.Run("rejects a CMS SignedData with an empty digestAlgorithms SET", func(t *testing.T) {
 		t.Parallel()
-		cdFormatRefused(t, cdEnvelope{digestAlgorithms: [][]byte{}}.encode(t), "CMS digestAlgorithms must hold sha256, found none")
+		cdFormatRefused(t, cdEnvelope{digestAlgorithms: [][]byte{}}.encode(t), "the CMS envelope names no digest algorithm, want sha256")
 	})
 	t.Run("rejects a SignerInfo digestAlgorithm that is a bare OID instead of an AlgorithmIdentifier", func(t *testing.T) {
 		t.Parallel()
 		cdFormatRefused(t, cdEnvelope{signerDigestAlgorithm: derTLV(derOIDTag, oidSHA256...)}.encode(t),
-			"CMS SignerInfo digestAlgorithm must be sha256, found OID none")
+			"want sha256 as the SignerInfo digest, found OID none")
 	})
 	t.Run("parses the CMS SignedData these tests vary", func(t *testing.T) {
 		t.Parallel()
@@ -214,7 +216,7 @@ func TestCertificationDeclarationEnvelope(t *testing.T) {
 		content := certificationDeclarationParsed(t, 0xFFF1, 0x8000).signedData
 		_, err := parseDeclaration(cdEnvelope{eContent: derTLV(0x80, content...)}.encode(t))
 		var fe *cdFormatError
-		if err == nil || errors.As(err, &fe) || !strings.Contains(err.Error(), "expected OCTET STRING eContent in encapContentInfo") {
+		if err == nil || errors.As(err, &fe) || !strings.Contains(err.Error(), "encapContentInfo without an eContent OCTET STRING") {
 			t.Fatalf("parseDeclaration = %v", err)
 		}
 	})
@@ -222,7 +224,7 @@ func TestCertificationDeclarationEnvelope(t *testing.T) {
 		t.Parallel()
 		_, err := parseDeclaration(cdEnvelope{signature: derTLV(0x84, unhex(t, "3006020101020101")...)}.encode(t))
 		var fe *cdFormatError
-		if err == nil || errors.As(err, &fe) || !strings.Contains(err.Error(), "expected OCTET STRING signature in SignerInfo") {
+		if err == nil || errors.As(err, &fe) || !strings.Contains(err.Error(), "SignerInfo without a signature OCTET STRING") {
 			t.Fatalf("parseDeclaration = %v", err)
 		}
 	})

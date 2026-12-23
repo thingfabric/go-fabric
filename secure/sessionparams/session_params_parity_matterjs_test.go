@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sessionparams_test
 
@@ -47,7 +47,7 @@ func contextFields(t *testing.T, b []byte) map[uint32]uint64 {
 // SessionManager hands its PASE and CASE servers
 // (packages/protocol/src/session/SessionManager.ts:437-446,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210
-// at db91886c). Review II, R2-P6-par-2905.
+// at effbe2151). Review II, R2-P6-par-2905.
 func TestSessionParametersParityMatterJS(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/session-params-fixtures.json")
@@ -93,7 +93,7 @@ func TestSessionParametersParityMatterJS(t *testing.T) {
 // TestSessionIntervalZeroIsUnstatedDivergence is a named divergence
 // (notes/parity/by_design.md BD-Matter-SessionIntervalZeroIsUnstated):
 // matter.js takes an idle interval, active interval or active threshold a
-// peer sends as 0 (SessionParameters.ts:107-110 at db91886c); here a sent
+// peer sends as 0 (SessionParameters.ts:107-110 at effbe2151); here a sent
 // 0 decodes to the zero value, the same Parameters as a structure that
 // leaves the field out, so a reader falls back to the spec default.
 func TestSessionIntervalZeroIsUnstatedDivergence(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light_test
 
@@ -165,8 +165,7 @@ func TestColorControlRateMoves(t *testing.T) {
 }
 
 // TestColorControlCroppedTargets ports describe "ColorControl cropped
-// targets": a target beyond the range is cropped before the rate, so the
-// movement to the bound takes the whole transition time.
+// targets".
 func TestColorControlCroppedTargets(t *testing.T) {
 	type tc struct {
 		name           string
@@ -359,7 +358,7 @@ func TestColorControlColorLoopOwnership(t *testing.T) {
 }
 
 // TestColorControlSceneRecallOrder ports cases of ColorControlScenesTest.ts
-// describe "ColorControl scene recall" (b5524e573).
+// describe "ColorControl scene recall" (effbe2151).
 func TestColorControlSceneRecallOrder(t *testing.T) {
 	ctx := context.Background()
 	t.Run("moves the saturation of a hue and saturation scene and switches to that mode", func(t *testing.T) {

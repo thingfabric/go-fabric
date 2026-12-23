@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -19,7 +19,7 @@ import (
 // node may open TCP connections itself. Both are advertised in the
 // operational record's T key (bit 1 client, bit 2 server), which is
 // absent when neither is set. The zero value is TCP off — matter.js NetworkServer.resolveTcpConfig with
-// nothing configured (NetworkServer.ts:261-272) — and leaves the bridge
+// nothing configured (NetworkServer.ts:276-291 at effbe2151) — and leaves the bridge
 // exactly as it was before TCP existed.
 type TCPConfig struct {
 	// Incoming accepts TCP connections (the "tcpServer" role).
@@ -52,7 +52,7 @@ func (t TCPConfig) maxInboundConnections() int {
 // both UDP and TCP when the port is auto-assigned. Mirrors matter.js
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:54
 // (MAX_PORT_ASSIGNMENT_RETRIES = 10), applied only to an auto-assigned
-// port (:164).
+// port (:165), at effbe2151.
 const maxPortAssignmentRetries = 10
 
 // tcpListen is the TCP listener's constructor; a test replaces it to make
@@ -66,7 +66,7 @@ var retryAddr = portbind.RetryAddr
 
 // openTransports binds the UDP socket and, with TCP incoming, the TCP
 // listener on the same port. Mirrors matter.js
-// ServerNetworkRuntime.ts:203-226: the TCP transport listens on the UDP
+// ServerNetworkRuntime.ts:211-232: the TCP transport listens on the UDP
 // interface's port; when that port is taken for TCP and the port was
 // auto-assigned, both sockets are closed and the pair is tried again.
 // "Taken" is portbind.Taken: the port in use, and on Windows also a port

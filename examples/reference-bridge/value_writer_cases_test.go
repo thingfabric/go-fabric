@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -41,7 +41,7 @@ const valueWriterCasesGolden = "testdata/value-writer-cases.json"
 // valueWriterFuncs are the functions of bridge/reply.go whose type switches
 // make up the bridge's attribute value writer's own cases; a value no case
 // takes goes to the writer's fall-through ("default").
-var valueWriterFuncs = map[string]bool{"defaultAttributeValueWriter": true, "residualValue": true}
+var valueWriterFuncs = map[string]bool{"defaultAttributeValueWriter": true}
 
 // valueWriterCase is one type of a case clause of the writer's type
 // switches, as the source spells it and as a canonical type name that a

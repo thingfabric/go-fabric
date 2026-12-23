@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -109,10 +109,10 @@ func (r *demoReading) pressureSensor(ctx context.Context, opts device.Options) (
 
 // rootBattery is the PowerSource with the Battery feature that --camera-sim
 // mounts on the root (node.Config.RootServers): connectedhomeip's WebRTC
-// provider cases run only against a battery-powered node, which they read
-// from the PowerSource FeatureMap on endpoint 0 — "Power Source has to be
-// on the Root Node" (src/python_testing/support_modules/webrtcp_testbase.py:190-196
-// at 043d5633; TC-WEBRTCP-2.11, TC-WebRTCP-2.1). TESTING ONLY: the daemon
+// provider cases run only against a battery-powered node, by the PowerSource
+// FeatureMap on endpoint 0
+// (src/python_testing/support_modules/webrtcp_testbase.py:190-196 at 043d5633;
+// TC-WEBRTCP-2.11, TC-WebRTCP-2.1). TESTING ONLY: the daemon
 // runs on mains, the battery and its charge are simulated, fixed at
 // 100 %. Its EndpointList is the root.
 func rootBattery() (contract.ClusterServer, error) {

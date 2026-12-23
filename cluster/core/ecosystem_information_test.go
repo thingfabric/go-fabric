@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -74,7 +74,7 @@ func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID 
 // TestEcosystemInformationFiltersByFabric: a filtered read sees the
 // reading fabric's entries, an unfiltered one every fabric's with a
 // foreign entry reduced to its FabricIndex (AttributeValueEncoder.h
-// :96-107), a local read everything.
+// :97-107), a local read everything.
 func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	t.Parallel()
 	dir := &ecoDir{

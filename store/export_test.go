@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -16,6 +16,10 @@ func FabricOwnedTables() []string { return append([]string(nil), fabricOwnedTabl
 
 // SettingSealCanary is the reserved settings key of the seal mark.
 const SettingSealCanary = settingSealCanary
+
+// RebuildGroupKeyMap is rebuildGroupKeyMap, the step an upgrade that lost the
+// race for the write lock still runs.
+var RebuildGroupKeyMap = rebuildGroupKeyMap
 
 // ApplyScript is applyScript, for the rollback test.
 var ApplyScript = applyScript

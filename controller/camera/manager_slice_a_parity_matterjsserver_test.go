@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -140,7 +140,7 @@ func sliceAAlways(err error) func(*recordedInvoke) (any, error) {
 func sliceAEvictions(m *manager) func() []StreamEvicted {
 	var mu sync.Mutex
 	var seen []StreamEvicted
-	m.onEvicted = func(e StreamEvicted) { mu.Lock(); seen = append(seen, e); mu.Unlock() }
+	heard(m).onEvicted = func(e StreamEvicted) { mu.Lock(); seen = append(seen, e); mu.Unlock() }
 	return func() []StreamEvicted {
 		mu.Lock()
 		defer mu.Unlock()
@@ -151,9 +151,8 @@ func sliceAEvictions(m *manager) func() []StreamEvicted {
 // sliceACapture is the fixture camera's still frame.
 var sliceACapture = csdef.CaptureSnapshotResponse{Data: []byte{1}, ImageCodec: csdef.ImageCodecJpeg, Resolution: csdef.VideoResolutionStruct{Width: 1920, Height: 1080}}
 
-// sliceASnapshotHolder is SNAPSHOT_HOLDER, a snapshot stream of our own as
-// the camera reports it (CameraStreamManagerTest.ts:911-923,
-// matterjs-server at 0bd06f2).
+// sliceASnapshotHolder is SNAPSHOT_HOLDER (CameraStreamManagerTest.ts:911-923,
+// matterjs-server at 0bd06f2), a stream of ours.
 func sliceASnapshotHolder() allocatedSnapshotStream {
 	return allocatedSnapshotStream{
 		snapshotStreamID: 5, overlays: noOverlays, imageCodec: csdef.ImageCodecJpeg,
@@ -162,10 +161,10 @@ func sliceASnapshotHolder() allocatedSnapshotStream {
 	}
 }
 
-// sliceAShortOfEncoders is cameraShortOfEncoders: a camera that answers a
-// snapshot allocate and capture and refuses every video allocate while the
-// snapshot stream exists; override answers first when it handles the
-// invoke (CameraStreamManagerTest.ts:925-952, matterjs-server at 0bd06f2).
+// sliceAShortOfEncoders is cameraShortOfEncoders
+// (CameraStreamManagerTest.ts:925-952, matterjs-server at 0bd06f2): a camera
+// whose one encoder the snapshot stream has. override, when it handles an
+// invoke, goes first.
 func sliceAShortOfEncoders(state *cameraState, override func(*recordedInvoke) (any, bool, error)) (*manager, *fakeIO) {
 	snapshotStreamLive := false
 	m, io, _ := managerWith(state, func(r *recordedInvoke) (any, error) {
@@ -204,7 +203,7 @@ func sliceAVideoExhausted(r *recordedInvoke) (resp any, handled bool, err error)
 
 // sliceAEncoderBudgeted is encoderBudgetedCamera: it refuses any allocate
 // whose maxResolution times maxFrameRate exceeds budget
-// (CameraStreamManagerTest.ts:1552-1580, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:1553-1580, matterjs-server at 0bd06f2).
 func sliceAEncoderBudgeted(budget int) func(*recordedInvoke) (any, error) {
 	return func(r *recordedInvoke) (any, error) {
 		f, ok := r.fields.(csdef.VideoStreamAllocateRequest)

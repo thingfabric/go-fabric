@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package udp
 
@@ -60,7 +60,7 @@ func (c *scriptedConn) Close() error {
 
 // A receive error the socket survives is logged and the loop keeps
 // reading, as chip's UDP transport keeps its endpoint listening
-// (src/transport/raw/UDP.cpp:130-133 at 6170af84, OnUdpError): the
+// (src/transport/raw/UDP.cpp:134-137 at 043d5633, OnUdpError): the
 // datagram after it is still handled.
 func TestServeContinuesAfterATransientReadError(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -60,7 +60,7 @@ func caseFabricCtx(fabricIndex datatype.FabricIndex) context.Context {
 // the implicit Administer grant is keyed on the session's auth mode, not on
 // the fabric: FabricAccessControl.ts:189-191
 // (`subjectDesc.authMode === Pase && subjectDesc.isCommissioning`), while
-// OperationalCredentialsServer.ts:279-283 associates the new fabric with the
+// OperationalCredentialsServer.ts:280-284 associates the new fabric with the
 // very same PASE session.
 func TestPASEAdoptedSessionKeepsAdministerOnRead(t *testing.T) {
 	d := &paseAdoptedACLDispatcher{fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: contract.StatusSuccess}}

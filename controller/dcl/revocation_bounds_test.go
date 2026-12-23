@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dcl
 
@@ -31,7 +31,7 @@ func TestRevocationCacheExpiresUnaskedAuthorities(t *testing.T) {
 	}
 	x.clock.advance(61 * time.Minute)
 	// Another authority (the PAA: no points, cached as empty).
-	if _, err := x.s.IsRevoked(context.Background(), x.pki.paa.skid(), []byte{1}, ""); err != nil {
+	if _, err := x.s.IsRevoked(context.Background(), x.pki.paa.skid(), []byte{1}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if cached(paiID) {
@@ -47,7 +47,7 @@ func TestRevocationPointsPerIssuerBounded(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
 	const path = "/crl/pai.crl"
-	// The points share a vendor, so each CRL names its point (§6.2.6.1).
+	// The points share a vendor, so each CRL names its point (§6.2.4.1).
 	crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}, extensions: []pkix.Extension{idpExtension(t, x.f.url(path))}})
 	x.f.bytes(path, crl)
 	point := revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url(path), crl)

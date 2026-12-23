@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package softwareupdate
 
@@ -42,10 +42,9 @@ func TestUpdateInfoFromURLReadsTheHeaderOnly(t *testing.T) {
 	}
 }
 
-// TestHeaderWriter: the writer keeps the bytes up to the end of the header
-// the prefix states, however the download splits them, and ends the
-// download there; a header size above otaimage.MaxHeaderSize ends it
-// after the prefix.
+// TestHeaderWriter: the writer keeps the header, whose end the prefix states,
+// however the download splits it, and ends the download there; a header size
+// above otaimage.MaxHeaderSize ends it after the prefix.
 func TestHeaderWriter(t *testing.T) {
 	t.Parallel()
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)

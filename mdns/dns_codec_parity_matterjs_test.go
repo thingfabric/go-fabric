@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns_test
 
@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/general/test/codec/DnsCodecTest.ts at
-// 862ad75f. matter.js's DnsCodec is its own DNS reader and writer; the
+// effbe2151. matter.js's DnsCodec is its own DNS reader and writer; the
 // module reads a message with [mdns.ParseDNSMessage] and writes a query
 // with [mdns.PackDNSQuery], both over miekg/dns. The message vectors are
 // the file's RESULT (:45-47), ENCODED (:49-51) and RESULT_WITH_PRIVATE_TYPE
@@ -85,7 +85,8 @@ func TestDnsCodecDecodeParityMatterJS(t *testing.T) {
 	})
 	t.Run("keeps the readable records of a message that holds an unreadable one", func(t *testing.T) {
 		t.Parallel()
-		// A TXT record whose string length overruns its RDATA, then a valid A record.
+		// The TXT record is broken inside its RDATA; the A record after it is
+		// good.
 		m := mustDNS(t, "000084000000000200000000"+"0162056c6f63616c00"+"0010"+"0001"+"0000003c"+"0003"+"054142"+
 			"0161056c6f63616c00"+"0001"+"0001"+"0000003c"+"0004"+"c0a80101")
 		if len(m.Answers) != 1 || m.Answers[0].Name != "a.local" || m.Answers[0].IP != netip.MustParseAddr("192.168.1.1") {
@@ -94,7 +95,7 @@ func TestDnsCodecDecodeParityMatterJS(t *testing.T) {
 	})
 	t.Run("keeps the readable records of a message whose record value has a bad name pointer", func(t *testing.T) {
 		t.Parallel()
-		// A PTR record whose RDATA is a compression pointer past the end of the message, then a valid A record.
+		// The same with a PTR record that points out of the message.
 		m := mustDNS(t, "000084000000000200000000"+"0162056c6f63616c00"+"000c"+"0001"+"0000003c"+"0002"+"c0ff"+
 			"0161056c6f63616c00"+"0001"+"0001"+"0000003c"+"0004"+"c0a80101")
 		if len(m.Answers) != 1 || m.Answers[0].Name != "a.local" {
@@ -162,7 +163,7 @@ func TestDnsCodecEncodeParityMatterJS(t *testing.T) {
 }
 
 // TestDnsCodecQNameParityMatterJS mirrors DnsCodecTest.ts:154-217 and
-// :310-326 (decode QName) at db91886c by meaning: names are read from a
+// :310-326 (decode QName) at effbe2151 by meaning: names are read from a
 // message's question, a compressed name follows its pointer, and a name
 // cut short or pointing at itself fails the message.
 func TestDnsCodecQNameParityMatterJS(t *testing.T) {

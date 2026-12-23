@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -9,38 +9,22 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// TestResponder_SetSessionParameters_Nil verifies that nil detaches the
-// parameters a responder held: SessionParameters returns nil afterwards
-// (R2-P5-tassert-05, R2-P6-test-3107).
-func TestResponder_SetSessionParameters_Nil(t *testing.T) {
+// TestResponderKeepsItsOwnSessionParameters: a responder states the
+// parameters it was built with, whatever the caller does with the value it
+// passed or was handed. That Sigma2 carries them is held by
+// secure/case_server_parity_test.go.
+func TestResponderKeepsItsOwnSessionParameters(t *testing.T) {
 	t.Parallel()
-	r := &Responder{}
-	r.SetSessionParameters(&sessionparams.Parameters{SessionIdleInterval: 1000})
-	r.SetSessionParameters(nil)
-	if got := r.SessionParameters(); got != nil {
-		t.Fatalf("SessionParameters after SetSessionParameters(nil) = %+v, want nil", got)
-	}
-}
-
-// TestResponder_SetSessionParameters_NonNil verifies that a non-nil
-// SessionParameters is stored: SessionParameters returns the values set.
-// That Sigma2 carries them as field 5 is held by
-// secure/case_server_parity_test.go (R2-P5-tassert-05, R2-P6-test-3107).
-func TestResponder_SetSessionParameters_NonNil(t *testing.T) {
-	t.Parallel()
-	r := &Responder{}
-	if got := r.SessionParameters(); got != nil {
-		t.Fatalf("SessionParameters on a new responder = %+v, want nil", got)
-	}
-	params := sessionparams.Parameters{
-		SessionIdleInterval:    1000,
-		SessionActiveInterval:  200,
-		SessionActiveThreshold: 4000,
-	}
-	r.SetSessionParameters(&params)
-	got := r.SessionParameters()
-	if got == nil || *got != params {
-		t.Fatalf("SessionParameters = %+v, want %+v", got, params)
+	params := sessionparams.Parameters{SessionIdleInterval: 1000, SessionActiveInterval: 200, SessionActiveThreshold: 4000}
+	want := params
+	r := NewResponder(ResponderConfig{SessionParameters: &params})
+	params.SessionIdleInterval = 1
+	for range 2 {
+		got := r.SessionParameters()
+		if got == nil || *got != want {
+			t.Fatalf("session parameters %+v, want %+v", got, want)
+		}
+		got.SessionActiveInterval = 1
 	}
 }
 
@@ -60,7 +44,7 @@ func TestInitiator_SessionKeys_BeforeComplete(t *testing.T) {
 func TestResponder_SessionIdentity_BeforeSigma1(t *testing.T) {
 	t.Parallel()
 	r := &Responder{}
-	_, _, ok := r.SessionIdentity()
+	_, _, ok := r.identityForTest()
 	if ok {
 		t.Error("SessionIdentity returned ok=true before Sigma1")
 	}

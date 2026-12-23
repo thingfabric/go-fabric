@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package cover_test
 
@@ -343,8 +343,9 @@ func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 }
 
 // TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000 verifies that
-// GoToLiftPercentage with pct > 10000 returns ConstraintError per
-// matter.js window-covering-cluster.element.ts:72 constraint "max 10000".
+// GoToLiftPercentage with pct > 10000 returns ConstraintError: matter.js's
+// field is a percent100ths (window-covering-cluster.element.ts:95), a type
+// whose constraint is "max 10000" (percent100ths.element.ts:12), at effbe2151.
 func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 	t.Parallel()
 
@@ -424,7 +425,7 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
 
-	const featureMap = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:15,17
+	const featureMap = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:24,26
 	srv := mustServer(cover.New(cover.Config{Features: featureMap}))
 
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
@@ -511,7 +512,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	}
 	// Lift without position awareness accepts GoToLiftPercentage too: it is
 	// "LF & PA_LF, [LF]", optional there, and matter.js's server implements
-	// it for every axis (WindowCoveringServer.ts:576-596 at db91886c;
+	// it for every axis (WindowCoveringServer.ts:576-596 at effbe2151;
 	// W3-club1-04).
 	plain := mustServer(cover.New(cover.Config{Features: 1}))
 	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
@@ -537,7 +538,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 // MotorDirectionReversed on a lift sets LiftMovementReversed; each
 // ConfigStatus move is reported. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:162-200
-// and :289-292 (db91886c), the behaviour TC-WNCV-2.3 steps 1 and 3 check.
+// and :289-292 (effbe2151), the behaviour TC-WNCV-2.3 steps 1 and 3 check.
 func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -35,18 +35,18 @@ func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.Endpo
 // array that is not an anonymous structure. Both references refuse the
 // request for it: matter.js decodes either array as a TlvArray, which
 // throws on a tagged element (packages/types/src/tlv/TlvArray.ts:77-78 at
-// db91886c) and on one that is not a structure
+// effbe2151) and on one that is not a structure
 // (packages/types/src/tlv/TlvObject.ts:205-207); connectedhomeip's
 // ReadHandler returns CHIP_ERROR_INVALID_TLV_TAG for a tagged one
-// (src/app/ReadHandler.cpp:543-545, :597-599 at 043d5633) and fails a
-// non-structure in the filter's parser (:549, :601;
+// (src/app/ReadHandler.cpp:543-545, ReadHandler.cpp:597-599 at 043d5633) and fails a
+// non-structure in the filter's parser (ReadHandler.cpp:549, ReadHandler.cpp:601;
 // src/app/MessageDef/StructParser.cpp:21-24). Review II, F-db021da0-48.
 var errFilterElement = errors.New("im: malformed filter element")
 
 // readDataVersionFilterArray parses an Array of DataVersionFilter structs.
 // The array opener has already been consumed by the caller.
 // Called from [UnmarshalReadRequestTLV] and [UnmarshalSubscribeRequestTLV].
-// Each element is a struct per Matter Core Spec §10.6.4 DataVersionFilter:
+// Each element is a struct per Matter Core Spec §10.6.3 DataVersionFilter:
 //
 //	tag 0 = Path (List: tag 1=EndpointID, tag 2=ClusterID)
 //	tag 1 = DataVersion (uint32)
@@ -79,7 +79,7 @@ func readDataVersionFilterArray(dec *tlv.Decoder) ([]DataVersionFilter, error) {
 
 // readDataVersionFilterFields parses the inner fields of a DataVersionFilter
 // struct after the struct opener has been consumed.
-// Matter §10.6.4 DataVersionFilterIB:
+// Matter §10.6.3 DataVersionFilterIB:
 //
 //	tag 0 = Path (ClusterPathIB — a List with tag 1=EndpointID, tag 2=ClusterID)
 //	tag 1 = DataVersion (uint32)
@@ -187,7 +187,7 @@ func readClusterPathFields(dec *tlv.Decoder) (node datatype.NodeID, hasNode bool
 }
 
 // readEventFilterArray parses an Array of EventFilterIB structs per
-// Matter Core Spec §10.6.9. The array opener has already been consumed
+// Matter Core Spec §10.6.6. The array opener has already been consumed
 // by the caller. Called from [UnmarshalSubscribeRequestTLV] and
 // [UnmarshalReadRequestTLV].
 //
@@ -222,7 +222,7 @@ func readEventFilterArray(dec *tlv.Decoder) ([]EventMinimumNumber, error) {
 // readEventFilterFields parses the inner fields of an EventFilterIB struct
 // after the struct opener has been consumed.
 //
-// Matter §10.6.9 EventFilterIB:
+// Matter §10.6.6 EventFilterIB:
 //
 //	tag 0 = NodeID (uint64, optional)
 //	tag 1 = EventMin (uint64, mandatory)

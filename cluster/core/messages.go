@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -78,23 +78,23 @@ const messagesMax = 8
 //
 // Mirrors matter.js packages/node/src/behaviors/messages/MessagesServer.ts,
 // the generated behaviour with no logic of its own. What the model does not
-// say is connectedhomeip's at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20, read for the elements of
-// revision 3:
+// say is connectedhomeip's at the harness pin 043d5633, read for the
+// elements of revision 3:
 //
 //   - PresentMessagesRequest with Responses but without
-//     ConfirmationResponse is INVALID_COMMAND (src/app/clusters/
-//     messages-server/messages-server.cpp:359-363 at 6170af84); the host's refusal is
-//     FAILURE (:392-400).
+//     ConfirmationResponse is INVALID_COMMAND
+//     (src/app/clusters/messages-server/MessagesCluster.cpp:359-363); the
+//     host's refusal is FAILURE (MessagesCluster.cpp:392-400).
 //   - A message whose MessageID the accessing fabric has queued already
-//     replaces it: a presented one completes first (examples/tv-app/
-//     tv-common/clusters/messages/MessagesManager.cpp
+//     replaces it: a presented one completes first
+//     (examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:74-88,
 //     HandlePresentMessagesRequest), and the new one is queued and
-//     MessageQueued emitted.
+//     MessageQueued emitted (MessagesManager.cpp:90-92).
 //   - CancelMessagesRequest completes a presented message and drops a
-//     queued one; an unknown id is skipped (HandleCancelMessagesRequest).
+//     queued one; an unknown id is skipped (MessagesManager.cpp:100-124,
+//     HandleCancelMessagesRequest).
 //   - ActiveMessageIds lists the presented messages
-//     (HandleGetActiveMessageIds).
+//     (MessagesManager.cpp:138-150, HandleGetActiveMessageIds).
 //
 // Beyond both: a queue holding its eight messages (the list's "max 8")
 // answers a ninth RESOURCE_EXHAUSTED, and a cancel touches only the
@@ -103,7 +103,7 @@ const messagesMax = 8
 // presented — is refused ALREADY_EXISTS (the module's status; neither
 // reference answers one here) and that message stays as it is:
 // chip's example looks the id up across fabrics and replaces it
-// (MessagesManager.cpp:73-87, FindCachedMessage(messageId)), so one
+// (MessagesManager.cpp:74-88, FindCachedMessage(messageId)), so one
 // fabric could take down another's presented message (review II,
 // R2-P6-sec-1201, decision 129).
 type Messages struct {
@@ -354,7 +354,7 @@ func messagesRequest[T any](fields any) (T, bool) {
 // present queues a message for the accessing fabric.
 func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req messagesdef.PresentMessagesRequestRequest) error {
 	if req.Responses != nil && !m.HasFeature(messagesdef.FeatureConfirmationResponse) {
-		// messages-server.cpp:359-363 at 6170af84.
+		// MessagesCluster.cpp:359-363 at 043d5633.
 		return spec.Errorf(contract.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
 	}
 	req = req.Clone() // the queue keeps its own copy (decision 142)
@@ -679,7 +679,7 @@ func (m *Messages) nullResponseID() *spec.Nullable[uint32] {
 }
 
 // nullReply is the MessageComplete Reply of a message completed without a
-// reply: null with ConfirmationReply ("RPLY", :54-57), absent without.
+// reply: null with ConfirmationReply ("RPLY", messages.element.ts:54-57), absent without.
 func (m *Messages) nullReply() *spec.Nullable[string] {
 	if !m.HasFeature(messagesdef.FeatureConfirmationReply) {
 		return nil
@@ -839,7 +839,7 @@ func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 // removed fabric's messages, as matter.js strips a
 // departed fabric's fabric-scoped attribute entries
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73,
-// the filter at :62-68, and :114-123;
+// the filter at :62-68, and :113-117, at effbe2151;
 // [Binding.MatterDropFabric]). No event is emitted: the fabric that would
 // read it is gone.
 //
@@ -928,8 +928,8 @@ func (m *Messages) takeDownRemoved() {
 	}
 }
 
-// logger is the server's logger; a value without SetLogger logs through
-// slog.Default().
+// logger is the server's logger ([MessagesConfig].Logger); a server
+// without one logs through slog.Default().
 func (m *Messages) logger() *slog.Logger {
 	if l := m.log.Load(); l != nil {
 		return l

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -64,7 +64,7 @@ func ParseTrustMode(s string) (TrustMode, error) {
 // out unless asked for mirrors matter.js, whose acceptsTestCertificates is
 // false unless an option sets it
 // (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
-// db91886c); that an unknown mode is an error is this module's, as
+// effbe2151); that an unknown mode is an error is this module's, as
 // matter.js has booleans there.
 func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 	var l Layered
@@ -159,10 +159,10 @@ func (l Layered) CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, b
 // such error), so a composition never turns a failed revocation check
 // into "not revoked"; an ended ctx is an error as well. Without a layer
 // that checks, nothing is revoked.
-func (l Layered) IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error) {
+func (l Layered) IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error) {
 	firstErr := ctx.Err()
 	for _, s := range l {
-		revoked, err := s.IsRevoked(ctx, akid, serial, issuerDN)
+		revoked, err := s.IsRevoked(ctx, akid, serial, issuer)
 		if revoked {
 			return true, nil
 		}

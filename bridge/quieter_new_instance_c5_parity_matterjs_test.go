@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -73,10 +73,10 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 // (packages/general/src/util/Observable.ts:1061-1063); a new Endpoint builds
 // new Behaviors, backings and event emitters
 // (packages/node/src/endpoint/Endpoint.ts:631,
-// packages/node/src/endpoint/properties/Behaviors.ts:56-57, :781-803), so its
+// packages/node/src/endpoint/properties/Behaviors.ts:55-56, :777-803), so its
 // first quieter change is emitted at once (Observable.ts:1238-1246) and a
-// change the old instance held back is dropped with it (Observable.ts:1276-1280,
-// Behaviors.ts:471-474) — at db91886c.
+// change the old instance held back is dropped with it
+// (Observable.ts:1276-1280, Behaviors.ts:486-489) — at effbe2151.
 func TestNewInstanceStartsAFreshQuietThrottle(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

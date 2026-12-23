@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package esphometest
 
@@ -15,7 +15,8 @@ import (
 )
 
 // serviceType is the API's DNS-SD service type
-// (esphome/components/mdns/mdns_component.cpp:140, :146-150).
+// (esphome/components/mdns/mdns_component.cpp:140 and
+// mdns_component.cpp:146-150).
 const serviceType = "_esphomelib._tcp.local."
 
 // Network is an in-memory DNS-SD network on which fake proxies advertise

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
-// db91886c: TLV → TBS DER encoding, chain verification, CAT limits, ICAC
+// effbe2151: TLV → TBS DER encoding, chain verification, CAT limits, ICAC
 // decoding and the operational TLV size limit, on the CERTIFICATE_SETS of
-// TestCertificates.ts.
+// TestCertificates.ts, one of them replaced by a set of this module's own
+// (certificatesOwnSet).
 
 import (
 	"bytes"
 	"encoding/hex"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -61,10 +61,15 @@ func certificatesSetByName(t *testing.T, name string) certificatesSet {
 }
 
 // TestCertificatesGeneratesTheCorrectASN1Bytes is the describe "generates
-// the correct ASN1 bytes" (CertificatesTest.ts:81): Rcac/Icac/Noc.fromTlv
+// the correct ASN1 bytes" (CertificatesTest.ts:82): Rcac/Icac/Noc.fromTlv
 // then asUnsignedDer is TBSToDER over the decoded TLV.
 func TestCertificatesGeneratesTheCorrectASN1Bytes(t *testing.T) {
-	for _, set := range certificatesSets {
+	certificatesASN1Cases(t, certificatesSets)
+}
+
+func certificatesASN1Cases(t *testing.T, sets []certificatesSet) {
+	t.Helper()
+	for _, set := range sets {
 		t.Run("generates the correct ASN1 bytes for "+set.name, func(t *testing.T) {
 			for _, c := range []struct{ it, tlv, asn1 string }{
 				{"encode root certificate", set.rootTLV, set.rootASN1},
@@ -89,7 +94,7 @@ func TestCertificatesGeneratesTheCorrectASN1Bytes(t *testing.T) {
 }
 
 // TestCertificatesVerifiesCertificates is the describe "verifies
-// certificates" (CertificatesTest.ts:341). Rcac.verify is ValidateRCAC; a
+// certificates" (CertificatesTest.ts:416). Rcac.verify is ValidateRCAC; a
 // NOC chain is Verifier.Verify. Go verifies an ICAC only as
 // a NOC's issuer, so "verify intermediate certificate via ROOT" checks the
 // ICAC's signature against the root key, the step Icac.verify ends with.
@@ -98,7 +103,12 @@ func TestCertificatesGeneratesTheCorrectASN1Bytes(t *testing.T) {
 // signature check against its issuer, the two steps Noc.verify takes with
 // the ICAC's fabric id.
 func TestCertificatesVerifiesCertificates(t *testing.T) {
-	for _, set := range certificatesSets {
+	certificatesVerifyCases(t, certificatesSets)
+}
+
+func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
+	t.Helper()
+	for _, set := range sets {
 		t.Run("verify certificates for "+set.name, func(t *testing.T) {
 			t.Run("verify root certificate", func(t *testing.T) {
 				if err := ValidateRCAC(certificatesDecode(t, set.rootTLV)); err != nil {
@@ -136,13 +146,13 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 					t.Fatalf("Verify: %v", err)
 				}
 			})
-			// nocIssuerKey is Noc.verify's issuer choice (Noc.ts:170-186):
+			// nocIssuerKey is Noc.verify's issuer choice (Noc.ts:174-190):
 			// the certificate whose subjectKeyIdentifier the NOC's
 			// authorityKeyIdentifier names.
 			nocIssuerKey := func(t *testing.T, icac, noc *Certificate) {
 				t.Helper()
 				issuer := rootKey
-				if bytes.Equal(noc.Extensions.AuthorityKeyID, icac.Extensions.SubjectKeyID) {
+				if bytes.Equal(noc.Extensions.AuthorityKeyID(), icac.Extensions.SubjectKeyID()) {
 					if issuer, err = icac.PublicKeyECDSA(); err != nil {
 						t.Fatalf("ICAC key: %v", err)
 					}
@@ -153,7 +163,7 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 			}
 			t.Run("verify operational certificate via ICAC and ROOT with fabricId in ica matching", func(t *testing.T) {
 				icac, noc := certificatesDecode(t, set.icacTLV), certificatesDecode(t, set.nocTLV)
-				icac.Subject.HasFabricID, icac.Subject.MatterFabricID = true, noc.Subject.MatterFabricID
+				icac.Subject = with(icac.Subject, DNFabricID, uint64(noc.Subject.FabricID()))
 				if err := checkICACShape(icac, noc); err != nil {
 					t.Fatalf("checkICACShape: %v", err)
 				}
@@ -161,7 +171,7 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 			})
 			t.Run("verify operational certificate via ICAC and ROOT with fabricId in ica not matching", func(t *testing.T) {
 				icac, noc := certificatesDecode(t, set.icacTLV), certificatesDecode(t, set.nocTLV)
-				icac.Subject.HasFabricID, icac.Subject.MatterFabricID = true, noc.Subject.MatterFabricID+1
+				icac.Subject = with(icac.Subject, DNFabricID, uint64(noc.Subject.FabricID()+1))
 				err := checkICACShape(icac, noc)
 				if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "does not match") {
 					t.Fatalf("checkICACShape = %v, want the fabric id mismatch", err)
@@ -172,7 +182,7 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 }
 
 // TestCertificatesSpecialNocEncodingCases is the describe "special Noc
-// encoding cases" (CertificatesTest.ts:442). matter.js refuses more than
+// encoding cases" (CertificatesTest.ts:513-619). matter.js refuses more than
 // three or duplicate CATs when encoding (CaseAuthenticatedTag
 // validateNocTagList); Go never encodes a NOC it receives and refuses the
 // same lists in Certificate.CheckCASEAuthTags, which AddNOC and UpdateNOC
@@ -184,12 +194,13 @@ func TestCertificatesSpecialNocEncodingCases(t *testing.T) {
 		t.Helper()
 		noc := certificatesDecode(t, general.nocTLV)
 		// The spread {...subject, caseAuthenticatedTags} keeps the
-		// subject's key order and appends the tags (CertificatesTest.ts:494).
-		noc.Subject.Order = slices.DeleteFunc(noc.Subject.Order, func(tag uint8) bool { return tag == dnTagMatterCASEAuth })
-		for range cats {
-			noc.Subject.Order = append(noc.Subject.Order, dnTagMatterCASEAuth)
+		// subject's key order and appends the tags
+		// (CertificatesTest.ts:567-574).
+		ids := make([]uint64, len(cats))
+		for i, cat := range cats {
+			ids[i] = uint64(cat)
 		}
-		noc.Subject.CASEAuthTags = cats
+		noc.Subject = with(noc.Subject, DNCASEAuthTag, ids...)
 		return noc
 	}
 	t.Run("generates the correct ASN1 bytes with three different CASE Authenticated Tags", func(t *testing.T) {
@@ -219,62 +230,80 @@ func TestCertificatesSpecialNocEncodingCases(t *testing.T) {
 	})
 }
 
+// certificatesICAC is what "decodeicacificate" expects of an ICAC: the
+// values that differ from certificate to certificate, and the key usage.
+type certificatesICAC struct {
+	serial, pub, ski, aki, sig []byte
+	notBefore, notAfter        uint64
+	rcacID, icacID             uint64
+	keyUsage                   KeyUsage
+}
+
 // TestCertificatesDecodeicacificate is the describe "decodeicacificate"
-// (CertificatesTest.ts:543): every field of the specification ICAC.
+// (CertificatesTest.ts:621): every field of an ICAC, that of
+// certificatesOwnSet. TestCertificatesPinnedSetParityMatterJS decodes
+// matter.js's and holds it to the values matter.js expects.
 func TestCertificatesDecodeicacificate(t *testing.T) {
+	certificatesICACCase(t, certificatesSetByName(t, certificatesOwnSet).icacTLV, certificatesICAC{
+		serial: []byte{71, 6, 227, 168, 93, 194, 25, 191},
+		pub: []byte{
+			4, 85, 183, 216, 163, 32, 243, 198, 142, 159, 198, 24, 220, 193, 229, 65, 149, 126, 5, 66, 62, 82,
+			163, 19, 99, 37, 173, 211, 206, 5, 206, 233, 227, 115, 195, 138, 76, 59, 154, 222, 254, 82, 114, 241,
+			188, 202, 48, 180, 198, 105, 234, 62, 75, 48, 168, 182, 86, 210, 119, 128, 145, 165, 49, 62, 128,
+		},
+		ski: []byte{40, 215, 116, 154, 236, 203, 54, 167, 43, 68, 76, 25, 131, 121, 173, 168, 96, 203, 72, 2},
+		aki: []byte{160, 237, 13, 240, 168, 33, 120, 92, 183, 27, 109, 98, 12, 203, 6, 189, 175, 226, 243, 127},
+		sig: []byte{
+			196, 22, 170, 113, 243, 215, 23, 85, 173, 113, 135, 54, 243, 27, 30, 10, 253, 207, 21, 53, 137, 82,
+			59, 156, 245, 100, 206, 107, 136, 208, 195, 65, 58, 146, 183, 172, 87, 162, 224, 118, 115, 151, 69, 230,
+			155, 69, 90, 131, 107, 17, 77, 222, 83, 163, 201, 157, 202, 41, 98, 117, 251, 52, 228, 124,
+		},
+		notBefore: 699685567, notAfter: 1376043072,
+		rcacID: 12810112911095562305, icacID: 12810112911095562322,
+		keyUsage: KeyUsageKeyCertSign | KeyUsageCRLSign,
+	})
+}
+
+func certificatesICACCase(t *testing.T, icacTLV string, want certificatesICAC) {
+	t.Helper()
 	t.Run("decodes a correct ICAC cert", func(t *testing.T) {
-		c := certificatesDecode(t, certificatesSetByName(t, "Matter 1.2 Specification Certificates").icacTLV)
-		want := struct {
-			serial, pub, ski, aki, sig []byte
-		}{
-			serial: []byte{45, 180, 68, 133, 86, 65, 174, 223},
-			pub: []byte{
-				4, 197, 208, 134, 27, 184, 249, 12, 64, 92, 18, 49, 78, 76, 94, 190, 234, 147, 159, 114, 119, 75,
-				204, 51, 35, 158, 47, 89, 246, 244, 106, 248, 220, 125, 70, 130, 160, 227, 204, 198, 70, 230, 223,
-				41, 234, 134, 191, 86, 42, 231, 32, 168, 152, 51, 125, 56, 63, 50, 192, 160, 158, 65, 96, 25, 234,
-			},
-			ski: []byte{83, 82, 215, 5, 158, 156, 21, 165, 8, 144, 104, 98, 134, 72, 1, 162, 159, 31, 65, 211},
-			aki: []byte{19, 175, 129, 171, 55, 55, 75, 46, 210, 169, 100, 155, 18, 183, 163, 164, 40, 126, 21, 29},
-			sig: []byte{
-				132, 26, 6, 212, 59, 94, 159, 236, 210, 78, 135, 177, 36, 78, 181, 28, 106, 44, 242, 13, 155, 94,
-				107, 160, 127, 17, 230, 0, 47, 126, 12, 163, 78, 50, 166, 2, 195, 96, 157, 0, 146, 211, 72, 189,
-				189, 25, 138, 17, 70, 70, 189, 65, 207, 16, 55, 131, 100, 26, 226, 94, 63, 35, 253, 38,
-			},
-		}
+		c := certificatesDecode(t, icacTLV)
 		switch {
 		case !bytes.Equal(c.SerialNumber, want.serial):
 			t.Errorf("serialNumber = %x", c.SerialNumber)
 		case c.SignatureAlgorithm != 1 || c.PublicKeyAlgorithm != 1 || c.EllipticCurveID != 1:
 			t.Errorf("algorithms = %d/%d/%d, want 1/1/1", c.SignatureAlgorithm, c.PublicKeyAlgorithm, c.EllipticCurveID)
-		case c.NotBefore != 656087023 || c.NotAfter != 1287239022:
+		case c.NotBefore != want.notBefore || c.NotAfter != want.notAfter:
 			t.Errorf("validity = %d..%d", c.NotBefore, c.NotAfter)
 		case !bytes.Equal(c.PublicKey, want.pub):
 			t.Errorf("ellipticCurvePublicKey = %x", c.PublicKey)
 		case !bytes.Equal(c.Signature, want.sig):
 			t.Errorf("signature = %x", c.Signature)
 		}
-		// issuer: { rcacId: 14612714909889200129 } and nothing else.
-		if is := c.Issuer; !is.HasRCACID || is.MatterRCACID != 14612714909889200129 ||
-			is.HasICACID || is.HasNodeID || is.HasFabricID || len(is.CASEAuthTags) != 0 {
+		// issuer: { rcacId } and nothing else.
+		if is := c.Issuer; !is.Has(DNRCACID) || is.RCACID() != want.rcacID ||
+			is.Has(DNICACID) || is.Has(DNNodeID) || is.Has(DNFabricID) || len(is.CASEAuthTags()) != 0 {
 			t.Errorf("issuer = %+v", is)
 		}
-		// subject: { icacId: 14612714909889200131 } and nothing else.
-		if s := c.Subject; !s.HasICACID || s.MatterICACID != 14612714909889200131 ||
-			s.HasRCACID || s.HasNodeID || s.HasFabricID || len(s.CASEAuthTags) != 0 {
+		// subject: { icacId } and nothing else.
+		if s := c.Subject; !s.Has(DNICACID) || s.ICACID() != want.icacID ||
+			s.Has(DNRCACID) || s.Has(DNNodeID) || s.Has(DNFabricID) || len(s.CASEAuthTags()) != 0 {
 			t.Errorf("subject = %+v", s)
 		}
 		ext := c.Extensions
+		constraints, _ := ext.BasicConstraints()
+		usage, _ := ext.KeyUsage()
 		switch {
-		case !ext.HasBasicConstraints || !ext.BasicConstraintsIsCA || ext.BasicConstraintsHasPathLen:
+		case constraints != BasicConstraints{IsCA: true}:
 			t.Errorf("basicConstraints = %+v, want { isCa: true }", ext)
-		case !ext.HasKeyUsage || ext.KeyUsage != KeyUsageKeyCertSign|keyUsageCRLSign:
-			t.Errorf("keyUsage = %#04x, want keyCertSign|cRLSign", ext.KeyUsage)
-		case ext.HasExtendedKeyUsage || len(ext.FutureExtensions) != 0:
+		case usage != want.keyUsage:
+			t.Errorf("keyUsage = %#04x, want %#04x", uint16(usage), uint16(want.keyUsage))
+		case len(ext) != 4:
 			t.Errorf("unexpected extensions: %+v", ext)
-		case !bytes.Equal(ext.SubjectKeyID, want.ski):
-			t.Errorf("subjectKeyIdentifier = %x", ext.SubjectKeyID)
-		case !bytes.Equal(ext.AuthorityKeyID, want.aki):
-			t.Errorf("authorityKeyIdentifier = %x", ext.AuthorityKeyID)
+		case !bytes.Equal(ext.SubjectKeyID(), want.ski):
+			t.Errorf("subjectKeyIdentifier = %x", ext.SubjectKeyID())
+		case !bytes.Equal(ext.AuthorityKeyID(), want.aki):
+			t.Errorf("authorityKeyIdentifier = %x", ext.AuthorityKeyID())
 		}
 	})
 }
@@ -291,8 +320,16 @@ func TestCertificatesOperationalCertDecodeSizeLimits(t *testing.T) {
 	})
 }
 
-// The fixtures below are TestCertificates.ts at db91886c, verbatim:
-// CERTIFICATE_SETS (:9-197) and TEST_NOC_CERT_CAT_ASN1 (:199).
+// The fixtures below are TestCertificates.ts at effbe2151, verbatim:
+// CERTIFICATE_SETS (:9-197) without its set "Matter 1.2 Specification
+// Certificates", and TEST_NOC_CERT_CAT_ASN1 (:199).
+
+// certificatesOwnSet takes that set's place: a root, an ICAC and a NOC of
+// the same shape. certificatesMint makes it: the ASN1 is crypto/x509's, the
+// TLV beside it written byte by byte, neither this package's own output;
+// TestCertificatesOwnSetIsMinted holds these literals to it.
+// TestCertificatesPinnedSetParityMatterJS holds the two sets to each other.
+const certificatesOwnSet = "Certificates minted for this test"
 
 var certificatesSets = []certificatesSet{
 	{
@@ -303,11 +340,13 @@ var certificatesSets = []certificatesSet{
 		nocASN1:  "3082017fa003020102020101300a06082a8648ce3d04030230223120301e060a2b0601040182a27c01040c1030303030303030303030303030303030301e170d3231303631303030303030305a170d3331303630383030303030305a30443120301e060a2b0601040182a27c01050c10303030303030303030303030303030313120301e060a2b0601040182a27c01010c10303030303030303030303030303044413059301306072a8648ce3d020106082a8648ce3d03010703420004e0bf14a052dd7ab08d485e20570c6e6ac6fbb99513d3aacd66808c722941ae0538e9323ec89f39228bd228270f1716539cecc64e62b26c58c3355d68935d87b2a38183308180300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030200603551d250101ff0416301406082b0601050507030206082b06010505070301301d0603551d0e04160414c524e05cad04a826ecda84501766732b5f181354301f0603551d23041830168014e766069362d7e35b79687161644d222bdde93a68",
 	},
 	{
-		name:     "Matter 1.2 Specification Certificates",
-		rootTLV:  "1530010859eaa632947f541c2402013703271401000000cacacaca182604ef171b2726056eb5b94c3706271401000000cacacaca18240701240801300941041353a3b3ef1da708c4908048014e407d5990ce22bc4eb33e9a5acb25a85603eba6dcd8213666a4e44f5aca13eb767fafa7dcdddc33411f82a30b543dd1d24ba8370a350129011824026030041413af81ab37374b2ed2a9649b12b7a3a4287e151d30051413af81ab37374b2ed2a9649b12b7a3a4287e151d18300b40458164466c8f195abc0abb7c6cb5a27a83f41d37f8d53beec520abd2a0da0509b8a7c25c042e30cf64dc30fe334e120019664e515049134f5781238444fc753118",
-		rootASN1: "30820143a003020102020859eaa632947f541c300a06082a8648ce3d04030230223120301e060a2b0601040182a27c01040c1043414341434143413030303030303031301e170d3230313031353134323334335a170d3430313031353134323334325a30223120301e060a2b0601040182a27c01040c10434143414341434130303030303030313059301306072a8648ce3d020106082a8648ce3d030107034200041353a3b3ef1da708c4908048014e407d5990ce22bc4eb33e9a5acb25a85603eba6dcd8213666a4e44f5aca13eb767fafa7dcdddc33411f82a30b543dd1d24ba8a3633061300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106301d0603551d0e0416041413af81ab37374b2ed2a9649b12b7a3a4287e151d301f0603551d2304183016801413af81ab37374b2ed2a9649b12b7a3a4287e151d",
-		icacTLV:  "153001082db444855641aedf2402013703271401000000cacacaca182604ef171b2726056eb5b94c3706271303000000cacacaca1824070124080130094104c5d0861bb8f90c405c12314e4c5ebeea939f72774bcc33239e2f59f6f46af8dc7d4682a0e3ccc646e6df29ea86bf562ae720a898337d383f32c0a09e416019ea370a35012901182402603004145352d7059e9c15a508906862864801a29f1f41d330051413af81ab37374b2ed2a9649b12b7a3a4287e151d18300b40841a06d43b5e9fecd24e87b1244eb51c6a2cf20d9b5e6ba07f11e6002f7e0ca34e32a602c3609d0092d348bdbd198a114646bd41cf103783641ae25e3f23fd2618",
-		nocTLV:   "153001083efcff1702b9a17a2402013703271303000000cacacaca182604ef171b2726056eb5b94c3706271101000100dededede27151d0000000000b0fa18240701240801300941049a2a216fb39dd6b6fa211b835c89e3e6afb66c14f75831954f9ff4f7a3f0112c8a0d8eaf29c653294d48eee0708a032cca39393c3a7b46f181aea078fead8383370a3501280118240201360304020401183004149f55a26b7e4303e60883e913bf94f4fb5e2a61613005145352d7059e9c15a508906862864801a29f1f41d318300b407955c202630b4ba4d5912526322fdf28f89edfe5af9c0e572bd8a14aaabb4d12b83ca17c7b05fb164b77d79c529613316bcfd17895e4b2a4f2404b981732715918",
+		name:     certificatesOwnSet,
+		rootTLV:  "153001082b91f4d0637ce85a2402013703271441007f5ed2a9c6b1182604bf5ab429260540c004523706271441007f5ed2a9c6b11824070124080130094104ee431dc9b570bc7ae4227ad0643552c9e16de61bde70b37690974f7a94d0d9badb7404d36a616a994da4f071548eef17c61c67393866d958b58a27303d937df7370a3501290118240260300414a0ed0df0a821785cb71b6d620ccb06bdafe2f37f300514a0ed0df0a821785cb71b6d620ccb06bdafe2f37f18300b408dde2d10aa2a5b6c1f5dad473c958c27f58f4dcd4cbe2fbf6e5ec990066cb8d6356825dcf715be5e4c5962853a7a907fd1f0364061d15479c4cf91062b19191e18",
+		rootASN1: "30820143a00302010202082b91f4d0637ce85a300a06082a8648ce3d04030230223120301e060a2b0601040182a27c01040c1042314336413944323545374630303431301e170d3232303330343035303630375a170d3433303830393130313131325a30223120301e060a2b0601040182a27c01040c10423143364139443235453746303034313059301306072a8648ce3d020106082a8648ce3d03010703420004ee431dc9b570bc7ae4227ad0643552c9e16de61bde70b37690974f7a94d0d9badb7404d36a616a994da4f071548eef17c61c67393866d958b58a27303d937df7a3633061300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106301d0603551d0e04160414a0ed0df0a821785cb71b6d620ccb06bdafe2f37f301f0603551d23041830168014a0ed0df0a821785cb71b6d620ccb06bdafe2f37f",
+		icacTLV:  "153001084706e3a85dc219bf2402013703271441007f5ed2a9c6b1182604bf5ab429260540c004523706271352007f5ed2a9c6b1182407012408013009410455b7d8a320f3c68e9fc618dcc1e541957e05423e52a3136325add3ce05cee9e373c38a4c3b9adefe5272f1bcca30b4c669ea3e4b30a8b656d2778091a5313e80370a350129011824026030041428d7749aeccb36a72b444c198379ada860cb4802300514a0ed0df0a821785cb71b6d620ccb06bdafe2f37f18300b40c416aa71f3d71755ad718736f31b1e0afdcf153589523b9cf564ce6b88d0c3413a92b7ac57a2e076739745e69b455a836b114dde53a3c99dca296275fb34e47c18",
+		icacASN1: "30820143a00302010202084706e3a85dc219bf300a06082a8648ce3d04030230223120301e060a2b0601040182a27c01040c1042314336413944323545374630303431301e170d3232303330343035303630375a170d3433303830393130313131325a30223120301e060a2b0601040182a27c01030c10423143364139443235453746303035323059301306072a8648ce3d020106082a8648ce3d0301070342000455b7d8a320f3c68e9fc618dcc1e541957e05423e52a3136325add3ce05cee9e373c38a4c3b9adefe5272f1bcca30b4c669ea3e4b30a8b656d2778091a5313e80a3633061300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106301d0603551d0e0416041428d7749aeccb36a72b444c198379ada860cb4802301f0603551d23041830168014a0ed0df0a821785cb71b6d620ccb06bdafe2f37f",
+		nocTLV:   "1530010863d81a2f9e74b50c2402013703271352007f5ed2a9c6b1182604bf5ab429260540c0045237062711682f4c9b1e05d3a727155cd27a04b8136fe918240701240801300941045bcbd276e30e3b2309e92be913a210633a379f1bd7e460c4ceb79dfccf5f085ec1dbfc7f710c070cd212bda73de5aac37f095c107ce278900386a3b899e56bf0370a35012801182402013603040204011830041421d54d9b1c19dce8c3c52e384485203f09d4683d30051428d7749aeccb36a72b444c198379ada860cb480218300b409bdc47b3cd00c160e3518c36e6eb19892e60f00e94d25d04e79295eee7f5001f3caf69066b7372eda49d95b63d86e77c5f24ab220c584effe54d8c42d9ac0e2018",
+		nocASN1:  "30820186a003020102020863d81a2f9e74b50c300a06082a8648ce3d04030230223120301e060a2b0601040182a27c01030c1042314336413944323545374630303532301e170d3232303330343035303630375a170d3433303830393130313131325a30443120301e060a2b0601040182a27c01010c10413744333035314539423443324636383120301e060a2b0601040182a27c01050c10453936463133423830343741443235433059301306072a8648ce3d020106082a8648ce3d030107034200045bcbd276e30e3b2309e92be913a210633a379f1bd7e460c4ceb79dfccf5f085ec1dbfc7f710c070cd212bda73de5aac37f095c107ce278900386a3b899e56bf0a38183308180300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030200603551d250101ff0416301406082b0601050507030206082b06010505070301301d0603551d0e0416041421d54d9b1c19dce8c3c52e384485203f09d4683d301f0603551d2304183016801428d7749aeccb36a72b444c198379ada860cb4802",
 	},
 	{
 		name:     "Apple Certificates",
@@ -367,12 +406,17 @@ const certificatesNOCCATASN1 = "308201cea003020102020101300a06082a8648ce3d040302
 
 // TestCertificatesRecodeParityMatterJS ports "recode root certificate",
 // "recode intermediate certificate" and "recode operational certificate"
-// (CertificatesTest.ts:58-73 at db91886c): Rcac/Icac/Noc.fromTlv(…).asSignedTlv()
+// (CertificatesTest.ts:58-73 at effbe2151): Rcac/Icac/Noc.fromTlv(…).asSignedTlv()
 // reproduces the fixture TLV of every certificate set — here Decode then
 // [Encode], the DN attributes and the extensions in their arrival order.
 func TestCertificatesRecodeParityMatterJS(t *testing.T) {
 	t.Parallel()
-	for _, set := range certificatesSets {
+	certificatesRecodeCases(t, certificatesSets)
+}
+
+func certificatesRecodeCases(t *testing.T, sets []certificatesSet) {
+	t.Helper()
+	for _, set := range sets {
 		t.Run(set.name, func(t *testing.T) {
 			t.Parallel()
 			for name, tlvHex := range map[string]string{"root": set.rootTLV, "intermediate": set.icacTLV, "operational": set.nocTLV} {
@@ -395,13 +439,11 @@ func TestCertificatesRecodeParityMatterJS(t *testing.T) {
 // TestCertificatesRootFabricIDParityMatterJS ports the three "verify
 // operational certificate via ICAC and ROOT with fabricId in root
 // matching / in all matching / in root not matching" cases
-// (CertificatesTest.ts:438-448, :462-488 at db91886c; matter.js
+// (CertificatesTest.ts:438-448, :462-488 at effbe2151; matter.js
 // Noc.ts:119-128): a root that carries a matter-fabric-id binds the NOC to
-// it, and a root whose fabric id differs refuses the chain with "FabricId
-// in NoC certificate does not match the fabricId in the parent
-// certificate". matter.js builds new Rcac and Icac objects with the
-// subject changed (CertificatesTest.ts:442-446); the Go
-// verifier takes the root as a decoded certificate
+// it, and a root whose fabric id differs refuses the chain
+// (FabricId in the NOC). matter.js builds new Rcac and Icac objects with the
+// subject changed (CertificatesTest.ts:442-446); the Go verifier takes the root as a decoded certificate
 // ([NewVerifierFromCertificate]) and still verifies the ICAC's signature,
 // so only the root's subject is edited here — the ICAC's own fabric id,
 // where a set's ICAC carries one, already equals the NOC's ("in all
@@ -409,7 +451,12 @@ func TestCertificatesRecodeParityMatterJS(t *testing.T) {
 // (TestVerifier_MatterJSCommissionerChains).
 func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 	t.Parallel()
-	for _, set := range certificatesSets {
+	certificatesRootFabricIDCases(t, certificatesSets)
+}
+
+func certificatesRootFabricIDCases(t *testing.T, sets []certificatesSet) {
+	t.Helper()
+	for _, set := range sets {
 		if set.icacTLV == "" {
 			continue
 		}
@@ -419,7 +466,7 @@ func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 			icac, nocRaw := certificatesHex(t, set.icacTLV), certificatesHex(t, set.nocTLV)
 			verifyWithRoot := func(fabricID datatype.FabricID) error {
 				root := certificatesDecode(t, set.rootTLV)
-				root.Subject.MatterFabricID, root.Subject.HasFabricID = fabricID, true
+				root.Subject = with(root.Subject, DNFabricID, uint64(fabricID))
 				v, err := NewVerifierFromCertificate(root)
 				if err != nil {
 					t.Fatalf("NewVerifierFromCertificate: %v", err)
@@ -427,11 +474,11 @@ func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 				_, err = v.Verify(nocRaw, icac)
 				return err
 			}
-			if err := verifyWithRoot(noc.Subject.MatterFabricID); err != nil {
+			if err := verifyWithRoot(noc.Subject.FabricID()); err != nil {
 				t.Errorf("fabricId in root matching: %v", err)
 			}
-			err := verifyWithRoot(noc.Subject.MatterFabricID + 1)
-			if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "FabricId in NoC certificate does not match the fabricId in the parent certificate") {
+			err := verifyWithRoot(noc.Subject.FabricID() + 1)
+			if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "the root is for fabric 0x") {
 				t.Errorf("fabricId in root not matching: err = %v, want the parent fabric id refusal", err)
 			}
 		})

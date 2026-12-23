@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/FailsafeCommissioningTest.ts at
-// 862ad75f: a device whose fail-safe expires during commissioning stays
+// effbe2151: a device whose fail-safe expires during commissioning stays
 // commissionable and announces itself again — with only the PASE session up
 // (before AddNOC), and after AddNOC with CommissioningComplete never sent.
 //
@@ -44,6 +44,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -139,7 +140,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		if n := fabrics(t, u); n != 0 || !spy.commissionable() {
 			t.Fatalf("%d fabrics, commissionable %v after the expiry", n, spy.commissionable())
 		}
-		// FailsafeCommissioningTest.ts:175-186: the expiry closes the PASE
+		// FailsafeCommissioningTest.ts:176-186: the expiry closes the PASE
 		// session, and the device announces itself again.
 		if err := site.Eventually(ctx, "the commissionable re-announcement", func() bool { return spy.announced() > 0 }); err != nil {
 			t.Fatal(err)
@@ -153,6 +154,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		err := site.Run(ctx, func(ctx context.Context) error {
 			_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 				Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), Addresses: []*net.UDPAddr{u.Device.Addr()},
+				OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 				FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 					return nil
 				},
@@ -217,15 +219,16 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		err := site.Run(ctx, func(ctx context.Context) error {
 			_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 				Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), Addresses: []*net.UDPAddr{u.Device.Addr()},
+				OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 			})
 			return err
 		})
 		if err == nil {
 			t.Fatal("the commissioning succeeded without its initial ACL")
 		}
-		// The device answers AddNOC InvalidNOC with the store's error as
-		// its debug text.
-		if !creds.failed() || !strings.Contains(err.Error(), "addNoc") || !strings.Contains(err.Error(), "simulated ACL transaction failure") {
+		// The device answers AddNOC InvalidNOC and names the step; the
+		// store's error stays in its log.
+		if !creds.failed() || !strings.Contains(err.Error(), "addNoc") || !strings.Contains(err.Error(), "ACL entry") || strings.Contains(err.Error(), "simulated ACL transaction failure") {
 			t.Fatalf("commissioning: %v, want AddNOC refused for the initial ACL", err)
 		}
 		if err := site.Settle(ctx); err != nil {

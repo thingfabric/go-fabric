@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -53,7 +53,7 @@ func (h *countingHandler) WithGroup(string) slog.Handler      { return h }
 // II, R2-P7-acl-05).
 func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 	t.Parallel()
-	st := &failingSettings{}
+	st := &failingSettings{ACLStoreFacade: &dropACLStore{}}
 	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,12 @@ func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 		t.Errorf("%d warnings for a failing settings store, want 1", h.count)
 	}
 	a.mu.Lock()
-	n := len(a.extLoadErr)
+	n := 0
+	for _, f := range a.fabrics {
+		if f.extLoadErr != nil {
+			n++
+		}
+	}
 	a.mu.Unlock()
 	if n != 254 {
 		t.Errorf("%d load-error records, want 254", n)

@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Primary source: matter.js packages/protocol/test/action/request/ReadAttributePathsTest.ts
-// (all 6 cases).
+// at effbe2151 (the cases :19 and :26; the other tests are round-trips of
+// this module's paths).
 //
-// The ReadAttributePaths helper is the matter.js collection that accumulates
-// attribute paths for a Read or Subscribe request, enforcing deduplication and
-// insertion order. Our Go ConcreteAttributePath exercises the same invariants:
+// Read.AttributePaths (packages/protocol/src/action/request/Read.ts:338-352)
+// is the matter.js collection that accumulates the attribute paths of a
+// batched Read, enforcing deduplication and insertion order. Our Go
+// ConcreteAttributePath exercises the same invariants:
 // the TLV round-trip preserves all Has* flags, wildcard predicates fire
 // correctly, and deduplication is the caller's responsibility (the decoder
 // accepts duplicates so application-layer dedup tests use direct struct equality).
 //
 // Secondary source for wildcard / command path shapes:
-//   packages/protocol/src/interaction/AttributePathExpander.ts
-//   packages/protocol/src/interaction/AttributePathValidator.ts
+//   packages/types/src/protocol/types/TlvAttributePath.ts:19-29
+//   packages/types/src/protocol/types/TlvCommandPath.ts:14-19
 
 package im
 
@@ -86,8 +88,10 @@ func TestPathParity_WildcardEndpoint(t *testing.T) {
 	}
 }
 
-// TestPathParity_WildcardCluster mirrors the "all-cluster read on a specific
-// endpoint" path used in matter.js `readAllowedAttributes` fan-out.
+// TestPathParity_WildcardCluster holds the path that reads every cluster of
+// one endpoint, which matter.js expands in
+// packages/protocol/src/action/server/AttributeReadResponse.ts
+// readEndpointForWildcard.
 //
 // Invariant: endpoint present, cluster absent → IsWildcardCluster()=true,
 // IsWildcardEndpoint()=false.
@@ -296,13 +300,11 @@ func TestPathParity_CommandPathExpansion(t *testing.T) {
 	}
 }
 
-// TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute mirrors
-// the matter.js AttributePathValidator that rejects a path containing only
-// an endpoint (neither cluster nor attribute set). Per spec §10.6.2 an
-// AttributePathIB without cluster ID is "wildcard cluster" — that is
-// actually valid in our model. What is truly untranslatable is the
-// chip-side CHIP_ERROR_IM_MALFORMED_ATTRIBUTE_PATH_IB for a path that
-// carries ListIndex without Attribute. We skip that variant below.
+// TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute stands
+// for the path that carries a ListIndex without an attribute. chip answers
+// it InvalidAction (src/app/MessageDef/AttributePathIB.cpp:263-268 at
+// 043d5633); matter.js reads no list index on a read path. A path of an
+// endpoint alone is a valid wildcard and not meant here.
 func TestPathParity_InvalidAttributePathMissingBothClusterAndAttribute(t *testing.T) {
-	t.Skip("FixMe: matter.js AttributePathValidator rejects ListIndex-without-Attribute at the application layer, not the TLV decoder layer; Go decoder correctly accepts the path and application-layer validation is the caller's responsibility")
+	t.Skip("FixMe: chip AttributePathIB::Parser::ParsePath rejects ListIndex-without-Attribute; Go decoder correctly accepts the path and application-layer validation is the caller's responsibility")
 }

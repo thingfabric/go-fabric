@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -34,12 +33,11 @@ import (
 // either role.
 func routesOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) int {
 	n := 0
-	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID && key.ExchangeID == exchangeID {
+	for key := range onSession(&b.routing.exchangeSrcs, sessionID) {
+		if key.ExchangeID == exchangeID {
 			n++
 		}
-		return true
-	})
+	}
 	return n
 }
 
@@ -48,7 +46,7 @@ func routesOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeID dataty
 func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 	t.Parallel()
 	// Each subtest runs in a bubble of its own, with a bridge of its own.
-	start := func(t *testing.T) (*Bridge, *net.UDPAddr) {
+	start := func(t *testing.T) (*Bridge, udpRoute) {
 		t.Helper()
 		b, nw := newStartedBridgeNet(t)
 		b.mu.Lock()
@@ -64,12 +62,12 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, peerAddr := start(t)
 			const exchangeID datatype.ExchangeID = 21
-			b.owedInboundAck(peerAddr, buildMsgHdr(700), buildNeedsAckProto(exchangeID, 700))
+			b.owedInboundAck(inbound{src: peerAddr, hdr: buildMsgHdr(700), proto: buildNeedsAckProto(exchangeID, 700)})
 			if n := routesOfExchange(b, 0, exchangeID); n != 1 {
 				t.Fatalf("routes after the inbound message = %d, want 1", n)
 			}
 			hdr := message.Header{SessionID: 0, MessageCounter: 1}
-			b.refreshAckCounter(&hdr, exchangeID, true)
+			b.refreshAckCounter(&hdr, mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: exchangeID, Initiator: true})
 			if hdr.MessageCounter != 700 {
 				t.Fatalf("refreshed counter = %d, want 700", hdr.MessageCounter)
 			}
@@ -83,8 +81,8 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, peerAddr := start(t)
 			const exchangeID datatype.ExchangeID = 22
-			b.owedInboundAck(peerAddr, buildMsgHdr(701), buildNeedsAckProto(exchangeID, 701))
-			got := b.piggybackOwedAck(subTarget{sessionID: 0, exchangeID: exchangeID}, true)
+			b.owedInboundAck(inbound{src: peerAddr, hdr: buildMsgHdr(701), proto: buildNeedsAckProto(exchangeID, 701)})
+			got := b.piggybackOwedAck(reportSend{subTarget: subTarget{sessionID: 0}, exchangeID: exchangeID})
 			if !got.hasAck || got.ackCounter != 701 {
 				t.Fatalf("piggyback = (%v, %d), want (true, 701)", got.hasAck, got.ackCounter)
 			}
@@ -185,9 +183,9 @@ func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeI
 	b.mu.RUnlock()
 	tracker.mu.Lock()
 	defer tracker.mu.Unlock()
-	for key, e := range tracker.pending {
-		if key.sessionID == sessionID && e.exchangeID == exchangeID {
-			return uint32(key.counter), true
+	for _, e := range tracker.entriesLocked() {
+		if e.exchange.SessionID == sessionID && e.exchange.ExchangeID == exchangeID {
+			return uint32(e.counter), true
 		}
 	}
 	return 0, false
@@ -199,7 +197,7 @@ func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeI
 // established. A message that does not acknowledge the exchange's
 // outstanding reliable message is refused on receive, never processed
 // (matter.js packages/protocol/src/protocol/MessageExchange.ts:534-538 at
-// db91886c). The peer's answer here is such a message, so the priming
+// effbe2151). The peer's answer here is such a message, so the priming
 // report's chunk wait runs out; were it processed, the reply would be
 // refused at the send (:715-719).
 func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
@@ -211,7 +209,6 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-		b.reports.setChunkTimeoutOverride(300 * time.Millisecond)
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)

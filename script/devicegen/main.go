@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Command devicegen generates the device layer's device types from the
 // resolved layer of parity/schema.json (the matter.js model extract): one
@@ -14,7 +14,7 @@
 // schema.DeviceTypeName's; the module keeps no second label table
 // (review 2026-11 W5-api-15).
 //
-// It is matter.js's support/codegen/src/endpoints translated: matter.js
+// Its counterpart is matter.js support/codegen/src/endpoints: matter.js
 // generates packages/node/src/devices and packages/node/src/endpoints from
 // the model (EndpointFile.ts, RequirementGenerator.ts,
 // ClusterRequirements.ts); so does this module. See

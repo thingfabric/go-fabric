@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/PeerBehaviorTest.ts at
-// 862ad75f: the shape the controller derives for a peer's cluster from what
+// 862ad75f, its lines here at effbe2151: the shape the controller derives for a peer's cluster from what
 // the peer reports (PeerBehavior.ts). matter.js builds a behavior class per
 // discovered shape; the Go client analyses the same input into a
 // client.Cluster (BD-Matter-ClientNode-NoGeneratedTypes), so the port feeds
@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // discovered is a PeerBehavior.DiscoveredClusterShape as the peer reports
@@ -140,7 +141,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :274-285: "[HoldTime & US], D" without the Ultrasonic feature.
+	// PeerBehaviorTest.ts:288-299. The conformance is "[HoldTime & US], D" without the
+	// Ultrasonic feature.
 	t.Run("omits an attribute the peer reports whose conformance before a trailing deprecation excludes it", func(t *testing.T) {
 		t.Parallel()
 		c := discovered(clOccupancySensing, 5, occupancyPIRFeature, append(slices.Clone(occupancyMandatoryAttributes), occupancyUltrasonicDelay)...)
@@ -152,19 +154,20 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :287-301: RemainingTime is "LT", mandatory with the Lighting feature.
+	// PeerBehaviorTest.ts:301-315. RemainingTime is "LT", mandatory with the
+	// Lighting feature.
 	t.Run("keeps the conformance of a reported attribute that the peer's features make mandatory", func(t *testing.T) {
 		t.Parallel()
 		c := discovered(clLevelControl, 0, levelControlLightingFeature, 0x0, 0x1, 0xf, 0x11, 65528, 65529, 65531, 65532, 65533)
 		if !c.Supports(levelControlRemainingTime) {
 			t.Fatal("RemainingTime not supported")
 		}
-		if a := c.Definition().Attribute(levelControlRemainingTime); a == nil || a.Conformance.Applicability(spec.Context(c.Definition(), levelControlLightingFeature)) != spec.ApplicabilityMandatory {
+		if a := c.Definition().Attribute(levelControlRemainingTime); a == nil || a.Conformance.Applicability(spec.Context(c.Definition(), levelControlLightingFeature)) != schema.ApplicabilityMandatory {
 			t.Fatal("RemainingTime is not mandatory under the Lighting feature")
 		}
 	})
 
-	// :328-337: OnMode is "X" in RVC Clean Mode.
+	// PeerBehaviorTest.ts:342-351: OnMode is "X" in RVC Clean Mode.
 	t.Run("omits a disallowed attribute the peer reports", func(t *testing.T) {
 		t.Parallel()
 		c := discovered(clRvcCleanMode, 0, 0, append(slices.Clone(rvcCleanModeMandatoryAttributes), rvcCleanModeOnMode)...)
@@ -176,8 +179,8 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// :339-349: no revision reported — the model's; 1 for a cluster the
-	// model does not know.
+	// PeerBehaviorTest.ts:353-362: no revision reported — the model's; 1 for
+	// a cluster the model does not know.
 	t.Run("tolerates a peer that does not report a revision", func(t *testing.T) {
 		t.Parallel()
 		if r := discovered(unknownCluster, 0, 0, 2).Revision(); r != 1 {

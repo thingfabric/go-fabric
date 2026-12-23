@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec_test
 
@@ -27,7 +27,8 @@ func TestRanges(t *testing.T) {
 	if lo, hi := spec.IntRange(99, false); lo != math.MinInt64 || hi != math.MaxInt64 {
 		t.Error("IntRange 64")
 	}
-	// UTF-8 bytes as encoded (Bytes.utf8Length at b25ed960, #4995):
+	// UTF-8 bytes as encoded (matter.js
+	// packages/general/src/util/Bytes.ts:138 at effbe2151, utf8Length):
 	// "😀" is four bytes (two UTF-16 code units), "é" two, and an
 	// ill-formed byte the three of the U+FFFD the encoder writes.
 	// An ill-formed string that also holds an IS1 counts whole, not up to

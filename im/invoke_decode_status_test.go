@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -69,7 +69,7 @@ func encodeTwoCommandInvoke(t *testing.T) []byte {
 // leaves the batch decodable, and makes [HandleInvokeRequest] answer the
 // command with the status without invoking it — matter.js
 // CommandInvokeResponse.ts:484-487 (validate before invoke) and
-// :509-546 (validation failure → CommandStatusIB) at db91886c.
+// :509-546 (validation failure → CommandStatusIB) at effbe2151.
 func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	t.Parallel()
 	reader := func(path CommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {

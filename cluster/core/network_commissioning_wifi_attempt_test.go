@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -97,7 +97,7 @@ func rejoinRunning(t *testing.T, w *WiFiNetworkCommissioning, d *heldDriver, clk
 	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnCommissioningComplete(t.Context())
+	w.OnCommissioningComplete(t.Context(), 0)
 	armed.Store(false)
 	advanced := make(chan struct{})
 	go func() {
@@ -130,14 +130,14 @@ func TestAFailSafeExpiryLeavesARunningRejoinTheDriver(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newHeldDriver()
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	advanced := rejoinRunning(t, w, d, clk, &armed)
 
 	armed.Store(true)
-	w.OnFailSafeExpired(context.Background()) // ArmFailSafe(0) while the attempt runs
+	w.OnFailSafeExpired(context.Background(), 0) // ArmFailSafe(0) while the attempt runs
 	answered := make(chan error, 1)
 	go func() {
 		_, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")})
@@ -170,7 +170,7 @@ func TestACommandCancelsARunningRejoinAndTakesItsTurn(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newHeldDriver()
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	st := memstore.New()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	seed, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Store: st})
+	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	d.mu.Unlock()
 	d.setReachable("home", false)
 
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: switchingLinkDriver{d}, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Store: st, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: switchingLinkDriver{d}, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	if got := clk.Armed(); len(got) != 0 {
 		t.Fatalf("armed %v with the interface disabled, want no attempt", got)
 	}
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	before := d.joinCount()
 	clk.Advance(time.Hour)
 	if n := d.joinCount() - before; n != 0 {
@@ -284,7 +284,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := &scanHeldDriver{heldDriver: newHeldDriver(), scanStarted: make(chan struct{}, 1), scanRelease: make(chan struct{})}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnCommissioningComplete(t.Context())
+	w.OnCommissioningComplete(t.Context(), 0)
 	armed.Store(false)
 
 	scanned := make(chan error, 1)
@@ -309,7 +309,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 		t.Fatal("the scan did not reach the driver")
 	}
 
-	w.OnFailSafeExpired(context.Background()) // a fail-safe expires while the scan runs
+	w.OnFailSafeExpired(context.Background(), 0) // a fail-safe expires while the scan runs
 	advanced := make(chan struct{})
 	go func() {
 		defer close(advanced)

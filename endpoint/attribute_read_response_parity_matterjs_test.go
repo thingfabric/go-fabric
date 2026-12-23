@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
 // Ports of matter.js packages/node/test/node/AttributeReadResponseTest.ts at
-// db91886c, run through the module's read path (im.HandleReadRequest over a
+// effbe2151, run through the module's read path (im.HandleReadRequest over a
 // TopologyDispatcher): a status answers only a fully concrete request path.
 // A path with a wildcard selects what exists and nothing else — matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts at effbe2151

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -16,7 +16,10 @@ import (
 )
 
 // keepingACLStore keeps the last ReplaceACL list.
-type keepingACLStore struct{ stored []mstore.ACLEntry }
+type keepingACLStore struct {
+	noACLExtensions
+	stored []mstore.ACLEntry
+}
 
 func (s *keepingACLStore) ListACL(context.Context, datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	return append([]mstore.ACLEntry(nil), s.stored...), nil
@@ -25,6 +28,11 @@ func (s *keepingACLStore) ListACL(context.Context, datatype.FabricIndex) ([]msto
 func (s *keepingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, entries []mstore.ACLEntry) error {
 	s.stored = append([]mstore.ACLEntry(nil), entries...)
 	return nil
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*keepingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
 // TestACLWriteEmptyListsStoreAsNull (review finding #39, R2-P6-test-0812):

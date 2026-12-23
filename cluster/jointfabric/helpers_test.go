@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package jointfabric
 
@@ -25,6 +25,7 @@ import (
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -130,8 +131,11 @@ func (w *fakeWindow) CurrentWindow(context.Context) core.WindowStatusSnapshot {
 	if w.open {
 		return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen}
 	}
-	return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen, AdminFabricIsNull: true, AdminVendorIsNull: true}
+	return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen}
 }
+
+// OnWindowChange implements [core.WindowController].
+func (*fakeWindow) OnWindowChange(func()) (stop func()) { return func() {} }
 
 func (w *fakeWindow) OpenWindow(_ context.Context, p core.OpenWindowParams) error {
 	w.mu.Lock()
@@ -205,7 +209,7 @@ func (r *fakeReach) SignVIDVerification(_ context.Context, _ jfadef.Peer, fabric
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
-	tbs, err := jcm.ToBeSigned(fabricIndex, challenge, att, rcac.PublicKey, r.f.fabricID, r.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: r.f.fabricID, VendorID: r.f.vendorID}.ToBeSigned(challenge, att, fabricIndex, nil)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}

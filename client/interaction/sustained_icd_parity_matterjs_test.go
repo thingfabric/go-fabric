@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // litTimings are SustainedSubscriptionTest.ts:46-50.
@@ -44,27 +45,25 @@ type icdProvider struct {
 	probes int
 }
 
-func (p *icdProvider) InitiateExchange(context.Context, ExchangeOptions) (*exchange.Exchange, error) {
+func (p *icdProvider) InitiateExchange(context.Context, clientpeer.ExchangeOptions) (*exchange.Exchange, error) {
 	return nil, errors.New("no exchanges")
 }
 
 func (p *icdProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	return exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, true
 }
-func (p *icdProvider) MaximumPeerResponseTime(time.Duration, bool) time.Duration { return 0 }
+
 func (p *icdProvider) VerifyReachability(context.Context) bool {
 	p.mu.Lock()
 	p.probes++
 	p.mu.Unlock()
 	return true
 }
-func (p *icdProvider) ReadPathsSupported() int      { return 9 }
-func (p *icdProvider) SubscribePathsSupported() int { return 3 }
-func (p *icdProvider) Session() *exchange.Session   { return nil }
-func (p *icdProvider) Manager() *exchange.Manager   { return nil }
-func (p *icdProvider) MaxPathsPerInvoke() int       { return 0 }
+func (p *icdProvider) Session() *exchange.Session { return nil }
+func (p *icdProvider) Manager() *exchange.Manager { return nil }
+func (p *icdProvider) Limits() PeerLimits         { return PeerLimits{} }
 
-func (p *icdProvider) Connect(context.Context, ExchangeOptions) error { return nil }
+func (p *icdProvider) Connect(context.Context, clientpeer.ExchangeOptions) error { return nil }
 
 func (p *icdProvider) probeCount() int {
 	p.mu.Lock()
@@ -97,7 +96,7 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 	fake := clocktest.New(time.Unix(3_000_000, 0))
 	r := &icdRig{t: t, fake: fake, prov: &icdProvider{}, fail: fail, states: make(chan bool, 64)}
 	r.c = Bind(r.prov, Config{Subscriptions: NewSubscriptions(SubscriptionsConfig{Clock: fake}), Clock: fake, Rand: func() float64 { return 0 }})
-	r.c.attemptHook = func(_ context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+	r.c.attemptHook = func(_ context.Context, req SubscribeRequest, opts clientpeer.ExchangeOptions) (*Subscription, error) {
 		r.mu.Lock()
 		r.attempts++
 		n := r.attempts
@@ -110,17 +109,18 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 			}
 		}
 		peer, _ := r.prov.PeerAddress()
-		inner := r.c.subs.newSubscription(peer, req, r.c.log)
-		inner.id, inner.maxInterval = uint32(n), 60
-		gate := r.closeGate
-		inner.closed = func() {
+		gate, closed := r.closeGate, req.Closed
+		req.Closed = func(ctx context.Context) {
 			if n == 1 && gate != nil {
 				<-gate
 			}
 			r.mu.Lock()
 			r.closes++
 			r.mu.Unlock()
+			closed(ctx)
 		}
+		inner := r.c.subs.newSubscription(peer, req, r.c.log)
+		inner.id, inner.maxInterval = uint32(n), 60
 		r.mu.Lock()
 		r.last = inner
 		r.mu.Unlock()
@@ -131,12 +131,13 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 
 func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.NodeID)) func()) *Subscription {
 	r.t.Helper()
-	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
-		Attributes: []im.ConcreteAttributePath{{}}, Sustain: true, Wakefulness: w, PeerFed: fed,
-		ActiveChanged: func(_ context.Context, v bool) {
-			r.mu.Lock()
-			r.emissions = append(r.emissions, v)
-			r.mu.Unlock()
+	sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), interactionseam.SustainNode{Wakefulness: w, PeerFed: fed}), SubscribeRequest{
+		Attributes: []im.ConcreteAttributePath{{}}, Sustain: &SustainOptions{
+			ActiveChanged: func(_ context.Context, v bool) {
+				r.mu.Lock()
+				r.emissions = append(r.emissions, v)
+				r.mu.Unlock()
+			},
 		},
 	})
 	if err != nil {

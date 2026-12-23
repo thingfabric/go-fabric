@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -12,7 +12,7 @@ import (
 
 // parseTCPFlag resolves the --tcp flag the way matter.js resolves its
 // `network.tcp` setting (packages/node/src/behavior/system/network/
-// NetworkServer.ts:261-272 resolveTcpConfig): "true" turns both roles
+// NetworkServer.ts:276-291 resolveTcpConfig at effbe2151): "true" turns both roles
 // on, "false" (or nothing) turns both off, and otherwise each named role
 // is on — "incoming" (accept TCP connections, the tcpServer bit),
 // "outgoing" (open them, the tcpClient bit), comma-separated.

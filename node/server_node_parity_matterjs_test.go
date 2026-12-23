@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of matter.js packages/node/test/node/ServerNodeTest.ts at 862ad75f:
+// A port of matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151:
 // the server node end to end — commissioning, its timeout, decommissioning
 // and recommissioning, a second fabric and the removal of the first with its
 // fabric-scoped data, persisted values across a restart, and the Aggregator's
@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -145,6 +146,7 @@ func TestServerNodeParity(t *testing.T) {
 		if err := site.Run(ctx, func(ctx context.Context) error {
 			_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 				Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), Addresses: []*net.UDPAddr{u.Device.Addr()},
+				OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 				FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 					return nil
 				},
@@ -180,8 +182,8 @@ func TestServerNodeParity(t *testing.T) {
 		// commissioning failed on CI (#721, "expected message missing after
 		// 11.229s") with nothing logged; the kept log of a reproduction
 		// showed its PBKDFParamRequest meeting the reopened window before
-		// the node attached its PASE acceptor ("PASE handler not wired"),
-		// which the bridge now waits for (Bridge.awaitPaseAcceptorOfOpening).
+		// the node attached its PASE acceptor ("PASE handler not wired");
+		// the window now opens together with it.
 		site := loggedSite(t)
 		p := site.CommissionedPair(fabrictest.PairOptions{})
 		ctx := parityCtx(t)

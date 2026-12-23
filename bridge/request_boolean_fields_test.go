@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -22,7 +22,7 @@ import (
 // which carries an unsigned integer; bad "" is the well-formed request.
 // Tags: TlvInvokeRequest.ts:23-33, TlvWriteRequest.ts:22-33,
 // TlvReadRequest.ts:21-30, TlvSubscribeRequest.ts:21-39,
-// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at db91886c.
+// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at effbe2151.
 func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
@@ -103,11 +103,12 @@ func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 // path, a Read, Subscribe, Write or Invoke whose boolean field carries
 // another TLV type is answered with a StatusResponse FAILURE and not
 // processed — a TimedRequest of another type no longer runs the request as
-// untimed. Mirrors matter.js at db91886c: TlvBoolean.ts:22-24 throws
+// untimed. Mirrors matter.js at effbe2151: TlvBoolean.ts:22-24 throws
 // UnexpectedDataError, InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:345) decodes
-// each request inside its try (:361, :378, :390, :396) and answers an error that carries no status with
-// Status.Failure (:426-461), as SuppressResponseTest.ts:395 asserts for a
+// (packages/protocol/src/interaction/InteractionMessenger.ts:358) decodes each
+// request inside its try (:374, :391, :403, :409) and answers an error that
+// carries no status with Status.Failure (:439-474), as
+// SuppressResponseTest.ts:395 asserts for a
 // statusless error. The well-formed request is the control: it passes the
 // decode and is answered with its own response or its handler's status.
 func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
@@ -174,10 +175,10 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 // unicast Write without TimedRequest is written and answered, and an Invoke
 // without SuppressResponse and TimedRequest runs and is answered — both
 // flags are TlvOptionalField and read as false (TlvWriteRequest.ts:29,
-// TlvInvokeRequest.ts:23, :30 at db91886c). Mirrors
-// InteractionProtocolTest.ts:1438-1450 ("writes values when the request
-// leaves out TimedRequest") and :2176-2193 ("invokes a command whose
-// request leaves out SuppressResponse and TimedRequest") at db91886c.
+// TlvInvokeRequest.ts:23, :30 at effbe2151). Mirrors
+// InteractionProtocolTest.ts:1442-1454 ("writes values when the request
+// leaves out TimedRequest") and :2223-2240 ("invokes a command whose
+// request leaves out SuppressResponse and TimedRequest") at effbe2151.
 func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("writes values when the request leaves out TimedRequest", func(t *testing.T) {

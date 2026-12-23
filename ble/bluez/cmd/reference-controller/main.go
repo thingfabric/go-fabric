@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command reference-controller is the reference controller with BLE over
 // BlueZ: examples/reference-controller's command line, plus pair --ble.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec
 
@@ -13,7 +13,7 @@ import (
 // StatusError carries an exact IM status to the dispatcher: the one
 // typed error a server spells a wire status with (ADR 0026 principle 8),
 // which the dispatcher maps to the status by type, never by its text.
-// A cluster-specific status (Matter §10.6.2.2 StatusIB.ClusterStatus)
+// A cluster-specific status (Matter §10.6.17 StatusIB.ClusterStatus)
 // travels in the same type ([ClusterErrorf]); no server declares a status
 // type of its own (script/statuscheck holds cluster/** to it).
 type StatusError struct {
@@ -52,7 +52,7 @@ func Errorf(status contract.Status, format string, args ...any) error {
 }
 
 // ClusterErrorf is [Errorf] with a cluster-specific status beside status
-// (Matter §10.6.2.2): the dispatcher answers StatusIB with both, as for
+// (Matter §10.6.17): the dispatcher answers StatusIB with both, as for
 // AdministratorCommissioning's Busy — FAILURE with the cluster status
 // 0x02.
 func ClusterErrorf(status contract.Status, clusterStatus uint8, format string, args ...any) error {

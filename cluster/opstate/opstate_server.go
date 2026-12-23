@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package opstate contains the Matter OperationalState cluster server
 // (0x0060) and its derivations RvcOperationalState (0x0061) and
@@ -29,8 +29,8 @@
 //   - OperationalStateList must contain Error (#assertOperationalStateList);
 //   - OperationalState must be a listed state (#assertOperationalState);
 //     leaving Error clears OperationalError to NoError;
-//   - a non-NoError OperationalError sets OperationalState to Error and
-//     emits the OperationalError event (#handleOperationalError);
+//   - an OperationalError other than NoError moves OperationalState to
+//     Error and is announced by the OperationalError event (#handleOperationalError);
 //   - CurrentPhase is null exactly when PhaseList is null or empty, and
 //     otherwise an index into it (#syncCurrentPhaseWithPhaseList,
 //     #assertCurrentPhase).
@@ -65,7 +65,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -78,7 +77,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
@@ -142,7 +140,7 @@ const (
 // range; 0x80-0xBF are manufacturer-specific errors, which carry a label.
 type ErrorID uint8
 
-// ErrorStateEnum (operational-state.element.ts:99-105,
+// ErrorStateEnum (operational-state.element.ts:100-107,
 // rvc-operational-state.element.ts:46-66).
 const (
 	ErrorNoError                   = ErrorID(opdef.ErrorStateNoError)
@@ -171,7 +169,7 @@ const (
 // as an empty string, and refused for any other id at construction with
 // [specserver.ErrInvalidValue] — the OperationalStateLabel conformance
 // "OperationalStateID >= 128 & OperationalStateID <= 191" (matter.js
-// operational-state.element.ts:94-97 at db91886c), where it was dropped
+// operational-state.element.ts:94-97 at effbe2151), where it was dropped
 // silently (R2-P6-par-1567).
 type StateEntry struct {
 	ID    State
@@ -269,11 +267,11 @@ var (
 	ErrCommandNotAllowed   = errors.New("opstate: command not defined for this cluster")
 	ErrPauseResume         = errors.New("opstate: Pause and Resume are supported together")
 	ErrStartNeedsStop      = errors.New("opstate: Start needs Stop")
-	ErrNoErrorState        = errors.New("opstate: operational state list must at least contain an error entry")
-	ErrStateMissing        = errors.New("opstate: a supported command's target state is not in the operational state list")
+	ErrNoErrorState        = errors.New("opstate: OperationalStateList has no Error entry")
+	ErrStateMissing        = errors.New("opstate: OperationalStateList lacks the target state of a supported command")
 	ErrDuplicateState      = errors.New("opstate: operational state listed twice")
 	ErrUnknownState        = errors.New("opstate: not an operational state of this cluster")
-	ErrStateNotListed      = errors.New("opstate: operational state is not in the operational state list")
+	ErrStateNotListed      = errors.New("opstate: an operational state OperationalStateList lacks")
 	ErrUnknownError        = errors.New("opstate: not an error state of this cluster")
 	ErrTooLong             = errors.New("opstate: string exceeds 64 bytes")
 	ErrPhaseList           = errors.New("opstate: phase list exceeds 32 entries")
@@ -493,7 +491,7 @@ func assertRvcGoHome(st State) ErrorID {
 // validState reports whether s is a state of the derivation: a value of
 // its OperationalStateEnum, or one in the enum's ManufacturerStates range
 // (128..191), which the generated definition carries as a range member
-// (operational-state.element.ts, matter.js 9892fa39). No enum value
+// (operational-state.element.ts, matter.js effbe2151). No enum value
 // carries a feature conformance, so an empty context decides them.
 func (v variant) validState(s State) bool {
 	return spec.EnumSupported(v.states, uint64(s), spec.Context(v.def, 0))
@@ -520,28 +518,24 @@ type Server struct {
 	quiet    *cluster.Quieter
 	hooks    specserver.HostHandlers
 	veto     specserver.WriteVeto
-	// running counts the commands whose handlers run: the changes made
-	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, which take no context. A count, not a flag, so a
-	// command that ends does not clear another's (R2-P6-conc-1509); a host
-	// setter on another goroutine while a command runs is still counted
-	// as the command's.
-	running atomic.Int32
+	// mu guards countOrigin, emitter, endpoint, mounted and st.
+	mu sync.Mutex
+	st opState
+	// countOrigin is the origin of the last CountdownTime.
+	countOrigin contract.Origin
+	emitter     contract.EventEmitter
+	endpoint    datatype.EndpointNumber
+	mounted     bool // the endpoint is known ([Server.SetEndpoint])
+}
 
-	// mu guards countdown, currentPhase, emitter, endpoint, opError, phases and state.
-	mu           sync.Mutex
+// opState is the state the host moves (state.go). It is a value: a change
+// replaces the slice and the pointers, never what they point to.
+type opState struct {
 	state        State
 	opError      ErrorState
 	phases       []string
 	currentPhase *uint8
 	countdown    *uint32
-	emitter      contract.EventEmitter
-	endpoint     datatype.EndpointNumber
-	mounted      bool // the endpoint is known ([Server.SetEndpoint])
-
-	// checkedForTests, nil in production, lets this package's tests move
-	// the server between SetAttributes' check and its commit.
-	checkedForTests func()
 }
 
 // Compile-time assertions.
@@ -591,17 +585,9 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	}
 	countdown := slices.Contains(cfg.Attributes, opdef.AttrCountdownTime)
 	completion := slices.Contains(cfg.Events, opdef.EventOperationCompletion)
-	if err := checkPhases(cfg.Phases, cfg.CurrentPhase); err != nil {
+	initial := opState{state: cfg.State}
+	if err := initial.setPhases(v, cfg.Phases, cfg.CurrentPhase); err != nil {
 		return nil, err
-	}
-	// OvenCavityOperationalStateServer #assertPhaseList, at initialization
-	// only (OvenCavityOperationalStateServer.ts:24, :35-46).
-	if v.phases != nil {
-		for _, p := range cfg.Phases {
-			if !slices.Contains(v.phases, p) {
-				return nil, fmt.Errorf("%w: %q", ErrPhaseNotAllowed, p)
-			}
-		}
 	}
 	required := false
 	if cfg.DeviceType != 0 {
@@ -629,14 +615,17 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	}
 	// checkCommands has refused every command the derivation disallows
 	// (Start and Stop are "X" on RvcOperationalState, Pause and Resume on
-	// OvenCavityOperationalState); nothing else is left for New to refuse.
-	inst, _ := specserver.NewElements(v.def, opts)
+	// OvenCavityOperationalState); nothing else is left to refuse.
+	inst, err := specserver.NewElements(v.def, opts)
+	if err != nil {
+		return nil, fmt.Errorf("opstate: %w", err)
+	}
 	s := &Server{
 		v: v, inst: inst, handler: cfg.Handler, commands: cmds,
 		states: slices.Clone(cfg.States), countOn: countdown,
-		state: cfg.State, phases: slices.Clone(cfg.Phases), currentPhase: syncedPhase(cfg.Phases, cfg.CurrentPhase),
+		st: initial,
 	}
-	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) { s.reported(ctx, opdef.AttrCountdownTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: s.reportCountdown, Clock: cfg.Clock}
 	return s, nil
 }
 
@@ -645,16 +634,11 @@ func newServer(v variant, cfg Config) (*Server, error) {
 func commandSet(ids []datatype.CommandID) (Command, error) {
 	var set Command
 	for _, id := range ids {
-		known := false
-		for _, c := range commandIDs {
-			if c.id == id {
-				set |= c.cmd
-				known = true
-			}
-		}
-		if !known {
+		cmd, ok := commandFor(id)
+		if !ok {
 			return 0, fmt.Errorf("%w: command 0x%02X", ErrCommandNotAllowed, id)
 		}
+		set |= cmd
 	}
 	return set, nil
 }
@@ -701,9 +685,8 @@ func checkStates(v variant, cfg Config, cmds Command) error {
 	if !seen[StateError] {
 		return ErrNoErrorState
 	}
-	// "All devices shall, at a minimum, expose the set of states matching
-	// the commands that are also supported by the cluster instance, in
-	// addition to Error" (operational-state.resource.ts:98-99).
+	// Beside Error, the list holds the state each supported command leads
+	// to (operational-state.resource.ts:98-99).
 	for _, need := range []struct {
 		cmd Command
 		st  State
@@ -718,8 +701,7 @@ func checkStates(v variant, cfg Config, cmds Command) error {
 			return fmt.Errorf("%w: 0x%02X", ErrStateMissing, uint8(need.st))
 		}
 	}
-	// "This shall be populated with a valid OperationalStateID from the
-	// set of values in the OperationalStateList Attribute"
+	// The current state is one the list names
 	// (operational-state.resource.ts:106-107).
 	if !seen[cfg.State] {
 		return fmt.Errorf("%w: 0x%02X", ErrStateNotListed, uint8(cfg.State))
@@ -752,11 +734,10 @@ func checkPhases(phases []string, current *uint8) error {
 
 // syncedPhase is CurrentPhase after #syncCurrentPhaseWithPhaseList.
 func syncedPhase(phases []string, current *uint8) *uint8 {
-	if len(phases) == 0 || current == nil {
+	if len(phases) == 0 {
 		return nil
 	}
-	c := *current
-	return &c
+	return clonePtr(current)
 }
 
 // Revision returns OperationalState's revision from its generated
@@ -775,47 +756,23 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// bump advances the DataVersion once.
-func (s *Server) bump() { s.tracker().Bump() }
-
-// changed advances the DataVersion and reports attrs: a change made
-// while a command's handler runs is the command's, any other the host's —
-// every attribute moves through a host setter, none through a
-// controller's write. Inside a host set (tx collects,
-// internal/changetx) the version advances once, and the listeners are
-// told once, when the set closes tx; nil outside one. The listeners see
-// ctx.
-func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrs ...datatype.AttributeID) {
-	if len(attrs) == 0 {
-		return
-	}
-	tx = changetx.Or(tx, &s.AttributeChanges)
-	tx.Before(s, s.bump)
-	tx.NotifyFrom(ctx, s.origin(), attrs...)
-}
-
-// reported is the wire report of a quieter attribute when its throttle
-// emits: the report listeners are told. The DataVersion advanced, and the
+// reportCountdown is the wire report of CountdownTime when its throttle
+// emits: the report listeners are told, with the origin of the value's last
+// change. The DataVersion advanced, and the
 // change listeners were told, when the change happened
 // ([Server.SetCountdownTime]): CountdownTime is ordinary state in
 // matter.js, whose commit advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// effbe2151), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
 // calls advanceVersionFor, Datasource.ts:845-854), which
 // OperationalStateServer declares none of. ctx is the reported change's
 // ([cluster.Quieter.Report]).
-func (s *Server) reported(ctx context.Context, attrs ...datatype.AttributeID) {
-	s.ReportFrom(ctx, s.origin(), attrs...)
-}
-
-// origin is where the change being reported comes from: a command's
-// while its handler runs, the host's otherwise.
-func (s *Server) origin() contract.Origin {
-	if s.running.Load() > 0 {
-		return contract.OriginCommand
-	}
-	return contract.OriginHostSet
+func (s *Server) reportCountdown(ctx context.Context) {
+	s.mu.Lock()
+	origin := s.countOrigin
+	s.mu.Unlock()
+	s.ReportFrom(ctx, origin, opdef.AttrCountdownTime)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -848,31 +805,30 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	if attrID == opdef.AttrOperationalStateList {
 		return s.v.gen.stateList(s.states), true
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	st := s.held()
 	switch attrID {
 	case opdef.AttrPhaseList:
-		if s.phases == nil {
+		if st.phases == nil {
 			return nil, true
 		}
-		return slices.Clone(s.phases), true
+		return slices.Clone(st.phases), true
 	case opdef.AttrCurrentPhase:
-		if s.currentPhase == nil {
+		if st.currentPhase == nil {
 			return nil, true
 		}
-		return *s.currentPhase, true
+		return *st.currentPhase, true
 	case opdef.AttrCountdownTime:
 		if !s.countOn {
 			return nil, false
 		}
-		if s.countdown == nil {
+		if st.countdown == nil {
 			return nil, true
 		}
-		return *s.countdown, true
+		return *st.countdown, true
 	case opdef.AttrOperationalState:
-		return uint8(s.state), true
+		return uint8(st.state), true
 	case opdef.AttrOperationalError:
-		return s.v.gen.errorState(s.opError), true
+		return s.v.gen.errorState(st.opError), true
 	}
 	return nil, false
 }
@@ -900,12 +856,12 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if !ok || s.commands&cmd == 0 {
 		return nil, im.UnsupportedCommandf("opstate: command 0x%02X is not supported", cmdID)
 	}
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
 	if resp, handled, err := s.hooks.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
-	s.mu.Lock()
-	st := s.state
-	s.mu.Unlock()
+	st := s.held().state
 	var verdict ErrorID
 	target := st
 	switch cmd {
@@ -923,239 +879,35 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if verdict != ErrorNoError || st == target {
 		return s.v.gen.response(ErrorState{ID: verdict}), nil
 	}
-	s.running.Add(1)
 	reply, err := s.handler.HandleOperationalCommand(ctx, cmd)
-	s.running.Add(-1)
 	if err != nil {
 		return nil, fmt.Errorf("opstate: command 0x%02X: %w", cmdID, err)
 	}
-	if err := s.checkErrorState(reply); err != nil {
+	if err := s.v.checkErrorState(reply); err != nil {
 		return nil, spec.Errorf(contract.StatusFailure, "%w: %w", ErrInvalidHandlerReply, err)
 	}
 	return s.v.gen.response(reply), nil
 }
 
+// commandFor is the [Command] of a command id of the cluster family.
 func commandFor(id datatype.CommandID) (Command, bool) {
-	switch id {
-	case opdef.CmdPause:
-		return CommandPause, true
-	case opdef.CmdStop:
-		return CommandStop, true
-	case opdef.CmdStart:
-		return CommandStart, true
-	case opdef.CmdResume:
-		return CommandResume, true
-	case rvcdef.CmdGoHome:
-		return CommandGoHome, true
+	for _, c := range commandIDs {
+		if c.id == id {
+			return c.cmd, true
+		}
 	}
 	return 0, false
 }
 
 // checkErrorState validates an ErrorStateStruct against the cluster's
 // enum and the "max 64" string constraints.
-func (s *Server) checkErrorState(e ErrorState) error {
-	if !s.v.validError(e.ID) {
+func (v variant) checkErrorState(e ErrorState) error {
+	if !v.validError(e.ID) {
 		return fmt.Errorf("%w: 0x%02X", ErrUnknownError, uint8(e.ID))
 	}
 	if len(e.Label) > LabelMaxBytes || len(e.Details) > LabelMaxBytes || !utf8.ValidString(e.Label) || !utf8.ValidString(e.Details) {
 		return ErrTooLong
 	}
-	return nil
-}
-
-// SetOperationalState moves OperationalState. It mirrors
-// OperationalStateServer #assertOperationalState: the state must be
-// listed, and leaving Error clears a pending OperationalError to NoError.
-//
-// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
-// cancellation and deadline stripped, every module request value masked —
-// and the change listeners and the event emitter see the entered context.
-// The call is not abortable.
-func (s *Server) SetOperationalState(ctx context.Context, st State) error {
-	return s.setOperationalState(hostcall.Enter(ctx), nil, st)
-}
-
-// setOperationalState is [Server.SetOperationalState] as a part of the
-// host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setOperationalState(ctx context.Context, tx *changetx.Tx, st State) error {
-	if !slices.ContainsFunc(s.states, func(e StateEntry) bool { return e.ID == st }) {
-		return fmt.Errorf("%w: 0x%02X", ErrStateNotListed, uint8(st))
-	}
-	s.mu.Lock()
-	if s.state == st {
-		s.mu.Unlock()
-		return nil
-	}
-	changed := []datatype.AttributeID{opdef.AttrOperationalState}
-	if s.state == StateError && s.opError.ID != ErrorNoError && st != StateError {
-		s.opError = ErrorState{}
-		changed = append(changed, opdef.AttrOperationalError)
-	}
-	s.state = st
-	s.mu.Unlock()
-	s.changed(ctx, tx, changed...)
-	return nil
-}
-
-// SetOperationalError sets OperationalError. A value other than NoError
-// also sets OperationalState to Error and emits the OperationalError
-// event, mirroring OperationalStateServer #handleOperationalError; the
-// event goes out only when the value changed, as matter.js reacts to
-// operationalError$Changed. The event goes the one emit path,
-// [Server.EmitEvent]; a setter's event while the server is not in the
-// topology has no event log to record in — the attributes stand and the
-// event is dropped, as alarmbase's SetState drops its Notify.
-//
-// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
-// cancellation and deadline stripped, every module request value masked —
-// and the change listeners and the event emitter see the entered context.
-// The call is not abortable.
-func (s *Server) SetOperationalError(ctx context.Context, e ErrorState) error {
-	return s.setOperationalError(hostcall.Enter(ctx), nil, e)
-}
-
-// setOperationalError is [Server.SetOperationalError] as a part of the
-// host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setOperationalError(ctx context.Context, tx *changetx.Tx, e ErrorState) error {
-	if err := s.checkErrorState(e); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	if s.opError == e {
-		s.mu.Unlock()
-		return nil
-	}
-	s.opError = e
-	changed := []datatype.AttributeID{opdef.AttrOperationalError}
-	if e.ID != ErrorNoError && s.state != StateError {
-		s.state = StateError
-		changed = append(changed, opdef.AttrOperationalState)
-	}
-	s.mu.Unlock()
-	s.changed(ctx, tx, changed...)
-	if e.ID != ErrorNoError {
-		if err := s.EmitEvent(ctx, opdef.EventOperationalError, s.v.gen.errorEvent(e)); !errors.Is(err, specserver.ErrNotMounted) {
-			return err
-		}
-	}
-	return nil
-}
-
-// SetPhaseList replaces PhaseList (nil is null) and CurrentPhase together,
-// so the pair is never inconsistent in between. For a null or empty list
-// CurrentPhase becomes null whatever current says
-// (#syncCurrentPhaseWithPhaseList); for a non-empty one it must index the
-// list (#assertCurrentPhase).
-//
-// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
-// cancellation and deadline stripped, every module request value masked —
-// and the change listeners and the event emitter see the entered context.
-// The call is not abortable.
-func (s *Server) SetPhaseList(ctx context.Context, phases []string, current *uint8) error {
-	return s.setPhaseList(hostcall.Enter(ctx), nil, phases, current)
-}
-
-// setPhaseList is [Server.SetPhaseList] as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *Server) setPhaseList(ctx context.Context, tx *changetx.Tx, phases []string, current *uint8) error {
-	if err := checkPhases(phases, current); err != nil {
-		return err
-	}
-	phases = slices.Clone(phases)
-	cur := syncedPhase(phases, current)
-	s.mu.Lock()
-	var changed []datatype.AttributeID
-	if (s.phases == nil) != (phases == nil) || !slices.Equal(s.phases, phases) {
-		changed = append(changed, opdef.AttrPhaseList)
-	}
-	if !equalPhase(s.currentPhase, cur) {
-		changed = append(changed, opdef.AttrCurrentPhase)
-	}
-	s.phases, s.currentPhase = phases, cur
-	s.mu.Unlock()
-	s.changed(ctx, tx, changed...)
-	return nil
-}
-
-// SetCurrentPhase moves CurrentPhase within the current PhaseList
-// (#assertCurrentPhase): null when the list is null or empty, an index
-// into it otherwise.
-//
-// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
-// cancellation and deadline stripped, every module request value masked —
-// and the change listeners and the event emitter see the entered context.
-// The call is not abortable.
-func (s *Server) SetCurrentPhase(ctx context.Context, current *uint8) error {
-	return s.setCurrentPhase(hostcall.Enter(ctx), nil, current)
-}
-
-// setCurrentPhase is [Server.SetCurrentPhase] as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *Server) setCurrentPhase(ctx context.Context, tx *changetx.Tx, current *uint8) error {
-	s.mu.Lock()
-	n := len(s.phases)
-	ok := (n == 0 && current == nil) || (n > 0 && current != nil && int(*current) < n)
-	if !ok {
-		s.mu.Unlock()
-		return fmt.Errorf("%w: %v for %d phases", ErrCurrentPhase, current, n)
-	}
-	if equalPhase(s.currentPhase, current) {
-		s.mu.Unlock()
-		return nil
-	}
-	s.currentPhase = syncedPhase(s.phases, current)
-	s.mu.Unlock()
-	s.changed(ctx, tx, opdef.AttrCurrentPhase)
-	return nil
-}
-
-func equalPhase(a, b *uint8) bool {
-	return (a == nil) == (b == nil) && (a == nil || *a == *b)
-}
-
-// SetCountdownTime sets CountdownTime (nil is null). The value is read
-// back at once, the DataVersion advances at once and the change listeners
-// (the host's OnChanged) see it at once, but on the wire a change is
-// reported as matter.js reports its "Q"
-// quality: at once from or to null, otherwise at most once a second, with
-// the latest value (see [cluster.Quieter]; the throttle is the
-// QuietEvent's `online` view only, Events.ts:269-296 at db91886c). The server applies matter.js's
-// throttle, not the specification's fuller list of when a countdown change
-// is reportable — matter.js's RvcOperationalStateServer notes the same
-// gap.
-//
-// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
-// cancellation and deadline stripped, every module request value masked —
-// and the change listeners and the event emitter see the entered context.
-// The call is not abortable. A report the throttle defers goes out under
-// it as well.
-func (s *Server) SetCountdownTime(ctx context.Context, seconds *uint32) error {
-	return s.setCountdownTime(hostcall.Enter(ctx), nil, seconds)
-}
-
-// setCountdownTime is [Server.SetCountdownTime] as a part of the host set
-// tx collects (internal/changetx); nil outside one.
-func (s *Server) setCountdownTime(ctx context.Context, tx *changetx.Tx, seconds *uint32) error {
-	if !s.countOn || (seconds != nil && *seconds > CountdownTimeMax) {
-		return ErrCountdownTime
-	}
-	s.mu.Lock()
-	old := s.countdown
-	if (old == nil) == (seconds == nil) && (old == nil || *old == *seconds) {
-		s.mu.Unlock()
-		return nil
-	}
-	if seconds == nil {
-		s.countdown = nil
-	} else {
-		v := *seconds
-		s.countdown = &v
-	}
-	s.mu.Unlock()
-	tx = changetx.Or(tx, &s.AttributeChanges)
-	tx.Before(s, s.bump)
-	tx.ChangedFrom(ctx, s.origin(), opdef.AttrCountdownTime)
-	tx.After(func() { s.quiet.Changed(ctx, old == nil, seconds == nil) })
 	return nil
 }
 

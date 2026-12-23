@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package ble
 
@@ -25,27 +25,30 @@ type Central interface {
 	// of the Matter service: the peripheral and the service data of the
 	// Matter service UUID (btp.ServiceUUID).
 	SetDiscoveryCallback(func(p Peripheral, serviceData []byte))
-	// StartScanning starts the scan. It is asked again while a scan runs,
-	// so a radio that stopped on its own resumes (common/BleScanner.ts:186-189).
+	// StartScanning must bear repeated calls: the scanner makes one at each
+	// change (common/BleScanner.ts:184-186).
 	StartScanning(ctx context.Context) error
 	// StopScanning stops the scan.
 	StopScanning(ctx context.Context) error
 	// Connect opens a GATT connection to the peripheral and resolves the
-	// Matter service's C1, C2 and C3 characteristics.
+	// Matter service's C1, C2 and C3 characteristics. [Dial] calls it again
+	// after a failure, unless the error is marked with [NotRetried]: for the
+	// central's own time-outs, a peripheral without C1 and C2, and one that
+	// is connected or being connected already (NobleBleChannel.ts:166-179,
+	// NobleBleChannel.ts:203-232, NobleBleChannel.ts:437-440 at effbe2151).
 	Connect(ctx context.Context, p Peripheral) (Connection, error)
 }
 
-// Reachability is a [Central] that can lose access to a peripheral it
-// reported, such as one routing through proxies (common/BleScanner.ts:46-52).
-// A Central without it keeps every discovered peripheral available.
+// Reachability is for a [Central] of remote radios, a proxy's for instance:
+// the scanner asks it before it offers a peripheral it knows
+// (common/BleScanner.ts:46-52). Without it a known peripheral is offered.
 type Reachability interface {
 	IsPeripheralReachable(address string) bool
 }
 
-// ListeningClock is a [Central] that reports how long it listened: its
-// radio scanned and it reported every advertisement it received
-// (common/BleScanner.ts:54-63). A record states that its device went silent
-// only when its age is measured in this time.
+// ListeningClock is a [Central] with a clock of its own that stops while the
+// radio cannot hear or a report is held back (common/BleScanner.ts:54-63). The
+// scanner needs it to tell a silent device from a deaf radio.
 type ListeningClock interface {
 	// ListeningTime is the total time listened so far.
 	ListeningTime() time.Duration
@@ -54,7 +57,7 @@ type ListeningClock interface {
 // MTUExchange is a [Connection] whose platform reports the ATT_MTU
 // exchange after the connection opens — noble leaves the MTU unknown
 // until its "mtu" event (matter.js NobleBleChannel.ts:522-528 at
-// db91886c). ATTMTUExchanged is closed once the exchange landed and
+// effbe2151). ATTMTUExchanged is closed once the exchange landed and
 // [Connection.ATTMTU] reports it; [Dial] waits for it up to
 // [ATTMTUSettleTimeout] instead of sizing the BTP segment at the minimum.
 // A Connection without it that reports 0 gets the minimum at once.
@@ -65,18 +68,18 @@ type MTUExchange interface {
 // Connection is a GATT connection to one peripheral's Matter service.
 type Connection interface {
 	// ATTMTU is the negotiated ATT_MTU; 0 when still unknown, which
-	// selects the minimum BTP segment size (NobleBleChannel.ts:679-681).
+	// selects the minimum BTP segment size (NobleBleChannel.ts:681-683).
 	ATTMTU() int
 	// WriteC1 writes C1 (a write with response). A write that fails
 	// because the peripheral is gone returns an error wrapping
-	// btp.ErrDisconnected (NobleBleChannel.ts:770-781). It must not
+	// btp.ErrDisconnected (NobleBleChannel.ts:780-789). It must not
 	// deliver C2 data on the calling goroutine.
 	WriteC1(ctx context.Context, data []byte) error
 	// SubscribeC2 subscribes to C2's indications; on receives each one,
 	// in order, on a goroutine of the implementation's.
 	SubscribeC2(ctx context.Context, on func(data []byte)) error
-	// UnsubscribeC2 ends the subscription, which is how a GATT client
-	// closes a BTP session (§4.19.4.10, NobleBleChannel.ts:571-574).
+	// UnsubscribeC2 is the client's way to close the session (§4.19.4.10,
+	// NobleBleChannel.ts:575-590).
 	UnsubscribeC2(ctx context.Context) error
 	// ReadC3 reads the additional commissioning data; an error when the
 	// peripheral has none.
@@ -84,5 +87,6 @@ type Connection interface {
 	// Disconnect drops the GATT connection.
 	Disconnect() error
 	// Disconnected is closed when the connection is gone, from either side.
+	// After a failed attempt [Dial] waits for it before it connects again.
 	Disconnected() <-chan struct{}
 }

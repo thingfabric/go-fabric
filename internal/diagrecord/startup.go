@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagrecord
 
@@ -155,12 +155,12 @@ func (r *StartRecorder) Observe(e mdns.ResponderEvent) {
 	m := r.body.MDNS
 	for i := range m.Sends {
 		if m.Sends[i].Interface == e.Interface {
-			m.Sends[i].Reach = e.Reach
+			m.Sends[i].Reach = diagreport.SendReach(e.Reach)
 			return
 		}
 	}
 	if len(m.Sends) < maxStartSends {
-		m.Sends = append(m.Sends, diagreport.StartSend{Interface: e.Interface, Reach: e.Reach})
+		m.Sends = append(m.Sends, diagreport.StartSend{Interface: e.Interface, Reach: diagreport.SendReach(e.Reach)})
 	}
 }
 

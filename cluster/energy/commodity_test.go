@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy_test
 
@@ -440,7 +440,8 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 		t.Error("the days did not move on a 24-hour shift")
 	}
 
-	// GetTariffComponent and GetDayEntry (Server.cpp:1099-1241).
+	// GetTariffComponent and GetDayEntry
+	// (commodity-tariff-server.cpp:1099-1241).
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	if err != nil {
 		t.Fatal(err)
@@ -490,9 +491,9 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	}(), contract.StatusUnsupportedWrite)
 }
 
-// TestCommodityTariffDelayed holds an update whose StartDate lies ahead
-// until SyncTime reaches it (Server.cpp:64-68, :316-328), and refuses a
-// new one meanwhile.
+// TestCommodityTariffDelayed holds an update whose StartDate lies ahead until
+// SyncTime reaches it (commodity-tariff-server.cpp:64-68, :316-328), and
+// refuses a new one meanwhile.
 func TestCommodityTariffDelayed(t *testing.T) {
 	t.Parallel()
 	srv, clock := newTariff(t)
@@ -519,8 +520,9 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	if read(t, srv, ct.AttrTariffInfo) == nil {
 		t.Error("not activated at its StartDate")
 	}
-	// The first calendar period starts with the tariff, so the current
-	// day is found only on the day it starts (FindDay, Server.cpp:704-709).
+	// The first calendar period starts with the tariff, so the current day is
+	// found only on the day it starts (FindDay,
+	// commodity-tariff-server.cpp:704-709).
 	if day, ok := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct); !ok || day.DayType != ct.DayTypeStandard {
 		t.Errorf("CurrentDay %v", read(t, srv, ct.AttrCurrentDay))
 	}
@@ -534,6 +536,33 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	}
 	if err := srv2.UpdateTariff(context.Background(), sample2()); err != nil {
 		t.Errorf("an update after the clear: %v", err)
+	}
+}
+
+// TestCommodityTariffDelayedIsACopy: an update that waits is what the host
+// handed over, whatever it does with its lists meanwhile.
+func TestCommodityTariffDelayedIsACopy(t *testing.T) {
+	t.Parallel()
+	srv, clock := newTariff(t)
+	tariff := sample2()
+	start := uint32(1748736000-946684800) + 3600
+	tariff.StartDate = &start
+	tariff.CalendarPeriods[0].StartDate = spec.ValueOf(start)
+	if err := srv.UpdateTariff(context.Background(), tariff); err != nil {
+		t.Fatal(err)
+	}
+	want := tariff.DayEntries[0].DayEntryId
+	tariff.DayEntries[0].DayEntryId, start = 0xFFFF, 0
+	clock.Advance(time.Hour)
+	if err := srv.SyncTime(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := read(t, srv, ct.AttrDayEntries).(spec.List[ct.DayEntryStruct])
+	if len(entries) == 0 || entries[0].DayEntryId != want {
+		t.Errorf("DayEntries %+v, want the first id %d", entries, want)
+	}
+	if got := read(t, srv, ct.AttrStartDate); got != uint32(1748736000-946684800)+3600 {
+		t.Errorf("StartDate %v, want the one of the update", got)
 	}
 }
 
@@ -642,6 +671,47 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		srv, _ := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: f})
 		if err := srv.UpdateTariff(context.Background(), sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
 			t.Errorf("features 0x%X: %v", f, err)
+		}
+	}
+}
+
+// TestCommodityMeteringEqualListPassesTheChecks: a list equal to the stored
+// one is accepted whatever became of MaximumMeteredQuantities since, and the
+// comparison is with the list as given: one that is longer than what is kept
+// of it is checked again (CommodityMeteringCluster.cpp:173-200 at 043d5633).
+func TestCommodityMeteringEqualListPassesTheChecks(t *testing.T) {
+	t.Parallel()
+	entry := func(ids int) []commtr.MeteredQuantityStruct {
+		return []commtr.MeteredQuantityStruct{{TariffComponentIds: make([]uint32, ids), Quantity: 1}, {Quantity: 2}}
+	}
+	for name, c := range map[string]struct {
+		ids     int
+		maximum *uint16
+		again   int
+		want    error
+	}{
+		"the maximum null":                 {3, nil, 3, nil},
+		"the maximum smaller":              {3, ptrTo(uint16(1)), 3, nil},
+		"cut, the kept part":               {130, nil, 128, nil},
+		"cut, the whole again":             {130, nil, 130, energy.ErrMeteringNoMaximum},
+		"cut, the whole again, too long":   {130, ptrTo(uint16(1)), 130, energy.ErrMeteringListLength},
+		"another list, the maximum null":   {3, nil, 4, energy.ErrMeteringNoMaximum},
+		"another list, the maximum passed": {3, ptrTo(uint16(1)), 4, energy.ErrMeteringListLength},
+	} {
+		srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(srv.SetMaximumMeteredQuantities(t.Context(), ptrTo(uint16(2))), srv.SetMeteredQuantity(t.Context(), entry(c.ids)),
+			srv.SetMaximumMeteredQuantities(t.Context(), c.maximum)); err != nil {
+			t.Fatal(err)
+		}
+		version := srv.MatterDataVersion()
+		if err := srv.SetMeteredQuantity(t.Context(), entry(c.again)); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if srv.MatterDataVersion() != version {
+			t.Errorf("%s: the data version moved", name)
 		}
 	}
 }

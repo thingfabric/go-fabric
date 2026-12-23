@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -17,7 +17,7 @@ import (
 // a session teardown left a peer of that fabric with zero live sessions,
 // so the controller rediscovers the bridge and re-establishes CASE
 // instead of showing it unresponsive. Mirrors matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at db91886c
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at effbe2151
 // (sessions.deleted → advertisementForFabric(fabric).serviceDisconnected(),
 // Advertiser.ts:69-75, which starts the "reconnect" broadcast event,
 // MdnsAdvertisement.ts:134-136; a running schedule is not reset,
@@ -39,7 +39,7 @@ import (
 // it: Stop waits for it before the advertiser closes. No-op once the bridge
 // stopped — matter.js shuts the advertiser down before removing
 // sessions to prevent exactly this re-announce
-// (ServerNetworkRuntime.ts:450-453 at db91886c).
+// (ServerNetworkRuntime.ts:450-453 at effbe2151).
 func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	if fabricIndex == 0 {
 		return
@@ -80,7 +80,7 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 // a revoked window, a commissioner that gave up — finds a fresh round
 // instead of a record announced once at the window's open. Mirrors
 // matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:152-161 at
-// db91886c (sessions.deleted → session.isPase →
+// effbe2151 (sessions.deleted → session.isPase →
 // #startCommissioningAdvertisement, which returns without a commissioning
 // service — after exitCommissioningMode — or while closing) and
 // FailsafeCommissioningTest.ts:106-196, :198-303: exactly one round in the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest_test
 
@@ -14,10 +14,10 @@ import (
 // PASE session, a second passcode holder gets no PASE session beside it, and
 // the commissioner's session goes on. matter.js ignores a new PASE exchange
 // while a PASE session exists that is not closing
-// (packages/protocol/src/session/pase/PaseServer.ts:84-86 at db91886c);
+// (packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151);
 // connectedhomeip stops listening for PBKDFParamRequest once the PASE
-// session is established (src/app/server/CommissioningWindowManager.cpp:211,
-// :224 and :560-561 at 6170af84); review II, R2-P3-pase-01.
+// session is established (src/app/server/CommissioningWindowManager.cpp:263
+// and CommissioningWindowManager.cpp:603-613 at 043d5633); review II, R2-P3-pase-01.
 func TestSecondPASESessionRefusedWhileOneExists(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

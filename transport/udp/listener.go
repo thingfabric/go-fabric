@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package udp
 
@@ -39,7 +39,7 @@ const MatterPort = 5540
 const MaxDatagramSize = 2048
 
 // maxConcurrentDispatch bounds the number of in-flight per-datagram handler
-// goroutines. The operational UDP socket (:5540) is LAN-exposed and processes
+// goroutines. The operational UDP socket (port 5540) is LAN-exposed and processes
 // datagrams before PASE/CASE authentication, so an unauthenticated flood would
 // otherwise spawn one goroutine per packet without limit and exhaust memory.
 // Legitimate operation needs only a handful of concurrent exchanges; 1024 is
@@ -256,8 +256,8 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 				return nil
 			}
 			// A receive error is logged and the endpoint keeps listening,
-			// as chip's UDP transport does (src/transport/raw/UDP.cpp:130-133
-			// at 6170af84, OnUdpError logs "Failed to receive UDP
+			// as chip's UDP transport does (src/transport/raw/UDP.cpp:134-137
+			// at 043d5633, OnUdpError logs "Failed to receive UDP
 			// message"). Only a socket that is gone, or one that fails
 			// every read for maxConsecutiveReadErrors in a row, ends the
 			// loop — the caller then sees the error.

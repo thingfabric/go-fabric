@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -22,7 +22,7 @@ func concretePath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, 
 }
 
 // TestValidateInvokeBatch mirrors the batch-invoke guards in matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:68-99, :196-212 at db91886c
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:68-99, :196-212 at effbe2151
 // (process/#processConcrete): a wildcard-endpoint path in a batch, a concrete
 // path missing its CommandRef in a batch, a duplicate CommandRef, and a
 // duplicate concrete path all abort the whole invoke with InvalidAction, while
@@ -118,7 +118,7 @@ func batchOfN(n int) InvokeRequest {
 }
 
 // TestValidateInvokeBatch_MaxPathsPerInvoke pins the batch-size ceiling
-// mirroring matter.js InteractionServer.ts:1017-1022 at db91886c
+// mirroring matter.js InteractionServer.ts:1022-1027 at effbe2151
 // (`if (invokeRequests.length > this.#maxPathsPerInvoke) throw new
 // StatusResponseError(..., Status.InvalidAction)`), evaluated before any
 // command in the batch is dispatched. A batch at exactly the ceiling
@@ -137,7 +137,7 @@ func TestValidateInvokeBatch_MaxPathsPerInvoke(t *testing.T) {
 // TestHandleInvokeRequest_ResponseSuppressResponseAlwaysFalse pins that the
 // InvokeResponseMessage the bridge marshals never carries SuppressResponse=true
 // even when the request set it: matter.js always emits the deprecated field as
-// false (InteractionServer.ts:1119 at db91886c `emptyInvokeResponse.suppressResponse:
+// false (InteractionServer.ts:1124 at effbe2151 `emptyInvokeResponse.suppressResponse:
 // false`) and lets the send/no-send decision live at the dispatch layer.
 func TestHandleInvokeRequest_ResponseSuppressResponseAlwaysFalse(t *testing.T) {
 	t.Parallel()

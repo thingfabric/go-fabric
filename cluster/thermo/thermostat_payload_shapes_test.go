@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo_test
 
@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// thermoAttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
+// tdef.AttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
 // matter.js packages/model/src/standard/elements/thermostat-cluster.element.ts.
 const (
 	attrLocalTemperature       datatype.AttributeID = 0x0000
@@ -29,7 +29,7 @@ const (
 
 // setpointPayload encodes a SetpointRaiseLower payload the way the
 // firmware sends it: Mode on context tag 0, Amount on tag 1
-// (thermostat-cluster.element.ts:322-323).
+// (thermostat-cluster.element.ts:343-344 at effbe2151).
 func setpointPayload(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum, amount int8) []byte {
 	t.Helper()
 	e := tlv.NewEncoder()
@@ -61,14 +61,14 @@ func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.Attri
 
 // TestSetpointRaiseLowerAcceptsEveryPayloadShape drives the command
 // through each shape setpointRaiseLowerRequest normalises. Mode and
-// Amount are both conformance M (thermostat-cluster.element.ts:322-323),
+// Amount are both conformance M (thermostat-cluster.element.ts:343-344 at effbe2151),
 // and the same (mode, amount) pair must produce the same setpoint
 // whichever shape carried it — the encoding is a transport detail, not a
 // different command.
 //
 // Amount is in 0.1 °C steps and setpoints in 0.01 °C, so +15 raises the
 // 20.00 °C heating setpoint by 1.5 °C to 2150 (matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:200
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:418 at effbe2151
 // multiplies the amount by 10).
 func TestSetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 	t.Parallel()
@@ -114,7 +114,7 @@ func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 		"tag map Mode not an enum8": map[uint8]any{
 			0: "heat", 1: int64(5),
 		},
-		// Amount is int8 (thermostat-cluster.element.ts:323): a wider
+		// Amount is int8 (thermostat-cluster.element.ts:344 at effbe2151): a wider
 		// value is a malformed field.
 		"tag map Amount wider than int8": map[uint8]any{
 			0: uint64(tdef.SetpointRaiseLowerModeHeat), 1: int64(200),
@@ -128,7 +128,7 @@ func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 		"malformed TLV":                 []byte{0x00, 0x01, 0x02},
 		"unknown Go type":               3.5,
 		// SetpointRaiseLowerModeEnum has exactly Heat 0, Cool 1, Both 2
-		// (thermostat-cluster.element.ts:509-513).
+		// (thermostat-cluster.element.ts:517-522 at effbe2151).
 		"mode outside the enum": tdef.SetpointRaiseLowerRequest{Mode: 9, Amount: 5},
 	}
 	for name, fields := range cases {
@@ -156,7 +156,7 @@ func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 }
 
 // TestSetpointRaiseLowerCoolOnlyBothMovesTheCoolingSetpoint covers the
-// Both arm on a server without HEAT. matter.js ThermostatServer.ts:203-220
+// Both arm on a server without HEAT. matter.js ThermostatServer.ts:421-443 at effbe2151
 // clamps the pair together when both features are present; with only COOL
 // there is nothing to coordinate and the cooling setpoint moves on its
 // own.
@@ -181,8 +181,8 @@ func TestSetpointRaiseLowerCoolOnlyBothMovesTheCoolingSetpoint(t *testing.T) {
 
 // TestSetpointRaiseLowerCoolOnlyRejectsHeatMode pins the feature guard on
 // the Cool arm. Mode Cool is conformance COOL and Mode Heat conformance
-// HEAT (thermostat-cluster.element.ts:511-512); matter.js
-// ThermostatServer.ts:189-198 rejects the mode whose feature is absent
+// HEAT (thermostat-cluster.element.ts:519-520 at effbe2151); matter.js
+// ThermostatServer.ts:407-416 at effbe2151 rejects the mode whose feature is absent
 // with InvalidCommand rather than silently doing nothing.
 func TestSetpointRaiseLowerCoolOnlyRejectsHeatMode(t *testing.T) {
 	t.Parallel()
@@ -202,7 +202,7 @@ func TestSetpointRaiseLowerCoolOnlyRejectsHeatMode(t *testing.T) {
 
 // TestThermostatUnknownCommandIsUnsupported covers the default arm of the
 // command dispatch. Only SetpointRaiseLower (id 0x0,
-// thermostat-cluster.element.ts:340) is implemented; the weekly-schedule
+// thermostat-cluster.element.ts:340 at effbe2151) is implemented; the weekly-schedule
 // commands sit behind the SCH feature this server does not advertise, so
 // they must answer UnsupportedCommand.
 func TestThermostatUnknownCommandIsUnsupported(t *testing.T) {
@@ -355,7 +355,7 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 		}
 		// The value a controller reads is still the derived one:
 		// CoolingAndHeating (4) for a HEAT+COOL server
-		// (thermostat-cluster.element.ts:517-521 ControlSequenceOfOperationEnum).
+		// (thermostat-cluster.element.ts:524-532 at effbe2151, ControlSequenceOfOperationEnum).
 		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x001B)
 		if !ok || raw.(uint8) != 4 {
 			t.Errorf("ControlSequenceOfOperation = %v, want 4 (CoolingAndHeating)", raw)
@@ -365,9 +365,10 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 
 // TestThermostatCoolOnlySystemModeGuard covers the CoolingOnly arm of the
 // SystemMode validator. matter.js
-// ThermostatServer.ts:#assertSystemModeChanging (615-634) forbids Heat (4)
-// and EmergencyHeat (5) under a CoolingOnly control sequence — a cooling
-// device told to heat would otherwise report a mode it cannot perform.
+// ThermostatServer.ts:#assertSystemModeChanging (:1103-1111 at effbe2151)
+// forbids Heat (4) and EmergencyHeat (5) under a CoolingOnly control
+// sequence — a cooling device told to heat would otherwise report a mode it
+// cannot perform.
 func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

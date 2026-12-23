@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -143,7 +143,7 @@ func commissionAsAnsweredAttempt(t *testing.T, overChannel bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Exchanges: mgr, Clock: newFakeClock()}, log: discard()}
+	c := &Commissioner{cfg: Context{Exchanges: mgr, Clock: newFakeClock()}, log: discard()}
 	opts := Options{Fabric: fabric, Passcode: 20202021, Timeout: time.Hour}
 	if overChannel {
 		opts.Channel = dev

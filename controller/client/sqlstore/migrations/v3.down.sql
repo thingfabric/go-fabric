@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v3 down: refused while the registry carries the seal canary,
 -- as store's v10 Down refuses a database its canary marks (the canary is a

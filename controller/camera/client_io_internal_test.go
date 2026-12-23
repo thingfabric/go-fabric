@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -22,13 +22,13 @@ func TestClientIOTimePush(t *testing.T) {
 	at := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	var got tsdef.SetUtcTimeRequest
 	var where target
-	io := &clientIO{clk: clocktest.New(at), send: func(_ context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
+	io := &clientIO{clk: clocktest.New(at), link: &scriptedLink{send: func(_ context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 		if cluster == tsdef.ClusterID && command == tsdef.CmdSetUtcTime {
 			got, where = fields.(tsdef.SetUtcTimeRequest), t
 		}
 		return nil, nil
-	}}
-	if err := io.syncTimeOf(context.Background(), 5); err != nil {
+	}}}
+	if err := io.syncTime(context.Background(), 5); err != nil {
 		t.Fatal(err)
 	}
 	if where != (target{nodeID: 5}) || got.UtcTime != uint64(at.Sub(matterEpoch).Microseconds()) || got.Granularity != tsdef.GranularityMillisecondsGranularity {
@@ -42,10 +42,7 @@ func TestClientIOAbandon(t *testing.T) {
 	f := newPSFixture()
 	f.batch()
 	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 9 }))
-	io := &clientIO{svc: f.svc}
-	if err := io.abandonSession(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9); err != nil {
-		t.Fatal(err)
-	}
+	f.svc.m.provider.abandon(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9})
 	if len(f.sessions()) != 0 {
 		t.Errorf("requestor %+v", f.sessions())
 	}

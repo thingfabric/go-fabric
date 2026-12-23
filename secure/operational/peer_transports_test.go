@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -15,7 +15,7 @@ import (
 // TestEntryKeepsPeerTransportParameters: the peer's effective transports
 // and TCP message bound from its SessionParameters are kept on the entry
 // for the TCP sender, as matter.js keeps maxTcpMessageSize on the Session
-// (Session.ts:86, :118); unset they read as zero.
+// (Session.ts:87, :119); unset they read as zero.
 func TestEntryKeepsPeerTransportParameters(t *testing.T) {
 	t.Parallel()
 	e := &Entry{}
@@ -45,19 +45,19 @@ func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 	}
 	opens := map[string]func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error){
 		"OpenEstablishing": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p)
+			return m.OpenEstablishing(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: p})
 		},
 		"OpenFromSigmaAsInitiator": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p, nil)
+			return m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: p})
 		},
 		"OpenFromPase": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), p)
+			return m.OpenFromPase(s, PASESession{PeerSessionID: 0x2000, SharedSecret: []byte("shared-secret"), PeerParameters: p})
 		},
 	}
 	for name, open := range opens {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			m := NewManager(newMinimalFakeStore())
+			m := NewManager()
 			s, err := m.AllocateStake()
 			if err != nil {
 				t.Fatal(err)
@@ -100,12 +100,12 @@ func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 // attestation or CSR request is signed over.
 func TestEntryAttestationChallengeIsACopy(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), nil)
+	e, err := m.OpenFromPase(s, PASESession{PeerSessionID: 0x2000, SharedSecret: []byte("shared-secret")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,16 +144,17 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m := NewManager(newMinimalFakeStore())
+			m := NewManager()
 			s, err := m.AllocateStake()
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), tc.peer, known)
+			e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: tc.peer, KnownParameters: known})
 			if err != nil {
 				t.Fatal(err)
 			}
-			idle, active, threshold, _ := e.PeerMRPSchedule()
+			schedule := e.PeerMRPSchedule()
+			idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 			if idle != tc.idle || active != tc.active || threshold != tc.threshold {
 				t.Errorf("PeerMRPSchedule = %v/%v/%v, want %v/%v/%v", idle, active, threshold, tc.idle, tc.active, tc.threshold)
 			}
@@ -164,16 +165,17 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 	}
 	t.Run("nothing known", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		s, err := m.AllocateStake()
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil, nil)
+		e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		idle, active, threshold, _ := e.PeerMRPSchedule()
+		schedule := e.PeerMRPSchedule()
+		idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 		if idle != mrp.SessionIdleIntervalDefault || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
 			t.Errorf("PeerMRPSchedule = %v/%v/%v, want the spec defaults", idle, active, threshold)
 		}
@@ -182,16 +184,17 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 	// only: a field it leaves zero is the spec default.
 	t.Run("partly known", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		s, err := m.AllocateStake()
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil, &sessionparams.Parameters{SessionIdleInterval: 5000})
+		e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), KnownParameters: &sessionparams.Parameters{SessionIdleInterval: 5000}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		idle, active, threshold, _ := e.PeerMRPSchedule()
+		schedule := e.PeerMRPSchedule()
+		idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 		if idle != 5*time.Second || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
 			t.Errorf("PeerMRPSchedule = %v/%v/%v, want 5s and the spec defaults", idle, active, threshold)
 		}
@@ -221,16 +224,17 @@ func TestSentZeroIntervalsScheduleTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), &zeros, nil)
+	e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: &zeros})
 	if err != nil {
 		t.Fatal(err)
 	}
-	idle, active, threshold, _ := e.PeerMRPSchedule()
+	schedule := e.PeerMRPSchedule()
+	idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 	if idle != mrp.SessionIdleIntervalDefault || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
 		t.Errorf("PeerMRPSchedule = %v/%v/%v for intervals sent as 0, want the spec defaults", idle, active, threshold)
 	}

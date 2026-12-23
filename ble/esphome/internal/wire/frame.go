@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from aioesphomeapi, Copyright 2018 Otto Winter, MIT.
 
 package wire
 

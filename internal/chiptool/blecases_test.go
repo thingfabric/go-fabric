@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -28,7 +28,7 @@ import (
 // BLE-capable Python controller, /opt/matter-ble: the image's own Python
 // controller is built without BLE (matter.js support/chip/support/
 // install-chip-python, chip_config_network_layer_ble=false,
-// chip_enable_ble=false at 862ad75f), so the image carries a second one
+// chip_enable_ble=false, its lines 30-31 at effbe2151), so the image carries a second one
 // beside it (internal/chiptool/image/Dockerfile). A case that does not
 // pass on ours runs once more against chip's all-clusters-app-ble under
 // the same mocks, the control: the control red too is the environment

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -51,7 +51,7 @@ func TestPairSearchTimeoutEndsASilentSearch(t *testing.T) {
 // within PairOptions.SearchTimeout is commissioned though the commissioning
 // lasts longer than the bound — matter.js's discovery timeout no longer
 // stops the device that won PASE (ParallelPaseDiscovery.ts:167-171,
-// :208-209 at db91886c). SearchTimeout and CommissionTimeout compose: the
+// :208-209 at effbe2151). SearchTimeout and CommissionTimeout compose: the
 // commissioning's own bound, longer than the search's, is not reached.
 func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {
 	t.Parallel()
@@ -61,7 +61,7 @@ func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {
 	var once sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			SearchTimeout:        searchBound,
 			CommissionTimeout:    3 * searchBound,
 			Progress: func(_ context.Context, s controller.PairingStep) {

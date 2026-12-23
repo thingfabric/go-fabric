@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -40,7 +40,7 @@ func (u *unsealedSettings) SetSetting(ctx context.Context, key store.SettingKey,
 
 // TestUnreadableStoredNetworksAreNeverOverwritten (review II, seal F5): a
 // stored network list the store cannot read — a sealed value that does not
-// open — is not taken as "no networks": a commissioning's StoreNetworks
+// open — is not taken as "no networks": a commissioning's PrepareCommit
 // fails with the store's error (CommissioningComplete then answers
 // FAILURE, nothing committed), and nothing writes the setting. Before, the
 // unreadable list read as empty and the next commit overwrote it.
@@ -52,11 +52,11 @@ func TestUnreadableStoredNetworksAreNeverOverwritten(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.StoreNetworks(ctx); !errors.Is(err, store.ErrUnseal) {
-		t.Fatalf("StoreNetworks over an unreadable stored list = %v, want store.ErrUnseal", err)
+	if _, err := w.PrepareCommit(ctx); !errors.Is(err, store.ErrUnseal) {
+		t.Fatalf("PrepareCommit over an unreadable stored list = %v, want store.ErrUnseal", err)
 	}
-	w.OnCommissioningComplete(ctx)
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(ctx, 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if n := st.writes.Load(); n != 0 {
 		t.Errorf("the unreadable stored networks were written %d times", n)
 	}

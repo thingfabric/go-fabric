@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -24,7 +24,7 @@ import (
 func TestMRPRTTMeasuresFirstTryOnly(t *testing.T) {
 	t.Parallel()
 
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}}
 	now := time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC)
 
 	t.Run("a first-try ACK is measured", func(t *testing.T) {
@@ -33,7 +33,7 @@ func TestMRPRTTMeasuresFirstTryOnly(t *testing.T) {
 		// measurement off the wall clock, whose resolution on Windows reads an
 		// immediate ACK as 0 — a non-positive sample record discards.
 		fake := clocktest.New(now)
-		tr := newOutboundReliableTracker(nil, fake)
+		tr := newTestTracker(nil, fake)
 		tr.Track(1, 7, 9, []byte{0x01}, dest, now)
 		fake.Advance(5 * time.Millisecond)
 
@@ -49,11 +49,11 @@ func TestMRPRTTMeasuresFirstTryOnly(t *testing.T) {
 
 	t.Run("an ACK after a retransmit is not measured", func(t *testing.T) {
 		t.Parallel()
-		tr := newOutboundReliableTracker(nil, nil)
+		tr := newTestTracker(nil, nil)
 		tr.Track(2, 7, 9, []byte{0x02}, dest, now)
 		// Drive the retransmit the way the scheduler does, so `retries` is
 		// incremented by production code rather than by the test reaching in.
-		if sent := tr.Tick(now.Add(time.Hour), func(_ net.Addr, _ []byte) error { return nil }); len(sent) == 0 {
+		if sent := tr.Tick(now.Add(time.Hour), func(_ peerRoute, _ []byte) error { return nil }); len(sent) == 0 {
 			t.Fatal("Tick issued no retransmit, so this case never reaches the state it means to test")
 		}
 
@@ -75,7 +75,7 @@ func TestMRPRTTMeasuresFirstTryOnly(t *testing.T) {
 func TestMRPRTTStatsEmptyWithoutPairing(t *testing.T) {
 	t.Parallel()
 
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	if got := tr.RTTStats(); got.Total != 0 || got.MedianMs != 0 {
 		t.Errorf("RTTStats() = %+v on an untouched tracker, want the zero value", got)
 	}

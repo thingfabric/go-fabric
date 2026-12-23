@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -957,8 +957,8 @@ func (s *dimmer) reportFromDevice(ctx context.Context, level uint8) {
 // executes applies the ExecuteIfOff gate the plain commands carry. It lives
 // here rather than in the cluster server because the gate reads the OnOff
 // attribute of another cluster on the endpoint, which a single-cluster
-// server cannot see (matter.js LevelControlServer.ts:729-736
-// #optionsAllowExecution). The bitmap arithmetic is the cluster's, so it
+// server cannot see (matter.js LevelControlServer.ts:861-863
+// at effbe2151, #optionsAllowExecution). The bitmap arithmetic is the cluster's, so it
 // is the cluster's ([effectiveOptions]).
 func (s *dimmer) executes(ctx context.Context, mask, override uint8) bool {
 	if s.isOn() {
@@ -1118,6 +1118,9 @@ type fleet struct {
 	// jointFabric is the administrator of --jointfabric-sim
 	// (jointfabric.go); nil without.
 	jointFabric *demoJointFabric
+	// fabricSync is the fabric-synchronizing administrator of
+	// --fabric-sync-sim (fabric_sync.go); nil without.
+	fabricSync *demoFabricSync
 
 	// configChange raises the ConfigurationVersion of every bridged device
 	// (the app pipe's SimulateConfigurationVersionChange); wired by main.

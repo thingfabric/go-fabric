@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The guard over this host's root-endpoint wiring.
 //
@@ -84,7 +84,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	}
 	arm(contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 	// The CSR comes from the fabric the window is armed for: a window is
-	// armed for its accessing fabric only (chip FailSafeContext.h:76-79).
+	// armed for its accessing fabric only (chip FailSafeContext.h:79-82).
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
 	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
@@ -122,15 +122,15 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	resp, ok := raw.(mattercore.NOCResponse)
+	resp, ok := raw.(opcredsdef.NocResponse)
 	if !ok {
 		t.Fatalf("AddNOC returned %T, want NOCResponse", raw)
 	}
 	if resp.StatusCode != opcredsdef.NodeOperationalCertStatusMissingCsr {
-		t.Fatalf("AddNOC after CommissioningComplete = status %d (%q), want MissingCsr (%d): the finished "+
+		t.Fatalf("AddNOC after CommissioningComplete = status %d (%+v), want MissingCsr (%d): the finished "+
 			"commissioning's CSR survived Complete and the next fail-safe's start — neither the role's commit "+
 			"(CommitFailSafe) nor its start (PrepareFreshFailSafe) dropped the pending state",
-			resp.StatusCode, resp.DebugText, opcredsdef.NodeOperationalCertStatusMissingCsr)
+			resp.StatusCode, resp, opcredsdef.NodeOperationalCertStatusMissingCsr)
 	}
 }
 

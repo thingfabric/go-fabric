@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package contract
 
@@ -14,8 +14,8 @@ import (
 // server does on its own after it — a transition's steps, a countdown).
 // It is the Go form of the session matter.js hands every `$Changed`
 // observer with the new and the old value
-// (packages/node/src/behavior/state/managed/Datasource.ts:393-395
-// ValueObserver, :1488-1491 the notification's params): a host tells its
+// (packages/node/src/behavior/state/managed/Datasource.ts:539-541
+// ValueObserver, :1704-1707 the notification's params, at effbe2151): a host tells its
 // own changes from a controller's by it, without keeping a copy of what
 // it set.
 type Origin uint8
@@ -27,10 +27,11 @@ const (
 	// [ChangeNotifier].
 	OriginUnknown Origin = iota
 	// OriginHostSet: the host set the state (the server's SetAttributes,
-	// a typed server's Set) outside a command. A Set while the server runs
-	// a command — the host's own handler included — is reported as
-	// [OriginCommand], as matter.js commits a handler's state write with
-	// the command's transaction (BD-Matter-CommandOrigin-PerServerFlag).
+	// a typed server's Set). A Set is a command's instead ([OriginCommand])
+	// when it is made with the context a command of OperationalState,
+	// RvcOperationalState, ServiceArea or ClosureDimension handed the host
+	// and the command still runs; any other context makes it the host's,
+	// whatever command runs meanwhile.
 	OriginHostSet
 	// OriginControllerWrite: a controller wrote the attribute.
 	OriginControllerWrite

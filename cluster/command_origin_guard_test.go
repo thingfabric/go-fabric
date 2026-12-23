@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cluster_test
 
@@ -12,18 +12,21 @@ import (
 	"testing"
 )
 
-// commandFlagExempt are the files under cluster/ that still mark a running
-// command with a flag, each with its owner.
-var commandFlagExempt = map[string]string{}
+// commandFlagExempt are the files under cluster/ that still tell a command's
+// change by the server's state, each with the reason.
+var commandFlagExempt = map[string]string{
+	"levelcontrol/transitions.go": "the host's level port reports a change without a caller (BD-Matter-LevelControl-HandOffOrigin)",
+}
 
-// commandFlag is a command's origin kept in one flag per server: set when
-// a command starts, cleared when it ends.
-var commandFlag = regexp.MustCompile(`\.Store\(u?int32\(contract\.OriginCommand\)\)`)
+// commandFlag is a command's origin read from the server's state instead of
+// the change's context: a flag set to the command's origin, or a count of
+// running commands asked for one.
+var commandFlag = regexp.MustCompile(`\.Store\(u?int32\(contract\.OriginCommand\)\)|\.Load\(\) > 0 \{\n\t+return contract\.OriginCommand`)
 
-// TestNoServerMarksACommandWithAFlag (R2-P6-conc-1509): a server whose
-// host setters report OriginCommand while a command's handler runs counts
-// the running commands; a flag that each command sets and clears is
-// cleared by the first command to end while another still runs.
+// TestNoServerMarksACommandWithAFlag (R2-P6-conc-1509): a server tells the
+// change a host makes for a command from any other by the context the command
+// handed the host (internal/changetx.EnterHost). A flag or a count in the
+// server takes everybody's change for the running command's.
 func TestNoServerMarksACommandWithAFlag(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
@@ -44,7 +47,7 @@ func TestNoServerMarksACommandWithAFlag(t *testing.T) {
 		}
 		seen[rel] = true
 		if _, ok := commandFlagExempt[rel]; !ok {
-			t.Errorf("%s marks a running command with a flag: count the commands (an atomic.Int32 Add(1) / Add(-1))", rel)
+			t.Errorf("%s tells a command's change by the server's state: hand the host internal/hostcall.ForCommand's context and enter its calls with internal/changetx.EnterHost", rel)
 		}
 		return nil
 	})

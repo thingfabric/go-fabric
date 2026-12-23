@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -46,18 +46,18 @@ func keystoreSigns(t *testing.T, k contract.OperationalKeystore, fabric datatype
 
 // TestStoreKeystore_BasicLifeCycle ports connectedhomeip's
 // TestBasicLifeCycle (src/crypto/tests/TestPersistentStorageOpKeyStore.cpp
-// :139-306 at 043d5633) step by step onto the default keystore. Left out:
-// the steps before Init (:147-165; the Go keystore has no Init), the
-// storage counts (:211-213, :242-243, :272-278; this keystore writes no
+// TestPersistentStorageOpKeyStore.cpp:139-306 at 043d5633) step by step onto the default keystore. Left out:
+// the steps before Init (TestPersistentStorageOpKeyStore.cpp:147-165; the Go keystore has no Init), the
+// storage counts (TestPersistentStorageOpKeyStore.cpp:211-213, TestPersistentStorageOpKeyStore.cpp:242-243, TestPersistentStorageOpKeyStore.cpp:272-278; this keystore writes no
 // storage, the server writes its key with the identity row) and Export
-// (:280-286; the port has none).
+// (TestPersistentStorageOpKeyStore.cpp:280-286; the port has none).
 func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	k := newStoreKeystore()
 	const fabric, other = datatype.FabricIndex(12), datatype.FabricIndex(13)
 
-	// :174-177 — New: a key is pending, none signs for the fabric.
+	// TestPersistentStorageOpKeyStore.cpp:174-177 — New: a key is pending, none signs for the fabric.
 	csr, err := k.New(ctx, fabric)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 	}
 	replaced := pendingPublicKey(t, csr)
 
-	// :184-200 — a second New of the same fabric replaces the key.
+	// TestPersistentStorageOpKeyStore.cpp:184-200 — a second New of the same fabric replaces the key.
 	csr, err = k.New(ctx, fabric)
 	if err != nil {
 		t.Fatal(err)
@@ -77,73 +77,73 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 		t.Fatal("a second New of the same fabric kept the key")
 	}
 
-	// :190-195 — New for another fabric while one is pending fails; the
+	// TestPersistentStorageOpKeyStore.cpp:190-195 — New for another fabric while one is pending fails; the
 	// pending key stays.
 	if _, err := k.New(ctx, other); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("New for another fabric = %v, want ErrKeystoreFabric", err)
 	}
-	// :202-209 — invalid indices.
+	// TestPersistentStorageOpKeyStore.cpp:202-209 — invalid indices.
 	if _, err := k.New(ctx, 255); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("New(255) = %v, want ErrKeystoreFabric", err)
 	}
-	// :215-216 — after the errors the earlier key is still pending.
+	// TestPersistentStorageOpKeyStore.cpp:215-216 — after the errors the earlier key is still pending.
 	if !k.HasPending(context.Background()) {
 		t.Fatal("a refused New dropped the pending key")
 	}
 
-	// :218-223 — Activate for the wrong fabric.
+	// TestPersistentStorageOpKeyStore.cpp:218-223 — Activate for the wrong fabric.
 	if err := k.Activate(ctx, other, pub); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("Activate for another fabric = %v, want ErrKeystoreFabric", err)
 	}
-	// :225-230 — Activate with the wrong public key (the replaced one).
+	// TestPersistentStorageOpKeyStore.cpp:225-230 — Activate with the wrong public key (the replaced one).
 	if err := k.Activate(ctx, fabric, replaced); !errors.Is(err, contract.ErrKeystorePublicKey) {
 		t.Fatalf("Activate with another key = %v, want ErrKeystorePublicKey", err)
 	}
-	// :232-236 — no signature before Activate.
+	// TestPersistentStorageOpKeyStore.cpp:232-236 — no signature before Activate.
 	if keystoreSigns(t, k, fabric, pub) {
 		t.Fatal("the pending key signed before Activate")
 	}
-	// OperationalKeystore.h:114-115 — Commit before Activate.
+	// src/crypto/OperationalKeystore.h:114-115 at 043d5633 — Commit before Activate.
 	if err := k.Commit(ctx, fabric); !errors.Is(err, contract.ErrKeystoreState) {
 		t.Fatalf("Commit before Activate = %v, want ErrKeystoreState", err)
 	}
 
-	// :238-246 — Activate: the fabric has a key now.
+	// TestPersistentStorageOpKeyStore.cpp:238-246 — Activate: the fabric has a key now.
 	if err := k.Activate(ctx, fabric, pub); err != nil {
 		t.Fatal(err)
 	}
 	if !k.Has(ctx, fabric) || !k.HasPending(context.Background()) {
 		t.Fatal("after Activate the fabric has no key, or none is pending")
 	}
-	// :248-251 — no signature for another fabric.
+	// TestPersistentStorageOpKeyStore.cpp:248-251 — no signature for another fabric.
 	if keystoreSigns(t, k, other, pub) {
 		t.Fatal("another fabric signed with the activated key")
 	}
-	// :253-263 — the signature is the activated key's, not the replaced one's.
+	// TestPersistentStorageOpKeyStore.cpp:253-263 — the signature is the activated key's, not the replaced one's.
 	if !keystoreSigns(t, k, fabric, pub) || keystoreSigns(t, k, fabric, replaced) {
 		t.Fatal("the signature is not the activated key's")
 	}
 
-	// :265-270 — Commit for the wrong fabric fails; the key stays pending.
+	// TestPersistentStorageOpKeyStore.cpp:265-270 — Commit for the wrong fabric fails; the key stays pending.
 	if err := k.Commit(ctx, other); !errors.Is(err, contract.ErrKeystoreFabric) {
 		t.Fatalf("Commit for another fabric = %v, want ErrKeystoreFabric", err)
 	}
 	if !k.HasPending(context.Background()) {
 		t.Fatal("a refused Commit dropped the pending key")
 	}
-	// :272-278 — Commit: nothing pending, the fabric keeps its key.
+	// TestPersistentStorageOpKeyStore.cpp:272-278 — Commit: nothing pending, the fabric keeps its key.
 	if err := k.Commit(ctx, fabric); err != nil {
 		t.Fatal(err)
 	}
 	if k.HasPending(context.Background()) || !k.Has(ctx, fabric) {
 		t.Fatal("after Commit a key is pending or the fabric has none")
 	}
-	// :288-295 — the committed key is the formerly pending one.
+	// TestPersistentStorageOpKeyStore.cpp:288-295 — the committed key is the formerly pending one.
 	if !keystoreSigns(t, k, fabric, pub) {
 		t.Fatal("the committed key does not sign")
 	}
 
-	// OperationalKeystore.h:179-180 — a pending key activated after the
+	// src/crypto/OperationalKeystore.h:179-180 — a pending key activated after the
 	// commit signs until RevertPending, then the committed key again.
 	csr, err = k.New(ctx, fabric)
 	if err != nil {
@@ -162,7 +162,7 @@ func TestStoreKeystore_BasicLifeCycle(t *testing.T) {
 		t.Fatal("after RevertPending the committed key does not sign again")
 	}
 
-	// :297-303 — Remove: nothing left.
+	// TestPersistentStorageOpKeyStore.cpp:297-303 — Remove: nothing left.
 	if err := k.Remove(ctx, fabric); err != nil {
 		t.Fatal(err)
 	}

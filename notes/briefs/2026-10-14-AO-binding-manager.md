@@ -68,7 +68,7 @@ without a consumer, :656-677 — port as nothing).
   and, with a cluster, hold that server (:284-297); a remote node entry
   needs an endpoint (:298-301); **dormant until something observes
   `established`** (:391-438, info once per entry, wakes on the first
-  observer); group: waits until the fabric holds a key for the group
+  observer); group: waits for a group key in the fabric
   (:482-490, :309-316, info; membership of the source endpoint not
   needed, :477-480), rechecked on key-map and key-set changes with one
   deferred recheck (:492-541); `#resolveGroup` (:453-474): the group

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription_test
 
@@ -21,9 +21,8 @@ func reportPanicLogP10(t *testing.T, level slog.Level, panics func()) string {
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: level}))
 	m := subscription.NewManager(subscription.Config{}, logger)
-	m.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) subscription.ReportOutcome {
+	m.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) {
 		panics()
-		return subscription.Sent
 	})
 	if _, err := m.Subscribe(defaultArgs()); err != nil {
 		t.Fatalf("Subscribe: %v", err)

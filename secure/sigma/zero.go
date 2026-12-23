@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -10,12 +10,12 @@ package sigma
 // fails or the responder is reset for another — the ECDH shared secret.
 // connectedhomeip does the same through its types: the salts are
 // SensitiveDataFixedBuffer and the keys AutoReleaseSessionKey
-// (src/protocols/secure_channel/CASESession.cpp:1201, :1207 at 6170af84,
+// (src/protocols/secure_channel/CASESession.cpp:1257, src/protocols/secure_channel/CASESession.cpp:1263 at 043d5633,
 // released by src/crypto/SessionKeystore.h:164 into
 // src/crypto/RawKeySessionKeystore.cpp:96-99), the shared secret a
-// SensitiveDataBuffer (src/crypto/CHIPCryptoPAL.h:428, :302-306). matter.js
+// SensitiveDataBuffer (src/crypto/CHIPCryptoPAL.h:428, src/crypto/CHIPCryptoPAL.h:302-306). matter.js
 // leaves all of them to the collector
-// (packages/protocol/src/session/case/CaseServer.ts:241-283 at db91886c).
+// (packages/protocol/src/session/case/CaseServer.ts:251-293 at effbe2151).
 //
 // Two things are not overwritten, because they must live on. The session
 // keys are the handshake's result ([Established.Keys],

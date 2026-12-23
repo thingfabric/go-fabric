@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -111,42 +112,46 @@ func newTestPersister(st Store, interval time.Duration, clk clock.Clock) (*persi
 }
 
 // TestCacheWriteThrough: without an interval every externalSet is written
-// at once (DatasourceCache.ts:161-163); a nil value deletes its key
-// (EndpointStore.ts:104-105); the version follows (:151-154).
+// at once (DatasourceCache.ts:161-167); a nil value deletes its key
+// (EndpointStore.ts:86-87); the version follows
+// (DatasourceCache.ts:191-194).
 func TestCacheWriteThrough(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
 	p, image := newTestPersister(st, 0, newManualClock())
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7)))
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7))))
 	image.Unlock()
+	_ = p.writes.drain(t.Context())
 	values, version, ok := stored(t, st, 1, 6)
 	if !ok || version == nil || *version != 7 || !values[0].El.Bool || len(values[0xFFFB].Children) != 2 {
 		t.Fatalf("stored %v version %v", values, version)
 	}
 	image.Lock()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil))
 	c.invalidateVersion()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil))
 	image.Unlock()
+	_ = p.writes.drain(t.Context())
 	values, version, _ = stored(t, st, 1, 6)
 	if _, has := values[0]; has || version != nil || values[0xFFFC].El.Uint != 1 {
 		t.Fatalf("after delete and invalidation: %v version %v", values, version)
 	}
 	image.Lock()
 	c.erase()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil))
 	image.Unlock()
+	_ = p.writes.drain(t.Context())
 	if _, _, ok := stored(t, st, 1, 6); ok {
 		t.Fatal("an erased cache is still stored, or wrote again")
 	}
 }
 
 // TestCacheBuffered: with an interval the changes wait for the node's flush
-// timer (ClientCacheBuffer.ts:159-173) and are written in one pass
-// (:103-153); a failing write keeps its keys for the next cycle
-// (DatasourceCache.ts:297-303); stop flushes (:94-101).
+// timer (ClientCacheBuffer.ts:166-180) and are written in one pass
+// (:110-160); a failing write keeps its keys for the next cycle
+// (:129-157); stop flushes (:101-108).
 func TestCacheBuffered(t *testing.T) {
 	t.Parallel()
 	st := &failingStore{}
@@ -189,7 +194,7 @@ func TestCacheBuffered(t *testing.T) {
 	b.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(3))}, nil)
 	b.discard()
 	image.Unlock()
-	p.stop()
+	_ = p.stop(context.Background())
 	if values, _, _ := stored(t, st, 1, 6); values[1].El.Uint != 3 {
 		t.Fatal("stop did not flush")
 	}
@@ -246,7 +251,7 @@ func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		p.stop()
+		_ = p.stop(context.Background())
 	}()
 	select {
 	case <-stopped:
@@ -339,7 +344,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 		Attributes:       []im.ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true}, {}},
 		Events:           []im.ConcreteEventPath{},
 		NoFabricFilter:   true,
-		MinIntervalFloor: &floor,
+		MinIntervalFloor: Interval(floor),
 	}}
 	values, err := in.encode()
 	if err != nil {
@@ -352,14 +357,14 @@ func TestSettingsRoundTrip(t *testing.T) {
 	ds := out.defaultSubscription
 	if !out.disabled || !out.autoSubscribe || out.maxEventNumber != 1<<40 || ds == nil || len(ds.Attributes) != 2 ||
 		ds.Attributes[0] != in.defaultSubscription.Attributes[0] || ds.Events == nil || len(ds.Events) != 0 ||
-		!ds.NoFabricFilter || ds.KeepSubscriptions || *ds.MinIntervalFloor != floor || ds.MaxIntervalCeiling != nil {
+		!ds.NoFabricFilter || ds.KeepSubscriptions || ds.MinIntervalFloor != Interval(floor) || ds.MaxIntervalCeiling != (peer.Setting[time.Duration]{}) {
 		t.Fatalf("round trip %+v %+v", out, ds)
 	}
-	ev := &SubscribeOptions{Events: []im.ConcreteEventPath{{Node: 1, HasNode: true, Event: 2, HasEvent: true, IsUrgent: true}}, MaxIntervalCeiling: &floor}
+	ev := &SubscribeOptions{Events: []im.ConcreteEventPath{{Node: 1, HasNode: true, Event: 2, HasEvent: true, IsUrgent: true}}, MaxIntervalCeiling: Interval(floor)}
 	b, _ := encodeSubscribeOptions(ev)
 	n, _ := decodeValue(b)
 	back, err := decodeSubscribeOptions(n)
-	if err != nil || back.Attributes != nil || back.Events[0] != ev.Events[0] || *back.MaxIntervalCeiling != floor {
+	if err != nil || back.Attributes != nil || back.Events[0] != ev.Events[0] || back.MaxIntervalCeiling != Interval(floor) {
 		t.Fatalf("event paths %+v %v", back, err)
 	}
 	if _, err := decodeSettings(entryFields{settingDisabled: {0x04, 0x01}}); err == nil {
@@ -423,5 +428,48 @@ func TestFlushesAreSerialised(t *testing.T) {
 	if values[0].El.Bool {
 		t.Fatal("the older flush landed last")
 	}
-	p.stop()
+	_ = p.stop(context.Background())
+}
+
+// TestHungStoreHasOneFlushWaiting: while the store hangs in a flush no timer
+// is armed and nothing more is queued, however much changes; the next flush
+// writes it all.
+func TestHungStoreHasOneFlushWaiting(t *testing.T) {
+	t.Parallel()
+	st := &blockingStore{entered: make(chan struct{}), release: make(chan struct{})}
+	clk := newManualClock()
+	p, image := newTestPersister(st, time.Minute, clk)
+	image.Lock()
+	c := newCache(p, 1, 6, nil, nil)
+	image.Unlock()
+	set := func(v uint64) {
+		image.Lock()
+		c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(uintNode(v))}, nil)
+		image.Unlock()
+	}
+	set(1)
+	flushed := make(chan struct{})
+	go func() { defer close(flushed); clk.Advance(time.Minute) }()
+	<-st.entered
+	for v := uint64(2); v < 7; v++ {
+		set(v)
+		if clk.Pending() != 0 {
+			t.Fatal("a timer is armed beside the flush that waits")
+		}
+	}
+	p.writes.queue.mu.Lock()
+	queued := len(p.writes.queue.jobs)
+	p.writes.queue.mu.Unlock()
+	if queued != 0 {
+		t.Fatalf("%d writes queued behind the hung one", queued)
+	}
+	close(st.release)
+	<-flushed
+	if clk.Pending() != 1 {
+		t.Fatalf("%d timers armed after the flush, want 1", clk.Pending())
+	}
+	clk.Advance(time.Minute)
+	if values, _, _ := stored(t, &st.MemoryStore, 1, 6); values[0].El.Uint != 6 {
+		t.Fatalf("stored %v", values)
+	}
 }

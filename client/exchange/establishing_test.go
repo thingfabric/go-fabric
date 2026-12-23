@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -169,7 +169,7 @@ func (c *gateConn) Send(*net.UDPAddr, []byte) error {
 // a CASE responder session the close reaches while it still establishes is
 // never established in between — not handed over, not counted for the
 // per-peer cap, its record not saved. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:311 before :319 at db91886c
+// packages/protocol/src/session/Session.ts:311 before :332 at effbe2151
 // (initiateClose: closing first, then the close) with NodeSession.ts:490-492
 // (only the close emits the graceful close that sends CloseSession) and
 // :245-247 (completeEstablishment declines from :311 on).

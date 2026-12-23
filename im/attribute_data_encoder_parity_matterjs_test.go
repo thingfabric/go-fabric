@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataEncoderTest.ts
-// at 862ad75f: the §8.9 field guarantees of the report encoder. The
+// at effbe2151: the §8.9 field guarantees of the report encoder. The
 // isUrgent case is TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath;
 // the array chunking lives with the splitter in bridge.
 

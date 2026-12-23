@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package opstate
 
@@ -9,14 +9,11 @@ import (
 	"maps"
 	"reflect"
 	"slices"
-	"strings"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
-
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -31,162 +28,121 @@ var (
 	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
-// all or nothing — every value is checked against the definition and the
-// rules of its setter before any is applied. OperationalError follows
-// [Server.SetOperationalError] (a value other than NoError moves the state
-// to Error and emits the OperationalError event), OperationalState
-// [Server.SetOperationalState] (applied after OperationalError, so leaving
-// Error clears it; an OperationalError other than NoError beside an
-// OperationalState other than Error is refused with [specserver.ErrInvalidValue],
-// since the state would clear the error the event just announced —
-// R2-P6-fsm-1568), PhaseList and CurrentPhase [Server.SetPhaseList] and
-// [Server.SetCurrentPhase], CountdownTime [Server.SetCountdownTime].
-// OperationalStateList is the configuration's ([specserver.ErrNotHeld]).
+// SetAttributes implements [specserver.AttributeSetter]: the host's own
+// change, all or nothing: one [Server.move] under the rules of the setters,
+// told as one change. OperationalError follows [Server.SetOperationalError]
+// (a value other than NoError moves the state to Error and is announced by
+// the OperationalError event), OperationalState [Server.SetOperationalState]
+// (applied after OperationalError, so leaving Error clears it; an
+// OperationalError other than NoError beside an OperationalState other than
+// Error is refused with [specserver.ErrInvalidValue], since the state would
+// clear the error the event just announced — R2-P6-fsm-1568), PhaseList and
+// CurrentPhase [Server.SetPhaseList] and [Server.SetCurrentPhase],
+// CountdownTime [Server.SetCountdownTime]. OperationalStateList is the
+// configuration's ([specserver.ErrNotHeld]).
 //
 // ctx is the host's, entered as [Server.SetOperationalState] enters it.
 func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
-	ctx = hostcall.Enter(ctx)
-	values := patch.AttributeValues()
-	var (
-		st                                  State
-		es                                  ErrorState
-		phases                              []string
-		cur                                 *uint8
-		count                               *uint32
-		setState, setErr, setPhases, setCur bool
-		setCount                            bool
-	)
+	set, err := s.decodePatch(patch.AttributeValues())
+	if err != nil {
+		return err
+	}
+	return s.move(ctx, func(next *opState) error {
+		if set.phases != nil {
+			cur := next.currentPhase
+			if set.current != nil {
+				cur = *set.current
+			}
+			if err := next.setPhases(s.v, *set.phases, cur); err != nil {
+				return err
+			}
+		} else if set.current != nil {
+			if err := next.setPhase(*set.current); err != nil {
+				return err
+			}
+		}
+		if set.opError != nil {
+			if set.state != nil && set.opError.ID != ErrorNoError && *set.state != StateError {
+				return fmt.Errorf("%w: opstate: OperationalError 0x%02X with OperationalState 0x%02X: an error holds the state at Error", specserver.ErrInvalidValue, uint8(set.opError.ID), uint8(*set.state))
+			}
+			if err := next.setError(s.v, *set.opError); err != nil {
+				return err
+			}
+		}
+		if set.state != nil {
+			if err := next.setState(s.states, *set.state); err != nil {
+				return err
+			}
+		}
+		if set.countdown != nil {
+			return next.setCountdown(s.countOn, *set.countdown)
+		}
+		return nil
+	})
+}
+
+// statePatch is a host's Patch in the server's types: nil for an attribute
+// it does not set, a pointer to nil for one it sets to null.
+type statePatch struct {
+	state     *State
+	opError   *ErrorState
+	phases    *[]string
+	current   **uint8
+	countdown **uint32
+}
+
+// decodePatch holds values to the definition and reads them into the
+// server's types.
+func (s *Server) decodePatch(values map[datatype.AttributeID]any) (statePatch, error) {
+	var out statePatch
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], nil)
 		if err != nil {
-			return err
+			return out, err
 		}
+		var ok bool
 		switch id {
 		case opdef.AttrOperationalState:
-			n, _ := uintOf(v)
-			st, setState = State(n), true //nolint:gosec // the definition checked the enum's width
+			out.state, ok = decode[State](v)
 		case opdef.AttrOperationalError:
-			e, ok := errorStateOf(v)
-			if !ok {
-				return fmt.Errorf("%w: opstate: OperationalError %T", specserver.ErrInvalidValue, v)
+			var e *opdef.ErrorStateStruct
+			if e, ok = decode[opdef.ErrorStateStruct](v); ok {
+				out.opError = &ErrorState{ID: ErrorID(e.ErrorStateId), Label: stringOf(e.ErrorStateLabel), Details: stringOf(e.ErrorStateDetails)}
 			}
-			es, setErr = e, true
 		case opdef.AttrPhaseList:
-			p, ok := stringsOf(v)
-			if !ok {
-				return fmt.Errorf("%w: opstate: PhaseList %T", specserver.ErrInvalidValue, v)
-			}
-			phases, setPhases = p, true
+			out.phases, ok = decode[[]string](v)
 		case opdef.AttrCurrentPhase:
-			if n, ok := uintOf(v); ok {
-				c := uint8(n) //nolint:gosec // the definition checked uint8
-				cur = &c
-			}
-			setCur = true
+			out.current, ok = decode[*uint8](v)
 		case opdef.AttrCountdownTime:
-			if n, ok := uintOf(v); ok {
-				c := uint32(n) //nolint:gosec // the definition checked elapsed-s
-				count = &c
-			}
-			setCount = true
+			out.countdown, ok = decode[*uint32](v)
 		default:
-			return fmt.Errorf("%w: opstate: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
+			return out, fmt.Errorf("%w: opstate: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
+		}
+		if !ok {
+			return out, fmt.Errorf("%w: opstate: attribute 0x%04X is a %T", specserver.ErrInvalidValue, id, v)
 		}
 	}
-	if err := s.checkSet(st, setState, es, setErr, phases, setPhases, cur, setCur, count, setCount); err != nil {
-		return err
-	}
-	if s.checkedForTests != nil {
-		s.checkedForTests()
-	}
-	// One set, one commit: the setters collect in tx, told — and the
-	// DataVersion advanced — once when the set closes it (F-db91886c-10).
-	tx := changetx.Begin(ctx, &s.AttributeChanges)
-	defer tx.Close()
-	if setPhases {
-		if !setCur {
-			cur = s.phase()
-		}
-		if err := s.setPhaseList(ctx, tx, phases, cur); err != nil {
-			return err
-		}
-	} else if setCur {
-		if err := s.setCurrentPhase(ctx, tx, cur); err != nil {
-			return err
-		}
-	}
-	if setErr {
-		if err := s.setOperationalError(ctx, tx, es); err != nil {
-			return err
-		}
-	}
-	if setState {
-		if err := s.setOperationalState(ctx, tx, st); err != nil {
-			return err
-		}
-	}
-	if setCount {
-		return s.setCountdownTime(ctx, tx, count)
-	}
-	return nil
+	return out, nil
 }
 
-// checkSet is SetAttributes' check of every value before any is applied:
-// the rules each setter applies.
-func (s *Server) checkSet(st State, setState bool, es ErrorState, setErr bool, phases []string, setPhases bool,
-	cur *uint8, setCur bool, count *uint32, setCount bool,
-) error {
-	if setState && !slices.ContainsFunc(s.states, func(e StateEntry) bool { return e.ID == st }) {
-		return fmt.Errorf("%w: 0x%02X", ErrStateNotListed, uint8(st))
+// decode is v as a T, whatever type carries it — a derivation's own
+// generated struct for OperationalState's, a list of any for one of
+// strings ([spec.Convert]); false when it does not fit.
+func decode[T any](v any) (*T, bool) {
+	c, ok := spec.Convert(v, reflect.TypeFor[T]())
+	if !ok {
+		return nil, false
 	}
-	if setErr {
-		if err := s.checkErrorState(es); err != nil {
-			return err
-		}
-	}
-	if setErr && setState && es.ID != ErrorNoError && st != StateError {
-		return fmt.Errorf("%w: opstate: OperationalError 0x%02X with OperationalState 0x%02X: an error holds the state at Error", specserver.ErrInvalidValue, uint8(es.ID), uint8(st))
-	}
-	switch {
-	case setPhases:
-		if !setCur {
-			cur = s.phase()
-		}
-		if err := checkPhases(phases, cur); err != nil {
-			return err
-		}
-		if s.v.phases != nil {
-			for _, p := range phases {
-				if !slices.Contains(s.v.phases, p) {
-					return fmt.Errorf("%w: %q", ErrPhaseNotAllowed, p)
-				}
-			}
-		}
-	case setCur:
-		s.mu.Lock()
-		n := len(s.phases)
-		s.mu.Unlock()
-		valid := (n == 0 && cur == nil) || (n > 0 && cur != nil && int(*cur) < n)
-		if !valid {
-			return fmt.Errorf("%w: %v for %d phases", ErrCurrentPhase, cur, n)
-		}
-	}
-	if setCount && (!s.countOn || (count != nil && *count > CountdownTimeMax)) {
-		return ErrCountdownTime
-	}
-	return nil
+	out, ok := c.Interface().(T)
+	return &out, ok
 }
 
-// phase is the current CurrentPhase.
-func (s *Server) phase() *uint8 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.currentPhase == nil {
-		return nil
+// stringOf is *p, "" for nil.
+func stringOf(p *string) string {
+	if p == nil {
+		return ""
 	}
-	c := *s.currentPhase
-	return &c
+	return *p
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.HostHandlers]).
@@ -206,8 +162,8 @@ func (s *Server) emit(ctx context.Context, endpoint datatype.EndpointNumber, eve
 		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
 	}
 	if eventID == opdef.EventOperationCompletion {
-		if code, ok := uintOf(fieldOf(data, "CompletionErrorCode")); ok && !s.v.validError(ErrorID(code)) { //nolint:gosec // the generated field is a uint8 enum
-			return fmt.Errorf("%w: 0x%02X", ErrUnknownError, code)
+		if ev, ok := decode[opdef.OperationCompletionEvent](data); ok && !s.v.validError(ErrorID(ev.CompletionErrorCode)) {
+			return fmt.Errorf("%w: 0x%02X", ErrUnknownError, ev.CompletionErrorCode)
 		}
 	}
 	s.mu.Lock()
@@ -224,90 +180,4 @@ func (s *Server) emit(ctx context.Context, endpoint datatype.EndpointNumber, eve
 // kept for the typed server's one shape.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
-}
-
-// uintOf is a stored unsigned value (the width type of an enum or
-// integer); false for null or another kind.
-func uintOf(v any) (uint64, bool) {
-	rv := reflect.ValueOf(v)
-	if !rv.IsValid() {
-		return 0, false
-	}
-	switch rv.Kind() {
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return rv.Uint(), true
-	case reflect.Pointer:
-		if rv.IsNil() {
-			return 0, false
-		}
-		return uintOf(rv.Elem().Interface())
-	default:
-		return 0, false
-	}
-}
-
-// fieldOf is the field name of the struct v (or of the struct v points
-// to), the name compared without case (the generated types spell "Id",
-// cluster/wire "ID"); nil when there is none.
-func fieldOf(v any, name string) any {
-	rv := reflect.Indirect(reflect.ValueOf(v))
-	if rv.Kind() != reflect.Struct {
-		return nil
-	}
-	f := rv.FieldByNameFunc(func(n string) bool { return strings.EqualFold(n, name) })
-	if !f.IsValid() {
-		return nil
-	}
-	return f.Interface()
-}
-
-// stringOf is a string field's value: the string, or what a *string
-// points to ("" for nil).
-func stringOf(v any) string {
-	switch s := v.(type) {
-	case string:
-		return s
-	case *string:
-		if s != nil {
-			return *s
-		}
-	}
-	return ""
-}
-
-// errorStateOf reads an ErrorStateStruct of any of the three clusters'
-// generated types (or the wire one) into an [ErrorState].
-func errorStateOf(v any) (ErrorState, bool) {
-	id, ok := uintOf(fieldOf(v, "ErrorStateID"))
-	if !ok {
-		return ErrorState{}, false
-	}
-	return ErrorState{
-		ID:      ErrorID(id), //nolint:gosec // the generated field is a uint8 enum
-		Label:   stringOf(fieldOf(v, "ErrorStateLabel")),
-		Details: stringOf(fieldOf(v, "ErrorStateDetails")),
-	}, true
-}
-
-// stringsOf is a stored list of strings; nil (null) is a nil list.
-func stringsOf(v any) ([]string, bool) {
-	if v == nil {
-		return nil, true
-	}
-	rv := reflect.ValueOf(v)
-	if rv.Kind() != reflect.Slice {
-		return nil, false
-	}
-	out := make([]string, 0, rv.Len())
-	for i := range rv.Len() {
-		e := rv.Index(i)
-		if e.Kind() == reflect.Interface {
-			e = e.Elem()
-		}
-		if e.Kind() != reflect.String {
-			return nil, false
-		}
-		out = append(out, e.String())
-	}
-	return out, true
 }

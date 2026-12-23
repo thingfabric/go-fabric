@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdCheckInSenderTest.ts at
-// 862ad75f: a decodable 0x50 to the resolved address, and false — never an
+// effbe2151: a decodable 0x50 to the resolved address, and false — never an
 // error — for an unresolvable client, a failed send and a collaborator that
 // fails (matter.js's throw is a returned error in Go).
 package icd_test

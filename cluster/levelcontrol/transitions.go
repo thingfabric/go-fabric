@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol
 
@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
 // Transitions turns on the module's transition engine for a LevelControl
@@ -30,17 +31,19 @@ import (
 // [LevelSource.MoveToLevel] with TransitionTime 0 and ExecuteIfOff forced
 // for every level it applies — at once, or step by step every
 // StepInterval.
+//
+// The coupling, the steps and the reactions in this file are ported from
+// matter.js packages/node/src/behaviors/level-control/LevelControlServer.ts.
 type Transitions struct {
-	// OnOff is the On/Off cluster on the same endpoint. The server reads
-	// it for the ExecuteIfOff gate and drives it for the "with On/Off"
-	// commands, with or without the OO feature, as matter.js's dependency
-	// follows the presence of the On/Off cluster
-	// (#couplesOnOff and #optionsAllowExecution, LevelControlServer.ts:833-835,
-	// :861-863 at effbe2151). Nil means the
+	// OnOff is the endpoint's On/Off cluster. The server reads it for the
+	// ExecuteIfOff gate and drives it for the "with On/Off" commands, with or
+	// without the OO feature, as matter.js's dependency follows the presence
+	// of the On/Off cluster (#couplesOnOff and #optionsAllowExecution,
+	// LevelControlServer.ts:833-835, :861-863 at effbe2151). Nil means the
 	// endpoint has none: every command executes and none couples (matter.js
-	// `!this.agent.has(OnOffServer)`). With OO, and when it also reports
-	// its changes ([contract.AttributeChangeNotifier]), the server reacts
-	// to them ([Server.followOnOff]).
+	// `!this.agent.has(OnOffServer)`). With OO, and when it also reports its
+	// changes ([contract.AttributeChangeNotifier]), the server reacts to them
+	// ([Server.followOnOff]).
 	OnOff OnOff
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// which follows the level while the CoupleColorTempToLevel option is
@@ -86,9 +89,6 @@ type ColorTemperatureCoupling interface {
 	ReportColorTemperatureNow()
 }
 
-// propCurrentLevel names CurrentLevel in the engine.
-const propCurrentLevel = "currentLevel"
-
 // coupling is what one transition couples to (matter.js
 // LevelControlServer CouplingParticipant).
 type coupling struct {
@@ -124,19 +124,19 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 		Manage:       manage,
 		StepInterval: cfg.StepInterval,
 		Clock:        cfg.Clock,
-		Properties: map[string]transition.Property{
-			propCurrentLevel: {Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
+		Properties: []transition.Property{
+			{Attribute: lvldef.AttrCurrentLevel, Min: float64(s.minLevel()), Max: float64(lvldef.LevelMax)},
 		},
 		Read:  s.readLevel,
 		Apply: s.applyLevel,
 		// Each change of RemainingTime is reported once; the bridge
 		// advances the cluster's DataVersion for the report (bridge
 		// quieterChanged), as matter.js
-		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
-		// at db91886c (the quiet observer runs advanceVersionFor before it
+		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
+		// at effbe2151 (the quiet observer runs advanceVersionFor before it
 		// broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
 		// for a dynamic property) and
-		// packages/node/src/behaviors/level-control/LevelControlServer.ts:806-822
+		// packages/node/src/behaviors/level-control/LevelControlServer.ts:932-948
 		// (remainingTime is served from Val.properties, a dynamic property,
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
@@ -144,7 +144,7 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 				s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, lvldef.AttrRemainingTime)
 			}
 		},
-		Settled: func(string) { s.quiet.EmitNow() },
+		Settled: func(datatype.AttributeID) { s.quiet.EmitNow() },
 	})
 	if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
@@ -160,7 +160,7 @@ func (s *Server) remainingTime() uint16 {
 }
 
 // readLevel is the engine's view of CurrentLevel.
-func (s *Server) readLevel(string) (float64, bool) {
+func (s *Server) readLevel(datatype.AttributeID) (float64, bool) {
 	if s.src == nil {
 		return 0, false
 	}
@@ -198,7 +198,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // The change listeners see it at once, from origin, as every observer of
 // matter.js's currentLevel$Changed does (#noteIfChanged queues it for a
 // state write that changed the value, Datasource.ts:1702-1708, and
-// postCommit emits it, :1510-1525, at db91886c; Events.ts:269-296
+// postCommit emits it, :1510-1525, at effbe2151; Events.ts:269-296
 // QuietEvent is an
 // OnlineEvent whose own observers are not throttled). Under the engine
 // the wire report follows the quieter rules of the "Q" quality (matter.js
@@ -366,16 +366,15 @@ func (s *Server) executes(options uint8) bool {
 func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 	level, known := s.src.CurrentLevel(ctx)
 	if !known {
-		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
+		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: CurrentLevel is null")
 	}
 	return level, nil
 }
 
 // runMoveToLevel is matter.js moveToLevel / moveToLevelWithOnOff and
 // moveToLevelLogic: the level cropped to MinLevel..MaxLevel, a rate from
-// TransitionTime (none for a null or zero TransitionTime — no
-// OnOffTransitionTime is served), and the plain command gated by
-// ExecuteIfOff.
+// TransitionTime (none for a null or zero one; [Server.transitionTimeOr] has
+// filled in OnOffTransitionTime), and the plain command gated by ExecuteIfOff.
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
@@ -394,8 +393,8 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 
 // runMove is matter.js move / moveWithOnOff and moveLogic: towards the
 // bound in the direction of MoveMode at Rate per second, at once for a
-// null Rate (no DefaultMoveRate is served). The zero Rate was refused
-// before.
+// null Rate ([Server.moveRateOr] has filled in DefaultMoveRate). The zero Rate
+// was refused before.
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
@@ -499,13 +498,14 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 	// handler.
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	t := transition.Transition{
-		Name: propCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
+		Attribute: lvldef.AttrCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
 		OnStep: func(float64) { s.stepCouple(gen, withOnOff, options, target) },
 	}
 	if s.couplesColorTemperature(options) {
-		// The coupled colour temperature reports when the level's
-		// transition ends (matter.js transition's onEnd → ColorControl
-		// transitions.reportNow("colorTemperatureMireds"), :637-642).
+		// The coupled colour temperature reports when the level's transition
+		// ends (matter.js transition's onEnd → ColorControl
+		// transitions.reportNow("colorTemperatureMireds"),
+		// LevelControlServer.ts:637-642).
 		t.OnEnd = s.ct.ReportColorTemperatureNow
 	}
 	if err := s.engine.Start(t); err != nil {
@@ -523,12 +523,10 @@ func (s *Server) nextCoupling() uint64 {
 	return s.couplingGen
 }
 
-// stepCouple is a step's coupling (matter.js transition's onStep →
-// couple): it records what the transition couples to, as [Server.couple]
-// does, and switches nothing — the command's couple switched the device on
-// once, at the start (LevelControlServer.ts:617-619 at effbe2151; couple's
-// doc :653-654, "It never turns the On/Off cluster on: {@link transition}
-// does that once, at its start.").
+// stepCouple records what a step couples to, as [Server.couple] does, but
+// switches nothing: the command's own couple has done that before the first
+// step (matter.js transition's onStep, LevelControlServer.ts:617-619,
+// :661-693 at effbe2151).
 func (s *Server) stepCouple(gen uint64, withOnOff bool, options uint8, target float64) {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()
@@ -590,13 +588,14 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 // LevelControlServer.ts:715-716, :755-756, :763-765 at effbe2151): the
 // change it causes is the command's, which the reaction to the On/Off
 // cluster skips ([Server.followOnOff]). matter.js scopes that to the
-// command's transaction; here it is the change towards on while the call
-// runs, the On/Off server telling its change before SetOnOff returns.
+// command's transaction; here it is the change stored with s as its author
+// ([onoffseam.WithAuthor]), or, over a port that names none, the change
+// towards on while the call runs.
 func (s *Server) switchOnOff(ctx context.Context, on bool) error {
 	i := switchIndex(on)
 	s.levelSwitch[i].Add(1)
 	defer s.levelSwitch[i].Add(-1)
-	return s.onOff.SetOnOff(ctx, on)
+	return s.onOff.SetOnOff(onoffseam.WithAuthor(ctx, s), on)
 }
 
 // switchIndex is the index of a switch towards on in [Server.levelSwitch].

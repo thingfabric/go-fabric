@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thermo
 
@@ -57,7 +57,7 @@ func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []tdef.Sche
 // value stored and handed to its port again — and the refusal's status
 // stands for every attribute. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:322-334 at
-// db91886c and AtomicWriteHandlerTest.ts:515-541 ("discards a valid
+// effbe2151 and AtomicWriteHandlerTest.ts:515-541 ("discards a valid
 // Presets write when the Schedules write fails"), the failure here
 // raised by this module's host ports (W3-clua1-02).
 func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
@@ -74,10 +74,10 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		base := len(ports.savedPresets) // the presets New saved
 		ports.mu.Unlock()
 		both := []datatype.AttributeID{presetsAttr, schedulesAttr}
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			status(presetsAttr, contract.StatusFailure), status(schedulesAttr, contract.StatusFailure))
 		if got := s.Presets(); len(got) != len(before) {
 			t.Errorf("presets %d after the refused commit, want the %d before it", len(got), len(before))
@@ -99,10 +99,10 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		ports.refusePresets = true
 		ports.mu.Unlock()
 		order := []datatype.AttributeID{schedulesAttr, presetsAttr}
-		atomicAs(t, s, atomicBeginWrite, order)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, order)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, order), contract.StatusFailure,
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, order), contract.StatusFailure,
 			status(schedulesAttr, contract.StatusResourceExhausted), status(presetsAttr, contract.StatusResourceExhausted))
 		if len(s.Schedules()) != 0 || len(s.Presets()) != 1 {
 			t.Errorf("schedules %d presets %d after the refused commit, want 0 and 1", len(s.Schedules()), len(s.Presets()))

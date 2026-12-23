@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fan_test
 
@@ -44,7 +44,7 @@ func (l *laterFan) ApplyFanSettings(context.Context, fandef.Patch) error {
 // answers changed — whatever the host's state reads when the setter
 // returns. matter.js notes a change, and runs a reactor, only for a value
 // that differs from the held one (packages/node/src/behavior/state/
-// managed/Datasource.ts:1692-1708 at db91886c, #noteIfChanged), and its
+// managed/Datasource.ts:1692-1708 at effbe2151, #noteIfChanged), and its
 // FanControlServer adds no behaviour to a write
 // (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
 func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
@@ -94,7 +94,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 // rules hand the host whose value differs from the held one — and advances
 // the version once; the held value names nothing. Mirrors matter.js: a
 // commit names a property only when its value differs and advances once
-// (Datasource.ts:1692-1697, :1672-1673, :1527 at db91886c).
+// (Datasource.ts:1692-1697, :1672-1673, :1527 at effbe2151).
 func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

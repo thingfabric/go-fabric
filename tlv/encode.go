@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tlv
 
@@ -43,7 +43,6 @@ func logger() *slog.Logger {
 // schema-layer enforcement.
 type Encoder struct {
 	buf            []byte
-	openCont       int
 	containerStack []ElementType
 }
 
@@ -61,15 +60,14 @@ func NewEncoder() *Encoder { return &Encoder{} }
 // whatever the retained reference writes lands in that value's stream.
 func (e *Encoder) Reset() {
 	e.buf = e.buf[:0]
-	e.openCont = 0
 	e.containerStack = e.containerStack[:0]
 }
 
 // Bytes returns the accumulated wire payload. Returns
 // [ErrUnbalancedContainer] when one or more containers are still open.
 func (e *Encoder) Bytes() ([]byte, error) {
-	if e.openCont != 0 {
-		return nil, fmt.Errorf("%w: %d container(s) still open", ErrUnbalancedContainer, e.openCont)
+	if len(e.containerStack) != 0 {
+		return nil, fmt.Errorf("%w: %d container(s) still open", ErrUnbalancedContainer, len(e.containerStack))
 	}
 	out := make([]byte, len(e.buf))
 	copy(out, e.buf)
@@ -96,8 +94,8 @@ func (e *Encoder) PutNull(tag Tag) {
 // matter.js has no fixed-width integer encoding: every TlvUInt*/TlvInt*
 // schema picks its length from the value (TlvCodec.getUIntTlvLength /
 // getIntTlvLength, packages/types/src/tlv/TlvNumber.ts:247-300 at
-// db91886c), and chip's TLVReader accepts any width of the right sign
-// (src/lib/core/TLVReader.cpp:240-255). A fixed width is a deliberate,
+// effbe2151), and chip's TLVReader accepts any width of the right sign
+// (src/lib/core/TLVReader.cpp:243-258). A fixed width is a deliberate,
 // documented divergence for a controller that rejected a narrower one
 // (notes/parity/by_design.md L5-Apple-Width); every other value goes
 // through the smallest-fit [Encoder.PutUint] / [Encoder.PutInt].
@@ -108,7 +106,7 @@ func (e *Encoder) PutUint16(tag Tag, v uint16) {
 
 // PutUint32 writes an explicit 4-byte unsigned-int element regardless
 // of v's magnitude. Use for Matter `TlvUInt32` fields (e.g. DataVersion
-// in AttributeDataIB §10.6.1.4, SubscriptionId in ReportData §10.6.4).
+// in AttributeDataIB §10.6.4.1, SubscriptionId in ReportData §10.6.4).
 // Apple Home's MTRDevice IM-decoder is strict on element width and
 // rejects the entire AttributeDataIB when DataVersion arrives as
 // `TypeUnsignedInt1` — even though the magnitude (always 1 in v1.x
@@ -118,23 +116,9 @@ func (e *Encoder) PutUint32(tag Tag, v uint32) {
 	e.buf = binary.LittleEndian.AppendUint32(e.buf, v)
 }
 
-// PutUint64 writes the smallest unsigned-int element that fits v,
-// choosing width 1, 2, 4, or 8 bytes based on magnitude. This mirrors
-// the wire behavior of matter.js TlvNumber.ts:TlvUInt64 / TlvFabricId
-// (encodeUnsignedInt), where BigInt values are encoded at minimum fit.
-// chip TLVReader is width-tolerant for unsigned types.
-//
-// For fields where the receiver enforces a fixed 8-byte width (e.g.
-// EventNumber, EpochTimestamp — chip-tool rejects narrower encodings
-// with CHIP Error 0x26), use [Encoder.PutUintWidth] with widthBytes=8.
-func (e *Encoder) PutUint64(tag Tag, v uint64) {
-	e.PutUint(tag, v)
-}
-
-// PutUint writes the smallest unsigned-int element that fits v. The
-// width (1/2/4/8 bytes) is chosen automatically. The switch arms
-// range-check before each width-narrowing conversion, so the
-// uint64→uint8/16/32 conversions are safe.
+// PutUint writes v as an unsigned-int element of 1, 2, 4 or 8 bytes, the
+// fewest that hold it, whatever integer type the schema gives the field. A
+// receiver that wants one width gets it from [Encoder.PutUintWidth].
 func (e *Encoder) PutUint(tag Tag, v uint64) {
 	switch {
 	case v <= 0xFF:
@@ -272,32 +256,6 @@ func (e *Encoder) PutUTF8(tag Tag, s string) {
 		TypeUTF8Str1, TypeUTF8Str2, TypeUTF8Str4, TypeUTF8Str8)
 }
 
-// PutUTF8WithMax writes a UTF-8 string element, enforcing a caller-supplied
-// byte-length ceiling. When the encoded byte length of s exceeds maxBytes,
-// the string is trimmed to fit (trimming preserves valid UTF-8 rune boundaries)
-// and a warning is logged once so operators can diagnose over-length strings
-// without losing the write. maxBytes ≤ 0 skips validation (equivalent to
-// calling PutUTF8 directly).
-func (e *Encoder) PutUTF8WithMax(tag Tag, s string, maxBytes int) {
-	s = validUTF8(s)
-	if maxBytes > 0 && len(s) > maxBytes {
-		// Trim to a valid UTF-8 boundary at or below maxBytes.
-		trimmed := s[:maxBytes]
-		for trimmed != "" && !utf8.ValidString(trimmed) {
-			trimmed = trimmed[:len(trimmed)-1]
-		}
-		logger().Warn(
-			"tlv.utf8_trimmed",
-			slog.Int("original_bytes", len(s)),
-			slog.Int("max_bytes", maxBytes),
-			slog.Int("trimmed_bytes", len(trimmed)),
-		)
-		s = trimmed
-	}
-	e.writeStringLike(tag, []byte(s),
-		TypeUTF8Str1, TypeUTF8Str2, TypeUTF8Str4, TypeUTF8Str8)
-}
-
 // PutOctets writes an octet-string element.
 func (e *Encoder) PutOctets(tag Tag, b []byte) {
 	e.writeStringLike(tag, b,
@@ -306,37 +264,33 @@ func (e *Encoder) PutOctets(tag Tag, b []byte) {
 
 // StartStruct opens a Structure container.
 func (e *Encoder) StartStruct(tag Tag) {
-	e.writeControlAndTag(TypeStructure, tag)
-	e.openCont++
-	e.containerStack = append(e.containerStack, TypeStructure)
+	e.open(TypeStructure, tag)
 }
 
 // StartArray opens an Array container. Inner elements must be
 // anonymous-tagged; context-tagged writes inside this container are
 // rejected by [Encoder.writeControlAndTag].
 func (e *Encoder) StartArray(tag Tag) {
-	e.writeControlAndTag(TypeArray, tag)
-	e.openCont++
-	e.containerStack = append(e.containerStack, TypeArray)
+	e.open(TypeArray, tag)
 }
 
 // StartList opens a List container.
 func (e *Encoder) StartList(tag Tag) {
-	e.writeControlAndTag(TypeList, tag)
-	e.openCont++
-	e.containerStack = append(e.containerStack, TypeList)
+	e.open(TypeList, tag)
+}
+
+func (e *Encoder) open(container ElementType, tag Tag) {
+	e.writeControlAndTag(container, tag)
+	e.containerStack = append(e.containerStack, container)
 }
 
 // EndContainer closes the most recently opened container. Returns
 // [ErrUnbalancedContainer] when no container is open.
 func (e *Encoder) EndContainer() error {
-	if e.openCont == 0 {
+	if len(e.containerStack) == 0 {
 		return ErrUnbalancedContainer
 	}
-	e.openCont--
-	if len(e.containerStack) > 0 {
-		e.containerStack = e.containerStack[:len(e.containerStack)-1]
-	}
+	e.containerStack = e.containerStack[:len(e.containerStack)-1]
 	// End-of-container has no tag (always anonymous).
 	e.buf = append(e.buf, byte(TypeEndContainer))
 	return nil
@@ -359,7 +313,7 @@ func (e *Encoder) EndContainer() error {
 // For Location (exact=2) callers validate length separately and should
 // not rely on trimming.
 //
-// maxBytes ≤ 0 imposes no bound, as [Encoder.PutUTF8WithMax]: the value
+// maxBytes ≤ 0 imposes no bound: the value
 // comes from a [BoundedString] any cluster server — a host's behind
 // contract/ included — may return, and a negative one must not panic the
 // encoder. matter.js refuses a negative maxLength once, at schema
@@ -378,9 +332,9 @@ func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 		trimmed = trimmed[:len(trimmed)-1]
 	}
 	logger().Warn("tlv.utf8_truncated",
-		"original_bytes", len(b),
-		"max_bytes", maxBytes,
-		"trimmed_bytes", len(trimmed))
+		slog.Int("original_bytes", len(b)),
+		slog.Int("max_bytes", maxBytes),
+		slog.Int("trimmed_bytes", len(trimmed)))
 	e.writeStringLike(tag, trimmed,
 		TypeUTF8Str1, TypeUTF8Str2, TypeUTF8Str4, TypeUTF8Str8)
 }
@@ -389,7 +343,7 @@ func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrInt8NullableSentinel] when v equals the Matter §6.6.4.5 Table 26
+// [ErrInt8NullableSentinel] when v equals the Matter §7.19.1.4
 // nullable-int8 sentinel (−128 / 0x80). Callers on a nullable int8
 // attribute must encode null via [Encoder.PutNull] when the intended
 // semantic is "no value"; passing the sentinel as a regular value would
@@ -409,7 +363,7 @@ func (e *Encoder) PutInt8Bounded(tag Tag, v int8) error {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrInt16NullableSentinel] when v equals the Matter §6.6.4.5 Table 26
+// [ErrInt16NullableSentinel] when v equals the Matter §7.19.1.4
 // nullable-int16 sentinel (−32768 / 0x8000). See [Encoder.PutInt8Bounded]
 // for the encoding rationale.
 //
@@ -427,7 +381,7 @@ func (e *Encoder) PutInt16Bounded(tag Tag, v int16) error {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrInt32NullableSentinel] when v equals the Matter §6.6.4.5 Table 26
+// [ErrInt32NullableSentinel] when v equals the Matter §7.19.1.4
 // nullable-int32 sentinel (−2147483648 / 0x80000000). See
 // [Encoder.PutInt8Bounded] for the encoding rationale.
 //
@@ -445,15 +399,15 @@ func (e *Encoder) PutInt32Bounded(tag Tag, v int32) error {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrUint8NullableSentinel] when v equals 0xFF, the Matter §6.6.4.5
-// Table 26 nullable-uint8 sentinel. Callers on a nullable uint8
+// [ErrUint8NullableSentinel] when v equals 0xFF, the Matter §7.19.1.3
+// nullable-uint8 sentinel. Callers on a nullable uint8
 // attribute (e.g. NullableEnum8, occupancy percentage) must encode
 // null via [Encoder.PutNull] when the intended semantic is "no value";
 // passing 0xFF as a regular value would cause the commissioner to
 // interpret the field as null on read.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c — NullableSchema shrinks max from baseTypeMax to
+// effbe2151 — NullableSchema shrinks max from baseTypeMax to
 // baseTypeMax-1 for nullable unsigned types.
 func (e *Encoder) PutUint8Bounded(tag Tag, v uint8) error {
 	if v == 0xFF {
@@ -468,11 +422,11 @@ func (e *Encoder) PutUint8Bounded(tag Tag, v uint8) error {
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
 // [ErrUint16NullableSentinel] when v equals 0xFFFF, the Matter
-// §6.6.4.5 Table 26 nullable-uint16 sentinel. See
+// §7.19.1.3 nullable-uint16 sentinel. See
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c (the nullable uint16's max is 0xFFFE).
+// effbe2151 (the nullable uint16's max is 0xFFFE).
 func (e *Encoder) PutUint16Bounded(tag Tag, v uint16) error {
 	if v == 0xFFFF {
 		return fmt.Errorf("%w: uint16 sentinel 0xFFFF must be encoded as null", ErrUint16NullableSentinel)
@@ -486,11 +440,11 @@ func (e *Encoder) PutUint16Bounded(tag Tag, v uint16) error {
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
 // [ErrUint32NullableSentinel] when v equals 0xFFFFFFFF, the Matter
-// §6.6.4.5 Table 26 nullable-uint32 sentinel. See
+// §7.19.1.3 nullable-uint32 sentinel. See
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c (the nullable uint32's max is 0xFFFFFFFE).
+// effbe2151 (the nullable uint32's max is 0xFFFFFFFE).
 func (e *Encoder) PutUint32Bounded(tag Tag, v uint32) error {
 	if v == 0xFFFFFFFF {
 		return fmt.Errorf("%w: uint32 sentinel 0xFFFFFFFF must be encoded as null", ErrUint32NullableSentinel)
@@ -504,11 +458,11 @@ func (e *Encoder) PutUint32Bounded(tag Tag, v uint32) error {
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
 // [ErrUint64NullableSentinel] when v equals 0xFFFFFFFFFFFFFFFF, the
-// Matter §6.6.4.5 Table 26 nullable-uint64 sentinel. See
+// Matter §7.19.1.3 nullable-uint64 sentinel. See
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-// db91886c (the nullable uint64's max is 0xFFFFFFFFFFFFFFFE).
+// effbe2151 (the nullable uint64's max is 0xFFFFFFFFFFFFFFFE).
 func (e *Encoder) PutUint64Bounded(tag Tag, v uint64) error {
 	if v == 0xFFFFFFFFFFFFFFFF {
 		return fmt.Errorf("%w: uint64 sentinel 0xFFFFFFFFFFFFFFFF must be encoded as null", ErrUint64NullableSentinel)
@@ -546,14 +500,14 @@ func (e *Encoder) writeStringLike(tag Tag, b []byte, t1, t2, t4, t8 ElementType)
 // (CHIP_ERROR_INVALID_TLV_TAG): a context-specific tag inside an Array
 // container. chip's writer refuses more — a context tag in every container
 // other than a Structure or a List, so also outside any container
-// (src/lib/core/TLVWriter.cpp:685-688 at 6170af84), an anonymous tag inside
-// a Structure (:695-697) and a profile tag inside an Array (:706-707). This
+// (src/lib/core/TLVWriter.cpp:702-705 at 043d5633), an anonymous tag inside
+// a Structure (TLVWriter.cpp:712-714) and a profile tag inside an Array (TLVWriter.cpp:723-724). This
 // encoder checks the Array case only and writes the others (see the note
 // below).
 func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {
 	// Container-type check: reject context tags inside an Array.
-	// Mirrors chip src/lib/core/TLVWriter.cpp:685-688
-	// (WriteElementHead) at 6170af84.
+	// Mirrors chip src/lib/core/TLVWriter.cpp:702-705
+	// (WriteElementHead) at 043d5633.
 	if len(e.containerStack) > 0 &&
 		e.containerStack[len(e.containerStack)-1] == TypeArray &&
 		tag.Kind == TagKindContext {
@@ -575,10 +529,10 @@ func (e *Encoder) writeControlAndTag(t ElementType, tag Tag) {
 		// reaches the caller.
 		panic(fmt.Sprintf("tlv: context tag inside Array container (tag=%d); use AnonymousTag()", tag.Number))
 	}
-	// Note: chip TLVReader.cpp:865-871 (at 6170af84) enforces two strictness rules
+	// Note: chip TLVReader.cpp:857-863 (at 043d5633) enforces two strictness rules
 	// (no context tag at top level; no anonymous tag inside a
 	// Structure except EndOfContainer). chip's reader enforces both
-	// (and its writer too, TLVWriter.cpp:685-688, :695-697) — Apple's
+	// (and its writer too, TLVWriter.cpp:702-705, :712-714) — Apple's
 	// MTRDevice drops the whole IM message when either rule fires. go-fabric's writer stays permissive
 	// so codec-level tests can construct malformed fixtures to
 	// validate the decoder rejection path; the strict rules are

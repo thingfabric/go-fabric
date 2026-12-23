@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -134,7 +134,7 @@ func (c *Controller) reachNode(local, node string) *client.Node {
 
 // reachICD is the node's ICD state, nil for a node that is none; lit
 // reports a Long Idle Time ICD, which is never probed (fact note §4,
-// matter.js PeerAddressMonitor.ts:143-146 at db91886c).
+// matter.js PeerAddressMonitor.ts:143-146 at effbe2151).
 func reachICD(n *client.Node, now time.Time) (icd *diagreport.ReachICD, lit bool) {
 	ic := n.ICD()
 	if ic == nil || (!ic.PeerSupportsLIT() && !ic.Registered()) {
@@ -155,7 +155,7 @@ func reachICD(n *client.Node, now time.Time) (icd *diagreport.ReachICD, lit bool
 // is allowed — the operational resolve of its record and an empty read on
 // each address over the session (client.Node.PingAddress: matter.js
 // ClientInteraction.probe with an address override, the alternate-address
-// probe of PeerAddressMonitor.ts:183-217, :219-251 at db91886c).
+// probe of PeerAddressMonitor.ts:183-217, :219-251 at effbe2151).
 func (c *Controller) reachProbes(ctx context.Context, r *diagreport.Report, names *DiscoveryNames, n *client.Node, addrs []netip.AddrPort, send bool) []diagreport.Finding {
 	out := []diagreport.Finding{
 		diagrecord.IPv6Finding(r.Environment),

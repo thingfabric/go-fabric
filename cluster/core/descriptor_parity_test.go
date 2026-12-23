@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package core — Descriptor cluster-server parity tests.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts (cases ported from lines 34–310).
+// DescriptorServerTest.ts (cases ported from lines 43–520 at effbe2151).
 //
 // Conversion pattern:
 //   - Each test cites the matter.js source file + approximate line.
@@ -35,7 +35,7 @@ import (
 // MutableEndpoint.with(DescriptorServer).defaults shape.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:34 (case "properly extends endpoint type").
+// DescriptorServerTest.ts:43 (case "properly extends endpoint type").
 func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D, 0x001E}, ClientList: []datatype.ClusterID{}, PartsList: []datatype.EndpointNumber{}})
@@ -62,7 +62,7 @@ func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.
 // revision 1) is auto-added.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:51 (case "adds device type automatically if necessary").
+// DescriptorServerTest.ts:60 (case "adds device type automatically if necessary").
 func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
@@ -87,7 +87,7 @@ func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.
 // survives unchanged — the server must not override an explicitly supplied list.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:61 (case "does not add device type automatically
+// DescriptorServerTest.ts:70 (case "does not add device type automatically
 // if unnecessary").
 func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *testing.T) {
 	t.Parallel()
@@ -114,7 +114,7 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 // required (packages/node/src/behaviors/descriptor/DescriptorServer.ts:241-250).
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:75 (case "adds servers automatically").
+// DescriptorServerTest.ts:84 (case "adds servers automatically").
 // Note: matter.js uses behaviors.require(OnOffServer) + event listener;
 // go-fabric uses SetServerListProvider closure (Bug K fix).
 func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) {
@@ -151,7 +151,7 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 // SetPartsList correctly updates the partsList attribute.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:91 (case "adds parts automatically").
+// DescriptorServerTest.ts:100 (case "adds parts automatically").
 // The async endpoint hierarchy is collapsed to a synchronous SetPartsList call.
 func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 	t.Parallel()
@@ -174,7 +174,7 @@ func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 // that clearing the parts list via SetPartsList produces an empty result.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:102 (case "removes parts automatically").
+// DescriptorServerTest.ts:112 (case "removes parts automatically").
 // The matter.js test closes the child endpoint asynchronously; here
 // we model the same semantic via SetPartsList([]).
 func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T) {
@@ -205,7 +205,7 @@ func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T)
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:146-158 (case "fully populates device types") at
-// db91886c: [{deviceType:268 (0x010C), revision:5}], the revision of the
+// effbe2151: [{deviceType:268 (0x010C), revision:5}], the revision of the
 // device type itself, which the Go side reads from the snapshot
 // (schema.DeviceTypeRevision) rather than hand-coding.
 func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T) {
@@ -231,7 +231,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 		t.Errorf("deviceType = 0x%04X, want 0x010C", list[0].DeviceType)
 	}
 	if list[0].Revision != 5 {
-		t.Errorf("revision = %d, want 5 (DescriptorServerTest.ts:158 at db91886c)", list[0].Revision)
+		t.Errorf("revision = %d, want 5 (DescriptorServerTest.ts:158 at effbe2151)", list[0].Revision)
 	}
 }
 
@@ -241,7 +241,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 // "adds parts automatically with indexed grandparent and parent" suite.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:141 (describe "adds parts automatically with
+// DescriptorServerTest.ts:352, :386 (describe "adds parts automatically with
 // indexed grandparent and parent" / "when constructed with full hierarchy
 // (manual ID)").
 // The async MockServerNode construction is collapsed to synchronous
@@ -280,7 +280,7 @@ func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) 
 // "when additional child is added (auto ID)" scenario.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:268 (case "when additional child is added (auto ID)").
+// DescriptorServerTest.ts:479 (case "when additional child is added (auto ID)").
 func TestParityMatterJS_DescriptorServer_PartsListLifecycle_AddAdditionalChild(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, PartsList: []datatype.EndpointNumber{2}})
@@ -307,7 +307,7 @@ func TestParityMatterJS_DescriptorServer_PartsListLifecycle_AddAdditionalChild(t
 // instead.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts:158 onwards (async hierarchy construction variants).
+// DescriptorServerTest.ts:352-520 (async hierarchy construction variants).
 func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T) {
 	t.Skip("FixMe: go-fabric gap — async MockServerNode lifecycle has no unit-test equivalent; covered by integration tests")
 }
@@ -323,10 +323,10 @@ func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T)
 // Descriptor.FeatureMap / ClusterRevision.
 //
 // Source-Origin: derived from matter.js packages/node/test/behaviors/
-// descriptor/DescriptorServerTest.ts:34 (case "properly extends endpoint
-// type") which asserts all four descriptor attributes are present, and
-// chip src/app/clusters/descriptor/descriptor.cpp which serves FeatureMap
-// and ClusterRevision via AttributeAccessInterface on every endpoint.
+// descriptor/DescriptorServerTest.ts:43-58 (case "properly extends endpoint
+// type") at effbe2151 which types all four descriptor attributes, and chip
+// src/app/clusters/descriptor/DescriptorCluster.cpp:212-221 at 043d5633
+// which serves FeatureMap and ClusterRevision.
 func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *testing.T) {
 	t.Parallel()
 	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
@@ -402,7 +402,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 // verifies that a device type listed twice appears once in DeviceTypeList,
 // at the revision of its first entry, in first-entry order.
 //
-// Mirrors matter.js db91886c packages/node/test/behaviors/descriptor/
+// Mirrors matter.js effbe2151 packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:166-182 (case "keeps a listed device type at its
 // listed revision") over packages/node/src/behaviors/descriptor/
 // DescriptorServer.ts:104-108 (addDeviceTypes skips a listed device type).

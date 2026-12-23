@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package energy
 
@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -23,26 +23,25 @@ import (
 )
 
 // CommodityMetering (0x0B07). Its chip rules are in
-// src/app/clusters/commodity-metering-server/commodity-metering-server.cpp
-// at 6170af84,
-// cited below by line.
+// src/app/clusters/commodity-metering-server/CommodityMeteringCluster.cpp.
 
-// The metering limits chip applies (commodity-metering-server.cpp:47-48 at 6170af84).
+// The metering limits chip applies (CommodityMeteringCluster.cpp:36-37).
 const (
 	meteringMaxTariffComponentIDs   = 128
 	meteringMaxMeteredQuantitiesMin = 1
 )
 
 var (
-	// ErrMeteringNoMaximum is a non-null MeteredQuantity while
-	// MaximumMeteredQuantities is null (CHIP_ERROR_INCORRECT_STATE,
-	// commodity-metering-server.cpp:192-195 at 6170af84).
+	// ErrMeteringNoMaximum refuses a MeteredQuantity other than null as
+	// long as no MaximumMeteredQuantities is set (CHIP_ERROR_INCORRECT_STATE,
+	// CommodityMeteringCluster.cpp:184).
 	ErrMeteringNoMaximum = errors.New("energy: CommodityMetering: MeteredQuantity needs MaximumMeteredQuantities")
 	// ErrMeteringListLength is a MeteredQuantity longer than
-	// MaximumMeteredQuantities (CHIP_ERROR_INVALID_LIST_LENGTH, :200-203).
+	// MaximumMeteredQuantities (CHIP_ERROR_INVALID_LIST_LENGTH,
+	// CommodityMeteringCluster.cpp:185).
 	ErrMeteringListLength = errors.New("energy: CommodityMetering: MeteredQuantity longer than MaximumMeteredQuantities")
 	// ErrMeteringMaximum is a MaximumMeteredQuantities below 1
-	// (CHIP_ERROR_INVALID_ARGUMENT, :300-307).
+	// (CHIP_ERROR_INVALID_ARGUMENT, CommodityMeteringCluster.cpp:237).
 	ErrMeteringMaximum = errors.New("energy: CommodityMetering: MaximumMeteredQuantities below 1")
 )
 
@@ -67,8 +66,7 @@ type CommodityMeteringServer struct {
 }
 
 // NewCommodityMetering builds a CommodityMetering server. Every attribute
-// starts null, as chip's Instance::Init sets them
-// (commodity-metering-server.cpp:150-158 at 6170af84).
+// starts null, as chip's cluster has them (CommodityMeteringCluster.h:72-75).
 func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer, error) {
 	srv, err := specserver.New(commtr.Definition, specserver.Selection{}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{
@@ -86,7 +84,7 @@ func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer
 
 // SetMaximumMeteredQuantities records MaximumMeteredQuantities; nil is
 // null, a value below 1 [ErrMeteringMaximum]
-// (commodity-metering-server.cpp:290-315 at 6170af84).
+// (CommodityMeteringCluster.cpp:233-252).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
@@ -104,16 +102,11 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Contex
 	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMaximumMeteredQuantities: *maximum})
 }
 
-// SetMeteredQuantity records MeteredQuantity
-// (commodity-metering-server.cpp:174-239 at 6170af84): nil is null; a list needs a
-// non-null MaximumMeteredQuantities and may not be longer; an entry's
-// TariffComponentIDs are copied up to 128 (SpanCopier with
-// kMaxTariffComponentIDsPerMeteredQuantityEntry, :165-172). An equal
-// list changes nothing (:178-181).
-//
-// chip frees the stored list before it checks the new one (:183-186), so
-// a refused list leaves the attribute's storage empty; this server leaves
-// the attribute as it was.
+// SetMeteredQuantity records MeteredQuantity; nil is null. A list equal to the
+// stored one changes nothing and is not checked. Any other needs a non-null
+// MaximumMeteredQuantities and may not be longer; of an entry's
+// TariffComponentIDs the first 128 are kept. A refused list leaves the
+// attribute as it was (CommodityMeteringCluster.cpp:173-200 at 043d5633).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
@@ -124,6 +117,10 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 	defer s.mu.Unlock()
 	if quantities == nil {
 		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: nil})
+	}
+	stored, _ := s.Value(commtr.AttrMeteredQuantity)
+	if old, ok := stored.([]commtr.MeteredQuantityStruct); ok && slices.EqualFunc(old, quantities, equalMeteredQuantity) {
+		return nil
 	}
 	v, _ := s.Value(commtr.AttrMaximumMeteredQuantities)
 	maximum, ok := v.(uint16)
@@ -141,14 +138,15 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 		}
 		out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, ids...), Quantity: q.Quantity}
 	}
-	if old, _ := s.Value(commtr.AttrMeteredQuantity); reflect.DeepEqual(old, out) {
-		return nil
-	}
 	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: out})
 }
 
+func equalMeteredQuantity(a, b commtr.MeteredQuantityStruct) bool {
+	return a.Quantity == b.Quantity && slices.Equal(a.TariffComponentIds, b.TariffComponentIds)
+}
+
 // SetMeteredQuantityTimestamp records MeteredQuantityTimestamp, in Matter
-// epoch seconds; nil is null (commodity-metering-server.cpp:241-262 at 6170af84).
+// epoch seconds; nil is null (CommodityMeteringCluster.cpp:202-216).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
@@ -161,7 +159,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantityTimestamp(ctx context.Contex
 }
 
 // SetTariffUnit records TariffUnit; nil is null, a value outside the
-// enum CONSTRAINT_ERROR (commodity-metering-server.cpp:264-288 at 6170af84).
+// enum CONSTRAINT_ERROR (CommodityMeteringCluster.cpp:218-231).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.

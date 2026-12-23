@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -25,9 +25,10 @@ import (
 // methods in a listed _test.go file, never by a field access.
 var bridgeComponentFiles = map[string][]string{
 	"commissioningGate": {"commissioning_gate.go", "commissioning_gate_access_test.go"},
+	"paseCloses":        {"pase_closes.go", "commissioning_gate_access_test.go"},
 	"changeWiring":      {"change_wiring.go", "change_wiring_access_test.go", "subscribe_wiring.go"},
 	"groupMembership":   {"group_membership.go", "group_membership_access_test.go"},
-	"reporter":          {"reporter.go", "reporter_access_test.go", "subscribe_report.go"},
+	"reporter":          {"reporter.go", "reporter_access_test.go", "report_state.go", "subscribe_report.go"},
 	"scRouter":          {"sc_router.go", "sc_router_access_test.go"},
 	"sessionRoutes":     {"session_routes.go", "session_routes_access_test.go"},
 }
@@ -40,7 +41,7 @@ const bridgeFieldCountRatchet = 76
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.
-const bridgeFileLinesRatchet = 1723
+const bridgeFileLinesRatchet = 1500
 
 // TestBridgeComponentStateIsPrivate is the standing guard of ADR 0005's
 // ownership rule: the fields of a component type are touched only in the

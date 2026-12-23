@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/groupcast/GroupcastServer.ts (matter.js) — pin lifts are followed function by function.
 
 package core
 
@@ -64,7 +66,7 @@ const (
 	// groupcastLeaveMaxEndpoints is LeaveGroup.Endpoints' "1 to 20".
 	groupcastLeaveMaxEndpoints = 20
 	// groupcastJoinMaxEndpoints is JoinGroup.Endpoints' "desc" constraint
-	// (groupcast.element.ts:66 at db91886c), which matter.js does not model;
+	// (groupcast.element.ts:66 at effbe2151), which matter.js does not model;
 	// chip enforces kMaxCommandEndpoints, 20 (GroupcastCluster.cpp:428-440
 	// at the harness pin: more than 20 is ConstraintError before the key
 	// set is looked up — TC-GC-2.2 step 12).
@@ -76,7 +78,7 @@ const (
 	groupcastTestingEnableSender   uint8 = 2
 
 	// DurationSeconds: "10 to 1200", default 60 (matter.js
-	// DEFAULT_TESTING_DURATION_SECONDS, 452d6f5c).
+	// DEFAULT_TESTING_DURATION_SECONDS, GroupcastServer.ts:83 at effbe2151).
 	groupcastTestingDefaultSeconds uint16 = 60
 	groupcastTestingMinSeconds     uint16 = 10
 	groupcastTestingMaxSeconds     uint16 = 1200
@@ -91,7 +93,7 @@ type joinGroupRequest struct {
 	Key              []byte
 	UseAuxiliaryACL  *bool
 	ReplaceEndpoints *bool
-	McastAddrPolicy  *uint8
+	McastAddrPolicy  *groupcastdef.MulticastAddrPolicyEnum
 }
 
 // leaveGroupRequest is the server's reading of Groupcast LeaveGroup (core§11.27.7.2). HasEndpoints
@@ -100,12 +102,6 @@ type leaveGroupRequest struct {
 	GroupID      datatype.GroupID
 	Endpoints    []datatype.EndpointNumber
 	HasEndpoints bool
-}
-
-// LeaveGroupResponse is Groupcast LeaveGroupResponse (core§11.27.7.3).
-type LeaveGroupResponse struct {
-	GroupID   datatype.GroupID
-	Endpoints []datatype.EndpointNumber
 }
 
 // updateGroupKeyRequest is the server's reading of Groupcast UpdateGroupKey (core§11.27.7.4).
@@ -126,34 +122,6 @@ type configureAuxiliaryACLRequest struct {
 type groupcastTestingRequest struct {
 	TestOperation   uint8
 	DurationSeconds *uint16
-}
-
-// GroupcastMembershipStruct is one Membership entry (MembershipStruct). The
-// server sets KeySetID on every entry; the dispatcher withholds it — a
-// fabric-sensitive field — from a request of another fabric. A nil
-// KeySetID is left out by the bridge's writer.
-type GroupcastMembershipStruct struct {
-	GroupID         datatype.GroupID
-	Endpoints       []datatype.EndpointNumber
-	KeySetID        *uint16
-	HasAuxiliaryACL bool
-	McastAddrPolicy uint8
-	FabricIndex     datatype.FabricIndex
-}
-
-// GroupcastTestingEvent is the GroupcastTesting event (access "S A"). Every
-// field but GroupcastTestResult and FabricIndex is optional; nil leaves it
-// out. The two addresses are 16-byte IPv6 addresses.
-type GroupcastTestingEvent struct {
-	SourceIPAddress      []byte
-	DestinationIPAddress []byte
-	GroupID              *datatype.GroupID
-	EndpointID           *datatype.EndpointNumber
-	ClusterID            *datatype.ClusterID
-	ElementID            *datatype.CommandID
-	AccessAllowed        *bool
-	GroupcastTestResult  uint8
-	FabricIndex          datatype.FabricIndex
 }
 
 // A Groupcast command answers with a status (a StatusResponseError in
@@ -186,8 +154,8 @@ type GroupcastConfig struct {
 	// MaxMcastAddrCount is the MaxMcastAddrCount attribute, the most
 	// multicast addresses the memberships may use; 0 is 44. A node
 	// overrides it as matter.js overrides GroupcastServer State
-	// maxMcastAddrCount (GroupcastServer.ts:933, "Implementation-defined
-	// … min 1 per spec"; GroupcastServerTest.ts:1543-1547 sets 4).
+	// maxMcastAddrCount (GroupcastServer.ts:960, "Implementation-defined
+	// … min 1 per spec"; GroupcastServerTest.ts:1628-1632 sets 4).
 	MaxMcastAddrCount uint16
 }
 
@@ -218,9 +186,8 @@ type Groupcast struct {
 	// mu guards the fields below it except dataVersion: the endpoint, the
 	// emitter, the GroupcastTesting period (fabricUnderTest, testingGen,
 	// stopTesting, unlisten) and the change notifiers. It is taken inside
-	// cmdMu, and held across the timer and the stopTesting call of
-	// GroupcastTesting; the notifiers, the emitter and unlisten run after
-	// it is released.
+	// cmdMu; the timer, stopTesting, the notifiers, the emitter and unlisten
+	// run outside it.
 	mu              sync.RWMutex
 	endpoint        datatype.EndpointNumber
 	emitter         contract.EventEmitter
@@ -240,6 +207,7 @@ var (
 	_ contract.ClusterDataVersion = (*Groupcast)(nil)
 	_ contract.EventReceiver      = (*Groupcast)(nil)
 	_ contract.ChangeNotifier     = (*Groupcast)(nil)
+	_ contract.FabricScopedState  = (*Groupcast)(nil)
 )
 
 // NewGroupcast returns the Groupcast server and registers the group state as
@@ -380,18 +348,17 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 		if err != nil {
 			return nil, false
 		}
-		out := []GroupcastMembershipStruct{}
+		// Every entry names its key set; the dispatcher withholds it, a
+		// fabric-sensitive field, from a request of another fabric.
+		out := spec.List[groupcastdef.MembershipStruct]{}
 		for _, m := range ms {
 			if filtered && !local && m.FabricIndex != fabric {
 				continue
 			}
-			e := GroupcastMembershipStruct{
-				GroupID: m.GroupID, Endpoints: m.Endpoints, HasAuxiliaryACL: m.HasAuxiliaryACL,
+			out = append(out, groupcastdef.MembershipStruct{
+				GroupId: m.GroupID, Endpoints: &m.Endpoints, KeySetId: m.KeySetID, HasAuxiliaryAcl: &m.HasAuxiliaryACL,
 				McastAddrPolicy: m.McastAddrPolicy, FabricIndex: m.FabricIndex,
-			}
-			ks := m.KeySetID
-			e.KeySetID = &ks
-			out = append(out, e)
+			})
 		}
 		return out, true
 	case groupcastAttrMaxMembershipCount:
@@ -425,9 +392,9 @@ func usedMcastAddrCount(ms []groups.GroupcastMembership) uint16 {
 	iana := false
 	for _, m := range ms {
 		switch m.McastAddrPolicy {
-		case groups.PolicyPerGroup:
+		case groupcastdef.MulticastAddrPolicyPerGroup:
 			perGroup++
-		case groups.PolicyIanaAddr:
+		case groupcastdef.MulticastAddrPolicyIanaAddr:
 			iana = true
 		}
 	}
@@ -533,7 +500,7 @@ func (g *Groupcast) requireAdmin(ctx context.Context) error {
 	ep := g.endpoint
 	g.mu.RUnlock()
 	if !im.AuthorityAt(ctx, ep, GroupcastClusterID, datatype.PrivilegeAdminister).IsSuccess() {
-		return groupcastErr(contract.StatusUnsupportedAccess, "Admin privilege required for key or ACL operations")
+		return groupcastErr(contract.StatusUnsupportedAccess, "a key or an auxiliary ACL takes the Administer privilege")
 	}
 	return nil
 }
@@ -559,7 +526,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	if err := g.validateJoin(ctx, req); err != nil {
 		return err
 	}
-	policy := groups.PolicyIanaAddr
+	policy := groupcastdef.MulticastAddrPolicyIanaAddr
 	if req.McastAddrPolicy != nil {
 		policy = *req.McastAddrPolicy
 	}
@@ -596,7 +563,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 		}
 	}
 	if !inTable && len(joinTarget(req, existing.Endpoints)) > 0 && len(table) >= g.groups.MaxGroupsPerFabric() {
-		return groupcastErr(contract.StatusResourceExhausted, "Too many groups for fabric %d, maximum is %d", fabric, g.groups.MaxGroupsPerFabric())
+		return groupcastErr(contract.StatusResourceExhausted, "fabric %d has no room for another group, it takes %d", fabric, g.groups.MaxGroupsPerFabric())
 	}
 	if err := g.gkm.checkGroupKeyMapping(ctx, fabric, req.GroupID, req.KeySetID); err != nil {
 		return err
@@ -604,12 +571,13 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 
 	// The policy lands before the endpoints, so the endpoint-driven
 	// multicast join binds the group's own address up front instead of
-	// joining the default one and rebinding. Mirrors matter.js
-	// packages/node/src/behaviors/groupcast/GroupcastServer.ts:253-258
-	// (fabric.groups.setGroupMulticastPolicy before the group table
-	// writes); the auxiliary-ACL flag follows with the properties at the
-	// end, :280-283.
-	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, &policy, nil); err != nil {
+	// joining the default one and rebinding. Mirrors matter.js, whose
+	// sync of the fabric's groups installs the policies before the
+	// endpoints
+	// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:153-155,
+	// :173-183 at effbe2151); the auxiliary-ACL flag follows with the
+	// properties at the end (GroupcastServer.ts:332-335).
+	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) { p.McastAddrPolicy = policy }); err != nil {
 		return g.groupStateErr("JoinGroup", err)
 	}
 	if err := g.mirrorEndpoints(ctx, fabric, req, existing.Endpoints, name); err != nil {
@@ -618,7 +586,12 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	if err := g.gkm.setGroupKeyMapping(ctx, fabric, req.GroupID, req.KeySetID); err != nil {
 		return err
 	}
-	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, &policy, req.UseAuxiliaryACL); err != nil {
+	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) {
+		p.McastAddrPolicy = policy
+		if req.UseAuxiliaryACL != nil {
+			p.HasAuxiliaryACL = *req.UseAuxiliaryACL
+		}
+	}); err != nil {
 		return g.groupStateErr("JoinGroup", err)
 	}
 	return nil
@@ -634,7 +607,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) erro
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(contract.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
-	if req.McastAddrPolicy != nil && *req.McastAddrPolicy != groups.PolicyIanaAddr && *req.McastAddrPolicy != groups.PolicyPerGroup {
+	if req.McastAddrPolicy != nil && *req.McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr && *req.McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup {
 		return groupcastErr(contract.StatusConstraintError, "JoinGroup: McastAddrPolicy %d is no MulticastAddrPolicyEnum value", *req.McastAddrPolicy)
 	}
 	if req.GroupID > groupcastMaxGroupID {
@@ -675,7 +648,7 @@ func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datat
 // checkJoinCapacity applies the membership limits — per fabric
 // floor(MaxMembershipCount/2), in total MaxMembershipCount, for a new group
 // only — and MaxMcastAddrCount for the address the join would use.
-func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy uint8, maxMcastAddr uint16) error {
+func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy groupcastdef.MulticastAddrPolicyEnum, maxMcastAddr uint16) error {
 	if !isMember {
 		perFabric := 0
 		for _, m := range ms {
@@ -801,23 +774,23 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 		removed = r
 	}
 	if req.GroupID == 0 {
-		return LeaveGroupResponse{GroupID: 0, Endpoints: []datatype.EndpointNumber{}}, nil
+		return groupcastdef.LeaveGroupResponse{Endpoints: []datatype.EndpointNumber{}}, nil
 	}
 	if removed == nil {
 		removed = []datatype.EndpointNumber{}
 	}
-	return LeaveGroupResponse{GroupID: req.GroupID, Endpoints: removed}, nil
+	return groupcastdef.LeaveGroupResponse{GroupId: req.GroupID, Endpoints: removed}, nil
 }
 
-// leave withdraws the requested endpoints, or all of them, from one group.
-// Without an endpoint list the group is removed with its binding and its
+// leave takes endpoints out of one group. Without an endpoint list all go,
+// and the group is removed with its binding and its
 // properties; a list that removes the last endpoint keeps the group as a
 // sender-only member (the Sender feature's kKeepGroupIfEmpty). Mirrors
-// matter.js GroupcastServer #leave (GroupcastServer.ts:328-369): :340-342
-// all endpoints and the entry; :344-351 the listed ones, the group kept
-// sender-only when none remains and one was removed; :354-358 its
-// properties written first, with the entry's policy, so a group the Groups
-// cluster created stays a member; :359-366 the removals.
+// matter.js GroupcastServer #leave (GroupcastServer.ts:378-419 at
+// effbe2151): :390-392 all endpoints and the entry; :394-401 the listed
+// ones, the group kept sender-only when none remains and one was removed;
+// :404-408 its properties written first, with the entry's policy, so a
+// group the Groups cluster created stays a member; :409-416 the removals.
 func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entry groups.GroupcastMembership, req leaveGroupRequest) ([]datatype.EndpointNumber, error) {
 	var (
 		removed         []datatype.EndpointNumber
@@ -837,8 +810,7 @@ func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entr
 		keepsSenderOnly = len(remaining) == 0 && len(removed) > 0
 	}
 	if keepsSenderOnly {
-		policy := entry.McastAddrPolicy
-		if err := g.groups.SetGroupProperties(ctx, fabric, entry.GroupID, &policy, nil); err != nil {
+		if err := g.groups.UpdateGroupProperties(ctx, fabric, entry.GroupID, func(p *groups.GroupProperties) { p.McastAddrPolicy = entry.McastAddrPolicy }); err != nil {
 			return nil, g.groupStateErr("LeaveGroup", err)
 		}
 	}
@@ -897,8 +869,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 	if _, ok := memberOf(ms, fabric, req.GroupID); !ok {
 		return groupcastErr(contract.StatusNotFound, "Group %d not found", req.GroupID)
 	}
-	aux := req.UseAuxiliaryACL
-	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, nil, &aux); err != nil {
+	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) { p.HasAuxiliaryACL = req.UseAuxiliaryACL }); err != nil {
 		return g.groupStateErr("ConfigureAuxiliaryAcl", err)
 	}
 	return nil
@@ -911,9 +882,8 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 // and report every received group message as a GroupcastTesting event
 // meanwhile. The sender side of the event (messages this node sends) is
 // not reported. FabricUnderTest is one value for the node: any fabric's
-// command replaces or clears it, and removing the fabric under test does
-// not end the test before its timer, as matter.js (:404-430, :522-525)
-// (review II, R2-P6-fsm-1018).
+// command replaces or clears it, and removing the fabric under test ends the
+// test ([Groupcast.MatterDropFabric]).
 func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.FabricIndex, req groupcastTestingRequest) error {
 	switch req.TestOperation {
 	case groupcastTestingDisable, groupcastTestingEnableListener, groupcastTestingEnableSender:
@@ -927,25 +897,70 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 			return groupcastErr(contract.StatusConstraintError, "DurationSeconds %d is outside 10 to 1200", seconds)
 		}
 	}
+	// The timer is the embedder's: it is stopped and armed outside g.mu,
+	// which its callback takes, and the generation keeps a late one out. The
+	// period starts before its timer, so that one that fires at once ends it.
 	g.mu.Lock()
-	if g.stopTesting != nil {
-		g.stopTesting()
-		g.stopTesting = nil
-	}
-	g.testingGen++
-	gen := g.testingGen
+	gen, stop := g.supersedeTestingLocked()
+	g.mu.Unlock()
+	stop()
 	if req.TestOperation == groupcastTestingDisable {
-		g.mu.Unlock()
 		g.setFabricUnderTest(ctx, 0, gen)
 		return nil
 	}
+	g.setFabricUnderTest(ctx, fabric, gen)
 	// The period's end reports under the host values of the command that
 	// armed it, none of its request's (hostcall.Enter, concept v15 A15).
 	armed := hostcall.Enter(ctx)
-	g.stopTesting = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	timer := g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	g.mu.Lock()
+	if gen == g.testingGen {
+		g.stopTesting, timer = timer, nil
+	}
 	g.mu.Unlock()
-	g.setFabricUnderTest(ctx, fabric, gen)
+	if timer != nil { // superseded meanwhile
+		timer()
+	}
 	return nil
+}
+
+// supersedeTestingLocked ends the claim of the running test period on
+// FabricUnderTest: gen is the generation of whoever sets it next, stop stops
+// the period's timer. The caller holds mu and calls stop without it.
+func (g *Groupcast) supersedeTestingLocked() (gen uint64, stop func()) {
+	stop, g.stopTesting = g.stopTesting, nil
+	if stop == nil {
+		stop = func() {}
+	}
+	g.testingGen++
+	return g.testingGen, stop
+}
+
+// MatterDropFabric implements [contract.FabricScopedState]: the test period
+// of a fabric that is gone ends with it. matter.js leaves it to its timer
+// (BD-Matter-FabricEndsItsWork).
+func (g *Groupcast) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	g.mu.Lock()
+	if fabricIndex == datatype.NoFabric || g.fabricUnderTest != fabricIndex {
+		g.mu.Unlock()
+		return nil
+	}
+	gen, stop := g.supersedeTestingLocked()
+	g.mu.Unlock()
+	stop()
+	g.setFabricUnderTest(ctx, datatype.NoFabric, gen)
+	return nil
+}
+
+// MatterHeldFabrics implements [contract.FabricScopedState]: the fabric
+// under test. What else a fabric has of Groupcast is the group manager's.
+func (g *Groupcast) MatterHeldFabrics() []datatype.FabricIndex {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	if g.fabricUnderTest == datatype.NoFabric {
+		return nil
+	}
+	return []datatype.FabricIndex{g.fabricUnderTest}
 }
 
 // setFabricUnderTest changes FabricUnderTest unless a later
@@ -995,14 +1010,14 @@ func (g *Groupcast) setFabricUnderTest(ctx context.Context, fabric datatype.Fabr
 // (GroupMessageEvent.ResultFor), and without its group id. The
 // destination address is derived from the group id — the datagram's own
 // is not available — and the fabric that owns it: the fabric under test
-// for an authenticated message or a plain header's id, the fabric whose
-// candidate key authenticated the id of a rejected one. It is that
+// for an authenticated message or a plain header's id; for a rejected one
+// whose id a candidate key authenticated, that key's fabric. It is that
 // fabric's address for the group when its group table holds endpoints
 // for the group (the address the node joined), the shared IANA address
 // otherwise — also for a fabric that is gone. Mirrors matter.js
 // GroupcastServer #onGroupMessage and #arrivalAddress
-// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:457-488,
-// :514-520 at db91886c).
+// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:508-539,
+// :565-571 at effbe2151).
 func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 	g.mu.RLock()
 	fut, emitter, endpoint := g.fabricUnderTest, g.emitter, g.endpoint
@@ -1031,31 +1046,31 @@ func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 		}
 	}
 	if rejected {
-		emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, GroupcastTestingEvent{
-			SourceIPAddress:      ipv6EventAddress(ev.SourceIP),
-			DestinationIPAddress: ipv6EventAddress(dest),
+		emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, groupcastdef.GroupcastTestingEvent{
+			SourceIpAddress:      ipv6EventAddress(ev.SourceIP),
+			DestinationIpAddress: ipv6EventAddress(dest),
 			GroupcastTestResult:  ev.ResultFor(fut),
 			FabricIndex:          fut,
 		}, contract.EventPriorityInfo)
 		return
 	}
-	out := GroupcastTestingEvent{
-		SourceIPAddress:      ipv6EventAddress(ev.SourceIP),
-		DestinationIPAddress: ipv6EventAddress(dest),
+	out := groupcastdef.GroupcastTestingEvent{
+		SourceIpAddress:      ipv6EventAddress(ev.SourceIP),
+		DestinationIpAddress: ipv6EventAddress(dest),
 		GroupcastTestResult:  ev.Result,
 		AccessAllowed:        ev.AccessAllowed,
 		FabricIndex:          fut,
 	}
 	if ev.HasGroupID {
 		gid := ev.GroupID
-		out.GroupID = &gid
+		out.GroupId = &gid
 	}
 	if ev.HasPath {
-		cl, el := ev.ClusterID, ev.ElementID
-		out.ClusterID, out.ElementID = &cl, &el
+		cl, el := ev.ClusterID, uint32(ev.ElementID)
+		out.ClusterId, out.ElementId = &cl, &el
 		if ev.HasEndpoint {
 			ep := ev.EndpointID
-			out.EndpointID = &ep
+			out.EndpointId = &ep
 		}
 	}
 	emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, out, contract.EventPriorityInfo)
@@ -1063,7 +1078,7 @@ func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 
 // ipv6EventAddress is the 16-byte ipv6adr of an IPv6 address; an IPv4
 // sender has none. Mirrors matter.js toIpv6EventAddress.
-func ipv6EventAddress(ip net.IP) []byte {
+func ipv6EventAddress(ip net.IP) *[]byte {
 	if ip == nil || ip.To4() != nil {
 		return nil
 	}
@@ -1071,13 +1086,15 @@ func ipv6EventAddress(ip net.IP) []byte {
 	if v6 == nil {
 		return nil
 	}
-	return slices.Clone([]byte(v6))
+	out := slices.Clone([]byte(v6))
+	return &out
 }
 
 // Close stops a running GroupcastTesting period and its report listener.
 // Mirrors matter.js GroupcastServer [Symbol.asyncDispose].
 func (g *Groupcast) Close() {
 	g.mu.Lock()
+	g.testingGen++ // a period being armed now stops its timer itself
 	stop, unlisten := g.stopTesting, g.unlisten
 	g.stopTesting, g.unlisten = nil, nil
 	g.mu.Unlock()
@@ -1108,13 +1125,10 @@ func joinGroupRequestFrom(fields any) (joinGroupRequest, bool) {
 		KeySetID:         r.KeySetId,
 		UseAuxiliaryACL:  r.UseAuxiliaryAcl,
 		ReplaceEndpoints: r.ReplaceEndpoints,
+		McastAddrPolicy:  r.McastAddrPolicy,
 	}
 	if r.Key != nil {
 		out.Key = append([]byte{}, *r.Key...)
-	}
-	if r.McastAddrPolicy != nil {
-		policy := uint8(*r.McastAddrPolicy)
-		out.McastAddrPolicy = &policy
 	}
 	return out, ok
 }

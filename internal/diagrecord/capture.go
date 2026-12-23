@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package diagrecord is what the controller's and the node's diagnostic
 // recorders share: the log capture that copies a running operation's

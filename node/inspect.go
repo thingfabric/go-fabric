@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -92,7 +92,7 @@ type Occupancy = diag.Occupancy
 // :327 `fabric`, :339 `id`, :359 `peerNodeId`; the activity timestamps
 // `timestamp` and `activeTimestamp` of
 // packages/protocol/src/session/Session.ts:57, :66, :143-147 at
-// db91886c); the occupancy split is this module's
+// effbe2151); the occupancy split is this module's
 // (operational.SessionTableOccupancy).
 func (n *Node) SessionDiagnostics() SessionDiagnostics {
 	now := n.Clock().Now()
@@ -105,7 +105,7 @@ func (n *Node) SessionDiagnostics() SessionDiagnostics {
 		out.Sessions = append(out.Sessions, sessionInfoOf(s, subs[s.SessionID], now))
 	}
 	occ := n.sec.sessions.Occupancy()
-	out.Occupancy = Occupancy{Live: occ.Live, Reserved: occ.Reserved, Capacity: occ.Capacity, Free: occ.Free()}
+	out.Occupancy = Occupancy{Live: occ.Live, Reserved: occ.Reserved, Held: occ.Held, Capacity: occ.Capacity, Free: occ.Free()}
 	return out
 }
 

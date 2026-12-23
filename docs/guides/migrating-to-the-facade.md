@@ -15,7 +15,7 @@ still held there. Each row names the facade route, or the section of
 | `bridge` | `StartHealthProbe`, `DefaultProbeInterval` (`cmd/openccu-loom/daemon_matter.go:571`) | `Config.Health{Interval}` with `Node.OnHealthSample`; `node.DefaultProbeInterval` |
 | `bridge` | `HealthSample` (`daemon_matter.go:1433`, `:1437`) | `node.HealthSample`; `Node.Health` returns the last one. `Node.OnHealthSample` gets every verdict; an unhealthy one is what `RecordUnhealthy` received |
 | `bridge` | `RandomPasscode`, `RandomSalt` (`daemon_matter.go:282`, `:297`; `matter_window_adapter.go:153`, `:157`), `RandomDiscriminator` (`matter_window_adapter.go:149`) | `node.NewCommissioningCredentials`; `Commissioning.WindowCredentials(timeout)` for the ephemeral window (`matter_window_adapter.go:165-171`) |
-| `bridge` | `ErrAdministratorWindowOpen`, `ErrCommissioningWindowAlreadyOpen` (`matter_window_adapter.go:208`), `ErrCommissioningWindowNotConfigured` (`matter_status_adapter.go:105`) | `node.ErrAdministratorWindowOpen`, `node.ErrCommissioningWindowAlreadyOpen`, `node.ErrCommissioningWindowNotConfigured` (the same values); `node.ErrCommissioningBlocked` |
+| `bridge` | `ErrAdministratorWindowOpen`, `ErrCommissioningWindowAlreadyOpen` (`matter_window_adapter.go:208`), `ErrCommissioningWindowNotConfigured` (`matter_status_adapter.go:105`) | `node.ErrAdministratorWindowOpen` (the same value), `node.ErrCommissioningBlocked`; the other two went with the bridge's window opener (`Node.OpenBasicWindow`) |
 | `bridge` | `Snapshotter` (`daemon_matter.go:915`), `TCPConfig` (`daemon_matter.go:56`) | `node.Snapshotter`, `node.TCPConfig` |
 | `bridge` | `*CommissioningWindow` (`matter_status_adapter.go:33`, `matter_window_adapter.go:71`) | `Node.Window()` to read it, `Node.OpenOwnWindow`, `Node.OpenBasicWindow`, `Node.CloseWindow`, `Node.SetCommissioningBlocked` to act on it |
 | `bridge` | `LocalAddr` (`daemon_matter.go:562`, `matter_status_adapter.go:47`) | `Node.LocalAddr` |
@@ -99,7 +99,7 @@ seams that left `internal/`. The routes a host meets most:
 | `MatterWrite(…) error` with `MatterWriteChanged(…) (bool, error)` (`contract.ChangeReportingWriter`) or `contract.ChangeNamingWriter` | `MatterWrite(ctx, attrID, value) (changed []datatype.AttributeID, err error)`: the attributes the write changed, none for the held value |
 | `contract.ClusterQuiescer` (`MatterQuiesce()`) | `contract.Lifecycle`: `MatterStart(ctx) error`, `MatterClose(ctx) error`; a close error at `Stop` is `ErrStopIncomplete` joined with it |
 | the accessing fabric, the FabricFiltered flag and the PASE state read from context stamps (`im.FabricFilterFromContext`, …) | one `contract.Subject` (`SubjectOf`, `AccessingFabric`, `IsPASE`, `FabricView`); the zero value is no one and every gate refuses it |
-| a bare `bridge.Bridge` that started without a port | `Start` refuses a missing required port (ACL lister or `endpoint.UnenforcedACL`, session lookup with its `SessionDescriptorResolver`, session registry, ack tracker, subscription manager, CASE handler provider; group messaging with a Groups server), each error wrapping `bridge.ErrPortMissing`; the `Attach…` methods return `error`, `bridge.ErrRequiredPortFixed` from `Start` on; `bridgetest.AttachRequiredPortsUnenforcedACL` in a test |
+| a bare `bridge.Bridge` that started without a port | `Start` refuses a missing required port (ACL lister or `endpoint.UnenforcedACL`, session lookup, session registry, ack tracker, subscription manager, CASE handler provider; group messaging with a Groups server), each error wrapping `bridge.ErrPortMissing`; the `Attach…` methods return `error`, `bridge.ErrRequiredPortFixed` from `Start` on; `bridgetest.AttachRequiredPortsUnenforcedACL` in a test |
 | `Node.Start` / `Node.Stop` that logged a failed step | `errors.Is(err, node.ErrStartIncomplete)` — the node runs —, `errors.Is(err, node.ErrStopIncomplete)` — the node is stopped, the next `Stop` closes its store |
 | `GeneralCommissioningConfig.OnCommissioningComplete`, `OpcredsConfig.OnFabricRemoved` / `OnFabricUpdated`, the replacing `Set…` hooks of the root servers | `GeneralCommissioning.OnCommissioningComplete(fn)`, `OperationalCredentials.OnFabricRemoved(fn)`, `OnFabricUpdated(fn)`, `OnFabricLeaving(fn)`, `OnAdminEntryInstalled(fn)`, each returning `stop`; the facade's own registration runs first. The fail-safe's consequences are a role, `GeneralCommissioningConfig.FailSafeContext` (`core.FailSafeContext`, `core.FailSafeControl`) |
 | `client.Hooks`, `controller.Config.HooksFor`, `topology.Changes` | `Registry.OnNode…` and `Node.On…` registrations, each returning `stop` |
@@ -227,7 +227,7 @@ the hooks such a host copied.
 | Call | Before | Now |
 | --- | --- | --- |
 | `AddUpdateConsent` for an address no node has | the consent was stored, `false` | `ErrNoNode` (also an `ErrNotApplicable`); nothing stored |
-| `AddUpdateConsent` for a version at or below the one the node runs | stored | `false, nil`, nothing stored |
+| `AddUpdateConsent` for a version no newer than the node's own | stored | `false, nil`, nothing stored |
 | `ForceUpdate` for an address no node has | `ErrNotApplicable`, the consent stored | `ErrNoNode` (`errors.Is(err, ErrNotApplicable)` still holds) |
 | `QueuedUpdates` | a failed update listed until it left the queue | a failed update is not listed for 24 hours unless the node retries it; an update whose announcement runs is `in-progress` |
 | `Observe` (`UpdateFailed`) | on a node's deletion and on each failure | once per consent; none on a node's deletion or a failed consent's 24-hour expiry |
@@ -351,7 +351,7 @@ schedule instead of a periodic re-announce loop.
 | `node.Network.Reannounce` (`Interval`, `Off`), `node.Reannounce`, `node.DefaultReannounceInterval` | drop them: the responder announces on matter.js's broadcast schedule (1 s doubling to 90 s, until a CASE connection or two days) |
 | `mdns.Reannouncer`, `Zeroconf.StartReannounceLoop` | drop them; `Node.TriggerReannounce(ctx)` and `Responder.TriggerReannounce(ctx)` stay, one announcement of every service now |
 | `bridge.Bridge.AnnounceFabric(ctx, compressedFabricID, nodeID)`, `bridge.Bridge.WithdrawFabric(ctx, compressedFabricID, nodeID)` | `AnnounceFabric(ctx, fabricIndex, compressedFabricID, nodeID)`, `WithdrawFabric(ctx, fabricIndex, compressedFabricID, nodeID)`: the fabric the identity belongs to, so the broadcast events reach its service only |
-| `operational.Manager.SetReannounceTrigger(func())` | `SetReannounceTrigger(func(fabricIndex datatype.FabricIndex))`: fired once per (fabric, peer) pair a sweep leaves without a session, 0 for a PASE session |
+| `operational.Manager.SetReannounceTrigger(func())` | `Reannounce func(fabricIndex datatype.FabricIndex)` of the `operational.Owner` given to `Manager.Own`: fired once per (fabric, peer) pair a sweep leaves without a session, 0 for a PASE session |
 | `subscription.Manager.SetOnSubscriptionTerminated(func(subID uint32))` | `SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex))`: the subscription's fabric |
 
 ## Changed in v0.13.12: `CommissionerReach` takes the peer
@@ -530,7 +530,7 @@ changes are the rows marked *changed*.
 | *changed:* `Config.Advertiser` beside a `Network.MDNS` with `Off`, `HostName` or `Interfaces` | `Config.Validate` refuses the pair: `Network.MDNS` configures the node's own advertiser only — leave it zero beside a host advertiser |
 | *changed:* an advertised device name (`ProductDescription.Name`, else `BasicInformation.NodeLabel`) over 32 bytes | `Config.Validate` refuses it (decision 26); shorten it |
 | `Config.SupportedFabrics`, `Config.MaxPathsPerInvoke` | `Config.Limits.SupportedFabrics`, `Config.Limits.MaxPathsPerInvoke`; both set and different is `ErrInvalidConfig` |
-| `node.ErrCommissioningWindowAlreadyOpen`, `node.ErrCommissioningWindowNotConfigured` | none on the node (no node method returns them); `bridge.CommissioningWindowOpener` returns the `bridge` values |
+| `node.ErrCommissioningWindowAlreadyOpen`, `node.ErrCommissioningWindowNotConfigured` | none: no method returns them, and `bridge.CommissioningWindowOpener`, which did, is removed (`Node.OpenBasicWindow`) |
 | `store.ErrScrubIncomplete`, `store.ErrFabricNotFound`, `dcl.ErrOTAImageTooLarge`, `dcl.DefaultMaxImageSize` compared from a node host | `node.ErrScrubIncomplete`, `node.ErrFabricNotFound`, `node.ErrOTAImageTooLarge`, `node.DCLDefaultMaxImageSize` (the same values) |
 | a host's `SetOnFabricRemoved`, `SetOnFabricUpdated`, `SetOnCommissioningComplete` or the window's `SetTransitionHook` replaced the facade's handler | *changed:* it adds a handler that runs after the facade's |
 | a host's `GeneralCommissioning.SetOnFailSafeArmed`, `SetOnFailSafeStarting`, `SetOnFailSafeExpiry`, `SetFailSafeCommit` or `OperationalCredentials.SetFailSafe` replaced the facade's fail-safe | none: the rollback is the node's `core.FailSafeContext`, given at construction, and its `core.FailSafeControl` is the node's; a host reads `FailSafeArmed`/`FailSafeFabric` |
@@ -539,6 +539,7 @@ changes are the rows marked *changed*.
 | *changed:* a server built with `spec.NewServer` and an optional command in `Options.Commands` without a handler | `NewServer` refuses it (`spec.ErrMissingHandler`): pass the handler in `ServerConfig.Handlers`, or set `Unimplemented` to register it later with `Handle` |
 | *changed:* a `Declare{Commands: Commands{…}}` on a cluster the device serves with its generated default server, without the command's `Handle<Command>` field | `device.New` refuses it (`ErrConfiguration`); set the handler — on a kit server, the declared port carries it |
 | `bridge.Bridge.AttachRootPartsListProvider`, `AttachAggregatorPartsListProvider` | removed: `Bridge.Start` and every cluster attach install the live PartsList of both itself |
+| a host attached and detached its PASE acceptor with `bridge.Bridge.AttachPaseHandlerProvider` as the window opened and closed | none beside the facade: the window attaches its acceptor itself, and the call is refused (`bridge.ErrWindowPaseAcceptor`). `Node.OpenBasicWindow` opens a window with credentials of its own |
 | `bridge.Bridge.AttachPaseHandler`, `AttachCaseHandler` | `AttachPaseHandlerProvider`, `AttachCaseHandlerProvider` with a provider that returns the one handler for every handshake |
 | `bridge.Bridge.SubscriptionPersistenceEnabled`, `FormerSubscriptionCount` | `bridgetest.SubscriptionPersistence(b)` in a test |
 | `contract.BLEPeripheral`, `node.Network.BLE`, `bridge.Config.BLE` | `contract.GATTPeripheral` (`RegisterService` returns a `contract.GATTService`, whose `Serve` takes the centrals), `node.Network.GATT`, `bridge.Config.GATT`: a refused registration is `StartBLE`'s error and nothing is advertised; both set is refused |
@@ -668,9 +669,9 @@ changes are the rows marked *changed*.
 
 | Before | Now |
 | --- | --- |
-| `subscription.NewManager(cfg, br.SubscriptionReporter(), log)`, then `m.SetEventReporter(br.SubscriptionEventReporter())` and `m.SetFlushReporter(br.SubscriptionFlushReporter())` | `subscription.NewManager(cfg, nil, log)`, then `br.AttachSubscriptionManager(m)`, which installs the bridge's report sender; a host without the bridge sets its own with `m.SetReportSender(func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome { … })` |
-| *changed:* a `subscription.Manager` with no reporter that admitted subscriptions and sent nothing | refuses `Subscribe` and `Restore` with `subscription.ErrNoReportSender` until a sender is set: attach it (or call `SetReportSender`) before the first `Subscribe` or `Restore`; a test that wants silence sets a sender that returns `subscription.NothingForSubscriber` |
-| `Subscription.TakeDuePaths`, `Subscription.NothingSent` in a host's own reporter | `Report.Paths`; return `NothingForSubscriber` when nothing of the report was for the subscriber |
+| `subscription.NewManager(cfg, br.SubscriptionReporter(), log)`, then `m.SetEventReporter(br.SubscriptionEventReporter())` and `m.SetFlushReporter(br.SubscriptionFlushReporter())` | `subscription.NewManager(cfg, nil, log)`, then `br.AttachSubscriptionManager(m)`, which installs the bridge's report sender; a host without the bridge sets its own with `m.SetReportSender(func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) { … })` |
+| *changed:* a `subscription.Manager` with no reporter that admitted subscriptions and sent nothing | refuses `Subscribe` and `Restore` with `subscription.ErrNoReportSender` until a sender is set: attach it (or call `SetReportSender`) before the first `Subscribe` or `Restore`; a test that wants silence sets a sender that does nothing |
+| `Subscription.TakeDuePaths`, `Subscription.NothingSent` in a host's own reporter | `Report.Paths`; a report with nothing left for the subscriber goes out empty |
 | *changed:* `Subscription.RequeueAttributes`, `RequeueEvents` asked for the next report | they owe what they are given: it leaves with the next report another cause starts |
 | *changed:* a host's own `im.Dispatcher` without `CheckACL`, or an `im.EventReadAuthorizer` without a `Checker`, that let every request through | denies every request of a session that is not PASE: implement `im.ACLChecker`, or dispatch through `endpoint.TopologyDispatcher` with `SetACLLister(endpoint.UnenforcedACL{})` to run without access control on purpose |
 | *changed:* a `contract.DataVersionTracker` whose 0 meant "no version" | 0 is an ordinary version, and `Bump` wraps to it |
@@ -784,12 +785,11 @@ the values are stored.
 
 `attestation.CdSignerVerificationSkipped` is removed: the validator no
 longer skips a Certification Declaration's signature. A CD whose signer
-is neither built in (`attestation.KnownCDSigner`: the CSA signing keys
-001–005 and the Matter test CD signer) nor a CSA-issued signer the trust
-store knows fails with the error `attestation.CdSignerUnknown`. A policy
+is neither built in (`attestation.KnownCDSigner`: the CSA's five, 001–005, and the
+one for tests) nor in the trust store with a certificate of the CSA's fails with the error `attestation.CdSignerUnknown`. A policy
 (`attestation.Policy.Decide`) or a test that looked for
 `CdSignerVerificationSkipped` looks for `CdSignerUnknown`; a
-`StaticStore` whose `CDSigners` held only the test CD signer can drop the
+`StaticStore` whose CD signers were only the test CD signer can drop the
 entry. New refusals a policy may see: `DacFormatInvalid`,
 `PaiFormatInvalid`, `CertificationDeclarationFormatInvalid` and
 `OfficialCdSignedByTestSigner`.
@@ -918,7 +918,7 @@ without a type; each has one form now.
 | `<cluster>def.Server.OnChangedAsync(fn) (unsubscribe, error)`, `spec.OnChangedAsyncOf(w, fn) (unsubscribe, error)`, `spec.ErrNoQueue` | `OnChangedAsync(fn) (unsubscribe func())`, as `OnChanged` and `Device.OnChangedAsync`: a server wrapped outside a device has no queue and delivers nothing, as a device not added delivers nothing |
 | `device.Options.NodeLabel` | `Device.Rename(ctx, name)`: the node persists the label a controller or `Rename` set and restores it itself |
 | `device.Spec.Type uint16`, the device-type constants (`device.DimmableLightID`, …) as `uint16`, `device.Type.ID uint16`, `device.TypeByID(uint16)` | `datatype.DeviceTypeID` (a named `uint32`, matter.js's `DeviceTypeId`) for all of them, `device.Lookup` in place of `TypeByID`; an untyped constant (`0x0101`) still fits, an integer variable converts: `datatype.DeviceTypeID(v)` |
-| `schema.DeviceTypeRevision`, `DeviceTypeName`, `DeviceTypeAllowsServerCluster`, `DeviceTypeRequiresServerCluster`, `DeviceTypeDefinitionOf`, `DeviceTypeConditions`, `DeviceTypeConditionScope`, `DeviceTypeClusterRequirement`, `DeviceTypeElementRequirements` and the `DeviceType*` tables over `uint32` | the same over `datatype.DeviceTypeID`; a Descriptor's 32-bit devtype-id is one already (`DeviceTypeStruct.DeviceType`), no conversion |
+| `schema.DeviceTypeRevision`, `DeviceTypeName`, `DeviceTypeAllowsServerCluster`, `DeviceTypeRequiresServerCluster`, `DeviceTypeDefinitionOf`, `DeviceTypeConditions`, `DeviceTypeClusterRequirement`, `DeviceTypeElementRequirements` and the `DeviceType*` tables over `uint32` | the same over `datatype.DeviceTypeID`; a Descriptor's 32-bit devtype-id is one already (`DeviceTypeStruct.DeviceType`), no conversion |
 | `spec.PatchValues(patch any)` | `Patch.AttributeValues()` (the generated `spec.PatchValuer`); `spec.SetPatch` takes a `spec.PatchValuer` |
 | `spec.StateOf[S]`, `OnChangedOf`, `OnChangedAsyncOf`, `OnWriteOf` over any struct with `matter` tags | the same over a generated `State` (its `FromAttributeValues`, the `spec.StateReader` the generator writes per field); a call with a generated type compiles unchanged, a hand-written struct writes its own `FromAttributeValues`. The generated `State` and `Patch` carry no `matter` struct tags any more |
 | `lock.New` and `device.NewDoorLock` with an empty feature selection, which served Unbolting | an empty selection is none, matter.js's DoorLockServer without features; a lock that relied on Unbolting states it: `lock.DoorLockConfig{Features: lock.FeatureUBOLT}`, on the device kit `doorlockdef.Declare{Features: lock.FeatureUBOLT}` (`lock.Feature` is `doorlockdef.Feature`, the bit `doorlockdef.FeatureUnbolting`); without it UnboltDoor is refused and FeatureMap lacks the bit |
@@ -990,7 +990,7 @@ groups follow the deprecation table the README carried until `v0.9.x`.
 | `secure/spake2.MRPParameters` | `secure/sessionparams.Parameters` (the whole structure, tags 1-9; a zero field is "not stated") |
 | `spake2.PBKDFParamRequest.InitiatorMRPParams` | `PBKDFParamRequest.InitiatorSessionParams` |
 | `spake2.PBKDFParamResponse.ResponderMRPParams` | `PBKDFParamResponse.ResponderSessionParams` |
-| `bridge.PaseAdapter.SetResponderMRPParams`, `PaseAdapter.PeerMRPParams` | `PaseAdapter.SetResponderSessionParams`, `PaseAdapter.PeerSessionParams` |
+| `bridge.PaseAdapter.SetResponderMRPParams`, `PaseAdapter.PeerMRPParams` | `bridge.PaseConfig.SessionParameters`, `PaseAdapter.PeerSessionParams` (a session's callback: `PaseEstablished.PeerParameters`) |
 
 ### Others
 

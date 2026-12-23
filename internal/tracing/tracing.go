@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package tracing is the module's side of the tracing port
 // ([contract.Tracer], concept v16): a [Port] each component holds, which

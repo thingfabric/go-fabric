@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest
 
@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -70,10 +71,9 @@ type Network struct {
 	filter func(Datagram) bool
 	// members is the multicast groups each host address holds
 	// (multicast.go).
-	members     map[netip.Addr]map[netip.Addr]struct{}
-	joinError   func(group net.IP) error
-	watchers    map[uint64]func(MembershipChange)
-	nextWatcher uint64
+	members   map[netip.Addr]map[netip.Addr]struct{}
+	joinError func(group net.IP) error
+	watchers  observe.Listeners[MembershipChange]
 
 	// sent counts every datagram handed to the network, delivered or not.
 	sent atomic.Uint64
@@ -81,11 +81,10 @@ type Network struct {
 
 func newNetwork(clk clock.Clock, opts NetOptions) *Network {
 	n := &Network{
-		clk:      clk,
-		opts:     opts,
-		rnd:      rand.New(rand.NewPCG(opts.Seed, opts.Seed^0x9E3779B97F4A7C15)), //nolint:gosec // a test network's draws, not a secret
-		members:  make(map[netip.Addr]map[netip.Addr]struct{}),
-		watchers: make(map[uint64]func(MembershipChange)),
+		clk:     clk,
+		opts:    opts,
+		rnd:     rand.New(rand.NewPCG(opts.Seed, opts.Seed^0x9E3779B97F4A7C15)), //nolint:gosec // a test network's draws, not a secret
+		members: make(map[netip.Addr]map[netip.Addr]struct{}),
 	}
 	n.core = memnet.New(memnet.Options{Route: n.route, Clock: clk})
 	return n

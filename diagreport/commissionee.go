@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -60,7 +60,7 @@ type Window struct {
 	Closed time.Time `json:"closed,omitzero"`
 	// CloseReason is why it closed: "timeout", "commissioned",
 	// "failed-attempts", "revoked", "replaced", "host-closed", "blocked",
-	// "open-failed", "shutdown".
+	// "shutdown".
 	CloseReason string `json:"close_reason,omitempty"`
 	TimeoutS    uint32 `json:"timeout_s,omitempty"`
 	// Transports are "ip" and, when the window advertised on BLE, "ble".
@@ -252,8 +252,8 @@ type Handover struct {
 	// "non-concurrent".
 	Shape            string    `json:"shape"`
 	ConnectNetworkAt time.Time `json:"connect_network_at,omitzero"`
-	// AddressAt is when the host first had an IPv6 address on an
-	// interface that is up and multicast-capable after the join.
+	// AddressAt is when the host first had an IPv6 address after the join, on
+	// an interface that is up and can do multicast.
 	AddressAt      time.Time `json:"address_at,omitzero"`
 	BLEClosedAt    time.Time `json:"ble_closed_at,omitzero"`
 	BLECloseReason string    `json:"ble_close_reason,omitempty"`

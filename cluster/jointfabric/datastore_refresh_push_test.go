@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package jointfabric
 
@@ -13,6 +13,7 @@ import (
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -22,7 +23,7 @@ import (
 // entry for empty). The first fetch a test arms waits after it read the
 // list until released.
 type nodeBindingSync struct {
-	trackingSync
+	*trackingSync
 	mu2      sync.Mutex
 	device   map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct
 	writeErr error
@@ -65,14 +66,13 @@ func (s *nodeBindingSync) SyncBindings(_ context.Context, _ datatype.NodeID, ent
 }
 
 // TestRefreshAndBindingPushDoNotLoseAWrite: a binding push to a node and
-// that node's refresh run at once. The push's fetch, merge and write and
-// the refresh's whole-list write are serialised per node, so a binding the
-// refresh erases does not come back with the push's write of the list it
-// read before the refresh wrote (review II, R2-P1-clu-05).
+// that node's refresh run at once. The refresh does not start while the
+// push has the node: it answers BUSY, and the administrator's repeat erases
+// the binding whose removal failed (review II, R2-P1-clu-05).
 func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()
-		s := &nodeBindingSync{trackingSync: *newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
+		s := &nodeBindingSync{trackingSync: newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
 		s.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
 		d := newStore(t, s)
 		mustOK(t, d.AddPendingNode(ctx, 123, "controller-a"))
@@ -101,12 +101,12 @@ func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 		pushed := make(chan error, 1)
 		go func() { pushed <- d.AddBindingToEndpointForNode(ctx, 123, 1, c) }()
 		<-held // the push read the node's list, B still on it
-		refreshed := make(chan error, 1)
-		go func() { refreshed <- d.RefreshNode(ctx, 123) }()
-		synctest.Wait()
+		if err := d.RefreshNode(ctx, 123); statusOf(err) != contract.StatusBusy {
+			t.Errorf("RefreshNode beside a push = %v, want BUSY", err)
+		}
 		close(hold)
 		mustOK(t, <-pushed)
-		mustOK(t, <-refreshed)
+		mustOK(t, d.RefreshNode(ctx, 123))
 
 		s.mu2.Lock()
 		onNode := slices.Clone(s.device[1])
@@ -124,48 +124,36 @@ func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 }
 
 // TestBindingPushAfterARefreshThatDeliveredIt (review II, R2-P1-dr-rest-04):
-// a binding push that waited on the node's binding lock behind a refresh
-// finds the refresh already wrote its Pending entry with the node's whole
-// list. The push does not write the entry a second time. The interleaving
-// is laid out in sequence: the add's first push fails (the entry stays
-// Pending), the refresh delivers it, and then the push runs.
+// a binding added while its node is refreshed is written by the refresh
+// with the node's whole list; its own sync, queued behind the refresh, does
+// not write it a second time.
 func TestBindingPushAfterARefreshThatDeliveredIt(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	s := &nodeBindingSync{trackingSync: *newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
-	s.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
-	d := newStore(t, s)
-	mustOK(t, d.AddPendingNode(ctx, 123, "controller-a"))
-	d.addEndpointEntry(ctx, 1, 123, "endpoint-a")
-	x := dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}
-	s.mu2.Lock()
-	s.writeErr = errors.New("node unreachable")
-	s.mu2.Unlock()
-	if err := d.AddBindingToEndpointForNode(ctx, 123, 1, x); err == nil {
-		t.Fatal("the add's push succeeded against an unreachable node")
-	}
-	s.mu2.Lock()
-	s.writeErr = nil
-	s.mu2.Unlock()
-	var entry dsdef.DatastoreEndpointBindingEntryStruct
-	for _, e := range d.EndpointBindingList() {
-		if bindingMatches(e.Binding, x) {
-			entry = e
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		s := &nodeBindingSync{trackingSync: newTrackingSync(), device: map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{}}
+		s.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
+		d := newStore(t, s)
+		mustOK(t, d.AddPendingNode(ctx, 123, "controller-a"))
+		d.addEndpointEntry(ctx, 1, 123, "endpoint-a")
+		x := dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](10)}
+		s.hold, s.held = make(chan struct{}), make(chan struct{})
+		hold := s.hold
+		errs := make(chan error, 2)
+		go func() { errs <- d.RefreshNode(ctx, 123) }()
+		<-s.held
+		go func() { errs <- d.AddBindingToEndpointForNode(ctx, 123, 1, x) }()
+		synctest.Wait()
+		close(hold)
+		mustOK(t, <-errs)
+		mustOK(t, <-errs)
+		s.mu2.Lock()
+		onNode := slices.Clone(s.device[1])
+		s.mu2.Unlock()
+		if len(onNode) != 1 || !bindingMatches(onNode[0].Binding, x) {
+			t.Errorf("the node's list %+v, want the binding once", onNode)
 		}
-	}
-	mustOK(t, d.RefreshNode(ctx, 123))
-	mustOK(t, d.pushBinding(ctx, 123, entry))
-
-	s.mu2.Lock()
-	onNode := slices.Clone(s.device[1])
-	s.mu2.Unlock()
-	n := 0
-	for _, e := range onNode {
-		if bindingMatches(e.Binding, x) {
-			n++
+		if b := d.EndpointBindingList(); len(b) != 1 || b[0].StatusEntry.State != stateCommitted {
+			t.Errorf("EndpointBindingList = %+v", b)
 		}
-	}
-	if n != 1 {
-		t.Errorf("the node's list %+v holds the binding %d times, want once", onNode, n)
-	}
+	})
 }

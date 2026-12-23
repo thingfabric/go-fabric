@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -35,34 +35,16 @@ type Report struct {
 	Links []context.Context
 }
 
-// ReportOutcome is what a [ReportSender] did with a [Report].
-type ReportOutcome uint8
-
-const (
-	// Sent says the report is the sender's: it went out, or its sending
-	// failed and the sender handed the data back
-	// ([Subscription.RequeueAttributes], [Subscription.RequeueEvents]), or
-	// the subscription it was for is gone. The pass counts as the
-	// subscription's report. The zero value.
-	Sent ReportOutcome = iota
-	// NothingForSubscriber says nothing of the report was left for this
-	// subscriber — every event and attribute change it carried was
-	// filtered, by the access check or as fabric-sensitive data of another
-	// fabric — and the sender sent nothing. The pass does not count as a
-	// report: the time of the last report stays. When the pass was the send
-	// interval's and carried data, the engine hands the sender the
-	// keep-alive alone (a [Report] with only KeepAlive set) — the keep-alive
-	// is owed whether or not the data it would have carried was for this
-	// subscriber's eyes. Read for an ongoing report only; a flush's outcome
-	// is not read.
-	NothingForSubscriber
-)
-
 // ReportSender sends one [Report] of sub — the subscription's ongoing
 // reports, its keep-alive and the flush before its fabric or session
-// leaves — and says what it did. The single report hook (review II,
+// leaves. The single report hook (review II,
 // R2-P6-api-0508, owner decision 138): one hook for one action, so a manager
 // is either wired for every report or for none, never half.
+//
+// Every report it is handed counts as the subscription's report, one that is left
+// with nothing for the subscriber too: it goes out empty. A sender whose sending
+// failed hands the data back ([Subscription.RequeueAttributes],
+// [Subscription.RequeueEvents]).
 //
 // The engine calls it outside the manager's lock, one report per
 // subscription at a time, on a goroutine of that report's own; it may block
@@ -73,7 +55,7 @@ const (
 // The bridge's sender is installed by bridge.Bridge.AttachSubscriptionManager;
 // a host that runs a [Manager] without the bridge sets its own with
 // [Manager.SetReportSender].
-type ReportSender func(ctx context.Context, sub *Subscription, report Report) ReportOutcome
+type ReportSender func(ctx context.Context, sub *Subscription, report Report)
 
 // SetReportSender sets the hook every report of the manager goes through:
 // the ongoing reports, the keep-alives and the flushes. Pass nil to detach.

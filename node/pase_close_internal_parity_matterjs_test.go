@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -20,7 +20,7 @@ import (
 
 // TestPASEClosedOnFailSafeExpiryParity pins the fail-safe rollback's step
 // 1, matter.js packages/protocol/src/common/FailsafeContext.ts:281-283 at
-// db91886c (closePaseSession), through the facade's own root clusters: when
+// effbe2151 (closePaseSession), through the facade's own root clusters: when
 // the root's fail-safe expires, the node holds no PASE session — the one
 // AddNOC adopted onto a fabric included — at once outside an interaction,
 // after the response inside one on the PASE session (ArmFailSafe with

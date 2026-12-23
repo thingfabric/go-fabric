@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build linux
 
@@ -122,7 +122,7 @@ func (b *systemBus) Signals() <-chan *dbus.Signal { return b.signals }
 
 // Export is serialised here because godbus does not do it: its export
 // reads the handler's object map without the handler's lock
-// (Conn.export, export.go:396 and :406 at v5.2.4, through
+// (Conn.export, export.go:396 and export.go:406 at v5.2.4, through
 // defaultHandler.PathExists, default_handler.go:41-43) while AddObject
 // and DeleteObject write it under that lock (default_handler.go:104-113).
 // Two exports at once — the GATT application's from Serve and the

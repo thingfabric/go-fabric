@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // White-box tests for the chunked-write InvalidAction rules added to
 // dispatchWriteRequest in receive_dispatch.go: a WriteRequest that
@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/transport/mrp"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -33,8 +35,8 @@ import (
 // encodeWriteChunkedTestRequest encodes a WriteRequestMessage with
 // explicit SuppressResponse, TimedRequest, and MoreChunkedMessages
 // flags for exercising the two chunked-write InvalidAction rules
-// (Matter §10.6.5; matter.js InteractionServer.ts:415-420 and
-// :424-429 at db91886c). Tag layout mirrors the production decoder
+// (Matter §10.7.6; matter.js InteractionServer.ts:415-420 and
+// :424-429 at effbe2151). Tag layout mirrors the production decoder
 // (im.UnmarshalWriteRequestTLV's tagWriteReq{SuppressResponse,
 // TimedRequest,WriteRequests,MoreChunked}). Each path in writes gets
 // a bool payload so the production attributeValueReader decodes it
@@ -69,7 +71,7 @@ func encodeWriteChunkedTestRequest(t *testing.T, suppressResponse, timedRequest,
 func dispatchWriteChunkedTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, buf []byte) []byte {
 	t.Helper()
 	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
+	peerAddr := udpRoute{peerConn.UDPAddr()}
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -105,17 +107,15 @@ func decodeWriteChunkedStatusResponse(t *testing.T, got []byte) contract.Status 
 }
 
 // TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently mirrors
-// matter.js InteractionServer.ts:415-420 at db91886c: a WriteRequest that sets both
+// matter.js InteractionServer.ts:415-420 at effbe2151: a WriteRequest that sets both
 // MoreChunkedMessages and SuppressResponse is rejected with InvalidAction
-// before any timed-interaction handling or dispatch — and since matter.js
-// 4bf21e80 (#4570, the CHIP SDK 1.6.1 behaviour) that error status is
-// suppressed like every other one of a SuppressResponse request
-// (InteractionMessenger.ts sendStatus): nothing goes on the wire.
+// before any timed-interaction handling or dispatch, and that error status
+// is suppressed like every other one of a SuppressResponse request
+// (InteractionMessenger.ts:331-336, sendStatus): nothing goes on the wire.
 //
-// Expectation changed with #4570: the test used to require a
-// StatusResponse(InvalidAction). It now requires silence, and that the
-// rejection — not a dispatched write whose WriteResponse was suppressed —
-// is what produced it (the suppression is logged with its stage).
+// The test requires silence, and that the rejection — not a dispatched
+// write whose WriteResponse was suppressed — is what produced it (the
+// suppression is logged with its stage).
 func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -132,7 +132,7 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 		buf := secureTestDatagram(t, b, proto, payload)
 
 		peerConn := memPeer(t, nw)
-		if err := b.dispatch(context.Background(), buf, peerConn.UDPAddr()); err != nil {
+		if err := b.dispatch(context.Background(), buf, routeOf(peerConn.UDPAddr())); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}
 		_ = peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
@@ -146,9 +146,8 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 }
 
 // TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsumesWindow
-// mirrors matter.js InteractionServer.ts:424-429 at db91886c ("Write Request
-// action that is part of a Timed Write Interaction SHALL NOT be
-// chunked"): a WriteRequest inside a valid timed window that also
+// mirrors matter.js InteractionServer.ts:424-429 at effbe2151 (a timed write
+// SHALL NOT be chunked, Core §10.7.6.2): a WriteRequest inside a valid timed window that also
 // sets MoreChunkedMessages must be rejected with
 // StatusResponse(InvalidAction) after the timed gate passes. The
 // timed window is still consumed by checkTimedGate before the
@@ -161,7 +160,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 			sessionID  = paseTestSessionID
 			exchangeID = uint16(1) // buildProtocolHeader fixes ExchangeID at 1.
 		)
-		b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
+		b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: datatype.ExchangeID(exchangeID)}, time.Now().Add(10*time.Second))
 
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
 		payload := encodeWriteChunkedTestRequest(t, false, true, true, im.ConcreteAttributePath{
@@ -176,7 +175,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
 		}
 
-		if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: datatype.ExchangeID(exchangeID)}); ok {
+		if _, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: datatype.ExchangeID(exchangeID)}); ok {
 			t.Error("timed window still present after a timed+chunked write — checkTimedGate must consume it before the chunked check rejects")
 		}
 	})
@@ -186,7 +185,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 // is the positive control: an untimed WriteRequest with
 // MoreChunkedMessages set but SuppressResponse clear is a legal chunk
 // of a multi-chunk write and must dispatch normally, answered by its
-// own WriteResponse. Mirrors matter.js InteractionServer.ts:568-589 at db91886c,
+// own WriteResponse. Mirrors matter.js InteractionServer.ts:573-594 at effbe2151,
 // which sends a per-chunk WriteResponse and then reads the next
 // chunk.
 func TestDispatchWriteRequest_ChunkedUntimedNotSuppressed_DispatchesAndRepliesWriteResponse(t *testing.T) {

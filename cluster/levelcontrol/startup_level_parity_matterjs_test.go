@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -20,9 +20,10 @@ import (
 // applies StartUpCurrentLevel at start-up — 0 is MinLevel, null keeps
 // CurrentLevel, any other value is the level — except after a software
 // update and on a bridged endpoint, one row per branch of matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:222-245
-// at db91886c (initializeLighting; W3-clua2-02). matter.js's tests do not
-// cover it; the rows follow the code.
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:221-245
+// at effbe2151 (initializeLighting; W3-clua2-02). LevelControlServerTest.ts
+// :1412-1424 and :1452-1482 cover all but the bridged endpoint; that row
+// follows the code.
 func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 	t.Parallel()
 	u8 := func(v uint8) *uint8 { return &v }

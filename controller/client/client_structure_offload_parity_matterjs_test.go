@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientStructureOffloadTest.ts
-// at 862ad75f: the controller applying a multi-cluster priming report, and
+// at effbe2151: the controller applying a multi-cluster priming report, and
 // an event of the same interaction delivered to its observers. matter.js
 // hands the report to a structure worker; the Go node applies it under its
 // lock, so the port asserts what the worker must not lose. matter.js
@@ -65,7 +65,7 @@ func TestClientStructureOffloadParity(t *testing.T) {
 				}})
 			}},
 		})
-		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
+		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err != nil {
 			t.Fatal(err)
 		}

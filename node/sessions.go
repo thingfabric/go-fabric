@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -47,7 +47,7 @@ func sessionsErrors(s *SessionIntervals) []error {
 // responderSessionParams): the intervals of [Config.Sessions], the node's
 // MaxPathsPerInvoke and its TCP roles. Mirrors matter.js
 // SessionManager.sessionParameters (SessionManager.ts:437-446 at
-// db91886c; review II, R2-P6-doc-2906).
+// effbe2151; review II, R2-P6-doc-2906).
 func (n *Node) SessionParameters() SessionParameters {
 	return *n.sec.responderParams
 }

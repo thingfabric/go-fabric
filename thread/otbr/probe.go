@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
@@ -32,25 +32,31 @@ type Capability struct {
 // endpoints' statuses its flavour. A Port of 0 is [DefaultPort], a
 // Timeout of 0 [DefaultProbeTimeout] (the probe's, not the client's
 // default); cfg.Clock stamps ProbedAt. An endpoint that is not an OTBR or
-// does not answer is (nil, nil); an error that is not the REST surface's
-// is returned.
-func Probe(ctx context.Context, cfg Config) (*Capability, error) {
+// does not answer is ok false without an error; an error that is not the
+// REST surface's is returned.
+func Probe(ctx context.Context, cfg Config) (found Capability, ok bool, err error) {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = DefaultProbeTimeout
 	}
 	c, err := NewClient(cfg)
 	if err != nil {
-		return nil, err
+		return Capability{}, false, err
 	}
+	found, err = c.capability(ctx, clock.Or(cfg.Clock))
+	if _, miss := errors.AsType[*Error](err); miss { // OtbrRestProbe.ts:44-48
+		return Capability{}, false, nil
+	}
+	return found, err == nil, err
+}
+
+func (c *Client) capability(ctx context.Context, clk clock.Clock) (Capability, error) {
 	format, name, xp, err := c.ProbeNode(ctx)
-	if err == nil {
-		var api DiagnosticsAPI
-		if api, err = c.DetectDiagnosticsAPI(ctx); err == nil {
-			return &Capability{BaseURL: c.BaseURL(), KeyFormat: format, ProbedAt: clock.Or(cfg.Clock).Now(), NetworkName: name, ExtPANID: xp, DiagnosticsAPI: api}, nil
-		}
+	if err != nil {
+		return Capability{}, err
 	}
-	if _, ok := errors.AsType[*Error](err); ok {
-		return nil, nil //nolint:nilnil // OtbrRestProbe.ts:42-46: a miss is null, not an error
+	api, err := c.DetectDiagnosticsAPI(ctx)
+	if err != nil {
+		return Capability{}, err
 	}
-	return nil, err
+	return Capability{BaseURL: c.BaseURL(), KeyFormat: format, ProbedAt: clk.Now(), NetworkName: name, ExtPANID: xp, DiagnosticsAPI: api}, nil
 }

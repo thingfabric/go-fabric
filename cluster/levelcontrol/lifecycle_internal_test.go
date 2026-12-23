@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package levelcontrol
 
@@ -124,7 +124,7 @@ func (l *lcLevel) CurrentLevel(context.Context) (uint8, bool) {
 func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	src := &lcLevel{entered: make(chan struct{}), release: make(chan struct{})}
 	src.level.Store(10)
-	s := newServer(sourceOf(src), lvldef.FeatureOnOff)
+	s := mustServer(newServer(sourceOf(src), lvldef.FeatureOnOff, nil, nil))
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); s.observeLevel(context.Background(), nil, contract.OriginHostSet) }()
@@ -158,7 +158,7 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	oo := &lcOnOff{}
 	oo.on.Store(true)
-	s := newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), lvldef.FeatureOnOff)
+	s := mustServer(newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), lvldef.FeatureOnOff, nil, nil))
 	s.onOff = oo
 	old := s.nextCoupling()
 	if err := s.couple(context.Background(), old, true, 0, 0); err != nil {

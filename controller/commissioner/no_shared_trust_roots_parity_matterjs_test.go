@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionErrorHandlerTest.ts
-// at 862ad75f: its "commissioning NoSharedTrustRoots handler" group, against
+// at effbe2151: its "commissioning NoSharedTrustRoots handler" group, against
 // the commissioner's CASE error handler (the other groups of the file are in
 // client/peer). A handler's (delay, true, nil) replaces the peer's default
 // delay — the full-flow half of two cases — as TestPeerConnectionErrorHandlerDelayContract
@@ -39,13 +39,13 @@ func TestPeerConnectionErrorHandlerNoSharedTrustRoots(t *testing.T) {
 	t.Run("returns undefined for other ChannelStatusResponseErrors", func(t *testing.T) {
 		t.Parallel()
 		if d, handled, err := c.handleNoSharedTrustRoots(statusError(mrp.SecureChannelStatusInvalidParam)); handled || err != nil {
-			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // :177-185
+			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // PeerConnectionErrorHandlerTest.ts:177-185
 		}
 	})
 	t.Run("returns undefined for non-ChannelStatusResponseError", func(t *testing.T) {
 		t.Parallel()
 		if d, handled, err := c.handleNoSharedTrustRoots(errors.New("generic error")); handled || err != nil {
-			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // :187-191
+			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // PeerConnectionErrorHandlerTest.ts:187-191
 		}
 	})
 }

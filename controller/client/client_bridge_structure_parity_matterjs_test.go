@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientBridgeStructureTest.ts
 // at effbe2151, the case over a real bridge (bridgeSite, :34-65): the
@@ -46,7 +46,7 @@ func TestClientBridgeStructureBridgeParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{composed, light}}})
-		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
+		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err != nil {
 			t.Fatal(err)
 		}

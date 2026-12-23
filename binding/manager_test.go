@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package binding
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"testing"
@@ -33,34 +34,34 @@ func TestDropReasons(t *testing.T) {
 		entry  bindingdef.TargetStruct
 		want   string
 	}{
-		{name: "node and group", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Group: new(datatype.GroupID(3)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry must have exactly one of node/group"},
-		{name: "neither node nor group", entry: bindingdef.TargetStruct{FabricIndex: 1, Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry must have exactly one of node/group"},
+		{name: "node and group", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Group: new(datatype.GroupID(3)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry has both a node and a group, or neither"},
+		{name: "neither node nor group", entry: bindingdef.TargetStruct{FabricIndex: 1, Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry has both a node and a group, or neither"},
 		{
 			name: "no client declared", setup: func(h *harness) { h.topo.setClients(1) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Ignoring binding entry: endpoint 1 has no client cluster declared",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: endpoint 1 declares no client",
 		},
 		{
 			name:  "no client for the cluster",
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0008))}, want: "Ignoring binding entry for cluster LevelControl: endpoint 1 has no client for this cluster declared",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0008))}, want: "Binding entry ignored: no LevelControl client on endpoint 1",
 		},
 		{
 			name:  "no client for an unknown cluster",
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0xFC00))}, want: "Ignoring binding entry for cluster 0xfc00: endpoint 1 has no client for this cluster declared",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0xFC00))}, want: "Binding entry ignored: no 0xfc00 client on endpoint 1",
 		},
 		{
 			name: "one unbindable client", setup: func(h *harness) { h.topo.setClients(1, 0x0553) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Ignoring binding entry for cluster WebRtcTransportProvider: we never use this client through a binding",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: a binding does not direct the WebRtcTransportProvider client",
 		},
 		{
 			name: "unbindable clients", setup: func(h *harness) { h.topo.setClients(1, 0x0553, 0x0554) },
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Ignoring binding entry for clusters WebRtcTransportProvider, WebRtcTransportRequestor: we never use these clients through a binding",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(1))}, want: "Binding entry ignored: the clients WebRtcTransportProvider, WebRtcTransportRequestor choose their peers without one",
 		},
 		{name: "group on an unknown fabric", entry: bindingdef.TargetStruct{FabricIndex: 9, Group: new(datatype.GroupID(5))}, want: "Group binding fabric unknown"},
-		{name: "self-binding without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100))}, want: "Self-binding to non-existent endpoint"},
-		{name: "self-binding to a missing endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(7))}, want: "Self-binding to non-existent endpoint"},
+		{name: "self-binding without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100))}, want: "Binding entry names no endpoint of this node"},
+		{name: "self-binding to a missing endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(7))}, want: "Binding entry names no endpoint of this node"},
 		{
 			name:  "self-binding to a cluster not served",
-			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0003))}, want: "Self-binding references cluster not installed as server on target endpoint",
+			entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0003))}, want: "Binding entry names a cluster its endpoint of this node does not serve",
 		},
 		{name: "client without endpoint", entry: bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(2))}, want: "Client binding entry missing endpoint"},
 		{
@@ -141,7 +142,7 @@ func TestDormantThenWoken(t *testing.T) {
 }
 
 // TestParkedAgainWithoutObserver: an entry that resolves after the last
-// observer left parks again (#emitEstablished, :343-346).
+// observer left parks again (#emitEstablished, BindingManager.ts:343-346).
 func TestParkedAgainWithoutObserver(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -166,7 +167,7 @@ func TestParkedAgainWithoutObserver(t *testing.T) {
 // TestClientEstablishedOnSession: a node entry registers the peer,
 // connects in the background (info "Initiating CASE session for bound
 // peer") and is established once the peer has a session — on its
-// SessionAdded, or at once when it already has one (:569-611).
+// SessionAdded, or at once when it already has one (BindingManager.ts:569-611).
 func TestClientEstablishedOnSession(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -209,7 +210,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 }
 
 // TestUnregister: an established entry's unregister emits removed
-// (:131-141, :149-189); a pending one's cancels it, so a later session
+// (BindingManager.ts:131-141, :149-189); a pending one's cancels it, so a later session
 // establishes nothing; a dormant one's forgets it.
 func TestUnregister(t *testing.T) {
 	t.Parallel()
@@ -240,10 +241,10 @@ func TestUnregister(t *testing.T) {
 	}
 }
 
-// TestGroupWaitsForKey: a group entry waits until the fabric holds a key
-// for the group (info, :293-300), resolves through the group sender on the
-// key change (:476-525, membership not needed :461-464), and stays when
-// the key goes (:506-509); its unregister emits removed.
+// TestGroupWaitsForKey: a group entry waits while the fabric has no key for it
+// (info, BindingManager.ts:293-300), resolves through the group sender on the
+// key change (:476-525, membership not needed :461-464), and stays when the
+// key goes (:506-509); its unregister emits removed.
 func TestGroupWaitsForKey(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -285,7 +286,7 @@ func TestGroupWaitsForKey(t *testing.T) {
 }
 
 // TestHandlerPanic: a handler's panic is logged with matter.js's reason
-// and not raised; the next handler still runs (:358-366, :180-188).
+// and not raised; the next handler still runs (BindingManager.ts:358-366, :180-188).
 func TestHandlerPanic(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -308,10 +309,57 @@ func TestHandlerPanic(t *testing.T) {
 	}
 }
 
+// TestHandlerRegistrations: the handlers run in the order they registered; one
+// stopped by another during an event still hears that event and none after it;
+// each stop ends its own registration, also when called again; a nil handler is
+// none, so entries stay dormant beside it.
+func TestHandlerRegistrations(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.m.OnEstablished(nil)()
+	h.m.OnRemoved(nil)()
+	// Entries of this node's own, established at once.
+	own := func(endpoint datatype.EndpointNumber, cluster *datatype.ClusterID) bindingdef.TargetStruct {
+		return bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: &endpoint, Cluster: cluster}
+	}
+	h.m.Register(1, own(2, nil))
+	h.flush()
+
+	// The handlers run on the worker; flush orders them before the reads.
+	var heard []string
+	var stopSecond func()
+	hear := func(name string) func(Resolution) {
+		return func(Resolution) { heard = append(heard, name) }
+	}
+	stopFirst := h.m.OnEstablished(func(r Resolution) {
+		hear("first")(r)
+		if stopSecond != nil {
+			stopSecond()
+		}
+	})
+	h.flush()
+	if !slices.Equal(heard, []string{"first"}) {
+		t.Fatalf("the first handler woke %q", heard)
+	}
+	stopSecond = h.m.OnEstablished(hear("second"))
+	h.m.OnEstablished(hear("third"))
+	for _, e := range []bindingdef.TargetStruct{own(2, new(datatype.ClusterID(0x0006))), own(1, nil)} {
+		h.m.Register(1, e)
+		h.flush()
+	}
+	stopFirst()
+	stopFirst()
+	h.m.Register(1, own(1, new(datatype.ClusterID(0x0003))))
+	h.flush()
+	if want := []string{"first", "first", "second", "third", "first", "third", "third"}; !slices.Equal(heard, want) {
+		t.Fatalf("heard %q, want %q", heard, want)
+	}
+}
+
 // TestAttachDetachClose: an attached Binding server's entries are
 // registered at once and on every write; a write that removes an entry
 // emits removed; Detach and Close emit removed for every live binding
-// (BindingServer.ts:120-163, BindingManager.ts:207-244).
+// (BindingServer.ts:120-163, BindingManager.ts:191-228).
 func TestAttachDetachClose(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -423,4 +471,146 @@ func sourcedBinding() *mattercore.Binding {
 	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	b.SetFabricSource(endpointtest.EveryFabric)
 	return b
+}
+
+// TestDetachRemovesInTheOrderOfEstablishment: removed is emitted for a
+// disposed server's entries in the order they were established, as matter.js
+// iterates its Map (disposeServer, BindingManager.ts:194, :218-227 at
+// effbe2151), not in the order of their keys.
+func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.topo.servers[3] = []datatype.ClusterID{0x0006}
+	h.listen()
+	want := make([]string, 0, 3)
+	for _, ep := range []uint16{3, 1, 2} {
+		e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(ep))}
+		h.m.Register(1, e)
+		want = append(want, mattercore.BindingKey(e))
+	}
+	h.flush()
+	if got := h.takeEstablished(); len(got) != len(want) {
+		t.Fatalf("established %+v", got)
+	}
+	h.m.Detach(1)
+	h.flush()
+	removed := h.takeRemoved()
+	got := make([]string, 0, len(removed))
+	for _, r := range removed {
+		got = append(got, mattercore.BindingKey(r.Entry))
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("removed %v, want %v", got, want)
+	}
+}
+
+// entryKeys are the source endpoints and entry keys of rs, in order.
+func entryKeys(rs []Resolution) []string {
+	out := make([]string, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, fmt.Sprintf("%d/%s", r.SourceEndpoint, mattercore.BindingKey(r.Entry)))
+	}
+	return out
+}
+
+// TestRecheckGroupsResolvesInRegistrationOrder: the group entries a key
+// arrives for are established by source endpoint, in the order the
+// endpoints' first entries came, and within one in the order of its
+// entries — the order matter.js walks its two Maps in
+// (packages/node/src/behaviors/binding/BindingManager.ts:514-515 at
+// effbe2151) — whatever the numbers of the endpoints and groups are.
+func TestRecheckGroupsResolvesInRegistrationOrder(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	for _, ep := range []datatype.EndpointNumber{1, 2, 3} {
+		h.topo.setClients(ep, 0x0006)
+	}
+	h.listen()
+	var want []string
+	register := func(source datatype.EndpointNumber, group datatype.GroupID) {
+		h.m.Register(source, groupEntry(group))
+		want = append(want, fmt.Sprintf("%d/%s", source, mattercore.BindingKey(groupEntry(group))))
+	}
+	register(3, 9)
+	register(3, 2)
+	register(3, 5)
+	register(1, 7)
+	register(1, 4)
+	register(2, 6)
+	// A later entry of an endpoint that is known already keeps the
+	// endpoint's place.
+	h.m.Register(3, groupEntry(1))
+	want = slices.Insert(want, 3, "3/"+mattercore.BindingKey(groupEntry(1)))
+	h.flush()
+	if got := h.takeEstablished(); len(got) != 0 {
+		t.Fatalf("established without a key: %v", entryKeys(got))
+	}
+	for group := datatype.GroupID(1); group < 10; group++ {
+		h.topo.setKey(1, group, true)
+	}
+	h.m.GroupKeysChanged(1)
+	h.flush()
+	if got := entryKeys(h.takeEstablished()); !slices.Equal(got, want) {
+		t.Fatalf("established %v, want %v", got, want)
+	}
+}
+
+// TestRecheckGroupsAfterReattach: an endpoint whose server was replaced is
+// known again from its new entries on, behind the endpoints that stayed.
+func TestRecheckGroupsAfterReattach(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.topo.setClients(2, 0x0006)
+	h.listen()
+	h.m.Register(1, groupEntry(5))
+	h.m.Register(2, groupEntry(5))
+	// The entry that follows the detach at once belongs to the new server,
+	// though the old one's disposal runs after it was registered.
+	h.m.Detach(1)
+	h.m.Register(1, groupEntry(5))
+	h.flush()
+	h.topo.setKey(1, 5, true)
+	h.m.GroupKeysChanged(1)
+	h.flush()
+	key := mattercore.BindingKey(groupEntry(5))
+	if got, want := entryKeys(h.takeEstablished()), []string{"2/" + key, "1/" + key}; !slices.Equal(got, want) {
+		t.Fatalf("established %v, want %v", got, want)
+	}
+}
+
+// TestWakeResolvesInDormantOrder: dormant entries resolve in the order they
+// went dormant. An entry registered first that went dormant last — its
+// peer's session came last, when nothing observed established any more —
+// resolves last, as in matter.js's Map of them
+// (packages/node/src/behaviors/binding/BindingManager.ts:380-381, :416-418
+// at effbe2151).
+func TestWakeResolvesInDormantOrder(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	stop := h.listen()
+	nodes := []datatype.NodeID{200, 201, 202}
+	for _, n := range nodes {
+		h.m.Register(1, bindingdef.TargetStruct{FabricIndex: 1, Node: new(n), Endpoint: new(datatype.EndpointNumber(1))})
+	}
+	h.flush() // each waits for its peer's session
+	stop()
+	want := []datatype.NodeID{202, 200, 201}
+	for _, n := range want {
+		p, err := h.peers.For(peerAddr(1, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.link.sessionAdded(p)
+		h.flush()
+	}
+	h.listen()
+	h.flush()
+	taken := h.takeEstablished()
+	got := make([]datatype.NodeID, 0, len(taken))
+	for _, r := range taken {
+		got = append(got, *r.Entry.Node)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("established %v, want %v", got, want)
+	}
 }

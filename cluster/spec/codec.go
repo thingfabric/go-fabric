@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec
 
@@ -46,8 +46,8 @@ var ErrUnbalanced = errors.New("spec: TLV container not closed")
 // tag: the elements of a TLV array are anonymous. Both references refuse
 // such an array when they read it — matter.js packages/types/src/tlv/
 // TlvArray.ts:77-78 at effbe2151 ("Array element tags should be
-// anonymous."), connectedhomeip src/lib/core/TLVReader.cpp:873-875 at
-// 6170af84 (CHIP_ERROR_INVALID_TLV_TAG).
+// anonymous."), connectedhomeip src/lib/core/TLVReader.cpp:865-867 at
+// 043d5633 (CHIP_ERROR_INVALID_TLV_TAG).
 var ErrArrayElementTag = errors.New("spec: TLV array element with a tag")
 
 // ReadContainer reads the members of the container open opened — open
@@ -249,7 +249,7 @@ func DecodeStringIn(lo, hi int) Decoder[string] {
 		}
 		// A string the decoder cut at an IS1 is bounded by the length it
 		// arrived with first, in bytes, as matter.js TlvString.ts:69-77 at
-		// db91886c checks `byteLengthOf(value) > maxLength` before it slices.
+		// effbe2151 checks `byteLengthOf(value) > maxLength` before it slices.
 		if int64(n.El.RawLength) > int64(hi) {
 			return "", outOfRange("string length %d bytes before its IS1 exceeds %d", n.El.RawLength, hi)
 		}

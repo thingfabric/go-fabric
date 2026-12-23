@@ -1,0 +1,51 @@
+# project	other names, separated by commas (- for none)	licence
+actionlint	rhysd/actionlint	MIT
+aioesphomeapi	esphome/aioesphomeapi	MIT
+aiohomematic	SukramJ/aiohomematic	MIT
+avahi	avahi/avahi,avahi-daemon	LGPL-2.1
+bleak-esphome	Bluetooth-Devices/bleak-esphome	MIT
+bleno	@stoprocent/bleno,@abandonware/bleno	MIT
+BlueZ	bluez/bluez	GPL-2.0
+bluezoo	-	unread
+cenkalti/backoff	-	MIT
+cie-rgb-converter	usolved/cie-rgb-converter	MIT
+connectedhomeip	project-chip/connectedhomeip	Apache-2.0
+crudini	pixelb/crudini	GPL-2.0
+dustin/go-humanize	-	MIT
+ESP-IDF	espressif/esp-idf	Apache-2.0
+ESPHome	esphome/esphome	GPL-3.0
+filippo.io/nistec	-	BSD-3-Clause
+flynn/noise	-	BSD-3-Clause
+godbus/dbus	-	BSD-2-Clause
+golang.org/x	-	BSD-3-Clause
+golangci/golangci-lint	-	GPL-3.0
+google/uuid	-	BSD-3-Clause
+grandcat/zeroconf	-	MIT
+GStreamer	GStreamer/gstreamer	unread
+Home Assistant	home-assistant/core	Apache-2.0
+home-assistant-matter-bridge	Nabu-Casa/home-assistant-matter-bridge,SukramJ/home-assistant-matter-bridge	Apache-2.0
+libdatachannel	paullouisageneau/libdatachannel	MPL-2.0
+libjuice	paullouisageneau/libjuice	MPL-2.0
+Linux kernel	torvalds/linux,mac80211_hwsim,btvirt	GPL-2.0
+matter.js	matter-js/matter.js	Apache-2.0
+matterjs-server	matter-js/matterjs-server	Apache-2.0
+mattn/go-isatty	-	MIT
+mbedTLS	Mbed-TLS/mbedtls	unread
+mDNSResponder	apple-oss-distributions/mDNSResponder	unread
+miekg/dns	-	BSD-3-Clause
+modernc.org/sqlite	-	BSD-3-Clause
+ncruces/go-strftime	-	MIT
+NetworkManager	-	GPL-2.0
+noble	@stoprocent/noble,@abandonware/noble	MIT
+Open Home Foundation AI policy	home-assistant/developers.home-assistant	CC-BY-NC-SA-4.0
+OpenSSL	openssl/openssl	Apache-2.0
+OpenThread	openthread/openthread	BSD-3-Clause
+ot-br-posix	openthread/ot-br-posix	BSD-3-Clause
+pigweed	-	Apache-2.0
+python-matter-server	home-assistant-libs/python-matter-server	Apache-2.0
+remyoudompheng/bigfft	-	BSD-3-Clause
+systemd	systemd/systemd	LGPL-2.1
+wpa_supplicant	hostapd,hostap	BSD-3-Clause
+zigbee-herdsman-converters	Koenkk/zigbee-herdsman-converters	MIT
+zigbee2mqtt	Koenkk/zigbee2mqtt	GPL-3.0
+zizmor	zizmorcore/zizmor	MIT

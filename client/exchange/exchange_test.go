@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -108,7 +108,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 
 // TestSendWaitsForAckAndPiggybacksOwedAck: Send returns once the peer
 // acknowledged; the acknowledgement owed for a received message rides on
-// the next send (MessageExchange.ts:725-730 at db91886c) and no standalone
+// the next send (MessageExchange.ts:725-730 at effbe2151) and no standalone
 // ack goes out.
 func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	t.Parallel()
@@ -154,7 +154,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	})
 }
 
-// TestSecondSendWhileUnackedIsFlowError: MessageExchange.ts:669-673.
+// TestSecondSendWhileUnackedIsFlowError: MessageExchange.ts:715-719.
 func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -242,7 +242,7 @@ func TestSecondReliableMessageAcksTheFirstAtOnce(t *testing.T) {
 }
 
 // TestStatusReportTravelsOnSecureChannel: a StatusReport sent on an IM
-// exchange carries protocol 0 (MessageExchange.ts:662-665).
+// exchange carries protocol 0 (MessageExchange.ts:708-711).
 func TestStatusReportTravelsOnSecureChannel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -404,7 +404,7 @@ func TestSendContextCancelled(t *testing.T) {
 }
 
 // TestNextTimeoutIsMaxPeerResponseTime: Next waits MaxPeerResponseTime of
-// our own intervals plus the processing time (MessageExchange.ts:834-860)
+// our own intervals plus the processing time (MessageExchange.ts:894-920)
 // and then fails with PeerMessageMissingError.
 // armedSince waits until a timer of want was started on clock after the
 // first before timers, failing with every duration started since.
@@ -453,7 +453,7 @@ func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 // TestCloseBehaviour: an unused exchange closes at once; Close acks an
 // owed message at once; with a message of ours unacknowledged it waits
 // for the remaining transmissions and closes on a late standalone ack
-// (MessageExchange.ts:1053-1130, :513-516); a closed exchange refuses.
+// (MessageExchange.ts:1139-1216, :556-559); a closed exchange refuses.
 func TestCloseBehaviour(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -521,7 +521,7 @@ func TestCloseBehaviour(t *testing.T) {
 		w.Abort(errors.New("shut down"))
 		<-w.Done()
 		if err := waitErr(t, done); err != nil {
-			t.Fatalf("Send resolved by Abort = %v (matter.js resolves it, MessageExchange.ts:1145)", err)
+			t.Fatalf("Send resolved by Abort = %v (matter.js resolves it, MessageExchange.ts:1231)", err)
 		}
 		if err := w.Send(context.Background(), 0x20, nil, SendOptions{}); err == nil || err.Error() != "exchange: exchange closed: shut down" {
 			t.Fatalf("Send after Abort = %v", err)
@@ -704,7 +704,7 @@ func TestPeerLostHook(t *testing.T) {
 // TestCloseSessionSendsCloseSession: a secure session is closed with an
 // unacknowledged StatusReport (Success, CloseSession) on a fresh exchange
 // (ExchangeManager.ts:790-800, SecureChannelMessenger.ts:199-204 at
-// db91886c), its
+// effbe2151), its
 // exchanges end with ErrSessionClosed and it leaves the table.
 func TestCloseSessionSendsCloseSession(t *testing.T) {
 	t.Parallel()
@@ -780,7 +780,7 @@ func TestSessionIDAllocation(t *testing.T) {
 
 // TestUnsecuredSessionParameters: SetTimingParameters replaces the
 // intervals with the fallback for each one not stated
-// (Session.ts:249-254); the session's parameters start from what the
+// (Session.ts:261-266); the session's parameters start from what the
 // discovery knew.
 func TestUnsecuredSessionParameters(t *testing.T) {
 	t.Parallel()

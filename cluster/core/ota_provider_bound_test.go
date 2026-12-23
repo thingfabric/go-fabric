@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -19,7 +19,7 @@ import (
 // TestOTAProvider_InProgressBoundedPerFabric (review II, R2-P6-bound-1206,
 // decision 134): ApplyUpdateRequests with tokens the provider never issued
 // still answer as matter.js does (an unknown token with a version above 0
-// is allowed, SoftwareUpdateManager.ts:1932-1935 at db91886c), each
+// is allowed, SoftwareUpdateManager.ts:1948-1951 at effbe2151), each
 // replacing the requestor's answered attempt before it; and the requestors
 // of one fabric hold at most otaAttemptsPerFabric running attempts, the
 // one active longest ago ending first.

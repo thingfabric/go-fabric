@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im_test
 
@@ -32,8 +32,8 @@ func absentFieldsRequest(t *testing.T) []byte {
 // decode path: a reader's typed refusal is the command's DecodeStatus, its
 // value the command's fields. Without a reader nothing is read. Mirrors
 // matter.js's reading of an absent request as {}
-// (packages/node/src/node/integration/ProtocolService.ts:624-625 at
-// db91886c) and its answer to an explicit {} lacking a mandatory field,
+// (packages/node/src/node/integration/ProtocolService.ts:617-618 at
+// effbe2151) and its answer to an explicit {} lacking a mandatory field,
 // INVALID_COMMAND (packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535).
 func TestAbsentCommandFieldsReadAsAnEmptyStructure(t *testing.T) {
 	t.Parallel()

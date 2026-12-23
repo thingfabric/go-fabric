@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thermo
 
@@ -29,8 +29,8 @@ import (
 // [specserver.Events.Emit] answers [specserver.ErrNotEmitted] for one outside it).
 // Every event reacts to a committed change of its attribute, never to a
 // write that could still be refused, and none to a value that did not
-// change. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:2074-2140 at db91886c
+// change. Ported from matter.js
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:2066-2132 at effbe2151
 // (#setupEvents):
 //
 //   - SystemModeChange, RunningModeChange and RunningStateChange with the
@@ -43,10 +43,10 @@ import (
 //     handle;
 //   - SetpointChange for each of the four occupied and unoccupied setpoints
 //     a change moved (none for a limit), Heat or Cool, with the Occupancy
-//     field only with OCC (ThermostatServer.ts:2142-2179 at db91886c,
+//     field only with OCC (ThermostatServer.ts:2134-2171 at effbe2151,
 //     #setupSetpointChange);
 //   - LocalTemperatureChange (without LTNE) for a significant change only,
-//     at most one per 60 s (ThermostatServer.ts:2182-2251 at db91886c,
+//     at most one per 60 s (ThermostatServer.ts:2174-2243 at effbe2151,
 //     #setupLocalTemperatureChange; localTempEvent).
 //
 // The events a start produces — the handle a stale configuration names
@@ -57,7 +57,7 @@ import (
 
 // servedEvents are the TEVT events the selection emits. Each is
 // provisional ("P, TEVT…", thermostat-cluster.element.ts:287-333 at
-// db91886c), which the definition reads as optional, so the server names
+// effbe2151), which the definition reads as optional, so the server names
 // them: every event whose feature condition the selection meets.
 func servedEvents(features tdef.Feature) []datatype.EventID {
 	if features&tdef.FeatureEvents == 0 {
@@ -85,11 +85,11 @@ func servedEvents(features tdef.Feature) []datatype.EventID {
 
 // eventState is what the TEVT events report a change of.
 type eventState struct {
-	systemMode   uint8
+	systemMode   tdef.SystemModeEnum
 	localTemp    *int16
 	occupied     bool
-	runningMode  uint8
-	runningState uint16
+	runningMode  tdef.ThermostatRunningModeEnum
+	runningState tdef.RelayStateBitmap
 }
 
 // eventStateLocked reads the evented state; the caller holds s.mu.
@@ -115,8 +115,8 @@ func (s *ThermostatServer) emitChanges(ctx context.Context, before, after eventS
 		return
 	}
 	if before.systemMode != after.systemMode {
-		prev := tdef.SystemModeEnum(before.systemMode)
-		s.emit(ctx, tdef.EventSystemModeChange, tdef.SystemModeChangeEvent{PreviousSystemMode: &prev, CurrentSystemMode: tdef.SystemModeEnum(after.systemMode)})
+		prev := before.systemMode
+		s.emit(ctx, tdef.EventSystemModeChange, tdef.SystemModeChangeEvent{PreviousSystemMode: &prev, CurrentSystemMode: after.systemMode})
 	}
 	if s.features&tdef.FeatureOccupancy != 0 && before.occupied != after.occupied {
 		prev, cur := occupancyBitmap(before.occupied), occupancyBitmap(after.occupied)
@@ -126,12 +126,12 @@ func (s *ThermostatServer) emitChanges(ctx context.Context, before, after eventS
 		s.localTemperatureChanged(ctx, after.localTemp)
 	}
 	if before.runningMode != after.runningMode {
-		prev := tdef.ThermostatRunningModeEnum(before.runningMode)
-		s.emit(ctx, tdef.EventRunningModeChange, tdef.RunningModeChangeEvent{PreviousRunningMode: &prev, CurrentRunningMode: tdef.ThermostatRunningModeEnum(after.runningMode)})
+		prev := before.runningMode
+		s.emit(ctx, tdef.EventRunningModeChange, tdef.RunningModeChangeEvent{PreviousRunningMode: &prev, CurrentRunningMode: after.runningMode})
 	}
 	if before.runningState != after.runningState {
-		prev := tdef.RelayStateBitmap(before.runningState)
-		s.emit(ctx, tdef.EventRunningStateChange, tdef.RunningStateChangeEvent{PreviousRunningState: &prev, CurrentRunningState: tdef.RelayStateBitmap(after.runningState)})
+		prev := before.runningState
+		s.emit(ctx, tdef.EventRunningStateChange, tdef.RunningStateChangeEvent{PreviousRunningState: &prev, CurrentRunningState: after.runningState})
 	}
 }
 
@@ -147,7 +147,7 @@ func occupancyBitmap(occupied bool) tdef.OccupancyBitmap {
 // commitSetpoints moved from was to is: Heat or Cool, the Occupancy field
 // only with OCC — occupied for an occupied setpoint, the empty bitmap
 // (value 0) for an unoccupied one — and nothing for a user limit. Mirrors
-// matter.js ThermostatServer.ts:2142-2179 at db91886c (#setupSetpointChange:
+// matter.js ThermostatServer.ts:2134-2171 at effbe2151 (#setupSetpointChange:
 // `occupancy: features.occupancy ? { occupied } : undefined`, the four
 // setpoint reactions).
 // The caller holds s.mu; [ThermostatServer.flushSetpointEvents] emits the
@@ -156,26 +156,18 @@ func (s *ThermostatServer) queueSetpointEventLocked(attrID datatype.AttributeID,
 	if s.features&tdef.FeatureEvents == 0 {
 		return
 	}
-	var (
-		mode     tdef.SystemModeEnum
-		occupied bool
-	)
-	switch attrID {
-	case thermoAttrOccupiedHeatingSetpoint:
-		mode, occupied = tdef.SystemModeHeat, true
-	case thermoAttrUnoccupiedHeatingSetpoint:
-		mode = tdef.SystemModeHeat
-	case thermoAttrOccupiedCoolingSetpoint:
-		mode, occupied = tdef.SystemModeCool, true
-	case thermoAttrUnoccupiedCoolingSetpoint:
-		mode = tdef.SystemModeCool
-	default:
+	role := setpointRoles[attrID]
+	if !role.setpoint() {
 		return
+	}
+	mode := tdef.SystemModeCool
+	if role.heat {
+		mode = tdef.SystemModeHeat
 	}
 	prev := was
 	event := tdef.SetpointChangeEvent{SystemMode: mode, PreviousSetpoint: &prev, CurrentSetpoint: is}
 	if s.features&tdef.FeatureOccupancy != 0 {
-		occ := occupancyBitmap(occupied)
+		occ := occupancyBitmap(role.kind == occupiedSetpoint)
 		event.Occupancy = &occ
 	}
 	s.pendingSetpointEvents = append(s.pendingSetpointEvents, event)
@@ -222,7 +214,7 @@ func activeScheduleChange(previous, current []byte) tdef.ActiveScheduleChangeEve
 // emitActivePresetChange emits the ActivePresetChange of a stored change
 // of ActivePresetHandle from previous to current, and nothing when the
 // handle stayed. Mirrors matter.js
-// ThermostatServer.ts:2118-2126 at db91886c (activePresetChange, emitted
+// ThermostatServer.ts:2110-2118 at effbe2151 (activePresetChange, emitted
 // on every committed change of the handle, whatever source changed it).
 func (s *ThermostatServer) emitActivePresetChange(ctx context.Context, previous, current []byte) {
 	if s.features&tdef.FeatureEvents == 0 || sameHandle(previous, current) {
@@ -233,7 +225,7 @@ func (s *ThermostatServer) emitActivePresetChange(ctx context.Context, previous,
 
 // emitActiveScheduleChange is [ThermostatServer.emitActivePresetChange]
 // for ActiveScheduleHandle. Mirrors matter.js
-// ThermostatServer.ts:2128-2136 at db91886c (activeScheduleChange).
+// ThermostatServer.ts:2120-2128 at effbe2151 (activeScheduleChange).
 func (s *ThermostatServer) emitActiveScheduleChange(ctx context.Context, previous, current []byte) {
 	if s.features&tdef.FeatureEvents == 0 || sameHandle(previous, current) {
 		return
@@ -340,7 +332,7 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()
-	s.runningMode = mode
+	s.runningMode = tdef.ThermostatRunningModeEnum(mode)
 	after := s.eventStateLocked()
 	s.mu.Unlock()
 	if before.runningMode != after.runningMode {
@@ -355,15 +347,15 @@ func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.
 // reports whether it moved; the caller holds s.mu and emits the
 // RunningModeChange through emitChanges. Auto and the other modes leave
 // it to the host ([ThermostatServer.SetThermostatRunningMode]). Mirrors
-// matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1653,
-// :1661-1673 at db91886c (#handleSystemModeChange on systemMode$Changed;
+// matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1645,
+// :1653-1665 at effbe2151 (#handleSystemModeChange on systemMode$Changed;
 // W3-clua1-01).
-func (s *ThermostatServer) followSystemModeLocked(mode uint8) bool {
+func (s *ThermostatServer) followSystemModeLocked(mode tdef.SystemModeEnum) bool {
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
 		return false
 	}
 	var running tdef.ThermostatRunningModeEnum
-	switch tdef.SystemModeEnum(mode) {
+	switch mode {
 	case tdef.SystemModeOff:
 		running = tdef.ThermostatRunningModeOff
 	case tdef.SystemModeHeat:
@@ -373,32 +365,31 @@ func (s *ThermostatServer) followSystemModeLocked(mode uint8) bool {
 	default:
 		return false
 	}
-	if s.runningMode == uint8(running) {
+	if s.runningMode == running {
 		return false
 	}
-	s.runningMode = uint8(running)
+	s.runningMode = running
 	return true
 }
 
-// localTemperatureChangeInterval is the shortest time between two
-// LocalTemperatureChange events. Mirrors matter.js
-// ThermostatServer.ts:51 at db91886c (LOCAL_TEMPERATURE_CHANGE_INTERVAL).
+// localTemperatureChangeInterval is matter.js's
+// LOCAL_TEMPERATURE_CHANGE_INTERVAL (ThermostatServer.ts:50 at effbe2151).
 const localTemperatureChangeInterval = 60 * time.Second
 
 // defaultLocalTemperatureChangeThreshold is the threshold without
 // [ThermostatConfig.LocalTemperatureChangeThreshold], in 0.01 °C. Mirrors
-// matter.js ThermostatServer.ts:3151 at db91886c
+// matter.js ThermostatServer.ts:3132 at effbe2151
 // (localTemperatureChangeThreshold = 50).
 const defaultLocalTemperatureChangeThreshold = 50
 
 // localTempEvent is the state of the LocalTemperatureChange event, guarded
-// by s.mu. Mirrors matter.js ThermostatServer.ts:3377-3383 at db91886c
+// by s.mu. Mirrors matter.js ThermostatServer.ts:3358-3364 at effbe2151
 // (lastReportedLocalTemperature, lastLocalTemperatureReportAt,
 // localTemperatureChangeTimer). Before the first
 // [ThermostatServer.SetEndpoint] (started false) a change of
 // LocalTemperature is the configuration: it becomes the reported value
 // and emits nothing, as matter.js takes the configured value as reported
-// when the behavior initializes (:2190).
+// when the behavior initializes (:2182).
 type localTempEvent struct {
 	// threshold is the smallest significant change, > 0 with the event.
 	threshold int16
@@ -422,19 +413,19 @@ type localTempEvent struct {
 }
 
 // servesLocalTemperatureChange reports whether the selection has the
-// event: TEVT without LTNE (thermostat-cluster.element.ts:292 at db91886c,
+// event: TEVT without LTNE (thermostat-cluster.element.ts:292 at effbe2151,
 // "P, TEVT & !LTNE").
 func (s *ThermostatServer) servesLocalTemperatureChange() bool {
 	return s.features&tdef.FeatureEvents != 0 && s.features&tdef.FeatureLocalTemperatureNotExposed == 0
 }
 
 // checkLocalTemperatureChangeThreshold refuses a threshold of 0 or below.
-// Mirrors matter.js ThermostatServer.ts:2194-2200 at db91886c
+// Mirrors matter.js ThermostatServer.ts:2186-2192 at effbe2151
 // (#assertLocalTemperatureChangeThreshold: finite and greater than 0;
 // every int16 is finite).
 func checkLocalTemperatureChangeThreshold(threshold int16) error {
 	if threshold <= 0 {
-		return fmt.Errorf("thermo: localTemperatureChangeThreshold is %d but must be a finite number greater than 0", threshold)
+		return fmt.Errorf("thermo: localTemperatureChangeThreshold %d is not above 0", threshold)
 	}
 	return nil
 }
@@ -460,7 +451,7 @@ func (s *ThermostatServer) initLocalTemperatureChange(threshold *int16) error {
 // reconcile queued to the start's events. A setpoint the initial reconcile
 // moved is a change of the start; inferred from matter.js's setpoint
 // reactions, which are installed before the initialization commits
-// (ThermostatServer.ts:2142-2179 at db91886c); no matter.js test asserts
+// (ThermostatServer.ts:2134-2171 at effbe2151); no matter.js test asserts
 // these events.
 func (s *ThermostatServer) queueReconcileEvents() {
 	for _, e := range s.pendingSetpointEvents {
@@ -476,7 +467,7 @@ func (s *ThermostatServer) queueReconcileEvents() {
 // threshold kept. A change waiting for the end of the 60 s window is
 // judged against the new threshold when the window ends; the change of the
 // threshold itself reports nothing. Mirrors matter.js
-// ThermostatServer.ts:2187-2188 at db91886c (the threshold checked at the
+// ThermostatServer.ts:2179-2180 at effbe2151 (the threshold checked at the
 // start and on every change, before it commits).
 func (s *ThermostatServer) SetLocalTemperatureChangeThreshold(threshold int16) error {
 	if s.servesLocalTemperatureChange() {
@@ -490,9 +481,9 @@ func (s *ThermostatServer) SetLocalTemperatureChangeThreshold(threshold int16) e
 	return nil
 }
 
-// localTemperatureChanged is a stored change of LocalTemperature to v
-// (nil for null): reported at once, held back to the end of the window, or
-// nothing. The caller does not hold s.mu.
+// localTemperatureChanged is a stored change of LocalTemperature to v (nil
+// for null): reported at once, kept until the window closes, or nothing. The
+// caller does not hold s.mu.
 func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16) {
 	if !s.servesLocalTemperatureChange() {
 		return
@@ -511,7 +502,7 @@ func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16
 // nothing pending; a significant one is reported when 60 s passed since
 // the last report (or there was none), else a timer waits for the rest of
 // the window. Mirrors matter.js
-// ThermostatServer.ts:2207-2229 at db91886c (#handleLocalTemperatureChange).
+// ThermostatServer.ts:2199-2221 at effbe2151 (#handleLocalTemperatureChange).
 // A deferred report goes out under ctx entered, its origin kept
 // (hostcall.Enter): it outlives the change.
 func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *int16) bool {
@@ -546,7 +537,7 @@ func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *
 // localTemperatureTimerFired runs the decision again on the value
 // LocalTemperature has when the window ends: a timer that expires early
 // waits for the rest, a change no longer significant is dropped. Mirrors
-// matter.js ThermostatServer.ts:2231-2233 at db91886c
+// matter.js ThermostatServer.ts:2223-2225 at effbe2151
 // (#handlePendingLocalTemperatureChange).
 func (s *ThermostatServer) localTemperatureTimerFired(gen uint64) {
 	s.mu.Lock()
@@ -568,7 +559,7 @@ func (s *ThermostatServer) localTemperatureTimerFired(gen uint64) {
 // significantly from the last reported value: a switch between null and a
 // value whatever the threshold, else a difference of at least the
 // threshold. Mirrors matter.js
-// ThermostatServer.ts:2245-2251 at db91886c (#isSignificantLocalTemperatureChange).
+// ThermostatServer.ts:2237-2243 at effbe2151 (#isSignificantLocalTemperatureChange).
 func (s *ThermostatServer) significantLocalTemperatureLocked(v *int16) bool {
 	reported := s.ltEvent.reported
 	if v == nil || reported == nil {
@@ -588,7 +579,7 @@ func (s *ThermostatServer) stopLocalTemperatureTimerLocked() {
 }
 
 // emitLocalTemperatureChange emits the event of v (nil for null). Mirrors
-// matter.js ThermostatServer.ts:2235-2239 at db91886c
+// matter.js ThermostatServer.ts:2227-2231 at effbe2151
 // (#reportLocalTemperatureChange).
 func (s *ThermostatServer) emitLocalTemperatureChange(ctx context.Context, v *int16) {
 	cur := spec.Nullable[int16]{Null: v == nil}

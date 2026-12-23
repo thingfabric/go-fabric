@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -9,7 +9,7 @@ import "fmt"
 // GroupKeyManagement servers, and the defaults a zero value takes. matter.js
 // keeps each of them as server state the node's configuration may set
 // (AccessControlServer.ts:56-66 initialize,
-// GroupKeyManagementServer.ts:613-614 at db91886c); the constants below are
+// GroupKeyManagementServer.ts:788-789 at effbe2151); the constants below are
 // those defaults.
 const (
 	// DefaultAccessControlEntriesPerFabric is the attribute's value when

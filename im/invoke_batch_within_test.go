@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -11,7 +11,7 @@ import (
 
 // TestValidateInvokeBatchWithin: the batch limit is the node's own
 // MaxPathsPerInvoke, 0 being DefaultMaxPathsPerInvoke (matter.js
-// InteractionServer.ts:198, :1017).
+// InteractionServer.ts:198, :1022).
 func TestValidateInvokeBatchWithin(t *testing.T) {
 	t.Parallel()
 	batch := InvokeRequest{Invokes: []CommandInvocation{

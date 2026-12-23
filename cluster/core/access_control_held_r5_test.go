@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -17,25 +17,13 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// aclStoreNoLister is a dropACLStore seen without ListFabrics: a store
-// that cannot enumerate its fabrics, so construction marks nothing.
-type aclStoreNoLister struct{ s *dropACLStore }
-
-func (n aclStoreNoLister) ListACL(ctx context.Context, f datatype.FabricIndex) ([]store.ACLEntry, error) {
-	return n.s.ListACL(ctx, f)
-}
-
-func (n aclStoreNoLister) ReplaceACL(ctx context.Context, f datatype.FabricIndex, e []store.ACLEntry) error {
-	return n.s.ReplaceACL(ctx, f, e)
-}
-
 // TestAccessControlHeldMarkFromReadAndWrite (R5-test-5001): the Acl mark a
 // fabric's removal is reported by is set and cleared by a controller's
 // read and write too, not only at construction — a fabric without rows at
 // construction that writes Acl and is removed is reported; the same fabric
 // after it wrote an empty list is not, and is again once it writes rows;
-// a fabric seen only by a read (a store that cannot list fabrics) is
-// reported.
+// a fabric seen only by a read (one the store did not list at construction)
+// is reported.
 func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -71,51 +59,51 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Run("written", func(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, rows); err != nil {
 			t.Fatal(err)
 		}
 		st.removeFabric(uint8(f))
-		dropReports(t, a, heard, []datatype.AttributeID{accessControlAttrACL})
+		dropReports(t, a, heard, []datatype.AttributeID{acldef.AttrAcl})
 	})
 
 	t.Run("emptied, then written again", func(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, rows); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, []acldef.AccessControlEntryStruct{}); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, []acldef.AccessControlEntryStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.
 		dropReports(t, a, heard, nil)
-		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, acldef.AttrAcl, rows); err != nil {
 			t.Fatal(err)
 		}
 		st.removeFabric(uint8(f))
-		dropReports(t, a, heard, []datatype.AttributeID{accessControlAttrACL})
+		dropReports(t, a, heard, []datatype.AttributeID{acldef.AttrAcl})
 	})
 
 	t.Run("read only", func(t *testing.T) {
 		t.Parallel()
 		inner := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}}
-		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: aclStoreNoLister{inner}})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: inner})
 		if err != nil {
 			t.Fatal(err)
 		}
 		heard := threadChangeListener(t, a)
-		if _, ok := a.MatterRead(wctx, accessControlAttrACL); !ok {
+		if _, ok := a.MatterRead(wctx, acldef.AttrAcl); !ok {
 			t.Fatal("the Acl read failed")
 		}
 		inner.removeFabric(uint8(f))
-		dropReports(t, a, heard, []datatype.AttributeID{accessControlAttrACL})
+		dropReports(t, a, heard, []datatype.AttributeID{acldef.AttrAcl})
 	})
 
 	t.Run("read only, unread", func(t *testing.T) {
 		t.Parallel()
 		// The control: without the read nothing marked the fabric.
 		inner := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}}
-		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: aclStoreNoLister{inner}})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: inner})
 		if err != nil {
 			t.Fatal(err)
 		}

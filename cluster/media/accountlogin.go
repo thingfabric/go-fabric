@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media
 
@@ -51,7 +51,7 @@ func NewAccountLogin(cfg AccountLoginConfig) (*AccountLoginServer, error) {
 	return &AccountLoginServer{Server: srv}, nil
 }
 
-// EmitLoggedOut emits LoggedOut (event 0x00, critical; :21-24), which the
+// EmitLoggedOut emits LoggedOut (event 0x00, critical; account-login.element.ts:21-24), which the
 // server emits when cfg.Events lists it.
 // ctx is the host's: entered (internal/hostcall.Enter), the event's
 // emitter sees it, and the call is not abortable.

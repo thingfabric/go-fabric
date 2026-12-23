@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -39,18 +39,15 @@ import (
 // certificate server on its CertificatePort, the client server over the
 // device's certificate server.
 
-func init() {
-	for id, f := range map[datatype.ClusterID]serverFactory{
-		wrdef.ClusterID:    newRequestorServer,
-		chimedef.ClusterID: newChimeServer,
-		avdef.ClusterID:    newAvSettingsServer,
-		csdef.ClusterID:    newAvStreamServer,
-		zmdef.ClusterID:    newZonesServer,
-		wpdef.ClusterID:    newProviderServer,
-		padef.ClusterID:    newPushTransportServer,
-	} {
-		selfHeldDefaults[id] = f
-	}
+// cameraDefaults are the camera servers ([selfHeldDefaults]).
+var cameraDefaults = map[datatype.ClusterID]serverFactory{
+	wrdef.ClusterID:    newRequestorServer,
+	chimedef.ClusterID: newChimeServer,
+	avdef.ClusterID:    newAvSettingsServer,
+	csdef.ClusterID:    newAvStreamServer,
+	zmdef.ClusterID:    newZonesServer,
+	wpdef.ClusterID:    newProviderServer,
+	padef.ClusterID:    newPushTransportServer,
 }
 
 // newRequestorServer is the module's WebRtcTransportRequestor server
@@ -178,7 +175,7 @@ func newPushTransportServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := camera.PushTransportConfig{
 		Features: padef.Feature(b.opts.Features), Port: d.PushTransportPort,
-		TLSEndpoints: d.TLSEndpoints, TLSCertificates: d.TLSCertificates,
+		TLSEndpoints: d.TLSEndpoints, TLSCertificates: d.TLSCertificates, TLSHolder: b.key,
 		Clock: b.clock,
 	}
 	if av, ok := b.sibling(csdef.ClusterID).(*camera.AvStream); ok {

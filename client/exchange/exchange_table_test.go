@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -18,7 +18,7 @@ import (
 // same id each keep their own; a peer's next message reaches its exchange,
 // not a new handler. Mirrors matter.js ExchangeManager.ts:102 (#exchanges,
 // a map per session) and :400 (the lookup by session and index) at
-// db91886c (review II, R2-P2-ctr-01).
+// effbe2151 (review II, R2-P2-ctr-01).
 func TestExchangesAreKeyedBySession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -49,10 +49,10 @@ func TestExchangesAreKeyedBySession(t *testing.T) {
 	})
 }
 
-// TestInitiateSkipsAnIDInUseOnTheSession: an exchange id an open exchange
-// this node started on the session still holds is skipped; another
-// session may use it. Mirrors matter.js ExchangeManager.ts:188-198
-// (#freeExchangeIdFor) at db91886c (review II, R2-P2-ctr-01).
+// TestInitiateSkipsAnIDInUseOnTheSession: while an exchange the manager
+// opened on a session is open, the next one there gets another id; one on
+// another session may have the same. Mirrors matter.js ExchangeManager.ts:188-198
+// (#freeExchangeIdFor) at effbe2151 (review II, R2-P2-ctr-01).
 func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

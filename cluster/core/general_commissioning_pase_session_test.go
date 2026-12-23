@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -17,9 +17,8 @@ import (
 // TestGencomm_PASESessionIsCoveredOrClosed is R2-P3-pase-03: a PASE
 // session is never left open without a fail-safe — the rollback in flight
 // closes it, or its arm arms, or the arm's refusal reaches the caller,
-// which closes it (connectedhomeip: "Don't allow a PASE session to hang
-// around without a fail-safe", src/app/server/CommissioningWindowManager.cpp:240-241
-// at 6170af84).
+// which closes it (connectedhomeip evicts the PASE session when its arm
+// fails, src/app/server/CommissioningWindowManager.cpp:275-282 at 043d5633).
 //
 // The rolled-back hook plays the bridge's PASE close
 // (bridge/pase_close.go paseSessionsCloser): it names the PASE sessions
@@ -80,6 +79,6 @@ func TestGencomm_PASESessionIsCoveredOrClosed(t *testing.T) {
 		if _, ok := gc.FailSafeFabric(); stillOpen && !ok {
 			t.Fatal("PASE session 2 is open without a fail-safe: the rollback's close did not name it, and its arm armed nothing yet reported no refusal")
 		}
-		_ = gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0)
+		_ = gc.Close(context.Background())
 	})
 }

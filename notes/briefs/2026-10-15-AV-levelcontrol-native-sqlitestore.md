@@ -24,7 +24,7 @@ non-WithOnOff commands do; the OnOff coupling in `transition`/`setLevel`
 — find and cite the lines), `packages/node/src/behaviors/color-control/`
 (the hue/saturation/mireds range handling, if any — cite it; where
 matter.js has none, the helper's comment says the arithmetic is the
-attribute range's, Matter Core §3.2.7 hue 0..254 for 0..360°,
+attribute range's, Matter Application Cluster §3.2.7.2 and §3.2.7.3, hue 0..254 for 0..360°,
 saturation 0..254 for 0..100 %),
 `packages/node/src/storage/server/ServerEndpointStores.ts` (`:13`,
 `:37-43`, `:101-103`, `:156-158`, `:170-183`). Guards: `make ci`,

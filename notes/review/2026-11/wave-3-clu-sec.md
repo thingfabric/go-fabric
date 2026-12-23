@@ -51,8 +51,8 @@ References: matter.js `packages/protocol/src/action/server/AccessControl.ts:358-
 (`authorizeWrite`: `if (!session.fabric) throw new WriteError(…, "Permission
 denied: No accessing fabric", Status.UnsupportedAccess)`), with
 `:524` marking every `F`/`S` attribute `fabricScoped`; chip
-`src/app/WriteHandler.cpp:805-811` ("a fabric-scoped list and there is no
-accessing fabric → UNSUPPORTED_ACCESS"). Neither consults the entry's own
+`src/app/WriteHandler.cpp:805-811` (UNSUPPORTED_ACCESS for a fabric-scoped
+list without an accessing fabric, Core §8.7.3.2). Neither consults the entry's own
 FabricIndex.
 
 Fix: in both branches, `filtered, fabric, request := im.LookupFabricFilter(ctx)`
@@ -187,10 +187,10 @@ Confidence: confirmed.
 Administer caller, and a Manage caller's malformed key answers
 ConstraintError instead of Failure.
 
-Reference: matter.js `IcdManagementServer.ts:59-61` ("Drop the length bound on
-the verificationKey so a malformed key fails #assertMayModify's byte
-comparison rather than being rejected with ConstraintError before the handler
-runs"), `:756-763`.
+Reference: matter.js `IcdManagementServer.ts:59-61` (no length bound on the verificationKey:
+a malformed key reaches
+the handler and fails the comparison
+in #assertMayModify), `:756-763`.
 
 Fix: relax the decode bound for `VerificationKey` in the ICD server's
 request binding (a generator exception, as matter.js's `.with` override is).

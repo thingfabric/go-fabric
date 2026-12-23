@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package groups
 
@@ -14,23 +14,21 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The Interaction Model face of a [Sender]: the requests a group can carry.
-// Mirrors matter.js ClientGroupInteraction
-// (packages/node/src/node/client/ClientGroupInteraction.ts at db91886c):
-// a group message names no endpoint, nobody answers it, and reads,
-// subscriptions and timed requests are refused — so the Sender offers
-// Invoke and Write only, each without a response.
+// What a [Sender] can carry of the Interaction Model: Invoke and Write,
+// without an endpoint and without an answer. The rest needs one node to
+// answer, and matter.js ClientGroupInteraction refuses it
+// (packages/node/src/node/client/ClientGroupInteraction.ts at effbe2151).
 
 // RequestOptions configures [Sender.Invoke] and [Sender.Write].
 type RequestOptions struct {
 	// Timed asks for a timed request, which a group refuses
 	// ([ErrInvalidGroupOperation]; ClientGroupInteraction.ts:48-50,
-	// :74-76).
+	// ClientGroupInteraction.ts:74-76).
 	Timed bool
 	// DisableListChunking writes a list value as one AttributeDataIB; by
 	// default a group write lists a list value REPLACE-ALL with the empty
 	// list and one append per element, as a unicast write does (matter.js
-	// Write.ts chunkLists = true, :67, :162-184 at db91886c).
+	// Write.ts chunkLists = true, :67, :162-184 at effbe2151).
 	DisableListChunking bool
 	// OmitFalseFlags leaves the false TimedRequest out of the request (the
 	// SuppressResponse a group request carries is true and stays). Without
@@ -38,9 +36,9 @@ type RequestOptions struct {
 	// unknown ([im.RequestFlagsForSending] with group set). Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// db91886c), which a group request carries through ClientInteraction
+	// effbe2151), which a group request carries through ClientInteraction
 	// (ClientGroupInteraction.ts:79) to the same rule
-	// (InteractionMessenger.ts:1594-1598).
+	// (InteractionMessenger.ts:1647-1651).
 	OmitFalseFlags bool
 }
 
@@ -57,7 +55,7 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 		return fmt.Errorf("%w: an invoke needs a request", ErrInvalidGroupOperation)
 	}
 	if opts.Timed {
-		return fmt.Errorf("%w: timed requests are not supported for group address invokes", ErrInvalidGroupOperation)
+		return fmt.Errorf("%w: a group invoke cannot be timed", ErrInvalidGroupOperation)
 	}
 	cluster, command := req.RequestCommand()
 	path := im.WildcardCommandPath{Cluster: cluster, Command: command}
@@ -80,7 +78,7 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 
 // logInvoke logs a group invoke as it leaves, naming the group and the
 // multicast address it goes to. Mirrors matter.js packages/protocol/src/
-// action/client/ClientInteraction.ts:513-526 at db91886c, which logs every
+// action/client/ClientInteraction.ts:514-527 at effbe2151, which logs every
 // invoke at info, and peerAddressDiagnostic (:105-114), which adds the group
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
@@ -103,15 +101,15 @@ func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 // one append per element — unless the attribute is AccessControl's ACL or
 // Extension or opts.DisableListChunking is set: ClientGroupInteraction.write
 // hands the request to ClientInteraction.write
-// (ClientGroupInteraction.ts:44-68 at db91886c), whose Write() builder
+// (ClientGroupInteraction.ts:44-68 at effbe2151), whose Write() builder
 // chunks a list as a unicast write does (Write.ts:162-184). The encoding is
 // im.WriteRequest.MarshalTLV's.
 func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value spec.Encodable, opts RequestOptions) error {
 	if opts.Timed {
-		return fmt.Errorf("%w: timed requests are not supported for group address writes", ErrInvalidGroupOperation)
+		return fmt.Errorf("%w: a group write cannot be timed", ErrInvalidGroupOperation)
 	}
 	if path.HasEndpoint || !path.HasCluster || !path.HasAttribute {
-		return fmt.Errorf("%w: not all attribute write paths are valid for group address writes", ErrInvalidGroupOperation)
+		return fmt.Errorf("%w: the path of a group write names cluster and attribute and no endpoint", ErrInvalidGroupOperation)
 	}
 	if value == nil {
 		return fmt.Errorf("%w: a write needs a value", ErrInvalidGroupOperation)

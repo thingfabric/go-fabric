@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js
 // packages/node/test/behavior/state/managed/values/ValuePatcherTest.ts at
@@ -55,9 +55,9 @@ const featureEXT = 1 << 0
 
 var widgetStruct = &spec.Struct{Name: "WidgetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Id", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(schema.ConfMandatory)},
-	{ID: 1, Name: "Extra", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(schema.ConfOptionalIf, name("EXT")), Default: float64(4)},
-	{ID: 2, Name: "Required", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: name("EXT"), Default: float64(7)},
-	{ID: 4, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "Marked", Bit: 0, Width: 1}}}}, Conformance: op(schema.ConfMandatory), Default: float64(1)},
+	{ID: 1, Name: "Extra", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(schema.ConfOptionalIf, name("EXT")), Default: spec.NumberDefault(4)},
+	{ID: 2, Name: "Required", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: name("EXT"), Default: spec.NumberDefault(7)},
+	{ID: 4, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "Marked", Bit: 0, Width: 1}}}}, Conformance: op(schema.ConfMandatory), Default: spec.NumberDefault(1)},
 	{ID: 3, Name: "Tags", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindUint, Bits: 16}}}, Conformance: op(schema.ConfMandatory), Default: spec.EmptyListDefault{}},
 }}
 
@@ -185,8 +185,8 @@ func TestValuePatcherParityMatterJS(t *testing.T) {
 	})
 
 	t.Run("applies a fallback in the units the datatype encodes", func(t *testing.T) {
-		// The schema states 26°C; state carries the wire units of the
-		// temperature datatype.
+		// 26 °C is the default; a temperature is held in hundredths of a
+		// degree.
 		if got := patchPreset(t, tstatdef.FeatureCooling); got.CoolingSetpoint == nil || *got.CoolingSetpoint != 2600 {
 			t.Fatalf("CoolingSetpoint %v; want 2600", got.CoolingSetpoint)
 		}

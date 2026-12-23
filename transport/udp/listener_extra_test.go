@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Extra coverage tests targeting the addr == "" default-address
 // branches in listener.go. These assert the pure bindAddr resolution

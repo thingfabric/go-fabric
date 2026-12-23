@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -17,7 +17,7 @@ import (
 // its Status is not Success. matter.js: TlvStatus.ts:15 (status is a
 // TlvField), TlvCommandStatus.ts:16-17 and TlvAttributeStatus.ts:16-17
 // (both members TlvField), TlvObject.ts:131 / :261
-// (ValidationMandatoryFieldMissingError), at db91886c.
+// (ValidationMandatoryFieldMissingError), at effbe2151.
 func TestClientDecodersRefuseMissingMandatoryMembers(t *testing.T) {
 	t.Parallel()
 	ctx := tlv.ContextTag

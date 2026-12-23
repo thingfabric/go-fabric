@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cli
 
@@ -47,7 +47,7 @@ func newInPlaceOTAApplier() *inPlaceOTAApplier {
 // declared, and a short wait after an announcement.
 func (a *inPlaceOTAApplier) otaConfig(dir string) *node.OTAConfig {
 	quick := 250 * time.Millisecond
-	return &node.OTAConfig{Dir: dir, Applier: a, CanConsent: true, AnnouncedUpdateQueryDelay: &quick}
+	return &node.OTAConfig{Dir: dir, Applier: a, CanConsent: true, AnnouncedUpdateQueryDelay: quick}
 }
 
 // bind hands the applier its node and ends its restart before the node

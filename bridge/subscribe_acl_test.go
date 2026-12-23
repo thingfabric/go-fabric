@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -37,6 +37,7 @@ import (
 // in-memory entry set, mirroring how a single matter/store.Store
 // instance serves both roles in production.
 type aclStoreFake struct {
+	noACLExtensions
 	entries []store.ACLEntry
 }
 
@@ -56,9 +57,14 @@ func (f *aclStoreFake) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ [
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*aclStoreFake) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}, {FabricIndex: 2}}, nil
+}
+
 // accessControlACLPath is the AccessControl.ACL attribute (endpoint 0,
 // cluster 0x001F, attribute 0x0000) — the fabric-sensitive path
-// readAuthorizedResults exists to protect (Matter §9.10.5.3: ACL/Extension
+// readAuthorizedResults exists to protect (Matter §9.10.6: ACL/Extension
 // require Administer).
 func accessControlACLPath() im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
@@ -277,3 +283,13 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 		}
 	}
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, store.SettingKey, string) error { return nil }

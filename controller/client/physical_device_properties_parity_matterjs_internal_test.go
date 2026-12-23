@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/peer/PhysicalDevicePropertiesTest.ts
 // at 862ad75f: the subscription interval bounds the controller derives from
@@ -41,7 +41,7 @@ func threadPre13() Properties {
 
 // bounds is subscriptionIntervalBoundsFor({ properties, request }).
 func bounds(p Properties, reqFloor, reqCeiling *time.Duration) (floor, ceiling time.Duration) {
-	return intervalBounds(p, reqFloor, reqCeiling, rand.Float64, slog.New(slog.DiscardHandler))
+	return intervalBounds(p, bound(reqFloor), bound(reqCeiling), rand.Float64, slog.New(slog.DiscardHandler))
 }
 
 // expectJittered is PhysicalDevicePropertiesTest.ts:128-133: up to

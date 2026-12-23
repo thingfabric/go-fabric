@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media
 
@@ -65,8 +65,8 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 	return s, nil
 }
 
-// EmitTargetUpdated emits TargetUpdated (event 0x00, info; :31-39), which
-// the server emits when cfg.Events lists it.
+// EmitTargetUpdated emits TargetUpdated (event 0x00, info;
+// target-navigator.element.ts:31-39 at effbe2151), which the server emits when cfg.Events lists it.
 // ctx is the host's: entered (internal/hostcall.Enter), the event's
 // emitter sees it, and the call is not abortable.
 func (s *TargetsServer) EmitTargetUpdated(ctx context.Context, ev targetdef.TargetUpdatedEvent) error {

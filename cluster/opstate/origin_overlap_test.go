@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package opstate_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 
@@ -16,27 +17,33 @@ import (
 )
 
 // overlapHost answers Stop at once and holds Pause until release; each
-// moves the state through the host setter, as a device's handler does.
+// moves the state through the host setter with the command's context, as a
+// device's handler does.
 type overlapHost struct {
 	srv     *opstate.Server
 	entered chan struct{}
 	release chan struct{}
 }
 
-func (h *overlapHost) HandleOperationalCommand(_ context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
+func (h *overlapHost) HandleOperationalCommand(ctx context.Context, cmd opstate.Command) (opstate.ErrorState, error) {
 	switch cmd {
 	case opstate.CommandPause:
 		close(h.entered)
 		<-h.release
-		return opstate.ErrorState{}, h.srv.SetOperationalState(context.Background(), opstate.StatePaused)
+		if err := h.srv.SetOperationalState(ctx, opstate.StatePaused); err != nil {
+			return opstate.ErrorState{}, err
+		}
+		// The device's own report, from elsewhere while the command runs.
+		return opstate.ErrorState{}, h.srv.SetOperationalState(context.Background(), opstate.StateRunning)
 	default:
-		return opstate.ErrorState{}, h.srv.SetOperationalState(context.Background(), opstate.StateStopped)
+		return opstate.ErrorState{}, h.srv.SetOperationalState(ctx, opstate.StateStopped)
 	}
 }
 
 // TestACommandThatEndsKeepsAnotherCommandsOrigin (R2-P6-conc-1509): the
 // changes a command's handler makes are the command's, though another
-// command ended while it ran.
+// command ended while it ran, and a report made without the command's
+// context is the host's, though the command still runs.
 func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	t.Parallel()
 	h := &overlapHost{entered: make(chan struct{}), release: make(chan struct{})}
@@ -71,12 +78,7 @@ func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(origins) != 2 {
-		t.Fatalf("%d changes, want Stop's and Pause's", len(origins))
-	}
-	for i, o := range origins {
-		if o != contract.OriginCommand {
-			t.Errorf("change %d has origin %v, want the command's", i, o)
-		}
+	if want := []contract.Origin{contract.OriginCommand, contract.OriginCommand, contract.OriginHostSet}; !slices.Equal(origins, want) {
+		t.Errorf("origins %v, want Stop's, Pause's and the device's %v", origins, want)
 	}
 }

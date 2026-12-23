@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -20,7 +20,7 @@ func TestUnparsableHeadersWarnOncePerInterval(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
 	b := &Bridge{logger: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))}
-	src := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	src := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	for range 50 {
 		if err := b.dispatch(context.Background(), []byte{0x00, 0x00}, src); err == nil {
 			t.Fatal("a two-byte datagram parsed")

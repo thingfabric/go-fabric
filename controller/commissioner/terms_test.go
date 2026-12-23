@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -160,7 +160,7 @@ func TestTermsRequirementRead(t *testing.T) {
 
 // TestTermsRequirementReadPaths: the requirement rides the second read of
 // step 0.1 — seven paths, within the nine a server has to accept
-// (CHIPDeviceController.cpp:2581-2582 at 6170af84) — on the root endpoint.
+// (CHIPDeviceController.cpp:2680-2681 at 043d5633) — on the root endpoint.
 func TestTermsRequirementReadPaths(t *testing.T) {
 	t.Parallel()
 	dev := &termsDevice{}
@@ -219,7 +219,7 @@ func TestTermsRequiredBeforeArmFailSafe(t *testing.T) {
 // TestGeneralCommissioningErrorTyped: every refused GeneralCommissioning
 // command is a *GeneralCommissioningError carrying the command and the
 // code, its message matter.js's (#ensureGeneralCommissioningSuccess,
-// ControllerCommissioningFlow.ts:712-719), matching ErrCommissioning and a
+// ControllerCommissioningFlow.ts:741-748), matching ErrCommissioning and a
 // *CommissioningError of that message.
 func TestGeneralCommissioningErrorTyped(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -15,12 +15,12 @@ import (
 
 // ServiceTypeCommissioner is the commissioner discovery service label,
 // Matter §4.3.3: matter.js MATTER_COMMISSIONER_SERVICE_QNAME
-// (packages/protocol/src/mdns/MdnsConsts.ts:12 at db91886c).
+// (packages/protocol/src/mdns/MdnsConsts.ts:12 at effbe2151).
 const ServiceTypeCommissioner = "_matterd._udp"
 
 // CommissionerServiceConfig drives [BuildCommissionerService]: matter.js's
 // ServiceDescription.Commissioner (packages/protocol/src/advertisement/
-// ServiceDescription.ts:94-110 at db91886c) — a ProductDescription whose
+// ServiceDescription.ts:94-110 at effbe2151) — a ProductDescription whose
 // device type is optional — and the advertiser's omitPrivateDetails.
 type CommissionerServiceConfig struct {
 	// InstanceID is the instance label's 8 random bytes, rendered as 16
@@ -52,11 +52,12 @@ type CommissionerServiceConfig struct {
 // BuildCommissionerService is the `_matterd._udp` record a commissioner
 // advertises, Matter §4.3.3. It mirrors matter.js's
 // CommissionerMdnsAdvertisement (packages/protocol/src/advertisement/
-// mdns/CommissionerMdnsAdvertisement.ts at db91886c): the instance
-// `<id>._matterd._udp.local` (:24-30, MdnsConsts.ts:46), the `_V<vendor>`
-// subtype unless privacy masked (:41-45), the `_T<deviceType>` subtype when
-// a device type is given (:47-52), and the TXT keys DN, DT and — unless
-// privacy masked — VP as `<vendor>+<product>` (:57-71). The session
+// mdns/CommissionerMdnsAdvertisement.ts at effbe2151): the instance
+// `<id>._matterd._udp.local` (CommissionerMdnsAdvertisement.ts:24-30, MdnsConsts.ts:46), the `_V<vendor>`
+// subtype unless privacy masked (CommissionerMdnsAdvertisement.ts:41-45), the `_T<deviceType>` subtype when
+// a device type is given (CommissionerMdnsAdvertisement.ts:47-52), and the TXT keys DN, DT and — unless
+// privacy masked — VP as `<vendor>+<product>`
+// (CommissionerMdnsAdvertisement.ts:57-71). The session
 // intervals are not advertised: matter.js omits SII, SAI and SAT at their
 // defaults (MdnsAdvertisement.ts:187-208), which a controller of this
 // module uses, and the T key is operational only (:212-215).

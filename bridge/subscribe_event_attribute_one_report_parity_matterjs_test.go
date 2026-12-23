@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 // An attribute change and an event that are due together reach the
 // subscriber in one ReportData: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
+// packages/node/src/node/server/ServerSubscription.ts:543-560 at effbe2151
 // (#sendUpdate takes the attribute filter and the events' minimum number
 // in one pass and calls #sendUpdateMessage once) and :898-925, :964-974
 // (#iterateDataUpdate yields the attributes, then the events, into one
@@ -38,17 +38,11 @@ func answerOngoingReport(t *testing.T, b *Bridge, sessionID datatype.SessionID, 
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		b.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			ek, ok := k.(mrp.ExchangeKey)
-			if ok && ek.SessionID == sessionID && ek.Initiator {
-				key, found = ek, true
-			}
-			return !found
-		})
+		var found bool
+		key, found = b.routing.reportWait(sessionID)
 		return found
 	})
-	if !b.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
+	if !b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, status) {
 		t.Fatal("the StatusResponse found no waiting report")
 	}
 }
@@ -70,7 +64,7 @@ func readReportData(t *testing.T, peerConn deadlineConn, peerSess *channel.Sessi
 	if err != nil {
 		t.Fatalf("UnmarshalHeader: %v", err)
 	}
-	plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+	plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 	if err != nil {
 		t.Fatalf("peer.Decrypt: %v", err)
 	}
@@ -121,10 +115,10 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.reports.targetMap().Store(sub.ID, subTarget{
+		b.plantTarget(sub.ID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		t0 := time.Now()
 		sub.TouchLastReport(t0)

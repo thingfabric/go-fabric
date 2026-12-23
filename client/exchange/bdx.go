@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -22,7 +22,7 @@ import (
 // ([Exchange.SetQueueNotifier]): the notifier sees each message as Receive
 // will return it. It reports Reliable for an exchange on a TCP session, the
 // one on which an OTA requestor asks for its larger blocks
-// (cluster/core.OtaProviderSession.OpenExchange).
+// (cluster/core.OTAProviderSession.OpenExchange).
 type BDXExchange struct {
 	x      *Exchange
 	notify atomic.Pointer[func(bdx.Message)]

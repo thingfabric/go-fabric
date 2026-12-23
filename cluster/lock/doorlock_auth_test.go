@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package lock_test
 
@@ -166,7 +166,7 @@ func (r stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { 
 // at effbe2151: unlockDoor passes request.pinCode to #actuate (:198-201),
 // #authorize identifies it without a feature test (:1049-1080), an unknown
 // PIN is #refuseWrongCode (:1175-1190), a known one runs #authorizeUser.
-// matter.js's base fixture carries no COTA either (DoorLockServerTest.ts:62).
+// matter.js's base fixture carries no COTA either (DoorLockServerTest.ts:66).
 func TestLockCommandPinIsCheckedWithoutCOTA(t *testing.T) {
 	t.Parallel()
 	f := setUpScheduledLock(t, func(c *lock.Config) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess },

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -43,7 +43,7 @@ func TestInvokeBatch(t *testing.T) {
 			}})
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
-			n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{})
+			n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 			if err != nil {
 				t.Fatal(err)
 			}

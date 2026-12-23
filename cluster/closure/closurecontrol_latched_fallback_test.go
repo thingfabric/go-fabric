@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package closure_test
 
@@ -17,7 +17,7 @@ import (
 // Latch and Speed the server ignores falls back to the outstanding target
 // — but not while the closure is latched: driving it there would move a
 // latched closure without the unlatch chip's latched rule demands of a
-// Position change (ClosureControlCluster.cpp:607-620 at 6170af84). The
+// Position change (ClosureControlCluster.cpp:612-625 at 043d5633). The
 // command answers SUCCESS and changes nothing, as it does without an
 // outstanding target (review II, R2-P1-clu-06).
 func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {

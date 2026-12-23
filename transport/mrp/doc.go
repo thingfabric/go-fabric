@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package mrp implements the Matter Message Reliability Protocol per
 // Matter Core Specification §4.12.
@@ -17,7 +17,7 @@
 //   - Standalone-ACK synthesis ([AckTracker]) when no payload is
 //     queued to piggyback the acknowledgement on. The dispatcher
 //     drains [AckTracker.Due] and emits a Secure-Channel
-//     StandaloneAck per Matter §4.12.7 (opcode [StandaloneAckOpcode]
+//     StandaloneAck per Matter §4.12.7.1 (opcode [StandaloneAckOpcode]
 //     under [SecureChannelProtocolID]).
 //
 // The primitives in this package are stateful but I/O-free. The bridge

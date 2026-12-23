@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -56,7 +56,7 @@ func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
 	b := &Bridge{clock: c}
 	key := mrp.ExchangeKey{SessionID: 7, ExchangeID: 9}
-	first := b.chunkWriteTransaction(key, true)
+	first := b.routing.chunk(key, clock.MonotonicOf(b.clk()))
 	if first == nil {
 		t.Fatal("no transaction for the first chunk")
 	}
@@ -64,12 +64,12 @@ func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 	if !b.writeContinues(key) {
 		t.Error("after a forward wall step the write does not continue")
 	}
-	if got := b.chunkWriteTransaction(key, true); got != first {
+	if got := b.routing.chunk(key, clock.MonotonicOf(b.clk())); got != first {
 		t.Error("after a forward wall step the next chunk got a fresh transaction")
 	}
 
 	abandoned := mrp.ExchangeKey{SessionID: 8, ExchangeID: 1}
-	if b.chunkWriteTransaction(abandoned, true) == nil {
+	if b.routing.chunk(abandoned, clock.MonotonicOf(b.clk())) == nil {
 		t.Fatal("no transaction for the abandoned write")
 	}
 	c.advance(writeTxTTL+time.Second, -time.Hour)
@@ -87,12 +87,10 @@ func TestTimedSweepIntervalIsMonotonic(t *testing.T) {
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
 	b := &Bridge{clock: c}
 	b.sweepTimedDeadlines()
-	b.routing.timedDeadlines.Store(timedKey{sessionID: 1, exchangeID: 1}, c.Now().Add(-2*time.Hour))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 1, ExchangeID: 1}, c.Now().Add(-2*time.Hour))
 	c.advance(timedSweepInterval+time.Second, -time.Hour)
 	b.sweepTimedDeadlines()
-	n := 0
-	b.routing.timedDeadlines.Range(func(any, any) bool { n++; return true })
-	if n != 0 {
+	if n := timedDeadlineCount(&b.routing); n != 0 {
 		t.Errorf("after a backward wall step and a sweep interval, %d elapsed deadlines remain", n)
 	}
 }

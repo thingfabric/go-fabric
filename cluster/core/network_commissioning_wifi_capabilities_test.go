@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -76,7 +76,7 @@ func TestWiFiLinkWatcherMovesTheNetworkState(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newCapableDriver("home")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestFailSafeExpiryDisconnectsWithoutACommittedNetwork(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newCapableDriver("away")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestFailSafeExpiryDisconnectsWithoutACommittedNetwork(t *testing.T) {
 	}
 	awaitJoin(t, d.linkDriver)
 	armed.Store(false)
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	clk.Advance(0)
 	awaitDisconnect(t, d)
 	if d.on() != "" || d.disconnectCount() != 1 {
@@ -149,7 +149,7 @@ func TestFailSafeExpiryDisconnectsAfterAFailedRejoin(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newCapableDriver("home", "new")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk})
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestFailSafeExpiryDisconnectsAfterAFailedRejoin(t *testing.T) {
 	d.reachable["home"] = false
 	d.linkDriver.mu.Unlock()
 	armed.Store(false)
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	clk.Advance(0)
 	if got := awaitJoin(t, d.linkDriver); got != "home" {
 		t.Fatalf("the expiry rejoined %q, want home", got)
@@ -181,10 +181,10 @@ func TestWiFiOnConnectedRunsAfterASuccessfulJoin(t *testing.T) {
 	var armed atomic.Bool
 	var joined atomic.Int32
 	d := newCapableDriver("home")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clocktest.New(time.Unix(1_700_000_000, 0)),
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d, Clock: clocktest.New(time.Unix(1_700_000_000, 0)),
 		OnConnected: func(context.Context) { joined.Add(1) },
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package measurement
 
@@ -201,7 +201,7 @@ func airQualityServers(class contract.MeasurementClass, build func(f contract.Fl
 // powerSourceServers materialises PowerSource (0x002F). A battery has no
 // endpoint of its own — it rides on the endpoint of the device it
 // powers, and mc.EndpointID names that endpoint. EndpointList (Matter
-// §11.7.6.20) must report it, so the id is stamped here, immediately
+// §11.7.7.32) must report it, so the id is stamped here, immediately
 // after construction: the assembler rebuilds these servers on every
 // dispatch, so a stamp applied further out would not survive.
 //
@@ -237,8 +237,8 @@ func powerSourceServers(src any, mc contract.MeasurementContext) []contract.Clus
 }
 
 // genericSwitchServers materialises Switch (0x003B) for a momentary
-// press source: the cluster/switch server, the port of matter.js
-// SwitchServer.ts. Unlike every other built-in it needs mc.EndpointID at
+// press source: the cluster/switch server, with the behaviour of
+// matter.js SwitchServer.ts. Unlike every other built-in it needs mc.EndpointID at
 // construction rather than after it: the server emits events, and a Matter
 // event carries the endpoint as its routing key, so the cluster must know
 // the endpoint before it can report its first press.

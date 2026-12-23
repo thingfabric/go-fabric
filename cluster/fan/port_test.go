@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fan_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -89,5 +90,34 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	}
 	if len(p.steps) != 1 || p.steps[0].Wrap == nil || !*p.steps[0].Wrap {
 		t.Errorf("the Stepper saw %+v, want one Step with Wrap", p.steps)
+	}
+}
+
+// scribblingPort changes the patch it is handed.
+type scribblingPort struct{ genPort }
+
+func (p *scribblingPort) ApplyFanSettings(_ context.Context, patch fandef.Patch) error {
+	*patch.FanMode = fandef.FanModeLow
+	*patch.PercentSetting = spec.ValueOf(uint8(50))
+	return nil
+}
+
+// TestPortMayKeepItsPatch: the patch is the host's; what it does with it
+// does not change which attributes the write names.
+func TestPortMayKeepItsPatch(t *testing.T) {
+	t.Parallel()
+	half := uint8(50)
+	p := &scribblingPort{genPort{state: fandef.State{FanMode: fandef.FanModeLow, PercentSetting: &half}}}
+	srv, err := fan.New(fan.Config{Source: p, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	changed, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOff))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []datatype.AttributeID{fandef.AttrFanMode, fandef.AttrPercentSetting}; !slices.Equal(changed, want) {
+		t.Errorf("changed %v, want %v", changed, want)
 	}
 }

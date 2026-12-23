@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
 import (
 	"context"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -15,48 +15,6 @@ import (
 type target struct {
 	nodeID     datatype.NodeID
 	endpointID datatype.EndpointNumber
-}
-
-// callCluster names the cluster a deviceCall goes to.
-type callCluster uint8
-
-// The two camera clusters the manager invokes.
-const (
-	clusterAVSM callCluster = iota + 1
-	clusterProvider
-)
-
-// The commands, spelled as matterjs-server's manager names them, so a test
-// reads like its source.
-const (
-	cmdVideoStreamAllocate      = "videoStreamAllocate"
-	cmdVideoStreamDeallocate    = "videoStreamDeallocate"
-	cmdAudioStreamAllocate      = "audioStreamAllocate"
-	cmdAudioStreamDeallocate    = "audioStreamDeallocate"
-	cmdSnapshotStreamAllocate   = "snapshotStreamAllocate"
-	cmdSnapshotStreamDeallocate = "snapshotStreamDeallocate"
-	cmdCaptureSnapshot          = "captureSnapshot"
-	callProvideOffer            = "provideOffer"
-	callSolicitOffer            = "solicitOffer"
-	callEndSession              = "endSession"
-	callProvideAnswer           = "provideAnswer"
-	callProvideIceCandidates    = "provideIceCandidates"
-)
-
-// deviceCall is one command to a camera: fields is the generated request,
-// and establishing (ProvideOffer and SolicitOffer only) is called with the
-// provider's session id before the local requestor holds the session, so
-// before any End for it can be routed. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:481-496 at
-// 0bd06f2.
-type deviceCall struct {
-	target
-	cluster callCluster
-	command string
-	fields  spec.Encodable
-	// establishing hears the id at its arrival and returns the identity of
-	// the session it registered under it.
-	establishing func(sessionID uint16) *lifecycle
 }
 
 // DeviceSession is one entry of a camera's CurrentSessions (§11.5.5.1),
@@ -75,10 +33,12 @@ type DeviceSession struct {
 	EstablishedByUs bool
 }
 
-// deviceIO is what the manager needs from the cameras: reads of the
-// controller's image and invokes. It is called under the manager's
-// endpoint lock, so calling back into the manager for the same endpoint
-// deadlocks. Mirrors matterjs-server
+// deviceIO is what the manager needs from the cameras' stream management:
+// reads of the controller's image and the commands of the AVSM cluster. It
+// is called under the manager's endpoint lock: a call into the manager
+// with the same target would wait for itself. An allocation the camera accepts
+// without naming a stream is a failure (unanswered), since nothing could
+// free the stream. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:468-498 at
 // 0bd06f2.
 type deviceIO interface {
@@ -89,11 +49,31 @@ type deviceIO interface {
 	// readWebRTCSessions is the provider's CurrentSessions; ok false
 	// without a provider.
 	readWebRTCSessions(ctx context.Context, t target) (sessions []DeviceSession, ok bool)
-	// invoke sends one command and returns the generated response (nil
-	// for a status-only command).
-	invoke(ctx context.Context, call deviceCall) (any, error)
-	// abandonSession gives up a session this controller failed to end:
-	// its signalling stops, and the leftover sweep ends it at the node's
-	// next report if the camera still lists it.
-	abandonSession(ctx context.Context, t target, sessionID uint16) error
+
+	allocateVideo(ctx context.Context, t target, req csdef.VideoStreamAllocateRequest) (id uint16, err error)
+	allocateAudio(ctx context.Context, t target, req csdef.AudioStreamAllocateRequest) (id uint16, err error)
+	allocateSnapshot(ctx context.Context, t target, req csdef.SnapshotStreamAllocateRequest) (id uint16, err error)
+	deallocate(ctx context.Context, t target, kind StreamKind, id uint16) error
+	// captureSnapshot is the camera's frame; the zero response when it
+	// accepts the command without one.
+	captureSnapshot(ctx context.Context, t target, req csdef.CaptureSnapshotRequest) (csdef.CaptureSnapshotResponse, error)
+}
+
+// sessionLayer is what the manager needs of the WebRTC sessions this
+// controller holds with cameras (providerSessions).
+type sessionLayer interface {
+	// establish opens a session with the offer. registered is called in
+	// between, when the id is known and nobody else has it: what it returns is
+	// stored under the id with the local requestor.
+	//
+	// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:481-496
+	// at 0bd06f2.
+	establish(ctx context.Context, t target, o offer, registered func(sessionID uint16) *lifecycle) (offerAnswer, error)
+	// endSession sends one EndSession and drops the local records once the
+	// camera ended the session or knew none.
+	endSession(ctx context.Context, k sessionKey, reason uint8) error
+	// abandon forgets a session whose EndSession failed: no signal of it
+	// is routed any more, and the sweep after the node's next report ends
+	// what the camera still lists.
+	abandon(k sessionKey)
 }

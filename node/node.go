@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -198,7 +199,7 @@ type Node struct {
 	// goroutine, `On…Async` queues it on the node's callback goroutine, and
 	// both return the unsubscribe function — as matter.js's node events are
 	// Observables a handler attaches to with `on` and detaches from with
-	// `off` (packages/general/src/util/Observable.ts:55, :70 at db91886c).
+	// `off` (packages/general/src/util/Observable.ts:55, :70 at effbe2151).
 	// A callback's panic is contained and logged as observerPanic.
 	healthListeners    obs.Listeners[healthEvent]
 	otaStatusListeners obs.Listeners[otaProviderStatus]
@@ -230,7 +231,7 @@ type Node struct {
 	bindings      *BindingManager
 	bindSync      bindingSync
 	// failSafe holds the topology's fail-safe participants (failsafe.go).
-	failSafe failSafeSync
+	failSafe failSafeParticipants
 	// matterTime holds the topology's Matter time participants
 	// (matter_time.go).
 	matterTime matterTimeSync
@@ -267,7 +268,7 @@ type Node struct {
 	// were active.
 	reopenChecked func(armed bool, sessions int)
 	// commissioned is matter.js's CommissioningServer state.commissioned
-	// (CommissioningServer.ts:148-165 at db91886c): true from a start
+	// (CommissioningServer.ts:148-165 at effbe2151): true from a start
 	// with stored fabrics and from a committed CommissioningComplete, false
 	// once the last fabric of a commissioned node is removed. A fabric
 	// that only a fail-safe added leaves it false, so the fail-safe's
@@ -350,7 +351,7 @@ type Node struct {
 // cache open here. [Node.Stop] releases what New opened, whether or not
 // the node was started. ctx bounds New only: the node's lifetime is its
 // own, ended by Stop. Mirrors matter.js ServerNode.create, the awaited
-// construction (packages/node/src/node/ServerNode.ts:107-127).
+// construction (packages/node/src/node/ServerNode.ts:108-128).
 func New(ctx context.Context, cfg Config) (*Node, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -542,12 +543,11 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		onWiFiConnected:         n.wifiConnected,
 		onFabricInstalled:       n.observedFabricInstalled,
 		onCommissioningComplete: n.commissioningCompleted,
-		onFailSafeExpired:       n.failSafeExpired,
+		failSafe:                &n.failSafe,
 		advertised:              n.advertisedInterfaces(),
 		testEnableKey:           n.testEventTriggerConfig().EnableKey,
 		testEventTriggers:       n.testEventTriggers(),
 		logs:                    ringLogs{n.diagRing},
-		exchanges:               n.br,
 	}); err != nil {
 		return nil, err
 	}
@@ -577,10 +577,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 
 	// --- sessions, PASE, CASE (main.go:323-328 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
-	n.sec, err = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
-		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), life: n.life,
-		salts: &windowSalt{passcode: cm.Passcode, iterations: int(cm.PBKDFIterations)},
-	}, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
+	n.sec, err = wireSecurity(n.life, n.br, n.st, n.caseIDs, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents) //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 	if err != nil {
 		return nil, err
 	}
@@ -597,7 +594,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	}
 	n.window = &commissioningHost{
 		br: n.br, sessions: n.sec.sessions, root: n.root, logger: n.logger,
-		baseline: n.sec.pase, salts: n.sec.salts, advert: advert, observers: n.observerList, runValues: n.runValues,
+		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), advert: advert, observers: n.observerList, runValues: n.runValues,
 		deviceType:      &commissionableDeviceType{topology: n.br.Topology},
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
@@ -828,7 +825,7 @@ func (n *Node) advertisement() (bridge.CommissioningAdvertisement, error) {
 		NodeLabel:     name,
 		// RotatingID is set per advertised window
 		// (commissioningHost.rotatingID, [Commissioning].RotatingDeviceID).
-		CommissioningMode:  1, // §4.3.1.4 CM=1: standard commissioning window
+		CommissioningMode:  1, // §4.3.1.7 CM=1: standard commissioning window
 		DeviceTypeID:       pd.DeviceType,
 		Hints:              n.cfg.Commissioning.PairingHints,
 		PairingInstruction: n.cfg.Commissioning.PairingInstruction,
@@ -847,20 +844,20 @@ const (
 
 // rotatingDeviceID is the source of the commissionable record's RI. Follows
 // connectedhomeip: the unique id is 16 bytes or longer
-// (src/include/platform/CHIPDeviceConfig.h:380-384 at 6170af84); the
+// (src/include/platform/CHIPDeviceConfig.h:380-384 at 043d5633); the
 // lifetime counter advances once per start of a commissioning
-// advertisement (GenericConfigurationManagerImpl.ipp:462-468, called from
-// CommissioningWindowManager.cpp:502-507 StartAdvertisement), is persisted
+// advertisement (GenericConfigurationManagerImpl.ipp:470-476, called from
+// CommissioningWindowManager.cpp:545-550 StartAdvertisement), is persisted
 // on every advance (src/lib/support/LifetimePersistedCounter.h:92-99) and
 // enters the identifier as its low 16 bits
-// (GenericConfigurationManagerImpl.ipp:581). Unlike connectedhomeip's
+// (GenericConfigurationManagerImpl.ipp:589). Unlike connectedhomeip's
 // generic platform, which keeps a compile-time unique id in RAM
 // (GenericConfigurationManagerImpl.h:128-130), the unique id here is
 // random and persisted, so no two nodes share it and it survives a
 // restart. connectedhomeip starts its advertisement again after each
-// failed PASE attempt inside a window (CommissioningWindowManager.cpp:160-173,
-// :313) and advances the counter then too, where
-// CHIP_ENABLE_ADDITIONAL_DATA_ADVERTISING is set (:504); here the counter
+// failed PASE attempt inside a window (CommissioningWindowManager.cpp:171-189,
+// :356) and advances the counter then too, where
+// CHIP_ENABLE_ADDITIONAL_DATA_ADVERTISING is set (:547-550); here the counter
 // advances once per advertised window (own, enhanced, basic) — this
 // module's rule, the counter advanced and persisted before the window's
 // record is published, as connectedhomeip advances before it advertises.
@@ -966,10 +963,10 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.Fabri
 }
 
 // announceFabric publishes the operational record of fabricIndex's
-// identity through the bridge. A publish the advertiser refuses is logged
-// and does not fail the caller: the fabric is committed, and DNS-SD is
-// repeated by the next announcement, a failed AddNOC is not (review #2,
-// decision WB-2).
+// identity through the bridge. It returns no error: when the advertiser
+// refuses, the log says so, the fabric stays committed and the next
+// announcement publishes it; a failed AddNOC would not be repeated (review
+// #2, decision WB-2).
 func (n *Node) announceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
 	if err := n.br.AnnounceFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
 		n.logger.WarnContext(ctx, "matter.mdns.fabric_publish_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
@@ -988,11 +985,11 @@ func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // fabricLeaving is the cluster's OnFabricLeaving hook: the Leave event,
 // then the flush of the fabric's subscriptions, both while the store
 // still holds the fabric. Mirrors matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c, leave):
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151, leave):
 // the leaving event BasicInformationServer answers with Leave
 // (BasicInformationServer.ts:175, :186-188), then every session's
 // closeSubscriptions(true), then the delete. A fail-safe's revert
-// deletes without leaving (FailsafeContext.ts:271-274) and emits none.
+// deletes without leaving (FailsafeContext.ts:275-278) and emits none.
 func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.root.BasicInformation.EmitLeave(ctx, fabricIndex)
 	n.br.EmitFabricLeavingContext(ctx, fabricIndex)
@@ -1027,12 +1024,13 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	}
 	n.br.EmitFabricRemoved(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
-	// (FabricScopedDataHandler.ts:114-170 at db91886c).
+	// (FabricScopedDataHandler.ts:111-159 at effbe2151), and one that a
+	// server still emits is not taken (BD-Matter-Event-GoneFabric).
 	if log := n.br.EventLog(); log != nil {
 		log.DropFabric(fabricIndex)
 	}
 	// The last fabric's removal resets the terms-and-conditions acceptance
-	// (GeneralCommissioningCluster.cpp:357-374 at 6170af84).
+	// (GeneralCommissioningCluster.cpp:357-374 at 043d5633).
 	if srv := n.root.GeneralCommissioning; srv != nil {
 		// A fail-safe armed for the removed fabric expires with its
 		// rollback (review II, R2-P3-admin-06); one the rollback itself
@@ -1055,7 +1053,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 // only the fail-safe added — a first commissioning rolled back — does not
 // decommission the node: matter.js's #syncCommissioned sees no change
 // for it (commissioned was never set, CommissioningServer.ts:148-152 at
-// db91886c; a deletion is synced at once, :118-134) and starts no reset
+// effbe2151; a deletion is synced at once, :118-134) and starts no reset
 // (:136-140), so the window stays as the commissioning left it.
 func (n *Node) reopenIfDecommissionedWhenIdle(ctx context.Context) {
 	if !n.commissioned.Load() {
@@ -1077,7 +1075,7 @@ const reopenPollInterval = 250 * time.Millisecond
 // left — the session that carried RemoveFabric closes after its response.
 // A fabric that exists by then (a commissioning completed under the
 // fail-safe) cancels it. Mirrors matter.js CommissioningServer
-// #resetWhenIdle (CommissioningServer.ts:174-199); the erase that follows
+// #resetWhenIdle (CommissioningServer.ts:175-200); the erase that follows
 // there is not mirrored (BD-Matter-LastFabricReopenWithoutErase). One
 // pending reopen at a time, bounded by the node's lifetime.
 func (n *Node) reopenWhenIdle() {
@@ -1121,7 +1119,7 @@ func (n *Node) reopenUnlessStopping() {
 	if n.stopping {
 		return
 	}
-	n.window.reopenIfDecommissioned(n.windowLife, n.st)
+	n.window.reopenIfDecommissioned(n.windowLife, n.st, false)
 }
 
 // stopBegan reports whether a Stop began: the keepers' gate (stopping),
@@ -1162,7 +1160,7 @@ func (n *Node) goKeeper(fn func()) bool {
 // the sessions close by the command itself,
 // `await timedOp.associatedFabric.replaced(this.context.exchange)`
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at db91886c; review II, R2-P6-doc-2910).
+// at effbe2151; review II, R2-P6-doc-2910).
 func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
@@ -1174,7 +1172,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// — the next update, a rollback or the next start.
 		// connectedhomeip deletes the fabric when the commit of its
 		// pending data fails in storage, on an update as well
-		// (FabricTable.cpp:2064-2070 at 6170af84); the stored fabric is
+		// (FabricTable.cpp:2064-2070 at 043d5633); the stored fabric is
 		// kept here, a failed read being one a later read may serve
 		// (judgement; fix-fxo-node Q3, Fable D3).
 		if c, nd, ok := n.caseIDs.forget(fabricIndex); ok {
@@ -1231,6 +1229,12 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype
 	// so whatever is held for the index is the old one's (review II,
 	// R2-P5-port-13).
 	n.dropFabricState(ctx, fabricIndex)
+	// The bridge admits the index to the event log when the root reports the
+	// administrator's entry, before this hook; a root without that report is
+	// admitted here.
+	if log := n.br.EventLog(); log != nil {
+		log.AdmitFabric(fabricIndex)
+	}
 	n.fabricInstalled(ctx, fabricIndex, uint64(fabricID), uint64(nodeID), rootPublicKey)
 	n.setAnnounced(fabricIndex, true)
 	list := n.observerList()
@@ -1327,7 +1331,7 @@ func (n *Node) setAnnounced(fabricIndex datatype.FabricIndex, known bool) bool {
 // rollback: FabricTable::Init remembers the deleted index
 // (src/credentials/FabricTable.cpp:1129-1140) and Server::Init schedules
 // the fail-safe cleanup for it once everything is initialised
-// (src/app/server/Server.cpp:662-685 at 6170af84). Review II,
+// (src/app/server/Server.cpp:672-695 at 043d5633). Review II,
 // R2-P2-comm-03. A removed fabric whose index the table holds again — its
 // event outlived a refused acknowledgement and the index was handed out
 // anew — is acknowledged without running anything: the new fabric's add
@@ -1479,8 +1483,8 @@ func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex datatype.F
 // no operational record, no session), the host sees the fabric as the
 // store now holds it. matter.js reports these as an "updated" fabric, the
 // fabric's persist emitting its replaced event (FabricManager.ts:265-278 at
-// db91886c), which the node hands on as fabricsChanged
-// (CommissioningServer.ts:118-141 at db91886c).
+// effbe2151), which the node hands on as fabricsChanged
+// (CommissioningServer.ts:118-141 at effbe2151).
 func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
@@ -1489,10 +1493,10 @@ func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.F
 // root's CommissioningComplete hook calls it after its own body
 // (root.go).
 func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.failSafeCommitted(ctx)
+	n.failSafe.completed(ctx, fabricIndex)
 	n.commissioned.Store(true)
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
-	// Matter §11.10.6.6 step 4, the PASE sessions cleared after the
+	// Matter §11.10.7.6 step 4, the PASE sessions cleared after the
 	// response, is the bridge's: it reads the command's response on its
 	// invoke path (bridge/pase_close.go), for a host without this facade
 	// too.
@@ -1509,7 +1513,7 @@ func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.
 // leaveRadioWhenCommissioned takes a node with a BLE radio off it once its
 // commissioning is committed — matter.js endUncommissionedMode on the
 // commissioned event (ServerNetworkRuntime.ts:294-308, wired at :386, at
-// db91886c), which a fabric added under a fail-safe raises only once the
+// effbe2151), which a fabric added under a fail-safe raises only once the
 // fail-safe ended in its commit (CommissioningServer.ts:118-127, :148-158).
 // matter.js hands the deletion of the advertiser and the transport to the
 // runtime (:300-307); here it runs on a goroutine of its own, so the
@@ -1556,7 +1560,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 // The node counts as started once Start completed. A Start that fails
 // leaves the node startable, as matter.js's Node.start does — it sets the
 // target state back to "offline" and rethrows (Node.ts:124-126 at
-// db91886c): the node is not started, a later Start runs the whole start
+// effbe2151): the node is not started, a later Start runs the whole start
 // path again, and what New opened (the store file of StorePath.Path) stays
 // open until Stop.
 // Every step that can fail — the DataModelTest check, the PartsList
@@ -1630,7 +1634,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// The DataModelTest feature against the node's MaxPathsPerInvoke, before
 	// anything goes online. Mirrors matter.js
 	// packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts
-	// #online (:414-415) → #assertDataModelTest (:186-204 at db91886c):
+	// #online (:414-415) → #assertDataModelTest (:186-204 at effbe2151):
 	// without the feature a MaxPathsPerInvoke above one fails the node's
 	// start, with it a limit of one is logged.
 	if err := n.checkDataModelTest(); err != nil {
@@ -1744,8 +1748,8 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	}
 	// The server is ready: without a time the root's TimeSynchronization
 	// asks the trusted time source, then the default NTP server
-	// (OnPlatformEventFn, TimeSynchronizationCluster.cpp:556-569 at
-	// 6170af84), for the node's lifetime.
+	// (OnPlatformEventFn, TimeSynchronizationCluster.cpp:558-571 at
+	// 043d5633), for the node's lifetime.
 	if ts := n.root.TimeSynchronization; ts != nil {
 		ts.Start(n.life) //nolint:contextcheck // the time client runs for the node's lifetime, not the call's
 	}
@@ -1766,7 +1770,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// would invite a stranger onto a bridge its owners still administer.
 	// A store that cannot list its fabrics fails closed the same way.
 	// With Commissioning.WindowOnDemand the host opens it
-	// (CommissioningServer.ts:266-273 at db91886c, `enabled: false`).
+	// (CommissioningServer.ts:266-273 at effbe2151, `enabled: false`).
 	switch {
 	case err != nil:
 	case stored == 0 && n.window.onDemand:
@@ -1876,6 +1880,10 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	if brErr != nil && !errors.Is(brErr, bridge.ErrStopIncomplete) {
 		return fmt.Errorf("node: bridge stop: %w", brErr)
 	}
+	// The bridge's stop closed the window and told nobody. Not before it:
+	// until then a basic window reads as one, and an open that runs beside
+	// the stop would store its credentials again.
+	n.window.basic.Store(nil)
 	n.stopped = true
 	// The devices are unbound once no controller reaches them: each
 	// device's queue drains before Stop returns.
@@ -1924,7 +1932,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// OnFabricRemoved before Stop returns, instead of at the next start
 	// on this store — or never, when none follows. Mirrors matter.js
 	// packages/protocol/src/protocol/DeviceCommissioner.ts:361-374 at
-	// db91886c (close closes the fail-safe context), which the node's stop
+	// effbe2151 (close closes the fail-safe context), which the node's stop
 	// reaches (packages/node/src/behavior/system/network/
 	// ServerNetworkRuntime.ts:446, `await env.close(DeviceCommissioner)`),
 	// and packages/protocol/src/common/FailsafeContext.ts:198-207 (a close
@@ -1958,8 +1966,6 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	if n.resolverNames != nil {
 		_ = n.resolverNames.Close()
 	}
-	n.sec.pase.Stop()
-	n.window.stop()
 	// After the fail-safe's expiry above: an attempt still running ends as
 	// shut down, and its report is kept while the store is open.
 	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context
@@ -2104,7 +2110,7 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // and subscriptions, the group state, the node's own window once the last
 // fabric is gone) followed by the host's OnFabricRemoved observer. matter.js
 // reaches it the same way from the host, Fabric.leave() (Fabric.ts:423-433),
-// the call the command itself makes (OperationalCredentialsServer.ts:425).
+// the call the command itself makes (OperationalCredentialsServer.ts:426).
 // An unknown index is [ErrFabricNotFound].
 //
 // It is a host call (concept v15 K1): ctx is entered
@@ -2138,7 +2144,7 @@ func (n *Node) SetCommissioningBlocked(ctx context.Context, err error) {
 	// Lock-free: a host may call this from a callback that runs inside
 	// Start or Stop, which hold the lifecycle slot (a Snapshotter, say).
 	if n.started.Load() && n.window != nil && n.st != nil {
-		n.window.reopenIfDecommissioned(ctx, n.st)
+		n.window.reopenIfDecommissioned(ctx, n.st, false)
 	}
 }
 
@@ -2179,7 +2185,7 @@ func (n *Node) advertisedInterfaces() []string {
 // or SoftwareUpdateCompleted for a start into the update the node's OTA
 // requestor recorded. A host passes it to a lighting OnOff server it builds
 // (onoff.Config.BootReason), which skips StartUpOnOff after a software
-// update (OnOffServer.ts:33-37, :324-329 at db91886c).
+// update (OnOffServer.ts:33-39, :325-330 at effbe2151).
 func (n *Node) BootReason() gendiagdef.BootReasonEnum { return n.bootReason }
 
 // Store returns the credential store the node runs on.
@@ -2244,8 +2250,8 @@ var ringLogsOwnDetail = map[string]bool{
 }
 
 // Logs implements [mattercore.LogProvider].
-func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
-	if intent == mattercore.IntentCrashLogs {
+func (r ringLogs) Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]byte, error) {
+	if intent == diaglogsdef.IntentCrashLogs {
 		return nil, nil
 	}
 	accessing := ""
@@ -2272,7 +2278,7 @@ func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
 
 // checkDataModelTest holds the DataModelTest feature against the node's
 // MaxPathsPerInvoke (GeneralDiagnosticsServer.ts #assertDataModelTest,
-// :125-143).
+// :186-204 at effbe2151).
 func (n *Node) checkDataModelTest() error {
 	maxPaths := n.cfg.Limits.MaxPathsPerInvoke
 	if maxPaths == 0 {

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
 // A port of the "resolved timestamps" describe matter.js #4832 added to
-// packages/protocol/test/action/client/InputChunkTest.ts at db91886c
-// (:613-746): a delta timestamp resolves against the event directly
-// before it in the same ReportData message when that event used the same
-// clock (InputChunk.ts:360-405 EventTimestampChain); the chain never spans
-// messages. matter.js skips an entry whose payload fails to decode and
+// packages/protocol/test/action/client/InputChunkTest.ts at effbe2151
+// (InputChunkTest.ts:721-849): a delta timestamp counts from its predecessor
+// within one ReportData, and only when both are on one clock
+// (InputChunk.ts:368-415 EventTimestampChain); the next message starts
+// anew. matter.js skips an entry whose payload fails to decode and
 // keeps the chain; the Go assembler keeps every payload as a node tree, so
 // that case is ported as the chain running through an entry whose payload
 // is of an unexpected type.
@@ -148,7 +148,7 @@ func TestInputChunkResolvedTimestampsParity(t *testing.T) {
 
 // TestInputChunkTimestampsSkipEmptyEntry: an EventReportIB with neither
 // data nor a status is skipped without touching the chain, as matter.js
-// yields nothing for it (InputChunk.ts:341-351 at db91886c).
+// yields nothing for it (InputChunk.ts:350-360 at effbe2151).
 func TestInputChunkTimestampsSkipEmptyEntry(t *testing.T) {
 	t.Parallel()
 	p := icEventPath(0, icBasic, icStartUp)

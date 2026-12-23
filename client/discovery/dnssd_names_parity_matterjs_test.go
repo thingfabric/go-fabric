@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
@@ -12,6 +12,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -35,7 +36,7 @@ const svcQ = "_matterc._udp.local"
 func setFilters(t *testing.T, n *Names, accept ...func(*Record) bool) []*ingressFilter {
 	t.Helper()
 	var out []*ingressFilter
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		n.filters = nil
 		for _, a := range accept {
 			out = append(out, n.addFilter(a))
@@ -82,7 +83,7 @@ func TestDnssdNamesDiscoversParityMatterJS(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
 	var discovered []string
-	onLoop(t, n, func() { n.onDiscovered(func(nm *Name) { discovered = append(discovered, nm.QName()) }) })
+	inTurn(t, n, func() { n.discovered.Add(func(nm *Name) { discovered = append(discovered, nm.QName()) }) })
 	at := clk.Now()
 	deliver(t, n, 7,
 		[]dns.RR{srvRR(instQ, hostQ, 5540, 3600, false), txtRR(instQ, 3600, false, "foo=bar", "flag")},
@@ -167,7 +168,7 @@ func TestDnssdNamesFiltersParityMatterJS(t *testing.T) {
 		t.Parallel()
 		n, _, _ := testNames(t)
 		setFilters(t, n, rejectAll)
-		onLoop(t, n, func() { n.addFilter(nameIs(instQ)) })
+		inTurn(t, n, func() { n.addFilter(nameIs(instQ)) })
 		pkt(t, n, instQ)
 		if !n.Has(instQ) || !n.Has(hostQ) {
 			t.Fatal("the filter added at run time did not admit the service")
@@ -177,7 +178,7 @@ func TestDnssdNamesFiltersParityMatterJS(t *testing.T) {
 		t.Parallel()
 		n, _, _ := testNames(t)
 		f := setFilters(t, n, rejectAll, nameIs(instQ))
-		onLoop(t, n, func() { n.deleteFilter(f[1]) })
+		inTurn(t, n, func() { n.deleteFilter(f[1]) })
 		pkt(t, n, instQ)
 		if n.Has(instQ) {
 			t.Fatal("a deleted filter still admitted the service")
@@ -197,7 +198,7 @@ func TestDnssdNamesFiltersParityMatterJS(t *testing.T) {
 		t.Parallel()
 		n, _, _ := testNames(t)
 		f := setFilters(t, n, rejectAll, nameIs(instQ), nameIs(instQ2))
-		onLoop(t, n, func() { n.deleteFilter(f[1]) })
+		inTurn(t, n, func() { n.deleteFilter(f[1]) })
 		pkt(t, n, instQ)
 		pkt(t, n, instQ2)
 		if n.Has(instQ) || !n.Has(instQ2) {
@@ -209,7 +210,7 @@ func TestDnssdNamesFiltersParityMatterJS(t *testing.T) {
 		n, _, _ := testNames(t)
 		f := setFilters(t, n, rejectAll, nameIs(instQ))
 		pkt(t, n, instQ)
-		onLoop(t, n, func() { n.deleteFilter(f[1]) })
+		inTurn(t, n, func() { n.deleteFilter(f[1]) })
 		if !n.Has(instQ) {
 			t.Fatal("deleting the filter dropped the name it admitted")
 		}
@@ -487,15 +488,15 @@ func TestDnssdNamesFirstCallersRetriesDriveTheLoopParityMatterJS(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done1, done2 := make(chan error, 1), make(chan error, 1)
 	go func() {
-		done1 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: &Retries{MaximumInterval: 2 * time.Second}})
+		done1 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: fabricclock.RetrySchedule{MaximumInterval: 2 * time.Second}})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 1 })
 	go func() {
-		done2 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: &Retries{MaximumInterval: 30 * time.Second}})
+		done2 <- s.Discover(ctx, Discovery{Solicitation: sol, Retries: fabricclock.RetrySchedule{MaximumInterval: 30 * time.Second}})
 	}()
 	waitFor(t, func() bool {
 		joined := false
-		onLoop(t, n, func() { joined = len(s.discovering[name].waiting) == 2 })
+		inTurn(t, n, func() { joined = s.discovering[name].callers == 2 })
 		return joined
 	})
 	clk.advance(n, 10*time.Second)

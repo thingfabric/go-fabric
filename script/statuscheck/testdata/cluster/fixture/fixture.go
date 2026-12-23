@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fixture is the statuscheck guard's negative case: each status
 // type and each lossy format below is one the guard must flag.

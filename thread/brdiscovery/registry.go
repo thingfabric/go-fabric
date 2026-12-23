@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package brdiscovery is a passive registry of the Thread border routers
 // on the LAN, discovered over DNS-SD: a port of matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at
-// db91886c for the fields a network topology needs. It watches the
+// effbe2151 for the fields a network topology needs. It watches the
 // `_meshcop._udp.local` and `_trel._udp.local` instances the controller's
 // DNS-SD cache (client/discovery) admits, keys each border router by its
 // extended address — the TXT `xa`, 8 bytes, or for a TREL instance the
@@ -32,6 +32,9 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -39,13 +42,13 @@ import (
 // listed after it was last seen; pruning is lazy, on [Registry.List],
 // [Registry.Get] and a newly discovered instance. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:28-33
-// (STALE_RETENTION, 24 hours) at db91886c.
+// (STALE_RETENTION, 24 hours) at effbe2151.
 const StaleRetention = 24 * time.Hour
 
 // maxEntries caps the registry; a new border router past it evicts the
 // oldest stale entry, else the oldest live one. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:23
-// (REGISTRY_MAX_ENTRIES) and :565-610 (#evictOldest) at db91886c.
+// (REGISTRY_MAX_ENTRIES) and :565-610 (#evictOldest) at effbe2151.
 const maxEntries = 256
 
 // maxInstances caps the instances the registry watches, with the
@@ -55,12 +58,12 @@ const maxEntries = 256
 // instance name a LAN announces — also one that never carries a valid xa
 // and so never becomes an entry — is kept until its last record goes.
 //
-// Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :241-267 (#evictOldestPendingInstance) at db91886c; the tombstones and their bound are the module's own.
+// Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :242-267 (#evictOldestPendingInstance) at effbe2151; the tombstones and their bound are the module's own.
 const maxInstances = 512
 
 // The service suffixes the registry watches. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37 at
-// db91886c.
+// effbe2151.
 const (
 	meshcopType   = "_meshcop._udp.local"
 	trelType      = "_trel._udp.local"
@@ -70,7 +73,7 @@ const (
 
 // Entry is one border router — matter.js BorderRouterEntry
 // (packages/thread-br-client/src/discovery/BorderRouterEntry.ts:15-27 at
-// db91886c) for the fields a topology reads.
+// effbe2151) for the fields a topology reads.
 type Entry struct {
 	// ExtAddress is the border router's 64-bit Thread extended address,
 	// 16 upper-case hex digits: the key, the value a commissioned node's
@@ -94,7 +97,7 @@ type EventKind uint8
 
 // The event kinds — matter.js's events.added, updated and removed
 // (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:73-77 at
-// db91886c).
+// effbe2151).
 const (
 	// EventAdded: a border router entered the registry.
 	EventAdded EventKind = iota + 1
@@ -132,16 +135,16 @@ type Registry struct {
 	stop func()
 
 	mu        sync.Mutex
-	entries   map[string]*record // by ExtAddress
-	order     []string           // ExtAddress in insertion order
+	entries   ordered.Map[string, *record] // by ExtAddress, as first seen
 	instances map[string]*instance
 	evicted   map[string]uint64 // instance qnames (lower) ignored until gone → when tombstoned (seq)
 	seq       uint64            // orders instances and tombstones
-	observers map[int]func(Event)
-	nextObs   int
-	pending   []Event
-	emitting  bool
-	closed    bool
+	observers observe.Listeners[Event]
+	// pending are the events not yet told, oldest first; outbox holds one
+	// call of tellNext for each.
+	pending []Event
+	outbox  outbox.Queue
+	closed  bool
 }
 
 // record is an entry with the instance sources that carry it.
@@ -165,7 +168,7 @@ type watcher interface {
 // New starts a registry on names: it watches the border routers'
 // instances and asks the LAN once for both service types, as matter.js's
 // start does (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:121-136
-// at db91886c). The cache must admit the two types — client/discovery
+// at effbe2151). The cache must admit the two types — client/discovery
 // admits them by default.
 func New(names *discovery.Names, cfg Config) *Registry {
 	r := newRegistry(names, cfg)
@@ -178,8 +181,8 @@ func New(names *discovery.Names, cfg Config) *Registry {
 func newRegistry(w watcher, cfg Config) *Registry {
 	r := &Registry{
 		clk: clock.Or(cfg.Clock), log: cfg.Logger,
-		entries: map[string]*record{}, instances: map[string]*instance{},
-		evicted: map[string]uint64{}, observers: map[int]func(Event){},
+		instances: map[string]*instance{},
+		evicted:   map[string]uint64{},
 	}
 	if r.log == nil {
 		r.log = slog.Default()
@@ -202,10 +205,10 @@ func (r *Registry) Close() {
 		return
 	}
 	r.closed = true
-	r.entries, r.order = map[string]*record{}, nil
+	r.entries.Clear()
 	clear(r.instances)
-	clear(r.observers)
 	r.pending = nil
+	r.outbox.Close()
 	r.mu.Unlock()
 	r.stop()
 }
@@ -219,12 +222,12 @@ func (r *Registry) List() []Entry {
 	}
 	r.mu.Lock()
 	r.pruneLocked()
-	out := make([]Entry, 0, len(r.order))
-	for _, xa := range r.order {
-		out = append(out, r.entries[xa].Entry)
+	out := make([]Entry, 0, r.entries.Len())
+	for rec := range r.entries.Values() {
+		out = append(out, rec.Entry)
 	}
 	r.mu.Unlock()
-	r.deliver()
+	r.outbox.Deliver(false)
 	return out
 }
 
@@ -237,44 +240,42 @@ func (r *Registry) Get(extAddress string) (Entry, bool) {
 	}
 	r.mu.Lock()
 	r.pruneLocked()
-	rec, ok := r.entries[strings.ToUpper(extAddress)]
+	rec, ok := r.entries.Get(strings.ToUpper(extAddress))
 	var e Entry
 	if ok {
 		e = rec.Entry
 	}
 	r.mu.Unlock()
-	r.deliver()
+	r.outbox.Deliver(false)
 	return e, ok
 }
 
 // OnChange calls fn with every event until the returned function is
 // called. fn runs one call at a time, on the goroutine that caused the
-// event — the DNS-SD cache's loop for an instance, a caller of List or Get
-// for a prune; it may call List and Get, and must not block. The cache's
-// loop is not re-entrant (client/discovery/loop.go:75), so fn must not
-// call [Registry.Close], controller.Controller.Close or anything else
-// that reaches the DNS-SD cache ([discovery.Names]): that deadlocks the
-// cache. On a nil *Registry (the controller's when its registry is
+// event — the one that delivers the DNS-SD cache's callbacks for an
+// instance, a caller of List or Get for a prune — or on one that is telling
+// already. It may call the registry and the DNS-SD cache, and must not
+// block; it must not close the cache or the controller that owns it, whose
+// Close waits for the callback in progress ([discovery.Names]). A panic in
+// it is logged and keeps the event from no one else. On a nil *Registry (the controller's when its registry is
 // disabled) fn is never called and unsubscribe is a no-op.
 func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
-	if r == nil {
+	if r == nil || fn == nil {
 		return func() {}
 	}
+	return r.observers.Add(func(e Event) {
+		// Close may have run while an earlier observer was called: nobody
+		// is told after it.
+		if !r.isClosed() {
+			fn(e)
+		}
+	})
+}
+
+func (r *Registry) isClosed() bool {
 	r.mu.Lock()
-	id := r.nextObs
-	r.nextObs++
-	if !r.closed {
-		r.observers[id] = fn
-	}
-	r.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			r.mu.Lock()
-			delete(r.observers, id)
-			r.mu.Unlock()
-		})
-	}
+	defer r.mu.Unlock()
+	return r.closed
 }
 
 // emitLocked queues an event for delivery. An update of an entry whose
@@ -284,7 +285,7 @@ func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
 // an update, so without it the queue grows with the observations rather
 // than with the entries (review II, R2-P6-bound-2027).
 func (r *Registry) emitLocked(kind EventKind, rec *record) {
-	if len(r.observers) == 0 {
+	if r.observers.Len() == 0 {
 		return
 	}
 	if kind == EventUpdated {
@@ -300,56 +301,30 @@ func (r *Registry) emitLocked(kind EventKind, rec *record) {
 		}
 	}
 	r.pending = append(r.pending, Event{Kind: kind, Entry: rec.Entry})
+	r.outbox.Add(r.tellNext)
 }
 
-// deliver hands the queued events to the observers, one at a time; a
-// delivery already running (an observer's own List) takes the rest. It
-// checks for Close before each observer call.
-func (r *Registry) deliver() {
+// tellNext tells the observers the oldest queued event, as it stands by
+// then ([Registry.emitLocked]); nothing when the registry closed meanwhile.
+func (r *Registry) tellNext() {
 	r.mu.Lock()
-	if r.emitting {
+	if len(r.pending) == 0 {
 		r.mu.Unlock()
 		return
 	}
-	r.emitting = true
-	for len(r.pending) > 0 {
-		ev := r.pending[0]
-		r.pending = r.pending[1:]
-		ids := make([]int, 0, len(r.observers))
-		for id := range r.observers {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
-		fns := make([]func(Event), 0, len(ids))
-		for _, id := range ids {
-			fns = append(fns, r.observers[id])
-		}
-		r.mu.Unlock()
-		for _, fn := range fns {
-			// Close may have run while an earlier observer was called:
-			// nobody is told after it.
-			r.mu.Lock()
-			closed := r.closed
-			r.mu.Unlock()
-			if closed {
-				break
-			}
-			fn(ev)
-		}
-		r.mu.Lock()
-	}
-	r.emitting = false
+	ev := r.pending[0]
+	r.pending = r.pending[1:]
 	r.mu.Unlock()
+	r.observers.Emit(r.log, "matter.thread.brdiscovery.observer_panic", "border_router", ev)
 }
 
 // pruneLocked drops every entry no instance carries whose LastSeen is
 // older than [StaleRetention]. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:181-193
-// (#pruneExpired) at db91886c.
+// (#pruneExpired) at effbe2151.
 func (r *Registry) pruneLocked() {
 	cutoff := r.clk.Now().Add(-StaleRetention)
-	for _, xa := range slices.Clone(r.order) {
-		rec := r.entries[xa]
+	for xa, rec := range r.entries.All() {
 		if len(rec.sources) == 0 && rec.LastSeen.Before(cutoff) {
 			r.removeLocked(xa)
 		}
@@ -358,10 +333,9 @@ func (r *Registry) pruneLocked() {
 
 // removeLocked deletes an entry and tells the observers.
 func (r *Registry) removeLocked(xa string) {
-	rec := r.entries[xa]
-	delete(r.entries, xa)
-	r.order = slices.DeleteFunc(r.order, func(k string) bool { return k == xa })
-	r.emitLocked(EventRemoved, rec)
+	if rec, ok := r.entries.Delete(xa); ok {
+		r.emitLocked(EventRemoved, rec)
+	}
 }
 
 // observe is the cache's report of one instance.
@@ -371,7 +345,7 @@ func (r *Registry) observe(st discovery.NameState) {
 		r.observeLocked(st)
 	}
 	r.mu.Unlock()
-	r.deliver()
+	r.outbox.Deliver(false)
 }
 
 func (r *Registry) observeLocked(st discovery.NameState) {
@@ -407,7 +381,7 @@ func (r *Registry) observeLocked(st discovery.NameState) {
 // goneLocked is an instance whose last record went: its source no longer
 // carries the entry, which keeps its fields and its LastSeen. Mirrors
 // matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:269-304
-// (#onInstanceChanged) at db91886c.
+// (#onInstanceChanged) at effbe2151.
 func (r *Registry) goneLocked(key, source string) {
 	delete(r.evicted, key)
 	inst, ok := r.instances[key]
@@ -415,14 +389,14 @@ func (r *Registry) goneLocked(key, source string) {
 		return
 	}
 	delete(r.instances, key)
-	if rec, ok := r.entries[inst.xa]; ok && inst.xa != "" {
+	if rec, ok := r.entries.Get(inst.xa); ok && inst.xa != "" {
 		rec.sources = slices.DeleteFunc(rec.sources, func(s string) bool { return s == source })
 	}
 }
 
 // upsertLocked parses an instance into its entry. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:329-476
-// (#parseAndUpsert) at db91886c for the entry's fields: the key from xa
+// (#parseAndUpsert) at effbe2151 for the entry's fields: the key from xa
 // (8 bytes) or a TREL instance's name (:335-346); xp (8 bytes) and the SRV
 // target from the meshcop instance once one contributed (:391-401); nn,
 // vn and mn from a meshcop instance only (:416-423); meshcop listed before
@@ -436,7 +410,7 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 		r.log.Debug("brdiscovery: instance without a valid xa skipped", "qname", st.QName, "source", inst.source)
 		return
 	}
-	rec, existing := r.entries[xa]
+	rec, existing := r.entries.Get(xa)
 	if !existing {
 		rec = &record{Entry: Entry{ExtAddress: xa}}
 	}
@@ -469,30 +443,28 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 	if existing {
 		r.emitLocked(EventUpdated, rec)
 	} else {
-		if len(r.entries) >= maxEntries {
+		if r.entries.Len() >= maxEntries {
 			r.evictOldestLocked()
 		}
-		r.entries[xa] = rec
-		r.order = append(r.order, xa)
+		r.entries.Set(xa, rec)
 		r.emitLocked(EventAdded, rec)
 	}
 	// An instance whose xa changed is repointed without its source leaving
 	// the previous entry, so that entry keeps the source (and is never
 	// pruned as stale) until it is evicted. Mirrors matter.js
-	// BorderRouterRegistry.ts:470-472 (tracking.xaKey = xaKey) at db91886c.
+	// BorderRouterRegistry.ts:470-472 (tracking.xaKey = xaKey) at effbe2151.
 	inst.xa = xa
 }
 
 // evictOldestLocked removes the oldest stale entry, else the oldest live
 // one, and ignores its instances until they go and come back. Mirrors
 // matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:565-610
-// (#evictOldest) at db91886c, where the evicted entry's instance observers
+// (#evictOldest) at effbe2151, where the evicted entry's instance observers
 // are released.
 func (r *Registry) evictOldestLocked() bool {
 	var stale, live string
 	var staleSeen, liveSeen time.Time
-	for _, xa := range r.order {
-		rec := r.entries[xa]
+	for xa, rec := range r.entries.All() {
 		if len(rec.sources) == 0 {
 			if stale == "" || rec.LastSeen.Before(staleSeen) {
 				stale, staleSeen = xa, rec.LastSeen
@@ -557,7 +529,7 @@ func (r *Registry) tombstoneLocked(key string) {
 // rawHex is key's raw TXT bytes as upper-case hex, "" when absent, empty
 // or not n bytes long. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:630-634
-// (rawHex) at db91886c.
+// (rawHex) at effbe2151.
 func rawHex(p discovery.Parameters, key string, n int) string {
 	b, ok := p.Raw(key)
 	if !ok || len(b) == 0 || len(b) != n {
@@ -569,7 +541,7 @@ func rawHex(p discovery.Parameters, key string, n int) string {
 // xaOfTrelInstance is the extended address a TREL instance's name states:
 // its first label when that is 16 hex digits, upper-cased. Mirrors
 // matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:642-647
-// (deriveXaFromTrelInstance) at db91886c.
+// (deriveXaFromTrelInstance) at effbe2151.
 func xaOfTrelInstance(qname string) string {
 	label, _, _ := strings.Cut(qname, ".")
 	if len(label) != 16 {

@@ -1,110 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
-	"net"
+	"sync"
+	"sync/atomic"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestExchangeRouting_ExchangeSrcsRoundTrip locks in the Store /
-// LoadAndDelete / Delete behaviour [Bridge.owedInboundAck] /
-// [Bridge.emitStandaloneAck] / [Bridge.dischargeOwedAck] rely on: a
-// stored target is retrievable exactly once via LoadAndDelete, and an
-// explicit Delete removes it without requiring a load first.
-func TestExchangeRouting_ExchangeSrcsRoundTrip(t *testing.T) {
-	var r exchangeRouting
-	key := mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}
-	want := exchangeReplyTarget{
-		src:       &net.UDPAddr{IP: net.ParseIP("192.0.2.1"), Port: 5540},
-		sessionID: 1,
+// TestTableHandsAnEntryToOneTaker: what [exchangeRouting] builds on — a value
+// stored under one session's exchange is no other session's, a swap returns the
+// one before, and of the callers that take an entry one gets it.
+func TestTableHandsAnEntryToOneTaker(t *testing.T) {
+	t.Parallel()
+	var waits table[mrp.ExchangeKey, chan statusAnswer]
+	key, beside := mrp.ExchangeKey{SessionID: 1, ExchangeID: 42}, mrp.ExchangeKey{SessionID: 2, ExchangeID: 42}
+	first, second := make(chan statusAnswer, 1), make(chan statusAnswer, 1)
+	if _, held := waits.Swap(key, first); held {
+		t.Error("the first swap returned an entry")
 	}
-
-	r.exchangeSrcs.Store(key, want)
-
-	raw, ok := r.exchangeSrcs.LoadAndDelete(key)
-	if !ok {
-		t.Fatal("LoadAndDelete: not found")
+	if _, held := waits.Load(beside); held {
+		t.Error("another session finds the entry under the same exchange id")
 	}
-	got, ok := raw.(exchangeReplyTarget)
-	if !ok {
-		t.Fatalf("LoadAndDelete: value type = %T, want exchangeReplyTarget", raw)
+	if previous, held := waits.Swap(key, second); !held || previous != first {
+		t.Error("the second swap did not return the first entry")
 	}
-	if got.sessionID != want.sessionID {
-		t.Errorf("got = %+v, want %+v", got, want)
+	var took atomic.Int32
+	var takers sync.WaitGroup
+	for range 8 {
+		takers.Go(func() {
+			if ch, held := waits.LoadAndDelete(key); held && ch == second {
+				took.Add(1)
+			}
+		})
 	}
-
-	// A second LoadAndDelete on the same key must miss — the first
-	// call already consumed the entry.
-	if _, ok := r.exchangeSrcs.LoadAndDelete(key); ok {
-		t.Error("second LoadAndDelete unexpectedly found an entry")
+	takers.Wait()
+	if took.Load() != 1 {
+		t.Errorf("%d callers took the entry, want 1", took.Load())
 	}
-
-	// Delete is a no-op on a missing key — must not panic.
-	r.exchangeSrcs.Delete(key)
-}
-
-// TestExchangeRouting_TimedDeadlinesSessionScoped verifies the
-// (sessionID, exchangeID) composite key keeps two sessions that reuse
-// the same exchangeID from colliding — the invariant
-// [Bridge.checkTimedGate] depends on to reject a cross-session replay.
-func TestExchangeRouting_TimedDeadlinesSessionScoped(t *testing.T) {
-	var r exchangeRouting
-	now := time.Now()
-	keyA := timedKey{sessionID: 1, exchangeID: 42}
-	keyB := timedKey{sessionID: 2, exchangeID: 42}
-
-	r.timedDeadlines.Store(keyA, now.Add(10*time.Second))
-
-	if _, ok := r.timedDeadlines.Load(keyB); ok {
-		t.Fatal("session B unexpectedly sees session A's deadline")
-	}
-	raw, ok := r.timedDeadlines.LoadAndDelete(keyA)
-	if !ok {
-		t.Fatal("session A: deadline not found")
-	}
-	if _, ok := raw.(time.Time); !ok {
-		t.Fatalf("value type = %T, want time.Time", raw)
-	}
-}
-
-// TestExchangeRouting_StatusResponseWaitsSwap locks in the Swap /
-// LoadAndDelete semantics [Bridge.armStatusResponseWait] /
-// [Bridge.disarmStatusResponseWait] / [Bridge.signalStatusResponseRX]
-// depend on: arming a second waiter on the same key returns the prior
-// channel (via `loaded=true`) so the caller can release it, and a
-// consumed wait cannot be found again.
-func TestExchangeRouting_StatusResponseWaitsSwap(t *testing.T) {
-	var r exchangeRouting
-	key := mrp.ExchangeKey{SessionID: 4, ExchangeID: 9}
-
-	first := make(chan statusAnswer, 1)
-	if _, loaded := r.statusResponseWaits.Swap(key, first); loaded {
-		t.Fatal("first arm: unexpectedly loaded a prior entry")
-	}
-
-	second := make(chan statusAnswer, 1)
-	prev, loaded := r.statusResponseWaits.Swap(key, second)
-	if !loaded {
-		t.Fatal("second arm: expected to observe the first channel")
-	}
-	if prevCh, ok := prev.(chan statusAnswer); !ok || prevCh != first {
-		t.Errorf("swapped-out value = %v, want the first channel", prev)
-	}
-
-	raw, ok := r.statusResponseWaits.LoadAndDelete(key)
-	if !ok {
-		t.Fatal("LoadAndDelete: entry missing after second arm")
-	}
-	if ch, ok := raw.(chan statusAnswer); !ok || ch != second {
-		t.Error("LoadAndDelete returned the wrong channel")
-	}
-
-	if _, ok := r.statusResponseWaits.LoadAndDelete(key); ok {
-		t.Error("entry still present after consumption")
+	for range onSession(&waits, 1) {
+		t.Error("an entry is left")
 	}
 }

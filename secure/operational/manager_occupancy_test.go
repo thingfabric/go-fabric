@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -24,7 +24,7 @@ import (
 // [PlaceholderIDTTL].
 func TestOccupancy_SeparatesLiveSessionsFromReservedIDs(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 
 	empty := m.Occupancy()
 	if empty.Live != 0 || empty.Reserved != 0 {
@@ -84,7 +84,7 @@ func TestOccupancy_SeparatesLiveSessionsFromReservedIDs(t *testing.T) {
 // when a handshake claims its own placeholder.
 func TestSessionIDsForPeer_ListsOnlyThatPeersLiveSessions(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 
 	const (
 		fabric  = uint8(1)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -10,11 +10,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 )
 
-// run is the engine's tick loop. Iterates the live subscription set
-// every Config.TickInterval, emitting:
+// run is the engine's tick loop. Iterates the live subscription set at
+// ticks of Config.TickInterval, those at which nothing can be due left out,
+// emitting:
 //
 //   - a report of the changed attributes, and of the events owed with
 //     them, when MinIntervalFloor has elapsed — asked for by an attribute
@@ -25,33 +27,34 @@ import (
 // Closed subscriptions are skipped. The [ReportSender] is invoked
 // outside the manager's lock so it can safely block on the wire.
 //
-// Shared engine ticker vs. matter.js per-subscription timer (by-design):
-// matter.js (`packages/node/src/node/server/ServerSubscription.ts:191`) gives
-// each ServerSubscription its own `Time.getTimer(sendInterval, callback)`.
-// chip (`src/app/ReadHandler.cpp`) uses per-ReadHandler state inside the IM
-// engine — one state machine per subscription. go-fabric uses a single shared
-// ticker (default 250 ms) that iterates all subscriptions. The ticker granularity
-// means a subscription's report can fire up to 250 ms early compared to a strict
-// per-timer model. This is unobservable by any Matter commissioner (Apple Home,
-// chip-tool) because the early-fire falls well within the spec-allowed window and
-// the MinIntervalFloor gate already protects against over-reporting. The shared
-// ticker is the idiomatic Go approach: per-subscription goroutines would create
-// O(N_subscriptions) timers and goroutines for a problem that is trivially
-// solved by a single shared poller. Documented in
-// `notes/parity/by_design.md` §"Systematic Parity Run #02".
+// One ticker serves all subscriptions, where matter.js gives each its own
+// timers (packages/node/src/node/server/ServerSubscription.ts:197-202 at
+// effbe2151): one goroutine and one timer whatever their number. A report goes
+// at its due instant or up to one TickInterval, 250 ms by default, after it,
+// never before; the distance of the send interval to the granted MaxInterval
+// covers it (notes/parity/by_design.md, L10-D11).
 //
 // The context a sender receives ends when the engine does — with ctx or
 // with [Manager.Stop] — so a report that waits on its peer can end its
 // wait instead of holding Stop for the length of it (review II,
 // W2-conc-06).
+//
+// The ticker rests (internal/restticker) until the first subscription has
+// something due, and without a subscription until one is admitted
+// ([Manager.admitLocked]): a node whose subscriptions owe nothing does not wake
+// four times a second. A change, an event and a deferral wake it.
 func (m *Manager) run(ctx context.Context) {
 	defer m.wg.Done()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ticker := m.cfg.Clock.NewTicker(m.cfg.TickInterval)
+	ticker := restticker.New(m.cfg.Clock, m.cfg.TickInterval)
 	defer ticker.Stop()
+	m.ticker.Store(ticker)
 
 	for {
+		seen := ticker.Wakes()
+		due, ok := m.nextDue(m.cfg.Clock.Now())
+		ticker.Rest(seen, due, ok)
 		select {
 		case <-ctx.Done():
 			return
@@ -62,6 +65,25 @@ func (m *Manager) run(ctx context.Context) {
 			m.tick(ctx, now)
 			m.inflight.Leave(inflight.SubscriptionPending)
 		}
+	}
+}
+
+// nextDue is how long from now the engine has nothing to send; false without
+// a subscription.
+func (m *Manager) nextDue(now time.Time) (due time.Duration, ok bool) {
+	for _, sub := range m.snapshot() {
+		if d := sub.dueIn(now); !ok || d < due {
+			due, ok = d, true
+		}
+	}
+	return due, ok
+}
+
+// wake brings the engine's next tick within the tick interval: what a
+// subscription owes changed. The change is recorded before.
+func (m *Manager) wake() {
+	if t := m.ticker.Load(); t != nil {
+		t.Wake()
 	}
 }
 
@@ -130,7 +152,7 @@ func (m *Manager) tick(ctx context.Context, now time.Time) *sync.WaitGroup {
 // process (review II, phase 8 decision 694).
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :530-532 at db91886c: #triggerSendUpdate ends #sendUpdate's promise in
+// :530-532 at effbe2151: #triggerSendUpdate ends #sendUpdate's promise in
 // `.catch(error => logger.warn("Sending subscription update failed:",
 // error))` — whatever an update throws ends there and the subscription is
 // not closed. Its #flush sends through the same call (:777) and awaits
@@ -162,7 +184,7 @@ func (m *Manager) recoverReport(sub *Subscription) {
 //
 // One pass, one report: the attribute changes and the events that are due
 // together leave in one ReportData, as matter.js ServerSubscription.ts
-// :543-560 at db91886c (#sendUpdate takes both and calls
+// :543-560 at effbe2151 (#sendUpdate takes both and calls
 // #sendUpdateMessage once). When to send is [Subscription.drainDue]'s.
 // The keep-alive, when the send interval has elapsed, rides in the same
 // [Report]. The send interval is the matter.js-style cadence of
@@ -170,13 +192,8 @@ func (m *Manager) recoverReport(sub *Subscription) {
 // MTRDevice and chip-tool's ReadClient both drop a subscription on a
 // timer that fires well before the ceiling.
 //
-// A sender that found nothing left to send for this subscriber says so
-// ([NothingForSubscriber]). The keep-alive that was due in the same pass
-// then goes out alone — the send interval's report is owed whether or not
-// the data it would have carried was for this subscriber's eyes — and a
-// pass without one is no report: it does not move the time of the last
-// report (review II, R2-P0-rv-A03). The bridge's sender sends such a pass
-// empty and counts it (owner decision 169).
+// A pass whose data the sender finds is not for this subscriber is a report all
+// the same (review II, R2-P0-rv-A03; owner decision 169).
 func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Time, send ReportSender) func() {
 	work, due := sub.drainDue(now, m.eventSourceOf(), false)
 	if !due {
@@ -184,27 +201,13 @@ func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Tim
 	}
 	return func() {
 		for {
-			sendDue(ctx, sub, work, send)
+			send(ctx, sub, Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive, Links: work.links})
 			// A report that failed on a session the subscription left
 			// meanwhile is resent at once on the new one (matter.js
-			// ServerSubscription.ts:569-577, :612-624 at db91886c).
+			// ServerSubscription.ts:569-577, :612-624 at effbe2151).
 			if work, due = sub.takeLeftSessionResend(work, m.cfg.Clock.Now(), m.eventSourceOf()); !due {
 				return
 			}
 		}
 	}
-}
-
-// sendDue sends the report of one pass, work, through send.
-func sendDue(ctx context.Context, sub *Subscription, work dueWork, send ReportSender) {
-	report := Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive, Links: work.links}
-	if send(ctx, sub, report) != NothingForSubscriber {
-		return
-	}
-	if work.keepAlive && (len(work.paths) > 0 || len(work.events) > 0) {
-		if send(ctx, sub, Report{KeepAlive: true}) != NothingForSubscriber {
-			return
-		}
-	}
-	sub.revokeReport(work)
 }

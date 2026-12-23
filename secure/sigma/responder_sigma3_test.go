@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -91,7 +91,7 @@ func forgeSigma3(t *testing.T, r *Responder, ipk [16]byte, sigma1Bytes []byte, s
 // NOC subject before it authenticates lets one fabric member install
 // another member's CASE Authenticated Tags on the session — the ACL
 // gate then matches CAT-scoped ACEs the peer's own certificate never
-// granted (Matter §9.10.5.6). matter.js keeps the decoded subject in
+// granted (Matter §9.10.5.7). matter.js keeps the decoded subject in
 // locals until after verifyEcdsa
 // (packages/protocol/src/session/case/CaseServer.ts:302-327).
 func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
@@ -110,7 +110,7 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 			string(victimNOC): {0xABCD0001},
 		},
 	}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: ver, SessionID: 0x2001})
 	initiator := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
@@ -160,7 +160,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 			string(victimNOC): {0xABCD0001},
 		},
 	}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: ver, SessionID: 0x2001})
 	initiator := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -77,7 +77,7 @@ func TestOperational_ResolveFindsTheSRVTargetsAddress(t *testing.T) {
 		t.Fatalf("SII = %v", sii)
 	}
 	// The resolution's discoveries ended with it.
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if len(n.solicitor.discovering) != 0 {
 			t.Errorf("discoveries left running: %d", len(n.solicitor.discovering))
 		}
@@ -138,7 +138,7 @@ func TestOperational_ResolveFollowsSRVTargetChanges(t *testing.T) {
 	if asked(t, conn, "old.local", mdns.DNSTypeA) {
 		t.Fatal("the old host had an address and was never resolved")
 	}
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if _, ok := n.solicitor.discovering[n.get("new.local")]; !ok {
 			t.Error("the new target must be resolving")
 		}
@@ -186,7 +186,7 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 	go func() { _, err := s.Resolve(ctx); done <- err }()
 	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	running := func(names ...string) (n0 int) {
-		onLoop(t, n, func() {
+		inTurn(t, n, func() {
 			for _, nm := range names {
 				if _, ok := n.solicitor.discovering[n.get(nm)]; ok {
 					n0++
@@ -216,5 +216,26 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// TestService_ResolveLeavesNoObserver: a resolution takes its observer of
+// the service's changes with it, so a service resolved again and again —
+// a peer's, over a node's life — does not collect them. Nothing outside
+// tells of an observer left behind but the memory it holds.
+func TestService_ResolveLeavesNoObserver(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
+	defer s.Close()
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range 3 {
+		if _, err := s.Resolve(ended); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Resolve on an ended context = %v", err)
+		}
+	}
+	if got := changeObservers(t, s); got != 0 {
+		t.Fatalf("%d observers left by three resolutions", got)
 	}
 }

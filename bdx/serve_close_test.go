@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bdx_test
 
@@ -58,7 +58,7 @@ func TestServe_ClosesTheBlob(t *testing.T) {
 			done <- err
 		}()
 		sink := &memSink{}
-		if _, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{
+		if _, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{
 			TransferFileDesignator: bdx.FileDesignator("ota/f"), Sink: sink, MaxBlockSize: 1024,
 		}); err != nil {
 			t.Fatal(err)
@@ -89,7 +89,7 @@ func TestServe_ClosesTheBlob(t *testing.T) {
 			defer cancel()
 			var opened, closes atomic.Int32
 			_, b := newPipe(1178)
-			_, err := bdx.Serve(ctx, bdx.NewMessenger(b, 0), bdx.ServeOptions{
+			_, err := bdx.Serve(ctx, bdx.NewMessenger(b, nil, 0), bdx.ServeOptions{
 				InitType: bdx.MessageReceiveInit, Init: tc.init, TransferFileDesignator: bdx.FileDesignator("ota/f"),
 				Open: closingOpener(testData(10), &closes, &opened), PreferredDriverModes: tc.modes,
 			})
@@ -112,7 +112,7 @@ func TestServe_ClosesTheBlob(t *testing.T) {
 			})
 			done <- err
 		}()
-		m := bdx.NewMessenger(a, time.Second)
+		m := bdx.NewMessenger(a, nil, time.Second)
 		if _, err := m.SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/f")}); err != nil {
 			t.Fatal(err)
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridgetest
 
@@ -77,7 +77,7 @@ func (s *Session) Close() {
 // lost to its peer while its close waits for a last exchange. It is the
 // rule matter.js applies in choosing a session for a peer: one closing or
 // peer-lost is skipped (packages/protocol/src/peer/Peer.ts:578-580 at
-// db91886c).
+// effbe2151).
 func (s *Session) closed() bool { return s.s.IsClosing() || s.s.IsPeerLost() }
 
 // failure maps an error of client/interaction onto this package's:
@@ -128,8 +128,8 @@ type Subscription struct {
 // Only a CASE session subscribes: on a PASE session Subscribe fails with
 // an error wrapping [interaction.ErrUncommissioned], as matter.js's client
 // subscribes only to a peer with a peer address
-// (packages/protocol/src/action/client/ClientInteraction.ts:1038-1041 at
-// db91886c).
+// (packages/protocol/src/action/client/ClientInteraction.ts:1039-1042 at
+// effbe2151).
 func (s *Session) Subscribe(ctx context.Context, minInterval, maxInterval uint16, paths ...im.ConcreteAttributePath) (*Subscription, error) {
 	if s.closed() {
 		return nil, ErrSessionClosed

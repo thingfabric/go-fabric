@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -11,13 +11,12 @@ import (
 )
 
 // TestTlvInvokeRequestParityMatterJS mirrors
-// packages/types/test/protocol/TlvInvokeRequestTest.ts:37-95 at db91886c
-// on the decode side: a group invoke as the CHIP SDK sends it, without
-// SuppressResponse and TimedRequest (:44-53), decodes with both flags false
-// and its one command; an InvokeRequest's DelayReportData in context tag 3
-// decodes with its two uint16 fields, a request without it decodes to none,
-// a missing field reads as 0, and a DelayReportData that is not a structure
-// refuses the request.
+// packages/types/test/protocol/TlvInvokeRequestTest.ts:37-95 at effbe2151 on
+// the decode side. A group invoke in chip's encoding has neither
+// SuppressResponse nor TimedRequest (TlvInvokeRequestTest.ts:44-53): both read
+// as false. DelayReportData, context tag 3, decodes with its two uint16
+// fields, a missing one as 0; a request without it has none, and one with
+// another type in its place is refused.
 func TestTlvInvokeRequestParityMatterJS(t *testing.T) {
 	t.Parallel()
 	skip := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {

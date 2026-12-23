@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -34,7 +34,7 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: csdef.ClusterID, Attribute: csdef.AttrViewport}
 	enc := tlv.NewEncoder()
-	csdef.ViewportStruct{X1: 1, Y1: 1, X2: 1921, Y2: 1081}.EncodeTLV(enc, tlv.AnonymousTag())
+	csdef.ViewportStruct{X1: 1, Y1: 1, X2: 1281, Y2: 721}.EncodeTLV(enc, tlv.AnonymousTag())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +50,7 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 		Initial: csdef.Patch{
 			VideoSensorParams:     new(sensor),
 			MinViewportResolution: new(csdef.VideoResolutionStruct{Width: 640, Height: 360}),
+			Viewport:              new(csdef.ViewportStruct{X2: 1920, Y2: 1080}),
 		},
 	})
 	if err != nil {

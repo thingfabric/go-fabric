@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -222,7 +223,7 @@ func (f *fakeStore) GetFabric(_ context.Context, fabricIndex datatype.FabricInde
 	return r, nil
 }
 
-func (f *fakeStore) AddFabric(_ context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (f *fakeStore) AddFabric(_ context.Context, rec mstore.FabricRecord, _ ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	idx := f.nextIdx
@@ -737,7 +738,7 @@ func buildTestNOCAndRoot(t *testing.T) (
 }
 
 // extractPendingCSRPubKey decodes a CSRResponse.NOCSRElements payload
-// (Matter §11.18.7.6: an anonymous Structure with context tag 1 = DER
+// (Matter §11.18.6.6: an anonymous Structure with context tag 1 = DER
 // PKCS#10 CSR, tag 2 = the echoed nonce), parses the CSR, and returns
 // the embedded ECDSA public key both as the raw uncompressed EC-P256
 // point (65 bytes, 0x04-prefixed — the shape [buildCoreSignedCertForPubKey]
@@ -873,7 +874,7 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	nr, ok := resp.(core.NOCResponse)
+	nr, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 	}
@@ -920,4 +921,45 @@ func commitForTest(t *testing.T, oc *core.OperationalCredentials) {
 			t.Fatalf("commit: %v", err)
 		}
 	})
+}
+
+// nocResult is a NOCResponse as the tests compare it: an absent fabric is 0,
+// an absent text "".
+type nocResult struct {
+	StatusCode  opcredsdef.NodeOperationalCertStatusEnum
+	FabricIndex datatype.FabricIndex
+	DebugText   string
+}
+
+// nocAnswerOf reads a command's response as a NOCResponse.
+func nocAnswerOf(resp any) (nocResult, bool) {
+	r, ok := resp.(opcredsdef.NocResponse)
+	if !ok {
+		return nocResult{}, false
+	}
+	out := nocResult{StatusCode: r.StatusCode}
+	if r.FabricIndex != nil {
+		out.FabricIndex = *r.FabricIndex
+	}
+	if r.DebugText != nil {
+		out.DebugText = *r.DebugText
+	}
+	return out, true
+}
+
+// nocAnswer is nocAnswerOf for a response that is one.
+func nocAnswer(resp any) nocResult {
+	r, ok := nocAnswerOf(resp)
+	if !ok {
+		panic(fmt.Sprintf("the command answered %T, no NOCResponse", resp))
+	}
+	return r
+}
+
+// octetsOf is an optional octet string, nil when absent.
+func octetsOf(p *[]byte) []byte {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

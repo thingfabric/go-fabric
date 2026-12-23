@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -20,18 +21,16 @@ import (
 // session (matter.js MessageExchangeTest.ts:219 at effbe2151): both
 // intervals 7 s, the active threshold its own.
 type kickLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sid       datatype.SessionID
 	threshold time.Duration
 }
 
 func (l kickLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) { return nil, id == l.sid }
 
-func (l kickLookup) PeerMRPSchedule(id datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
-	return 7 * time.Second, 7 * time.Second, l.threshold, true, id == l.sid
-}
-
-func (l kickLookup) RetransmitBaseInterval(id datatype.SessionID, _ time.Time) (time.Duration, bool) {
-	return 7 * time.Second, id == l.sid
+func (l kickLookup) PeerMRPSchedule(id datatype.SessionID) (operational.PeerSchedule, bool) {
+	return operational.PeerSchedule{Idle: 7 * time.Second, Active: 7 * time.Second, Threshold: l.threshold, PeerActive: true}, id == l.sid
 }
 
 // kickRig is a bridge with one BDX message of an exchange this node
@@ -59,15 +58,15 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 	r.b.clock = r.clk
 	r.b.listener = listener
 	r.b.sessions = kickLookup{sid: datatype.SessionID(r.sessID), threshold: threshold}
-	r.b.outboundReliable = newOutboundReliableTracker(r.b.outboundBaseInterval, r.clk)
+	r.b.outboundReliable = newTestTracker(r.b.outboundBaseInterval, r.clk)
 	r.sent = []byte{0xB0, 0x0D, 0x0A}
 	kick := &exchangeKick{bdx: protocolBDX, hasAck: true, ackCounter: 10, ended: func() bool { return r.ended }}
 	now := r.clk.Now()
-	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, peer.LocalAddr(), now, 0, kick); err != nil {
+	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, routeOf(peer.LocalAddr()), now, 0, kick); err != nil {
 		t.Fatal(err)
 	}
 	r.b.outboundReliable.markSent(datatype.SessionID(r.sessID), r.counter, now)
-	r.entry = r.b.outboundReliable.pending[outboundKey{datatype.SessionID(r.sessID), r.counter}]
+	r.entry = r.b.outboundReliable.findLocked(datatype.SessionID(r.sessID), r.counter)
 	return r
 }
 
@@ -99,11 +98,11 @@ func (r *kickRig) duplicate(t *testing.T, gap time.Duration, dup uint32) bool {
 
 // TestBDXLivenessKickOnDuplicate ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:207-355 at
-// db91886c (describe "liveness kick on duplicate") onto the bridge's
+// effbe2151 (describe "liveness kick on duplicate") onto the bridge's
 // reliable tracker: the duplicate's verdict, the retransmission of the
 // outstanding message through the listener, its schedule restarted. As in
-// matter.js, the 7 s base puts the backoff above the BDX cap, so the armed
-// wait is exactly 7.4 s (capBDXWait).
+// matter.js, the peer's intervals are 7 s: with the margin every wait would
+// exceed [bdxMaxRetransmissionInterval], and capBDXWait makes it 7.4 s.
 func TestBDXLivenessKickOnDuplicate(t *testing.T) {
 	t.Parallel()
 	const gap = 7100 * time.Millisecond

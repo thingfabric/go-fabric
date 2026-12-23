@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -114,14 +114,14 @@ func trackedRegistry(t *testing.T) (*sessionRegistry, *[]cameraSessionEnded, *[]
 		mu.Lock()
 		defer mu.Unlock()
 		announced = append(announced, e)
-	}, func(_ managedSession, cause sessionEndCause) {
+	}, func(_ *lifecycle, cause sessionEndCause) {
 		mu.Lock()
 		defer mu.Unlock()
 		vanished = append(vanished, cause)
 	})
-	p := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "key-a")
-	r.establishing(p, 42)
-	if got := r.track(p, sessionOf(42, "conn-1", "key-a", datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint))); got != trackAccepted {
+	p := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "key-a")
+	r.established(p, 42)
+	if got := r.track(p); got != trackAccepted {
 		t.Fatalf("track = %v", got)
 	}
 	r.finish(p)
@@ -146,7 +146,7 @@ func TestSessionRegistryStopSharesOneEndSession(t *testing.T) {
 	}
 	first := make(chan answer, 1)
 	go func() {
-		ended, err := r.stop(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, end, send)
+		ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, end, send)
 		first <- answer{ended, err}
 	}()
 	<-started
@@ -155,7 +155,7 @@ func TestSessionRegistryStopSharesOneEndSession(t *testing.T) {
 	// context ends.
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := r.stop(gone, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, end, send); !errors.Is(err, context.Canceled) {
+	if _, err := r.stop(gone, sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, end, send); !errors.Is(err, context.Canceled) {
 		t.Errorf("joined stop = %v, want the waiter's context error", err)
 	}
 	close(release)
@@ -166,21 +166,21 @@ func TestSessionRegistryStopSharesOneEndSession(t *testing.T) {
 		t.Errorf("%d EndSessions sent, want 1", n)
 	}
 	if len(*announced) != 1 || (*announced)[0].cause != endOtherConnection || (*announced)[0].requestedBy != "conn-2" ||
-		(*announced)[0].ownerID != "conn-1" || (*announced)[0].clientSessionKey != "key-a" {
+		(*announced)[0].connectionID != "conn-1" || (*announced)[0].clientSessionKey != "key-a" {
 		t.Errorf("announced = %+v", *announced)
 	}
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); ok {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); ok {
 		t.Error("the stopped session is still tracked")
 	}
 }
 
 func TestSessionRegistryStopNotFoundAnnouncesTheCameraEnd(t *testing.T) {
 	r, announced, vanished := trackedRegistry(t)
-	ended, err := r.stop(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, sessionEnd{cause: endOtherConnection}, func(context.Context) error {
+	ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, sessionEnd{cause: endOtherConnection}, func(context.Context) error {
 		// The camera dropped the session while the EndSession was in
 		// flight; its end applies once the EndSession settled.
-		r.reconcile(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), ids(42), endCameraDropped)
-		r.reconcile(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), ids(), endCameraDropped)
+		r.reconcile(target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, ids(42), endCameraDropped)
+		r.reconcile(target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, ids(), endCameraDropped)
 		return notFound()
 	})
 	if ended || err != nil {
@@ -197,16 +197,16 @@ func TestSessionRegistryStopNotFoundAnnouncesTheCameraEnd(t *testing.T) {
 func TestSessionRegistryStopFailureKeepsTheSession(t *testing.T) {
 	r, announced, _ := trackedRegistry(t)
 	failure := errors.New("camera: timeout")
-	if ended, err := r.stop(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, sessionEnd{cause: endReleased}, func(context.Context) error { return failure }); ended || !errors.Is(err, failure) {
+	if ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, sessionEnd{cause: endReleased}, func(context.Context) error { return failure }); ended || !errors.Is(err, failure) {
 		t.Errorf("stop = %v, %v; want the failure", ended, err)
 	}
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); !ok || len(*announced) != 0 {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok || len(*announced) != 0 {
 		t.Errorf("the session is gone after a failed EndSession (announced %+v)", *announced)
 	}
 	// A peer End during a later, successful stop is announced with the
 	// stop's requester.
-	if ended, err := r.stop(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, sessionEnd{cause: endOtherConnection, requestedBy: "conn-9"}, func(context.Context) error {
-		if r.peerEnded(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, 3, true) != true {
+	if ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, sessionEnd{cause: endOtherConnection, requestedBy: "conn-9"}, func(context.Context) error {
+		if r.peerEnded(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, 3, true) != true {
 			t.Error("peerEnded did not find the tracked session")
 		}
 		return nil
@@ -220,16 +220,14 @@ func TestSessionRegistryStopFailureKeepsTheSession(t *testing.T) {
 
 func TestSessionRegistryEndSessionOfAnUnknownID(t *testing.T) {
 	var announced []cameraSessionEnded
-	r := newSessionRegistry(func(e cameraSessionEnded) { announced = append(announced, e) }, func(managedSession, sessionEndCause) {})
-	// An id nothing names is sent all the same, and its end told to every
-	// connection (no owner).
-	if err := r.endSession(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 7, sessionEnd{cause: endOtherConnection}, func(context.Context) error { return nil }); err != nil {
+	r := newSessionRegistry(func(e cameraSessionEnded) { announced = append(announced, e) }, func(*lifecycle, sessionEndCause) {})
+	if err := r.endSession(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 7}, sessionEnd{cause: endOtherConnection}, func(context.Context) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if len(announced) != 1 || announced[0].ownerID != "" || announced[0].webRTCSessionID != 7 {
+	if len(announced) != 1 || announced[0].connectionID != "" || announced[0].id != 7 {
 		t.Errorf("announced = %+v", announced)
 	}
-	if ended, err := r.stop(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 8, sessionEnd{cause: endReleased}, func(context.Context) error { return notFound() }); ended || err != nil {
+	if ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 8}, sessionEnd{cause: endReleased}, func(context.Context) error { return notFound() }); ended || err != nil {
 		t.Errorf("stop of a forgotten id = %v, %v", ended, err)
 	}
 	if len(announced) != 1 {
@@ -239,21 +237,20 @@ func TestSessionRegistryEndSessionOfAnUnknownID(t *testing.T) {
 
 func TestSessionRegistryEstablishingSessionEndedByEndSession(t *testing.T) {
 	var announced []cameraSessionEnded
-	r := newSessionRegistry(func(e cameraSessionEnded) { announced = append(announced, e) }, func(managedSession, sessionEndCause) {})
-	p := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "")
-	r.establishing(p, 42)
-	if owner, ok := r.signallingOwner(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); !ok || owner.connectionID != "conn-1" {
+	r := newSessionRegistry(func(e cameraSessionEnded) { announced = append(announced, e) }, func(*lifecycle, sessionEndCause) {})
+	p := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "")
+	r.established(p, 42)
+	if owner, ok := r.signallingOwner(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok || owner.connectionID != "conn-1" {
 		t.Errorf("signallingOwner = %+v, %v", owner, ok)
 	}
-	// Another connection ends the session the start is still establishing:
-	// the owner's start fails instead, everyone else is told.
-	if err := r.endSession(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, sessionEnd{cause: endOtherConnection, requestedBy: "conn-2"}, func(context.Context) error { return nil }); err != nil {
+	// The owner learns of it from its start.
+	if err := r.endSession(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, sessionEnd{cause: endOtherConnection, requestedBy: "conn-2"}, func(context.Context) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.track(p, sessionOf(42, "conn-1", "", datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint))); got != refusalAlreadyEnded {
+	if got := r.track(p); got != refusalAlreadyEnded {
 		t.Errorf("track = %v, want already_ended", got)
 	}
-	if len(announced) != 1 || announced[0].ownerID != "" {
+	if len(announced) != 1 || announced[0].connectionID != "" {
 		t.Errorf("announced = %+v", announced)
 	}
 	r.finish(p)
@@ -261,13 +258,13 @@ func TestSessionRegistryEstablishingSessionEndedByEndSession(t *testing.T) {
 
 func TestSessionRegistryClaimAndForget(t *testing.T) {
 	r, announced, _ := trackedRegistry(t)
-	other := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-2", "key-a")
+	other := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-2", "key-a")
 	// Keys are scoped to the connection: conn-2's key-a is not conn-1's.
-	if got, ok := r.byClientKey(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-2", "key-a"); !ok || got.pending != other {
+	if got, ok := byClientKey(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-2", "key-a"); !ok || got.pending != other {
 		t.Errorf("byClientKey(conn-2) = %+v, %v; want conn-2's registration", got, ok)
 	}
 	claimed := r.claim(func(s sessionScope) bool { return s.connectionID == "conn-1" })
-	if len(claimed.tracked) != 1 || claimed.tracked[0].webRTCSessionID != 42 || len(claimed.starting) != 0 {
+	if len(claimed.tracked) != 1 || claimed.tracked[0].id != 42 || len(claimed.starting) != 0 {
 		t.Errorf("claimed = %+v", claimed)
 	}
 	if got := r.claimRefusal(other); got != trackAccepted {
@@ -278,15 +275,15 @@ func TestSessionRegistryClaimAndForget(t *testing.T) {
 	if len(*announced) != 1 || (*announced)[0].cause != endNodeRemoved {
 		t.Errorf("announced = %+v", *announced)
 	}
-	if r.peerEnded(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42, 0, false) {
+	if r.peerEnded(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}, 0, false) {
 		t.Error("a forgotten session is still named")
 	}
 }
 
 func TestSessionRegistryVanishedAfterAReportDroppedIt(t *testing.T) {
 	r, announced, vanished := trackedRegistry(t)
-	r.reconcile(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), ids(42), endCameraRestarted)
-	r.reconcile(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), ids(), endCameraRestarted)
+	r.reconcile(target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, ids(42), endCameraRestarted)
+	r.reconcile(target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, ids(), endCameraRestarted)
 	if !slices.Equal(*vanished, []sessionEndCause{endCameraRestarted}) || len(*announced) != 1 || (*announced)[0].cause != endCameraRestarted {
 		t.Errorf("vanished = %v, announced = %+v", *vanished, *announced)
 	}
@@ -299,56 +296,56 @@ func TestOutcomeWaitEndsWithItsContext(t *testing.T) {
 		t.Errorf("wait = %v, want canceled", err)
 	}
 	r := quietRegistry()
-	p := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "")
-	if _, err := r.cancel(p)(ctx); !errors.Is(err, context.Canceled) {
+	p := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "")
+	if _, err := cancelled(r, p)(ctx); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancel wait = %v, want canceled", err)
 	}
 	r.finish(p)
-	if got, err := r.cancel(p)(context.Background()); got || err != nil {
+	if got, err := cancelled(r, p)(context.Background()); got || err != nil {
 		t.Errorf("cancel of a finished start = %v, %v", got, err)
 	}
 }
 
 func TestSessionRegistryScopesByNodeAndKey(t *testing.T) {
 	r, announced, _ := trackedRegistry(t)
-	if s, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); !ok || s.connectionID != "conn-1" || s.clientSessionKey != "key-a" {
+	if s, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok || s.scope.connectionID != "conn-1" || s.scope.clientSessionKey != "key-a" {
 		t.Errorf("get = %+v, %v", s, ok)
 	}
-	if _, ok := r.byClientKey(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "key-b"); ok {
+	if _, ok := byClientKey(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "key-b"); ok {
 		t.Error("found a key the connection never used")
 	}
 	// The same id issued on another node names another session.
-	r.issued(datatype.NodeID(regOtherNode), datatype.EndpointNumber(regEndpoint), 42)
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); !ok || len(*announced) != 0 {
+	r.issued(sessionKey{target{datatype.NodeID(regOtherNode), datatype.EndpointNumber(regEndpoint)}, 42})
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok || len(*announced) != 0 {
 		t.Errorf("an id issued on another node ended the session (announced %+v)", *announced)
 	}
 	// A stop on another node's id is sent all the same: the camera ended a
 	// session nothing here names, which every connection hears of.
-	if ended, err := r.stop(context.Background(), datatype.NodeID(regOtherNode), datatype.EndpointNumber(regEndpoint), 42, sessionEnd{cause: endReleased}, func(context.Context) error { return nil }); !ended || err != nil {
+	if ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regOtherNode), datatype.EndpointNumber(regEndpoint)}, 42}, sessionEnd{cause: endReleased}, func(context.Context) error { return nil }); !ended || err != nil {
 		t.Errorf("stop = %v, %v", ended, err)
 	}
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); !ok {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok {
 		t.Error("a stop on another node ended the session")
 	}
-	if len(*announced) != 1 || (*announced)[0].nodeID != datatype.NodeID(regOtherNode) || (*announced)[0].ownerID != "" {
+	if len(*announced) != 1 || (*announced)[0].nodeID != datatype.NodeID(regOtherNode) || (*announced)[0].connectionID != "" {
 		t.Errorf("announced = %+v, want one ownerless end on node 6", *announced)
 	}
-	if _, ok := r.get(datatype.NodeID(regOtherNode), datatype.EndpointNumber(regEndpoint), 42); ok {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regOtherNode), datatype.EndpointNumber(regEndpoint)}, 42}); ok {
 		t.Error("the session is tracked on another node")
 	}
 	// And on another endpoint of the same node, or under another id.
-	r.issued(datatype.NodeID(regNode), datatype.EndpointNumber(regOtherEndpoint), 42)
-	r.issued(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 43)
-	if ended, err := r.stop(context.Background(), datatype.NodeID(regNode), datatype.EndpointNumber(regOtherEndpoint), 42, sessionEnd{cause: endReleased}, func(context.Context) error { return notFound() }); ended || err != nil {
+	r.issued(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regOtherEndpoint)}, 42})
+	r.issued(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 43})
+	if ended, err := r.stop(context.Background(), sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regOtherEndpoint)}, 42}, sessionEnd{cause: endReleased}, func(context.Context) error { return notFound() }); ended || err != nil {
 		t.Errorf("stop = %v, %v", ended, err)
 	}
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regOtherEndpoint), 42); ok {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regOtherEndpoint)}, 42}); ok {
 		t.Error("the session is tracked on another endpoint")
 	}
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 43); ok {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 43}); ok {
 		t.Error("the session is tracked under another id")
 	}
-	if _, ok := r.get(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 42); !ok || len(*announced) != 1 {
+	if _, ok := r.get(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 42}); !ok || len(*announced) != 1 {
 		t.Errorf("another endpoint's id ended the session (announced %+v)", *announced)
 	}
 }

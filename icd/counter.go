@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/icd/IcdCounter.ts (matter.js) — pin lifts are followed function by function.
 
 package icd
 
 import (
 	"crypto/rand"
 	"encoding/binary"
-	"errors"
-	"fmt"
 	"sync"
 )
 
@@ -16,10 +16,6 @@ import (
 // this many increments were lost unpersisted (Core §4.6.3). Mirrors
 // matter.js IcdCounter.ts:16 (BOOT_BUMP).
 const BootBump = 1000
-
-// ErrCounterAdvance reports an advance outside 0 to 0xffffffff, matter.js's
-// ImplementationError of IcdCounter.ts:78-80.
-var ErrCounterAdvance = errors.New("icd: an ICD counter advances by an integer from 0 to 0xffffffff")
 
 // Counter is the device's Check-In counter, the ICDCounter attribute
 // (quality "N C"). Its owner constructs it from the persisted value,
@@ -35,9 +31,9 @@ type Counter struct {
 	changed func(uint32)
 }
 
-// RandomInitialValue is the counter of a factory-reset device: a 28-bit
-// random value plus one, 1 to 2^28 (Core §4.6.1.1, §4.6.3). Mirrors
-// matter.js IcdCounter.ts:46-48 (randomInitialValue).
+// RandomInitialValue draws the first counter of a new or reset device from 1
+// to 2^28, far from the wrap (Core §4.6.1.1, §4.6.3). Mirrors matter.js
+// IcdCounter.ts:46-48 (randomInitialValue).
 func RandomInitialValue() uint32 {
 	var b [4]byte
 	_, _ = rand.Read(b[:]) // crypto/rand.Read never fails (Go 1.24+)
@@ -73,27 +69,31 @@ func (c *Counter) Value() uint32 {
 // Increment advances the counter by one and returns the new value
 // (IcdCounter.ts:64-66).
 func (c *Counter) Increment() uint32 {
-	v, _ := c.Advance(1) // 1 is always in range
-	return v
+	return c.Advance(1)
 }
 
-// Advance advances the counter by `by`, wrapping at 2^32, reports the new
-// value to the change callback and returns it. It is for the test event
-// triggers that invalidate counter values, as CHIP's
-// InvalidateHalfCheckInCounterValues does; an advance outside 0 to
-// 0xffffffff returns [ErrCounterAdvance] and changes nothing.
-//
-// Mirrors matter.js IcdCounter.ts:77-84 (advance).
-func (c *Counter) Advance(by int64) (uint32, error) {
-	if by < 0 || by > 0xffffffff {
-		return 0, fmt.Errorf("%w, not %d", ErrCounterAdvance, by)
-	}
+// Advance lets a test event trigger jump ahead, by up to 2^32-1, to see how a
+// client takes a counter it did not expect. The change callback runs as for
+// [Counter.Increment]. Mirrors matter.js IcdCounter.ts:77-84 (advance), whose
+// check of the range is by's type here.
+func (c *Counter) Advance(by uint32) uint32 {
 	c.mu.Lock()
-	c.value += uint32(by)
+	c.value += by
 	v, fn := c.value, c.changed
 	c.mu.Unlock()
 	if fn != nil {
 		fn(v)
 	}
-	return v, nil
+	return v
+}
+
+// Reserve takes the next n values for the caller, n at least 1, and returns
+// the first of them. Unlike [Counter.Advance] it reports nothing: the caller
+// stores the counter before it uses a value.
+func (c *Counter) Reserve(n uint32) (first uint32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	first = c.value + 1
+	c.value += n
+	return first
 }

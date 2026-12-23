@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -25,7 +25,7 @@ const groupSendAddr = "[::]:0"
 // through and hands it to the group state, so [Node.Groups]'s
 // [groups.Manager.Sender] can send — the UDP interface matter.js
 // GroupSession.create opens its channel on (packages/protocol/src/session/
-// GroupSession.ts:186-196 at effbe2151). matter.js sends from its
+// GroupSession.ts:187-197 at effbe2151). matter.js sends from its
 // operational socket; the bridge keeps that socket to itself, so the node
 // sends from one of its own. Without IPv6 no socket opens, and Sender
 // answers groups.ErrNoInterface. The failure is logged; it is returned for

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -37,7 +37,7 @@ func (eventPathDispatcher) EventPathStatus(p im.ConcreteEventPath) contract.Stat
 // at effbe2151, "reads non-existent concrete event": an event the cluster
 // does not have is no existent event path (counts.existent 0), so it does
 // not establish a subscription on its own. Mirrors EventReadResponse.ts at
-// db91886c: #addConcrete answers UnsupportedEvent before it registers the
+// effbe2151: #addConcrete answers UnsupportedEvent before it registers the
 // path (:216-218, :235) and a wildcard endpoint registers an event only
 // where its cluster has it (:286-291); ServerSubscription.ts:727-731
 // refuses a subscription with no existent attribute or event path.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx
 
@@ -86,14 +86,14 @@ const (
 	StatusGeneralError               StatusCode = 0xFFFF
 )
 
-// Version is the only BDX protocol version (BdxInitMessagesSchema.ts:11,
+// Version is the only BDX protocol version (BdxInitMessagesSchema.ts:12,
 // `BDX_VERSION = 0`).
 const Version = 0
 
 // TransferControl is the transfer-control octet (PTC in an *Init, TC in an
 // *Accept).
 //
-// Mirrors matter.js BdxInitMessagesSchema.ts:19-34
+// Mirrors matter.js BdxInitMessagesSchema.ts:20-35
 // (BdxTransferControlBitmap): version in bits 0-3, senderDrive bit 4,
 // receiverDrive bit 5, asynchronousTransfer bit 6; bit 7 reserved.
 type TransferControl struct {
@@ -128,7 +128,7 @@ func decodeTransferControl(b byte) TransferControl {
 
 // rangeControl is the range-control octet (RC).
 //
-// Mirrors matter.js BdxInitMessagesSchema.ts:43-55 (BdxRangeControlBitmap):
+// Mirrors matter.js BdxInitMessagesSchema.ts:44-56 (BdxRangeControlBitmap):
 // definiteLength bit 0, startOffset bit 1, wideRange bit 4.
 type rangeControl struct {
 	definiteLength bool
@@ -156,15 +156,15 @@ func decodeRangeControl(b byte) rangeControl {
 
 // Init is a SendInit or ReceiveInit message.
 //
-// Mirrors matter.js BdxInitMessagesSchema.ts:59-104 (BdxInit). matter.js
+// Mirrors matter.js BdxInitMessagesSchema.ts:60-105 (BdxInit). matter.js
 // decides between 32- and 64-bit range fields by the JavaScript type of the
 // value (`typeof startOffset === "bigint"`); the Go form carries that choice
 // as WideRange, and a value above 2³²−1 takes the 64-bit form whatever
 // WideRange says — chosen by value, as connectedhomeip chooses it
-// (src/protocols/bdx/BdxMessages.cpp:47-48, :53 at 6170af84), so nothing is
+// (src/protocols/bdx/BdxMessages.cpp:47-48, BdxMessages.cpp:53 at 043d5633), so nothing is
 // truncated (review II, R2-P6-wire-1909; an Ahead-of-matter.js row: matter.js
-// takes the wide form by type — BdxInitMessagesSchema.ts:115 for the Init,
-// BdxAcceptMessagesSchema.ts:110 for the ReceiveAccept, at db91886c — and
+// takes the wide form by type — BdxInitMessagesSchema.ts:116 for the Init,
+// BdxAcceptMessagesSchema.ts:112 for the ReceiveAccept, at effbe2151 — and
 // writes a number above 2³²−1 through DataView.setUint32,
 // DataWriter.ts:33-35, which wraps it modulo 2³²). A
 // MaxLength of 0 means an indefinite length, as in matter.js, and is not
@@ -186,27 +186,27 @@ type Init struct {
 }
 
 // Validate applies matter.js BdxInitMessageSchema.validate
-// (BdxInitMessagesSchema.ts:185-210).
+// (BdxInitMessagesSchema.ts:186-211).
 func (m Init) Validate() error {
 	if m.TransferControl.Version != Version {
 		return newError(StatusVersionNotSupported, "Unsupported BDX version: %d", m.TransferControl.Version)
 	}
 	if !m.TransferControl.SenderDrive && !m.TransferControl.ReceiverDrive {
-		return newError(StatusBadMessageContent, "BDX transfer protocol needs to allow either sender or receiver drive")
+		return newError(StatusBadMessageContent, "the Init proposes neither sender nor receiver drive")
 	}
 	if len(m.FileDesignator) == 0 {
 		return newError(StatusBadMessageContent, "File Designator cannot be empty")
 	}
 	if len(m.FileDesignator) > 0xFFFF {
-		return newError(StatusBadMessageContent, "File Designator length exceeds maximum allowed size of 65535bytes")
+		return newError(StatusBadMessageContent, "the file designator is longer than 65535 bytes")
 	}
 	if m.MaxBlockSize < 1 {
-		return newError(StatusBadMessageContent, "Max Block Size must be between 1 and 65535bytes")
+		return newError(StatusBadMessageContent, "the max block size is not in 1 to 65535")
 	}
 	return nil
 }
 
-// Encode encodes the message. Mirrors BdxInitMessagesSchema.ts:108-146.
+// Encode encodes the message. Mirrors BdxInitMessagesSchema.ts:109-147.
 func (m Init) Encode() ([]byte, error) {
 	if err := m.Validate(); err != nil {
 		return nil, err
@@ -232,7 +232,7 @@ func (m Init) Encode() ([]byte, error) {
 }
 
 // DecodeInit decodes a SendInit or ReceiveInit payload. Mirrors
-// BdxInitMessagesSchema.ts:148-183, the validation included.
+// BdxInitMessagesSchema.ts:149-184, the validation included.
 func DecodeInit(b []byte) (Init, error) {
 	r := reader{b: b}
 	m := Init{TransferControl: decodeTransferControl(r.u8())}
@@ -244,7 +244,7 @@ func DecodeInit(b []byte) (Init, error) {
 		m.StartOffset = &v
 	}
 	if rc.definiteLength {
-		// 0 also means indefinite length (:164-166).
+		// 0 also means indefinite length (BdxInitMessagesSchema.ts:165-167).
 		if v := r.rangeValue(rc.wideRange); v != 0 {
 			m.MaxLength = &v
 		}
@@ -263,7 +263,7 @@ func DecodeInit(b []byte) (Init, error) {
 	return m, nil
 }
 
-// SendAccept is a SendAccept message (BdxAcceptMessagesSchema.ts:18-38).
+// SendAccept is a SendAccept message (BdxAcceptMessagesSchema.ts:19-39).
 type SendAccept struct {
 	TransferControl TransferControl
 	MaxBlockSize    uint16
@@ -271,13 +271,14 @@ type SendAccept struct {
 }
 
 // validateAccept applies BdxSendAcceptMessageSchema.validate
-// (BdxAcceptMessagesSchema.ts:82-98).
+// (BdxAcceptMessagesSchema.ts:83-100).
 func validateAccept(tc TransferControl, maxBlockSize uint16) error {
 	if tc.Version != Version {
 		return newError(StatusVersionNotSupported, "Unsupported BDX version: %d", tc.Version)
 	}
 	// Exactly one mode. Mirrors matter.js
-	// packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts:90-95 (at effbe2151).
+	// packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts:90-96 (at
+	// effbe2151).
 	modes := 0
 	for _, set := range []bool{tc.SenderDrive, tc.ReceiverDrive, tc.AsynchronousTransfer} {
 		if set {
@@ -285,15 +286,15 @@ func validateAccept(tc TransferControl, maxBlockSize uint16) error {
 		}
 	}
 	if modes != 1 {
-		return newError(StatusBadMessageContent, "BDX transfer control needs to specify exactly one of sender drive, receiver drive or asynchronous transfer")
+		return newError(StatusBadMessageContent, "the Accept has none or several of sender drive, receiver drive and asynchronous")
 	}
 	if maxBlockSize < 1 {
-		return newError(StatusBadMessageContent, "Max Block Size must be between 1 and 65535bytes")
+		return newError(StatusBadMessageContent, "the max block size is not in 1 to 65535")
 	}
 	return nil
 }
 
-// Encode encodes the message. Mirrors BdxAcceptMessagesSchema.ts:51-64.
+// Encode encodes the message. Mirrors BdxAcceptMessagesSchema.ts:52-65.
 func (m SendAccept) Encode() ([]byte, error) {
 	if err := validateAccept(m.TransferControl, m.MaxBlockSize); err != nil {
 		return nil, err
@@ -304,7 +305,7 @@ func (m SendAccept) Encode() ([]byte, error) {
 }
 
 // DecodeSendAccept decodes a SendAccept payload
-// (BdxAcceptMessagesSchema.ts:66-80).
+// (BdxAcceptMessagesSchema.ts:67-81).
 func DecodeSendAccept(b []byte) (SendAccept, error) {
 	r := reader{b: b}
 	m := SendAccept{TransferControl: decodeTransferControl(r.u8()), MaxBlockSize: r.u16()}
@@ -320,7 +321,7 @@ func DecodeSendAccept(b []byte) (SendAccept, error) {
 	return m, nil
 }
 
-// ReceiveAccept is a ReceiveAccept message (BdxAcceptMessagesSchema.ts:41-47).
+// ReceiveAccept is a ReceiveAccept message (BdxAcceptMessagesSchema.ts:42-48).
 type ReceiveAccept struct {
 	TransferControl TransferControl
 	MaxBlockSize    uint16
@@ -328,13 +329,13 @@ type ReceiveAccept struct {
 	Length *uint64
 	// WideRange writes Length as a 64-bit value; Encode sets it for a
 	// Length above 2³²−1, as connectedhomeip does
-	// (src/protocols/bdx/BdxMessages.cpp:302, :307 at 6170af84; review II,
+	// (src/protocols/bdx/BdxMessages.cpp:302, BdxMessages.cpp:306 at 043d5633; review II,
 	// R2-P6-wire-1909).
 	WideRange bool
 	MetaData  []byte
 }
 
-// Encode encodes the message. Mirrors BdxAcceptMessagesSchema.ts:104-131.
+// Encode encodes the message. Mirrors BdxAcceptMessagesSchema.ts:106-133.
 func (m ReceiveAccept) Encode() ([]byte, error) {
 	if err := validateAccept(m.TransferControl, m.MaxBlockSize); err != nil {
 		return nil, err
@@ -351,7 +352,7 @@ func (m ReceiveAccept) Encode() ([]byte, error) {
 }
 
 // DecodeReceiveAccept decodes a ReceiveAccept payload
-// (BdxAcceptMessagesSchema.ts:133-157).
+// (BdxAcceptMessagesSchema.ts:135-159).
 func DecodeReceiveAccept(b []byte) (ReceiveAccept, error) {
 	r := reader{b: b}
 	m := ReceiveAccept{TransferControl: decodeTransferControl(r.u8())}
@@ -472,7 +473,7 @@ func Decode(t MessageType, payload []byte) (Body, error) {
 	case MessageBlockQueryWithSkip:
 		return decoded(DecodeBlockQueryWithSkip(payload))
 	}
-	return nil, fmt.Errorf("bdx: can not decode unknown BDX message type: %d", uint8(t))
+	return nil, fmt.Errorf("bdx: unknown message type %d", uint8(t))
 }
 
 // decoded is a decoder's result as a [Body]: nil when it failed.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -139,7 +139,7 @@ func TestControllerPairingFailedInTrace(t *testing.T) {
 	})
 	defer stop()
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Reject()})
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Reject}})
 		if err == nil {
 			t.Error("Pair accepted a test attestation under Reject")
 		}
@@ -268,7 +268,7 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.WithCommissioningEdit(controller.PairOptions{
 			BLE: unscannable{bletest.NewCentral()}, WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			Progress: func(_ context.Context, st controller.PairingStep) {
 				if st.Name == controller.PairingStepDiscoveryBLE && st.Phase == controller.PairingFailed {
 					bleFailedOnce.Do(func() { close(bleFailed) })

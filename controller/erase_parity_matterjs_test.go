@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -17,7 +17,7 @@ import (
 )
 
 // TestControllerEraseParityMatterJS ports the controller factory-reset
-// cases of matter.js packages/node/test/node/ServerNodeTest.ts at 862ad75f.
+// cases of matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151.
 // A Go controller is single-use: Erase closes it and erases its database,
 // and the host builds the controller that comes back on the same database
 // (BD-Matter-FactoryResetEndsTheNode); "commissions again on the same
@@ -39,7 +39,7 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 	var c *controller.Controller
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
 	run(func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ctx := t.Context()
@@ -84,7 +84,7 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 		}
 		fresh := site.AddDevice(fabrictest.Topology{})
 		run(func(ctx context.Context) error {
-			_, err := rebooted.Pair(ctx, manualCode(t, fresh), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+			_, err := rebooted.Pair(ctx, manualCode(t, fresh), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 			return err
 		})
 		if n := len(rebooted.Nodes()); n != 1 {

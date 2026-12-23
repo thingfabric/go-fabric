@@ -103,54 +103,54 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (61)"]
+  L8["support (67)"]
   L7["facade (3)"]
-  L6["roles (24)"]
+  L6["roles (25)"]
   L5["endpoints (6)"]
-  L4["servers (34)"]
-  L3["model-and-protocol (168)"]
-  L2["security-and-storage (21)"]
+  L4["servers (35)"]
+  L3["model-and-protocol (171)"]
+  L2["security-and-storage (22)"]
   L1["transport (9)"]
-  L0["foundation (27)"]
+  L0["foundation (31)"]
   L8 -->|7| L7
-  L8 -->|33| L6
+  L8 -->|36| L6
   L8 -->|10| L5
   L8 -->|10| L4
-  L8 -->|178| L3
-  L8 -->|12| L2
+  L8 -->|186| L3
+  L8 -->|15| L2
   L8 -->|17| L1
-  L8 -->|35| L0
-  L7 -->|3| L6
+  L8 -->|38| L0
+  L7 -->|4| L6
   L7 -->|4| L5
-  L7 -->|7| L4
-  L7 -->|58| L3
-  L7 -->|15| L2
+  L7 -->|8| L4
+  L7 -->|59| L3
+  L7 -->|13| L2
   L7 -->|6| L1
-  L7 -->|13| L0
+  L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|266| L3
-  L6 -->|39| L2
-  L6 -->|20| L1
-  L6 -->|66| L0
-  L5 -->|32| L4
+  L6 -->|271| L3
+  L6 -->|40| L2
+  L6 -->|22| L1
+  L6 -->|83| L0
+  L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|282| L3
+  L4 -->|291| L3
   L4 -->|14| L2
-  L4 -->|118| L0
-  L3 -->|22| L2
-  L3 -->|12| L1
-  L3 -->|460| L0
-  L2 -->|7| L1
-  L2 -->|34| L0
-  L1 -->|11| L0
+  L4 -->|129| L0
+  L3 -->|25| L2
+  L3 -->|13| L1
+  L3 -->|478| L0
+  L2 -->|5| L1
+  L2 -->|37| L0
+  L1 -->|13| L0
 ```
 
 ### support
 
-61 packages.
+67 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -175,10 +175,12 @@ flowchart TD
 | `examples/reference-controller` | Command reference-controller is the module's controller role as a command-line tool (package cli beside this file), built without BLE: pair --ble answers that this build has none. |
 | `examples/reference-controller/cli` | Package cli is the reference controller's command line: the module's controller role as a tool that pairs Matter nodes over IP or BLE, reads, writes, invokes and subscribes, creates groups and bindings and serves an OTA image. |
 | `fabrictest` | Package fabrictest runs Matter devices and controllers of this module in one test process, on an in-memory network and one test clock, so a test commissions a device and talks to it over the wire with no chip-tool, no radio and no socket. |
+| `internal/changetest` | Package changetest is test support for one rule of the cluster servers: a value set to what it is is no change. |
 | `internal/chipdm` | Package chipdm cross-checks the matter.js schema snapshot (parity/schema.json) against connectedhomeip's spec-derived data model (data\_model/&lt;version&gt;/clusters/\*.xml, device\_types/\*.xml) — the model the CSA's Python certification cases judge a device against. |
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
+| `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure (concept v16 rules T6, D). |
 | `script/aheadcheck` | Package main implements the Ahead-of-matter.js marker check (issue #274, brief CN, \`make ahead-check\`). |
 | `script/apidiff` | Command apidiff is the API-break guard (ADR 0025 principle 9, concept v6 A.4): it compares the public packages of the module with the last release tag and prints the incompatible changes; with -check it fails when one of them is not named under \[Unreleased\] in CHANGELOG.md — in its Changed, Removed or Deprecated section — the README's rule "a break that is not in the changelog does not ship". |
@@ -193,6 +195,10 @@ flowchart TD
 | `script/docscheck` | Package docscheck holds the guards of the developer documentation that a reader on GitHub, on the published site and in \`go doc\` relies on: the programs a page walks through are shown inline and equal the files the build compiles, and every in-repository file:line citation resolves. |
 | `script/errprefix` | Package errprefix guards the error-text convention of ADR 0026 P11: an error built with errors.New or fmt.Errorf from a string literal starts with "&lt;prefix&gt;:" where prefix is the name of the package the file belongs to (or of its directory), so a message read in a log names the layer it came from. |
 | `script/fabricscopecheck` | Package fabricscopecheck guards two rules of fabric-scoped data: the removal of a fabric's state, and its scoping on a read. |
+| `script/fixtures` | Command fixtures takes the fixtures a CI run rewrote into the working tree (\`make chiptool-fixtures-apply\`). |
+| `script/headercheck` | Package main keeps the copyright line of the module's files: the module's own, followed by the projects the file has portions of (matter.js, connectedhomeip, matterjs-server). |
+| `script/headercheck/fileheader` | Package fileheader states the two lines every source file of the module opens with, and decides from what a file says which copyright line it carries: the module's own, or the module's own followed by the projects the file has portions of. |
+| `script/headercheck/structure` | Package structure measures how much of the structure of a source file a Go file has: which of its functions it holds. |
 | `script/levelgen` | Command levelgen generates the specification-level table (concept v11 §C.5, brief S3 part 2) from parity/levels/\*.json: schema/levels\_gen.go, then the generated block of docs/reference/spec-levels.md. |
 | `script/levelgen/leveltable` | Package leveltable reads the specification level files (parity/levels/&lt;level&gt;.json, extracted from matter.js's release tags by script/extract-levels-from-matter-js.ts) and renders what is generated from them: schema/levels\_gen.go and the generated block of docs/reference/spec-levels.md (concept v11 §C.5, brief S3 part 2). |
 | `script/loggercheck` | Package loggercheck guards the passing half of ADR 0026 principle 9: a component that holds a logger hands it to what it builds. |
@@ -213,7 +219,7 @@ flowchart TD
 | `store/storetest` | Package storetest is the contract test of the persistence port \[store.Port\]. |
 | `surface/surfacetest` | Package surfacetest has the policies the tests of a surface policy chain use: one that removes, one that refuses and one that keeps the elements it matches. |
 | `thread/otbr` | Package otbr reaches an OpenThread Border Router (ot-br-posix) over its REST API and adapts it to the Thread Border Router port of the cluster servers (cluster/threadbr BorderRouter, ADR 0027 decision 4). |
-| `thread/otbr/otbrtest` | Package otbrtest is an OpenThread Border Router's REST surface in process, for the tests of thread/otbr and of the Thread Border Router servers on it: an httptest server that answers the endpoints thread/otbr reads and writes, after the recorded responses of matter.js packages/thread-br-client/test/fixtures/otbr-rest/ at 862ad75f (fixtures.go) and the routing mock of OtbrRestClientTest.ts (MockOtbrServer, :51-94), with the behaviour of an ot-br-posix agent the writes need: a Thread interface that attaches after an enable, a 409 for a dataset replaced or deleted while it is up. |
+| `thread/otbr/otbrtest` | Package otbrtest is an OpenThread Border Router's REST surface in process, for the tests of thread/otbr and of the Thread Border Router servers on it: an httptest server that answers the endpoints thread/otbr reads and writes, after the recorded responses of matter.js packages/thread-br-client/test/fixtures/otbr-rest/ at effbe2151 (fixtures.go) and the routing mock of OtbrRestClientTest.ts (MockOtbrServer, :51-94), with the behaviour of an ot-br-posix agent the writes need: a Thread interface that attaches after an enable, a 409 for a dataset replaced or deleted while it is up. |
 | `wifi/wpasupplicant` (module `wifi/wpasupplicant`) | Package wpasupplicant is a node's Wi-Fi driver on Linux: a contract.WiFiDriver (\[Driver\]) over wpa\_supplicant's D-Bus interface (fi.w1.wpa\_supplicant1 on the system bus), without cgo. |
 
 ### facade
@@ -228,13 +234,13 @@ flowchart TD
 
 ### roles
 
-24 packages.
+25 packages.
 
 | Package | Synopsis |
 | --- | --- |
 | `bridge` | Package bridge orchestrates the Matter bridge runtime: endpoint topology assembly, IM dispatcher wiring, UDP listener, and mDNS advertisement. |
 | `controller` | Package controller is the controller role's composition root: one call, \[New\], builds what a controller program otherwise wires from nine packages — the database schemas, the certificate authority, our fabric, the UDP socket and its exchanges, the DNS-SD browser, the peers, the client subscriptions, the commissioner and the registry of client nodes — in the order the reference controller builds them, and \[Controller.Close\] tears them down in reverse. |
-| `controller/attestation` | Package attestation is the commissioner's device attestation check: the port of matter.js packages/protocol/src/certificate/DeviceAttestationValidator.ts (DeviceAttestationValidator.validate, :283-293, and the validateCollecting it wraps, :295-694) at effbe2151, ADR 0020 stage 2, with a static trust store (\[PAAStore\], \[StaticStore\], \[TestStore\]) where matter.js consults its DclCertificateService. |
+| `controller/attestation` | Package attestation is the commissioner's device attestation check, with the behaviour of matter.js packages/protocol/src/certificate/DeviceAttestationValidator.ts (DeviceAttestationValidator.validate, :283-293, and the validateCollecting it wraps, :295-694) at effbe2151, ADR 0020 stage 2, with a static trust store (\[PAAStore\], \[StaticStore\], \[TestStore\]) where matter.js consults its DclCertificateService. |
 | `controller/ble` | Package ble is the commissioner's seam to Bluetooth LE (ADR 0024, decision 2): the interfaces a platform BLE stack implements (\[Central\], \[Connection\]), the scanner that turns Matter advertisements into commissionable devices (\[Scanner\]) and the commissioning channel that runs PASE over a BTP session to one peripheral (\[Dial\], \[Channel\]). |
 | `controller/ca` | Package ca is the controller's certificate authority: the root of trust of a fabric the controller owns (its RCAC, optionally an ICAC), which issues the controller's own NOC and the NOC of every node it commissions. |
 | `controller/ca/keyfile` | Package keyfile keeps a P-256 key in a passphrase-encrypted file and signs with it as a crypto.Signer — the alternative to the SQLite record for \[ca.Config.RootSigner\], \[ca.Config.ICACSigner\] and commissioner.FabricConfig.OperationalSigner. |
@@ -242,19 +248,20 @@ flowchart TD
 | `controller/camera/cameratest` | Package cameratest is a test camera for a host's in-process tests of controller/camera: a \[Camera\] device to bridge into a fabrictest site, and the scripted \[Port\] it serves its WebRTC transport and its streams on. |
 | `controller/client` | Package client is the controller's image of a remote node (ADR 0020, stage 4, first half): what the node reports, kept as endpoints and clusters, cached and persisted, and kept live by one sustained subscription. |
 | `controller/client/sqlstore` | Package sqlstore is a durable \[client.Store\] on SQLite (brief AL §8; ADR 0020, stage 4): the images, settings and commissioning records of a controller's client nodes: the images in the tables matter\_client\_values and matter\_client\_versions, the nodes' own entries in matter\_client\_entries. |
-| `controller/commissioner` | Package commissioner commissions Matter nodes onto a fabric the controller owns (ADR 0020, stage 2): the port of matter.js packages/protocol/src/peer/ControllerCommissioner.ts, CommissioningConnection.ts and ControllerCommissioningFlow.ts at 0ceb202d, for nodes on an IP network and, over \[Options\].Channel, over BLE (ADR 0024). |
-| `controller/dcl` | Package dcl is the controller's use of the CSA Distributed Compliance Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[CertificateStore\] the parts of DclCertificateService.ts the attestation check consults (the PAA and CD signer trust store, refreshed daily, and the CRL revocation check of Matter Core §6.2.6.1). |
+| `controller/commissioner` | Package commissioner commissions Matter nodes onto a fabric the controller owns (ADR 0020, stage 2), with the behaviour of matter.js packages/protocol/src/peer/ControllerCommissioner.ts, CommissioningConnection.ts and ControllerCommissioningFlow.ts at 0ceb202d, for nodes on an IP network and, over \[Options\].Channel, over BLE (ADR 0024). |
+| `controller/dcl` | Package dcl is the controller's use of the CSA Distributed Compliance Ledger, with the behaviour of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[CertificateStore\] the parts of DclCertificateService.ts the attestation check consults (the PAA and CD signer trust store, refreshed daily, and the CRL revocation check of Matter Core §6.2.4.1). |
 | `controller/dcl/snapshot` | Package snapshot is the controller's offline DCL trust set: the production PAAs and Certification Declaration signers of the CSA Distributed Compliance Ledger as DER files with a SOURCE manifest, embedded from data/ and refreshed by \`make update-dcl-snapshot\` — a review step like the schema refresh, never automatic. |
 | `controller/internal/clientseam` | Package clientseam carries the one-way seam through which the tests of the controller's other packages load a client node as a store holds it, without the registry a node otherwise exists only in (go-fabric#169). |
 | `controller/internal/updates` | Package updates is the controller's software-update manager: the consents, the update queue, the announcements and the OTA provider's update attempts. |
 | `controller/internal/updateseam` | Package updateseam carries the one-way seam through which the update manager, controller/internal/updates, reaches the unexported helpers of the value package it serves, controller/softwareupdate: the period of a check policy, the check of a policy, and the stored images applicable to a node. |
 | `controller/link` | Package link is the controller's link operation: a unicast Binding on a source endpoint together with the Operate grant on the target node that lets the bound client reach it, planned, checked and removed as one operation (go-fabric#834). |
-| `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at db91886c) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
-| `controller/topology` | Package topology is the network graph of the controller's commissioned nodes: a port of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
+| `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at effbe2151) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
+| `controller/topology` | Package topology is the network graph of the controller's commissioned nodes, with the behaviour of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
-| `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at db91886c) read of a trust-store, CRL signer or CD signer certificate, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
+| `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read of a trust-store, CRL signer or CD signer certificate, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
+| `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports (phase 32). |
 
 ### endpoints
@@ -272,7 +279,7 @@ flowchart TD
 
 ### servers
 
-34 packages.
+35 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -291,7 +298,7 @@ flowchart TD
 | `cluster/jointfabric` | Package jointfabric serves the two clusters of a Joint Fabric administrator (device type 0x0130): JointFabricDatastore (0x0752), the fabric's registry of nodes, administrators, groups, key sets, endpoints, bindings and ACLs that the administrator keeps in step with the nodes, and JointFabricAdministrator (0x0753), the administrator's joint commissioning window, its ICAC and its trust verification of a commissioner that announces itself (the JCMCommissionee). |
 | `cluster/levelcontrol` | Package levelcontrol contains the Matter LevelControl cluster server (0x0008) — the cluster Matter offers for a characteristic that moves along a continuous scale, as against the labelled choices of ModeSelect. |
 | `cluster/light` | Package light provides standalone Matter cluster-server implementations for light device types (OnOffLight, DimmableLight, ColorTemperatureLight, ExtendedColorLight). |
-| `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101): a port of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at db91886c). |
+| `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101), with the behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at effbe2151). |
 | `cluster/measurement` | Package measurement contains generic, Source-driven cluster server implementations for the read-only Matter measurement clusters (Temperature, Humidity, Illuminance, Pressure, Flow, BooleanState, OccupancySensing, AirQuality). |
 | `cluster/media` | Package media holds the servers of the media and content clusters (ADR 0022): MediaPlayback, KeypadInput, ContentLauncher, ApplicationLauncher, ApplicationBasic, AccountLogin, AudioOutput, Channel, TargetNavigator, MediaInput, LowPower, WakeOnLan, ContentControl and ContentAppObserver. |
 | `cluster/modebase` | Package modebase contains one server for the Matter ModeBase cluster family, instantiated for the derivations the appliance device types use: LaundryWasherMode (0x0051, LaundryWasher and LaundryDryer), RvcRunMode (0x0054, mandatory on RoboticVacuumCleaner), RvcCleanMode (0x0055), DishwasherMode (0x0059), OvenMode, MicrowaveOvenMode, RefrigeratorAndTemperatureControlledCabinetMode, EnergyEvseMode, WaterHeaterMode and DeviceEnergyManagementMode (ids from their generated definitions). |
@@ -302,29 +309,30 @@ flowchart TD
 | `cluster/pump` | Package pump contains the Matter PumpConfigurationAndControl cluster server (0x0200), the cluster the Pump device type (0x0303) mandates next to OnOff. |
 | `cluster/sensing` | Package sensing contains the server of the AmbientContextSensing cluster (0x0431, milestone 6, concept v10 §C wave 26-C): a sensor that reports detected human activity, identified objects and sounds, an object count against a threshold, and predicted activity. |
 | `cluster/servicearea` | Package servicearea contains the Matter ServiceArea cluster server (0x0150): the areas a robotic vacuum cleaner (or any device that serves areas) knows, the maps they lie on, which of them a controller selected, where the device is now and how far it got. |
-| `cluster/switch` | Package switchserver is the Matter Switch cluster server (0x003B): a port of matter.js SwitchBaseServer (packages/node/src/behaviors/switch/SwitchServer.ts at 862ad75f), the server that derives every Switch event from one stream of switch positions. |
+| `cluster/switch` | Package switchserver is the Matter Switch cluster server (0x003B), with the behaviour of matter.js SwitchBaseServer (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the server that derives every Switch event from one stream of switch positions. |
 | `cluster/thermo` | Package thermo provides the Matter Thermostat cluster server (0x0201). |
 | `cluster/threadbr` | Package threadbr holds the servers of a Thread Border Router endpoint (device type 0x0091, ADR 0027): ThreadBorderRouterManagement (0x0452) and ThreadNetworkDiagnostics (0x0035), both over one \[tbrm.BorderRouter\] — the existing OpenThread Border Router the host manages, which thread/otbr reaches over its REST API. |
 | `cluster/tls` | Package tls holds the kit's servers of the two TLS clusters a camera's push transport depends on: TlsCertificateManagement (\[CertificateManagement\]) keeps the root certificates and the client certificates of every fabric, TlsClientManagement (\[ClientManagement\]) the TLS endpoints they provision. |
 | `cluster/transition` | Package transition is the module's port of matter.js's attribute transition engine (packages/node/src/behavior/Transitions.ts at effbe2151): it moves one or more numeric attributes of one cluster instance towards a target over time, in steps, and computes the RemainingTime the LevelControl and ColorControl clusters report while it does. |
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
-| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at db91886c); a release node always reports the release the module implements — and a hook on an ICDManagement server's RegisterClient and UnregisterClient commands, which counts or refuses them as matter.js's CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274, :298-312 at db91886c). |
+| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
+| `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
 
 ### model-and-protocol
 
-168 packages.
+171 packages.
 
 | Package | Synopsis |
 | --- | --- |
 | `client/discovery` | Package discovery is the controller's DNS-SD browser: it finds commissionable nodes on the network and follows the operational instance of a commissioned one (ADR 0020, stage 1). |
 | `client/exchange` | Package exchange is the controller's message layer: the sessions and the exchanges of the initiator role over one UDP socket, with the Message Reliability Protocol (MRP) on every exchange. |
 | `client/handshake` | Package handshake is the controller's side of session establishment: \[PASE\], the client of the passcode-authenticated handshake a commissioner opens to a node in its commissioning window, and \[CASE\], the client of the certificate-authenticated handshake a controller opens to a node on its fabric, with session resumption. |
-| `client/interaction` | Package interaction is the controller's Interaction Model client (ADR 0020, stages 2 and 3), ported from matter.js packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts, subscription/) and the client half of interaction/InteractionMessenger.ts at 0ceb202d: Invoke (one command), Read with events and filters, Write, Subscribe with the registry of subscriptions and their liveness, the handler of the reports a peer pushes, and sustained subscriptions. |
-| `client/jcm` | Package jcm is the trust verification of Joint Commissioning (JCM), the part both roles share: the stage machine a commissioner runs before it commissions a Joint Fabric administrator, and the one that administrator runs when a commissioner announces itself; the verification information each collects; and the Vendor ID Verification procedure each performs on the other's administrator fabric. |
+| `client/interaction` | Package interaction is the controller's Interaction Model client (ADR 0020, stages 2 and 3), with the behaviour of matter.js packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts, subscription/) and the client half of interaction/InteractionMessenger.ts at 0ceb202d: Invoke (one command), Read with events and filters, Write, Subscribe with the registry of subscriptions and their liveness, the handler of the reports a peer pushes, and sustained subscriptions. |
+| `client/jcm` | Package jcm is the trust verification of Joint Commissioning (JCM), as far as both of its roles need it. |
 | `client/peer` | Package peer is the controller's view of the nodes on its fabrics: a \[Set\] of \[Peer\]s, each with its \[Descriptor\], its sessions, the connection process that establishes a CASE session when none is live, and the address monitor that follows the node's operational address (ADR 0020, stage 1). |
 | `cluster` | Package cluster contains Matter cluster server implementations that the bridge attaches to assembled endpoints. |
-| `cluster/spec` | Package spec is the model vocabulary of the generated cluster definitions: the types a generated definition is made of, their conformance, the TLV and JSON codecs built from them, the value forms and the status a server spells a wire status with. |
+| `cluster/spec` | Package spec is the model vocabulary of the generated cluster definitions: the types a generated definition is made of, their conformance (package schema's), the TLV and JSON codecs built from them, the value forms and the status a server spells a wire status with. |
 | `cluster/spec/accesscontrol` | Package accesscontrol is the generated definition of the Matter AccessControl cluster (0x001F, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
 | `cluster/spec/accountlogin` | Package accountlogin is the generated definition of the Matter AccountLogin cluster (0x050E, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
 | `cluster/spec/actions` | Package actions is the generated definition of the Matter Actions cluster (0x0025, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
@@ -464,10 +472,10 @@ flowchart TD
 | `cluster/specserver` | Package specserver is the server runtime of the generated cluster definitions: what a cluster server derives from one definition of package cluster/spec plus the host's declared features and optional elements, the generic server built on it, its parts and the typed adapters the generated servers wrap (ADR 0033). |
 | `cluster/wire` | Package wire holds the codec glue between the Interaction Model and the cluster servers (appcodec.go: the attribute-value and command-fields writers and readers a client or a bridge plugs into im). |
 | `contract` | Package contract holds the port contracts between a host's domain model and the Matter bridge: the interfaces a data point implements to materialise as a bridged endpoint, the cluster-server surface the bridge dispatches through, and the measurement / eligibility classifications the host computes once and the bridge consumes. |
-| `dcl` | Package dcl is the client of the CSA Distributed Compliance Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[Client\] is DclClient.ts, \[OTAVersions\] the parts of DclOtaUpdateService.ts that answer whether a software version is in the ledger and with which checksum, \[VendorInfoService\] the vendor and product information, and \[Store\] the store a trust store is kept in between runs. |
+| `dcl` | Package dcl is the client of the CSA Distributed Compliance Ledger, with the behaviour of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[Client\] is DclClient.ts, \[OTAVersions\] the parts of DclOtaUpdateService.ts that answer whether a software version is in the ledger and with which checksum, \[VendorInfoService\] the vendor and product information, and \[Store\] the store a trust store is kept in between runs. |
 | `eligibility` | Package eligibility answers two Matter-side questions that every host bridging to Matter has to answer the same way: what will Matter make of this source, and what will the ecosystem on the other end of the fabric make of the result. |
 | `groups` | Package groups is the node's operational view of group communication: for every fabric, the group key sets in derived form (operational group keys, privacy keys, group session ids), the GroupKeyMap that binds a group to a key set, the group table that names the local endpoints of each group, the Groupcast cluster's per-group properties (multicast address policy, auxiliary-ACL flag), and the replay-protection state of received group messages. |
-| `im` | Package im implements the Matter Interaction Model per Matter Core Specification §10.6. |
+| `im` | Package im implements the Matter Interaction Model per Matter Core Specification §8, encoded as its §10. |
 | `im/subscription` | Package subscription implements the Matter subscription state machine layered on top of the \[im\] message codecs. |
 | `internal/aclrule` | Package aclrule is the access-control covering rule: whether an access-control entry's subjects name a requester, whether its targets cover an (endpoint, cluster) and which privileges its privilege grants. |
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
@@ -475,20 +483,23 @@ flowchart TD
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
+| `internal/interactionseam` | Package interactionseam carries the one-way seams into client/interaction that are not public API. |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
+| `internal/moved` | Package moved tells which attributes of a cluster server a change moved: the server takes its \[State\] before and after, and reports and counts in its DataVersion what \[State.Since\] answers — nothing for a value that was set to what it was. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
+| `internal/thobserve` | Package thobserve lets a certification test harness see the commands a node serves with their fields, as the Interaction Model decoded and answered them. |
 | `internal/tracing` | Package tracing is the module's side of the tracing port (\[contract.Tracer\], concept v16): a \[Port\] each component holds, which costs a nil check and nothing else when no tracer is attached (rule T5), and the context rule of every span it begins (rule T2): of the context the tracer hands back only the values count, and a module request value is always the module's (\[hostcall.WithHostValues\]). |
 | `internal/valuejson` | Package valuejson renders a decoded TLV value as JSON in matterjs-server's forms — the decode half of controller/client's JSON codec (client.DecodeJSON), shared with the node facade (node.AttributeValue.JSON, node.Event.JSON) so a node and a controller render one value alike. |
-| `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the operands of a conformance node, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
+| `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
 | `internal/wrapseam` | Package wrapseam carries the one-way seam through which a typed server — the generated &lt;cluster&gt;def.Server — is bound to the cluster server it types: by the device's typed accessors (device.ServerOf and the accessor of each declared cluster), by a generated declaration's hooks, and by this module's tests. |
 | `surface` | Package surface holds the served surface of a node as a value, and the policies that decide it (concept v11, ADR 0030 "The served surface is a value under policies"). |
-| `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at db91886c for the fields a network topology needs. |
+| `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at effbe2151 for the fields a network topology needs. |
 
 ### security-and-storage
 
-21 packages.
+22 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -498,18 +509,19 @@ flowchart TD
 | `diagevent` | Package diagevent keeps a bounded, in-memory trace of the Matter events that explain a failed pairing. |
 | `icd` | Package icd holds the parts of the Intermittently Connected Device protocol both roles share and each role's runtime state: the Check-In counter, the device's active/idle mode machine, the Check-In back-off, the suppression of a Check-In a subscription covers, the device's registration table and its Check-In sender; and, for a client, the peer table that trial-decrypts a received Check-In, the schedule of a peer's active mode and the peer's wakefulness a held interaction or a parked subscription waits on. |
 | `icd/checkin` | Package checkin is the Check-In Protocol message codec and its counter validation (Matter Core §4.22.3), the payload an intermittently connected device sends unsecured as Secure Channel opcode 0x50 and a registered client decrypts with the key it registered. |
-| `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction (decisions 194 and 195). |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
+| `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |
+| `internal/writetx` | Package writetx runs a schema upgrade step under SQLite's write lock: a step that looks before it writes looks again there, so of two upgrades of one database the later one finds the work done. |
 | `secure` | Package secure is the root of the module's security packages and holds no code of its own: the Matter Secure Channel and its handshakes live in the packages below it. |
-| `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.4.3. |
+| `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.8.1. |
 | `secure/attestation` | Package attestation builds the Device Attestation chain (PAA → PAI → DAC) and the Certification Declaration (CD) the bridge presents to commissioners. |
-| `secure/channel` | Package channel implements the Matter Secure Channel session wrapper per Matter Core Specification §4.4.3. |
+| `secure/channel` | Package channel implements the Matter Secure Channel session wrapper per Matter Core Specification §4.8.1. |
 | `secure/mattercert` | Package mattercert decodes and verifies Matter Operational Certificates (NOC, ICAC, RCAC) per Matter Core Specification §6.5. |
 | `secure/operational` | Package operational wires the CASE handshake (Sigma) into the secure-channel session layer. |
 | `secure/sessionparams` | Package sessionparams is the Matter SessionParameters structure the secure-channel handshakes exchange: Sigma1's initiatorSessionParams, Sigma2's and Sigma2\_Resume's responderSessionParams, and the PASE PBKDFParamRequest / PBKDFParamResponse fields of the same tag (5). |
-| `secure/setup` | Package setup encodes Matter Onboarding Payloads per Matter Core Specification 1.5.1 §5.1 (Manual Pairing Code) and §5.7 (QR Code Onboarding Payload). |
-| `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.13. |
+| `secure/setup` | Package setup encodes Matter Onboarding Payloads per Matter Core Specification 1.6.1 §5.1.4 (Manual Pairing Code) and §5.1.3 (QR Code). |
+| `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.14.2. |
 | `secure/spake2` | Package spake2 implements SPAKE2+ over P-256 per Matter Core Specification §3.10 (which itself profiles RFC 9383). |
 | `store` | Package store persists the Matter bridge's operational state: fabrics, node identities (NOC chain + private key + IPK), group keys, and access-control lists. |
 | `store/memstore` | Package memstore is the in-memory implementation of the persistence port \[store.Port\]: the second implementation beside SQLite's \[store.Store\], held to the same contract by store/storetest. |
@@ -527,12 +539,12 @@ flowchart TD
 | `transport/message` | Package message implements the Matter Message Header and Protocol Header framing per Matter Core Specification §4.4. |
 | `transport/mrp` | Package mrp implements the Matter Message Reliability Protocol per Matter Core Specification §4.12. |
 | `transport/route` | Package route names the carrier a Matter session runs on: its transport, the peer's address on it and, for a connection, which connection. |
-| `transport/tcp` | Package tcp implements the Matter TCP transport: the length-framed stream Matter uses for large payloads (Matter Core Specification §4.3). |
-| `transport/udp` | Package udp implements the Matter UDP transport per Matter Core Specification §4.3. |
+| `transport/tcp` | Package tcp implements the Matter TCP transport: the length-framed stream Matter uses for large payloads (Matter Core Specification §4.15). |
+| `transport/udp` | Package udp implements the Matter UDP transport per Matter Core Specification §4.1.1.2. |
 
 ### foundation
 
-27 packages.
+31 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -540,28 +552,32 @@ flowchart TD
 | `clock/clocktest` | Package clocktest is the test clock of the module: \[Fake\], a \[clock.Clock\] whose time moves only when the test moves it. |
 | `datatype` | Package datatype holds the Matter identifier types: one named Go type per identifier that crosses the Interaction Model, a report or a cluster field — \[ClusterID\], \[AttributeID\], \[CommandID\], \[EventID\], \[EndpointNumber\], \[FabricIndex\], \[NodeID\], \[DeviceTypeID\], \[VendorID\], \[GroupID\], \[FabricID\], \[EventNumber\] and \[DataVersion\] — and one per transport identifier of the message and protocol headers: \[SessionID\], \[ExchangeID\] and \[MessageCounter\]. |
 | `diagreport` | Package diagreport is the diagnostic report: one versioned record per operation (schema \[SchemaID\]), the diagnosis read from it, and its two renderings — the full report a host keeps locally or hands to an assistant, and the public one fit for an issue tracker. |
+| `internal/aclsubject` | Package aclsubject is the match of one access-control subject against a requester: a node id, or a CASE Authenticated Tag (CAT) written as a subject id. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |
 | `internal/dclguard` | Package dclguard holds what the ledger client in package dcl and the commissioner's downloads in controller/dcl share about the destination guard of a ledger-named download and the bound on an answer: plain values both import, so neither reads them through a seam (review II, decision 577: the CRL download and the GitHub fallback stayed with the commissioner, the guard with dcl). |
 | `internal/deepcopy` | Package deepcopy holds the one list copy the cluster servers share: a list of generated values copied entry by entry through each entry's generated Clone (clustergen, review II decision 142), so a list a server hands out or takes in shares no list, octet string or pointer with the state it serves. |
 | `internal/der` | Package der is the module's one decoder of DER as a tree of nodes, for input nobody vouches for: a device's attestation certificates and Certification Declaration (controller/attestation) and a CRL from the network (controller/dcl). |
-| `internal/forward` | Package forward holds the switches of Matter behaviour implemented ahead of a released specification revision — matter.js Specification.ForwardFeature and isForwardFeatureEnabled (packages/model/src/common/Specification.ts:77-106): off in every release, with no supported configuration or API to change them; matter.js's tests enable one feature through the MatterHooks harness hook, this module's through \[Enable\], which only its own tests reach (the package is internal). |
+| `internal/forward` | Package forward has the switches of behaviour that is written before the specification revision it belongs to is out. |
 | `internal/hostcall` | Package hostcall is the entry of a host call: the context a host hands a method that changes module state — a generated typed server's Set, MarkChanged and Record&lt;Event&gt;, a kit server's host mutator, specserver's SetAttributes and EmitEvent — passes \[Enter\] before any of the call's work sees it (concept v15 §D, class A; issue #811). |
 | `internal/idvalue` | Package idvalue turns the Matter identifier types of package datatype back into the plain integers they are on the wire, for the code that dispatches on a value's dynamic Go type: the attribute value writers, the numeric coercions of a written value and the store's sealing. |
 | `internal/inflight` | Package inflight counts the work a host's stack has in hand, so a test site that paces the stack on a fake clock moves the clock only while the stack has none: a datagram read and not yet handled, a message an exchange took and its reader has not finished with, a report queued and not yet sent, a host callback queued, a node's start in progress. |
-| `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at db91886c). |
+| `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at effbe2151). |
 | `internal/observe` | Package observe is the one observer form of the module: the host callbacks of one event, registered with an \`On…(fn) (stop func())\` method and run in registration order, each guarded so that a panicking callback is logged and the others still run (ADR 0025 principles 8 and 10). |
+| `internal/ordered` | Package ordered is the module's map that iterates in the order its keys were added, for the tables whose order is seen: on the wire, in a list a host reads, or in the order callbacks run. |
+| `internal/outbox` | Package outbox tells what an owner decided under its lock once the lock is released, in the order it was decided. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
 | `internal/portbind` | Package portbind classifies a listen error for the UDP/TCP port pair the bridge and the controller bind: \[Taken\] reports whether the TCP listener failed because its port cannot be bound while another port might be, the condition on which an auto-assigned pair is bound again (bridge openTransports, controller bindTransports). |
+| `internal/restticker` | Package restticker is the ticker of a loop that polls while it has work and rests while it knows when the next work is due: the subscription engine's and the bridge's acknowledgement pump's. |
 | `internal/serialqueue` | Package serialqueue is the serial callback goroutine of the facade's \`…Async\` callbacks: a device's (device) and the node's own (node's OnDiagnosticEventAsync). |
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
-| `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: the bridge hands a session's messages to their handlers one at a time, in arrival order (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal (decision 744, cluster/camera Requestor.HoldUnknownSignals) — hands the turn on first, so the message it waits for is not queued behind it. |
+| `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal (decision 744, cluster/camera Requestor.HoldUnknownSignals) — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
 | `logring` | Package logring keeps the newest log records of a process in memory so a host can show them, for example in a diagnostics page of its own UI. |
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |
 | `schema` | Package schema exposes typed Go lookups for Matter cluster and device-type metadata extracted from matter.js HEAD. |
 | `thread` | Package thread is the module's codec for the Thread operational dataset and the MeshCoP TLV stream it is written in (Thread spec §8.10), and the data model of a Thread node's diagnostics: the dataset a controller hands a Thread device in AddOrUpdateThreadNetwork, and the dataset a Thread Border Router serves and is given (ADR 0027). |
-| `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification §A.7. |
+| `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification Appendix A. |
 
 <!-- END GENERATED -->

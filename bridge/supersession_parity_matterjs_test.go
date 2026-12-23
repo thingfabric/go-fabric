@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -50,7 +50,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		defer flag.Store(false)
 		b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
 	}
-	peerAddr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	peerAddr := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 
 	// setup attaches a manager to a started bridge with one subscription
 	// on former, routed there. The lookup knows every session, but each one
@@ -90,19 +90,15 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.reports.targetMap().Store(sub.ID, subTarget{
-			src:           peerAddr,
-			sessionID:     datatype.SessionID(former),
-			exchangeID:    21,
-			peerInitiator: true,
-			subject:       contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444},
+		b.plantTarget(sub.ID, subTarget{
+			src:       peerAddr,
+			sessionID: datatype.SessionID(former),
+			subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444},
 		})
 		return b, m, sub
 	}
 	failures := func(b *Bridge, subID uint32) int {
-		b.reports.lockUpdates()
-		defer b.reports.unlockUpdates()
-		raw, ok := b.reports.sendErrorCountMap().Load(subID)
+		raw, ok := b.failedUpdatesOf(subID)
 		if !ok {
 			return 0
 		}
@@ -110,11 +106,10 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		return n
 	}
 	routedOn := func(b *Bridge, subID uint32) uint16 {
-		raw, ok := b.reports.targetMap().Load(subID)
+		target, ok := b.plantedTarget(subID)
 		if !ok {
 			return 0
 		}
-		target, _ := raw.(subTarget)
 		return uint16(target.sessionID)
 	}
 
@@ -205,9 +200,8 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 				defer mu.Unlock()
 				return len(sends)
 			}
-			// The first send fails after the subscriber set up a newer session,
-			// the next two on that one: three failures, of which two count —
-			// one short of giving up.
+			// Three failures, of which two count, one short of giving up: the
+			// first send's session was superseded while it failed.
 			t0 := time.Now()
 			for i := 0; i < 5 && sent() < 3; i++ {
 				m.OnAttributeChanged(attrPath)
@@ -227,26 +221,12 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			}
 		})
 	})
-
-	t.Run("follows a move that came before its route was captured", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			// Not a matter.js row: the route is stored after the manager's
-			// Subscribe, so a supersession in between reaches the manager only.
-			b, m, sub := setup(t, nil)
-			b.reports.targetMap().Delete(sub.ID)
-			b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
-			b.reports.targetMap().Store(sub.ID, subTarget{src: peerAddr, sessionID: datatype.SessionID(former), subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444}})
-			b.followMovedSession(m, sub.ID)
-			if got := routedOn(b, sub.ID); got != newer {
-				t.Fatalf("routed on session %d; want %d", got, newer)
-			}
-		})
-	})
 }
 
 // describedLookup is a session lookup whose every session has descriptor d.
 type describedLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	lookup sessionLookupFunc
 	d      SessionDescriptor
 }

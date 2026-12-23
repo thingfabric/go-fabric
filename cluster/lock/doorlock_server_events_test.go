@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package lock_test
 
@@ -72,7 +72,7 @@ func newWiredServer(t *testing.T, src *eventTestSource, endpoint datatype.Endpoi
 // successful LockDoor invoke fires exactly one LockOperation event
 // (0x02) with LockOperationType=Lock(0), OperationSource=Remote(7),
 // and FabricIndex/SourceNode lifted from the invoking context. Mirrors
-// matter.js db91886c DoorLockServer.ts:1041 (#actuate ends in
+// matter.js effbe2151 DoorLockServer.ts:1041 (#actuate ends in
 // #completeOperation → #emitLockOperation) and :1289-1301 (payload
 // assembly).
 func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
@@ -103,9 +103,9 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 		t.Errorf("priority = %v, want MatterEventPriorityCritical", c.priority)
 	}
 
-	payload, ok := c.data.(lock.LockOperationEvent)
+	payload, ok := c.data.(lockdef.LockOperationEvent)
 	if !ok {
-		t.Fatalf("data type = %T, want lock.LockOperationEvent", c.data)
+		t.Fatalf("data type = %T, want lockdef.LockOperationEvent", c.data)
 	}
 	if payload.LockOperationType != 0 {
 		t.Errorf("LockOperationType = %d, want 0 (Lock)", payload.LockOperationType)
@@ -113,18 +113,17 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	if payload.OperationSource != 7 {
 		t.Errorf("OperationSource = %d, want 7 (Remote)", payload.OperationSource)
 	}
-	if payload.UserIndex != nil {
-		t.Errorf("UserIndex = %v, want nil", *payload.UserIndex)
+	if !payload.UserIndex.Null {
+		t.Errorf("UserIndex = %v, want null", payload.UserIndex)
 	}
-	if payload.FabricIndex == nil {
-		t.Error("FabricIndex = nil, want non-nil (2)")
-	} else if *payload.FabricIndex != 2 {
-		t.Errorf("FabricIndex = %d, want 2", *payload.FabricIndex)
+	if payload.FabricIndex != spec.ValueOf[datatype.FabricIndex](2) {
+		t.Errorf("FabricIndex = %v, want 2", payload.FabricIndex)
 	}
-	if payload.SourceNode == nil {
-		t.Error("SourceNode = nil, want non-nil (0xAABB)")
-	} else if *payload.SourceNode != 0xAABB {
-		t.Errorf("SourceNode = 0x%X, want 0xAABB", *payload.SourceNode)
+	if payload.SourceNode != spec.ValueOf[datatype.NodeID](0xAABB) {
+		t.Errorf("SourceNode = %v, want 0xAABB", payload.SourceNode)
+	}
+	if payload.Credentials != nil {
+		t.Errorf("Credentials = %v from a server without the User feature, want none", payload.Credentials)
 	}
 }
 
@@ -134,18 +133,16 @@ func fabricCtx() context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 }
 
-// TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies
-// the LockOperationType wire value per command: UnlockDoor→Unlock(1),
-// UnboltDoor→Unlock(1). Unbolting retracts the bolt without pulling the
-// latch, so the lock ends up Unlocked and reports an Unlock — matter.js
-// db91886c DoorLockServer.ts:208-217 and :1024-1025.
+// TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies the
+// LockOperationType wire value: 1, Unlock, for UnlockDoor and for UnboltDoor
+// (matter.js effbe2151 DoorLockServer.ts:208-217, :1024-1025).
 func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
 		name   string
 		cmdID  datatype.CommandID
-		wantOp uint8
+		wantOp lockdef.LockOperationTypeEnum
 	}{
 		{"UnlockDoor", lockdef.CmdUnlockDoor, 1},
 		{"UnboltDoor", lockdef.CmdUnboltDoor, 1},
@@ -163,9 +160,9 @@ func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 			if len(emitter.calls) != 1 {
 				t.Fatalf("emitter.calls = %d, want exactly 1", len(emitter.calls))
 			}
-			payload, ok := emitter.calls[0].data.(lock.LockOperationEvent)
+			payload, ok := emitter.calls[0].data.(lockdef.LockOperationEvent)
 			if !ok {
-				t.Fatalf("data type = %T, want lock.LockOperationEvent", emitter.calls[0].data)
+				t.Fatalf("data type = %T, want lockdef.LockOperationEvent", emitter.calls[0].data)
 			}
 			if payload.LockOperationType != tc.wantOp {
 				t.Errorf("LockOperationType = %d, want %d", payload.LockOperationType, tc.wantOp)
@@ -177,7 +174,7 @@ func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 // TestDoorLockServer_NoFabricIsUnsupportedAccess verifies that a lock
 // command without an accessing fabric (a PASE session before AddNOC) is
 // refused with UNSUPPORTED_ACCESS before the source is called, and emits
-// no event. Mirrors matter.js db91886c DoorLockServer.ts:1017-1022.
+// no event. Mirrors matter.js effbe2151 DoorLockServer.ts:1017-1022.
 func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
 	for _, cmdID := range []uint32{uint32(lockdef.CmdLockDoor), uint32(lockdef.CmdUnlockDoor), uint32(lockdef.CmdUnboltDoor)} {
@@ -194,8 +191,8 @@ func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 }
 
 // TestDoorLockServer_EmitLockOperation_NoSubjectNode verifies that a
-// requester with a fabric but no node subject yields SourceNode=nil —
-// matter.js db91886c DoorLockServer.ts:943-949 (#sourceNode).
+// requester with a fabric but no node subject yields a null SourceNode —
+// matter.js effbe2151 DoorLockServer.ts:943-949 (#sourceNode).
 func TestDoorLockServer_EmitLockOperation_NoSubjectNode(t *testing.T) {
 	t.Parallel()
 	src := &eventTestSource{observed: true}
@@ -207,15 +204,15 @@ func TestDoorLockServer_EmitLockOperation_NoSubjectNode(t *testing.T) {
 	if len(emitter.calls) != 1 {
 		t.Fatalf("emitter.calls = %d, want exactly 1", len(emitter.calls))
 	}
-	payload, ok := emitter.calls[0].data.(lock.LockOperationEvent)
+	payload, ok := emitter.calls[0].data.(lockdef.LockOperationEvent)
 	if !ok {
-		t.Fatalf("data type = %T, want lock.LockOperationEvent", emitter.calls[0].data)
+		t.Fatalf("data type = %T, want lockdef.LockOperationEvent", emitter.calls[0].data)
 	}
-	if payload.FabricIndex == nil || *payload.FabricIndex != 1 {
+	if payload.FabricIndex != spec.ValueOf[datatype.FabricIndex](1) {
 		t.Errorf("FabricIndex = %v, want 1", payload.FabricIndex)
 	}
-	if payload.SourceNode != nil {
-		t.Errorf("SourceNode = 0x%X, want nil", *payload.SourceNode)
+	if !payload.SourceNode.Null {
+		t.Errorf("SourceNode = %v, want null", payload.SourceNode)
 	}
 }
 
@@ -249,7 +246,7 @@ func statusOf(err error) contract.Status {
 // failing LockInvoke emits LockOperationError (OperationError Unspecified,
 // the requester's fabric and node) and answers FAILURE — or the error's
 // own IM status when it carries one — without a DataVersion bump. Mirrors
-// matter.js db91886c DoorLockServer.ts:1033-1038 (hardwareFailureReason
+// matter.js effbe2151 DoorLockServer.ts:1033-1038 (hardwareFailureReason
 // :1610-1629 picks Unspecified for an error that is not a
 // LockOperationFailedError); matter.js answers FAILURE in both cases.
 func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
@@ -290,7 +287,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 // TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations verifies
 // that with OperatingMode NoRemoteLockUnlock (3) every lock command emits
 // LockOperationError (Unspecified) and answers FAILURE without calling
-// the source. Mirrors matter.js db91886c DoorLockServer.ts:1050-1056
+// the source. Mirrors matter.js effbe2151 DoorLockServer.ts:1050-1056
 // (#authorize: Privacy or NoRemoteLockUnlock); Privacy is not a supported
 // mode here (SupportedOperatingModes 0xFFF6), so it cannot be written.
 func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -14,6 +14,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/inflight"
 )
 
 // writeRecord is the verdict of one write message, read from the
@@ -105,12 +106,12 @@ func merged(rs []writeRecord) writeRecord {
 // paths of that endpoint update the notifier's memory and are held here,
 // neither advanced nor marked dirty; [Bridge.settleWrite] settles them when
 // the last write that holds the endpoint ends, against the records of
-// every write that ended while the hold was open. matter.js writes each attribute data in a transaction of
-// its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
-// at db91886c, openForWrite then commit), and a commit advances the
+// every write that ended while the hold was open. matter.js gives each attribute data its own transaction
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
+// at effbe2151, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c).
+// effbe2151).
 type writeHoldTable struct {
 	mu sync.Mutex
 	// running counts the writes being applied per endpoint they name;
@@ -490,6 +491,8 @@ func (t *writeHoldTable) noteAttributeData(phase uint64, results []im.WriteResul
 type phasedWriter struct {
 	*endpointpkg.TopologyDispatcher
 	holds *writeHoldTable
+	// work counts each write (internal/inflight AttributeWrite).
+	work *inflight.Group
 }
 
 // A phased writer is the dispatcher it wraps, every capability included.
@@ -501,6 +504,8 @@ var (
 )
 
 func (w phasedWriter) Write(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue) []im.WriteResult {
+	w.work.Enter(inflight.AttributeWrite)
+	defer w.work.Leave(inflight.AttributeWrite)
 	phase := w.holds.beginAttributeData(path)
 	results := w.TopologyDispatcher.Write(ctx, subject, path, value)
 	w.holds.noteAttributeData(phase, results)
@@ -508,6 +513,8 @@ func (w phasedWriter) Write(ctx context.Context, subject contract.Subject, path 
 }
 
 func (w phasedWriter) WriteAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult {
+	w.work.Enter(inflight.AttributeWrite)
+	defer w.work.Leave(inflight.AttributeWrite)
 	phase := w.holds.beginAttributeData(path)
 	results := w.TopologyDispatcher.WriteAuthorized(ctx, subject, path, value, authorize)
 	w.holds.noteAttributeData(phase, results)
@@ -520,7 +527,7 @@ func (w phasedWriter) WriteAuthorized(ctx context.Context, subject contract.Subj
 // ([Bridge.holdWrite]).
 func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.WriteRequest) (out im.WriteOutcome) {
 	if td, ok := d.(*endpointpkg.TopologyDispatcher); ok {
-		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds()}
+		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds(), work: inflight.Of(b.clk())}
 	}
 	b.holdWrite(ctx, writeScopeOf(req), func() []im.WriteResult {
 		out = im.HandleWrite(ctx, d, contract.SubjectOf(ctx), req)
@@ -559,7 +566,7 @@ func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func() []i
 //     changed the cluster and the dispatcher advanced it already: matter.js
 //     commits each attribute data on its own
 //     (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445,
-//     :454-461 at db91886c), and a commit advances the version once if it
+//     :454-461 at effbe2151), and a commit advances the version once if it
 //     changed anything and not otherwise
 //     (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 //     :1692-1697). A change held while no attribute data was open (a
@@ -578,39 +585,48 @@ func (b *Bridge) settleWrite(ctx context.Context, scope writeScope, rec writeRec
 	for epID, h := range held {
 		// The clusters of this endpoint advanced already, per attribute
 		// data; phase 0 holds those of the whole record.
-		advanced := make(map[uint64]map[datatype.ClusterID]struct{}, 1)
-		advancedIn := func(phase uint64) map[datatype.ClusterID]struct{} {
-			m, ok := advanced[phase]
+		advanced := make(map[uint64]*versionAdvances, 1)
+		advancedIn := func(phase uint64) *versionAdvances {
+			a, ok := advanced[phase]
 			if !ok {
-				m = make(map[datatype.ClusterID]struct{}, 1)
-				advanced[phase] = m
+				a = &versionAdvances{}
+				advanced[phase] = a
 			}
-			return m
+			return a
 		}
 		for _, p := range h.record.changed {
 			if p.Endpoint == epID {
-				advancedIn(0)[p.Cluster] = struct{}{}
+				advancedIn(0).note(p.Cluster)
 			}
 		}
 		for pc := range h.changedIn {
-			advancedIn(pc.phase)[pc.cluster] = struct{}{}
+			advancedIn(pc.phase).note(pc.cluster)
 		}
 		marks := make([]heldPath, 0, len(h.paths))
 		for _, hp := range h.paths {
 			if h.record.changedAt(hp.path) {
 				continue
 			}
-			in := advancedIn(hp.phase)
-			if _, done := in[hp.path.Cluster]; !done && !hp.markOnly {
-				hp.ep.BumpDataVersionOf(hp.path.Cluster)
-				in[hp.path.Cluster] = struct{}{}
+			if !hp.markOnly {
+				advancedIn(hp.phase).advance(hp.ep, hp.path.Cluster)
 			}
 			if !hp.advanceOnly && !slices.ContainsFunc(marks, func(m heldPath) bool { return m.path == hp.path && m.mgr == hp.mgr }) {
 				marks = append(marks, hp)
 			}
 		}
-		for _, hp := range marks {
-			hp.mgr.OnAttributeChanged(hp.path)
+		for len(marks) > 0 {
+			mgr := marks[0].mgr
+			var paths []im.ConcreteAttributePath
+			var rest []heldPath
+			for _, hp := range marks {
+				if hp.mgr == mgr {
+					paths = append(paths, hp.path)
+				} else {
+					rest = append(rest, hp)
+				}
+			}
+			b.mark(ctx, mgr, paths)
+			marks = rest
 		}
 		settleQuiet(ctx, h, advancedIn)
 	}
@@ -621,7 +637,7 @@ func (b *Bridge) settleWrite(ctx context.Context, scope writeScope, rec writeRec
 // advance its cluster when there is one, else against the first — a second
 // check could not see the change the first one stored (Fable's read of sub
 // round 2, F56-3). A path the write changed is read again instead.
-func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[datatype.ClusterID]struct{}) {
+func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) *versionAdvances) {
 	done := make(map[*quietPath]struct{}, len(h.quiet))
 	for _, hq := range h.quiet {
 		if _, ok := done[hq.qp]; ok {
@@ -629,7 +645,7 @@ func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[
 		}
 		done[hq.qp] = struct{}{}
 		if h.record.changedAt(hq.qp.path) {
-			hq.qp.refresh()
+			hq.qp.values.refresh(hq.qp.path)
 			continue
 		}
 		phase := hq.phase
@@ -637,7 +653,7 @@ func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[
 			if other.qp != hq.qp {
 				continue
 			}
-			if _, advanced := advancedIn(other.phase)[hq.qp.path.Cluster]; !advanced {
+			if !advancedIn(other.phase).has(hq.qp.path.Cluster) {
 				phase = other.phase
 				break
 			}
@@ -647,7 +663,7 @@ func settleQuiet(ctx context.Context, h *heldWrite, advancedIn func(uint64) map[
 }
 
 // rememberWritten reads every path of written the wiring remembers again
-// into its memory: an endpoint's last values ([pathMemory]) and a quiet
+// into its memory: an endpoint's last values ([valueMemory]) and a quiet
 // path's ([quietPath]). A nil wiring remembers nothing.
 func (l *listenerSet) rememberWritten(written []im.ConcreteAttributePath) {
 	if l == nil {
@@ -658,7 +674,7 @@ func (l *listenerSet) rememberWritten(written []im.ConcreteAttributePath) {
 			mem.refresh(p)
 		}
 		if qp := l.quiet[p]; qp != nil {
-			qp.refresh()
+			qp.values.refresh(p)
 		}
 	}
 }

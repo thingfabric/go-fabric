@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -25,8 +25,8 @@ import (
 )
 
 // Identify implements the Matter Identify cluster (0x0003) per Matter
-// Application Cluster Specification §1.2. Mandatory on every endpoint
-// other than Root and Network Commissioning (Spec §1.4) — Apple Home's
+// Application Cluster Specification §1.2. The device types a
+// bridged endpoint carries require it (Device Library) — Apple Home's
 // HAP service rebuild step uses the cluster's presence as a structural
 // gate; an endpoint that advertises a primary device type without
 // Identify in its ServerList fails HAPErrorDomain Code=24 ("Failed to
@@ -75,7 +75,7 @@ type Identify struct {
 	identifyTime atomic.Uint32 // logically uint16; high bits ignored
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped after every successful IdentifyTime write (via
+	// §7.10.3. Bumped after every successful IdentifyTime write (via
 	// MatterWrite or MatterInvoke) so DataVersionFilter evaluation works.
 	// Satisfies [contract.ClusterDataVersion].
 	dataVersion contract.DataVersionTracker
@@ -85,9 +85,8 @@ type Identify struct {
 	// pointer, created on first use, so Identify stays comparable.
 	changes atomic.Pointer[cluster.AttributeChanges]
 
-	// Countdown-Timer state. Spec §1.2.5.1: "The IdentifyTime
-	// attribute … SHALL decrement at a rate of 1 per second once
-	// active". One goroutine per Identify cluster decrements every
+	// Countdown-Timer state: a running IdentifyTime SHALL go down by one
+	// each second (Application Cluster §1.2.5.1). One goroutine per Identify cluster decrements every
 	// second until either zero is reached or a write/command sets a
 	// new non-zero value (in which case the existing goroutine
 	// continues with the new value). The instance MUST therefore
@@ -101,8 +100,8 @@ type Identify struct {
 	// store, and stop the host while IdentifyTime counted from the new
 	// value. matter.js's tick is a callback under the behaviour's lock
 	// and its handler a reactor of the same value
-	// (packages/node/src/behaviors/identify/IdentifyServer.ts:55, :59,
-	// :109-115, :122-128 at db91886c). The host's MatterIdentify runs
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:62, :66,
+	// :125-132, :140-143 at effbe2151). The host's MatterIdentify runs
 	// with op held: it must not set IdentifyTime on this server (a write
 	// or the Identify command) from inside the call.
 	//
@@ -184,8 +183,8 @@ type IdentifyConfig struct {
 	// identifies itself. The zero value is None, matter.js's default —
 	// its IdentifyServer sets None only when the state carries no
 	// identifyType, so the value is the behavior's configuration
-	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-40 at
-	// db91886c). A controller cannot write it. A value outside
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-39 at
+	// effbe2151). A controller cannot write it. A value outside
 	// IdentifyTypeEnum is refused.
 	Type identifydef.IdentifyTypeEnum
 	// Handler is the host's handler of the Identify and TriggerEffect
@@ -222,8 +221,8 @@ type identifyHandlerRef struct{ h contract.IdentifyHandler }
 // reassembled source's handler replaces the former one
 // ([IdentifyConfig].Handler is the first). Mirrors matter.js's
 // application override of IdentifyServer.identify and triggerEffect
-// (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139 at
-// db91886c).
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:145-147,
+// :157-180 at effbe2151).
 func (i *Identify) SetHandler(h contract.IdentifyHandler) {
 	if h == nil {
 		i.handler.Store(nil)
@@ -258,15 +257,15 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // Close reports — is still running when Close returns, and returns into
 // a server that is closed. The countdown's goroutine is never inside the
 // host's code, so a handler that is slow, or that waits for a lock the
-// closing goroutine holds, cannot hold Close.
+// closing goroutine holds, does not delay it.
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/identify/IdentifyServer.ts:134-138 at
 // effbe2151 ([Symbol.asyncDispose] → #emitStop, :118-123), which stops
 // the identify timer when the behavior — and with it the endpoint — is
 // destroyed and emits stopIdentifying iff a startIdentifying was emitted
-// without a stop (awaitsStop, lock-free so closing does not wait for an
-// unfinished transaction, :187-191), without touching identifyTime
+// without a stop (awaitsStop, IdentifyServer.ts:187-191, read without the lock
+// an unfinished transaction may hold), without touching identifyTime
 // (F-db021da0-9; IdentifyServerTest.ts "stops identifying at close when
 // the start has not finished its commit").
 func (i *Identify) Close() {
@@ -312,10 +311,10 @@ func (i *Identify) Close() {
 //
 // The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
 // a stopped bridge is not restarted, so its counterpart is matter.js's
-// Node.close (packages/node/src/node/Node.ts:237-257 at db91886c), which
+// Node.close (packages/node/src/node/Node.ts:237-257 at effbe2151), which
 // destroys every endpoint's initialised behaviors
-// (packages/node/src/endpoint/properties/Behaviors.ts:439, :465;
-// packages/node/src/behavior/internal/BehaviorBacking.ts:406) and with them
+// (packages/node/src/endpoint/properties/Behaviors.ts:444, :478;
+// packages/node/src/behavior/internal/BehaviorBacking.ts:182) and with them
 // IdentifyServer, whose [Symbol.asyncDispose] stops the identify timer and
 // emits stopIdentifying iff one is awaited
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:118-123,
@@ -409,7 +408,7 @@ var (
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
 // countdown reaching zero reports IdentifyTime, the one edge of the
-// countdown matter.js reports — only the countdown's own steps are quiet,
+// countdown matter.js reports — its steps are quiet
 // unless they reach 0 or start from 0, and every other change of
 // IdentifyTime reports at once (IdentifyServer.ts:46-57 at effbe2151). A
 // controller's write and the Identify and TriggerEffect commands are
@@ -435,7 +434,8 @@ func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful IdentifyTime write or Identify command dispatch.
-// Mirrors matter.js IdentifyServer.ts DataVersion tracking.
+// Mirrors matter.js Datasource.ts:1672-1673 at effbe2151, which advances a
+// cluster's version when a commit changed its state.
 func (i *Identify) MatterDataVersion() datatype.DataVersion { return i.dataVersion.Current() }
 
 // MatterRead implements [contract.ClusterServer].
@@ -454,7 +454,7 @@ func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 // writeChanged applies the write, changed when it moved IdentifyTime —
 // the comparison, made where the value is stored, that advances the
 // server's own version (matter.js Datasource.ts:1672-1673, :1695 at
-// db91886c: an equal value is no change).
+// effbe2151: an equal value is no change).
 func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
@@ -467,7 +467,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 		return false, fmt.Errorf("core: Identify.IdentifyTime: %w", err)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/identify/
-	// IdentifyServer.ts:58-59, :109-115 at db91886c: the attribute and the
+	// IdentifyServer.ts:66, :125-132 at effbe2151: the attribute and the
 	// command reach one reactor (#identifyTimeChangedHandler).
 	changed, err := i.setIdentifyTime(ctx, t)
 	if err != nil {
@@ -483,11 +483,11 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 }
 
 // MatterWrite handles direct writes to IdentifyTime per Matter
-// §1.2.5.1. Spec wording: "The IdentifyTime attribute SHALL be in
-// units of seconds, and SHALL be writable." — clients drive Identify
+// §1.2.5: the attribute counts seconds (§1.2.5.1) and its access column makes
+// it writable, so clients drive Identify
 // either via the command or by setting the attribute directly, and the
-// host's handler sees both: matter.js reacts to identifyTime$Changed
-// whichever wrote it (IdentifyServer.ts:58-59 at db91886c), so the write
+// host's handler sees both: matter.js's #identifyTimeChangedHandler runs
+// whichever wrote it (IdentifyServer.ts:65-66 at effbe2151), so the write
 // runs the handler as the Identify command does and a refusal refuses the
 // write with its status.
 //
@@ -677,7 +677,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	// The countdown reached zero: the edge advances the DataVersion and
 	// is reported by the caller (W3-clucore-05), and the host is told to
 	// stop, as matter.js's tick drives the reactor to #stopIdentifying
-	// (IdentifyServer.ts:101-115, :122-128 at db91886c); 0 is the
+	// (IdentifyServer.ts:111-116, :125-132, :140-143 at effbe2151); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
 	i.awaitsStop.Store(false)
@@ -696,8 +696,8 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 }
 
 // triggerEffect is the TriggerEffect command. While the server identifies
-// (IdentifyTime above 0) the effect acts on the countdown as the CHIP SDK
-// does: FinishEffect sets IdentifyTime to 1, so the countdown ends at its
+// (IdentifyTime above 0) an effect works on the countdown, as in the CHIP
+// SDK. FinishEffect sets IdentifyTime to 1, so the countdown ends at its
 // next step, and StopEffect sets it to 0 — neither reaches the host as an
 // effect; FinishEffect calls the host not at all, StopEffect tells it to
 // stop (MatterIdentify with 0). Any other effect tells the host to stop,
@@ -784,8 +784,8 @@ func (i *Identify) storeIdentifyTime(t uint16) (changed bool) {
 // script/clustergen/relaxed.go): an EffectIdentifier the enum does not
 // define is handed over as received, an EffectVariant it does not define
 // becomes Default. Mirrors matter.js
-// packages/node/src/behaviors/identify/IdentifyServer.ts:134-139
-// (triggerEffect) and :162-166 (validate = false) at db91886c.
+// packages/node/src/behaviors/identify/IdentifyServer.ts:157-180
+// (triggerEffect) and :212-216 (validate = false) at effbe2151.
 func triggerEffectOf(v any) (effect, variant uint8) {
 	switch x := v.(type) {
 	case identifydef.TriggerEffectRequest:
@@ -824,8 +824,8 @@ const identifyFieldIdentifyTime uint8 = 0
 // The bridge decodes a real Identify into the generated IdentifyRequest
 // (a missing or out-of-range IdentifyTime is answered INVALID_COMMAND /
 // CONSTRAINT_ERROR there, as matter.js's request schema answers it); the
-// tag-keyed map of the generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
+// tag-keyed map of the generic salvage path (cluster/wire
+// DecodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
 // uint32 / uint16 are what a host that decoded the payload itself hands
 // over. nil is 0, the spec's "clear identify"; a value out of range or of
 // another type is refused with the status below, for the attribute write
@@ -866,13 +866,13 @@ func coerceUint16(v any) (uint16, error) {
 	}
 	// A value of another type is a datatype mismatch: InvalidAction, as
 	// matter.js's ValidationDatatypeMismatchError answers it
-	// (packages/types/src/common/ValidationError.ts:35-38 at db91886c).
+	// (packages/types/src/common/ValidationError.ts:35-38 at effbe2151).
 	return 0, spec.Errorf(contract.StatusInvalidAction, "core: unsupported IdentifyTime type %T", v)
 }
 
 // boundUint16 refuses a value above the uint16 range with ConstraintError
 // instead of masking it into a different, valid IdentifyTime. Mirrors
-// matter.js packages/types/src/tlv/TlvNumber.ts:151-155 at db91886c
+// matter.js packages/types/src/tlv/TlvNumber.ts:151-155 at effbe2151
 // (ValidationOutOfBoundsError, a ValidationError = ConstraintError;
 // W3-clucore-04).
 func boundUint16(x uint64) (uint16, error) {

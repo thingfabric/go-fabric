@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -128,7 +128,7 @@ func wholePath(enc *tlv.Encoder) {
 // of bounds, as [uintField] cites). A StatusIB's Status and ClusterStatus
 // are refused above 8 bits as chip refuses them
 // (src/app/MessageDef/StatusIB.cpp:55-60 with
-// src/lib/core/TLVReader.cpp:204-214 at 6170af84,
+// src/lib/core/TLVReader.cpp:207-217 at 043d5633,
 // CHIP_ERROR_INVALID_INTEGER_VALUE); matter.js reads both as a 32-bit enum
 // (packages/types/src/protocol/types/TlvStatus.ts:15-16,
 // packages/types/src/tlv/TlvNumber.ts:303 at effbe2151), which this module's

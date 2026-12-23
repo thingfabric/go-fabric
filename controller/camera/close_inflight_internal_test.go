@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -291,7 +291,6 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	f := newPSFixture()
 	var ends []SessionEnd
 	f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { ends = append(ends, e) }
-	f.svc.wire()
 	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
 	if _, _, err := p.ProvideOffer(t.Context(), offer); err != nil {
@@ -300,9 +299,9 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	// Session 7 is the registry's; another fabric's 4 is not this
 	// service's.
 	reg := f.svc.m.sessions
-	pending := reg.begin(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), "conn-1", "k")
-	reg.establishing(pending, 7)
-	if refusal := reg.track(pending, managedSession{webRTCSessionID: 7, nodeID: datatype.NodeID(psCamera), endpointID: datatype.EndpointNumber(psEndpoint), connectionID: "conn-1", clientSessionKey: "k"}); refusal != trackAccepted {
+	pending := beginAt(reg, datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), "conn-1", "k")
+	reg.established(pending, 7)
+	if refusal := reg.track(pending); refusal != trackAccepted {
 		t.Fatalf("track: %v", refusal)
 	}
 	reg.finish(pending)
@@ -313,12 +312,13 @@ func TestCloseEndsRawSessions(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 	calls := f.callsNow()[before:]
-	want := []string{callEndSession + `:5/1:{"webRtcSessionId":9,"reason":2}`}
+	slices.Sort(calls)
+	want := []string{callEndSession + `:5/1:{"webRtcSessionId":7,"reason":2}`, callEndSession + `:5/1:{"webRtcSessionId":9,"reason":2}`}
 	if !slices.Equal(calls, want) {
-		t.Errorf("provider calls during Close = %q, want %q (7 is the registry's stop, 4 another fabric's)", calls, want)
+		t.Errorf("provider calls during Close = %q, want %q (each session once; 4 is another fabric's)", calls, want)
 	}
-	if got := f.sessions(); len(got) != 2 || slices.ContainsFunc(got, func(s wrdef.WebRTCSessionStruct) bool { return s.Id == 9 }) {
-		t.Errorf("requestor after Close = %+v, want 7 (the fixture's registry stop bypasses it) and 4", got)
+	if got := f.sessions(); len(got) != 1 || got[0].Id != 4 {
+		t.Errorf("requestor after Close = %+v, want 4 alone", got)
 	}
 	if !slices.ContainsFunc(ends, func(e SessionEnd) bool { return e.SessionID == 9 && e.Cause == EndReleased }) {
 		t.Errorf("ends announced = %+v, want session 9 released", ends)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Reverts v9. The owed fabric events go with their table: a v8 node has
 -- no place for them, so a hook still owed is not delivered after the

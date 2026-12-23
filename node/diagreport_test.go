@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -367,7 +367,7 @@ func TestNodeDiagnosticReportLeaksNoSecret(t *testing.T) {
 	if _, err := c.Commission(bleCtx(t), dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
 		o.Addresses, o.Channel = nil, ch
 		o.WiFiNetwork = &commissioner.WiFiNetwork{SSID: "lab", Credentials: "hunter2-wifi-psk"}
-		o.OnAttestationFailure = attestation.Accept()
+		o.OnAttestationFailure = attestation.Policy{On: attestation.Accept}
 	}}); err == nil {
 		t.Fatal("a failed join commissioned")
 	}

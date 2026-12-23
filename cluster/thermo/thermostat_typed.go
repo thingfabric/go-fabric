@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo
 
@@ -36,22 +36,6 @@ var (
 	_ specserver.BeforeWriteSetter = (*ThermostatUIServer)(nil)
 )
 
-// setpointKeys names each setpoint and user limit as the reconcile's
-// "changed" set does, and whether it is a heating one.
-var setpointKeys = map[datatype.AttributeID]struct {
-	key                     string
-	heat, limit, unoccupied bool
-}{
-	thermoAttrOccupiedHeatingSetpoint:   {spOccupiedHeating, true, false, false},
-	thermoAttrOccupiedCoolingSetpoint:   {spOccupiedCooling, false, false, false},
-	thermoAttrUnoccupiedHeatingSetpoint: {spUnoccHeating, true, false, true},
-	thermoAttrUnoccupiedCoolingSetpoint: {spUnoccCooling, false, false, true},
-	thermoAttrMinHeatSetpointLimit:      {spMinHeatLimit, true, true, false},
-	thermoAttrMaxHeatSetpointLimit:      {spMaxHeatLimit, true, true, false},
-	thermoAttrMinCoolSetpointLimit:      {spMinCoolLimit, false, true, false},
-	thermoAttrMaxCoolSetpointLimit:      {spMaxCoolLimit, false, true, false},
-}
-
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing, each value checked against its attribute's type,
 // constraint and the selection's enum values, stored without the [Sink]
@@ -67,8 +51,8 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // are applied before the setpoints, so a lower limit and a setpoint inside
 // it may come together (R2-P6-err-1561). A combination the reconcile
 // cannot fit is refused and nothing is stored. A changed occupied (unoccupied) setpoint ends the active
-// preset in effect, as a local direct change does (ThermostatServer.ts:761-781
-// at db91886c).
+// preset in effect, as a local direct change does (ThermostatServer.ts:753-773
+// at effbe2151).
 //
 // Presets and ActivePresetHandle, which the host owns too, go through
 // [ThermostatServer.SetPresets] and [ThermostatServer.SetActivePresetHandle]
@@ -96,10 +80,10 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // preset is kept until the next start drops it. A changed list is saved
 // and re-evaluated, after the call's setpoints, so a setpoint of the
 // occupancy in effect the same call writes overrides the entry it makes
-// current. Mirrors matter.js ThermostatServer.ts:2282, :2288-2299 at
-// db91886c (#reevaluateOnSuggestionsChange: a local write re-evaluates and
+// current. Mirrors matter.js ThermostatServer.ts:2274, :2280-2291 at
+// effbe2151 (#reevaluateOnSuggestionsChange: a local write re-evaluates and
 // checks nothing; the schema's constraint, thermostat-cluster.element.ts:
-// 271-272 and the struct's :666-671, is the datasource's).
+// 271-272 and the struct's :660-666, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
 //
@@ -163,7 +147,7 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a.before = s.eventStateLocked()
-	st := s.setpointState()
+	st := s.setpoints
 	a.direct = directSetpointWrites(st, checked)
 	setpoints, err := st.applySet(checked)
 	if err != nil {
@@ -176,37 +160,36 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 			a.changed = append(a.changed, id)
 		}
 	}
-	s.storeAbsLimitsLocked(st, note)
-	moved := s.commitSetpoints(st)
-	a.changed = append(a.changed, moved...)
-	if v, ok := checked[thermoAttrLocalTemperature]; ok {
+	a.changed = append(a.changed, s.commitSetpoints(st)...)
+	if v, ok := checked[tdef.AttrLocalTemperature]; ok {
 		var t *int16
 		if n, isInt := v.(int16); isInt {
 			t = &n
 		}
-		note(thermoAttrLocalTemperature, s.features&tdef.FeatureLocalTemperatureNotExposed == 0 && !equalTemperature(s.localTemp, t))
+		note(tdef.AttrLocalTemperature, s.features&tdef.FeatureLocalTemperatureNotExposed == 0 && !equalTemperature(s.localTemp, t))
 		s.localTemp = t
 	}
-	if n, ok := checked[thermoAttrLocalTemperatureCalibration].(int8); ok {
-		note(thermoAttrLocalTemperatureCalibration, s.localTempCalib != int16(n))
+	if n, ok := checked[tdef.AttrLocalTemperatureCalibration].(int8); ok {
+		note(tdef.AttrLocalTemperatureCalibration, s.localTempCalib != int16(n))
 		s.localTempCalib = int16(n)
 	}
-	if n, ok := checked[thermoAttrSystemMode].(uint8); ok {
-		moved := s.systemMode != n
-		note(thermoAttrSystemMode, moved)
-		s.systemMode = n
+	if n, ok := checked[tdef.AttrSystemMode].(uint8); ok {
+		mode := tdef.SystemModeEnum(n)
+		moved := s.systemMode != mode
+		note(tdef.AttrSystemMode, moved)
+		s.systemMode = mode
 		if moved {
-			note(tdef.AttrThermostatRunningMode, s.followSystemModeLocked(n))
+			note(tdef.AttrThermostatRunningMode, s.followSystemModeLocked(mode))
 		}
 	}
-	if n, ok := checked[thermoAttrOccupancy].(uint8); ok {
+	if n, ok := checked[tdef.AttrOccupancy].(uint8); ok {
 		occupied := n&1 != 0
-		note(thermoAttrOccupancy, s.occupied != occupied)
+		note(tdef.AttrOccupancy, s.occupied != occupied)
 		s.occupied = occupied
 	}
 	s.setOptionalLocked(checked, note)
 	listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
-	a.reevaluate = s.setSuggestionReasonLocked(checked) || slices.Contains(a.changed, thermoAttrTemperatureSetpointHold) || listChanged
+	a.reevaluate = s.setSuggestionReasonLocked(checked) || slices.Contains(a.changed, tdef.AttrTemperatureSetpointHold) || listChanged
 	if a.reevaluate && s.features&tdef.FeatureThermostatSuggestions != 0 && s.currentOccupancyWrittenLocked(a.direct) {
 		// The re-evaluation this change schedules belongs to the same
 		// change as the setpoint written here (suggest.setpointWritten).
@@ -216,32 +199,14 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 	return a, nil
 }
 
-// storeAbsLimitsLocked stores the absolute limits of st, noting each
-// change. The caller holds s.mu.
-func (s *ThermostatServer) storeAbsLimitsLocked(st setpointState, note func(id datatype.AttributeID, moved bool)) {
-	for _, f := range []struct {
-		dst *int16
-		v   int
-		id  datatype.AttributeID
-	}{
-		{&s.absMinHeat, st.absMinHeat, thermoAttrAbsMinHeatSetpointLimit},
-		{&s.absMaxHeat, st.absMaxHeat, thermoAttrAbsMaxHeatSetpointLimit},
-		{&s.absMinCool, st.absMinCool, thermoAttrAbsMinCoolSetpointLimit},
-		{&s.absMaxCool, st.absMaxCool, thermoAttrAbsMaxCoolSetpointLimit},
-	} {
-		note(f.id, int(*f.dst) != f.v)
-		*f.dst = int16(f.v) //nolint:gosec // an int16 given
-	}
-}
-
 // directSetpointWrites are the occupied and unoccupied setpoints a
 // SetAttributes sets to a value other than the stored one: the setpoints
 // whose $Changing matter.js runs with the application's value. A setpoint
 // only the reconcile moves is not among them.
 func directSetpointWrites(st setpointState, checked map[datatype.AttributeID]any) []datatype.AttributeID {
 	var direct []datatype.AttributeID
-	for _, id := range []datatype.AttributeID{thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint, thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint} {
-		if n, ok := checked[id].(int16); ok && int(n) != st.value(id) {
+	for _, id := range []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint, tdef.AttrOccupiedCoolingSetpoint, tdef.AttrUnoccupiedHeatingSetpoint, tdef.AttrUnoccupiedCoolingSetpoint} {
+		if n, ok := checked[id].(int16); ok && int(n) != *st.at(id) {
 			direct = append(direct, id)
 		}
 	}
@@ -251,33 +216,24 @@ func directSetpointWrites(st setpointState, checked map[datatype.AttributeID]any
 // currentOccupancyWrittenLocked reports whether direct holds a setpoint of
 // the occupancy in effect: the occupied pair when occupied, the unoccupied
 // pair otherwise. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:795-800 at
-// db91886c (#setpointChangedInTransaction looks only at the two setpoints
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:787-792 at
+// effbe2151 (#setpointChangedInTransaction looks only at the two setpoints
 // of the current occupancy). The caller holds s.mu.
 func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.AttributeID) bool {
-	heat, cool := thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint
-	if !s.occupiedLocked() {
-		heat, cool = thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint
-	}
-	return slices.Contains(direct, heat) || slices.Contains(direct, cool)
+	unoccupied := !s.occupiedLocked()
+	return slices.Contains(direct, setpointAttr(true, unoccupied)) || slices.Contains(direct, setpointAttr(false, unoccupied))
 }
 
-// clearActivePresetAfterSet ends the active preset in effect for each
-// occupied or unoccupied setpoint a SetAttributes wrote directly, as a
-// local direct change does; a setpoint that only moved to keep the limits
-// or the deadband keeps it. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:756-781 at
-// db91886c (#leavePresetOnSetpointWrite skips a value
-// #noteReconciledSetpoints recorded, :1439-1474).
+// clearActivePresetAfterSet ends the active preset for the setpoints in
+// direct, those a SetAttributes named, and only for one of the occupancy in
+// effect; what the reconcile moved beside them is not among them. Mirrors matter.js
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
+// effbe2151 (#leavePresetOnSetpointWrite skips a value
+// #noteReconciledSetpoints recorded, :1431-1466).
 func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []datatype.AttributeID) {
 	reevaluate := false
 	for _, id := range direct {
-		switch id {
-		case thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint:
-			reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, false) || reevaluate
-		case thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint:
-			reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, true) || reevaluate
-		}
+		reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, setpointRoles[id].kind == unoccupiedSetpoint) || reevaluate
 	}
 	if reevaluate {
 		s.scheduleSuggestionReevaluation(ctx)
@@ -292,7 +248,7 @@ func (s *ThermostatServer) checkCandidate(checked map[datatype.AttributeID]any) 
 		return nil
 	}
 	s.mu.RLock()
-	candidate := s.setpointState()
+	candidate := s.setpoints
 	s.mu.RUnlock()
 	_, err := candidate.applySet(checked)
 	return err
@@ -301,21 +257,23 @@ func (s *ThermostatServer) checkCandidate(checked map[datatype.AttributeID]any) 
 // setOptionalLocked stores the hold, its duration and the running state
 // checked holds, noting each change; the caller holds s.mu.
 func (s *ThermostatServer) setOptionalLocked(checked map[datatype.AttributeID]any, note func(id datatype.AttributeID, moved bool)) {
-	if n, ok := checked[thermoAttrTemperatureSetpointHold].(uint8); ok {
-		note(thermoAttrTemperatureSetpointHold, s.hold != n)
-		s.hold = n
+	if n, ok := checked[tdef.AttrTemperatureSetpointHold].(uint8); ok {
+		hold := tdef.TemperatureSetpointHoldEnum(n)
+		note(tdef.AttrTemperatureSetpointHold, s.hold != hold)
+		s.hold = hold
 	}
-	if v, ok := checked[thermoAttrTemperatureSetpointHoldDur]; ok {
+	if v, ok := checked[tdef.AttrTemperatureSetpointHoldDuration]; ok {
 		var d *uint16
 		if n, isUint := v.(uint16); isUint {
 			d = &n
 		}
-		note(thermoAttrTemperatureSetpointHoldDur, !equalDuration(s.holdDuration, d))
+		note(tdef.AttrTemperatureSetpointHoldDuration, !equalDuration(s.holdDuration, d))
 		s.holdDuration = d
 	}
-	if n, ok := checked[thermoAttrThermostatRunningState].(uint16); ok {
-		note(thermoAttrThermostatRunningState, s.runningState != n)
-		s.runningState = n
+	if n, ok := checked[tdef.AttrThermostatRunningState].(uint16); ok {
+		state := tdef.RelayStateBitmap(n)
+		note(tdef.AttrThermostatRunningState, s.runningState != state)
+		s.runningState = state
 	}
 }
 
@@ -378,8 +336,8 @@ func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 // and reports whether it changed, noting the change. CurrentThermostatSuggestion
 // is left to the re-evaluation, which announces it once with its final
 // value, as matter.js evaluates in the writing transaction and its
-// observers see only that value (ThermostatServer.ts:2288-2299 at
-// db91886c); until it runs a read of an entry that left the list is null.
+// observers see only that value (ThermostatServer.ts:2280-2291 at
+// effbe2151); until it runs a read of an entry that left the list is null.
 // The caller holds s.mu and re-evaluates when it changed.
 func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct, note func(id datatype.AttributeID, moved bool)) bool {
 	if bytes.Equal(encodeSuggestions(list), encodeSuggestions(s.suggest.list)) {
@@ -491,7 +449,7 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 			continue
 		case tdef.AttrCurrentThermostatSuggestion:
 			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the suggestions' own state", specserver.ErrNotHeld, id)
-		case thermoAttrControlSequenceOfOperation, thermoAttrMinSetpointDeadBand:
+		case tdef.AttrControlSequenceOfOperation, tdef.AttrMinSetpointDeadBand:
 			if cur, _ := s.readPlain(id); v != cur {
 				return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, cur)
 			}
@@ -510,58 +468,47 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 // setpoint is held to the limits of the same call (R2-P6-err-1561).
 // setpoints reports whether a setpoint or user limit was given.
 func (st *setpointState) applySet(checked map[datatype.AttributeID]any) (setpoints bool, err error) {
-	absHeat, absCool := false, false
-	ids := slices.Sorted(maps.Keys(checked))
-	slices.SortStableFunc(ids, func(a, b datatype.AttributeID) int {
-		return cmp.Compare(applyRank(a), applyRank(b))
+	ids := slices.DeleteFunc(slices.Clone(setpointAttrs), func(id datatype.AttributeID) bool {
+		_, isInt := checked[id].(int16)
+		return !isInt
 	})
+	slices.SortFunc(ids, func(a, b datatype.AttributeID) int {
+		return cmp.Or(cmp.Compare(applyRank(a), applyRank(b)), cmp.Compare(a, b))
+	})
+	absolute := map[bool]bool{} // by mode, heating true
 	for _, id := range ids {
-		n, isInt := checked[id].(int16)
-		switch id {
-		case thermoAttrAbsMinHeatSetpointLimit:
-			st.absMinHeat, absHeat = int(n), true
-		case thermoAttrAbsMaxHeatSetpointLimit:
-			st.absMaxHeat, absHeat = int(n), true
-		case thermoAttrAbsMinCoolSetpointLimit:
-			st.absMinCool, absCool = int(n), true
-		case thermoAttrAbsMaxCoolSetpointLimit:
-			st.absMaxCool, absCool = int(n), true
-		default:
-			k, ok := setpointKeys[id]
-			if !ok || !isInt {
-				continue
-			}
-			assert := st.assertSetpointWithinLimits(k.heat, k.unoccupied, int(n))
-			if k.limit {
-				assert = st.assertLimitWithinAbs(k.heat, int(n))
-			}
-			if assert != nil {
-				return false, fmt.Errorf("%w: %w", specserver.ErrInvalidValue, assert)
-			}
-			st.assign(id, int(n))
-			if err := st.reconcile(k.key); err != nil {
+		n, _ := checked[id].(int16)
+		role := setpointRoles[id]
+		if role.absolute() {
+			*st.at(id), absolute[role.heat] = int(n), true
+			continue
+		}
+		judge := func() error { return st.assertLimitWithinAbs(role.heat, int(n)) }
+		if role.setpoint() {
+			judge = func() error { return st.assertSetpointWithinLimits(role.heat, role.kind == unoccupiedSetpoint, int(n)) }
+		}
+		if err := judge(); err != nil {
+			return false, fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
+		}
+		*st.at(id) = int(n)
+		if err := st.reconcile(id); err != nil {
+			return false, err
+		}
+		setpoints = true
+	}
+	for _, heat := range []bool{true, false} {
+		if absolute[heat] {
+			if err := st.assertUserSetpointLimits(heat); err != nil {
 				return false, err
 			}
-			setpoints = true
-		}
-	}
-	if absHeat {
-		if err := st.assertUserSetpointLimits(true); err != nil {
-			return false, err
-		}
-	}
-	if absCool {
-		if err := st.assertUserSetpointLimits(false); err != nil {
-			return false, err
 		}
 	}
 	return setpoints, nil
 }
 
-// applyRank orders applySet: the user setpoint limits before the
-// setpoints, every other attribute in its id order.
+// applyRank orders applySet: the limits before the setpoints.
 func applyRank(id datatype.AttributeID) int {
-	if k, ok := setpointKeys[id]; ok && !k.limit {
+	if setpointRoles[id].setpoint() {
 		return 1
 	}
 	return 0

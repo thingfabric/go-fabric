@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -106,7 +106,7 @@ func labelEndpoint(p Persistence) *Endpoint {
 // label changes nothing and stores nothing, and a write back to the label
 // both were built with changes it. Mirrors matter.js, whose write locks
 // the endpoint's datasource and compares with the held values
-// (Datasource.ts:1554-1559, :1662-1673, :1692-1697 at db91886c).
+// (Datasource.ts:1554-1559, :1662-1673, :1692-1697 at effbe2151).
 func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -33,7 +33,7 @@ const garageTravel = 2 * time.Second
 // run (MotionLatching, Speed, Calibration — three of the closure-app's
 // ClosureControl features, connectedhomeip
 // examples/closure-app/closure-common/src/ClosureControlEndpoint.cpp:135-147
-// at 6170af84, latching and unlatching remotely as there): a latch or
+// at 043d5633, latching and unlatching remotely as there): a latch or
 // speed change settles after garageSettle, a calibration after
 // garageCalibration, each reporting Stopped.
 type demoGarage struct {
@@ -338,14 +338,14 @@ func (g *demoGarage) testEventTrigger(ctx context.Context, trigger uint64) (hand
 // --- device: a closure panel ---------------------------------------------------
 
 // Panel motion, as connectedhomeip's closure-app simulates it at
-// 6170af84 (examples/closure-app/linux/ClosureManager.cpp:38-39): one
-// motion tick a second, 20 % per tick for SetTarget; a Step tick moves by
-// StepValue (HandlePanelStepAction :787-799).
+// 043d5633 (examples/closure-app/linux/ClosureManager.cpp:37-39): one
+// motion tick a second, 20 % per tick; a Step tick moves by
+// StepValue (HandlePanelStepAction :836-848).
 const (
 	panelTick         = time.Second
 	panelPositionStep = uint16(2000)
 	// panelStepValue is the panel's StepValue, 10 %
-	// (ClosureDimensionEndpoint.cpp:63).
+	// (ClosureManager.cpp:41, ClosureManager.cpp:121).
 	panelStepValue = uint16(1000)
 	// percent100thsMax is 100.00 %.
 	percent100thsMax = uint16(10000)
@@ -354,11 +354,11 @@ const (
 // demoPanel is a closure panel (ClosurePanel, 0x0231): one movable part
 // with a position and a latch, the ClosureDimension of connectedhomeip's
 // closure-app panels — PS, LT, UT, LM, SP, RO; Resolution 1 %, StepValue
-// 10 %, millimetres, rotating about a centred vertical axis with a
-// top-inside overflow, latching and unlatching remotely; it starts fully
-// closed (100.00 %), latched, speed Auto, with a null target
-// (ClosureDimensionEndpoint.cpp Init :50-71, ClosureManager.cpp
-// SetClosurePanelInitialState :169-207). A command unlatches first when
+// 10 %, 0 to 360 degrees about a centred vertical axis with a
+// top-inside overflow, as its second panel at 043d5633
+// (examples/closure-app/linux/ClosureManager.cpp:110-126, ClosureManager.cpp:235-241), latching and unlatching remotely; it starts fully
+// closed (100.00 %), latched, speed Auto, with a target of null position and latch
+// (ClosureManager.cpp SetClosurePanelInitialState, ClosureManager.cpp:209-256). A command unlatches first when
 // it must, moves a tick at a time, latches last when asked, and then
 // takes the target's fields as current (HandlePanelUnlatchAction,
 // HandlePanelSetTargetAction, UpdateCurrentStateFromTargetState).
@@ -380,7 +380,7 @@ func newDemoPanel(name string) *demoPanel { return &demoPanel{name: name} }
 // device builds the ClosurePanel.
 func (p *demoPanel) device(ctx context.Context, opts device.Options) (*device.ClosurePanel, error) {
 	auto := cdim.ThreeLevelAutoAuto
-	resolution, step, unit := uint16(100), panelStepValue, cdim.ClosureUnitMillimeter
+	resolution, step, unit := uint16(100), panelStepValue, cdim.ClosureUnitDegree
 	axis, overflow := cdim.RotationAxisCenteredVertical, cdim.OverflowTopInside
 	latching := cdim.LatchControlModesRemoteLatching | cdim.LatchControlModesRemoteUnlatching
 	// The Descriptor's TagList, which matter.js's ClosurePanel device
@@ -393,7 +393,7 @@ func (p *demoPanel) device(ctx context.Context, opts device.Options) (*device.Cl
 		DimensionHandler: p,
 		Initial: cdim.Patch{
 			Resolution: &resolution, StepValue: &step, Unit: &unit,
-			UnitRange:         new(spec.ValueOf(cdim.UnitRangeStruct{Min: 0, Max: 10000})),
+			UnitRange:         new(spec.ValueOf(cdim.UnitRangeStruct{Min: 0, Max: 360})),
 			LimitRange:        &cdim.RangePercent100thsStruct{Min: 0, Max: percent100thsMax},
 			RotationAxis:      &axis,
 			Overflow:          &overflow,
@@ -505,7 +505,7 @@ func (p *demoPanel) tick(ctx context.Context, gen uint64) {
 func isTrue(b *spec.Nullable[bool]) bool  { return b != nil && !b.Null && b.Value }
 func isFalse(b *spec.Nullable[bool]) bool { return b != nil && !b.Null && !b.Value }
 
-// nextPosition is the closure-app's GetPanelNextPosition (:978-1013) with
+// nextPosition is the closure-app's GetPanelNextPosition (linux/ClosureManager.cpp:1027-1062) with
 // the step size a parameter: one step toward the target, never past it.
 func nextPosition(cur, tgt *spec.Nullable[uint16], by uint16) (uint16, bool) {
 	if cur == nil || cur.Null || tgt == nil || tgt.Null || cur.Value == tgt.Value {

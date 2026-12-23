@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Copyright 2022-2023 Project CHIP Authors, Apache-2.0.
 
 package groups
 
 import (
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"slices"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -30,30 +30,28 @@ var (
 	// key set mapped to a group in GroupKeyMap has an epoch key with the
 	// message's group session id. Mirrors the first message of matter.js
 	// GroupSessionDecodeError (packages/protocol/src/session/
-	// GroupSession.ts:94-98 at db91886c).
+	// GroupSession.ts:94-98 at effbe2151).
 	ErrNoKey = errors.New("groups: no key candidate for group message")
 	// ErrDecrypt is what a [DecodeError] with candidate keys is: no
 	// candidate authenticated the message for its destination group.
 	// Mirrors the second message of matter.js GroupSessionDecodeError
-	// (GroupSession.ts:94-98 at db91886c).
+	// (GroupSession.ts:94-98 at effbe2151).
 	ErrDecrypt = errors.New("groups: group message failed to authenticate")
 	// ErrMalformed is returned for a group message that authenticated but
 	// carries no source node id or no group id.
 	ErrMalformed = errors.New("groups: malformed group message")
 )
 
-// DecodeError is the outcome of a group message for which no candidate
-// key passed: none authenticated it for its destination group, or there
-// was no candidate at all. Any sender can cause it. It holds what is known
-// about the message for the Groupcast testing report and nothing that
-// lets it be processed. errors.Is matches [ErrNoKey] without candidates
-// and [ErrDecrypt] with them. Mirrors matter.js GroupSessionDecodeError
-// and GroupMessageRejection (packages/protocol/src/session/
-// GroupSession.ts:37-102 at db91886c).
+// DecodeError says that a group message was dropped because no key of this
+// node fits it, which anybody on the network can bring about. It is made for
+// the Groupcast testing report (Event), so it carries what the message claims
+// and never the message. errors.Is matches [ErrNoKey] without candidates and
+// [ErrDecrypt] with them. Mirrors matter.js GroupSessionDecodeError and
+// GroupMessageRejection (packages/protocol/src/session/GroupSession.ts:42-102
+// at effbe2151).
 type DecodeError struct {
-	// CandidateFabrics are the fabrics with at least one candidate key —
-	// a key with the message's session id whose key set GroupKeyMap maps
-	// to a group — ascending and each once; empty when there was none.
+	// CandidateFabrics are the fabrics whose keys were tried ([Manager.Decode]
+	// on candidates), ascending, each once.
 	CandidateFabrics []datatype.FabricIndex
 	// GroupID is the group id the message names (HasGroupID), to derive
 	// the address it arrived on — never to be reported as the group:
@@ -62,9 +60,9 @@ type DecodeError struct {
 	// no candidate authenticated it.
 	GroupID    datatype.GroupID
 	HasGroupID bool
-	// GroupFabricIndex is the fabric whose candidate key authenticated
-	// GroupID, so it owns the id; 0 for an id from a plain header. It is
-	// not the fabric to report on.
+	// GroupFabricIndex is the fabric of the key that confirmed GroupID, if one
+	// did. The message is not to be reported on it, since nothing was
+	// delivered there.
 	GroupFabricIndex datatype.FabricIndex
 }
 
@@ -90,10 +88,10 @@ func (e *DecodeError) Is(target error) bool {
 // fabric with [GroupMessageEvent.ResultFor]. Mirrors matter.js
 // SessionManager.groupSessionFromPacket emitting `{ kind:
 // "unauthenticated", candidateFabrics, group, sourceIp }`
-// (packages/protocol/src/session/SessionManager.ts:901-912 at db91886c).
+// (packages/protocol/src/session/SessionManager.ts:901-912 at effbe2151).
 func (e *DecodeError) Event(sourceIP net.IP) GroupMessageEvent {
 	ev := GroupMessageEvent{
-		Result:                 TestResultNoAvailableKey,
+		Result:                 groupcastdef.GroupcastTestResultNoAvailableKey,
 		CandidateFabrics:       slices.Clone(e.CandidateFabrics),
 		HeaderGroupID:          e.GroupID,
 		HasHeaderGroupID:       e.HasGroupID,
@@ -101,7 +99,7 @@ func (e *DecodeError) Event(sourceIP net.IP) GroupMessageEvent {
 		SourceIP:               slices.Clone(sourceIP),
 	}
 	if len(e.CandidateFabrics) > 0 {
-		ev.Result = TestResultFailedAuth
+		ev.Result = groupcastdef.GroupcastTestResultFailedAuth
 	}
 	return ev
 }
@@ -125,18 +123,13 @@ type Message struct {
 	// id a path of the message that names a node is compared with
 	// (matter.js DataResponse.nodeId, the node's id on the session's
 	// fabric, packages/protocol/src/action/server/DataResponse.ts:57-62 at
-	// db91886c).
+	// effbe2151).
 	LocalNodeID datatype.NodeID
 	// KeySetID is the key set that authenticated the message.
 	KeySetID uint16
-	// HasValidMapping reports whether the key that authenticated the
-	// message belongs to the key set GroupKeyMap maps GroupID to. It is
-	// always true for a message Decode returns: a candidate key the group
-	// is not mapped to fails there, and the next one is tried (matter.js
-	// GroupSession.ts:432-434 at db91886c). Two key sets with identical
-	// key material share a session id, so the one that decrypted may
-	// differ from the one the group is mapped to; the check compares key
-	// material. Mirrors matter.js Groups.subjectForGroup.
+	// HasValidMapping is the check mappingAllows made. Decode returns no
+	// message that fails it, so it is true in every one; the subject carries
+	// it for the ACL evaluation (matter.js Groups.subjectForGroup).
 	HasValidMapping bool
 	// Endpoints are the local endpoints that are members of GroupID on
 	// the fabric, in the order they joined.
@@ -155,32 +148,19 @@ type candidate struct {
 	epoch    epochKey
 }
 
-// Decode authenticates a group message and returns it with the subject it
-// is evaluated under.
+// Decode returns the message in the clear with the subject its access is
+// judged by, or an error for a datagram the caller drops. Which fabric it is
+// for shows only by the key that opens it, so all candidates are tried in turn
+// (tryDecrypt). That a key opens it is not enough: the group named inside must
+// be one that key serves (mappingAllows), and there must be a message inside.
+// If all fail, the [*DecodeError] has what a Groupcast test reports. The error
+// is another one for a message with the R or the A flag. A duplicate is found
+// last, by the reception window of the key and the sender.
 //
 // Mirrors matter.js GroupSession.decodeWithCandidateKeys and
-// SessionManager.groupSessionFromPacket at db91886c
-// (packages/protocol/src/session/GroupSession.ts:331-463,
-// SessionManager.ts:898-912): the candidates are the epoch keys, across
-// every fabric, whose group session id equals the message's session id;
-// only key sets that GroupKeyMap maps a group to participate ("As in the
-// CHIP SDK, a key set that no group maps to is never tried",
-// GroupSession.ts:372-375); each candidate is tried in turn —
-// privacy-deobfuscating the header with its privacy key when the P flag
-// is set, then opening the AEAD with the nonce built from the Security
-// Flags, the message counter and the source node id. A candidate that
-// opens the message still fails when GroupKeyMap does not map the
-// message's group to a key set holding its key (:426-434), or when its
-// payload's protocol header does not parse (:436-443), and the next one
-// is tried; the first that passes wins. A message whose protocol header
-// carries the R or the A flag is then dropped without a report and
-// without touching the reception window. Only then does the message
-// counter pass the per-key, per-sender reception window (matter.js
-// MessagingState.receptionStateFor, an encrypted-with-rollover window).
-// When none passes, the error is a [*DecodeError] with the candidate
-// fabrics and the group the message names (:455-462).
-//
-// The input is not modified.
+// SessionManager.groupSessionFromPacket
+// (packages/protocol/src/session/GroupSession.ts:345-463,
+// SessionManager.ts:898-943 at effbe2151). The input is not modified.
 func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error) {
 	if len(datagram) < 4 {
 		return nil, fmt.Errorf("%w: %d bytes", ErrMalformed, len(datagram))
@@ -232,34 +212,32 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 			rejected.GroupID, rejected.HasGroupID, rejected.GroupFabricIndex = datatype.GroupID(msg.Header.DestGroupID), true, c.fabric.index
 		}
 		if !m.mappingAllows(c, datatype.GroupID(msg.Header.DestGroupID)) {
-			continue // GroupSession.ts:431-433
+			continue // GroupSession.ts:432-434
 		}
 		// An authenticated payload whose protocol header does not parse
 		// fails this candidate and the next is tried, before the
 		// reception window takes the counter: matter.js decodes the
 		// payload inside the candidate loop and continues on its
 		// UnexpectedDataError, "As in the CHIP SDK" (GroupSession.ts:436-443
-		// at db91886c); connectedhomeip's group key attempt fails when
+		// at effbe2151); connectedhomeip's group key attempt fails when
 		// SecureMessageCodec::Decrypt, which decodes the payload header
 		// after the decryption, fails, and goes on to the next key
-		// (src/transport/SessionManager.cpp:1148-1151, :1213-1230;
-		// src/transport/SecureMessageCodec.cpp:91-93 at 6170af84). Review
+		// (src/transport/SessionManager.cpp:1175-1178, SessionManager.cpp:1240-1257;
+		// src/transport/SecureMessageCodec.cpp:91-93 at 043d5633). Review
 		// II, F-db021da0-35.
 		proto, _, err := message.UnmarshalProtocolHeader(msg.Payload)
 		if err != nil {
 			continue
 		}
-		// A group data message with the R or the A flag is dropped
-		// before the reception window takes its counter, unreported
-		// (errReliabilityFlags is no *DecodeError); the first candidate
-		// that passes decides, no other is tried. Spec §4.12.5.2
-		// (group messages carry no reliability) drops it; matter.js does
-		// so before counter processing
+		// Spec §4.12.5.2: a group message knows no reliability, so one with
+		// the R or the A flag is dropped. It is dropped here, by the first
+		// candidate to pass, so that the reception window does not take its
+		// counter; the report stays out too (errReliabilityFlags is no
+		// *DecodeError). matter.js does the same
 		// (packages/protocol/src/session/SessionManager.ts:917-925 at
-		// effbe2151), as connectedhomeip does for the R flag
-		// (src/transport/SessionManager.cpp:1303-1308 at 043d5633, before
-		// the group counter is verified and committed); whether chip
-		// drops an A-flagged group message elsewhere is unverified.
+		// effbe2151); connectedhomeip does for the R flag
+		// (src/transport/SessionManager.cpp:1303-1308 at 043d5633), what it
+		// does with an A flag is unverified.
 		if proto.NeedsAck || proto.HasAck {
 			return nil, fmt.Errorf("%w: R %v, A %v, group %#04x", errReliabilityFlags, proto.NeedsAck, proto.HasAck, msg.Header.DestGroupID)
 		}
@@ -270,7 +248,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	}
 	// With no candidate that opened it, the group id is the plain
 	// header's, without a fabric; behind privacy there is none
-	// (GroupSession.ts:454-456).
+	// (GroupSession.ts:455-457).
 	if !rejected.HasGroupID && !privacy {
 		if hdr, _, err := message.UnmarshalHeader(datagram); err == nil && hdr.DestSize == message.DestGroup {
 			rejected.GroupID, rejected.HasGroupID = datatype.GroupID(hdr.DestGroupID), true
@@ -279,12 +257,11 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	return nil, rejected
 }
 
-// mappingAllows reports whether GroupKeyMap maps groupID to a key set
-// that holds c's operational key. It compares key material, so a key of
-// another key set with identical material is allowed too. Mirrors
+// mappingAllows looks for c's key in the key sets of the group, not for c's
+// key set: a twin set with the same key may have been the candidate. Mirrors
 // matter.js Groups.mappingAllows and KeySets.containsOperationalKey
 // (packages/protocol/src/groups/Groups.ts:78-81,
-// packages/protocol/src/groups/KeySets.ts:44-49 at db91886c).
+// packages/protocol/src/groups/KeySets.ts:44-49 at effbe2151).
 func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -296,7 +273,7 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 	if !ok {
 		return false
 	}
-	return slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return slices.Equal(e.key, c.epoch.key) })
+	return slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return e.key == c.epoch.key })
 }
 
 // candidates collects the epoch keys with sessionID of the key sets that
@@ -304,8 +281,8 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 // the outcome does not depend on map iteration. Each fabric's keys are
 // looked up in its session index (fabricGroups.bySession), so the cost
 // is a walk of the fabrics whatever the datagram's session id (review II,
-// R2-C2-bound-0301). Mirrors matter.js GroupSession.ts:367-377 at
-// db91886c (fabric.groups.isKeySetMapped).
+// R2-C2-bound-0301). Mirrors matter.js GroupSession.ts:366-378 at
+// effbe2151 (fabric.groups.isKeySetMapped).
 func (m *Manager) candidates(sessionID datatype.SessionID) []candidate {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -400,13 +377,13 @@ func (m *Manager) completeMessage(msg *Message, c candidate) error {
 	if e, ok := c.fabric.table[msg.GroupID]; ok {
 		msg.Endpoints = slices.Clone(e.Endpoints)
 	}
-	w, ok := m.receptionWindow(c.epoch.key, uint64(msg.SourceNodeID))
-	if ok {
+	w, first := m.receptionWindow(c.epoch.key, uint64(msg.SourceNodeID))
+	if w != nil {
 		msg.Duplicate = !w.Accept(msg.Header.MessageCounter)
 	}
 	m.mu.RUnlock()
-	if !ok {
-		if m.firstRefusal(c.epoch.key) {
+	if w == nil {
+		if first {
 			m.logger.Warn("groups.reception.full",
 				slog.Int("fabric_index", int(msg.FabricIndex)),
 				slog.Int("group_id", int(msg.GroupID)),
@@ -442,7 +419,7 @@ var errFabricChanged = errors.New("groups: the candidate's fabric changed during
 // number is chosen from memory, not from a reference: a window is a
 // counter, a 32-bit bitmap and a map entry, so 256 senders cost tens of
 // kilobytes per key at most. connectedhomeip's CHIP_CONFIG_MAX_GROUP_DATA_PEERS
-// (15, src/lib/core/CHIPConfig.h:832-834 at 6170af84) is the size of an
+// (15, src/lib/core/CHIPConfig.h:832-834 at 043d5633) is the size of an
 // LRU cache that evicts, not a cap, and is not the source of this one.
 const maxGroupSendersPerKey = 256
 
@@ -450,30 +427,19 @@ const maxGroupSendersPerKey = 256
 // state does not hold, at [maxGroupSendersPerKey].
 var errReceptionFull = errors.New("groups: the operational key's reception state holds its bound of senders")
 
-// firstRefusal reports whether key has refused no sender at its bound
-// before, and marks it: the refusal is logged once per key, until the
-// key's reception state is dropped (forgetUnreferenced).
-func (m *Manager) firstRefusal(key []byte) bool {
-	k := hex.EncodeToString(key)
-	m.receptionMu.Lock()
-	defer m.receptionMu.Unlock()
-	if m.receptionFull[k] {
-		return false
-	}
-	m.receptionFull[k] = true
-	return true
-}
-
 // receptionWindow returns the reception state for (key, source node),
-// creating it on first use; ok is false when the key holds no window for
-// source and already holds [maxGroupSendersPerKey].
+// creating it on first use; nil when the key holds no window for source and
+// already holds [maxGroupSendersPerKey], and firstRefusal is true for the
+// first sender it refuses so, until the key's state is dropped
+// (forgetUnreferenced).
 //
 // matter.js keeps one reception state per operational key and source node
 // without a bound (packages/protocol/src/groups/MessagingState.ts:19,
-// :80-90 at db91886c); connectedhomeip bounds the senders per fabric — 15
-// data, 2 control by default (src/lib/core/CHIPConfig.h:832-844) — and
-// replaces the least recently used sender when the table is full
-// (src/transport/GroupPeerMessageCounter.cpp:59-98). A table that evicts
+// :80-90 at effbe2151); connectedhomeip bounds the senders per fabric — 15
+// data, 2 control by default (src/lib/core/CHIPConfig.h:832-844) — and,
+// when the table is full, replaces the least recently used sender of the
+// key set that holds the most places
+// (src/transport/GroupPeerMessageCounter.cpp:53-98 at 043d5633). A table that evicts
 // must trust the first counter of a sender it no longer holds, and a
 // party without the key can then replay what it recorded; this package
 // did while it was bounded that way (review II, R2-P0-rv-B01; pinned by
@@ -492,7 +458,7 @@ func (m *Manager) firstRefusal(key []byte) bool {
 // key sets of one fabric that derive the same key share one window, as in
 // matter.js (MessagingState.ts:80-90, receptionStateFor). matter.js keeps
 // that state per fabric (packages/protocol/src/groups/FabricGroups.ts:33,
-// :67 at db91886c) and this manager one map for the node: the operational
+// :67 at effbe2151) and this manager one map for the node: the operational
 // key is derived with the fabric's compressed id as salt
 // ([OperationalKey]), so two fabrics derive the same key only under the
 // same compressed fabric id (review II, TM R3.6). It is dropped with the
@@ -501,22 +467,22 @@ func (m *Manager) firstRefusal(key []byte) bool {
 // packages/protocol/src/groups/FabricGroups.ts:207-225
 // (#forgetUnreferencedReceptionState). Pinned by
 // TestReceptionStateTeardownParity (review 2026-11 W2-sec-05).
-func (m *Manager) receptionWindow(key []byte, source uint64) (*mrp.Window, bool) {
-	k := hex.EncodeToString(key)
+func (m *Manager) receptionWindow(key opKey, source uint64) (w *mrp.Window, firstRefusal bool) {
 	m.receptionMu.Lock()
 	defer m.receptionMu.Unlock()
-	perKey, ok := m.reception[k]
+	r, ok := m.reception[key]
 	if !ok {
-		perKey = make(map[uint64]*mrp.Window)
-		m.reception[k] = perKey
+		r = &keyReception{windows: make(map[uint64]*mrp.Window)}
+		m.reception[key] = r
 	}
-	w, ok := perKey[source]
-	if !ok {
-		if len(perKey) >= maxGroupSendersPerKey {
-			return nil, false
-		}
-		w = mrp.NewWindowEncryptedRollover()
-		perKey[source] = w
+	if w, ok := r.windows[source]; ok {
+		return w, false
 	}
-	return w, true
+	if len(r.windows) >= maxGroupSendersPerKey {
+		firstRefusal, r.full = !r.full, true
+		return nil, firstRefusal
+	}
+	w = mrp.NewWindowEncryptedRollover()
+	r.windows[source] = w
+	return w, false
 }

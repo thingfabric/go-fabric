@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package esphome
 
@@ -295,16 +295,16 @@ func (k *connection) ATTMTU() int { return k.mtu }
 // WriteC1 implements ble.Connection: BluetoothGATTWriteRequest with
 // response=true (api.proto:2030-2040), answered by BluetoothGATTWriteResponse
 // or BluetoothGATTErrorResponse (client.py:1673-1728). A peripheral that is
-// gone wraps btp.ErrDisconnected (NobleBleChannel.ts:770-781).
+// gone wraps btp.ErrDisconnected (NobleBleChannel.ts:772-783).
 //
 // So does a write the proxy answers with BluetoothGATTErrorResponse: the
 // error wraps btp.ErrDisconnected and the [*GATTError]. Mirrors matter.js
 // isNobleDisconnectError (packages/nodejs-ble/src/NobleBleChannel.ts:50-59
 // at effbe2151), which takes a failed C1 write of any status from 2 for the
-// peripheral's disconnect. A proxy has three such answers, none of them
-// told apart from a lost link by its code alone: the stack's status of a
-// write it had sent (bluetooth_connection_bluedroid.cpp:776-781), the
-// error of the call that never sent it (:290-299) and its own
+// peripheral's disconnect. A proxy has three such answers, none of them told
+// apart from a lost link by its code alone: the stack's status of a write it
+// had sent (bluetooth_connection_bluedroid.cpp:776-781), the error of the call
+// that never sent it (bluetooth_connection_bluedroid.cpp:290-299) and its own
 // GATT_NOT_CONNECTED (bluetooth_proxy.cpp:152-158) — and the error
 // reaches the client before the proxy's BluetoothDeviceConnectionResponse
 // does. A device that leaves BLE on ConnectNetwork ends the write this
@@ -357,7 +357,7 @@ func (k *connection) writeCCCD(ctx context.Context, value []byte, d time.Duratio
 }
 
 // UnsubscribeC2 implements ble.Connection: the CCCD cleared, which ends
-// the peripheral's BTP session (§4.19.4.10, NobleBleChannel.ts:571-574),
+// the peripheral's BTP session (§4.19.4.10, NobleBleChannel.ts:575-590),
 // then the proxy's registration dropped, fire and forget as aioesphomeapi
 // drops it (client.py:1778-1791).
 func (k *connection) UnsubscribeC2(ctx context.Context) error {

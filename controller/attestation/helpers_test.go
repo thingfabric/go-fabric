@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation_test
 
@@ -328,17 +328,32 @@ func newFixture(t *testing.T, s chainSpec, cd cdSpec) fixture {
 	}
 }
 
-// storeKey is a CD signer the store vouches for (a CSA-issued signer as a
-// DCL answer stands for it): neither built in nor the test signer.
+// storeKey signs CDs whose signer only the store can know, as it knows one
+// from the ledger.
 var storeKey, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 
 // storeKeySKID is storeKey's subject key identifier.
 var storeKeySKID = skid(&storeKey.PublicKey)
 
-// storeWithSigner is the TestStore that knows storeKey as a CD signer.
+// storeWithSigner is the test root FFF1, accepted, with storeKey as a CD signer.
 func storeWithSigner() *attestation.StaticStore {
-	s := attestation.TestStore()
-	s.CDSigners = map[string]*ecdsa.PublicKey{fmt.Sprintf("%X", storeKeySKID): &storeKey.PublicKey}
+	return vouched(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert})
+}
+
+// roots is the store of these roots; without any it is empty.
+func roots(acceptTest bool, paas ...attestation.PAA) *attestation.StaticStore {
+	return must(attestation.NewStaticStore(paas, nil, acceptTest))
+}
+
+// vouched is [roots] that knows storeKey as a CD signer.
+func vouched(acceptTest bool, paas ...attestation.PAA) *attestation.StaticStore {
+	return must(attestation.NewStaticStore(paas, map[attestation.KeyID]*ecdsa.PublicKey{attestation.KeyIDOf(storeKeySKID): &storeKey.PublicKey}, acceptTest))
+}
+
+func must(s *attestation.StaticStore, err error) *attestation.StaticStore {
+	if err != nil {
+		panic(err)
+	}
 	return s
 }
 

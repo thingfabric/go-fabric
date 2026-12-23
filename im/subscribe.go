@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// SubscribeRequestMessage tag numbers (Matter Core Spec §10.6.9).
+// SubscribeRequestMessage tag numbers (Matter Core Spec §10.7.4).
 const (
 	tagSubReqKeepSubscriptions  uint8 = 0
 	tagSubReqMinIntervalFloor   uint8 = 1
@@ -38,9 +38,9 @@ const (
 	tagInteractionModelRevision uint8 = 0xFF
 
 	// MatterInteractionModelRevision is the IM revision the bridge
-	// advertises. Mirrors matter.js HEAD packages/model/src/common/
-	// Specification.ts INTERACTION_MODEL_REVISION (12 at the Matter
-	// 1.6.1 pin; capped below 13 because revision 13's only delta,
+	// advertises (Matter §10.2.2.2). Mirrors matter.js
+	// packages/model/src/common/Specification.ts:127 at effbe2151
+	// (INTERACTION_MODEL_REVISION; capped below 13 because revision 13's only delta,
 	// WildcardFilterConfigurationVersion, is provisional). The wire
 	// fixtures in im/testdata read the same constant from matter.js.
 	MatterInteractionModelRevision uint8 = 12
@@ -56,14 +56,14 @@ var (
 // commissioner sends to tell the bridge "the lowest event number I still
 // want is EventMin; everything below it I already have."
 //
-// Mirrors Matter Core Spec §10.6.9 EventFilterIB and matter.js
+// Mirrors Matter Core Spec §10.6.6 EventFilterIB and matter.js
 // packages/types/src/protocol/types/TlvEventFilter.ts. chip
 // src/app/ReadHandler.cpp:598 ProcessEventFilters stores EventMin
 // from EventFilterIB.EventMin and uses it to gate the event query.
 type EventMinimumNumber struct {
 	// NodeID is the optional node filter from EventFilterIB tag 0: the
 	// filter applies only to the node with this operational node id
-	// (eventFiltersFor, through [NewEventReports]).
+	// (eventFloor, through [NewEventReports]).
 	NodeID    datatype.NodeID
 	HasNodeID bool
 	// EventMin is the minimum event number (INCLUSIVE lower bound): the
@@ -86,13 +86,13 @@ type SubscribeRequest struct {
 	MaxIntervalCeiling uint16
 	AttributeRequests  []ConcreteAttributePath
 	// EventRequests carries the subscription's interest in cluster
-	// events (Matter §10.6.6). Wildcards work the same way as
+	// events (Matter §10.7.4.1). Wildcards work the same way as
 	// AttributeRequests: leaving HasEndpoint / HasCluster / HasEvent
 	// false matches every value.
 	EventRequests []ConcreteEventPath
 	// EventFilters carries per-source minimum-event-number hints the
 	// controller sends to avoid re-receiving events it has already seen
-	// (Matter §10.6.9 EventFilterIB). The bridge evaluates the filters
+	// (Matter §10.6.6 EventFilterIB). The bridge evaluates the filters
 	// in [NewEventReports] and skips events whose Number < the
 	// supplied EventMin: EventMin is inclusive (review II,
 	// R2-P6-doc-0562).
@@ -100,7 +100,7 @@ type SubscribeRequest struct {
 	FabricFiltered bool
 	// DataVersionFilters carries per-cluster version hints the
 	// controller sends to avoid re-receiving attribute data it already
-	// has cached (Matter §10.6.5). The bridge evaluates the filters
+	// has cached (Matter §10.6.3). The bridge evaluates the filters
 	// during the initial ReportData assembly and skips clusters whose
 	// current DataVersion matches the cached one.
 	DataVersionFilters []DataVersionFilter
@@ -108,7 +108,7 @@ type SubscribeRequest struct {
 
 // MarshalTLV encodes r as a client sends it. Mirrors matter.js
 // packages/types/src/protocol/messages/TlvSubscribeRequest.ts:19-44 at
-// db91886c: KeepSubscriptions (0), MinIntervalFloor (1) and
+// effbe2151: KeepSubscriptions (0), MinIntervalFloor (1) and
 // MaxIntervalCeiling (2) in seconds, the optional lists —
 // AttributeRequests (3), EventRequests (4), EventFilters (5) — only with
 // members, IsFabricFiltered (7), DataVersionFilters (8) only with members,
@@ -150,9 +150,9 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			// KeepSubscriptions, both intervals and IsFabricFiltered are
 			// mandatory: matter.js
-			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts
-			// :21-27, :39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
-			// :822. Review 2026-11 W2-wire-04.
+			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:21-27,
+			// TlvSubscribeRequest.ts:39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
+			// ReadHandler.cpp:822. Review 2026-11 W2-wire-04.
 			switch {
 			case !hasKeep:
 				err = missingField(tagSubReqKeepSubscriptions, "KeepSubscriptions")
@@ -212,22 +212,13 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			req.EventRequests = eventPaths
 		case tagSubReqEventFilters:
-			// EventFilters: Array of EventFilterIB structs per Matter §10.6.9.
+			// EventFilters: Array of EventFilterIB structs per Matter §10.6.6.
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
 			// Mirrors chip src/app/ReadHandler.cpp:598 ProcessEventFilters.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
-				// Malformed but non-fatal: skip the field. Draining is
-				// only correct for a container — a scalar is already
-				// consumed, and skipContainer would swallow the
-				// enclosing SubscribeRequest struct's EndContainer.
-				if el.IsContainer {
-					if err := skipContainer(dec); err != nil {
-						return SubscribeRequest{}, err
-					}
-				}
-				continue
+				return SubscribeRequest{}, fmt.Errorf("%w: EventFilters not array", ErrInvalidSubscribeRequest)
 			}
 			filters, err := readEventFilterArray(dec)
 			if err := later.keep(err); err != nil {
@@ -270,9 +261,9 @@ type SubscribeResponse struct {
 // SubscriptionId keeps the fixed 4-byte form Apple's MTRDevice needs
 // (by_design L5-Apple-Width). MaxInterval is encoded at the smallest
 // fitting width, as matter.js does (TlvSubscribeResponse.ts:18 at
-// db91886c); chip reads it with TLVReader::Get(uint16_t&), which accepts
+// effbe2151); chip reads it with TLVReader::Get(uint16_t&), which accepts
 // any unsigned width that fits (src/app/MessageDef/SubscribeResponseMessage.cpp:87-90,
-// src/lib/core/TLVReader.cpp:216-226 at 6170af84), so an earlier note
+// src/lib/core/TLVReader.cpp:219-229 at 043d5633), so an earlier note
 // here that a narrowed MaxInterval collapses chip-tool's liveness timer
 // does not match chip's reader.
 func (sr SubscribeResponse) MarshalTLV(enc *tlv.Encoder) {
@@ -280,7 +271,7 @@ func (sr SubscribeResponse) MarshalTLV(enc *tlv.Encoder) {
 	enc.PutUint32(tlv.ContextTag(tagSubRespSubscriptionID), sr.SubscriptionID)
 	// MaxInterval at the smallest fitting width: matter.js
 	// packages/types/src/protocol/messages/TlvSubscribeResponse.ts:18 at
-	// db91886c (TlvUInt16, length from the value). Only SubscriptionId
+	// effbe2151 (TlvUInt16, length from the value). Only SubscriptionId
 	// keeps the fixed 4-byte form (by_design L5-Apple-Width).
 	enc.PutUint(tlv.ContextTag(tagSubRespMaxInterval), uint64(sr.MaxInterval))
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))

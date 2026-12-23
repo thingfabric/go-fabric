@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -122,13 +122,13 @@ func cdSignerCert(t *testing.T) testCert {
 	return mint(t, certSpec{cn: "Matter Test CD Signing Authority", usage: x509.KeyUsageDigitalSignature, key: secattestation.TestCMSSignerPrivateKey, skid: secattestation.TestCMSSignerSKID}, &paa)
 }
 
-// TestCommissionWithDCLStore: the module's commissioner attests the
-// reference node against a CertificateStore fed by a ledger that holds
-// the CSA test PAA and serves the test CD signer by key identifier —
-// matter.js's DclCertificateService in DeviceAttestationValidator's place
-// (ControllerCommissioner.ts:665). The PAA is found, the CD signature is
-// verified with the fetched signer; the findings are the test CD's info
-// alone. A ledger without the PAA is PaaNotTrusted.
+// TestCommissionWithDCLStore: the module's commissioner attests the reference
+// node against a CertificateStore fed by a ledger that holds the CSA test PAA
+// and serves the test CD signer by key identifier — matter.js's
+// DclCertificateService in DeviceAttestationValidator's place
+// (ControllerCommissioner.ts:718-722 at effbe2151). The PAA is found and the
+// CD's signature verifies; the findings are the test CD's info alone. A ledger
+// without the PAA is PaaNotTrusted.
 func TestCommissionWithDCLStore(t *testing.T) {
 	f := newFakeDCL(t)
 	paa := testCert{der: secattestation.TestPAANoVIDCert}
@@ -149,15 +149,15 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
-	// The node's CD is signed by the Matter test CD signer, which is built
-	// in: it is not fetched, and under the store's production-only policy
-	// it is a recoverable TrustedAsTestCertificate
+	// The Matter test CD signer, whose key signed the node's CD, is built in:
+	// it is not fetched, and under the store's production-only policy it is a
+	// recoverable TrustedAsTestCertificate
 	// (DeviceAttestationValidator.ts:525-533 at effbe2151).
 	for _, f := range findings {
 		switch f.Check {
 		case attestation.CertificationTypeTest, attestation.PaaTrustStoreTimeMismatch:
 		case attestation.TrustedAsTestCertificate:
-			if !strings.Contains(f.Message, "test CD signer") {
+			if !strings.Contains(f.Message, "test signer's signature") {
 				t.Errorf("finding %s: %s", f.Check, f.Message)
 			}
 		default:
@@ -173,7 +173,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	empty.json("/dcl/pki/root-certificates", 200, map[string]any{"approvedRootCertificates": map[string]any{"certs": []any{}, "schemaVersion": 0}})
 	none := openStore(t, CertificateOptions{Client: empty.client(), UpdateInterval: -1})
 	com2, fabric2 := harnessCommissioner(t, none)
-	err = commission(t, com2, fabric2, harnessNode(t, nil), attestation.Reject())
+	err = commission(t, com2, fabric2, harnessNode(t, nil), attestation.Policy{On: attestation.Reject})
 	var ae *attestation.Error
 	if !errors.As(err, &ae) || ae.Check != attestation.PaaNotTrusted {
 		t.Fatalf("no PAA: %v", err)
@@ -182,7 +182,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 
 // TestCommissionRevokedDAC: the node's DAC is on its PAI's CRL, which the
 // ledger names: the commissioning ends in CertificateRevoked
-// (DeviceAttestationValidator.ts:343-355).
+// (DeviceAttestationValidator.ts:478-490).
 func TestCommissionRevokedDAC(t *testing.T) {
 	paaCert, err := x509.ParseCertificate(secattestation.TestPAANoVIDCert)
 	if err != nil {
@@ -204,7 +204,7 @@ func TestCommissionRevokedDAC(t *testing.T) {
 	f.publishPoints(pai, revocationPoint(pai, pai, nil, false, 0xFFF1, 0, f.url("/crl/pai"), crl))
 	store := openStore(t, CertificateOptions{Client: f.client(), UpdateInterval: -1})
 	com, fabric := harnessCommissioner(t, store)
-	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACSigner: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Reject())
+	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACSigner: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Policy{On: attestation.Reject})
 	var ae *attestation.Error
 	if !errors.As(err, &ae) || ae.Check != attestation.CertificateRevoked {
 		t.Fatalf("revoked DAC: %v", fmt.Sprint(err))

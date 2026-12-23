@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -66,21 +67,21 @@ func TestDiagLogs_InvokeRetrieveLogsRequest(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	resp, err := d.MatterInvoke(ctx, 0x00, nil)
+	resp, err := d.MatterInvoke(ctx, 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke(RetrieveLogsRequest) error: %v", err)
 	}
 	if resp == nil {
 		t.Fatal("MatterInvoke(RetrieveLogsRequest) resp=nil, want RetrieveLogsResponse")
 	}
-	r := resp.(core.RetrieveLogsResponse)
-	if r.Status != core.LogStatusNoLogs {
-		t.Fatalf("Status = %d, want LogStatusNoLogs (%d)", r.Status, core.LogStatusNoLogs)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.Status != diaglogsdef.StatusNoLogs {
+		t.Fatalf("Status = %d, want StatusNoLogs (%d)", r.Status, diaglogsdef.StatusNoLogs)
 	}
 	if len(r.LogContent) != 0 {
 		t.Fatalf("LogContent len=%d, want 0", len(r.LogContent))
 	}
-	if utc, boot := r.HasTimestamps(); utc || boot {
+	if r.UtcTimeStamp != nil || r.TimeSinceBoot != nil {
 		t.Fatal("NoLogs carries no timestamps (DiagnosticLogsCluster.cpp:44-49)")
 	}
 }
@@ -117,7 +118,7 @@ type fakeLogProvider struct {
 	err     error
 }
 
-func (f *fakeLogProvider) Logs(_ context.Context, _ uint8) ([]byte, error) {
+func (f *fakeLogProvider) Logs(_ context.Context, _ diaglogsdef.IntentEnum) ([]byte, error) {
 	return f.payload, f.err
 }
 
@@ -125,13 +126,13 @@ func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 	t.Parallel()
 	// No provider must not panic.
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: nil}))
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke after nil provider: %v", err)
 	}
-	r := resp.(core.RetrieveLogsResponse)
-	if r.Status != core.LogStatusNoLogs {
-		t.Fatalf("Status = %d, want LogStatusNoLogs", r.Status)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.Status != diaglogsdef.StatusNoLogs {
+		t.Fatalf("Status = %d, want StatusNoLogs", r.Status)
 	}
 }
 
@@ -139,13 +140,13 @@ func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 	t.Parallel()
 	want := []byte("hello logs")
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: want}}))
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
-	r := resp.(core.RetrieveLogsResponse)
-	if r.Status != core.LogStatusSuccess {
-		t.Fatalf("Status = %d, want LogStatusSuccess", r.Status)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.Status != diaglogsdef.StatusSuccess {
+		t.Fatalf("Status = %d, want StatusSuccess", r.Status)
 	}
 	if !bytes.Equal(r.LogContent, want) {
 		t.Fatalf("LogContent = %q, want %q", r.LogContent, want)
@@ -162,13 +163,13 @@ func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 	t.Parallel()
 	big := append(bytes.Repeat([]byte("X"), core.MatterDiagnosticLogsInlineCap), []byte("newest")...)
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: big}}))
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
-	r := resp.(core.RetrieveLogsResponse)
-	if r.Status != core.LogStatusSuccess {
-		t.Fatalf("Status = %d, want LogStatusSuccess", r.Status)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.Status != diaglogsdef.StatusSuccess {
+		t.Fatalf("Status = %d, want StatusSuccess", r.Status)
 	}
 	if len(r.LogContent) != core.MatterDiagnosticLogsInlineCap || !bytes.HasSuffix(r.LogContent, []byte("newest")) {
 		t.Fatalf("LogContent len = %d, want the newest %d bytes", len(r.LogContent), core.MatterDiagnosticLogsInlineCap)
@@ -181,15 +182,15 @@ func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{err: errors.New("transient I/O failure")}}))
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke must not return IM error on provider failure: %v", err)
 	}
-	r := resp.(core.RetrieveLogsResponse)
-	if r.Status != core.LogStatusDenied {
-		t.Fatalf("Status = %d, want LogStatusDenied", r.Status)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.Status != diaglogsdef.StatusDenied {
+		t.Fatalf("Status = %d, want StatusDenied", r.Status)
 	}
-	if utc, boot := r.HasTimestamps(); utc || boot {
+	if r.UtcTimeStamp != nil || r.TimeSinceBoot != nil {
 		t.Fatal("a failure carries no timestamps (DiagnosticLogsCluster.cpp:44-49)")
 	}
 }
@@ -197,13 +198,13 @@ func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte{}}}))
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
-	r := resp.(core.RetrieveLogsResponse)
-	if r.Status != core.LogStatusNoLogs {
-		t.Fatalf("Status = %d, want LogStatusNoLogs for empty payload", r.Status)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.Status != diaglogsdef.StatusNoLogs {
+		t.Fatalf("Status = %d, want StatusNoLogs for empty payload", r.Status)
 	}
 }
 
@@ -211,59 +212,44 @@ func TestDiagLogs_ConfigBootEpoch(t *testing.T) {
 	t.Parallel()
 	past := time.Now().Add(-5 * time.Second)
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BootEpoch: past, Provider: &fakeLogProvider{payload: []byte("x")}}))
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
-	r := resp.(core.RetrieveLogsResponse)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
+	if r.TimeSinceBoot == nil {
+		t.Fatal("no TimeSinceBoot")
+	}
 	// TimeSinceBoot is systime-us (diagnostic-logs.element.ts:37): the
 	// ~5 s offset must read as microseconds — at least 4 s and well under
 	// a minute. A nanosecond value is a thousand times too large and
 	// trips the upper bound.
-	if r.TimeSinceBoot < uint64(4*time.Second/time.Microsecond) {
-		t.Fatalf("TimeSinceBoot = %d us, want >= 4s (boot epoch shifted)", r.TimeSinceBoot)
+	if *r.TimeSinceBoot < uint64(4*time.Second/time.Microsecond) {
+		t.Fatalf("TimeSinceBoot = %d us, want >= 4s (boot epoch shifted)", *r.TimeSinceBoot)
 	}
-	if r.TimeSinceBoot > uint64(time.Minute/time.Microsecond) {
-		t.Fatalf("TimeSinceBoot = %d, want < 60s in microseconds (systime-us) — a nanosecond value is 1000x too large", r.TimeSinceBoot)
-	}
-}
-
-func TestDiagLogs_InvokeIntentDecoding_MapUint8(t *testing.T) {
-	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
-	// intent field 0 → NetworkDiag=1 encoded as uint8.
-	fields := map[uint8]any{0: uint8(1)}
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
-	if err != nil {
-		t.Fatalf("MatterInvoke with map intent: %v", err)
-	}
-	if resp == nil {
-		t.Fatal("response is nil")
+	if *r.TimeSinceBoot > uint64(time.Minute/time.Microsecond) {
+		t.Fatalf("TimeSinceBoot = %d, want < 60s in microseconds (systime-us) — a nanosecond value is 1000x too large", *r.TimeSinceBoot)
 	}
 }
 
-func TestDiagLogs_InvokeIntentDecoding_MapUint64(t *testing.T) {
+// TestDiagLogs_RequestPayload: the request is the generated one, by value or
+// by pointer; anything else is INVALID_COMMAND and reaches no provider.
+func TestDiagLogs_RequestPayload(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
-	// intent field 0 → CrashLogs=2 encoded as uint64 (raw TLV decoded form).
-	fields := map[uint8]any{0: uint64(2)}
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
-	if err != nil {
-		t.Fatalf("MatterInvoke with map uint64 intent: %v", err)
+	req := diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentCrashLogs}
+	for _, fields := range []any{req, &req} {
+		resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
+		if r, _ := resp.(diaglogsdef.RetrieveLogsResponse); err != nil || r.Status != diaglogsdef.StatusSuccess {
+			t.Errorf("%T: %+v, %v; want the logs", fields, resp, err)
+		}
 	}
-	_ = resp
-}
-
-func TestDiagLogs_InvokeIntentDecoding_UnknownFieldsDefaultToEndUser(t *testing.T) {
-	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
-	// A non-map type falls through to the default EndUserSupport branch.
-	fields := "unexpected-type"
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
-	if err != nil {
-		t.Fatalf("MatterInvoke with unknown fields type: %v", err)
+	for _, fields := range []any{nil, map[uint8]any{0: uint8(1)}, "unexpected"} {
+		_, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
+		if got := specserver.StatusOf(err); got != contract.StatusInvalidCommand {
+			t.Errorf("%T: status %v (%v), want InvalidCommand", fields, got, err)
+		}
 	}
-	_ = resp
 }
 
 func TestDiagLogs_MatterAcceptedCommands(t *testing.T) {
@@ -313,7 +299,7 @@ func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 }
 
 // TestDiagLogs_UTCTimeStampIsMatterEpochMicros pins the units of
-// RetrieveLogsResponse.UTCTimeStamp: epoch-us per
+// RetrieveLogsResponse.UtcTimeStamp: epoch-us per
 // diagnostic-logs.element.ts:36, i.e. microseconds since the Matter epoch
 // 2000-01-01T00:00:00Z — the same conversion TimeSynchronization.UTCTime
 // uses in this package. A Unix-epoch nanosecond value is on the wrong
@@ -322,19 +308,19 @@ func TestDiagLogs_UTCTimeStampIsMatterEpochMicros(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
 	before := time.Now()
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, diaglogsdef.RetrieveLogsRequestRequest{})
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
 	after := time.Now()
-	r := resp.(core.RetrieveLogsResponse)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
 
 	// Matter epoch offset from Unix: 30 years + 7 leap days = 946684800 s
-	// (Matter §A.2, as in time_synchronization.go).
+	// (Matter §7.19.2.4, as in time_synchronization.go).
 	const matterEpochOffsetSec int64 = 946684800
 	lo := uint64(before.UnixMicro() - matterEpochOffsetSec*1_000_000)
 	hi := uint64(after.UnixMicro() - matterEpochOffsetSec*1_000_000)
-	if r.UTCTimeStamp < lo || r.UTCTimeStamp > hi {
-		t.Fatalf("UTCTimeStamp = %d, want Matter-epoch microseconds in [%d, %d]", r.UTCTimeStamp, lo, hi)
+	if r.UtcTimeStamp == nil || *r.UtcTimeStamp < lo || *r.UtcTimeStamp > hi {
+		t.Fatalf("UTCTimeStamp = %d, want Matter-epoch microseconds in [%d, %d]", deref(r.UtcTimeStamp), lo, hi)
 	}
 }

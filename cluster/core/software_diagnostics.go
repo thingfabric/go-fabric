@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -17,8 +17,8 @@ import (
 // reads as 0, as connectedhomeip encodes a provider's
 // CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE
 // (src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp
-// EncodeValue :98-109, at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20).
+// EncodeValue SoftwareDiagnosticsCluster.cpp:98-109, at the harness pin
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O
 // and give up when the request is gone.
@@ -32,15 +32,15 @@ type HeapReporter interface {
 // WatermarkReporter is the host port for the Watermarks (WTRMRK) feature:
 // a server whose host provides it serves CurrentHeapHighWatermark and
 // accepts ResetWatermarks, as connectedhomeip sets the feature only when
-// its provider supports watermarks (SoftwareDiagnosticsCluster.h
-// GetFeatureMap :82-88).
+// its provider supports watermarks (SoftwareDiagnosticsCluster.h:87-93
+// at 043d5633, GetFeatureMap).
 type WatermarkReporter interface {
 	// CurrentHeapHighWatermark is the most heap memory, in bytes, used
 	// since boot or the last ResetWatermarks; a false ok reads as 0. ctx
 	// is the read's, with its cancellation.
 	CurrentHeapHighWatermark(ctx context.Context) (bytes uint64, ok bool)
 	// ResetWatermarks restarts the high watermark at the current use
-	// (SoftwareDiagnosticsCluster.h ResetWatermarks :90). An error
+	// (SoftwareDiagnosticsCluster.h ResetWatermarks :95). An error
 	// answers FAILURE, or the status it carries.
 	ResetWatermarks(ctx context.Context) error
 }

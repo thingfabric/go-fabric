@@ -89,6 +89,7 @@ point (or wired to it).
 | N3 | The access point off after commissioning, then back on | The node is unreachable while it is off; once it is back, wpa_supplicant reassociates and chip-tool reads the node again within a minute (the node re-announces on the interface). |
 | N4 | `rfkill block bluetooth` before starting the example | The example exits with an error naming the adapter (or BlueZ's D-Bus error); nothing advertises. `rfkill unblock bluetooth` and a restart bring it back. |
 | N5 | `rfkill block wifi` during B1 | The network step fails (UnknownError, `interface_disabled` in `light.log`); unblock and B1 succeeds. |
+| N6 | B1 against an access point that requires protected management frames (hostapd `ieee80211w=2`, WPA2), then against the usual one | Both join: the driver sends `ieee80211w` 1 for a network with a passphrase, as connectedhomeip does. Not measured so far: no access point with that setting was at hand. If the first fails, keep `journalctl -u wpa_supplicant` of the attempt. |
 
 ## Logs to keep
 

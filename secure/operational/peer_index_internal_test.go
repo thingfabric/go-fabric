@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -7,7 +7,7 @@ package operational
 // removal from the table takes the entry out of byPeer at once, with no
 // establishment and no reaper run in between. matter.js keeps no peer
 // index; a closed session leaves its sets at the end of its close
-// (packages/protocol/src/session/NodeSession.ts:485-504 at db91886c,
+// (packages/protocol/src/session/NodeSession.ts:485-504 at effbe2151,
 // registeredSessions.delete :503; SessionManager.ts:333-335 drops it from
 // the established set).
 
@@ -33,7 +33,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peerIndexPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false, nil, nil)
+		e, err := openBare(m, datatype.SessionID(id), CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(peerIndexPeer), PeerSessionID: datatype.SessionID(id), Keys: closeParityKeys(byte(id))}, false, false)
 		if err != nil {
 			t.Fatalf("open %#x: %v", id, err)
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -13,10 +13,12 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
@@ -74,6 +76,9 @@ type clientStack struct {
 	subs   *interaction.Subscriptions
 	stop   context.CancelFunc
 	served chan struct{}
+	// sessions joins the stack's sessions to the node's session table and
+	// the bridge's subscription server.
+	sessions *clientSessions
 }
 
 // newClientStack opens the client socket, its exchange manager and the
@@ -107,7 +112,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		return nil, fmt.Errorf("node: client socket: %w", err)
 	}
 	l.OnPanicRecovered(n.panicRecovered)
-	cs := &clientStack{listener: l, names: cfg.Names}
+	cs := &clientStack{listener: l, names: cfg.Names, sessions: newClientSessions(n.sec, n.br, n.cfg.Clock, n.logger)}
 	fail := func(err error) (*clientStack, error) {
 		cs.close(n.life)
 		return nil, err
@@ -122,27 +127,37 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// The stack's spans: its requests, handshakes and reliable sends
 		// (Config.Tracer).
 		Tracer: n.cfg.Tracer,
+		// One id space, supersession and end with the bridge's sessions.
+		Table: cs.sessions,
 	})
 	if err != nil {
 		return fail(fmt.Errorf("node: client exchanges: %w", err))
 	}
+	cs.sessions.exchanges = cs.exchanges
 	// The subscriptions a bound peer's interaction opens: matter.js's
 	// client node of a server node's peers subscribes through its
-	// interaction (NetworkClient.ts:168-210, the sustained default
+	// interaction (NetworkClient.ts:169-211, the sustained default
 	// subscription); the reports reach the environment's subscriptions.
 	// Every exchange a peer opens on it — a report it pushes, a request
 	// it sends — runs under the node's handler base, the host's values
 	// of Config.HandlerContext (concept v15 §D).
 	cs.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: n.cfg.Clock, Logger: n.logger, BaseContext: n.handlers})
-	// The node's endpoint tree is served on the sessions this stack opens,
-	// as on the bridge's: a peer sends its next request on the session it
+	// The node's endpoint tree is served on the sessions this stack opens by
+	// the bridge's server, as on the bridge's: a peer sends its next request on the session it
 	// last received on, which may be one we opened (review II, Fable P-9).
 	// The server hands the reports on to the registry.
-	srv, err := interaction.NewServer(cs.subs, n.clientServerConfig())
+	srv, err := interaction.NewServer(cs.subs, interaction.ServerConfig{Serve: n.serveClientSession})
 	if err != nil {
 		return fail(fmt.Errorf("node: client server: %w", err))
 	}
 	srv.Register(cs.exchanges)
+	if n.bdx != nil {
+		// A requestor downloads the image on the session it queried on,
+		// which may be one this stack opened: matter.js's one BdxProtocol
+		// takes the BDX exchanges of every session (BdxProtocol.ts:166-187
+		// at effbe2151).
+		cs.exchanges.SetProtocolHandler(bdx.ProtocolID, serveBDX(hostcall.WithHostValues(n.life, n.handlers), n.bdx))
+	}
 	if cs.names == nil {
 		if cs.names, err = discovery.Open(n.logger); err != nil {
 			return fail(fmt.Errorf("node: client discovery: %w", err))
@@ -152,7 +167,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// One resumption record per peer for both roles: the store's, which
 	// the CASE responder reads and writes (review II, R2-P5-port-06,
 	// F-db021da0-19; matter.js SessionManager.ts:263, :988-1000 at
-	// db91886c). A node restarted resumes with a bound peer.
+	// effbe2151). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
 		Exchanges: cs.exchanges, Names: cs.names, Fabrics: n.clientFabric,
@@ -175,56 +190,6 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	return cs, nil
-}
-
-// clientServerConfig serves the node's endpoint tree on a client stack's
-// sessions with the bridge's gates: the bridge's dispatcher of the moment
-// (its ACL, privilege, existence and timed sources; nil before Start, a
-// request then answers Failure), the bridge's codec, element qualities and
-// MaxPathsPerInvoke, and a request context built from the session as the
-// bridge builds it for one of its own — fabric, subject with CATs and our
-// node id (the server's own stamps; a client-stack session is CASE, never
-// PASE), the timed interaction and the Large Message fact, the largest
-// payload of the session's messages and its attestation challenge.
-//
-// The session is named by its identity (core.WithInvokeSession, the
-// *exchange.Session), not by a bridge session id: core.WithInvokeSessionID
-// names a session of the bridge's registry, whose id space the client stack
-// does not share, so a flow that means one (a DiagnosticLogs transfer)
-// finds none. What the bridge's server adds beyond the gates is not on this
-// path: events are not reported in a read, a SubscribeRequest answers
-// InvalidAction, a chunked write (MoreChunkedMessages) is refused whole
-// with FAILURE before any of it is applied until ADR 0032's single session
-// layer (client/interaction, F-db021da0-51, decision 242), and a write or
-// invoke reaches the bridge's subscriptions through the servers' own change
-// notifications only.
-func (n *Node) clientServerConfig() interaction.ServerConfig {
-	maxPaths := int(n.cfg.Limits.MaxPathsPerInvoke)
-	if maxPaths == 0 {
-		maxPaths = im.DefaultMaxPathsPerInvoke
-	}
-	codec := n.br.Codec()
-	return interaction.ServerConfig{
-		Dispatch:          n.br.Dispatcher,
-		Qualities:         n.br.ElementQualities(),
-		MaxPathsPerInvoke: maxPaths,
-		// The bridge's codec: the hand-written servers take their own
-		// request types, which the generated codec does not produce
-		// (review II, wave B round 4).
-		FieldsReader: codec.FieldsReader,
-		FieldsWriter: codec.FieldsWriter,
-		ValueReader:  codec.ValueReader,
-		ValueWriter:  codec.ValueWriter,
-		RequestContext: func(ctx context.Context, s *exchange.Session) context.Context {
-			// The session's identity, which no bridge session shares: the
-			// CSR of a fail-safe binds to it (review II, Fable R2-1).
-			ctx = mattercore.WithInvokeSession(ctx, s)
-			if c := s.AttestationChallenge(); len(c) > 0 {
-				ctx = mattercore.WithInvokeAttestationChallenge(ctx, c)
-			}
-			return ctx
-		},
-	}
 }
 
 // dialTCP is the client stack's TCP dialer: each connection hands its
@@ -326,9 +291,11 @@ func (n *Node) closeClientStacks(ctx context.Context, work *countedWork) {
 	work.resume()
 }
 
-// close releases the client stack: the peers, the exchanges, the socket
-// and a DNS-SD cache the node opened.
+// close releases the client stack: what its sessions' subscriptions owe
+// goes out, then the peers, the exchanges, the socket and a DNS-SD cache the
+// node opened.
 func (cs *clientStack) close(ctx context.Context) {
+	cs.sessions.flushAll(ctx)
 	if cs.subs != nil {
 		_ = cs.subs.Close(ctx)
 	}
@@ -454,7 +421,7 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // registers with its fabric whatever its role (NodeSession.ts:163-166),
 // the fabric's deletion force-closes them all (Fabric.ts:487-497) and
 // SessionManager deletes the fabric's resumption records
-// (SessionManager.ts:310-312, :583-598 at db91886c).
+// (SessionManager.ts:310-312, :583-598 at effbe2151).
 //
 // A RemoveFabric invoked on one of the peer's own client-stack sessions
 // gets its response first: that peer is deleted once the response is out
@@ -494,10 +461,10 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // one. Mirrors matter.js FailsafeContext.ts:171-174 (replaceFabric →
 // SessionManager.deleteResumptionRecordsForFabric) with the fabric's
 // sessions, which every role registers with it (NodeSession.ts:163-166);
-// the sessions are closed by the command itself, "close all sessions found
-// to the old fabric and just leave the one with this exchange open"
+// the sessions are closed by the command itself, all but the one its
+// response goes out on
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at db91886c; review II, R2-P6-doc-2910).
+// at effbe2151; review II, R2-P6-doc-2910).
 func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {
@@ -628,8 +595,8 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		// What the servers restored for a fabric the table no longer
 		// holds goes before the topology is served (fabric_state.go).
 		n.reconcileFabricState(ctx, t)
-		n.attachFailSafe(ctx, t)
-		n.attachTLS(t)
+		n.failSafe.attachTopology(ctx, n.root.GeneralCommissioning, t)
+		n.attachTLS(ctx, t)
 		n.attachNodeServices(t)
 		n.bindSync.mu.Lock()
 		n.bindSync.topo = t

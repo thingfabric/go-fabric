@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -17,20 +17,16 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// routedIO is the manager's device I/O with the establishing offer routed
-// through the service's provider sessions, as clientIO routes it
-// (client_io.go): the requestor takes the session and the offer is
-// recorded.
+// routedIO is the manager's camera with its offers going through the
+// service's session layer, as New wires them: the requestor takes the
+// session and the offer is recorded. The EndSessions stay the fake's.
 type routedIO struct {
 	*fakeIO
 	s *Service
 }
 
-func (r routedIO) invoke(ctx context.Context, call deviceCall) (any, error) {
-	if call.command == callProvideOffer {
-		return r.s.ps.establishOwned(ctx, call.target, call.fields, call.establishing)
-	}
-	return r.fakeIO.invoke(ctx, call)
+func (r routedIO) establish(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
+	return r.s.ps.establish(ctx, t, o, registered)
 }
 
 // reuseFixture is a service whose camera hands out the ids of ids in
@@ -57,9 +53,8 @@ func newReuseFixture(t *testing.T, ids ...uint16) *reuseFixture {
 		return wpdef.ProvideOfferResponse{WebRtcSessionId: id}, nil
 	}
 	clk := x.s.m.clk
-	x.s.m = newManager(routedIO{fakeIO: &fakeIO{state: fixtureState(), respond: numbering}, s: x.s}, clk, x.s.log)
-	x.s.ps.cleanup = x.s.m.cleanupContext
-	x.s.wire()
+	routed := routedIO{fakeIO: &fakeIO{state: fixtureState(), respond: numbering}, s: x.s}
+	x.s.m = newManager(routed, routed, x.s, clk, x.s.log)
 	return x
 }
 
@@ -95,7 +90,7 @@ func (x *reuseFixture) endsOf(id uint16) []EndCause {
 // Signals open, its offer recorded and its entry in the requestor.
 func (x *reuseFixture) intact(t *testing.T, sess *Session) {
 	t.Helper()
-	k := sessionKey{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42}
+	k := sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}
 	x.s.mu.Lock()
 	held := x.s.sessions[k]
 	x.s.mu.Unlock()

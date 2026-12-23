@@ -1,230 +1,149 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package opstate
 
 import (
 	"context"
-	"errors"
+	"maps"
+	"reflect"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// afterEmit is an event emitter that runs fn when an event reaches it.
-type afterEmit func()
-
-func (f afterEmit) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
-	f()
-}
-
-// opServer is a washer-like server with a phase and a countdown served.
-func opServer(tb testing.TB) *Server {
-	tb.Helper()
-	zero := uint8(0)
-	srv, err := NewOperationalState(Config{
-		States: []StateEntry{{ID: StateStopped}, {ID: StateRunning}, {ID: StateError}},
-		Phases: []string{"wash"}, CurrentPhase: &zero, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
-	})
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return srv
-}
-
-// TestSetAttributesStopsAtASetterThatRefuses: the values are checked
-// before any is applied, so a setter refuses only when the server moved
-// under the Set — here from a listener or the emitter the Set itself
-// calls — and the Set reports the refusal, leaving what it applied before.
-func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
+// TestSetAttributesIsWholeOrNothing: the values of one set are judged and
+// applied in one hold of the server's lock, so a refused one leaves nothing
+// applied, whichever attribute it is.
+func TestSetAttributesIsWholeOrNothing(t *testing.T) {
 	t.Parallel()
-
-	label := "lid open"
-	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateDetails: &label}
-
-	t.Run("the error state", func(t *testing.T) {
-		t.Parallel()
-		srv := opServer(t)
-		// One set, one commit (F-db91886c-10): a listener is told once the
-		// whole set is applied, so one that removes the cluster's error
-		// states on the phase list's report no longer runs between the
-		// phase list and the error, and the set is applied whole.
-		var told [][]datatype.AttributeID
-		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
-			told = append(told, c.Attributes)
-			srv.v.errors = &spec.Enum{}
-		})
-		err := srv.SetAttributes(context.Background(), specbase.Values{
-			opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(0), opdef.AttrOperationalError: failure,
+	details := "lid open"
+	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateDetails: &details}
+	whole := map[datatype.AttributeID]any{
+		opdef.AttrPhaseList: []string{"rinse", "spin"}, opdef.AttrCurrentPhase: uint8(1), opdef.AttrOperationalError: failure,
+		opdef.AttrOperationalState: uint8(StateError), opdef.AttrCountdownTime: uint32(60),
+	}
+	newServer := func(tb testing.TB) *Server {
+		tb.Helper()
+		srv, err := NewOperationalState(Config{
+			States: []StateEntry{{ID: StateStopped}, {ID: StateRunning}, {ID: StateError}},
+			Phases: []string{"wash"}, CurrentPhase: ptrTo(uint8(0)), Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
 		})
 		if err != nil {
-			t.Errorf("SetAttributes = %v, want the whole set applied", err)
+			tb.Fatal(err)
 		}
-		if len(told) != 1 || !slices.Contains(told[0], opdef.AttrOperationalError) {
-			t.Errorf("listener told %v, want one change naming OperationalError", told)
-		}
-	})
-
-	// The server moved between the check and the commit: each setter
-	// refuses, and the Set reports it.
-	moved := []struct {
-		name string
-		move func(*Server)
-		set  map[datatype.AttributeID]any
-		want error
-	}{
-		{"the phase list", func(s *Server) { s.currentPhase = ptrTo(uint8(5)) }, map[datatype.AttributeID]any{opdef.AttrPhaseList: []string{"a", "b"}}, ErrCurrentPhase},
-		{"the current phase", func(s *Server) { s.phases = nil }, map[datatype.AttributeID]any{opdef.AttrCurrentPhase: uint8(0)}, ErrCurrentPhase},
-		{"the error state", func(s *Server) { s.v.errors = &spec.Enum{} }, map[datatype.AttributeID]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError)}, ErrUnknownError},
-	}
-	for _, c := range moved {
-		t.Run("moved under "+c.name, func(t *testing.T) {
-			t.Parallel()
-			srv := opServer(t)
-			srv.checkedForTests = func() { srv.mu.Lock(); c.move(srv); srv.mu.Unlock() }
-			if err := srv.SetAttributes(context.Background(), specbase.Values(c.set)); !errors.Is(err, c.want) {
-				t.Errorf("SetAttributes = %v, want %v", err, c.want)
-			}
-		})
+		return srv
 	}
 
-	t.Run("the operational state", func(t *testing.T) {
-		t.Parallel()
-		srv := opServer(t)
-		// The error is applied before the state; its event is where the
-		// state list shrinks.
-		// (An error beside a state other than Error is refused up front,
-		// R2-P6-fsm-1568, so the state given is Error.)
-		srv.SetMatterEventEmitter(afterEmit(func() { srv.states = []StateEntry{{ID: StateRunning}} }))
-		srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
-		err := srv.SetAttributes(context.Background(), specbase.Values{
-			opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError),
-		})
-		if !errors.Is(err, ErrStateNotListed) {
-			t.Errorf("SetAttributes = %v, want ErrStateNotListed", err)
-		}
-	})
-}
+	srv := newServer(t)
+	var told []contract.Change
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c) })
+	if err := srv.SetAttributes(context.Background(), specbase.Values(whole)); err != nil {
+		t.Fatal(err)
+	}
+	if len(told) != 1 || len(told[0].Attributes) != len(whole) {
+		t.Fatalf("listener told %v, want one change naming the five attributes", told)
+	}
+	st := srv.held()
+	if st.state != StateError || st.opError != (ErrorState{ID: ErrorUnableToStartOrResume, Details: details}) || !slices.Equal(st.phases, []string{"rinse", "spin"}) || *st.currentPhase != 1 || *st.countdown != 60 {
+		t.Fatalf("state %+v", st)
+	}
 
-// TestUintOf: an unsigned value of any width, or what a pointer to one
-// points to; null and any other kind are not.
-func TestUintOf(t *testing.T) {
-	t.Parallel()
-
-	n := uint16(7)
-	var nilPtr *uint8
-	for _, c := range []struct {
-		name string
-		in   any
-		want uint64
-		ok   bool
-	}{
-		{"nil", nil, 0, false},
-		{"uint8", uint8(3), 3, true},
-		{"uint64", uint64(1) << 40, 1 << 40, true},
-		{"pointer", &n, 7, true},
-		{"nil pointer", nilPtr, 0, false},
-		{"string", "7", 0, false},
-		{"signed", int8(3), 0, false},
+	for id, bad := range map[datatype.AttributeID]any{
+		opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(2),
+		opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: 0x7F}, opdef.AttrOperationalState: uint8(StateRunning),
+		opdef.AttrCountdownTime: CountdownTimeMax + 1,
 	} {
-		got, ok := uintOf(c.in)
-		if got != c.want || ok != c.ok {
-			t.Errorf("%s: uintOf = %d, %v; want %d, %v", c.name, got, ok, c.want, c.ok)
+		srv := newServer(t)
+		before, version := srv.held(), srv.MatterDataVersion()
+		set := maps.Clone(whole)
+		set[id] = bad
+		if err := srv.SetAttributes(context.Background(), specbase.Values(set)); err == nil {
+			t.Errorf("a set with attribute 0x%04X = %v was accepted", id, bad)
+		}
+		if got := srv.held(); !reflect.DeepEqual(got, before) || srv.MatterDataVersion() != version {
+			t.Errorf("a refused 0x%04X left %+v, want %+v", id, got, before)
 		}
 	}
 }
 
-// TestFieldOf: a field of a struct or of a struct a pointer points to,
-// found without regard to case; nil for anything else.
-func TestFieldOf(t *testing.T) {
+// TestErrorStateOfEveryDerivation: a set takes OperationalError in the
+// generated type of any of the three clusters, or in one with its fields.
+func TestErrorStateOfEveryDerivation(t *testing.T) {
 	t.Parallel()
-
-	type s struct{ ErrorStateId uint8 } //nolint:revive // the generated types spell an id "Id"
-	if got := fieldOf(s{4}, "ErrorStateID"); got != uint8(4) {
-		t.Errorf("fieldOf(struct) = %v", got)
-	}
-	if got := fieldOf(&s{5}, "errorstateid"); got != uint8(5) {
-		t.Errorf("fieldOf(pointer) = %v", got)
-	}
-	if got := fieldOf(s{}, "Missing"); got != nil {
-		t.Errorf("fieldOf(missing) = %v", got)
-	}
-	if got := fieldOf(3, "X"); got != nil {
-		t.Errorf("fieldOf(int) = %v", got)
-	}
-	if got := fieldOf(nil, "X"); got != nil {
-		t.Errorf("fieldOf(nil) = %v", got)
-	}
-}
-
-// TestStringOf: a string, what a *string points to, "" for anything else.
-func TestStringOf(t *testing.T) {
-	t.Parallel()
-
-	s := "p"
-	var nilPtr *string
-	for in, want := range map[string]any{"a": "a", "p": &s, "": nilPtr} {
-		if got := stringOf(want); got != in {
-			t.Errorf("stringOf(%v) = %q, want %q", want, got, in)
-		}
-	}
-	if got := stringOf(3); got != "" {
-		t.Errorf("stringOf(int) = %q", got)
-	}
-}
-
-// TestErrorStateOf: an ErrorStateStruct of any shape that carries an ID.
-func TestErrorStateOf(t *testing.T) {
-	t.Parallel()
-
 	label := "lid"
-	got, ok := errorStateOf(struct {
-		ErrorStateID      uint8
-		ErrorStateLabel   *string
-		ErrorStateDetails string
-	}{0x80, &label, "open"})
-	if !ok || got != (ErrorState{ID: 0x80, Label: "lid", Details: "open"}) {
-		t.Errorf("errorStateOf = %+v, %v", got, ok)
+	for _, v := range []any{
+		opdef.ErrorStateStruct{ErrorStateId: 0x80, ErrorStateLabel: &label},
+		&opdef.ErrorStateStruct{ErrorStateId: 0x80, ErrorStateLabel: &label},
+		rvcdef.ErrorStateStruct{ErrorStateId: 0x80, ErrorStateLabel: &label},
+		struct {
+			ErrorStateID    uint8
+			ErrorStateLabel string
+		}{0x80, label},
+	} {
+		if got, ok := decode[opdef.ErrorStateStruct](v); !ok || got.ErrorStateId != 0x80 || stringOf(got.ErrorStateLabel) != label || got.ErrorStateDetails != nil {
+			t.Errorf("%T: %+v, %v", v, got, ok)
+		}
 	}
-	if _, ok := errorStateOf(struct{ Other uint8 }{}); ok {
-		t.Error("a struct without an ID was accepted")
-	}
-	if _, ok := errorStateOf(nil); ok {
-		t.Error("nil was accepted")
+	for _, v := range []any{nil, 3, struct{ Other uint8 }{}} {
+		if got, ok := decode[opdef.ErrorStateStruct](v); ok {
+			t.Errorf("%T was read as %+v", v, got)
+		}
 	}
 }
 
-// TestStringsOf: null is a nil list, a slice of strings (or of interfaces
-// holding strings) is the list, anything else is not.
-func TestStringsOf(t *testing.T) {
+// TestEveryAcceptedSelectionBinds: each command set checkCommands accepts,
+// with and without CountdownTime and OperationCompletion, is one the
+// derivation's definition binds.
+func TestEveryAcceptedSelectionBinds(t *testing.T) {
 	t.Parallel()
+	for _, v := range []variant{baseVariant, rvcVariant, ovenVariant} {
+		var states []StateEntry
+		for _, e := range v.states.Values {
+			states = append(states, StateEntry{ID: State(e.Value)}) //nolint:gosec // an enum8
+		}
+		built := 0
+		for set := range 1 << len(commandIDs) {
+			for optional := range 2 {
+				cfg := Config{Handler: noHandler{}, States: states, State: StateStopped}
+				var cmds Command
+				for i, c := range commandIDs {
+					if set&(1<<i) != 0 {
+						cfg.Commands = append(cfg.Commands, c.id)
+						cmds |= c.cmd
+					}
+				}
+				if optional == 1 {
+					cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+					cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
+				}
+				srv, err := newServer(v, cfg)
+				if accepted := checkCommands(v, cmds, cfg.Handler) == nil; accepted != (err == nil) {
+					t.Errorf("%s, commands %v: %v, accepted %v", v.def.Name, cfg.Commands, err, accepted)
+				}
+				if err == nil {
+					built++
+					if got := len(srv.MatterDescribe().AcceptedCommands); got != len(cfg.Commands) {
+						t.Errorf("%s: %d accepted commands, want %d", v.def.Name, got, len(cfg.Commands))
+					}
+				}
+			}
+		}
+		if built == 0 {
+			t.Errorf("%s: no selection was built", v.def.Name)
+		}
+	}
+}
 
-	if got, ok := stringsOf(nil); !ok || got != nil {
-		t.Errorf("stringsOf(nil) = %v, %v", got, ok)
-	}
-	if got, ok := stringsOf([]string{"a", "b"}); !ok || !slices.Equal(got, []string{"a", "b"}) {
-		t.Errorf("stringsOf([]string) = %v, %v", got, ok)
-	}
-	if got, ok := stringsOf([]any{"a"}); !ok || !slices.Equal(got, []string{"a"}) {
-		t.Errorf("stringsOf([]any) = %v, %v", got, ok)
-	}
-	if _, ok := stringsOf([]any{"a", 2}); ok {
-		t.Error("a list with a non-string was accepted")
-	}
-	if _, ok := stringsOf([]int{1}); ok {
-		t.Error("a list of ints was accepted")
-	}
-	if _, ok := stringsOf("a"); ok {
-		t.Error("a string was accepted")
-	}
-	if _, ok := stringsOf([1]string{"a"}); ok {
-		t.Error("an array was accepted")
-	}
+type noHandler struct{}
+
+func (noHandler) HandleOperationalCommand(context.Context, Command) (ErrorState, error) {
+	return ErrorState{}, nil
 }
 
 func ptrTo[T any](v T) *T { return &v }

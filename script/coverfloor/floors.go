@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -50,7 +50,7 @@ type packageFloor struct {
 var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric", min: 0, unmeasurable: true, why: "module doc only, no statements to cover"},
 	{pkg: "thingfabric.dev/go-fabric/bdx", min: 89, why: "pin lift effbe2151: 90.2 on macOS, 89.9 on the Linux runner; the difference is timing-dependent error paths of the transfer flows"},
-	{pkg: "thingfabric.dev/go-fabric/binding", min: 93},
+	{pkg: "thingfabric.dev/go-fabric/binding", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/bdx/otaimage", min: 86},
 	{pkg: "thingfabric.dev/go-fabric/bridge", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/bridge/bridgetest", min: 92, why: "fix round of PR 2 (wave v0.36.0): 92.3 once TestAttachRequiredPortsUnenforcedACLResolvesItsSessions drives the helper's session-lookup closures (Get, fabric, subject and PASE resolvers) through Bridge.SessionSuperseded; before, they ran only for a datagram on a live session and the floor stood at 88 (A59). The rest is the Commissioner's error paths"},
@@ -72,7 +72,7 @@ var floors = []packageFloor{
 	// 86.1 every run (review 2026-11 W6-test-13; the floor was 85 for it).
 	{pkg: "thingfabric.dev/go-fabric/cluster/levelcontrol", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/light", min: 94},
-	{pkg: "thingfabric.dev/go-fabric/cluster/lock", min: 90},
+	{pkg: "thingfabric.dev/go-fabric/cluster/lock", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/measurement", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/cluster/media", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/cluster/modebase", min: 98},
@@ -89,7 +89,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/camera", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/cluster/sensing", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 88}, // pin lift b25ed960 P1-B: the model gate refuses an undefined security policy before validSecurityPolicy
+	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 93}, // 93.4 measured with the node sync queue and the cases of the datastore and the joint commissioning; 88 before
 	{
 		pkg: "thingfabric.dev/go-fabric/cluster/transition",
 		min: 93,
@@ -119,7 +119,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/ca/keyfile", min: 73},
 	{pkg: "thingfabric.dev/go-fabric/controller/client", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/controller/client/sqlstore", min: 89},
-	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 88},
+	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 91},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100}, // wave v0.36.0 (A1): 100.0 when the identifier types arrived
 	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90},       // review II run 3 (R3-api-3780): 90.8 when the ledger client moved here from controller/dcl
@@ -130,8 +130,8 @@ var floors = []packageFloor{
 	},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller/internal/updates",
-		min: 79,
-		why: "wave v0.36.0 C2 (E16, decision C-O6): the update manager of controller/softwareupdate, 77.4 when it moved here; go-fabric#733 and its review (the kept updates, NodeChanged's withdrawal, the unreadable store): 80.3. Its history there: brief CM §1: measured 29.4; review 2026-11 W6-test-05: 40.3; phase 29a-2 (the scripted provider, script_parity_matterjs_test.go): 44.2; phase 32 (the image store and BDX liveness ports): 54.9; review II 5b (the blob streamer and the attested-identity line): 57.9; review II 6b dcl (writers per name, header read, the manager's life): 63.1; pin lift b25ed960 P4b-C (the update attempts driven through the provider, provider_attempts_parity_matterjs_test.go): 68.8; P4b-C2 and P4b-REG (the delegation switch, the StartUp table): 71.5; pin lift b25ed960 P5-A and P5-A2 (the queue phases, the OtaTest ports, the stored-image selection): 78.5-78.7 over three runs; issues 705-708 and their review (consent persistence, StoreFrom, CheckPolicy, ModeSet): 81.1. The manager runs against a controller and a device: its end-to-end and OtaTest cases are the controller package's (controller:TestOTA*), which a per-package profile does not count; the package's own tests set the queue's state as matter.js's do",
+		min: 84,
+		why: "wave v0.36.0 C2 (E16, decision C-O6): the update manager of controller/softwareupdate, 77.4 when it moved here; go-fabric#733 and its review (the kept updates, NodeChanged's withdrawal, the unreadable store): 80.3. Its history there: brief CM §1: measured 29.4; review 2026-11 W6-test-05: 40.3; phase 29a-2 (the scripted provider, script_parity_matterjs_test.go): 44.2; phase 32 (the image store and BDX liveness ports): 54.9; review II 5b (the blob streamer and the attested-identity line): 57.9; review II 6b dcl (writers per name, header read, the manager's life): 63.1; pin lift b25ed960 P4b-C (the update attempts driven through the provider, provider_attempts_parity_matterjs_test.go): 68.8; P4b-C2 and P4b-REG (the delegation switch, the StartUp table): 71.5; pin lift b25ed960 P5-A and P5-A2 (the queue phases, the OtaTest ports, the stored-image selection): 78.5-78.7 over three runs; issues 705-708 and their review (consent persistence, StoreFrom, CheckPolicy, ModeSet): 81.1; 2026-12-23: 85.6 on macOS, 84 in CI at e982d0e0e. The manager runs against a controller and a device: its end-to-end and OtaTest cases are the controller package's (controller:TestOTA*), which a per-package profile does not count; the package's own tests set the queue's state as matter.js's do",
 	},
 	{pkg: "thingfabric.dev/go-fabric/controller/internal/clientseam", min: 0, why: "test-only seam: a function variable controller/client installs from its init and the Load helper that asserts its type; it has no tests of its own and is exercised by the tests of controller/camera and controller/internal/updates, which a per-package profile does not count (go-fabric#169), so it measures 0"},
 	{pkg: "thingfabric.dev/go-fabric/controller/internal/updateseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables controller/softwareupdate installs from its init, controller/internal/updates reads at its initialisation (wave v0.36.0 C2)"},
@@ -144,7 +144,7 @@ var floors = []packageFloor{
 	// loop's done, a change against a restart), which no clock drives, so a
 	// fake clock cannot pin them (review 2026-11 W6-test-13). The floor is
 	// the whole percent below the lowest measurement.
-	{pkg: "thingfabric.dev/go-fabric/client/discovery", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/client/discovery", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/client/jcm", min: 83},
 	{pkg: "thingfabric.dev/go-fabric/groups", min: 93},
 	// contract is the host-facing interface vocabulary, and much of what is uncovered
@@ -161,7 +161,7 @@ var floors = []packageFloor{
 	{
 		pkg: "thingfabric.dev/go-fabric/client/interaction",
 		min: 93,
-		why: "measured 93.9-94.0 across three local runs and CI on 2026-11-20 (pin lift b25ed960 wave P2b, after P2b-E's subscription closes, whose new lines are covered); the tenth that moves is timing-dependent branches of the invoke batcher (invoke_batcher.go:178, :184, :448) and the abandon path's status send (subscribe.go:320), so the floor sits one point under the measurement, as client/exchange's",
+		why: "measured 93.9-94.0 across three local runs and CI on 2026-11-20 (pin lift b25ed960 wave P2b, after P2b-E's subscription closes, whose new lines are covered); the tenth that moves is timing-dependent branches of the invoke batcher (invoke_batcher.go:178, invoke_batcher.go:184, invoke_batcher.go:448) and the abandon path's status send (subscribe.go:320), so the floor sits one point under the measurement, as client/exchange's",
 	},
 	{pkg: "thingfabric.dev/go-fabric/client/handshake", min: 89},
 	{
@@ -261,13 +261,18 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/facadeseam", min: 0, unmeasurable: true, why: "function variables only: cluster/core and bridge install them, package node calls them (Review II phase 5b, R2-P5-apinode-07)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/forward", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/inflight", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/restticker", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/writetx", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/memnet", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/netwatch", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/internal/portbind", min: 100, why: "#732: measured on a non-Windows host, where taken_unix.go is the one file; the Windows file is measured by ci.yml test (windows), not by this floor"},
 	{pkg: "thingfabric.dev/go-fabric/internal/reportchunk", min: 91, why: "#635: measured 91.2 with the resolver scratch and the Encoded short-cuts tested"},
 	{pkg: "thingfabric.dev/go-fabric/internal/serialqueue", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/internal/observe", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/outbox", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/moved", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/deviceseam",
 		min:          0,
@@ -281,9 +286,11 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: a function variable node installs from its init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/hostcall", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/onoffseam", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/metriclabel", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/tracing", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/internal/tracing/tracetest", min: 92},
+	{pkg: "thingfabric.dev/go-fabric/internal/thobserve", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
@@ -292,6 +299,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/dclcert", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclfetch", min: 73, why: "Fetch and FetchVendors against a fake ledger, read back through snapshot.LoadAt (measured 73.7); the ledger-error and file-write failure paths are not driven (review B-4b, finding #175)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
+	{pkg: "thingfabric.dev/go-fabric/internal/changetest", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/storeimage", min: 88, why: "measured 88.5: the rest reports a temporary directory that cannot be used"},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",
@@ -300,6 +309,8 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: an interface and function variables store and controller/client/sqlstore install from their init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them (review II, decisions 159, 160)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/storeseam", min: 0, unmeasurable: true, why: "one function variable: store installs it from its init, fabrictest calls it"},
+	{pkg: "thingfabric.dev/go-fabric/internal/interactionseam", min: 100, why: "the node's part in a subscription along with the context (WithNode, NodeOf), held by TestNodeOf; the rest are function variables without statements"},
 	{pkg: "thingfabric.dev/go-fabric/internal/subscriptionseam", min: 0, unmeasurable: true, why: "declaration-only seam: im/subscription installs the resolver from its init, the module's tests call it (review #69)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/controllerseam", min: 0, unmeasurable: true, why: "declaration-only test seam: the OTA script types and the hook package controller installs from its init (wave v0.36.0 C2)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/wrapseam", min: 100, why: "the typed-server binding seam (review finding #102): Of and Wrap, every branch held by its own test"},
@@ -315,6 +326,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "#625: the two decoder-error returns of the one-element check are not reached by the tests; raised with P10S-test-7202"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/aclsubject", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/logring", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},
 	{
@@ -343,6 +355,10 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/docscheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/fixtures", min: 84, why: "the merge row by row, and run against a repository and artefacts built in the test; main (flags, the exit) and the errors of the file system are exercised by make chiptool-fixtures-apply"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck", min: 85, why: "the measurement, the record, the lists and the rewriting run against a fixture module and clones built in the test; main (flags, the exit) and the errors of git are exercised by make header-check"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck/fileheader", min: 82, why: "the rules are tested case by case; the check of the whole tree runs in the root package's TestLicenseHeaderOnEveryGoFile, which this package's coverage does not see"},
+	{pkg: "thingfabric.dev/go-fabric/script/headercheck/structure", min: 81, why: "the readers and both measures are tested on small sources; Render, which writes the plants, runs from the tests of the command"},
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/refusalcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/schemaconst", min: 94, why: "wave C, C-G1: the constant and identifier readers against fixture files; 94.2 measured"},
@@ -402,8 +418,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/secure/setup", min: 97},
 	{
 		pkg: "thingfabric.dev/go-fabric/secure/sigma",
-		min: 89,
-		why: "raised to 89 in review II phase 5b (wave H round 2): the session members' strict decoding moved the package's coverage up; 86 before, set when Go 1.27.2 counted statements per cover block differently (89.1 % to 86.7 % without a code change)",
+		min: 92,
+		why: "raised to 89 in review II phase 5b (wave H round 2): the session members' strict decoding moved the package's coverage up; 86 before, set when Go 1.27.2 counted statements per cover block differently (89.1 % to 86.7 % without a code change); 2026-12-23: 92, measured 93.1",
 	},
 	{pkg: "thingfabric.dev/go-fabric/secure/spake2", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/secure/sessionparams", min: 100},
@@ -423,7 +439,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/surface/surfacetest", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/tlv", min: 94, why: "review II 6b wave 3: measured 94.1"},
 	{pkg: "thingfabric.dev/go-fabric/transport", min: 0, unmeasurable: true, why: "the Conn interface only, no statements to cover"},
-	{pkg: "thingfabric.dev/go-fabric/transport/btp", min: 93},
+	{pkg: "thingfabric.dev/go-fabric/transport/btp", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/transport/message", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/transport/mrp", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/transport/route", min: 97},

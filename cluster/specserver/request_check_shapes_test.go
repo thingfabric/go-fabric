@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -25,7 +25,7 @@ type listReq struct {
 // TestCheckRequestShapes: the payloads CheckRequest does not judge (a nil
 // pointer, no struct, a type without the definition's fields, a command
 // the definition does not state), a nil payload judged as a request
-// without fields (ProtocolService.ts:624-625 at db91886c), a pointer
+// without fields (ProtocolService.ts:617-618 at effbe2151), a pointer
 // payload, an absent
 // optional field, the enum-member-list constraint, and the gate of
 // InvokeHeld refusing before the host's handler.

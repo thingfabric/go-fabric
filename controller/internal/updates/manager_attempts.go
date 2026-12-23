@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts (matter.js) — pin lifts are followed function by function.
 
 // The provider's update attempts and the BDX transfers behind them.
 
@@ -7,7 +9,6 @@ package updates
 
 import (
 	"log/slog"
-	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -31,7 +32,7 @@ func (m *Manager) linkAttemptLocked(a *mattercore.OTAUpdateAttempt) *queueEntry 
 	// The attempts the answer replaced ended first and reset the entry they
 	// held, so it may take a new target before it is linked (#answerAttempt
 	// runs before #linkAttempt, SoftwareUpdateManager.ts:1774-1778 at
-	// db91886c).
+	// effbe2151).
 	m.resetEndedLocked()
 	e := m.entryForLocked(a.Peer())
 	if e == nil || !a.Answered() {
@@ -51,17 +52,15 @@ func (m *Manager) linkAttemptLocked(a *mattercore.OTAUpdateAttempt) *queueEntry 
 	return e
 }
 
-// reportAttemptStatusLocked records a status of the attempt and moves the
-// queue entry linked to it: Cancelled resets it for a retry, Applying arms
+// statusRecordedLocked moves the queue entry linked to an attempt whose status
+// went from previous to status: Cancelled resets it for a retry, Applying arms
 // the restart's fast resubscription and reports the update applying once.
 // Every status is also reported as [softwareupdate.UpdateStatus]. m.mu is
 // held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2021-2050 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2037-2066 at effbe2151
 // (#reportAttemptStatus).
-func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, status mattercore.OTAUpdateStatus, applyDelay time.Duration) {
-	wasApplying := a.Status() == mattercore.OTAUpdateApplying
-	m.attempts.SetStatus(a, status, applyDelay)
+func (m *Manager) statusRecordedLocked(a *mattercore.OTAUpdateAttempt, previous, status mattercore.OTAUpdateStatus) {
 	p := peerOf(a.Peer())
 	version, _ := a.Version()
 	m.postStatusLocked(p, status, version)
@@ -81,7 +80,7 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 	switch status {
 	case mattercore.OTAUpdateCancelled:
 		m.log.Info("ota.manager.bdx_cancelled_retry", slog.String("node", peerString(p)))
-		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at db91886c)
+		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at effbe2151)
 		m.requestQueueRunLocked()
 		armer := m.cfg.Armer
 		m.post = append(m.post, func() {
@@ -93,9 +92,9 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 		// Armed under m.mu with the entry still queued, so a NodeDeleted
 		// that removes it disarms after (review II, R2-P6-bound-1914).
 		if m.cfg.Armer != nil {
-			m.cfg.Armer.Arm(p, applyDelay)
+			m.cfg.Armer.Arm(p, a.ApplyDelay())
 		}
-		if !wasApplying {
+		if previous != mattercore.OTAUpdateApplying {
 			m.postApplyingLocked(p, target)
 		}
 		e.progressEnded = true
@@ -111,14 +110,14 @@ func (m *Manager) reportAttemptStatusLocked(a *mattercore.OTAUpdateAttempt, stat
 }
 
 // bdxSessionFor is #bdxSessionFor (SoftwareUpdateManager.ts:432-438 at
-// db91886c); nil when no transfer runs.
+// effbe2151); nil when no transfer runs.
 func (m *Manager) bdxSessionFor(p exchange.PeerAddress) bdxTransfer {
 	return m.bdxSessionWith(p, m.bdxResponder())
 }
 
 // bdxSessionForLocked is bdxSessionFor with m.mu held.
 func (m *Manager) bdxSessionForLocked(p exchange.PeerAddress) bdxTransfer {
-	return m.bdxSessionWith(p, m.cfg.BDX)
+	return m.bdxSessionWith(p, m.bdxResponderLocked())
 }
 
 func (m *Manager) bdxSessionWith(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
@@ -127,20 +126,16 @@ func (m *Manager) bdxSessionWith(p exchange.PeerAddress, r *bdx.Responder) bdxTr
 
 // responderSession is the "ota" transfer of p on r (liveDeps); nil when
 // none runs.
-func responderSession(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
+func responderSession(p exchange.PeerAddress, r *bdx.Responder) *bdx.ServerSession {
 	if r == nil {
 		return nil
 	}
-	s := r.SessionFor(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota")
-	if s == nil {
-		return nil // no typed nil in the interface
-	}
-	return s
+	return r.SessionFor(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota")
 }
 
-// isTransferring is #isTransferring (SoftwareUpdateManager.ts:440-447 at
-// db91886c): a retried download restarts its counter below the one
-// recorded, so any change of the counter is liveness.
+// isTransferring compares for a difference, not for growth: a second download
+// of the node counts from 0 (#isTransferring, SoftwareUpdateManager.ts:440-447
+// at effbe2151).
 func isTransferring(ph *updatePhase, transferred *uint64) bool {
 	if transferred == nil {
 		return false
@@ -155,7 +150,7 @@ func isTransferring(ph *updatePhase, transferred *uint64) bool {
 // refreshBdxProgressLocked records a moving transfer of an entry in
 // progress as the attempt's activity. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:449-462 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:449-462 at effbe2151
 // (#refreshBdxProgress).
 func (m *Manager) refreshBdxProgressLocked(e *queueEntry) bool {
 	ph := e.phase

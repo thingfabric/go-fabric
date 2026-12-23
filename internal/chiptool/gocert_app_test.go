@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -171,9 +171,9 @@ func caseCADMIN117() goCertCase {
 				if cr2Index != 2 { // EXPECTED_CR2_FABRIC_INDEX (tc-cadmin-support.ts:692)
 					return fmt.Errorf("TH_CR2's fabric index is %d, the plan assumes 2 for a dut→th_cr2→th_cr3 order", cr2Index)
 				}
-				// TH_CR2's instance answers before the removal, the control
-				// of step 10's absence check (cr2Live, tc-cadmin-support.ts:864-870
-				// at effbe2151).
+				// The absence check of step 10 needs TH_CR2's instance seen
+				// here first (cr2Live, tc-cadmin-support.ts:864-870 at
+				// effbe2151).
 				var err error
 				if cr2Live, err = th.operationalPresent(cr[1].inst, 20*time.Second); err != nil {
 					return fmt.Errorf("TH_CR2's operational record before the removal: %w", err)
@@ -275,21 +275,22 @@ func actionFields(actionID uint16, invokeID uint32, third *uint32, thirdIs16 boo
 
 // caseACT32 mirrors TC-ACT-3.2: the TH issues every Actions command to the
 // bridge; the DUT answers each with a status. Any status passes, as the TS
-// accepts any (invokeAndCheck, :49-63, anyStatus).
+// accepts any (invokeAndCheck, TC-ACT-3.2.test.ts:49-63, anyStatus).
 func caseACT32() goCertCase {
 	var (
 		n        *client.Node
 		actionID uint16 = 0x1001 // ACTION_ID (TC-ACT-3.2.test.ts:15)
 	)
+	// DURATION and TRANSITION_TIME (TC-ACT-3.2.test.ts:21-22).
 	const (
-		duration       uint32 = 100_000 // DURATION (:21)
-		transitionTime uint32 = 1_234   // TRANSITION_TIME (:22)
+		duration       uint32 = 100_000
+		transitionTime uint32 = 1_234
 	)
 	issue := func(step int, cmd datatype.CommandID, third *uint32, thirdIs16 bool) func(th *goTH) error {
 		return func(th *goTH) error {
 			ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 			defer cancel()
-			_, err := n.Invoke(ctx, cmdPath(th.ep, actions.ClusterID, cmd).Endpoint, spec.CustomRequest{Cluster: cmdPath(th.ep, actions.ClusterID, cmd).Cluster, Command: cmdPath(th.ep, actions.ClusterID, cmd).Command, Fields: actionFields(actionID, uint32(700_000+step), third, thirdIs16)}, client.InvokeOptions{}) //nolint:gosec // invokeIdFor (:27-29)
+			_, err := n.Invoke(ctx, cmdPath(th.ep, actions.ClusterID, cmd).Endpoint, spec.CustomRequest{Cluster: cmdPath(th.ep, actions.ClusterID, cmd).Cluster, Command: cmdPath(th.ep, actions.ClusterID, cmd).Command, Fields: actionFields(actionID, uint32(700_000+step), third, thirdIs16)}, client.InvokeOptions{}) //nolint:gosec // invokeIdFor (TC-ACT-3.2.test.ts:28-29)
 			var se *interaction.StatusError
 			switch {
 			case err == nil:
@@ -345,12 +346,12 @@ func caseG32() goCertCase {
 	var n *client.Node
 	const (
 		keySet      uint16           = 1      // GROUP_KEY_SET_ID (TC-G-3.2.test.ts:23)
-		removed     datatype.GroupID = 0x0002 // REMOVED_GROUP (:29)
-		identifying datatype.GroupID = 0x0003 // IDENTIFYING_GROUP (:30)
-		identifyFor uint16           = 0x0078 // IDENTIFY_TIME (:33)
+		removed     datatype.GroupID = 0x0002 // REMOVED_GROUP (TC-G-3.2.test.ts:29)
+		identifying datatype.GroupID = 0x0003 // IDENTIFYING_GROUP (TC-G-3.2.test.ts:30)
+		identifyFor uint16           = 0x0078 // IDENTIFY_TIME (TC-G-3.2.test.ts:33)
 	)
 	start := epochUs(1_600_000_000_000_000)
-	keySetOf := func() groupkeymanagement.GroupKeySetStruct { // groupKeySet (:64-76)
+	keySetOf := func() groupkeymanagement.GroupKeySetStruct { // groupKeySet (TC-G-3.2.test.ts:64-76)
 		k := func(first byte) []byte {
 			return []byte{first, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf}
 		}
@@ -441,9 +442,9 @@ func caseG32() goCertCase {
 	}
 }
 
-// caseDGSW32 mirrors TC-DGSW-3.2 (identical at db91886c and effbe2151):
+// caseDGSW32 mirrors TC-DGSW-3.2 (read at effbe2151):
 // the DUT sends ResetWatermarks to the TH's root SoftwareDiagnostics
-// (ENDPOINT 0, :14-15) — sendCommand with no fields (:33-40), which must
+// (ENDPOINT 0, TC-DGSW-3.2.test.ts:14-15) — sendCommand with no fields (:33-40), which must
 // succeed. Read mirrored, the Go TH sends it to the daemon's root, whose
 // SoftwareDiagnostics serves the Watermarks feature since the
 // certification wave (node.Config.HeapWatermarks; DGSW.S.F00,
@@ -519,8 +520,8 @@ func caseLVL81() goCertCase {
 				if err != nil {
 					return err
 				}
-				lighting = fm.El.Uint&(1<<1) != 0 // LIGHTING_FEATURE (:28)
-				// boundsConform (:113-121).
+				lighting = fm.El.Uint&(1<<1) != 0 // LIGHTING_FEATURE (TC-LVL-8.1.test.ts:28)
+				// boundsConform (TC-LVL-8.1.test.ts:113-121).
 				if lo > hi || hi > 254 {
 					return fmt.Errorf("%d-%d is not a range CurrentLevel can take", lo, hi)
 				}
@@ -535,7 +536,7 @@ func caseLVL81() goCertCase {
 				if err != nil {
 					return err
 				}
-				// levelOtherThan (:128-134).
+				// levelOtherThan (TC-LVL-8.1.test.ts:128-134).
 				level := lo + (hi-lo)/2
 				if !before.El.IsNull && before.El.Uint == uint64(level) {
 					if level == hi {
@@ -556,14 +557,14 @@ func caseLVL81() goCertCase {
 					return fmt.Errorf("CurrentLevel %s -> %d, commanded %d", describeNode(before), got, level)
 				}
 				if _, err := th.invoke(n, cmdPath(th.ep, levelcontrol.ClusterID, levelcontrol.CmdMove),
-					levelcontrol.MoveRequest{MoveMode: 0, Rate: spec.ValueOf(uint8(20))}, false, client.InvokeOptions{}); err != nil { // MOVE_MODE_UP, MOVE_RATE (:46, :43)
+					levelcontrol.MoveRequest{MoveMode: 0, Rate: spec.ValueOf(uint8(20))}, false, client.InvokeOptions{}); err != nil { // MOVE_MODE_UP, MOVE_RATE (TC-LVL-8.1.test.ts:46, :43)
 					return err
 				}
 				if _, err := th.invoke(n, cmdPath(th.ep, levelcontrol.ClusterID, levelcontrol.CmdStop), levelcontrol.StopRequest{}, false, client.InvokeOptions{}); err != nil {
 					return err
 				}
 				if _, err := th.invoke(n, cmdPath(th.ep, levelcontrol.ClusterID, levelcontrol.CmdStep),
-					levelcontrol.StepRequest{StepMode: 1, StepSize: 10, TransitionTime: zero}, false, client.InvokeOptions{}); err != nil { // STEP_MODE_DOWN, STEP_SIZE (:47, :44)
+					levelcontrol.StepRequest{StepMode: 1, StepSize: 10, TransitionTime: zero}, false, client.InvokeOptions{}); err != nil { // STEP_MODE_DOWN, STEP_SIZE (TC-LVL-8.1.test.ts:47, :44)
 					return err
 				}
 				th.note("MoveToLevelWithOnOff %d reached (from %s); Move up, Stop, Step down 10: Success", level, describeNode(before))
@@ -576,15 +577,16 @@ func caseLVL81() goCertCase {
 // caseS31 mirrors TC-S-3.1: the ScenesManagement commands on a light.
 func caseS31() goCertCase {
 	var n *client.Node
+	// GROUP_KEY_SET_ID and GROUP (TC-S-3.1.test.ts:35-36), and the scenes.
 	const (
-		keySet  uint16           = 0x01a1 // GROUP_KEY_SET_ID (TC-S-3.1.test.ts:35)
-		group   datatype.GroupID = 0x0001 // GROUP (:36)
-		scene   uint8            = 0x01   // SCENE_ID (:38)
-		copied  uint8            = 0x02   // COPIED_SCENE_ID (:39)
+		keySet  uint16           = 0x01a1
+		group   datatype.GroupID = 0x0001
+		scene   uint8            = 0x01 // SCENE_ID (TC-S-3.1.test.ts:38)
+		copied  uint8            = 0x02 // COPIED_SCENE_ID (TC-S-3.1.test.ts:39)
 		sceneNm                  = "scene1"
 	)
 	start := epochUs(1_600_000_000_000_000)
-	one := uint8(1) // SCENE_ON_OFF_VALUE (:49)
+	one := uint8(1) // SCENE_ON_OFF_VALUE (TC-S-3.1.test.ts:49)
 	invoke := func(cmd datatype.CommandID, fields spec.Encodable, statusField bool) func(th *goTH) error {
 		return func(th *goTH) error {
 			if _, err := th.invoke(n, cmdPath(th.ep, scenesmanagement.ClusterID, cmd), fields, statusField, client.InvokeOptions{}); err != nil {
@@ -605,7 +607,7 @@ func caseS31() goCertCase {
 				}
 				k0 := []byte{0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf}
 				k1 := []byte{0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf}
-				ks := groupkeymanagement.GroupKeySetStruct{ // groupKeySet (:69-81)
+				ks := groupkeymanagement.GroupKeySetStruct{ // groupKeySet (TC-S-3.1.test.ts:69-81)
 					GroupKeySetId: keySet, EpochKey0: spec.ValueOf(k0), EpochStartTime0: spec.ValueOf(start),
 					EpochKey1: spec.ValueOf(k1), EpochStartTime1: spec.ValueOf(start + 1_000_000),
 					EpochKey2: spec.NullOf[[]byte](), EpochStartTime2: spec.NullOf[uint64](),
@@ -674,7 +676,7 @@ func (s *switchEvents) count() int {
 	return len(s.events)
 }
 
-// The Switch case's timing (TC-SWTCH-3.2.test.ts:52-82).
+// The Switch case's timing (TC-SWTCH-3.2.test.ts:53-82).
 const (
 	swPressed       = 1
 	swPresses       = 2
@@ -697,7 +699,7 @@ const (
 // caseSWTCH32 mirrors TC-SWTCH-3.2: the TH observes the daemon's momentary
 // switch by reads and events while the switch is operated through the
 // app pipe — matter.js's backchannel (packages/testing/src/device/
-// backchannel.ts:10-29 at db91886c) is the daemon's --app-pipe here.
+// backchannel.ts:10-30 at effbe2151) is the daemon's --app-pipe here.
 func caseSWTCH32() goCertCase {
 	var (
 		n  *client.Node
@@ -724,7 +726,7 @@ func caseSWTCH32() goCertCase {
 		th.dut.pipe(th.t, map[string]any{"Name": "SimulateSwitchIdle", "EndpointId": th.ep})
 		time.Sleep(swSwitchIdle)
 	}
-	// quietBoundary is quietEventBoundary (:348-368): the count once no event
+	// quietBoundary is quietEventBoundary (TC-SWTCH-3.2.test.ts:348-368): the count once no event
 	// arrived for EVENT_QUIET_MS.
 	quietBoundary := func() int {
 		last := ev.count()
@@ -807,7 +809,7 @@ func caseSWTCH32() goCertCase {
 				if err != nil {
 					return err
 				}
-				// MOMENTARY_FEATURE_MAPS (:51): MS|MSR|MSL|MSM or MS|MSL|MSM|AS.
+				// MOMENTARY_FEATURE_MAPS (TC-SWTCH-3.2.test.ts:51): MS|MSR|MSL|MSM or MS|MSL|MSM|AS.
 				if fm != swFeatureMS|swFeatureMSR|swFeatureMSL|swFeatureMSM && fm != swFeatureMS|swFeatureMSL|swFeatureMSM|swFeatureAS {
 					return fmt.Errorf("FeatureMap 0x%02X, want 0x1E or 0x3A", fm)
 				}
@@ -827,7 +829,7 @@ func caseSWTCH32() goCertCase {
 			}},
 			{n: "3d", line: 636, title: "subscribe to all switch events on the endpoint", pics: "SWTCH.C.F01 & SWTCH.C.M.SwitchStateEventing", run: func(th *goTH) error {
 				sub, err := n.Subscribe(th.ctx, client.SubscribeRequest{
-					// Urgent, as the TS subscribes (`urgent: true`, :290): a
+					// Urgent, as the TS subscribes (`urgent: true`, TC-SWTCH-3.2.test.ts:290): a
 					// device reports an event when it occurs only on an urgent
 					// path, otherwise with its next report.
 					Events:           []im.ConcreteEventPath{{Endpoint: th.ep, Cluster: switchcluster.ClusterID, HasEndpoint: true, HasCluster: true, IsUrgent: true}},
@@ -843,7 +845,7 @@ func caseSWTCH32() goCertCase {
 			}},
 			{n: "4a", line: 642, title: "momentary switch operated while CurrentPosition is read", pics: "SWTCH.C.F01 & SWTCH.C.M.SwitchStatePolling", run: func(th *goTH) error {
 				// The TS sets the position through the backchannel's
-				// simulateLatchPosition (:649-653); the daemon's pipe has no
+				// simulateLatchPosition (TC-SWTCH-3.2.test.ts:649-653); the daemon's pipe has no
 				// such command, so a long press holds the button down long
 				// enough to read it pressed, then released.
 				for op := range swOperations {
@@ -875,7 +877,7 @@ func caseSWTCH32() goCertCase {
 			{n: "4b", line: 669, title: "short press: InitialPress and ShortRelease", pics: "SWTCH.C.F01 & SWTCH.C.M.SwitchStateEventing", run: func(th *goTH) error {
 				// The TS marks the step not applicable for its action-switch
 				// TH: which kind of switch is under test is the TH's
-				// FeatureMap, not the client's flags (:671-674). Mirrored, the
+				// FeatureMap, not the client's flags (TC-SWTCH-3.2.test.ts:671-674). Mirrored, the
 				// daemon's switch is the TH's and is not an action switch, so
 				// the step runs, a single press through SimulateMultiPress.
 				idle(th)
@@ -915,7 +917,7 @@ func caseSWTCH32() goCertCase {
 				return nil
 			}},
 			{n: "4d", line: 747, title: "multi press on a switch that is not an action switch", pics: "SWTCH.C.F01 & SWTCH.C.F04 & !SWTCH.C.F05 & SWTCH.C.M.SwitchStateEventing", run: func(th *goTH) error {
-				// Not applicable in the TS for its action-switch TH (:749);
+				// Not applicable in the TS for its action-switch TH (TC-SWTCH-3.2.test.ts:749);
 				// the daemon's switch is not one.
 				idle(th)
 				from := quietBoundary()

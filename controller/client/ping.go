@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -11,29 +11,30 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
 var (
 	// ErrNoSession is a node holding no operational session to run the
-	// exchange on — the client machinery's [interaction.ErrNoSession].
-	ErrNoSession = interaction.ErrNoSession
+	// exchange on — the client machinery's [peer.ErrNoSession].
+	ErrNoSession = peer.ErrNoSession
 	// ErrUnreachable is an address that did not answer [Node.PingAddress].
 	ErrUnreachable = errors.New("client: address unreachable")
 )
 
-// pingMaxRetransmissions caps a ping's MRP transmissions — matter.js
-// PROBE_MAX_RETRANSMISSIONS, "A liveness probe does not need the full MRP
-// retransmission budget" (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27
-// at db91886c), the cap of the probe's only caller there.
+// pingMaxRetransmissions caps a ping's MRP transmissions: whether the peer
+// answers shows after a few — matter.js PROBE_MAX_RETRANSMISSIONS
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27 at effbe2151), the
+// cap of the probe's only caller there.
 const pingMaxRetransmissions = 2
 
 // PingAddress probes one operational address of the node over the session
 // it holds and returns the round trip, measured on the node's clock. It is
 // matter.js ClientInteraction.probe with addressOverride
 // (packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
-// db91886c), called as PeerAddressMonitor probes an alternate address
+// effbe2151), called as PeerAddressMonitor probes an alternate address
 // (packages/protocol/src/peer/PeerAddressMonitor.ts:202-211, :229-237): an
 // empty read on the existing session sent to addr, on the peer network's
 // probe profile, with suppressed peer loss and at most

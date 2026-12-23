@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -30,10 +30,6 @@ func (fakeDatastoreSync) SyncBindings(context.Context, datatype.NodeID, []dsdef.
 }
 
 func (fakeDatastoreSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []dsdef.DatastoreEndpointBindingEntryStruct) error {
-	return nil
-}
-
-func (fakeDatastoreSync) SyncACL(context.Context, datatype.NodeID, dsdef.DatastoreACLEntryStruct) error {
 	return nil
 }
 

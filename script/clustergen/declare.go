@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -120,6 +120,9 @@ func (p portDecl) fieldName() string {
 // portSet is a cluster's host ports, with the types they need beyond the
 // generated ones.
 type portSet struct {
+	// chip is the copyright notice of the connectedhomeip file the method
+	// sets are from, "" for sets of the module's own; a port's doc names it.
+	chip  string
 	ports []portDecl
 	types []string
 	// imports are the packages the ports name beyond the generated ones
@@ -232,10 +235,24 @@ var ports = map[string]portSet{
 			"// host need not crop it.",
 			"Level(ctx context.Context) (level uint8, known bool)",
 			"// Ramp drives the device to level over d; d == 0 is at once. withOnOff",
-			"// marks a \"with On/Off\" command: the source has already switched the",
-			"// device on before a ramp away from the minimum and switches it off",
-			"// once a ramp to the minimum has arrived, so a host needs it only when",
-			"// its device couples the two itself.",
+			"// true makes the device's power this call's as well, and nothing else",
+			"// switches it: the device is on afterwards when level lies above the",
+			"// server's MinLevel (1 with Lighting, else 0), and off once a ramp to",
+			"// MinLevel has arrived. A device with a power switch of its own turns",
+			"// it here; the OnOff cluster's Sink is not called. Stop, or a later Ramp",
+			"// that replaces a ramp to MinLevel, takes its switch-off with it: the",
+			"// device stays on. The OnOff attribute and what goes with it follow by",
+			"// themselves, and an error leaves them as they are.",
+			"//",
+			"// withOnOff false never switches the device: a command without On/Off,",
+			"// an endpoint without an OnOff cluster, or an On/Off port of the host's",
+			"// own (cluster/levelcontrol NewNativeSource), whose SetOnOff the source",
+			"// calls, on before the ramp and off once it has arrived.",
+			"//",
+			"// A call that switches the device on runs inside the OnOff cluster's",
+			"// command, as the Sink's does. It may set that server's attributes; a",
+			"// command it sends the server is refused (cluster/onoff ErrInCommand),",
+			"// and under another context than the call's never returns.",
 			"Ramp(ctx context.Context, level uint8, d time.Duration, withOnOff bool) error",
 			"// Stop halts a running ramp where it is.",
 			"Stop(ctx context.Context) error",
@@ -247,11 +264,11 @@ var ports = map[string]portSet{
 			"NativeMover is an optional interface of a [NativeRamp]: a device that",
 			"implements it replaces the source's Move logic, as an implementation",
 			"overrides matter.js's \"default implementation of the Move commands\",",
-			"moveLogic (LevelControlServer.ts:378-403). Move and MoveWithOnOff call",
+			"moveLogic (LevelControlServer.ts:446-471). Move and MoveWithOnOff call",
 			"MoveLevel after the ExecuteIfOff gate (which matter.js applies in move",
-			"before moveLogic, :351-361) instead of ramping to the bound; the On/Off",
+			"before moveLogic, :416-427) instead of ramping to the bound; the On/Off",
 			"coupling of MoveWithOnOff is then the host's, as an override of",
-			"moveLogic skips transition and its couple (:529-550). A device for",
+			"moveLogic skips transition and its couple (:611-645). A device for",
 			"which a jump to the bound is no reading of a continuous move — a",
 			"speaker's volume — returns nil and keeps its level. Stop and",
 			"StopWithOnOff are unaffected. The request is the generated",
@@ -264,16 +281,17 @@ var ports = map[string]portSet{
 		doc: []string{
 			"NativeSwitcher is an optional interface of a [NativeRamp] whose On/Off",
 			"and level are written together — a player that takes \"start at volume",
-			"X\" and \"stop\" as one write each. For a \"with On/Off\" command the source",
-			"calls SwitchOn(level, d) instead of switching the endpoint on and then",
-			"ramping when the command turns the device on, and SwitchOff(d) instead",
-			"of ramping to the minimum and then switching off when it ends there.",
+			"X\" and \"stop\" as one write each — and whose OnOff follows its own",
+			"feedback. For a \"with On/Off\" command the source calls SwitchOn(level, d)",
+			"instead of a ramp that switches the device on, and SwitchOff(d) instead",
+			"of a ramp to the minimum that switches it off.",
 			"The source then sets nothing on the OnOff attribute itself: the host's",
 			"OnOff reflects what the device did. matter.js has no counterpart — it",
 			"couples On/Off and the transition in one transaction against local",
-			"state (LevelControlServer.ts:529-550 transition, :597 #turnOnForLevel) —",
-			"so the interface is a bridged host's affordance; a device without it",
-			"keeps matter.js's order. A [NativeMover] still takes Move and",
+			"state (LevelControlServer.ts:611-645 transition, :703-716",
+			"#turnOnForLevel at effbe2151) — so the interface is a bridged host's",
+			"affordance; a device without it gets both in Ramp. A",
+			"[NativeMover] still takes Move and",
 			"MoveWithOnOff.",
 		},
 		methods: []string{
@@ -469,7 +487,7 @@ var ports = map[string]portSet{
 			"BorderRouter; thread/otbr adapts an OpenThread Border Router's",
 			"REST API to it). Dataset returns the active or the pending",
 			"dataset, nil when there is none; SetActiveDataset returns once the",
-			"border router is attached to the network or ctx ends, which the",
+			"router has joined the network or ctx ends, which the",
 			"fail-safe's expiry does; CommitActiveDataset and",
 			"RevertActiveDataset run at CommissioningComplete and at the",
 			"fail-safe's expiry; Diagnostics is the node's diagnostics. Without",
@@ -615,6 +633,9 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	w.p("\tif d.OnWrite != nil {")
 	w.p("\t\tdecl.Attach = d.attach")
 	w.p("\t}")
+	if stated := kitOnly(ps); stated != "" {
+		w.p("\tdecl.KitOnly = %s", stated)
+	}
 	if len(c.Features) > 0 {
 		w.p("\tdecl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures")
 	}
@@ -662,6 +683,25 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	}
 	w.p("\treturn errors.Join(errs...)")
 	w.p("}")
+}
+
+// kitOnly is the expression that a Declare states a port or a setting of
+// ps, "" for a cluster without either.
+func kitOnly(ps portSet) string {
+	var stated []string
+	for _, p := range ps.ports {
+		if !p.optional {
+			stated = append(stated, "d."+p.fieldName()+" != nil")
+		}
+	}
+	for _, o := range ps.options {
+		if o.typ == "bool" {
+			stated = append(stated, "d."+o.name)
+			continue
+		}
+		stated = append(stated, "d."+o.name+" != 0")
+	}
+	return strings.Join(stated, " || ")
 }
 
 // elementSets renders Commands and Events, the optional commands and

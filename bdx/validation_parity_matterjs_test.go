@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -67,8 +67,8 @@ func withReceiveAcceptLength(t *testing.T, length *uint64) func(uint8, []byte) (
 	})
 }
 
-// receiveFromManipulatedPeer receives 2048 bytes as Receiver-Driver, like an
-// OTA requestor, from a responder whose messages are changed.
+// receiveFromManipulatedPeer downloads 2048 bytes, Receiver Drive, from a
+// responder that alters its messages.
 func receiveFromManipulatedPeer(t *testing.T, maxBlockSize uint16, maxTransferSize uint64, manipulate func(uint8, []byte) (uint8, []byte)) bdxRun {
 	t.Helper()
 	data := bdxRandom(2048)
@@ -86,7 +86,6 @@ func TestBdxPeerInputValidation_TransferLength(t *testing.T) {
 		r := receiveFromManipulatedPeer(t, 0, 0, withReceiveAcceptLength(t, u64(1000)))
 		be := expectOwnError(t, r.clientErr, bdx.StatusLengthMismatch)
 		lastStatus(t, "client", r.client, bdx.StatusLengthMismatch)
-		// The first block of 966 bytes fits; the second would pass 1000.
 		if be.BytesTransferred != 966 || r.clientSink.buf.Len() != 966 || r.clientSink.committed {
 			t.Fatalf("transferred %d, sink %d (committed %v), want 966 and no commit", be.BytesTransferred, r.clientSink.buf.Len(), r.clientSink.committed)
 		}
@@ -233,8 +232,6 @@ func TestBdxPeerInputValidation_BlockSize(t *testing.T) {
 			}))
 			be := expectOwnError(t, r.clientErr, bdx.StatusBadMessageContent)
 			lastStatus(t, "client", r.client, bdx.StatusBadMessageContent)
-			// Only the four Blocks of 500 bytes before the BlockEof reach
-			// the sink.
 			want := uint64(0)
 			if kind == bdx.MessageBlockEOF {
 				want = 2000

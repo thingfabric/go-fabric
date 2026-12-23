@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionErrorHandlerTest.ts at
-// db91886c: the error handler's precedence and delay contract and the
+// effbe2151: the error handler's precedence and delay contract and the
 // network-error rediscovery gate of handleConnectionError.
 //
 // matter.js tests isolated copies of the expressions; Go drives the
@@ -59,12 +59,12 @@ func TestPeerConnectionErrorHandlerSelection(t *testing.T) {
 	t.Parallel()
 	t.Run("prefers per-connection handler over context handler", func(t *testing.T) {
 		t.Parallel()
-		h, _ := startRefused(t, handlerReturning(99*time.Second), handlerReturning(time.Second)) // :63-64
+		h, _ := startRefused(t, handlerReturning(99*time.Second), handlerReturning(time.Second)) // PeerConnectionErrorHandlerTest.ts:64-65
 		refusedThenPause(t, h, time.Second)
 	})
 	t.Run("falls back to context handler when no per-connection handler", func(t *testing.T) {
 		t.Parallel()
-		h, _ := startRefused(t, handlerReturning(99*time.Second), nil) // :70
+		h, _ := startRefused(t, handlerReturning(99*time.Second), nil) // PeerConnectionErrorHandlerTest.ts:71
 		refusedThenPause(t, h, 99*time.Second)
 	})
 	t.Run("returns undefined when neither handler is set", func(t *testing.T) {
@@ -80,7 +80,7 @@ func TestPeerConnectionErrorHandlerSelection(t *testing.T) {
 // TestHandleErrorOverrideAndFatal).
 func TestPeerConnectionErrorHandlerDelayContract(t *testing.T) {
 	t.Parallel()
-	defaultDelay := 5 * time.Minute // :82, DelayAfterPeerError
+	defaultDelay := 5 * time.Minute // PeerConnectionErrorHandlerTest.ts:82, DelayAfterPeerError
 	t.Run("signals abort when handler throws", func(t *testing.T) {
 		t.Parallel()
 		fatal := errors.New("fatal")

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
 // at effbe2151: describe("wrong-code lockout") (:1416-1508) inside
@@ -7,12 +7,13 @@
 // UserCodeTemporaryDisableTime and the attempt count, on
 // setUpScheduledLock (doorlockserver_harness_test.go).
 //
-// "measures the lockout on the monotonic clock" (:1457-1471 at b25ed960) is not
-// ported: it steps MockTime's wall clock alone and expects the lockout to
-// hold, but clocktest.Fake has one reading, so a step moves the lockout's
-// deadline reading as well. The server compares time.Time values, which
-// clock.System carries with a monotonic reading — the matter.js behaviour
-// in production, which no Go test clock can step apart.
+// "measures the lockout on the monotonic clock"
+// (DoorLockServerTest.ts:1457-1471 at effbe2151) is not ported: it steps
+// MockTime's wall clock alone and expects the lockout to hold, but
+// clocktest.Fake has one reading, so a step moves the lockout's deadline
+// reading as well. The server compares time.Time values, which clock.System
+// carries with a monotonic reading — the matter.js behaviour in production,
+// which no Go test clock can step apart.
 
 package lock_test
 
@@ -24,7 +25,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
-// enterLockout is DoorLockServerTest.ts:1326-1333.
+// enterLockout is DoorLockServerTest.ts:1417-1424.
 func (f *lockFixture) enterLockout() {
 	f.t.Helper()
 	for range 3 {

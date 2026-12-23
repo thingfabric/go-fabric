@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package subscriptionseam carries the one-way seam through which the
 // module's tests reach a subscription manager's engine tick, which is not

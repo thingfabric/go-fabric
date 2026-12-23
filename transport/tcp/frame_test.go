@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tcp
 
@@ -11,9 +11,10 @@ import (
 )
 
 // TestFramingConstantsMirrorMatterJS pins the constants to the values
-// read in matter.js: TcpChannel.ts:28 (FRAMING_HEADER_SIZE = 4), :32
-// (MAX_RECEIVE_BUFFER_FACTOR = 2), packages/general/src/net/tcp/TcpConnection.ts:11
-// (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), TcpTransport.ts:28 and :31.
+// read in matter.js: TcpChannel.ts:29 (FRAMING_HEADER_SIZE = 4),
+// packages/general/src/net/tcp/TcpConnection.ts:15
+// (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), TcpTransport.ts:28 and :31 at
+// effbe2151.
 func TestFramingConstantsMirrorMatterJS(t *testing.T) {
 	if FramingHeaderSize != 4 || DefaultMaxPayloadSize != 64_000 {
 		t.Fatalf("framing constants drifted: header=%d max=%d", FramingHeaderSize, DefaultMaxPayloadSize)

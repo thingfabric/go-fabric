@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package schema
 
 import (
 	"slices"
-	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -28,9 +27,9 @@ const (
 	RequirementCondition     RequirementElement = "condition"
 )
 
-// ConditionLocation is where a condition requirement asserts its condition:
-// matter.js's RequirementElement.Location (Core § 9.2.6). Empty for every
-// requirement that is not a condition requirement.
+// ConditionLocation says for which endpoint a requirement sets its condition
+// (RequirementElement.Location, Core § 9.2.6). Only condition requirements
+// have one.
 type ConditionLocation string
 
 // Condition locations.
@@ -39,8 +38,8 @@ const (
 	LocationRoot ConditionLocation = "Root"
 	// LocationSelf asserts it on the endpoint of the stating device type.
 	LocationSelf ConditionLocation = "Self"
-	// LocationDescendant asserts it on the endpoints of the condition's
-	// declaring device type in the stating endpoint's composition.
+	// LocationDescendant asserts it below the endpoint of the stating device
+	// type, on endpoints of the type the condition belongs to.
 	LocationDescendant ConditionLocation = "Descendant"
 )
 
@@ -93,82 +92,14 @@ const (
 	ClusterClassNode        ClusterClass = "node"
 )
 
-// ConformanceOp is the node type of a [Conformance]: matter.js's node type
-// verbatim. The generator states every node of the snapshot as one of
-// these constants and fails on a node type it does not know (#125).
-type ConformanceOp string
-
-// Conformance node types.
-const (
-	ConfMandatory   ConformanceOp = "M"
-	ConfOptional    ConformanceOp = "O"
-	ConfProvisional ConformanceOp = "P"
-	ConfDeprecated  ConformanceOp = "D"
-	ConfDisallowed  ConformanceOp = "X"
-	ConfObsolete    ConformanceOp = "Z"
-	ConfEmpty       ConformanceOp = "empty"
-	ConfDesc        ConformanceOp = "desc"
-	ConfName        ConformanceOp = "name"
-	ConfValue       ConformanceOp = "value"
-	ConfChoice      ConformanceOp = "choice"
-	ConfOtherwise   ConformanceOp = "otherwise"
-	ConfOptionalIf  ConformanceOp = "optionalIf"
-	ConfRevision    ConformanceOp = "revision"
-	ConfNot         ConformanceOp = "!"
-	ConfEq          ConformanceOp = "=="
-	ConfNe          ConformanceOp = "!="
-	ConfOr          ConformanceOp = "|"
-	ConfXor         ConformanceOp = "^"
-	ConfAnd         ConformanceOp = "&"
-	ConfDot         ConformanceOp = "."
-	ConfGt          ConformanceOp = ">"
-	ConfLt          ConformanceOp = "<"
-	ConfGte         ConformanceOp = ">="
-	ConfLte         ConformanceOp = "<="
-)
-
 // Condition is the name of a condition a device type declares. The
 // generator states one constant per name parity/schema.json declares
 // (devicetype_requirements_gen.go).
 type Condition string
 
-// Conformance is a conformance expression as matter.js parses it
-// (Conformance.Ast, packages/model/src/aspects/Conformance.ts): the same
-// tree cluster/spec's Conformance evaluates, kept here as a plain value so
-// package schema keeps no dependency. Op is matter.js's node type ("M",
-// "O", "name", "&", "otherwise", …); the zero value is "no conformance
-// stated", which matter.js evaluates as optional.
-type Conformance struct {
-	// Text is the expression as matter.js prints it; set on the root only.
-	Text string
-	Op   ConformanceOp
-	// Name is the referenced name of a "name" node: a condition or a
-	// feature code.
-	Name string
-	// Value is the JSON text of a "value" node.
-	Value string
-	// Rev is the revision of a "revision" node ("Rev >= v4").
-	Rev int
-	// Choice is the parameter of a "choice" node ("O.a+").
-	Choice *ConformanceChoice
-	// Args are the operands, in matter.js's order: the terms of an
-	// otherwise list, [lhs, rhs] of a binary operator, the operand of "!",
-	// an optionalIf or a choice.
-	Args []Conformance
-}
-
-// ConformanceChoice is the parameter of a choice node.
-type ConformanceChoice struct {
-	Name   string
-	Num    int
-	OrMore bool
-	OrLess bool
-}
-
-// CountRange is the numeric range a requirement's constraint states —
-// matter.js's RequirementModel.componentCountRange: the number of endpoints
-// a component device type or a Descendant condition requirement must
-// reach. Set is false when the constraint bounds no number.
+// CountRange is how many endpoints a requirement wants, of a component device
+// type or with a Descendant condition (RequirementModel.componentCountRange).
+// Set is false when its constraint has no number.
 type CountRange struct {
 	Set    bool
 	Min    int
@@ -221,7 +152,7 @@ type DeviceTypeRequirement struct {
 	// Instance numbers a component requirement one of several of the same
 	// device type; zero when it states none.
 	Instance int
-	// Location is where a condition requirement asserts its condition.
+	// Location is for a condition requirement only.
 	Location    ConditionLocation
 	Conformance Conformance
 	// Constraint is the requirement's constraint as matter.js prints it;
@@ -296,27 +227,10 @@ func cloneRequirements(rs []DeviceTypeRequirement) []DeviceTypeRequirement {
 	return out
 }
 
-// clone is a deep copy of c.
-func (c Conformance) clone() Conformance {
-	if c.Choice != nil {
-		choice := *c.Choice
-		c.Choice = &choice
-	}
-	if c.Args != nil {
-		args := make([]Conformance, len(c.Args))
-		for n := range c.Args {
-			args[n] = c.Args[n].clone()
-		}
-		c.Args = args
-	}
-	return c
-}
-
-// BaseDeviceTypes returns the device types classified "base" — the Base
-// device type, whose requirements apply to every endpoint that lists a
-// device type and whose conditions every device type may name. The slice
-// and the definitions are the caller's own deep copies.
-//
+// BaseDeviceTypes returns the device types classified "base". A caller judges
+// each endpoint by their requirements beside those of its own types, and may
+// find their conditions in any type's conformance. In practice there is one,
+// Base. The slice and the definitions are the caller's own deep copies.
 // Mirrors matter.js ModelLookups.baseDeviceTypes.
 func BaseDeviceTypes() []*DeviceTypeDefinition {
 	out := make([]*DeviceTypeDefinition, len(baseDeviceTypeDefinitions))
@@ -335,78 +249,6 @@ func DeviceTypeConditions(id datatype.DeviceTypeID) []Condition {
 		return nil
 	}
 	return slices.Clone(dt.Conditions)
-}
-
-// DeviceTypeConditionScope returns every condition the requirements of a
-// device type may name unqualified: its own, those of the device types it
-// derives from, and the Base device type's — each spelled as declared, the
-// nearest declaration winning. Nil for an unknown device type.
-//
-// Mirrors matter.js RequirementResolver.conditionsOf, without its qualified
-// ("Declarer.Condition") keys (packages/model/src/logic/
-// RequirementResolver.ts).
-func DeviceTypeConditionScope(id datatype.DeviceTypeID) []Condition {
-	dt, ok := deviceTypeDefinitions[id]
-	if !ok {
-		return nil
-	}
-	return conditionScopeOf(dt)
-}
-
-// conditionScopeOf is DeviceTypeConditionScope for a definition (the Base
-// device type included, which has no id).
-func conditionScopeOf(dt *DeviceTypeDefinition) []Condition {
-	byKey := map[string]Condition{}
-	var order []string
-	add := func(name Condition) {
-		key := strings.ToLower(string(name))
-		if _, seen := byKey[key]; !seen {
-			order = append(order, key)
-		}
-		byKey[key] = name
-	}
-	for _, b := range baseDeviceTypeDefinitions {
-		for _, c := range b.Conditions {
-			add(c)
-		}
-	}
-	var lineage []*DeviceTypeDefinition
-	seen := map[string]bool{}
-	for cur := dt; cur != nil && !seen[cur.Name]; cur = deviceTypeNamed(cur.Base) {
-		seen[cur.Name] = true
-		lineage = append(lineage, cur)
-	}
-	// Farthest base first, so a nearer declaration of the same name wins.
-	for i := len(lineage) - 1; i >= 0; i-- {
-		for _, c := range lineage[i].Conditions {
-			add(c)
-		}
-	}
-	out := make([]Condition, 0, len(order))
-	for _, key := range order {
-		out = append(out, byKey[key])
-	}
-	return out
-}
-
-// ConditionScopeOf is [DeviceTypeConditionScope] for a definition, so the
-// Base device type (no id) answers too.
-func ConditionScopeOf(dt *DeviceTypeDefinition) []Condition {
-	if dt == nil {
-		return nil
-	}
-	return conditionScopeOf(dt)
-}
-
-// deviceTypeNamed returns the device type named name, or nil — for the
-// empty name too. A device type derives only from another with an id.
-func deviceTypeNamed(name string) *DeviceTypeDefinition {
-	for _, dt := range deviceTypeDefinitions {
-		if dt.Name == name {
-			return dt
-		}
-	}
-	return nil
 }
 
 // DeviceTypeClusterRequirement returns a device type's requirement of
@@ -489,10 +331,10 @@ func ClusterClassification(clusterID datatype.ClusterID) (ClusterClass, bool) {
 	return c, ok
 }
 
-// ClusterBindable reports whether a Binding entry may direct a client of
-// the cluster: false only for a cluster whose own mechanism chooses its
-// peer (OTA Software Update Provider, WebRTC Transport Provider …). Such a
-// client does not count for Base's Client condition.
+// ClusterBindable tells whether a client of the cluster takes its peers from
+// Bindings. An OTA requestor and a camera's viewer choose theirs in another
+// way: false, and Base's Client condition passes over
+// such a client.
 //
 // Mirrors matter.js ClusterModel.effectiveBindable.
 func ClusterBindable(clusterID datatype.ClusterID) bool {

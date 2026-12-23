@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
 import (
 	"context"
+	"fmt"
+	"net/netip"
+	"strings"
 
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // StepPhase is where a commissioning step stands in a [Step] report.
@@ -16,7 +22,7 @@ type StepPhase uint8
 // The phases of a step. A step is reported Started, then exactly one of
 // Succeeded, Failed or Skipped — matter.js's CommissioningStepResultCode
 // Success / Failure / Skipped (packages/protocol/src/peer/
-// ControllerCommissioningFlow.ts:179-184 at db91886c); its Stop, which
+// ControllerCommissioningFlow.ts:179-184 at effbe2151); its Stop, which
 // ends the flow early (:425-427), is reported Succeeded.
 const (
 	StepStarted StepPhase = iota + 1
@@ -44,7 +50,7 @@ func (p StepPhase) String() string {
 //
 // Number, Sub and Name are matter.js's CommissioningStep stepNumber,
 // subStepNumber and name verbatim (ControllerCommissioningFlow.ts:200-215,
-// the list :565-685 at db91886c) — "GetInitialData" 0.1,
+// the list :565-685 at effbe2151) — "GetInitialData" 0.1,
 // "GeneralCommissioning.ArmFailsafe" 7.1, …, "Reconnect" 18.1 (which
 // includes the operational CASE connection, step 19, :657),
 // "GeneralCommissioning.Complete" 20.1,
@@ -61,14 +67,14 @@ func (p StepPhase) String() string {
 // module reports the node's start as [StepSubscribe] 21.1, its own
 // number after the flow's 20.1 (the initial read and the default
 // subscription, packages/node/src/behavior/system/commissioning/
-// CommissioningClient.ts:357-375 at db91886c), reported after the
+// CommissioningClient.ts:357-375 at effbe2151), reported after the
 // flow's last step — 98.1 here, as this port does not run matter.js's
 // 99.1 AdditionalLogic.AddDefaultOtaProvider. It has no Skipped case:
 // every successful commissioning starts the node, and a failed step is
 // the last report (:468-491).
 //
 // Err is the error of a Failed step: the step's own, or that of the
-// failsafe bookkeeping after it (:429-455). A recoverable failure
+// failsafe bookkeeping after it (ControllerCommissioningFlow.ts:429-455). A recoverable failure
 // (RecoverableCommissioningError, :459-464) is reported Failed and the
 // flow goes on; a step whose result is Failure without an error — 98.1
 // without a fabric index (:1593-1599) — is Failed with a nil Err.
@@ -92,31 +98,34 @@ const (
 	StepSubscribe = "Subscribe"
 )
 
-// report calls the progress hook, if any, under the commissioning's ctx
-// without its cancellation.
-func (o *Options) report(ctx context.Context, number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
-	if o.Progress != nil {
-		o.Progress(context.WithoutCancel(ctx), Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Data: ev})
-	}
+// StepID is what identifies a step: the Number, Sub and Name of its reports,
+// and the name of its span in a trace.
+type StepID struct {
+	Number uint8
+	Sub    uint8
+	Name   string
 }
 
-// ReportSubscribe reports the [StepSubscribe] step through progress, a nil
-// progress reporting nothing. The node starts after
-// [Commissioner.Commission] returned, so its caller reports it, with the
-// context of its own operation; progress gets it without its cancellation.
-func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
-	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: 21, Sub: 1, Name: StepSubscribe, Phase: phase, Err: err})
-	}
+// The steps outside the flow (see [Step]). Who runs one reports it: the search
+// for the device precedes [Commissioner.Commission], the node's start follows
+// it.
+var (
+	DiscoveryStep = StepID{2, 1, StepDiscovery}
+	PASEStep      = StepID{2, 2, StepPASE}
+	SubscribeStep = StepID{21, 1, StepSubscribe}
+)
+
+// Report reports the step through progress; a nil progress reports nothing.
+// progress gets ctx, the context of the caller's operation, without its
+// cancellation.
+func (id StepID) Report(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
+	id.report(ctx, progress, phase, err, nil)
 }
 
-// ReportDiscovery reports the [StepDiscovery] step through progress, a nil
-// progress reporting nothing. The search for the device runs before
-// [Commissioner.Commission], so its caller reports it, with the context of
-// its own operation; progress gets it without its cancellation.
-func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
+// report is [StepID.Report] with the data the step gathered.
+func (id StepID) report(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error, data *StepData) {
 	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: 2, Sub: 1, Name: StepDiscovery, Phase: phase, Err: err})
+		progress(context.WithoutCancel(ctx), Step{Number: id.Number, Sub: id.Sub, Name: id.Name, Phase: phase, Err: err, Data: data})
 	}
 }
 
@@ -124,16 +133,17 @@ func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), 
 // codes a device answered that the step's error keeps only as text, as
 // matter.js's errors do (WifiNetworkSetupFailedError carries the debug
 // text, not the networkingStatus; ControllerCommissioningFlow.ts:1803-1806
-// at db91886c). It is the typed sub-status chip's CompletionStatus
-// carries (src/controller/CommissioningDelegate.h:179-200 at 6170af84).
+// at effbe2151). It is the typed sub-status chip's CompletionStatus
+// carries (src/controller/CommissioningDelegate.h:185-206 at 043d5633).
 // A [Step] report that ends a step carries the data the step
 // gathered, nil when it gathered none; the controller's diagnostic report
 // reads it (diagreport.StepData).
 type StepData struct {
-	// NetworkCommand is the NetworkCommissioning command the network
-	// fields answer: "addOrUpdateWiFiNetwork", "addOrUpdateThreadNetwork"
-	// or "connectNetwork".
-	NetworkCommand    string
+	// NetworkingStatus is a NetworkCommissioning response's, nil when the
+	// step got none; NetworkCommand (AddOrUpdateWiFiNetwork,
+	// AddOrUpdateThreadNetwork or ConnectNetwork) is the command it
+	// answers, NetworkErrorValue and NetworkDebugText what else it said.
+	NetworkCommand    datatype.CommandID
 	NetworkingStatus  *netcomm.NetworkCommissioningStatusEnum
 	NetworkErrorValue *int32
 	NetworkDebugText  string
@@ -154,42 +164,117 @@ type StepData struct {
 	DatasetChannel      *uint16
 	ScanExtPANIDMatched *bool
 	ScanChannels        []uint16
-	// NOCCommand and NOCStatus are an OperationalCredentials response's
-	// command ("addNoc", "updateFabricLabel", …) and StatusCode.
-	NOCCommand string
-	NOCStatus  *uint8
+	// NOCStatus is the StatusCode of an OperationalCredentials response,
+	// nil when the step got none, and NOCCommand (AddNoc or
+	// UpdateFabricLabel) the command it answers.
+	NOCCommand datatype.CommandID
+	NOCStatus  *opcredsdef.NodeOperationalCertStatusEnum
 	// CommissionedFabrics and SupportedFabrics are the counts the fabric
 	// check read.
 	CommissionedFabrics *uint8
 	SupportedFabrics    *uint8
 	// Attestation is the attestation step's verdict.
 	Attestation *AttestationData
-	// ReconnectProbe is the device's last network state the reconnect
-	// probe read (reconnect_probe.go), "" when it read none.
-	ReconnectProbe string
-	// Reconnect is the same state as data, nil when the probe read none.
+	// Reconnect is the device's last network state the reconnect probe
+	// read (reconnect_probe.go), nil when it read none.
 	Reconnect *ReconnectState
 }
 
-// ReconnectState is the device's network state the reconnect probe read
-// last (step 18.1), each field unset when the device did not report it.
+// ReconnectState is what the last probe of step 18.1 could read of the
+// device's network; a field the device left out is unset. Its String is the
+// state in words, as the step's failure names it.
 type ReconnectState struct {
-	// ThreadRole is ThreadNetworkDiagnostics RoutingRole by its enum name
-	// ("Leader", "Router", …; "undefined" for a value the enum does not
-	// define), "" when not reported.
-	ThreadRole string
-	// ThreadChannel is ThreadNetworkDiagnostics Channel.
+	// NetworkingStatus and ConnectError are the root's NetworkCommissioning
+	// LastNetworkingStatus and LastConnectErrorValue; Connected is whether
+	// any of its Networks is connected.
+	NetworkingStatus *netcomm.NetworkCommissioningStatusEnum
+	ConnectError     *int32
+	Connected        *bool
+	// ThreadRole, NetworkName and ThreadChannel are ThreadNetworkDiagnostics
+	// RoutingRole, NetworkName and Channel.
+	ThreadRole    *threaddiag.RoutingRoleEnum
+	NetworkName   *string
 	ThreadChannel *uint16
-	// Connected is whether any of the root's NetworkCommissioning
-	// Networks is connected.
-	Connected *bool
-	// RoutableAddresses counts the addresses of the device's operational
-	// interfaces the operational connection can use (routable, not Thread
-	// mesh-local — on Thread, an off-mesh-routable address);
-	// MeshLocalAddresses counts the Thread mesh-local ones left out. Nil
-	// when GeneralDiagnostics NetworkInterfaces was not read.
-	RoutableAddresses  *int
-	MeshLocalAddresses int
+	// Interfaces is what GeneralDiagnostics NetworkInterfaces says, nil when
+	// it was not read.
+	Interfaces *ReconnectInterfaces
+}
+
+// ReconnectInterfaces are the addresses of the device's operational
+// interfaces, by their use to the operational connection.
+type ReconnectInterfaces struct {
+	// Routable are the ones the connection can use: routable, and not Thread
+	// mesh-local — on Thread, off-mesh-routable.
+	Routable []netip.Addr
+	// MeshLocal counts the Thread mesh-local ones left out.
+	MeshLocal int
+}
+
+// ThreadRoleName is the ThreadRole's name in the schema ("Leader", "Router",
+// …): "undefined" for a number without a name, "" for no role.
+func (s ReconnectState) ThreadRoleName() string {
+	if s.ThreadRole == nil {
+		return ""
+	}
+	return enumName(threaddiag.RoutingRoleEnumDef, uint64(*s.ThreadRole))
+}
+
+// networkingStatusName is the NetworkingStatus's name in the schema; "" for
+// none.
+func (s ReconnectState) networkingStatusName() string {
+	if s.NetworkingStatus == nil {
+		return ""
+	}
+	return enumName(netcomm.NetworkCommissioningStatusEnumDef, uint64(*s.NetworkingStatus))
+}
+
+// String is the state in words, e.g. "the device reports Thread
+// role=Unassigned, last networking status=NetworkNotFound". The network id (an
+// SSID or an extended PAN id) is not part of it.
+func (s ReconnectState) String() string {
+	var parts []string
+	if s.ThreadRole != nil {
+		t := "Thread role=" + s.ThreadRoleName()
+		if s.NetworkName != nil && *s.NetworkName != "" {
+			t += fmt.Sprintf(" on %q", *s.NetworkName)
+		}
+		if s.ThreadChannel != nil {
+			t += fmt.Sprintf(" channel %d", *s.ThreadChannel)
+		}
+		parts = append(parts, t)
+	}
+	if s.NetworkingStatus != nil {
+		t := "last networking status=" + s.networkingStatusName()
+		if s.ConnectError != nil {
+			t += fmt.Sprintf(" (error %d)", *s.ConnectError)
+		}
+		parts = append(parts, t)
+	}
+	if s.Connected != nil {
+		parts = append(parts, fmt.Sprintf("network connected=%t", *s.Connected))
+	}
+	if s.Interfaces != nil {
+		parts = append(parts, s.Interfaces.words()...)
+	}
+	if len(parts) == 0 {
+		return "the device reports no network state"
+	}
+	return "the device reports " + strings.Join(parts, ", ")
+}
+
+func (i ReconnectInterfaces) words() []string {
+	words := []string{"no routable address"}
+	if len(i.Routable) > 0 {
+		words[0] = "addresses " + addrList(i.Routable) + "; not reachable at them"
+	}
+	switch i.MeshLocal {
+	case 0:
+	case 1:
+		words = append(words, "1 mesh-local address omitted")
+	default:
+		words = append(words, fmt.Sprintf("%d mesh-local addresses omitted", i.MeshLocal))
+	}
+	return words
 }
 
 // AttestationData is the attestation step's verdict: the findings the
@@ -224,7 +309,7 @@ func (f *flow) takeData() *StepData {
 }
 
 // noteNetwork records a NetworkCommissioning response.
-func (f *flow) noteNetwork(command string, status netcomm.NetworkCommissioningStatusEnum, errorValue *int32, debug *string) {
+func (f *flow) noteNetwork(command datatype.CommandID, status netcomm.NetworkCommissioningStatusEnum, errorValue *int32, debug *string) {
 	f.noteData(func(e *StepData) {
 		e.NetworkCommand, e.NetworkingStatus, e.NetworkErrorValue = command, &status, errorValue
 		e.NetworkDebugText = ""

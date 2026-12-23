@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -21,13 +21,14 @@ import (
 // peer's operational certificate is scoped to a different fabric than
 // the one the responder selected for this exchange — its NOC subject
 // fabric-id does not equal [Identity.FabricID]. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:304-306
-// (`if (fabric.fabricId !== peerFabricId) throw new UnexpectedDataError`).
+// packages/protocol/src/session/case/CaseServer.ts:313-315 at
+// effbe2151 (`if (fabric.fabricId !== peerFabricId) throw new
+// UnexpectedDataError`).
 var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match responder fabric")
 
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
 // `IPK || responderRandom || responderEphPubKey || SHA256(sigma1)`
-// (Matter Core §4.13.2.5 / §4.14.2.3). Without the IPK prefix the
+// (Matter Core §4.14.2.6 / §4.14.2.3). Without the IPK prefix the
 // responder derives a different S2K than the initiator and Apple
 // surfaces SecureChannel/INVALID_PARAMETER on Sigma2.
 func sigma2Salt(ipk, responderRandom, responderEphPub, sigma1Bytes []byte) []byte {
@@ -71,9 +72,9 @@ func sessionKeysSalt(ipk, sigma1Bytes, sigma2Bytes, sigma3Bytes []byte) []byte {
 }
 
 // nonceForTBE returns the 13-byte AES-CCM nonce used to encrypt
-// TBE2 / TBE3. Per Matter Core Spec §4.13.2.3 the nonces are
-// hard-coded constants — the transcript binding rides in the AAD,
-// not the nonce.
+// TBE2 / TBE3. Per Matter Core Spec §4.14.2.3 the nonces are
+// hard-coded constants — the transcript binding rides in the key's salt,
+// not in the nonce or the AAD.
 func nonceForTBE(label string) []byte {
 	n := make([]byte, aesccm.NonceSize)
 	copy(n, label)
@@ -98,18 +99,18 @@ type ResumptionRecord struct {
 	ResumptionID []byte
 	// FabricIndex scopes the record to the fabric the original CASE
 	// session was established under. The resumed session is registered
-	// under this fabric — matter.js CaseServer.ts:155 destructures
+	// under this fabric — matter.js CaseServer.ts:162 destructures
 	// `fabric` straight from the record; there is no Sigma3 on the
 	// resume path, so the fabric can come from nowhere else.
 	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the peer's operational NodeID from the original
 	// session. It feeds the AES-CCM nonce of the resumed session
-	// (Matter §4.5.1.4 builds the nonce from the source NodeID);
+	// (Matter §4.8.1.1 builds the nonce from the source NodeID);
 	// leaving it zero makes every inbound decrypt fail.
 	PeerNodeID datatype.NodeID
 	// PeerCATs carries the CASE Authenticated Tags from the peer's NOC
 	// captured at the original Sigma3. The resume path re-grants them
-	// without re-validating the NOC — matter.js CaseServer.ts:155
+	// without re-validating the NOC — matter.js CaseServer.ts:162
 	// `caseAuthenticatedTags` from the record.
 	PeerCATs []uint32
 }
@@ -126,36 +127,24 @@ func (r *ResumptionRecord) wellFormed() bool {
 	return r != nil && len(r.SharedSecret) == sharedSecretSize && len(r.ResumptionID) == ResumptionIDSize
 }
 
-// ResumptionStore is the read side the Responder requires during
-// ProcessSigma1 to attempt Sigma2_Resume. GetByID must return a
-// ResumptionRecord and nil when the id is known; it must return nil
-// record and a non-nil error when the id is unknown so the responder can
-// fall through to Full Sigma. Implementations must be safe for concurrent use.
-// A record of another shape than a finished session leaves (a 32-byte
-// secret, a 16-byte id) is treated as unknown.
+// ResumptionStore is what the Responder asks during ProcessSigma1 to attempt
+// Sigma2_Resume. Implementations must be safe for concurrent use.
 type ResumptionStore interface {
+	// GetByID returns the record of resumptionID and nil, or a nil record
+	// and a non-nil error when the id is unknown, so the responder falls
+	// through to Full Sigma. A record of another shape than a finished
+	// session leaves (a 32-byte secret, a 16-byte id) is treated as unknown.
 	GetByID(resumptionID []byte) (*ResumptionRecord, error)
-}
-
-// resumptionClaimer is the optional capability of a [ResumptionStore] to
-// hand a resumption id to one resume at a time: ClaimResumptionID claims
-// id for the resume about to be accepted, false when another resume holds
-// it; release gives it back when this one does not take place. A claim
-// that is not released ends with the record the resume replaces — the
-// store's owner drops it (review II, R2-P6-sec-3320, owner decision 231).
-type resumptionClaimer interface {
-	ClaimResumptionID(id []byte) (release func(), ok bool)
-}
-
-// resolutionCommitter is the optional capability of an [IdentityResolver]
-// to learn when the Sigma1 its last resolution served is accepted: the
-// responder calls CommitResolution at its commit point, once that Sigma1
-// can no longer be refused, so a resolution made for a Sigma1 the
-// responder then refuses — a bad ephemeral key, no session id — never
-// stands for the handshake in progress (review II, decision 244). It runs
-// under the responder's lock and must not call back into it.
-type resolutionCommitter interface {
-	CommitResolution()
+	// ClaimResumptionID claims resumptionID for the resume about to be
+	// accepted, false when another resume holds it, which then takes the
+	// full handshake: a record goes to one resume at a time (review II,
+	// R2-P6-sec-3320, owner decision 231). The responder asks only for a
+	// Sigma1 whose resume MIC it verified, and reads the record again under
+	// the claim. release gives the id back when this resume does not take
+	// place; a claim that is not released ends with the record the resume
+	// replaces, which the store's owner drops. A store that wraps another
+	// passes the claim on.
+	ClaimResumptionID(resumptionID []byte) (release func(), ok bool)
 }
 
 // Sigma1ProcessResult is the discriminated union returned by
@@ -166,11 +155,11 @@ type Sigma1ProcessResult struct {
 	Sigma2 *Sigma2
 	// Sigma2Resume is non-nil when the fast-path resume was performed.
 	Sigma2Resume *Sigma2Resume
-	// ResumeKeys holds the derived session keys after a Sigma2_Resume.
-	// Populated only when Sigma2Resume != nil.
-	ResumeKeys SessionKeys
-	// Claim, set on a resume whose [ResumptionStore] claims the presented
-	// resumption id, is that claim. A caller that installs no session for
+	// FabricIndex is the fabric the handshake answers under
+	// ([Identity.FabricIndex]).
+	FabricIndex datatype.FabricIndex
+	// Claim, set on a resume, is the [ResumptionStore]'s claim of the
+	// presented resumption id. A caller that installs no session for
 	// the resume — it re-announces a session the caller holds already —
 	// releases it ([ResumeClaim.Release]), so the record may resume again;
 	// a caller that installs one leaves the claim to the store's owner,
@@ -178,9 +167,8 @@ type Sigma1ProcessResult struct {
 	// R2-P6-sec-3320, decision 243). When the caller's install fails
 	// (bridge's established-callback returns an error), the bridge
 	// releases nothing: the callback that failed releases the claim
-	// itself, as node's does, and a host with a claiming store of its
-	// own releases it in its callback, or the id stays claimed. nil on a
-	// full handshake and on a store that claims nothing.
+	// itself, as node's does, or the id stays claimed. nil on a full
+	// handshake.
 	Claim *ResumeClaim
 	// Established, set on a resume, is the session the resume
 	// established, as the step that accepted it left the responder
@@ -213,17 +201,17 @@ type Established struct {
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
 	// resumption record for a resume. The Matter AES-CCM nonce per
-	// §4.5.1.4 is `securityFlags || messageCounter || sourceNodeID` and
+	// §4.8.1.1 is `securityFlags || messageCounter || sourceNodeID` and
 	// the peer's outbound nonce uses ITS OWN NodeID, so the peer's
 	// packets verify only with PeerNodeID in
 	// [channel.Config.PeerNodeID]. PeerCATs is nil when the NOC carried
 	// none; CASE callers route it into [channel.Config.PeerCATs] so the
 	// IM dispatcher's ACL gate can match CAT-bearing ACEs (Matter
-	// §9.10.5.6).
+	// §9.10.5.7).
 	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
-	// under ([Responder.SessionIdentity]); IdentityOK is false when the
+	// under; IdentityOK is false when the
 	// responder held none.
 	FabricIndex datatype.FabricIndex
 	LocalNodeID datatype.NodeID
@@ -242,11 +230,11 @@ type Established struct {
 	// they make the record the peer resumes from next.
 	//
 	// SharedSecret and ResumptionID: Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts at db91886c — the
-	// full handshake builds the resumption record at :347-354
-	// (sharedSecret :350, resumptionId :351) and stores it at :357; a
-	// resumption issues the fresh resumption id at :214 and stores the
-	// record at :217.
+	// packages/protocol/src/session/case/CaseServer.ts at effbe2151 — the
+	// full handshake builds the resumption record at :357-364
+	// (sharedSecret :360, resumptionId :361) and stores it at :367; a
+	// resumption issues the fresh resumption id at :223 and stores the
+	// record at :226.
 	ResumptionID []byte
 	SharedSecret []byte
 }
@@ -273,8 +261,8 @@ func (r Sigma1ProcessResult) IsResume() bool { return r.Sigma2Resume != nil }
 // Responder drives the device-side of CASE. Construct with
 // [NewResponder], call [Responder.ProcessSigma1] to consume the
 // commissioner's Sigma1 and produce Sigma2, then [Responder.ProcessSigma3]
-// to finalise. Optionally wire [ResumptionStore] via
-// [Responder.SetResumptionStore] to enable the Sigma2_Resume fast path.
+// to finalise. A [ResponderConfig.Resumption] enables the Sigma2_Resume
+// fast path.
 type Responder struct {
 	// mu serialises every state-mutating method on Responder. Apple
 	// iOS sends Sigma1 as a multicast on every interface (IPv4,
@@ -291,23 +279,19 @@ type Responder struct {
 	// chain so handlers are sequential by construction.
 	mu sync.Mutex
 
-	identity         *Identity
-	verifier         PeerVerifier
-	sessionID        datatype.SessionID
-	resumptionStore  ResumptionStore
-	identityResolver IdentityResolver
-	// sessionIDRenewer, when wired, supplies a fresh local session id
-	// every time the responder resets for a NEW Sigma1 — see
-	// [Responder.SetSessionIDRenewer].
-	sessionIDRenewer func(previous datatype.SessionID) (datatype.SessionID, bool)
+	// cfg is what the responder was built with; nothing changes it.
+	cfg ResponderConfig
+
+	// identity and verifier are the ones the handshake answers under:
+	// cfg's, or those the resolver chose for its Sigma1.
+	identity  *Identity
+	verifier  PeerVerifier
+	sessionID datatype.SessionID
 	// idPending: the handshake has no local session id of its own yet —
 	// the responder was built without one, or starts over after a
-	// handshake — and takes one from sessionIDRenewer once its Sigma1 is
+	// handshake — and takes one from cfg.RenewSessionID once its Sigma1 is
 	// accepted ([Responder.nextSessionIDLocked]).
 	idPending bool
-	// sessionParams, when non-nil and non-empty, is emitted as Sigma2
-	// context-tag 5 (responderSessionParams).
-	sessionParams *sessionparams.Parameters
 
 	// ephPubBytes is the handshake's ephemeral public key; its private
 	// key never leaves the Sigma1 step's locals.
@@ -327,7 +311,8 @@ type Responder struct {
 	peerCATs      []uint32           // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
-	// retransmission backoff to the peer (matter.js MRP.ts:129).
+	// retransmission backoff to the peer (matter.js MRP.ts:162-190 at
+	// effbe2151).
 	peerSessionParams *sessionparams.Parameters
 	sigma2            Sigma2
 	sigma2Bytes       []byte // full Sigma2 wire bytes; reused for S3K + final salts
@@ -347,18 +332,14 @@ type Responder struct {
 // established through Full Sigma.
 //
 // It exists because the resume branch is the one part of CASE whose
-// correctness cannot be settled without a live controller. matter.js
-// takes a fresh session id for a resumed session
-// (packages/protocol/src/session/case/CaseServer.ts:#resume calls
-// `getNextAvailableSessionId()` before creating the secure session); we
-// keep the id the responder already announced. Renewing it here would
-// allocate one id per MRP retransmit of a resume Sigma1, reusing it
-// risks conflating the peer's previous message counters with the new
-// session — and which failure a certified controller actually provokes
-// is an interop question, not a unit-test one. Recording both ids makes
-// the current behaviour readable from an operator report instead of
-// only from the source. matter.js logs a resumed session for the same
-// reason (NodeSession.ts:437 `logNew(logger, "Resumed", …)`).
+// correctness cannot be settled without a live controller: which session id a
+// resumed session has, and whether the peer keeps to it, is read from an
+// operator's report. A resume takes a fresh local session id when the
+// responder has none for this handshake yet or an earlier one on the exchange
+// finished ([ResponderConfig.RenewSessionID]), and else keeps the one it
+// holds; matter.js takes one per Sigma1
+// (packages/protocol/src/session/case/CaseServer.ts:184 at effbe2151,
+// getNextAvailableSessionId).
 type ResumeInfo struct {
 	// Resumed reports whether the session came from Sigma2_Resume
 	// rather than Full Sigma.
@@ -370,53 +351,24 @@ type ResumeInfo struct {
 	// the initiator's next resume.
 	IssuedResumptionID []byte
 	// SessionIDBefore and SessionIDAfter are the responder's local
-	// session id around the resume. They are equal while the resume
-	// path reuses the id; keeping both means a future change to that
-	// choice shows up in the record without touching the caller.
+	// session id around the resume, equal when it kept the one it held.
 	SessionIDBefore datatype.SessionID
 	SessionIDAfter  datatype.SessionID
 }
 
-// PeerSessionParameters returns the initiator's MRP tuning hints from
-// Sigma1 (tag 5) and whether the initiator supplied any. Session-open
-// callers copy them onto the operational entry so the retransmission
-// backoff honours the peer's advertised idle/active intervals
-// (matter.js MRP.ts:129 retransmissionIntervalOf).
-func (r *Responder) PeerSessionParameters() (sessionparams.Parameters, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.peerSessionParams == nil {
-		return sessionparams.Parameters{}, false
-	}
-	return *r.peerSessionParams, true
-}
-
-// SessionIdentity returns the (FabricIndex, NodeID) the multi-fabric
-// destination resolver landed on for the current exchange. ok==false
-// before Sigma1 has been processed. Bridge callers feed these values
-// into [operational.Manager.OpenEstablishing] so the secure session
-// is registered under the actually-selected fabric — without this, a
-// Sigma1 that the resolver routed to fabric #1 would still be tagged
-// with the factory-time fabric #2 (the bridge's last-installed default),
-// and Apple's reads under fabric #1 would target a session table entry
-// scoped to the wrong fabric.
-//
-// The fabric_index is read from [Identity.FabricIndex]; daemons that
-// don't stamp it leave a zero (which is also the pre-resolver
-// fallback). Returns the operational FabricIndex (0 = unknown / not
-// set by daemon) and NodeID. Callers tolerant of fabric_index==0
-// fall back to their factory-time default fabric. A resumption never
-// lands there with a stamped record: without a [FabricIndexResolver],
-// a record whose FabricIndex is set resumes only under a baseline
-// identity of the same FabricIndex — under an unstamped one (0) or none
-// (nil) it is a miss and the peer runs a full handshake (R2-C2-sec-0101).
-func (r *Responder) SessionIdentity() (fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, ok bool) {
+// Fabric is the fabric the handshake in progress, or the last one that
+// finished, answers under ([Identity.FabricIndex]); ok is false until a Sigma1
+// was accepted. Everything else a step decides is in what it returns
+// ([Sigma1ProcessResult], [Established]). This is not only there, because who
+// ends the handshakes of a fabric that is removed must not miss one whose step
+// has not returned: the call waits for a step in progress.
+func (r *Responder) Fabric() (index datatype.FabricIndex, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.identity == nil || r.state == responderStateInit {
-		return 0, 0, false
+		return 0, false
 	}
-	return r.identity.FabricIndex, r.identity.NodeID, true
+	return r.identity.FabricIndex, true
 }
 
 type responderState uint8
@@ -432,71 +384,64 @@ const (
 	responderStateFailed
 )
 
-// NewResponder returns a Responder ready to consume Sigma1. A sessionID
-// of 0 — no secure session's id — leaves the id to the renewer
-// ([Responder.SetSessionIDRenewer]), which supplies it once a Sigma1 is
-// accepted.
-func NewResponder(identity *Identity, verifier PeerVerifier, sessionID datatype.SessionID) *Responder {
-	return &Responder{identity: identity, verifier: verifier, sessionID: sessionID, idPending: sessionID == 0}
+// ResponderConfig is what a [Responder] answers with. It is fixed at
+// [NewResponder]: a changed identity, store or parameter set takes a new
+// responder.
+type ResponderConfig struct {
+	// Identity and Verifier answer a Sigma1 the Resolver is not asked for.
+	// Identity may be nil with a Resolver; without either every Sigma1 is
+	// refused.
+	Identity *Identity
+	Verifier PeerVerifier
+	// Resolver chooses the identity by the destination each Sigma1 names,
+	// for a node on more than one fabric: the Sigma2 must carry the NOC of
+	// the fabric the initiator addressed (matter.js
+	// FabricManager.findFabricFromDestinationId). A Sigma1 it knows no
+	// fabric for is refused. Nil answers every Sigma1 under Identity.
+	Resolver IdentityResolver
+	// SessionID is the local session id the first handshake announces. 0, no
+	// secure session's id, leaves it to RenewSessionID.
+	SessionID datatype.SessionID
+	// RenewSessionID supplies the local session id of the first handshake
+	// when SessionID is 0, and of each one that begins after another
+	// finished; matter.js takes one in each Sigma1's handling
+	// (packages/protocol/src/session/case/CaseServer.ts:274 at effbe2151).
+	// It is handed the id announced before. ok false keeps that id, and
+	// fails a handshake that has none.
+	//
+	// It is asked only once the Sigma1 is accepted — it parsed, names a
+	// fabric of this node or a resumption record whose MIC verified, and
+	// carries a valid ephemeral key — so a Sigma1 that starts no handshake
+	// stakes no id (CaseServer.ts:246, :251, :274 and, resuming, :170-184).
+	// It runs under the responder's lock and must not call the responder.
+	// Nil keeps SessionID for every handshake.
+	RenewSessionID func(previous datatype.SessionID) (next datatype.SessionID, ok bool)
+	// SessionParameters are the node's own, which Sigma2 and Sigma2_Resume
+	// carry (CaseServer.ts:280, `responderSessionParams`). Nil or empty
+	// states none.
+	SessionParameters *sessionparams.Parameters
+	// Resumption holds the records a Sigma1 may resume from. Nil answers
+	// every Sigma1 with the full handshake.
+	Resumption ResumptionStore
 }
 
-// SetResumptionStore wires the optional resumption-record lookup. When
-// non-nil and Sigma1 carries tags 6+7, [Responder.ProcessSigma1]
-// attempts Sigma2_Resume before falling through to Full Sigma.
-func (r *Responder) SetResumptionStore(s ResumptionStore) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.resumptionStore = s
+// NewResponder returns a Responder ready to consume Sigma1.
+func NewResponder(cfg ResponderConfig) *Responder {
+	if p := cfg.SessionParameters; p != nil {
+		own := *p
+		cfg.SessionParameters = &own
+	}
+	return &Responder{
+		cfg: cfg, identity: cfg.Identity, verifier: cfg.Verifier,
+		sessionID: cfg.SessionID, idPending: cfg.SessionID == 0,
+	}
 }
 
-// SessionID returns the local session id the responder announces in
-// Sigma2 for the handshake it is currently serving. Callers that open
-// the operational session after Sigma3 MUST read it here rather than
-// remember the id the responder was constructed with: a second Sigma1
-// on the same exchange renews it (see
-// [Responder.SetSessionIDRenewer]).
-func (r *Responder) SessionID() datatype.SessionID {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.sessionID
-}
-
-// SetSessionIDRenewer wires the local session-id source used when a
-// NEW Sigma1 arrives on a responder that already served one, and for the
-// first Sigma1 of a responder built with session id 0. It is called with
-// the id currently announced and returns the replacement; ok==false keeps
-// the current id, and fails the handshake of a responder that has none.
-// It is called only once the Sigma1 is accepted — it parsed, addressed a
-// fabric this node holds (or presented a resumption record whose MIC
-// verified) and carried a valid ephemeral key — so a Sigma1 that starts
-// no handshake stakes nothing (review II, R2-P3-dr-dev-08): matter.js
-// takes the id after the destination check and the key agreement
-// (packages/protocol/src/session/case/CaseServer.ts:237, :264 at
-// db91886c) and, resuming, after the resume MIC decrypted (:163-175).
-//
-// matter.js takes the responder session id inside each Sigma1
-// handling (packages/protocol/src/session/case/CaseServer.ts:266
-// `getNextAvailableSessionId`), so every handshake gets its own id
-// even when several run over one exchange. Our per-exchange
-// CaseAdapter instead allocates once at construction, which made the
-// second handshake register its session in the slot the first peer's
-// session still occupied. Daemons therefore wire this to the
-// operational manager's allocator; leaving it nil keeps the
-// constructor-time id (single-handshake test rigs).
-//
-// The callback runs while the responder's own lock is held, so it must
-// not call back into the responder.
-func (r *Responder) SetSessionIDRenewer(fn func(previous datatype.SessionID) (datatype.SessionID, bool)) {
-	r.mu.Lock()
-	r.sessionIDRenewer = fn
-	r.mu.Unlock()
-}
-
-// commitResolutionLocked tells the resolver, when it can be told, that the
+// commitResolutionLocked tells the resolver, when there is one, that the
 // Sigma1 its last resolution served is accepted. Caller holds r.mu.
 func (r *Responder) commitResolutionLocked() {
-	if c, ok := r.identityResolver.(resolutionCommitter); ok {
-		c.CommitResolution()
+	if r.cfg.Resolver != nil {
+		r.cfg.Resolver.CommitResolution()
 	}
 }
 
@@ -511,10 +456,10 @@ var errNoSessionID = errors.New("sigma: no local session id for the handshake")
 // built with. It changes nothing of the responder: the caller commits the
 // id. Caller holds r.mu.
 func (r *Responder) nextSessionIDLocked(pending bool) (datatype.SessionID, error) {
-	if !pending || r.sessionIDRenewer == nil {
+	if !pending || r.cfg.RenewSessionID == nil {
 		return r.sessionID, nil
 	}
-	next, ok := r.sessionIDRenewer(r.sessionID)
+	next, ok := r.cfg.RenewSessionID(r.sessionID)
 	if !ok {
 		if r.sessionID == 0 {
 			return 0, errNoSessionID
@@ -524,50 +469,19 @@ func (r *Responder) nextSessionIDLocked(pending bool) (datatype.SessionID, error
 	return next, nil
 }
 
-// SetSessionParameters wires the responder's preferred MRP tuning
-// hints. When set and non-empty, Sigma2 carries the value as
-// context-tag 5 (`responderSessionParams`) so the commissioner can
-// align its retransmit budget with the bridge's mDNS-advertised
-// SII/SAI/SAT.
-//
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:258-264.
-// Pass nil to detach.
-func (r *Responder) SetSessionParameters(p *sessionparams.Parameters) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.sessionParams = p
-}
-
-// SessionParameters returns the parameters Sigma2 carries, nil when none
-// are set.
+// SessionParameters returns the node's own parameters Sigma2 states, nil for
+// none. The value is the caller's.
 func (r *Responder) SessionParameters() *sessionparams.Parameters {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.sessionParams
-}
-
-// SetIdentityResolver wires a multi-fabric identity selector. When
-// set, every fresh Sigma1 arrival runs the resolver against the
-// inbound `(destinationID, initiatorRandom)` pair; the matching
-// fabric's `(Identity, PeerVerifier)` replaces the baseline identity
-// for Sigma2 generation. Pass nil to revert to the constructor-time
-// single identity (test / single-fabric path).
-//
-// Required for Apple Home Multi-Admin pairing: the iPhone reconnects
-// under the primary fabric while the iCloud system commissioner uses
-// a different fabric, and both target the same bridge — without
-// per-Sigma1 fabric selection, our Sigma2 carries the wrong NOC and
-// the initiator drops with InvalidParam. Mirrors matter.js
-// `FabricManager.findFabricFromDestinationId`.
-func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.identityResolver = resolver
+	if r.cfg.SessionParameters == nil {
+		return nil
+	}
+	own := *r.cfg.SessionParameters
+	return &own
 }
 
 // ProcessSigma1 consumes the initiator's Sigma1 bytes and produces the
 // reply: Sigma2, or Sigma2_Resume on the resumption fast path.
-// It first attempts the Sigma2_Resume fast path (Matter §4.13.2.4)
+// It first attempts the Sigma2_Resume fast path (Matter §4.14.2.3)
 // when Sigma1 carries resumptionId + initiatorResumeMic AND a
 // ResumptionStore is wired; on any miss or MIC failure it falls
 // through to Full Sigma automatically.
@@ -589,8 +503,8 @@ func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
 // unreachable` ~16 s later. The cache holds while the handshake is in
 // progress ([Responder.processSigma1Locked]) and is this module's own:
 // matter.js's CASE server keeps no Sigma2 to send again
-// (packages/protocol/src/session/case/CaseServer.ts:104-148 at
-// db91886c); its exchange layer acknowledges a duplicate
+// (packages/protocol/src/session/case/CaseServer.ts:104-143 at
+// effbe2151); its exchange layer acknowledges a duplicate
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 // retransmission it sends in the acknowledgement's place is for BDX
 // alone, :593-596), and answers a message whose id the pending reply
@@ -611,10 +525,11 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 		return Sigma1ProcessResult{}, err
 	}
 
-	// Attempt resume path only when Sigma1 carries both optional fields
-	// AND a store is wired. Mirrors matter.js CaseServer.ts:#handleSigma1:
-	// `sigma1.resumptionId !== undefined && sigma1.initiatorResumeMic !== undefined`.
-	if r.resumptionStore != nil &&
+	// Attempt the resume path only when Sigma1 carries both optional fields
+	// and a store is wired. A Sigma1 with one of the two does not get here:
+	// [UnmarshalSigma1] refused it above, as matter.js CaseServer.ts:111-113
+	// at effbe2151 refuses it before the test for both (:116).
+	if r.cfg.Resumption != nil &&
 		len(sigma1.ResumptionID) == ResumptionIDSize &&
 		len(sigma1.InitiatorResumeMIC) == ResumptionIDSize {
 		result, ok, resumeErr := r.tryResume(sigma1)
@@ -638,7 +553,7 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 	if err != nil {
 		return Sigma1ProcessResult{}, err
 	}
-	return Sigma1ProcessResult{Sigma2: &sigma2}, nil
+	return Sigma1ProcessResult{Sigma2: &sigma2, FabricIndex: r.fabricIndexLocked()}, nil
 }
 
 // tryResume attempts the Sigma2_Resume path for a Sigma1 that carries
@@ -647,7 +562,7 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 // (caller should fall through to Full Sigma), or (_, false, err) on a
 // hard failure.
 //
-// KDF / MIC logic mirrors matter.js CaseServer.ts::#resume lines 139-213.
+// KDF / MIC logic mirrors matter.js CaseServer.ts:157-229 (#resume).
 func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) { //nolint:funlen // single-purpose resumption: judge on locals, then commit
 	// Captured before anything can change it so [ResumeInfo] can report
 	// what the fast path did with the session id rather than only what
@@ -657,7 +572,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// way out ([zero]); the record's shared secret is the store's.
 	var sc scrub
 	defer sc.wipe()
-	rec, err := r.resumptionStore.GetByID(sigma1.ResumptionID)
+	rec, err := r.cfg.Resumption.GetByID(sigma1.ResumptionID)
 	if err != nil || rec == nil {
 		// Unknown id — or a store lookup that failed — both fall
 		// through to Full Sigma; the store logs a failed lookup (node's
@@ -678,7 +593,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// KDFSR1: peerResumeKey = HKDF(sharedSecret,
 	//     initiatorRandom || peerResumptionId, "Sigma1_Resume", 16)
-	// matter.js CaseServer.ts line 146-149.
+	// matter.js CaseServer.ts:164-168.
 	sr1Salt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	sr1Salt = append(sr1Salt, sigma1.InitiatorRandom[:]...)
 	sr1Salt = append(sr1Salt, sigma1.ResumptionID...)
@@ -693,42 +608,31 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// matter.js uses crypto.decrypt which verifies the tag on decrypt.
 	// We verify by re-encrypting and comparing — equivalent since AES-CCM
 	// with empty plaintext is deterministic under a fixed key+nonce.
-	// matter.js CaseServer.ts line 153.
+	// matter.js CaseServer.ts:170-179, the decrypt CaseServer.ts:171.
 	if !verifyResumeMIC(peerResumeKey, sigma1.InitiatorResumeMIC, nonceResume1MIC) {
-		// Bad MIC → fall through to Full Sigma per spec §4.13.2.4.
+		// Bad MIC → fall through to Full Sigma per spec §4.14.2.3.
 		return Sigma1ProcessResult{}, false, nil
 	}
 
 	// Resolve the responder identity by the record's FabricIndex. The
 	// resume path has no Sigma3 (no NOC exchange), so the fabric is
-	// authoritative from the record alone — matter.js CaseServer.ts:155
+	// authoritative from the record alone — matter.js CaseServer.ts:162
 	// `const { sharedSecret, fabric, peerNodeId, caseAuthenticatedTags }
 	// = cx.resumptionRecord`. A resolver miss means the fabric was
 	// removed after the record was written; treat like an unknown id
 	// and fall through to Full Sigma.
 	identity, verifier := r.identity, r.verifier
-	byIndex := false
-	if r.identityResolver != nil {
-		if fir, ok := r.identityResolver.(FabricIndexResolver); ok {
-			id, ver, found := fir.ResolveFabricIndex(rec.FabricIndex)
-			if !found {
-				return Sigma1ProcessResult{}, false, nil
-			}
-			identity, verifier = id, ver
-			byIndex = true
+	if r.cfg.Resolver != nil {
+		var found bool
+		if identity, verifier, found = r.cfg.Resolver.ResolveFabricIndex(rec.FabricIndex); !found || identity == nil {
+			return Sigma1ProcessResult{}, false, nil
 		}
-	}
-	// Without the lookup by fabric index the baseline identity stands in
-	// only for a record of its own fabric: a record naming another fabric
-	// would resume that fabric's peer under the baseline's fabric
-	// (SessionIdentity) — fail closed, a miss (R2-C2-sec-0101). An
-	// unstamped baseline (fabric index 0) proves no fabric either: its
-	// caller falls back to its default fabric, so a stamped record under
-	// it is a miss too and an unstamped host pays one Full Sigma
-	// (decision 517). A nil baseline (NewResponder(nil, …) with an
-	// identity-only resolver) proves none and is a miss for a stamped
-	// record as well. Only an unstamped record (0) is not compared.
-	if !byIndex && rec.FabricIndex != 0 && (identity == nil || identity.FabricIndex != rec.FabricIndex) {
+	} else if rec.FabricIndex != 0 && (identity == nil || identity.FabricIndex != rec.FabricIndex) {
+		// Without a resolver the responder's own identity takes only a record
+		// of its own fabric, or it would resume another fabric's peer under it
+		// (R2-C2-sec-0101). One without a fabric index proves none, and is a
+		// miss for a record that names a fabric; only a record that names
+		// none is not compared (decision 517).
 		return Sigma1ProcessResult{}, false, nil
 	}
 
@@ -740,7 +644,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// KDFSR2: resumeKey = HKDF(sharedSecret,
 	//     initiatorRandom || localResumptionId, "Sigma2_Resume", 16)
-	// matter.js CaseServer.ts line 182-183.
+	// matter.js CaseServer.ts:202-203.
 	sr2Salt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	sr2Salt = append(sr2Salt, sigma1.InitiatorRandom[:]...)
 	sr2Salt = append(sr2Salt, freshResumptionID...)
@@ -751,7 +655,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	sc.add("resume.s2rk", resumeKey)
 
 	// Sigma2ResumeMIC = AES-CCM-Encrypt(resumeKey, empty,
-	//     nonce="NCASE_SigmaS2"). matter.js CaseServer.ts line 184.
+	//     nonce="NCASE_SigmaS2"). matter.js CaseServer.ts:204.
 	sigma2ResumeMIC, err := sealResumeMIC(resumeKey, nonceResume2MIC)
 	if err != nil {
 		return Sigma1ProcessResult{}, false, fmt.Errorf("sigma resume: Sigma2ResumeMIC: %w", err)
@@ -760,7 +664,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// Derive operational session keys via HKDF(sharedSecret,
 	//     initiatorRandom || peerResumptionId, "SessionResumptionKeys", 48).
 	// Salt uses the PEER's resumption id (the one they presented in Sigma1),
-	// mirroring matter.js CaseServer.ts line 165:
+	// mirroring matter.js CaseServer.ts:185:
 	// `secureSessionSalt = Bytes.concat(peerRandom, peerResumptionId)`.
 	keySalt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	keySalt = append(keySalt, sigma1.InitiatorRandom[:]...)
@@ -775,24 +679,18 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	copy(keys.R2IKey[:], finalMat[SessionKeySize:2*SessionKeySize])
 	copy(keys.AttestationChallenge[:], finalMat[2*SessionKeySize:3*SessionKeySize])
 
-	// The record goes to one resume: a store that can claims its id now,
-	// and a Sigma1 whose id another resume holds falls through to Full
-	// Sigma, as a miss does (review II, R2-P6-sec-3320).
-	release := func() {}
-	var claim *ResumeClaim
-	if c, ok := r.resumptionStore.(resumptionClaimer); ok {
-		var claimed bool
-		if release, claimed = c.ClaimResumptionID(sigma1.ResumptionID); !claimed {
-			return Sigma1ProcessResult{}, false, nil
-		}
-		// Looked up again under the claim: a resume that held the id
-		// and gave it back once its record was replaced leaves no record
-		// under it.
-		if again, err := r.resumptionStore.GetByID(sigma1.ResumptionID); err != nil || again == nil {
-			release()
-			return Sigma1ProcessResult{}, false, nil //nolint:nilerr // a record gone under the claim is a miss
-		}
-		claim = &ResumeClaim{release: release}
+	// The record goes to one resume: its id is claimed now, and a Sigma1
+	// whose id another resume holds falls through to Full Sigma, as a miss
+	// does (review II, R2-P6-sec-3320).
+	release, claimed := r.cfg.Resumption.ClaimResumptionID(sigma1.ResumptionID)
+	if !claimed {
+		return Sigma1ProcessResult{}, false, nil
+	}
+	// Looked up again under the claim: a resume that held the id and gave it
+	// back once its record was replaced leaves no record under it.
+	if again, err := r.cfg.Resumption.GetByID(sigma1.ResumptionID); err != nil || again == nil {
+		release()
+		return Sigma1ProcessResult{}, false, nil //nolint:nilerr // a record gone under the claim is a miss
 	}
 
 	// The resumption is accepted: its session takes its id now, the last
@@ -802,7 +700,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// handshake established, and announcing it again would hand the peer
 	// a slot whose keys are the old ones. It takes a fresh id, as the
 	// full path does for its second handshake and as matter.js
-	// CaseServer.ts:175 does per Sigma1 (getNextAvailableSessionId).
+	// CaseServer.ts:184 does per Sigma1 (getNextAvailableSessionId).
 	sessionID, err := r.nextSessionIDLocked(r.idPending || r.state == responderStateFinished)
 	if err != nil {
 		release()
@@ -815,14 +713,14 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	r.sigma3Digest = nil
 
 	// Adopt the resumed session's identity so the step's [Established]
-	// value and [Responder.SessionIdentity] describe THIS session, exactly
-	// as they would after a full Sigma3. matter.js CaseServer.ts:177-190
-	// (at db91886c) creates the secure session from `peerNodeId`,
+	// value and [Responder.Fabric] describe THIS session, exactly
+	// as they would after a full Sigma3. matter.js CaseServer.ts:186-199
+	// (at effbe2151) creates the secure session from `peerNodeId`,
 	// `peerSessionId: cx.peerSessionId`, `sharedSecret` and
 	// `caseAuthenticatedTags`, then persists the fresh resumption id
 	// (`:214`). Without these the
 	// resumed session registers with peerNodeID=0 (every inbound
-	// AES-CCM verify fails, Matter §4.5.1.4 nonce) and peerSessionID=0
+	// AES-CCM verify fails, Matter §4.8.1.1 nonce) and peerSessionID=0
 	// (every outbound reply stamps a session id the initiator never
 	// allocated) — a dead session until the controller gives up on
 	// resumption and re-runs Full Sigma.
@@ -853,14 +751,23 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 		ResponderSessionID: r.sessionID,
 		// Propagate the responder's MRP tuning hints so the resuming peer
 		// can align its retransmit budget. Mirrors matter.js CaseServer.ts:186-191.
-		SessionParams: r.sessionParams,
+		SessionParams: r.SessionParameters(),
 	}
 	return Sigma1ProcessResult{
 		Sigma2Resume: &s2r,
-		ResumeKeys:   keys,
-		Claim:        claim,
+		FabricIndex:  r.fabricIndexLocked(),
+		Claim:        &ResumeClaim{release: release},
 		Established:  r.establishedLocked(),
 	}, true, nil
+}
+
+// fabricIndexLocked is the fabric of the identity the responder answers under,
+// 0 without one. Caller holds r.mu.
+func (r *Responder) fabricIndexLocked() datatype.FabricIndex {
+	if r.identity == nil {
+		return 0
+	}
+	return r.identity.FabricIndex
 }
 
 // verifyResumeMIC checks the initiator's 16-byte AES-CCM MIC: encrypt
@@ -907,7 +814,7 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 // handshake whose Sigma2 is unacknowledged: it never reaches the CASE
 // server on the handshake's live exchange
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
-// db91886c), and a Sigma1 that opens an exchange runs a CASE server of
+// effbe2151), and a Sigma1 that opens an exchange runs a CASE server of
 // its own (packages/protocol/src/session/case/CaseServer.ts:62-64).
 // Once the Sigma2 was acknowledged matter.js hands the message to the
 // CASE server's read of Sigma3, which refuses its type and ends the
@@ -927,7 +834,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 		// retransmission on the exchange layer — a duplicate is
 		// acknowledged
 		// (packages/protocol/src/protocol/MessageExchange.ts:514-524 at
-		// db91886c; the retransmission sent in the acknowledgement's
+		// effbe2151; the retransmission sent in the acknowledgement's
 		// place is for BDX alone, :593-596), and a message whose id the
 		// pending reply acknowledges gets that reply again (:525-533).
 		return r.sigma2, nil
@@ -939,22 +846,23 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// any more (review II, R2-P4-fr-sec-01). matter.js never sends the
 	// first Sigma2 again: on the handshake's live exchange the message
 	// is a duplicate or a flow error (MessageExchange.ts:514-524,
-	// :534-547 at db91886c), and once that exchange is gone
+	// :534-547 at effbe2151), and once that exchange is gone
 	// (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
-	// :104-148, :234, :239). Apple Home opens new CASE sessions on the
+	// :104-143, :243, :249). Apple Home opens new CASE sessions on the
 	// SAME ExchangeID after CommissioningComplete (the iCloud Hub
 	// Companion fabric grafts onto the existing exchange).
 	//
 	// S2K and its salt, which carries the IPK, end with this step; so
-	// does the new shared secret when the step fails.
+	// does the new shared secret when the step fails or the host's signer
+	// panics: only the commit below takes it over.
 	var (
 		sc     scrub
 		shared []byte
 	)
 	defer func() {
 		sc.wipe()
-		if err != nil && shared != nil {
+		if shared != nil {
 			secretHook("sharedSecret", shared)
 			zero(shared)
 		}
@@ -973,17 +881,22 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// hold, so no Sigma2 it could decrypt exists, and answering one
 	// under the constructor-time identity costs a full ECDH/ECDSA/AES
 	// round per datagram for a reply the peer only ever fails to open.
-	// Mirrors matter.js CaseServer.ts:239 (findFabricFromDestinationId
-	// throws before any key generation) and :88-90 (StatusReport
+	// Mirrors matter.js CaseServer.ts:246 (findFabricFromDestinationId
+	// throws before any key generation) and :90-92 (StatusReport
 	// NoSharedTrustRoots). A responder without a resolver keeps its
 	// single constructor-time identity (single-fabric / test path).
 	identity, verifier := r.identity, r.verifier
-	if r.identityResolver != nil {
-		id, ver, ok := r.identityResolver.ResolveSigma1Destination(sigma1.DestinationID, sigma1.InitiatorRandom)
+	if r.cfg.Resolver != nil {
+		id, ver, ok := r.cfg.Resolver.ResolveSigma1Destination(sigma1.DestinationID, sigma1.InitiatorRandom)
 		if !ok {
 			return Sigma2{}, ErrNoSharedTrustRoots
 		}
 		identity, verifier = id, ver
+	}
+	if identity == nil {
+		// No resolver and no constructor-time identity, or a resolver that
+		// answered ok without one: there is nothing to sign Sigma2 with.
+		return Sigma2{}, fmt.Errorf("%w: responder has no operational identity", ErrSessionState)
 	}
 
 	initEphBytes := sigma1.InitiatorEphPubKey
@@ -1092,7 +1005,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 		ResponderSessionID: sessionID,
 		ResponderEphPubKey: ephPubBytes,
 		Encrypted2:         enc2,
-		SessionParams:      r.sessionParams,
+		SessionParams:      r.SessionParameters(),
 	}
 	// Pre-compute the full Sigma2 wire bytes once for both the S3K
 	// salt (next step) and the secure-session salt (after Sigma3).
@@ -1140,7 +1053,7 @@ func (r *Responder) establishedLocked() *Established {
 // no reply — the StatusReport(Success) went out for the first Sigma3 and
 // is not sent again — and installs nothing. The convergence is this
 // module's own: matter.js's CASE server reads Sigma3 once
-// (packages/protocol/src/session/case/CaseServer.ts:277 at db91886c),
+// (packages/protocol/src/session/case/CaseServer.ts:287 at effbe2151),
 // and a retransmission meets its exchange layer, where a duplicate is
 // acknowledged (packages/protocol/src/protocol/MessageExchange.ts:514-524;
 // the retransmission sent in the acknowledgement's place is for BDX
@@ -1173,19 +1086,24 @@ func (r *Responder) ProcessSigma3(sigma3Bytes []byte) (*Established, error) {
 	if r.state != responderStateSigma2Sent {
 		return nil, fmt.Errorf("%w: ProcessSigma1 must run first", ErrSessionState)
 	}
+	// A Sigma3 that does not authenticate ends the handshake, as does a panic of
+	// the host's verifier.
+	// Leaving the responder in Sigma2Sent would let a second Sigma3
+	// be verified against the same Sigma2 — the shape that turns any
+	// per-attempt state into cross-attempt state. matter.js has no
+	// such path: CaseServer reads exactly one Sigma3 and the first
+	// failure ends the exchange
+	// (packages/protocol/src/session/case/CaseServer.ts:275-309).
+	// Only a fresh Sigma1 restarts this responder, and it derives its
+	// own shared secret: this one ends with the handshake ([zero]).
+	r.state = responderStateFailed
+	defer func() {
+		if r.state == responderStateFailed {
+			r.dropSharedLocked()
+			r.keys = SessionKeys{}
+		}
+	}()
 	if err := r.verifySigma3Locked(sigma3Bytes); err != nil {
-		// A Sigma3 that does not authenticate ends the handshake.
-		// Leaving the responder in Sigma2Sent would let a second Sigma3
-		// be verified against the same Sigma2 — the shape that turns any
-		// per-attempt state into cross-attempt state. matter.js has no
-		// such path: CaseServer reads exactly one Sigma3 and the first
-		// failure ends the exchange
-		// (packages/protocol/src/session/case/CaseServer.ts:275-309).
-		// Only a fresh Sigma1 restarts this responder, and it derives its
-		// own shared secret: this one ends with the handshake ([zero]).
-		r.dropSharedLocked()
-		r.keys = SessionKeys{}
-		r.state = responderStateFailed
 		return nil, err
 	}
 	digest := sha256.Sum256(sigma3Bytes)
@@ -1234,8 +1152,8 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	// not that its subject fabric-id equals the fabric we signed Sigma2
 	// under. matter.js compares the two and rejects a mismatch BEFORE the
 	// transcript signature check. Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:303-305 (the
-	// comparison) and :307 (verifyEcdsa after it).
+	// packages/protocol/src/session/case/CaseServer.ts:313-315 at
+	// effbe2151 (the comparison) and :317 (verifyEcdsa after it).
 	if peer.FabricID != r.identity.FabricID {
 		return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
 			ErrFabricIDMismatch, peer.FabricID, r.identity.FabricID)
@@ -1267,7 +1185,7 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	// The peer is authenticated and the keys are derived; its subject
 	// becomes the session's, last, so a failed derivation leaves none. The
 	// NodeID rides into the secure channel's AES-CCM nonce (Matter
-	// §4.5.1.4). The tag set is replaced, never merged: a peer whose NOC
+	// §4.8.1.1). The tag set is replaced, never merged: a peer whose NOC
 	// carries no CATs ends up with none, otherwise it would inherit every
 	// CAT-scoped ACE written for whoever held this responder before it.
 	r.peerNodeID = peer.NodeID
@@ -1284,13 +1202,4 @@ func (r *Responder) dropSharedLocked() {
 	secretHook("sharedSecret", r.shared)
 	zero(r.shared)
 	r.shared = nil
-}
-
-// constantTimeKeysEqual is a debugging aid the test code uses to
-// compare initiator/responder keys in constant time. Only exposed for
-// testing — production code should compare via crypto/subtle directly.
-func constantTimeKeysEqual(a, b SessionKeys) bool {
-	return constantTimeEqual(a.I2RKey[:], b.I2RKey[:]) &&
-		constantTimeEqual(a.R2IKey[:], b.R2IKey[:]) &&
-		constantTimeEqual(a.AttestationChallenge[:], b.AttestationChallenge[:])
 }

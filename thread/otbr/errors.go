@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
@@ -10,15 +10,15 @@ import (
 
 // Code classifies an [Error], matter.js's OtbrRestErrorCode
 // (packages/thread-br-client/src/otbr-rest/OtbrRestError.ts:9-15 at
-// db91886c).
+// effbe2151).
 type Code string
 
 // The error codes.
 const (
 	// CodeUnreachable is a network failure or a timeout.
 	CodeUnreachable Code = "rest_unreachable"
-	// CodeProtocol is a response that violates the expected shape, or a
-	// non-2xx status without a code of its own.
+	// CodeProtocol is an answer this client cannot make sense of: another
+	// shape, or an error status without a code of its own.
 	CodeProtocol Code = "rest_protocol"
 	// CodeDisabled is the REST surface switched off.
 	CodeDisabled Code = "rest_disabled"

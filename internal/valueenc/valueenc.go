@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package valueenc runs one value encoder in isolation: on an encoder of
 // its own, under a recover, and judged by what it wrote. It is the
@@ -11,8 +11,8 @@
 // The scratch encoder is the checkpoint of connectedhomeip's report
 // engine, which takes one before each attribute, rolls the partial
 // AttributeReportIB back when the encode fails and writes a status for the
-// path instead (src/app/reporting/Engine.cpp:449-450, :487, :498 at
-// 6170af84): nothing a failing encoder wrote can reach the message.
+// path instead (src/app/reporting/Engine.cpp:449-450, Engine.cpp:487, Engine.cpp:498 at
+// 043d5633): nothing a failing encoder wrote can reach the message.
 package valueenc
 
 import (

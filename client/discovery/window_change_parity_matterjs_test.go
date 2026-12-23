@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
 // A port of matter.js packages/protocol/test/mdns/
-// CommissionableMdnsScannerWindowChangeTest.ts at db91886c by meaning: a
-// device ends one commissioning window and opens the next with the same
-// discriminator about 30 ms apart, while the controller has the previous
-// window cached. matter.js drives its own responder over a simulated
-// network; the port injects the packets that responder sends — the window's
-// records in one announcement, the goodbyes of a withdrawal (InterfaceResponder.ts
-// #goodbyesFor at db91886c: the host addresses only when no other window
-// publishes them, the cache-flush bit only on a unique type whose set is
-// left empty) — into the cache's fake connection, and answers its address
-// queries as the device would.
+// CommissionableMdnsScannerWindowChangeTest.ts at effbe2151 by meaning: the
+// controller has a commissioning window in its cache when the device replaces
+// it by another, about 30 ms later and under the same discriminator. matter.js
+// drives its own responder over a simulated network; the port injects the
+// packets that responder sends — the window's records in one announcement, the
+// goodbyes of a withdrawal (InterfaceResponder.ts #goodbyesFor at effbe2151:
+// the host addresses only when no other window publishes them, the cache-flush
+// bit only on a unique type whose set is left empty) — into the cache's fake
+// connection, and answers its address queries as the device would.
 
 import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,9 +42,9 @@ var wcDeviceAddresses = []string{wcDeviceIPv4, wcDeviceIPv6}
 
 func wcQname(instance string) string { return instance + "._matterc._udp.local" }
 
-// wcWindowRecords is windowRecords (:58-68): the record set of one window,
-// every unique record with the cache-flush bit, the host addresses in every
-// window's set.
+// wcWindowRecords is windowRecords
+// (CommissionableMdnsScannerWindowChangeTest.ts:56-66). Two windows have the
+// same host records in their sets, which is what the cases are about.
 func wcWindowRecords(instance string, ttl uint32) []dns.RR {
 	q := wcQname(instance)
 	return []dns.RR{
@@ -72,9 +72,10 @@ func wcGoodbye(instance string, withHost bool) []dns.RR {
 	return out
 }
 
-// wcHarness is withHarness (:106-131): the cache, the scanner, the clock
+// wcHarness is withHarness (CommissionableMdnsScannerWindowChangeTest.ts:116-136): the cache, the scanner, the clock
 // and the device's connection.
 type wcHarness struct {
+	t     *testing.T
 	names *Names
 	conn  *fakeConn
 	clk   *fakeClock
@@ -86,10 +87,10 @@ func newWCHarness(t *testing.T) *wcHarness {
 	n, conn, clk := testNames(t)
 	s := NewScanner(n)
 	t.Cleanup(s.Close)
-	return &wcHarness{names: n, conn: conn, clk: clk, s: s}
+	return &wcHarness{t: t, names: n, conn: conn, clk: clk, s: s}
 }
 
-// announce is Device.announce (:83-89): the window's records in one
+// announce is Device.announce (CommissionableMdnsScannerWindowChangeTest.ts:81-87): the window's records in one
 // announcement.
 func (h *wcHarness) announce(t *testing.T, instance string) {
 	t.Helper()
@@ -98,7 +99,7 @@ func (h *wcHarness) announce(t *testing.T, instance string) {
 
 func (h *wcHarness) elapse(d time.Duration) { h.clk.advance(h.names, d) }
 
-// openPreviousWindow is :188-196: the previous window announced and
+// openPreviousWindow is CommissionableMdnsScannerWindowChangeTest.ts:201-209: the previous window announced and
 // re-announced over three minutes, resolved by the scanner.
 func (h *wcHarness) openPreviousWindow(t *testing.T) {
 	t.Helper()
@@ -113,7 +114,7 @@ func (h *wcHarness) openPreviousWindow(t *testing.T) {
 	}
 }
 
-// wcState is stateOf (:153-168).
+// wcState is stateOf (CommissionableMdnsScannerWindowChangeTest.ts:159-172).
 type wcState struct {
 	instanceDiscovered bool
 	hostAddresses      []string
@@ -122,19 +123,20 @@ type wcState struct {
 
 func (h *wcHarness) state(instance string) wcState {
 	var st wcState
-	_ = h.names.loop.call(func() {
-		if nm := h.names.maybeGet(wcQname(instance)); nm != nil {
-			st.instanceDiscovered = nm.isDiscovered()
-		}
-		st.hostAddresses = []string{}
-		if nm := h.names.maybeGet(wcHostname); nm != nil {
-			for _, r := range nm.records.values() {
-				if r.Type == mdns.DNSTypeA || r.Type == mdns.DNSTypeAAAA {
-					st.hostAddresses = append(st.hostAddresses, r.IP.String())
+	st.hostAddresses = []string{}
+	for _, nm := range h.names.DiscoveredNames() {
+		switch {
+		case strings.EqualFold(nm.QName(), wcQname(instance)):
+			st.instanceDiscovered = true
+		case strings.EqualFold(nm.QName(), wcHostname):
+			recs := nm.Records()
+			for i := range recs {
+				if recs[i].Type == mdns.DNSTypeA || recs[i].Type == mdns.DNSTypeAAAA {
+					st.hostAddresses = append(st.hostAddresses, recs[i].IP.String())
 				}
 			}
 		}
-	})
+	}
 	sort.Strings(st.hostAddresses)
 	st.scannerAddresses = []string{}
 	devs := h.s.Discovered(ByInstanceID(instance))
@@ -158,8 +160,8 @@ type wcFound struct {
 	addresses []string
 }
 
-// discover is :173-185: a discovery for the shared discriminator that runs
-// for d and reports what it delivered.
+// discover is CommissionableMdnsScannerWindowChangeTest.ts:177-189, by the
+// discriminator both windows have.
 func (h *wcHarness) discover(t *testing.T, d time.Duration) []wcFound {
 	t.Helper()
 	id := ByLongDiscriminator(wcDiscriminator)
@@ -217,7 +219,7 @@ func TestCommissionableMdnsScannerWindowChange(t *testing.T) {
 		}
 	}
 
-	// "goodbye of the previous window, then the next window" (:198-235):
+	// "goodbye of the previous window, then the next window" (CommissionableMdnsScannerWindowChangeTest.ts:212-247):
 	// the previous window is the device's last service, so its goodbye
 	// names the host addresses as well.
 	goodbyeFirst := func(t *testing.T) *wcHarness {
@@ -245,7 +247,7 @@ func TestCommissionableMdnsScannerWindowChange(t *testing.T) {
 		}
 	})
 
-	// "the next window, then goodbye of the previous window" (:237-275):
+	// "the next window, then goodbye of the previous window" (CommissionableMdnsScannerWindowChangeTest.ts:251-286):
 	// the next window publishes the host addresses, so the goodbye leaves
 	// them out.
 	nextFirst := func(t *testing.T) *wcHarness {
@@ -271,7 +273,7 @@ func TestCommissionableMdnsScannerWindowChange(t *testing.T) {
 	})
 
 	// "a responder that says goodbye to host addresses its next window still
-	// uses" (:277-308): the controller honours the goodbye and finds the
+	// uses" (CommissionableMdnsScannerWindowChangeTest.ts:289-320): the controller honours the goodbye and finds the
 	// addresses again with a query.
 	hostGoodbye := func(t *testing.T) *wcHarness {
 		t.Helper()

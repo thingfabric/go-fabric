@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package levelcontrol contains the Matter LevelControl cluster server
 // (0x0008) — the cluster Matter offers for a characteristic that moves
@@ -29,48 +29,49 @@
 //
 // # What is served, and what is deliberately not
 //
-// Three attributes carry conformance "M": CurrentLevel (0x0), Options
-// (0xf) and OnLevel (0x11)
-// (matter.js packages/model/src/standard/elements/level-control.element.ts:29-30,
-// :65, :49-50), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O"
-// makes them mandatory at the revision served (:34-41; matter.js sets both
-// on every LevelControl, LevelControlServer.ts:114-120). With
-// LT in its Features the server advertises the LT feature and adds the two
-// attributes LT makes mandatory, RemainingTime (0x1) and
-// StartUpCurrentLevel (0x4000) (element :33, :68-71); MinLevel is then 1.
-// Every other attribute is feature-gated or optional and is absent here,
-// because advertising an attribute whose feature bit is clear is the shape
-// a controller can end a commissioning over:
+// Three attributes carry conformance "M": CurrentLevel (0x0), Options (0xf)
+// and OnLevel (0x11) (matter.js
+// packages/model/src/standard/elements/level-control.element.ts:29-32, :65,
+// :47-52), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O" makes
+// them mandatory at the revision served (:34-41; matter.js sets both on every
+// LevelControl, LevelControlServer.ts:114-120). With LT in its Features the
+// server advertises the LT feature and adds the two attributes LT makes
+// mandatory, RemainingTime (0x1) and StartUpCurrentLevel (0x4000) (:33,
+// :66-69); MinLevel is then 1. Every other attribute is feature-gated or
+// optional and is absent here, because advertising an attribute whose feature
+// bit is clear is the shape a controller can end a commissioning over:
 //
 //   - CurrentFrequency (0x4), MinFrequency (0x5) and MaxFrequency (0x6)
-//     carry "FQ" (:42-47);
-//   - OnOffTransitionTime (0x10), OnTransitionTime (0x12),
-//     OffTransitionTime (0x13) and DefaultMoveRate (0x14) carry "O"
-//     (:48, :53-64). The engine reads them as matter.js does when a state
-//     leaves them unset: a MoveToLevel without TransitionTime and a Move
-//     without Rate apply at once.
+//     carry "FQ" (level-control.element.ts:42-47);
+//   - OnOffTransitionTime (0x10) and DefaultMoveRate (0x14) carry "O" (:48,
+//     :61-64) and are served when the configuration states them. The server
+//     holds them and fills them in where a MoveToLevel gives no
+//     TransitionTime and a Move no Rate; without them such a command applies
+//     at once;
+//   - OnTransitionTime (0x12) and OffTransitionTime (0x13) carry "O" (:53-60)
+//     and are not served: matter.js's server reads neither.
 //
 // MoveToClosestFrequency (0x8) is likewise absent: conformance "FQ"
-// (element :118-124). The eight commands this server does handle are all
-// conformance "M" (element :72, :80, :88, :97, :101, :105, :109, :113),
-// so they are accepted whatever the FeatureMap says.
+// (level-control.element.ts:118-124). The eight commands this server does
+// handle are all conformance "M" (:71-116), so they are accepted whatever the
+// FeatureMap says.
 //
 // # The On/Off coupling
 //
 // Four of the eight commands are the "with On/Off" variants, which differ
-// from their plain forms only in that they also drive the OnOff cluster
-// on the same endpoint. Forwarded, they reach the host through their own
-// port methods rather than through a flag on a shared call: a flag inside
-// a request struct is a field a host implementation can leave unread and
-// still compile, which turns "turn the speaker on and set it to 40" into
-// a silent "set it to 40 while it stays muted". A separate method cannot
-// be left unimplemented — the interface does not accept the host until
-// each of the eight exists.
+// from their plain forms only in that they also drive the endpoint's OnOff
+// cluster. Forwarded, they reach the host through their own port methods
+// rather than through a flag on a shared call: a flag inside a request struct
+// is a field a host implementation can leave unread and still compile, which
+// turns "turn the speaker on and set it to 40" into a silent "set it to 40
+// while it stays muted". A separate method cannot be left unimplemented — the
+// interface does not accept the host until each of the eight exists.
 //
 // Forwarded, the server does not decide whether a plain (non-On/Off)
 // command executes while the device is off. That gate reads the OnOff
 // attribute of a different cluster on the same endpoint
-// (matter.js LevelControlServer.ts:729-736 #optionsAllowExecution), which
+// (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
+// effbe2151), which
 // the host owns. The arithmetic that *is* this cluster's — folding
 // OptionsMask and OptionsOverride onto the Options attribute — is
 // [EffectiveOptions], so a host applies the gate without re-deriving the
@@ -109,13 +110,14 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
-// OptionsBitmap bits (element :127-130). ExecuteIfOff carries
+// OptionsBitmap bits (level-control.element.ts:126-130). ExecuteIfOff carries
 // conformance "LT | OO" and CoupleColorTempToLevel carries "LT".
 const (
-	// OptionExecuteIfOff, when set, lets a plain (non-On/Off) command run
-	// even while the device is off (resource :190-199).
+	// OptionExecuteIfOff, when set, lets a plain (non-On/Off) command pass
+	// although the device is off (level-control.resource.ts:190-199).
 	OptionExecuteIfOff = uint8(lvldef.OptionsExecuteIfOff)
 	// OptionCoupleColorTempToLevel, when set, moves the ColorControl
 	// colour temperature along with the level. LT-gated: accepted with
@@ -136,11 +138,11 @@ const optionsSupportedMask = OptionExecuteIfOff
 // host implements it over whatever actually owns the level; nothing in
 // this package caches or invents a value.
 //
-// CurrentLevel and OnLevel report (value, known). known=false becomes a
-// TLV null, which is what quality X asks for on both (element :29-30,
-// :49-50) — the spec's own way of saying the value is not known, as
-// opposed to reporting level 0 for a device that has not answered yet.
-// Options carries no X quality (element :65), so it has no unknown
+// CurrentLevel and OnLevel report (value, known). known=false becomes a TLV
+// null, which is what quality X asks for on both
+// (level-control.element.ts:29-32, :47-52) — the spec's own way of saying the
+// value is not known, as opposed to reporting level 0 for a device that has
+// not answered yet. Options carries no X quality (:65), so it has no unknown
 // reading: the host names the bitmap a controller should see.
 //
 // The eight command methods own the southbound urgency of the writes
@@ -199,9 +201,9 @@ type source interface {
 	StopWithOnOff(ctx context.Context, req lvldef.StopRequest) error
 }
 
-// EffectiveOptions folds a command's OptionsMask and OptionsOverride
-// onto the stored Options attribute and returns the temporary bitmap
-// that is in effect for that command (resource :182-186).
+// EffectiveOptions folds a command's OptionsMask and OptionsOverride onto the
+// stored Options attribute and returns the temporary bitmap that is in effect
+// for that command (level-control.resource.ts:182-186).
 //
 // Per bit: a set mask bit takes the bit from override, a clear mask bit
 // keeps the attribute's bit. Mirrors matter.js
@@ -238,8 +240,8 @@ type PortConfig struct {
 	// optional, so every subset conforms; zero selects none, as for a
 	// [HeldConfig] — matter.js's LevelControlServer drops the features
 	// its base enables and leaves the selection to its consumer
-	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:864-865
-	// at db91886c, `LevelControlBaseServer.with()`).
+	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:990-991
+	// at effbe2151, `LevelControlBaseServer.with()`).
 	// [lvldef.FeatureFrequency] is not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
 	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
 	// option (level-control.element.ts:25, :33, :68-71, :127-130). A light
@@ -247,15 +249,20 @@ type PortConfig struct {
 	// keeps StartUpCurrentLevel itself and reports it, but does not apply
 	// it: the level is the host's port's, and a host that powers up its
 	// device applies the value itself. The server that holds its own
-	// level ([New]) applies it at start-up unless it is bridged, as
-	// matter.js skips start-up behaviour only on an endpoint an Aggregator
-	// owns (LevelControlServer.ts:222-245, [HeldConfig.StartUpCurrentLevel]).
+	// level ([New]) applies it at start-up unless it is bridged or
+	// restarts after a software update, the two cases in which matter.js
+	// skips it (LevelControlServer.ts:221-245, [HeldConfig.StartUpCurrentLevel]).
 	Features lvldef.Feature
 	// Transitions, when non-nil, runs the module's transition engine
 	// instead of forwarding the commands (see the package doc). Nil keeps
 	// the hand-off path, where the host ramps natively and RemainingTime
 	// reads 0.
 	Transitions *Transitions
+	// OnOffTransitionTime and DefaultMoveRate are [HeldConfig]'s. The server
+	// holds them, not Source: a command that gives no TransitionTime or no Rate
+	// reaches Source with the attribute's.
+	OnOffTransitionTime *uint16
+	DefaultMoveRate     *spec.Nullable[uint8]
 }
 
 func (HeldConfig) levelConfig() {}
@@ -303,10 +310,14 @@ type Server struct {
 	// ([Server.stepContext]).
 	stepCtx atomic.Pointer[armedContext]
 
-	// mu guards startUp.
+	// mu guards startUp, transitionTime and moveRate.
 	mu sync.Mutex
 	// startUp is StartUpCurrentLevel; nil is null.
 	startUp *uint8
+	// transitionTime is OnOffTransitionTime and moveRate DefaultMoveRate; nil
+	// is an attribute that is not served, fixed at construction.
+	transitionTime *uint16
+	moveRate       *spec.Nullable[uint8]
 	// startUpRule: New applied StartUpCurrentLevel, so a restore applies
 	// it again ([Server.RestoreAttributes]).
 	startUpRule bool
@@ -375,7 +386,10 @@ func newPortServer(cfg PortConfig) (*Server, error) {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	features := cfg.Features
-	s := newServer(sourceOf(cfg.Source), features)
+	s, err := newServer(sourceOf(cfg.Source), features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Transitions != nil {
 		t := *cfg.Transitions
 		// The gate and the "with On/Off" coupling follow the presence of
@@ -394,14 +408,106 @@ const servedFeatures = lvldef.FeatureOnOff | lvldef.FeatureLighting
 // newServer is a server over src advertising features — OO and LT, each
 // optional: every subset is a conformant selection, so the instance has
 // nothing to refuse. MinLevel and MaxLevel are "Rev >= v7, O": served at
-// the revision advertised.
-func newServer(src source, features lvldef.Feature) *Server {
+// the revision advertised. OnOffTransitionTime and DefaultMoveRate are served
+// when they are not nil; a rate of 0 is refused, for the attribute has none.
+func newServer(src source, features lvldef.Feature, transitionTime *uint16, moveRate *spec.Nullable[uint8]) (*Server, error) {
 	s := &Server{src: src, lighting: features&lvldef.FeatureLighting != 0, featureBits: features}
-	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
-		Features:   uint32(features),
-		Attributes: []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel},
-	})
-	return s
+	attributes := []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel}
+	if transitionTime != nil {
+		s.transitionTime = clonePtr(transitionTime)
+		attributes = append(attributes, lvldef.AttrOnOffTransitionTime)
+	}
+	if moveRate != nil {
+		s.moveRate = clonePtr(moveRate)
+		attributes = append(attributes, lvldef.AttrDefaultMoveRate)
+	}
+	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{Features: uint32(features), Attributes: attributes})
+	if moveRate != nil && !moveRate.Null {
+		if _, err := s.inst.CheckSet(lvldef.AttrDefaultMoveRate, moveRate.Value, s.peer); err != nil {
+			return nil, fmt.Errorf("levelcontrol: %w", err)
+		}
+	}
+	return s, nil
+}
+
+// heldValue is the value of an attribute the server keeps itself whatever moves
+// the level — StartUpCurrentLevel, OnOffTransitionTime, DefaultMoveRate — in
+// its stored form, nil for null; ok is false for one that is not served.
+func (s *Server) heldValue(attrID datatype.AttributeID) (value any, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.heldValueLocked(attrID)
+}
+
+func (s *Server) heldValueLocked(attrID datatype.AttributeID) (value any, ok bool) {
+	switch {
+	case attrID == lvldef.AttrStartUpCurrentLevel && s.lighting:
+		if s.startUp != nil {
+			value = *s.startUp
+		}
+		return value, true
+	case attrID == lvldef.AttrOnOffTransitionTime && s.transitionTime != nil:
+		return *s.transitionTime, true
+	case attrID == lvldef.AttrDefaultMoveRate && s.moveRate != nil:
+		if !s.moveRate.Null {
+			value = s.moveRate.Value
+		}
+		return value, true
+	}
+	return nil, false
+}
+
+// setHeldValue sets an attribute of [Server.heldValue] to a checked value in its
+// stored form and reports whether that moved it.
+func (s *Server) setHeldValue(attrID datatype.AttributeID, value any) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if before, ok := s.heldValueLocked(attrID); !ok || before == value {
+		return false
+	}
+	switch attrID {
+	case lvldef.AttrStartUpCurrentLevel:
+		s.startUp = setUint8(value)
+	case lvldef.AttrOnOffTransitionTime:
+		v, _ := value.(uint16)
+		s.transitionTime = &v
+	case lvldef.AttrDefaultMoveRate:
+		v := nullableOf(setUint8(value))
+		s.moveRate = &v
+	}
+	return true
+}
+
+// transitionTimeOr is the TransitionTime a MoveToLevel runs with: its own, or
+// OnOffTransitionTime for a null one (matter.js moveToLevelLogic,
+// LevelControlServer.ts:395 at effbe2151); null where neither gives one.
+func (s *Server) transitionTimeOr(given spec.Nullable[uint16]) spec.Nullable[uint16] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !given.Null || s.transitionTime == nil {
+		return given
+	}
+	return spec.ValueOf(*s.transitionTime)
+}
+
+// moveRateOr is the Rate a Move runs with: its own, or DefaultMoveRate for a null
+// one (matter.js #assertRateValue, LevelControlServer.ts:335-343 at
+// effbe2151); null where neither gives one.
+func (s *Server) moveRateOr(given spec.Nullable[uint8]) spec.Nullable[uint8] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !given.Null || s.moveRate == nil {
+		return given
+	}
+	return *s.moveRate
+}
+
+// nullableOf is v as a nullable, null for nil.
+func nullableOf[T any](v *T) spec.Nullable[T] {
+	if v == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*v)
 }
 
 // minLevel is MinLevel: 1 under the Lighting feature, 0 otherwise
@@ -420,7 +526,7 @@ func (s *Server) optionsMask() uint8 {
 	var mask uint64
 	ctx := s.inst.Context()
 	for i := range lvldef.OptionsBitmapDef.Members {
-		if m := &lvldef.OptionsBitmapDef.Members[i]; m.Conformance.Applicability(ctx) != spec.ApplicabilityNone {
+		if m := &lvldef.OptionsBitmapDef.Members[i]; m.Conformance.Applicability(ctx) != schema.ApplicabilityNone {
 			mask |= m.Mask()
 		}
 	}
@@ -430,13 +536,13 @@ func (s *Server) optionsMask() uint8 {
 // features is the advertised FeatureMap.
 func (s *Server) features() lvldef.Feature { return s.featureBits }
 
-// OnMatterValueChanged implements [contract.ChangeNotifier] by
-// forwarding the host port's own notifier. CurrentLevel carries quality "N ... Q"
-// (element :29-30) and is the attribute this server reports; without
-// this hop a level the device changed by itself — a speaker turned up at
-// the device — would reach a controller only on its next read. Mirrors
-// the forwarding in cluster/modeselect/modeselect_server.go. Returns a
-// no-op unsubscribe when the port cannot notify.
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding the
+// host port's own notifier. CurrentLevel carries quality "N ... Q"
+// (level-control.element.ts:29-32) and is the attribute this server reports;
+// without this hop a level the device changed by itself — a speaker turned up
+// at the device — would reach a controller only on its next read. Mirrors the
+// forwarding in cluster/modeselect/modeselect_server.go. Returns a no-op
+// unsubscribe when the port cannot notify.
 //
 // Under the engine the server reports CurrentLevel itself (see
 // [Server.OnAttributeChange]) and this hop stays silent.
@@ -569,16 +675,8 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 			return nil, false
 		}
 		return s.remainingTime(), true
-	case lvldef.AttrStartUpCurrentLevel:
-		if !s.lighting {
-			return nil, false
-		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.startUp == nil {
-			return nil, true
-		}
-		return *s.startUp, true
+	case lvldef.AttrStartUpCurrentLevel, lvldef.AttrOnOffTransitionTime, lvldef.AttrDefaultMoveRate:
+		return s.heldValue(attrID)
 	default:
 		return s.inst.ReadGlobal(attrID)
 	}
@@ -629,33 +727,31 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		return s.writeOptions(ctx, uint8(n)) //nolint:gosec // a map8 per ValidateWrite
 	case lvldef.AttrOnLevel:
 		return s.writeOnLevel(ctx, nullableUint8Of(v))
-	default: // AttrStartUpCurrentLevel, the last writable attribute
-		next := nullableUint8Of(v)
-		s.mu.Lock()
-		held := equalLevel(s.startUp, next)
-		s.mu.Unlock()
+	default: // the attributes of heldValue, the other writable ones
+		next := storedUint8(v)
+		if n, ok := v.(uint64); ok && attrID == lvldef.AttrOnOffTransitionTime {
+			next = uint16(n) //nolint:gosec // a uint16 per ValidateWrite
+		}
 		// A write of the value in effect changes nothing and leaves the
-		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at db91886c
+		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at effbe2151
 		// #noteIfChanged).
-		if held {
+		if held, _ := s.heldValue(attrID); held == next {
 			return false, nil
 		}
-		if err := s.veto.Check(ctx, attrID, storedUint8(v)); err != nil {
+		if err := s.veto.Check(ctx, attrID, next); err != nil {
 			return false, err
 		}
-		s.mu.Lock()
-		changed := !equalLevel(s.startUp, next)
-		s.startUp = next
-		s.mu.Unlock()
+		changed := s.setHeldValue(attrID, next)
 		if changed {
-			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrStartUpCurrentLevel)
+			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, attrID)
 		}
 		return changed, nil
 	}
 }
 
 // MatterWrite applies the writable attributes: Options and OnLevel
-// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [lvldef.FeatureLighting].
+// ("RW VO"), StartUpCurrentLevel ("RW VM") with [lvldef.FeatureLighting], and
+// OnOffTransitionTime and DefaultMoveRate ("RW VO") where they are served.
 // The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
 // otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
 // OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
@@ -671,11 +767,6 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	return []datatype.AttributeID{attrID}, nil
 }
 
-// equalLevel reports whether two nullable levels are the same value.
-func equalLevel(a, b *uint8) bool {
-	return (a == nil) == (b == nil) && (a == nil || *a == *b)
-}
-
 // peer resolves the MinLevel and MaxLevel bounds of OnLevel's
 // "minLevel to maxLevel".
 func (s *Server) peer(attrID datatype.AttributeID) (any, bool) {
@@ -685,9 +776,8 @@ func (s *Server) peer(attrID datatype.AttributeID) (any, bool) {
 	return lvldef.LevelMax, true
 }
 
-// storedUint8 is a validated value of the three writable attributes —
-// each a (nullable) uint8 or map8 — in its stored form, as the write veto
-// receives it: a uint8, nil for null.
+// storedUint8 is a validated value of a (nullable) uint8 attribute in its
+// stored form, as the write veto receives it: a uint8, nil for null.
 func storedUint8(v any) any {
 	if p := nullableUint8Of(v); p != nil {
 		return *p
@@ -718,9 +808,9 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	// The value in effect, written again, reaches no setter and changes
 	// nothing; another reaches the setter, advances the DataVersion and is
 	// reported to the server's listeners, whatever the host's state reads
-	// when the setter returns (Datasource.ts:1672-1673, :1692-1708 at
-	// db91886c #noteIfChanged; LevelControlServer.ts:253-255 reacts to no
-	// Options write).
+	// when the setter returns (Datasource.ts:1672-1673, :1692-1708
+	// #noteIfChanged; LevelControlServer.ts:275-277 reacts to OnOff alone;
+	// both at effbe2151).
 	if s.src.Options(ctx) == options {
 		return false, nil
 	}
@@ -734,8 +824,8 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	return true, nil
 }
 
-// writeOnLevel forwards an OnLevel write. A null clears the on-level,
-// which the spec reads as "it has no effect" (resource :146-149).
+// writeOnLevel forwards an OnLevel write. A null clears the on-level, which
+// the spec reads as "it has no effect" (level-control.resource.ts:146-149).
 func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, err error) {
 	if s.src == nil {
 		return false, errNoSource("OnLevel write")
@@ -790,8 +880,8 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	}
 }
 
-// invokeMoveToLevel handles MoveToLevel (0x0) and MoveToLevelWithOnOff
-// (0x4), which share a payload (element :101, type "MoveToLevel").
+// invokeMoveToLevel handles MoveToLevel (0x0) and MoveToLevelWithOnOff (0x4),
+// which share a payload (level-control.element.ts:101, type "MoveToLevel").
 func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := moveToLevelRequestFrom(cmdID, name, fields)
@@ -799,12 +889,13 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 		return nil, err
 	}
 	if req.Level > lvldef.LevelMax {
-		// constraint "max 254" (element :74).
+		// constraint "max 254" (level-control.element.ts:73).
 		return nil, spec.Errorf(contract.StatusConstraintError, "levelcontrol: %s Level %d violates constraint max %d", name, req.Level, lvldef.LevelMax)
 	}
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
+	req.TransitionTime = s.transitionTimeOr(req.TransitionTime)
 	s.readStart(ctx)
 	if s.engine != nil {
 		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == lvldef.CmdMoveToLevelWithOnOff))
@@ -818,7 +909,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 }
 
 // invokeMove handles Move (0x1) and MoveWithOnOff (0x5), which share a
-// payload (element :105, type "Move").
+// payload (level-control.element.ts:105, type "Move").
 func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := moveRequestFrom(cmdID, name, fields)
@@ -833,6 +924,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		// `Illegal move rate of 0`, Status.InvalidCommand.
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal move rate of 0", name)
 	}
+	req.Rate = s.moveRateOr(req.Rate)
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
@@ -852,7 +944,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 }
 
 // invokeStep handles Step (0x2) and StepWithOnOff (0x6), which share a
-// payload (element :109, type "Step").
+// payload (level-control.element.ts:109, type "Step").
 func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := stepRequestFrom(cmdID, name, fields)
@@ -888,7 +980,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 }
 
 // invokeStop handles Stop (0x3) and StopWithOnOff (0x7), which share a
-// payload (element :113, type "Stop").
+// payload (level-control.element.ts:113, type "Stop").
 func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := stopRequestFrom(cmdID, name, fields)
@@ -942,14 +1034,13 @@ func (s *Server) finish(name string, err error) (any, error) {
 }
 
 // assertCurrentLevelKnown is matter.js #assertCurrentLevelKnown
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:363-370
-// at effbe2151, called in move, moveWithOnOff, step and stepWithOnOff
-// :418, :439, :492, :518): Move and Step change the level relative to
-// CurrentLevel, so a null one answers FAILURE before Options, on every
-// path — the engine's and the hand-off's.
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:363-370 at
+// effbe2151, called in move, moveWithOnOff, step and stepWithOnOff :418,
+// :439, :492, :518): FAILURE for a null CurrentLevel, before Options and on
+// every path, the engine's and the hand-off's.
 func (s *Server) assertCurrentLevelKnown(ctx context.Context, name string) error {
 	if _, known := s.src.CurrentLevel(ctx); !known {
-		return spec.Errorf(contract.StatusFailure, "levelcontrol: cannot execute %s: CurrentLevel is null, so there is no level to move from", name)
+		return spec.Errorf(contract.StatusFailure, "levelcontrol: %s starts from CurrentLevel, which is null", name)
 	}
 	return nil
 }
@@ -996,9 +1087,9 @@ func commandName(cmdID datatype.CommandID) string {
 	}
 }
 
-// checkMoveMode refuses a MoveMode outside MoveModeEnum. The field
-// carries constraint "desc" (element :82) and the enum defines exactly
-// Up (0x0) and Down (0x1) (element :131-135), so a third value names no
+// checkMoveMode refuses a MoveMode outside MoveModeEnum. The field carries
+// constraint "desc" (level-control.element.ts:81) and the enum defines
+// exactly Up (0x0) and Down (0x1) (:131-135), so a third value names no
 // direction — forwarding it would let a host pick one.
 func checkMoveMode(name string, mode lvldef.MoveModeEnum) error {
 	if mode != lvldef.MoveModeUp && mode != lvldef.MoveModeDown {
@@ -1008,7 +1099,7 @@ func checkMoveMode(name string, mode lvldef.MoveModeEnum) error {
 }
 
 // checkStepMode mirrors [checkMoveMode] for StepModeEnum
-// (element :90, :136-140).
+// (level-control.element.ts:89, :136-140).
 func checkStepMode(name string, mode lvldef.StepModeEnum) error {
 	if mode != lvldef.StepModeUp && mode != lvldef.StepModeDown {
 		return spec.Errorf(contract.StatusConstraintError, "levelcontrol: %s StepMode %d is not in StepModeEnum", name, mode)
@@ -1022,8 +1113,8 @@ func checkStepMode(name string, mode lvldef.StepModeEnum) error {
 // definition decoder hands over (bridge/fields_definition.go, with the
 // fallbacks of notes/parity/by_design.md
 // BD-Matter-LevelControl-LenientDecoders) and what an in-process caller
-// builds. The WithOnOff request is carried over to the plain one the
-// engine drives: both share a payload (element :101).
+// builds. The WithOnOff request is carried over to the plain one the engine
+// drives: both share a payload (level-control.element.ts:101).
 func moveToLevelRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveToLevelRequest, error) {
 	if cmdID == lvldef.CmdMoveToLevelWithOnOff {
 		r, err := requestOf[lvldef.MoveToLevelWithOnOffRequest](name, fields)
@@ -1032,8 +1123,8 @@ func moveToLevelRequestFrom(cmdID datatype.CommandID, name string, fields any) (
 	return requestOf[lvldef.MoveToLevelRequest](name, fields)
 }
 
-// moveRequestFrom mirrors [moveToLevelRequestFrom] for Move /
-// MoveWithOnOff (element :105).
+// moveRequestFrom mirrors [moveToLevelRequestFrom] for Move /MoveWithOnOff
+// (level-control.element.ts:105).
 func moveRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.MoveRequest, error) {
 	if cmdID == lvldef.CmdMoveWithOnOff {
 		r, err := requestOf[lvldef.MoveWithOnOffRequest](name, fields)
@@ -1042,8 +1133,8 @@ func moveRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.
 	return requestOf[lvldef.MoveRequest](name, fields)
 }
 
-// stepRequestFrom mirrors [moveToLevelRequestFrom] for Step /
-// StepWithOnOff (element :109).
+// stepRequestFrom mirrors [moveToLevelRequestFrom] for Step /StepWithOnOff
+// (level-control.element.ts:109).
 func stepRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StepRequest, error) {
 	if cmdID == lvldef.CmdStepWithOnOff {
 		r, err := requestOf[lvldef.StepWithOnOffRequest](name, fields)
@@ -1052,8 +1143,8 @@ func stepRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.
 	return requestOf[lvldef.StepRequest](name, fields)
 }
 
-// stopRequestFrom mirrors [moveToLevelRequestFrom] for Stop /
-// StopWithOnOff (element :113).
+// stopRequestFrom mirrors [moveToLevelRequestFrom] for Stop /StopWithOnOff
+// (level-control.element.ts:113).
 func stopRequestFrom(cmdID datatype.CommandID, name string, fields any) (lvldef.StopRequest, error) {
 	if cmdID == lvldef.CmdStopWithOnOff {
 		r, err := requestOf[lvldef.StopWithOnOffRequest](name, fields)

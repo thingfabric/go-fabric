@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -70,7 +70,7 @@ func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 			if !last.Equal(t0) {
 				t.Fatalf("the last report moved to %v after a drain that sent nothing, want %v", last, t0)
 			}
-			sub.markDirty(attrPath)
+			sub.markDirty([]im.ConcreteAttributePath{attrPath})
 			if work, due := sub.drainDue(now, src, false); !due || len(work.paths) != 1 || len(work.events) != 0 {
 				t.Fatalf("the dirty attribute past its floor is held back: due=%v, work %+v, want its 1 path", due, work)
 			}
@@ -92,7 +92,7 @@ func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 		}
 		t0 := time.Unix(1_800_000_000, 0)
 		sub.TouchLastReport(t0)
-		n := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01}).Number
+		n := appended(log, im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01}).Number
 		m.OnEventFired(EventFiring{Path: eventPath, Number: n, Priority: im.EventPriorityInfo})
 		now := t0.Add(11 * time.Second)
 		if work, due := sub.drainDue(now, log, false); !due || len(work.events) != 1 {

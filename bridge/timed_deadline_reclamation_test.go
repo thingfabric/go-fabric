@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -26,15 +26,14 @@ import (
 // timedDeadlineCount reports how many entries the table currently holds.
 func timedDeadlineCount(r *exchangeRouting) int {
 	n := 0
-	r.timedDeadlines.Range(func(_, _ any) bool {
+	for range r.timedDeadlines.All() {
 		n++
-		return true
-	})
+	}
 	return n
 }
 
 // hasTimedDeadline reports whether the table holds an entry for key.
-func hasTimedDeadline(r *exchangeRouting, key timedKey) bool {
+func hasTimedDeadline(r *exchangeRouting, key mrp.ExchangeKey) bool {
 	_, ok := r.timedDeadlines.Load(key)
 	return ok
 }
@@ -50,13 +49,13 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
-		abandoned := timedKey{sessionID: 11, exchangeID: 1}
-		inFlight := timedKey{sessionID: 12, exchangeID: 2}
+		abandoned := mrp.ExchangeKey{SessionID: 11, ExchangeID: 1}
+		inFlight := mrp.ExchangeKey{SessionID: 12, ExchangeID: 2}
 		b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
 		b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest),
 			encodeReliabilityTestTimedRequest(t, 5000),
@@ -86,7 +85,7 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 func TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		abandoned := timedKey{sessionID: 21, exchangeID: 3}
+		abandoned := mrp.ExchangeKey{SessionID: 21, ExchangeID: 3}
 		b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
 			// The pump goroutine only runs when a tracker is wired before
 			// Start, exactly as the daemon wires it.
@@ -109,14 +108,14 @@ func TestInboundCloseSessionStatusReport_DropsTimedDeadlines(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionRegistry(&fakeSessionRegistry{})
 
-		closing := timedKey{sessionID: 9, exchangeID: 4}
-		surviving := timedKey{sessionID: 10, exchangeID: 4}
+		closing := mrp.ExchangeKey{SessionID: 9, ExchangeID: 4}
+		surviving := mrp.ExchangeKey{SessionID: 10, ExchangeID: 4}
 		b.routing.timedDeadlines.Store(closing, time.Now().Add(30*time.Second))
 		b.routing.timedDeadlines.Store(surviving, time.Now().Add(30*time.Second))
 
 		hdr := &message.Header{SessionID: 9, MessageCounter: 1}
 		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
-		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // Errors.
@@ -71,17 +73,16 @@ type Advertiser interface {
 // memory. Used by tests and by the daemon during the boot phase
 // before the network stack is up.
 type Noop struct {
-	// mu guards items and order.
-	mu    sync.RWMutex
-	items map[string]Service
-	// order is the publish order of items' keys; a re-published key keeps
-	// its place. Active lists in this order, as [Responder.Active] does.
-	order []string
+	// mu guards items.
+	mu sync.RWMutex
+	// items is in publish order; a re-published key keeps its place.
+	// Active lists in this order, as [Responder.Active] does.
+	items ordered.Map[string, Service]
 }
 
 // NewNoop returns an empty no-op advertiser.
 func NewNoop() *Noop {
-	return &Noop{items: make(map[string]Service)}
+	return &Noop{}
 }
 
 // Publish implements [Advertiser].
@@ -89,26 +90,19 @@ func (n *Noop) Publish(_ context.Context, svc Service) error {
 	if err := svc.Validate(); err != nil {
 		return err
 	}
-	key := noopKey(svc.InstanceName, svc.ServiceType)
 	n.mu.Lock()
-	if _, replacing := n.items[key]; !replacing {
-		n.order = append(n.order, key)
-	}
-	n.items[key] = svc
+	n.items.Set(noopKey(svc.InstanceName, svc.ServiceType), svc)
 	n.mu.Unlock()
 	return nil
 }
 
 // Withdraw implements [Advertiser].
 func (n *Noop) Withdraw(_ context.Context, instanceName, serviceType string) error {
-	key := noopKey(instanceName, serviceType)
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	if _, ok := n.items[key]; !ok {
+	if _, ok := n.items.Delete(noopKey(instanceName, serviceType)); !ok {
 		return fmt.Errorf("%w: %s/%s", ErrServiceNotFound, instanceName, serviceType)
 	}
-	delete(n.items, key)
-	n.order = slices.DeleteFunc(n.order, func(k string) bool { return k == key })
 	return nil
 }
 
@@ -117,11 +111,7 @@ func (n *Noop) Withdraw(_ context.Context, instanceName, serviceType string) err
 func (n *Noop) Active() []Service {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	out := make([]Service, 0, len(n.order))
-	for _, k := range n.order {
-		out = append(out, n.items[k])
-	}
-	return out
+	return slices.AppendSeq(make([]Service, 0, n.items.Len()), n.items.Values())
 }
 
 // Enabled implements [Advertiser]: a Noop advertiser publishes nothing.

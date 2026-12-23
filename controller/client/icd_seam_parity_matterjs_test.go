@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -7,57 +7,105 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/core"
+	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// observeICDRegistrations is cluster/core's hook (internal/coreseam, form
-// V), asserted once at the test package's initialisation.
-//
-//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
-var observeICDRegistrations = coreseam.ObserveICDRegistrations.(func(*core.ICDManagement, func(register bool) error))
-
 // icdCommands counts the RegisterClient and UnregisterClient commands the
-// device's ICDManagement server receives and refuses RegisterClient while
-// refuse is set — matter.js's CountingIcdServer and RefusingIcdServer
-// (IcdClientTest.ts:265-274, :298-312 at db91886c), installed through
-// internal/coreseam.ObserveICDRegistrations.
+// device's ICDManagement server receives — by the span the node opens for
+// each — and refuses RegisterClient while refuse is set, its store refusing
+// the registration: matter.js's CountingIcdServer and RefusingIcdServer
+// (IcdClientTest.ts:265-274, IcdClientTest.ts:298-312 at effbe2151).
 type icdCommands struct {
 	mu                             sync.Mutex
 	registrations, unregistrations int
 	refuse                         bool
 }
 
-func (p *icdPair) countICDCommands(t *testing.T) *icdCommands {
+// watch puts c between the device and its store and into its tracer.
+func (c *icdCommands) watch(t *testing.T, cfg *node.Config) {
 	t.Helper()
-	c := &icdCommands{}
-	srv := p.device().Root().ICDManagement
-	if srv == nil {
-		t.Fatal("the device has no ICDManagement server")
+	ports, ok := cfg.Store.(node.StorePorts)
+	if !ok {
+		t.Fatalf("the device's store is %T, want the site's in-memory ports", cfg.Store)
 	}
-	observeICDRegistrations(srv, func(register bool) error {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if register {
-			c.registrations++
-			if c.refuse {
-				return errors.New("refusing registration")
-			}
-			return nil
-		}
-		c.unregistrations++
-		return nil
-	})
-	return c
+	mem, ok := ports.Credentials.(*memstore.Store)
+	if !ok {
+		t.Fatalf("the device's credential store is %T, want memstore", ports.Credentials)
+	}
+	ports.Credentials = refusingICDStore{Store: mem, c: c}
+	cfg.Store, cfg.Tracer = ports, icdCommandTracer{c}
 }
+
+// refusingICDStore is the device's store, which takes no registration while
+// its commands are to be refused.
+type refusingICDStore struct {
+	*memstore.Store
+	c *icdCommands
+}
+
+func (s refusingICDStore) ReplaceICDRegistrations(ctx context.Context, f datatype.FabricIndex, regs []store.ICDRegistration) error {
+	s.c.mu.Lock()
+	refuse := s.c.refuse
+	s.c.mu.Unlock()
+	if refuse {
+		return errors.New("refusing registration")
+	}
+	return s.Store.ReplaceICDRegistrations(ctx, f, regs)
+}
+
+// icdCommandTracer is a [contract.Tracer] that counts into c.
+type icdCommandTracer struct{ c *icdCommands }
+
+func (t icdCommandTracer) StartSpan(ctx context.Context, name string, _ contract.SpanStart) (context.Context, contract.Span) {
+	return ctx, &icdCommandSpan{c: t.c, command: name == contract.SpanClusterInvoke}
+}
+
+type icdCommandSpan struct {
+	c       *icdCommands
+	command bool
+}
+
+func (s *icdCommandSpan) Recording() bool { return s.command }
+
+func (s *icdCommandSpan) SetAttributes(attrs ...slog.Attr) {
+	if !s.command {
+		return
+	}
+	at := map[string]uint64{}
+	for _, a := range attrs {
+		if a.Value.Kind() == slog.KindUint64 {
+			at[a.Key] = a.Value.Uint64()
+		}
+	}
+	if at[contract.TraceCluster] != uint64(icddef.ClusterID) {
+		return
+	}
+	s.c.mu.Lock()
+	defer s.c.mu.Unlock()
+	switch datatype.CommandID(at[contract.TraceCommand]) { //nolint:gosec // the module's own command id
+	case icddef.CmdRegisterClient:
+		s.c.registrations++
+	case icddef.CmdUnregisterClient:
+		s.c.unregistrations++
+	}
+}
+
+func (*icdCommandSpan) AddEvent(string, ...slog.Attr) {}
+func (*icdCommandSpan) Fail(error)                    {}
+func (*icdCommandSpan) End()                          {}
 
 func (c *icdCommands) counts() (registrations, unregistrations int) {
 	c.mu.Lock()
@@ -77,17 +125,16 @@ func (c *icdCommands) setRefuse(on bool) {
 	c.mu.Unlock()
 }
 
-// sleepingLITPeer is IcdClientTest.ts:318-336 sleepingLitPeer: a LIT peer
-// registered under a subject the subscription does not cover, asleep and
-// silenced, its command counts reset.
+// sleepingLITPeer is sleepingLitPeer (IcdClientTest.ts:318-334): a LIT peer
+// asleep and silenced, registered so that it does send Check-Ins, its command
+// counts reset.
 func sleepingLITPeer(t *testing.T) (*icdPair, *icdCommands) {
 	t.Helper()
 	p := registeredLITPair(t)
-	cmds := p.countICDCommands(t)
 	p.silence(true)
 	p.advance(t, 6*time.Second)
-	cmds.reset()
-	return p, cmds
+	p.commands.reset()
+	return p, p.commands
 }
 
 // restored is the registry's node of p after a controller restart.
@@ -105,21 +152,22 @@ func (p *icdPair) restarted(t *testing.T) *client.Node {
 
 // TestIcdClientSeamParity holds the IcdClientTest.ts cases of the seam
 // wave (issue #396): a device that refuses or counts its registration
-// commands (internal/coreseam.ObserveICDRegistrations), a controller
+// commands (icdCommands), a controller
 // restarted across a pending key or an abandoned unregister
 // (fabrictest.Controller.Restart), a sleeping peer (fabrictest.Network.Filter
 // dropping the device's datagrams). A port of
-// packages/node/test/behavior/system/icd/IcdClientTest.ts at 862ad75f; each
+// packages/node/test/behavior/system/icd/IcdClientTest.ts at effbe2151; each
 // case names its lines.
 func TestIcdClientSeamParity(t *testing.T) {
 	t.Parallel()
 
 	t.Run("keeps the pending key when the device refuses the refresh, and offers it again", func(t *testing.T) {
 		t.Parallel()
-		// :982-1018.
+		// IcdClientTest.ts:982-1018.
 		p, log := icdLogPair(t)
 		p.register(t, uncovered)
-		cmds := p.countICDCommands(t)
+		cmds := p.commands
+		cmds.reset()
 		p.requestRefreshOnNextCheckIn(t)
 		oldKey := p.deviceKey(t)
 		cmds.setRefuse(true)
@@ -149,10 +197,10 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("decrypts Check-Ins under the pending key after a controller restart", func(t *testing.T) {
 		t.Parallel()
-		// :1020-1051: the refresh's response is lost (every datagram of the
-		// device dropped once its key changed), the controller restarts
-		// with the pending key stored, and a Check-In under the device's
-		// new key confirms it.
+		// IcdClientTest.ts:1020-1051: the refresh's response is lost (every
+		// datagram of the device dropped once its key changed), the
+		// controller restarts with the pending key stored, and a Check-In
+		// under the device's new key confirms it.
 		p := newICDPair(t, icdPairOptions{controller: fabrictest.ControllerOptions{
 			Registry: func(rc *client.RegistryConfig) { rc.AutoStart = true },
 		}})
@@ -178,8 +226,8 @@ func TestIcdClientSeamParity(t *testing.T) {
 		got := &checkIns{}
 		n.ICD().OnCheckIn(got.record)
 		for i := 0; got.n() == 0; i++ {
-			// The device's Check-In back-off skips a wake after its
-			// unanswered Check-Ins (:1043).
+			// Unanswered Check-Ins make the device pass over a wake
+			// (IcdClientTest.ts:1043).
 			if i == 4 {
 				t.Fatal("no Check-In under the pending key")
 			}
@@ -193,7 +241,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("keeps the registration when unregister() gives up on a peer that does not wake", func(t *testing.T) {
 		t.Parallel()
-		// :1529-1543.
+		// IcdClientTest.ts:1529-1543.
 		p, _ := sleepingLITPeer(t)
 		ending := start(func() error { return p.icd().Unregister(parityCtx(t)) })
 		p.advance(t, 2*time.Hour)
@@ -212,7 +260,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("keeps the stored registration when closing abandons an unregister() parked on a sleeping peer", func(t *testing.T) {
 		t.Parallel()
-		// :1585-1599.
+		// IcdClientTest.ts:1585-1599.
 		p, _ := sleepingLITPeer(t)
 		reg, _ := p.icd().Registration()
 		ending := start(func() error { return p.icd().Unregister(parityCtx(t)) })
@@ -227,7 +275,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("forget() ends an unregister() parked on a sleeping peer", func(t *testing.T) {
 		t.Parallel()
-		// :1636-1648.
+		// IcdClientTest.ts:1636-1648.
 		p, cmds := sleepingLITPeer(t)
 		ending := start(func() error { return p.icd().Unregister(parityCtx(t)) })
 		p.settle(t)
@@ -250,7 +298,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("clears the registration when closing abandons an unregister() whose request went out", func(t *testing.T) {
 		t.Parallel()
-		// :1677-1694.
+		// IcdClientTest.ts:1677-1694.
 		p := newICDPair(t, icdPairOptions{})
 		p.register(t, client.ICDRegisterOptions{})
 		p.silence(true)
@@ -265,7 +313,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("forget() after unregister() cleared locally leaves its UnregisterClient running", func(t *testing.T) {
 		t.Parallel()
-		// :1803-1818.
+		// IcdClientTest.ts:1803-1818.
 		p := newICDPair(t, icdPairOptions{})
 		p.register(t, client.ICDRegisterOptions{})
 		p.silence(true)
@@ -283,7 +331,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("joins a second unregister() of a sleeping peer and sends one UnregisterClient", func(t *testing.T) {
 		t.Parallel()
-		// :1856-1870.
+		// IcdClientTest.ts:1856-1870.
 		p, cmds := sleepingLITPeer(t)
 		first := start(func() error { return p.icd().Unregister(parityCtx(t)) })
 		second := start(func() error { return p.icd().Unregister(parityCtx(t)) })
@@ -304,9 +352,9 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("stores the offset of an old-key Check-In that arrives while a refresh waits", func(t *testing.T) {
 		t.Parallel()
-		// :1872-1893: every datagram to the device is dropped while a key is
-		// pending, so the refresh waits; a second Check-In under the old key
-		// moves the stored offset to the fabric feed's.
+		// IcdClientTest.ts:1872-1893: every datagram to the device is dropped
+		// while a key is pending, so the refresh waits; a second Check-In
+		// under the old key moves the stored offset to the fabric feed's.
 		p, log := icdLogPair(t)
 		p.register(t, uncovered)
 		p.requestRefreshOnNextCheckIn(t)
@@ -334,7 +382,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 
 	t.Run("recreates the running subscription on the first registration-induced SIT→LIT flip", func(t *testing.T) {
 		t.Parallel()
-		// :2558-2594: a DSLS peer subscribed while SIT holds no
+		// IcdClientTest.ts:2558-2594: a DSLS peer subscribed while SIT holds no
 		// wakefulness; its runtime SIT→LIT flip auto-registers, and the
 		// running subscription is recreated under a new id, active.
 		p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true)})

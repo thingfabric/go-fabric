@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdPeerScheduleTest.ts at
-// 862ad75f: a LIT peer's active mode after a Check-In, other activity and a
+// effbe2151: a LIT peer's active mode after a Check-In, other activity and a
 // StayActive promise, and the deadline of its next Check-In.
 package icd_test
 

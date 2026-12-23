@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -85,7 +85,7 @@ func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contrac
 	s.cut = cutOf(candidates, kept)
 	// A removed cluster takes its declaration's hooks with it.
 	for id := range s.cut.clusters {
-		delete(s.attach, id)
+		s.at(id).attach = nil
 	}
 	built := make(map[datatype.ClusterID]contract.ClusterServer, len(t.Servers))
 	sibling := func(id datatype.ClusterID) contract.ClusterServer { return built[id] }
@@ -94,8 +94,8 @@ func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contrac
 		if !s.composes(r) || s.cut.clusters[r.ID] {
 			continue
 		}
-		srv, ok := s.servers[r.ID]
-		if !ok {
+		srv := s.at(r.ID).server
+		if srv == nil {
 			if srv, err = defaultServer(ctx, t, r, s, sibling); err != nil {
 				return nil, rep, err
 			}
@@ -112,7 +112,7 @@ func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contrac
 	// own (MutableEndpoint.ts:95-110 extends the type's behaviors).
 	for _, id := range s.serverOrder {
 		if _, listed := t.Server(id); !listed && !s.cut.clusters[id] {
-			servers = append(servers, s.servers[id])
+			servers = append(servers, s.at(id).server)
 		}
 	}
 	return servers, rep, nil
@@ -123,11 +123,11 @@ func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contrac
 // source projects, and one the type mandates, the host opted in or the
 // host supplies.
 func (s *settings) composes(r *ClusterRequirement) bool {
-	if _, ok := assemblerMounted[r.ID]; ok || s.measured[r.ID] {
+	if _, ok := assemblerMounted[r.ID]; ok || s.at(r.ID).measured {
 		return false
 	}
-	_, host := s.servers[r.ID]
-	return host || r.Mandatory || s.optional[r.ID]
+	c := s.at(r.ID)
+	return c.server != nil || r.Mandatory || c.optIn
 }
 
 // candidatesOf lists the elements the device layer decides for a device of
@@ -153,7 +153,7 @@ func candidatesOf(t *Type, s *settings, key string) []surface.Element {
 			Endpoint: key, Cluster: r.ID, Kind: surface.KindCluster, ID: uint32(r.ID),
 			Provenance: origin, Mandatory: r.Mandatory,
 		})
-		if _, host := s.servers[r.ID]; host || r.Definition == nil {
+		if s.at(r.ID).server != nil || r.Definition == nil {
 			// A host's server decides its own features and elements; a
 			// cluster without a definition fails in defaultServer.
 			continue
@@ -207,9 +207,9 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 	def := r.Definition
 	mandated := clusterMandatedFeatures(def)
 	features := defaultSelection(r)
-	sel, selected := s.features[r.ID]
-	if selected {
-		features = sel
+	stated := s.at(r.ID)
+	if stated.features != nil {
+		features = *stated.features
 	}
 	ahead := aheadByCluster[r.ID]
 	var out []surface.Element
@@ -224,7 +224,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 			el.Provenance, el.Mandatory = surface.ProvenanceDeviceType, true
 		case mandated&bit != 0:
 			el.Provenance, el.Mandatory = surface.ProvenanceClusterMandatory, true
-		case !selected && serverEnabledFeatures[r.ID]&bit != 0:
+		case stated.features == nil && serverEnabledFeatures[r.ID]&bit != 0:
 			el.Provenance = surface.ProvenanceKitDefault
 		default:
 			el.Mandatory = spec.CheckFeatures(def, features&^bit) != nil
@@ -252,13 +252,13 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 				continue
 			}
 			el := surface.Element{Endpoint: key, Cluster: r.ID, Kind: kind, ID: id, Provenance: surface.ProvenanceHostDeclared}
-			if c, ok := conformanceOf(def, kind, id); ok && c.Applicability(ctx) == spec.ApplicabilityMandatory {
+			if c, ok := conformanceOf(def, kind, id); ok && c.Applicability(ctx) == schema.ApplicabilityMandatory {
 				el.Provenance, el.Mandatory = surface.ProvenanceClusterMandatory, true
 			}
 			elements[elementID{kind, id}] = el
 		}
 	}
-	for _, extra := range []specserver.Selection{s.elements[r.ID], s.implied[r.ID]} {
+	for _, extra := range []specserver.Selection{stated.elements, stated.implied} {
 		declared(surface.KindAttribute, plainIDs(extra.Attributes))
 		declared(surface.KindCommand, plainIDs(extra.Commands))
 		declared(surface.KindEvent, plainIDs(extra.Events))
@@ -283,7 +283,7 @@ var requirementKind = map[schema.RequirementElement]surface.Kind{
 
 // conformanceOf returns the conformance of an element of def; false for
 // an element def does not define.
-func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (spec.Conformance, bool) {
+func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (schema.Conformance, bool) {
 	switch kind {
 	case surface.KindAttribute:
 		if a := def.Attribute(datatype.AttributeID(id)); a != nil {
@@ -299,7 +299,7 @@ func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (spec.Confor
 		}
 	default:
 	}
-	return spec.Conformance{}, false
+	return schema.Conformance{}, false
 }
 
 // surfaceCut is what the policy chain removed, by cluster: whole

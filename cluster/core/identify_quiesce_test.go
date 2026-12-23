@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -17,11 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The MatterClose tests below are this module's own: matter.js has no
-// test of IdentifyServer's dispose to port — its IdentifyServerTest.ts
-// holds only TriggerEffect cases (packages/node/test/behaviors/identify/
-// IdentifyServerTest.ts:36-160 at db91886c). Each runs in a synctest
-// bubble, on the server's default clock: the bubble's clock is virtual,
+// The MatterClose tests below are this module's own. The cases of
+// packages/node/test/behaviors/identify/IdentifyServerTest.ts:303-360
+// (matter.js at effbe2151; close and reset) stand in
+// identify_lifecycle_parity_matterjs_test.go and identify_close_test.go.
+// Each test runs in a synctest bubble, on the server's default clock: the bubble's clock is virtual,
 // and synctest.Test fails when a goroutine of the server is left behind.
 
 // recordingIdentify (identify_handler_parity_matterjs_test.go) records

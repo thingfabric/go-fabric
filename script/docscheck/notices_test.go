@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package docscheck
 
@@ -47,9 +47,9 @@ var noticesPlatforms = []struct{ goos, goarch string }{
 // modules `go list -deps` reaches from the packages a consumer imports —
 // every package outside script/, internal/ and examples/, tests excluded —
 // on any of noticesPlatforms (the union, each measured with CGO_ENABLED=0,
-// GOOS and GOARCH set for its go command, so the verdict does not depend
-// on the machine running the test). The table called modernc.org/sqlite
-// and its eight dependencies test-only while package store linked the
+// GOOS and GOARCH set for its go command, so the verdict is the same on every
+// machine). The table called modernc.org/sqlite and its eight dependencies
+// test-only while package store linked the
 // driver (review II, R2-P5-sup-06); measured on darwin alone it was red on
 // every linux runner (DR5a-ci-01).
 //

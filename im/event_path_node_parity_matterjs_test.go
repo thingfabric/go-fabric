@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im_test
 
@@ -15,7 +15,7 @@ import (
 
 // An event path's node id is evaluated as an attribute path's is. Mirrors
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts at
-// db91886c: a concrete path naming another node answers UnsupportedNode
+// effbe2151: a concrete path naming another node answers UnsupportedNode
 // before any access check (#addConcrete :159-162), a wildcard path naming
 // another node selects nothing (#addWildcard :138-140); the node's id is
 // its id on the session's fabric, UNSPECIFIED without one

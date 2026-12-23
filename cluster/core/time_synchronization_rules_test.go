@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
 // The rules of the TimeSynchronization features beyond chip's unit tests,
-// read from TimeSynchronizationCluster.cpp at 6170af84: the four command
-// handlers' statuses and events (:1138-1275), the list rules
-// (:619-816), LocalTime (:874-1007), the fabric removal (:1020-1028), the
-// command lists (:1066-1107) and the stored state (:333-353).
+// read from TimeSynchronizationCluster.cpp at 043d5633: the four command
+// handlers' statuses and events (:1141-1278), the list rules
+// (:621-818), LocalTime (:877-1010), the fabric removal (:1023-1031), the
+// command lists (:1069-1110) and the stored state (:333-353).
 
 import (
 	"context"
@@ -97,7 +97,7 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 		if r, ok := resp.(tsdef.SetTimeZoneResponse); !ok || !r.DstOffsetRequired {
 			t.Errorf("%s: response %+v, want DSTOffsetRequired", label, resp)
 		}
-		// The DST list is cleared for the new zone (:1203-1208).
+		// The DST list is cleared for the new zone (TimeSynchronizationCluster.cpp:1206-1211).
 		if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventDstTableEmpty) {
 			t.Errorf("%s: events %v, want DSTTableEmpty", label, ids)
 		}
@@ -166,7 +166,7 @@ func decodeSetTimeZone(t *testing.T, req tsdef.SetTimeZoneRequest) any {
 	return fields
 }
 
-// A changed active offset emits TimeZoneStatus (:661-723, :1180-1184); an
+// A changed active offset emits TimeZoneStatus (TimeSynchronizationCluster.cpp:663-725, TimeSynchronizationCluster.cpp:1183-1187); an
 // empty list restores the default entry.
 func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 	t.Parallel()
@@ -195,7 +195,7 @@ func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 }
 
 // With a database that knows the zone, SetTimeZone takes its DST offsets
-// and answers DSTOffsetRequired false with DSTStatus(true) (:1189-1200).
+// and answers DSTOffsetRequired false with DSTStatus(true) (SetTimeZoneResponse, TimeSynchronizationCluster.cpp:1192-1203).
 func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	t.Parallel()
 	full := tsdef.TimeZoneDatabaseFull
@@ -260,7 +260,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 
 // LocalTime adds the zone's offset and the DST offset in effect; the last
 // DST offset expiring empties the list (DSTTableEmpty) and LocalTime turns
-// null (:951-1007).
+// null (UpdateDSTOffsetState, TimeSynchronizationCluster.cpp:954-1010).
 func TestTimeSyncLocalTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -370,7 +370,7 @@ func TestTimeSyncFabricRemoved(t *testing.T) {
 	}
 }
 
-// The state survives a restart on the same store (chip's Startup, :333-353),
+// The state survives a restart on the same store (chip's Startup, TimeSynchronizationCluster.cpp:333-353),
 // and NTPServerAvailable follows its setter.
 func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	t.Parallel()
@@ -454,7 +454,7 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 			t.Errorf("%s: %v, TimeNotAccepted %v", label, err, tc.notAccepted)
 		}
 		// Success sets the node's UTC to the request's time with its
-		// granularity and TimeSource Admin (:1127-1131); a refusal leaves
+		// granularity and TimeSource Admin (TimeSynchronizationCluster.cpp:1130-1134); a refusal leaves
 		// it.
 		after, _ := srv.UTC()
 		if tc.want != contract.StatusSuccess {

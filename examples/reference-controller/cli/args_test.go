@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cli
 
@@ -79,7 +79,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"invoke", "1", "*/OnOff/On"}, "a command path is concrete"},
 		{[]string{"invoke", "1", "1/OnOff/Bogus"}, `has no command "Bogus"`},
 		{[]string{"invoke", "1", "1/0xFFF1FC00/Bogus"}, "no definition"},
-		{[]string{"invoke", "1", "1/LevelControl/MoveToLevel", "{}"}, "is required"},
+		{[]string{"invoke", "1", "1/LevelControl/MoveToLevel", "{}"}, "no Level"},
 		{[]string{"subscribe", "1"}, "usage: subscribe"},
 		{[]string{"subscribe", "1", "1/OnOff/Bogus"}, "has no attribute"},
 		{[]string{"group"}, "usage: group"},
@@ -165,15 +165,15 @@ func TestArguments(t *testing.T) {
 	}
 
 	e := &env{stdin: strings.NewReader("yes\n"), stdout: &bytes.Buffer{}, opts: defaultOptions()}
-	for mode, want := range map[string]bool{"accept": true, "reject": false} {
+	for mode, want := range map[string]attestation.OnFindings{"accept": attestation.Accept, "reject": attestation.Reject} {
 		e.opts.attestation = mode
 		p, err := attestationPolicy(e)
-		if err != nil || p.OnFailure == nil || *p.OnFailure != want {
+		if err != nil || p.Decide != nil || p.On != want {
 			t.Errorf("%s: %+v %v", mode, p, err)
 		}
 	}
 	e.opts.attestation = ""
-	if p, _ := attestationPolicy(e); p.OnFailure == nil || *p.OnFailure {
+	if p, _ := attestationPolicy(e); p.Decide != nil || p.On != attestation.Reject {
 		t.Error("a non-terminal stdin does not reject")
 	}
 	e.opts.attestation = "ask"

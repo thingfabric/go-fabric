@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v5 (go-fabric v0.8.3): the Thermostat presets (brief BL). The
 -- statement is store/schema.sql's.

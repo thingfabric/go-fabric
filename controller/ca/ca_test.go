@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package ca_test
 
@@ -10,6 +10,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -63,7 +64,7 @@ func TestRootAndNOCRoundTrip(t *testing.T) {
 	if !bytes.Equal(root.PublicKey, c.RootPublicKey()) || len(c.RootPublicKey()) != 65 {
 		t.Fatal("root public key differs from the RCAC's")
 	}
-	if !bytes.Equal(root.SerialNumber, []byte{0}) || root.Subject.MatterRCACID != 0 || root.Issuer.MatterRCACID != 0 {
+	if !bytes.Equal(root.SerialNumber, []byte{0}) || root.Subject.RCACID() != 0 || root.Issuer.RCACID() != 0 {
 		t.Fatalf("RCAC serial %x subject %+v", root.SerialNumber, root.Subject)
 	}
 	wantNB, wantNA := matterSeconds(issuedAt)-365*86400, matterSeconds(issuedAt)+10*365*86400
@@ -91,22 +92,22 @@ func TestRootAndNOCRoundTrip(t *testing.T) {
 	switch {
 	case !bytes.Equal(noc.SerialNumber, []byte{1}):
 		t.Fatalf("NOC serial %x, want 01", noc.SerialNumber)
-	case noc.Subject.MatterFabricID != 0x0F0B || noc.Subject.MatterNodeID != 0x1234:
+	case noc.Subject.FabricID() != 0x0F0B || noc.Subject.NodeID() != 0x1234:
 		t.Fatalf("NOC subject %+v", noc.Subject)
-	case len(noc.Subject.CASEAuthTags) != 1 || noc.Subject.CASEAuthTags[0] != 0x0001_0001:
-		t.Fatalf("NOC CATs %v", noc.Subject.CASEAuthTags)
-	case noc.Extensions.BasicConstraintsIsCA:
+	case len(noc.Subject.CASEAuthTags()) != 1 || noc.Subject.CASEAuthTags()[0] != 0x0001_0001:
+		t.Fatalf("NOC CATs %v", noc.Subject.CASEAuthTags())
+	case isCA(noc):
 		t.Fatal("NOC is a CA")
-	case !bytes.Equal(noc.Extensions.AuthorityKeyID, root.Extensions.SubjectKeyID):
+	case !bytes.Equal(noc.Extensions.AuthorityKeyID(), root.Extensions.SubjectKeyID()):
 		t.Fatal("NOC authority key id is not the root's")
-	case !bytes.Equal(noc.Extensions.SubjectKeyID, ca.KeyIdentifier(pub)):
+	case !bytes.Equal(noc.Extensions.SubjectKeyID(), ca.KeyIdentifier(pub)):
 		t.Fatal("NOC subject key id is not SHA-1 of its key")
 	case noc.NotBefore != wantNB || noc.NotAfter != wantNA:
 		t.Fatalf("NOC validity %d..%d", noc.NotBefore, noc.NotAfter)
 	}
 	// The DN order of the object literal (fabricId, nodeId, CATs).
-	if want := []uint8{21, 17, 22}; !bytes.Equal(noc.Subject.Order, want) {
-		t.Fatalf("NOC subject order %v, want %v", noc.Subject.Order, want)
+	if want := (mattercert.DistinguishedName{{Tag: mattercert.DNFabricID, ID: 0x0F0B}, {Tag: mattercert.DNNodeID, ID: 0x1234}, {Tag: mattercert.DNCASEAuthTag, ID: 0x0001_0001}}); !slices.Equal(noc.Subject, want) {
+		t.Fatalf("NOC subject %v, want %v", noc.Subject, want)
 	}
 }
 
@@ -119,7 +120,7 @@ func TestICACChain(t *testing.T) {
 		t.Fatal(err)
 	}
 	icac := decode(t, c.ICACCert())
-	if !icac.Subject.HasICACID || icac.Subject.MatterICACID != 1 || icac.Issuer.MatterRCACID != 0 || !icac.Extensions.BasicConstraintsIsCA {
+	if !icac.Subject.Has(mattercert.DNICACID) || icac.Subject.ICACID() != 1 || icac.Issuer.RCACID() != 0 || !isCA(icac) {
 		t.Fatalf("ICAC subject %+v issuer %+v", icac.Subject, icac.Issuer)
 	}
 	pub := newKey(t)
@@ -131,10 +132,10 @@ func TestICACChain(t *testing.T) {
 		t.Fatalf("Verify: %v", err)
 	}
 	noc := decode(t, nocBytes)
-	if !bytes.Equal(noc.SerialNumber, []byte{2}) || noc.Issuer.MatterICACID != 1 || !bytes.Equal(noc.Extensions.AuthorityKeyID, icac.Extensions.SubjectKeyID) {
+	if !bytes.Equal(noc.SerialNumber, []byte{2}) || noc.Issuer.ICACID() != 1 || !bytes.Equal(noc.Extensions.AuthorityKeyID(), icac.Extensions.SubjectKeyID()) {
 		t.Fatalf("NOC serial %x issuer %+v", noc.SerialNumber, noc.Issuer)
 	}
-	if len(noc.Subject.CASEAuthTags) != 0 {
+	if len(noc.Subject.CASEAuthTags()) != 0 {
 		t.Fatal("NOC carries CATs it was not given")
 	}
 }
@@ -247,4 +248,10 @@ func TestRejects(t *testing.T) {
 	if _, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(time.Date(2000, 6, 1, 0, 0, 0, 0, time.UTC))}); err == nil {
 		t.Fatal("a notBefore before the Matter epoch was accepted")
 	}
+}
+
+// isCA is whether c's basic constraints name an authority.
+func isCA(c *mattercert.Certificate) bool {
+	constraints, _ := c.Extensions.BasicConstraints()
+	return constraints.IsCA
 }

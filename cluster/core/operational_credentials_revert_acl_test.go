@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -29,8 +29,8 @@ type aclRevertStore struct {
 	allocatedIndex    uint8
 }
 
-func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
-	idx, err := s.fakeStore.AddFabric(ctx, rec)
+func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
+	idx, err := s.fakeStore.AddFabric(ctx, rec, held...)
 	s.allocatedIndex = uint8(idx)
 	return idx, err
 }
@@ -46,8 +46,8 @@ func (s *aclRevertStore) UpsertIdentity(_ context.Context, _ mstore.IdentityReco
 // hole: FabricIndex values are reused, so the next commissioner to be
 // allocated that index inherits Administer privileges granted to the
 // CaseAdminSubject of a fabric that never finished commissioning. Mirrors
-// chip operational-credentials-server.cpp HandleAddNOC needRevert step 3
-// (accessControl.DeleteAllEntriesForFabric).
+// chip OperationalCredentialsCluster.cpp:573-586 at 043d5633 (HandleAddNOC,
+// the revert; accessControl.DeleteAllEntriesForFabric, :583).
 //
 // The store is seeded with ACL rows on several fabric indices before the
 // failing AddNOC runs. The rows on the untouched indices are the negative
@@ -114,7 +114,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	nocResp, ok := resp.(core.NOCResponse)
+	nocResp, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 	}

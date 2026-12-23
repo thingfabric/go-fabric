@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -69,7 +69,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 				var pasesClosed atomic.Int32
 				r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
 				idx := r.armAndAddNOC(ctx, t)
-				defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+				defer func() { _ = r.gc.Close(ctx) }()
 
 				clk.Advance(61 * time.Second)
 				<-atRollback
@@ -126,7 +126,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 		if !r.commissioningComplete(ctx, t, idx) {
 			t.Fatal("CommissioningComplete failed")
 		}
-		defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+		defer func() { _ = r.gc.Close(ctx) }()
 		if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 			t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 		}

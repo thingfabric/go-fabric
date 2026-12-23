@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package handshake_test
 
@@ -56,6 +56,9 @@ type responderRig struct {
 	// findErr, when set, is what the responder's store answers a lookup
 	// by resumption id with; logs holds the responder's log.
 	findErr atomic.Pointer[error]
+	// saveErr, when set, is what the responder's store answers a save
+	// with, saving nothing.
+	saveErr atomic.Pointer[error]
 	logs    lockedBuffer
 }
 
@@ -86,7 +89,7 @@ func newResponderRig(t *testing.T) *responderRig {
 	r.serverAddr = r.serverRec.l.LocalAddr()
 	server, err := handshake.NewCASEServer(r.serverMgr, handshake.CASEServerConfig{
 		Fabrics:    handshake.FabricList{fabricOf(t, c, controllerNodeID, 1)},
-		Resumption: savingStore{r.store, r.saved, &r.findErr},
+		Resumption: savingStore{r.store, r.saved, &r.findErr, &r.saveErr},
 		Logger:     slog.New(slog.NewTextHandler(&r.logs, nil)),
 		OnSession: func(s *exchange.Session, fabricIndex datatype.FabricIndex) {
 			if fabricIndex != 1 || s.FabricIndex() != 1 {
@@ -117,8 +120,8 @@ func (r *responderRig) open(ctx context.Context, fabric handshake.Fabric) (*exch
 
 // accepted returns the next session the responder handed over, once its
 // record is saved too: the responder hands a session over as it is
-// established and saves its record after (CaseServer.ts:331, :357 at
-// db91886c), so a test that resumes next waits for both.
+// established and saves its record after (CaseServer.ts:341, :367 at
+// effbe2151), so a test that resumes next waits for both.
 func (r *responderRig) accepted(t *testing.T) *exchange.Session {
 	t.Helper()
 	var s *exchange.Session
@@ -143,6 +146,7 @@ type savingStore struct {
 	*handshake.MemoryResumptionStore
 	saved   chan<- struct{}
 	findErr *atomic.Pointer[error]
+	saveErr *atomic.Pointer[error]
 }
 
 // FindByResumptionID implements handshake.ResumptionStore: the rig's
@@ -156,7 +160,12 @@ func (s savingStore) FindByResumptionID(ctx context.Context, id []byte) (handsha
 
 // SaveResumptionRecord implements handshake.ResumptionStore.
 func (s savingStore) SaveResumptionRecord(ctx context.Context, rec handshake.ResumptionRecord) error {
-	err := s.MemoryResumptionStore.SaveResumptionRecord(ctx, rec)
+	var err error
+	if failure := s.saveErr.Load(); failure != nil {
+		err = *failure
+	} else {
+		err = s.MemoryResumptionStore.SaveResumptionRecord(ctx, rec)
+	}
 	select {
 	case s.saved <- struct{}{}:
 	default:
@@ -191,7 +200,7 @@ func statusCount(reports []mrp.StatusReport, general mrp.GeneralStatusCode, code
 }
 
 // TestCASEServerFullAndResumed: the node opens CASE to the controller —
-// a full handshake (Sigma1, Sigma2, Sigma3, Success; CaseServer.ts:224-347),
+// a full handshake (Sigma1, Sigma2, Sigma3, Success; CaseServer.ts:231-370),
 // then a second one resumed from the record both sides saved
 // (Sigma2_Resume, the initiator's Success; :148-222). Both sessions reach
 // OnSession, carry traffic in both directions, and the record moves to the
@@ -266,7 +275,7 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 
 // TestCASEServerUnknownFabric: a Sigma1 whose destination id names no
 // fabric of ours is answered with NoSharedTrustRoots (FabricManager.ts:333,
-// CaseServer.ts:88-90); the node sees the peer's status, a transient error.
+// CaseServer.ts:90-92); the node sees the peer's status, a transient error.
 func TestCASEServerUnknownFabric(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -316,7 +325,8 @@ func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
 }
 
 // TestCASEServerBadSigma3: a Sigma3 whose signature does not verify ends
-// the handshake with InvalidParam (CaseServer.ts:309, :93); no session.
+// the handshake with InvalidParam (CaseServer.ts:317, :94-95 at
+// effbe2151); no session.
 func TestCASEServerBadSigma3(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -347,7 +357,7 @@ func TestCASEServerBadSigma3(t *testing.T) {
 
 // TestCASEServerResumeMICFallsBack: a resuming Sigma1 whose MIC does not
 // decrypt with the record's secret falls back to the full handshake
-// silently (CaseServer.ts:161-170).
+// silently (CaseServer.ts:170-179).
 func TestCASEServerResumeMICFallsBack(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -488,7 +498,7 @@ func TestCASEServerClose(t *testing.T) {
 // establishes with the responder are capped at five, the least recently
 // used closed without a CloseSession on the wire — matter.js
 // SessionManager.ts:206 MAX_SESSIONS_PER_PEER and :779-810
-// #evictExcessSessionsFor at db91886c. The newest session survives.
+// #evictExcessSessionsFor at effbe2151. The newest session survives.
 func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -522,7 +532,7 @@ func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 // session yet. matter.js adopts the session on the established set's
 // added event and queues the eviction
 // (packages/protocol/src/session/SessionManager.ts:764-768, :1266-1284,
-// packages/protocol/src/peer/PeerSet.ts:104 at db91886c).
+// packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).
 func TestCASEServerHandsTheSessionOverAsItIsEstablished(t *testing.T) {
 	t.Parallel()
 	for _, resumed := range []bool{true, false} {

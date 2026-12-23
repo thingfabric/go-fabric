@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -30,7 +30,7 @@ func newRegistryObserverRig(t *testing.T) *registryObserverRig {
 	}
 	return &registryObserverRig{
 		b:    b,
-		mgr:  operational.NewManager(nil),
+		mgr:  operational.NewManager(),
 		addr: &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540},
 	}
 }
@@ -42,7 +42,7 @@ func (r *registryObserverRig) open(t *testing.T) datatype.SessionID {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.b.routes.storePeer(e.SessionID(), r.addr)
+	r.b.routes.storePeer(e.SessionID(), routeOf(r.addr))
 	return e.SessionID()
 }
 
@@ -102,7 +102,7 @@ func TestAttachSessionRegistryReleasesItsObserver(t *testing.T) {
 		release func(r *registryObserverRig)
 	}{
 		{"detach", func(r *registryObserverRig) { r.b.AttachSessionRegistry(nil) }},
-		{"replace", func(r *registryObserverRig) { r.b.AttachSessionRegistry(operational.NewManager(nil)) }},
+		{"replace", func(r *registryObserverRig) { r.b.AttachSessionRegistry(operational.NewManager()) }},
 		{"Stop", func(r *registryObserverRig) {
 			_ = r.b.Stop(context.Background())
 		}},

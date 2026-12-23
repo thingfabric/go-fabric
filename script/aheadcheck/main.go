@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package main implements the Ahead-of-matter.js marker check (issue #274,
 // brief CN, `make ahead-check`).

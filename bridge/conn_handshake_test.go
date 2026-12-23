@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -37,14 +36,14 @@ func (h *handshakeCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error)
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, errors.New("not a resume")
-}
-
 func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.sessionID, h.established
+}
+
+func (h *handshakeCaseHandler) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
 }
 
 // unsecuredSC is an unsecured Secure-Channel message from the initiator.
@@ -58,8 +57,8 @@ func unsecuredSC(opcode mrp.SCOpcode, xid datatype.ExchangeID, counter datatype.
 // connection closes while a CASE handshake is in flight on it — the
 // connection stays, the handshake completes and its session binds to the
 // connection, and the connection closes when that session goes. matter.js
-// counts the unsecured session on the channel (ExchangeManager.ts:634-648,
-// :644-645) and creates the secure session on it (CaseServer.ts:316-317).
+// counts the unsecured session on the channel (ExchangeManager.ts:708-722,
+// :719) and creates the secure session on it (CaseServer.ts:324-325).
 func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	h := newTCPHarness(t)
 	const established = harnessLocalSessionID + 7
@@ -163,15 +162,14 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 
 		b.holdHandshake(route, onExchange(1), false)
 		b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{1}}, nil)
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, sigma.ErrSessionState)
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{}, spake2.ErrSessionState)
+		b.settleHandshake(route, onExchange(1), resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{1}}, nil, nil), nil)
+		b.settleHandshake(route, onExchange(1), resultOf(mrp.HandshakeReply{}, sigma.ErrSessionState, nil), sigma.ErrSessionState)
 		if n := held(); n != 1 {
-			t.Fatalf("%d holds after a continuing and two replayed steps, want 1", n)
+			t.Fatalf("%d holds after a continuing and a replayed step, want 1", n)
 		}
-		b.settleHandshake(route, onExchange(1), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
+		b.settleHandshake(route, onExchange(1), resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil, nil), nil)
 		b.holdHandshake(route, onExchange(2), false)
-		b.settleHandshake(route, onExchange(2), nil, mrp.HandshakeReply{}, errors.New("decode"))
+		b.settleHandshake(route, onExchange(2), resultOf(mrp.HandshakeReply{}, errors.New("decode"), nil), errors.New("decode"))
 		b.holdHandshake(route, onExchange(3), false)
 		b.ForgetSigma1Replied(onExchange(3))
 		if n := held(); n != 0 {
@@ -181,7 +179,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// The peer's failure StatusReport on the handshake's exchange.
 		b.holdHandshake(route, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 4}, true)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, 4, false, 0), failure); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, 4, false, 0)}, failure); err != nil {
 			t.Fatal(err)
 		}
 		if n := held(); n != 0 {
@@ -191,7 +189,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// A resume establishes at once; without a named session the hold
 		// just ends.
 		b.holdHandshake(route, onExchange(5), false)
-		b.settleHandshake(route, onExchange(5), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{1}}, nil)
+		b.settleHandshake(route, onExchange(5), resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{1}}, nil, nil), nil)
 		if n := held(); n != 0 {
 			t.Fatalf("%d holds after a resume, want 0", n)
 		}
@@ -221,32 +219,32 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// Over UDP nothing is held.
 		udp := loopbackSrc()
 		b.holdHandshake(udp, onExchange(8), false)
-		b.settleHandshake(udp, onExchange(8), nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
+		b.settleHandshake(udp, onExchange(8), resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil, nil), nil)
 		b.releaseHandshake(udp, onExchange(8))
 		b.releaseHandshake(nil, onExchange(8))
 	})
 }
 
-// TestAdaptersNameTheirEstablishedSession: the CASE and PASE adapters name
-// the session their handshake established only once it is.
-func TestAdaptersNameTheirEstablishedSession(t *testing.T) {
+// TestPASEStepNamesTheSessionItEstablished: only the Pake3's step names the
+// pairing's session, and only when the host installed one.
+func TestPASEStepNamesTheSessionItEstablished(t *testing.T) {
 	t.Parallel()
-	ca := &CaseAdapter{}
-	if _, ok := ca.establishedSession(); ok {
-		t.Fatal("CASE adapter established before a handshake")
-	}
-	ca.established, ca.establishedSessionID = true, 0x44
-	if sid, ok := ca.establishedSession(); !ok || sid != 0x44 {
-		t.Fatalf("CASE adapter established %#x %v", sid, ok)
-	}
-	pa := &PaseAdapter{}
-	pa.SetPBKDFParams(1000, []byte("salt"), 0x55)
-	if _, ok := pa.establishedSession(); ok {
-		t.Fatal("PASE adapter established before Pake3")
-	}
-	pa.established = true
-	if sid, ok := pa.establishedSession(); !ok || sid != 0x55 {
-		t.Fatalf("PASE adapter established %#x %v", sid, ok)
+	for _, installs := range []bool{true, false} {
+		a := newPaseAdapterWithVerifier(t)
+		if installs {
+			a.setOnEstablished(func(PaseEstablished) error { return nil })
+		}
+		pake3 := paseHandshakeToPake3(t, a)
+		res, err := a.step(paseAwaitPake3, pake3)
+		if err != nil || res.outcome != stepEstablished {
+			t.Fatalf("Pake3: outcome %d, err %v; want established", res.outcome, err)
+		}
+		if got := res.session == 1; got != installs {
+			t.Errorf("host installs %v: the step names session %#x", installs, res.session)
+		}
+		if res, err = a.step(paseAwaitPake3, pake3); err == nil || res.session != 0 || res.outcome != stepRefused {
+			t.Errorf("another Pake3: %+v, err %v; want refused, no session", res, err)
+		}
 	}
 }
 
@@ -273,7 +271,7 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 		b.holdHandshake(route, key, false)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
-		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0), success); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0)}, success); err != nil {
 			t.Fatal(err)
 		}
 		if n := held(); n != 1 {

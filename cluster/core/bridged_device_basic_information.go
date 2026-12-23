@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -9,13 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"math"
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
-	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -23,6 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// Parts of this file are ported from matter.js:
+//   - packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts: an error text.
 
 // BridgedDeviceBasicInformation implements the Matter cluster
 // (0x0039) per Matter Core Specification 1.5.1 §9.13. Mandatory on
@@ -33,8 +35,9 @@ import (
 // One server serves a bridged device for as long as it is part of the
 // topology, and it holds the device's state itself: Reachable, the
 // NodeLabel and the ConfigurationVersion. Mirrors matter.js, where
-// reachable is the state of the bridged server, default true
-// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). A change of
+// reachable is the state of the bridged server
+// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151, default
+// true; here [BridgedConfig].Reachable states the first value). A change of
 // that state emits what matter.js emits —
 // ReachableChanged from the server itself (:37, :100-102) — and is
 // reported to the [contract.AttributeChangeNotifier] listeners, which the
@@ -58,10 +61,13 @@ type BridgedDeviceBasicInformation struct {
 	def *specserver.Elements
 	// configVersion is the ConfigurationVersion; 0 is not enabled.
 	configVersion uint32
-	// reachMu orders SetReachable calls from the compare through the
-	// event: the last ReachableChanged emitted carries the value
-	// Reachable holds (review II, R4-conc-4156). Taken before mu.
-	reachMu sync.Mutex
+	// flips are the changes of Reachable whose ReachableChanged is not
+	// emitted yet, in the order they were made; emitMu emits them in it, so
+	// the last event carries the value Reachable holds (review II,
+	// R4-conc-4156). Taken before mu, by [BridgedDeviceBasicInformation.emitFlips]
+	// only.
+	emitMu sync.Mutex
+	flips  []reachableFlip
 
 	// dataVersion tracks a per-cluster counter for callers that read the
 	// server alone; on a bridged endpoint the endpoint keeps the version
@@ -75,21 +81,10 @@ type BridgedDeviceBasicInformation struct {
 	// 226, F-db021da0-43). Taken before mu.
 	writeMu sync.Mutex
 
-	vendorName        string
-	vendorID          datatype.VendorID
-	productName       string
-	productID         uint16
-	productLabel      string
-	productURL        string
-	productAppearance *bidef.ProductAppearanceStruct
-	hardwareVersion   uint16
-	hardwareString    string
-	softwareVersion   uint32
-	softwareString    string
-	manufacturingDate string
-	partNumber        string
-	serialNumber      string
-	uniqueID          string
+	// described are the attributes served as the host stated them
+	// (bridgedDescribed); uniqueID is the UniqueID, stated or not.
+	described map[datatype.AttributeID]any
+	uniqueID  string
 	// name is the label served while none is written and the host gave
 	// no name (BridgedConfig.NodeLabel); nodeLabelStated that the host
 	// stated NodeLabel, an empty label included.
@@ -110,10 +105,14 @@ type BridgedDeviceBasicInformation struct {
 	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 
-	// listenMu guards listeners and nextListener.
-	listenMu     sync.Mutex
-	listeners    map[uint64]func(context.Context, contract.Change)
-	nextListener uint64
+	// changes tells the listeners; always called with no lock held.
+	changes cluster.AttributeChanges
+}
+
+// reachableFlip is one change of Reachable, its event still to be emitted.
+type reachableFlip struct {
+	ctx       context.Context
+	reachable bool
 }
 
 // Cluster ID + revision per Matter §9.13.
@@ -126,23 +125,9 @@ const (
 	bridgedBasicInfoClusterID       = bdbidef.ClusterID
 	bridgedBasicInfoClusterRevision = bdbidef.Revision
 
-	bridgedBasicInfoAttrVendorName         = bdbidef.AttrVendorName
-	bridgedBasicInfoAttrVendorID           = bdbidef.AttrVendorId
-	bridgedBasicInfoAttrProductName        = bdbidef.AttrProductName
-	bridgedBasicInfoAttrProductID          = bdbidef.AttrProductId
-	bridgedBasicInfoAttrNodeLabel          = bdbidef.AttrNodeLabel
-	bridgedBasicInfoAttrHardwareVersion    = bdbidef.AttrHardwareVersion
-	bridgedBasicInfoAttrHardwareVersionStr = bdbidef.AttrHardwareVersionString
-	bridgedBasicInfoAttrSoftwareVersion    = bdbidef.AttrSoftwareVersion
-	bridgedBasicInfoAttrSoftwareVersionStr = bdbidef.AttrSoftwareVersionString
-	bridgedBasicInfoAttrManufacturingDate  = bdbidef.AttrManufacturingDate
-	bridgedBasicInfoAttrPartNumber         = bdbidef.AttrPartNumber
-	bridgedBasicInfoAttrProductURL         = bdbidef.AttrProductUrl
-	bridgedBasicInfoAttrProductLabel       = bdbidef.AttrProductLabel
-	bridgedBasicInfoAttrSerialNumber       = bdbidef.AttrSerialNumber
-	bridgedBasicInfoAttrReachable          = bdbidef.AttrReachable
-	bridgedBasicInfoAttrUniqueID           = bdbidef.AttrUniqueId
-	bridgedBasicInfoAttrProductAppearance  = bdbidef.AttrProductAppearance
+	bridgedBasicInfoAttrNodeLabel = bdbidef.AttrNodeLabel
+	bridgedBasicInfoAttrReachable = bdbidef.AttrReachable
+	bridgedBasicInfoAttrUniqueID  = bdbidef.AttrUniqueId
 	// ConfigurationVersion, conformance "[Rev >= v6]". Apple iOS 18.4+
 	// probes for it via HMHome's bridge-validator and surfaces an
 	// "Outdated configuration" warning when absent.
@@ -166,51 +151,41 @@ const (
 // unknown attributes.
 var errBridgedBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "core: BridgedDeviceBasicInformation unknown / read-only attribute")
 
-// BridgedConfig carries the bridged device's description. Reachable +
-// UniqueID are mandatory; the rest, NodeLabel included, are optional —
-// matter.js: "All attributes are optional except for the "reachable"
-// attribute" (BridgedDeviceBasicInformationServer.ts:20 at db91886c, a
-// comment). The unique id is "Rev >= v4, O", mandatory at the cluster's
-// revision 6 (bridged-device-basic-information.element.ts:20, :43), the
-// node label's conformance "O" (:30). An empty NodeLabel is served as the empty string;
-// a controller may write its own.
+// BridgedConfig carries the bridged device's description: what the host
+// states of it, and what is served where it states nothing. Reachable is the
+// one attribute the schema makes mandatory at every revision
+// (bridged-device-basic-information.element.ts:42 at effbe2151); a UniqueID
+// must be there too, stated or not.
 type BridgedConfig struct {
-	VendorName   string
-	VendorID     datatype.VendorID
-	ProductName  string
-	ProductID    uint16
-	ProductLabel string
-	ProductURL   string
-	// ProductAppearance is served when not nil (an optional attribute,
-	// Rev >= v2); a null PrimaryColor is served as null.
-	ProductAppearance  *bidef.ProductAppearanceStruct
-	HardwareVersion    uint16
-	HardwareVersionStr string
-	SoftwareVersion    uint32
-	SoftwareVersionStr string
-	ManufacturingDate  string
-	PartNumber         string
-	SerialNumber       string
-	UniqueID           string
+	// Stated is what the host states of the device. An attribute it sets is
+	// served with that value, 0 and the empty string included; one it leaves
+	// nil is not served, but for UniqueId and NodeLabel, which fall back on
+	// the fields below. Mirrors matter.js
+	// packages/node/src/behavior/cluster/ValidatedElements.ts:252-278 at
+	// effbe2151 (an attribute is there when its state is not undefined). Its
+	// Reachable and ConfigurationVersion, and the attributes the schema
+	// disallows on a bridged device, are not read.
+	Stated bdbidef.Patch
+	// UniqueID is served where Stated has none.
+	UniqueID string
 	// NodeLabel is the label served while none is written
 	// ([BridgedDeviceBasicInformation.SetNodeLabel], a controller's write,
 	// [BridgedDeviceBasicInformation.RestoreNodeLabel]) and the host gave
-	// no name ([BridgedDeviceBasicInformation.SetHostName]).
+	// no name ([BridgedDeviceBasicInformation.SetHostName]); empty is
+	// Stated's. The attribute is served when that label is not empty or
+	// Stated has one, an empty one included; otherwise it is not listed,
+	// not read, and a write answers UNSUPPORTED_ATTRIBUTE (review II,
+	// F-db021da0-28, decision 143).
 	NodeLabel string
-	// NodeLabelStated reports that the host stated NodeLabel, an empty
-	// label included. NodeLabel is served when the label served is not
-	// empty or the host stated it; otherwise the attribute is not served —
-	// not listed, not read, a write answers UNSUPPORTED_ATTRIBUTE (review
-	// II, F-db021da0-28, decision 143).
-	NodeLabelStated bool
-	Reachable       bool
+	// Reachable is the first value of the attribute.
+	Reachable bool
 	// ConfigurationVersion enables the attribute with this value; zero
 	// leaves it disabled — not served, and
 	// [BridgedDeviceBasicInformation.IncreaseConfigurationVersion] refuses
 	// with [ErrConfigurationVersionNotEnabled]. Mirrors matter.js, where a
 	// bridged device's ConfigurationVersion is enabled "by providing an
 	// initial value" (BridgedDeviceBasicInformationServer.ts:22-23 at
-	// db91886c) and the increase throws when it is not
+	// effbe2151) and the increase throws when it is not
 	// (:65-70).
 	ConfigurationVersion uint32
 	// SaveNodeLabel, when set, stores a NodeLabel before the server holds
@@ -228,17 +203,16 @@ type BridgedConfig struct {
 // ErrConfigurationVersionNotEnabled is the refusal of
 // [BridgedDeviceBasicInformation.IncreaseConfigurationVersion] on a server
 // whose ConfigurationVersion is not enabled ([BridgedConfig.ConfigurationVersion]).
-var ErrConfigurationVersionNotEnabled = errors.New("core: ConfigurationVersion is not enabled on this bridged device")
+var ErrConfigurationVersionNotEnabled = errors.New("core: this bridged device serves no ConfigurationVersion")
 
-// NewBridgedDeviceBasicInformation constructs the cluster from cfg.
-// UniqueID is mandatory, and a VendorID above 0xFFF4 is refused
-// ([CheckBridgedVendorID]).
+// NewBridgedDeviceBasicInformation constructs the cluster from cfg. It
+// refuses a VendorID, ProductID or UniqueID that is no device identity
+// ([ErrBridgedIdentity]), and a stated value or a UniqueID beyond its
+// attribute's constraint.
 //
-// SerialNumber and NodeLabel are served only when the host stated them. Mirrors matter.js
-// packages/node/src/behavior/cluster/ValidatedElements.ts:252-278 (an optional attribute is listed only
-// when its state holds a value) and BridgedDeviceBasicInformationServer.ts:39-43 (only uniqueId is
-// backfilled). A SerialNumber equal to UniqueID is what matter.js warns about
-// (basic-information-validators.ts:42-44), so none is derived from it.
+// No attribute is derived from another: a SerialNumber equal to UniqueID is
+// what matter.js warns about (basic-information-validators.ts:42-44 at
+// effbe2151), so none is taken from it.
 func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInformation, error) {
 	if err := checkBridgedConfig(cfg); err != nil {
 		return nil, err
@@ -255,10 +229,42 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 
 // checkBridgedConfig refuses a description the server cannot serve.
 func checkBridgedConfig(cfg BridgedConfig) error {
-	if cfg.UniqueID == "" {
-		return errors.New("core: BridgedDeviceBasicInformation Config.UniqueID must be non-empty")
+	st := cfg.Stated
+	if st.VendorId != nil {
+		if err := CheckBridgedVendorID(*st.VendorId, true); err != nil {
+			return err
+		}
 	}
-	return CheckBridgedVendorID(cfg.VendorID, cfg.VendorID != 0)
+	if st.ProductId != nil {
+		if err := CheckBridgedProductID(*st.ProductId, true); err != nil {
+			return err
+		}
+	}
+	if err := CheckBridgedUniqueID(cfg.uniqueID(), true); err != nil {
+		return err
+	}
+	// The served attributes, each to its constraint in the generated
+	// definition, as a controller's write is held to it.
+	values := st.AttributeValues()
+	values[bridgedBasicInfoAttrUniqueID] = cfg.uniqueID()
+	for _, id := range append([]datatype.AttributeID{bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrNodeLabel}, bridgedDescribed...) {
+		v, stated := values[id]
+		if !stated {
+			continue
+		}
+		if err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil); err != nil {
+			return fmt.Errorf("core: BridgedDeviceBasicInformation %s: %w", bdbidef.Definition.Attribute(id).Name, err)
+		}
+	}
+	return nil
+}
+
+// uniqueID is the UniqueID cfg describes.
+func (cfg BridgedConfig) uniqueID() string {
+	if cfg.Stated.UniqueId != nil {
+		return *cfg.Stated.UniqueId
+	}
+	return cfg.UniqueID
 }
 
 // Describe replaces the server's description with cfg's — the attributes
@@ -275,32 +281,20 @@ func (b *BridgedDeviceBasicInformation) Describe(cfg BridgedConfig) error {
 		return err
 	}
 	b.mu.Lock()
-	b.describeLocked(cfg)
 	b.configVersion = max(b.configVersion, cfg.ConfigurationVersion)
-	b.rebindLocked()
+	b.describeLocked(cfg)
 	b.mu.Unlock()
 	return nil
 }
 
 // describeLocked takes cfg's description; b.mu is held or b is new.
 func (b *BridgedDeviceBasicInformation) describeLocked(cfg BridgedConfig) {
-	b.vendorName = cfg.VendorName
-	b.vendorID = cfg.VendorID
-	b.productName = cfg.ProductName
-	b.productID = cfg.ProductID
-	b.productLabel = cfg.ProductLabel
-	b.productURL = cfg.ProductURL
-	b.productAppearance = clonePtr(cfg.ProductAppearance)
-	b.hardwareVersion = cfg.HardwareVersion
-	b.hardwareString = cfg.HardwareVersionStr
-	b.softwareVersion = cfg.SoftwareVersion
-	b.softwareString = cfg.SoftwareVersionStr
-	b.manufacturingDate = cfg.ManufacturingDate
-	b.partNumber = cfg.PartNumber
-	b.serialNumber = cfg.SerialNumber
-	b.uniqueID = cfg.UniqueID
-	b.name = cfg.NodeLabel
-	b.nodeLabelStated = cfg.NodeLabelStated
+	b.described = cfg.Stated.AttributeValues()
+	b.uniqueID = cfg.uniqueID()
+	b.name, b.nodeLabelStated = cfg.NodeLabel, false
+	if label := cfg.Stated.NodeLabel; label != nil {
+		b.name, b.nodeLabelStated = cmp.Or(cfg.NodeLabel, *label), true
+	}
 	b.saveNodeLabel = cfg.SaveNodeLabel
 	b.rebindLocked()
 }
@@ -329,40 +323,55 @@ func (b *BridgedDeviceBasicInformation) nodeLabelServedLocked() bool {
 	return b.nodeLabelStated || b.labelLocked() != ""
 }
 
+// bridgedDescribed are the optional attributes served with the value the
+// host stated ([BridgedConfig.Stated]), and only where it stated one: another
+// is not listed, answers no read and refuses a write with
+// UNSUPPORTED_ATTRIBUTE. matter.js's bridge example
+// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:91-99) sets no
+// VendorName, VendorID or ProductID. Two values that were served without a
+// statement did harm in Apple Home:
+//
+//   - A value outside the attribute's constraint (ManufacturingDate min 8)
+//     made it reject the cluster and remove its fabric.
+//   - A VendorID of 0xFFF1 (a CSA test vendor) on a bridged endpoint kept the
+//     endpoint out of its device cache.
+var bridgedDescribed = []datatype.AttributeID{
+	bdbidef.AttrVendorName, bdbidef.AttrVendorId, bdbidef.AttrProductName, bdbidef.AttrProductId,
+	bdbidef.AttrHardwareVersion, bdbidef.AttrHardwareVersionString,
+	bdbidef.AttrSoftwareVersion, bdbidef.AttrSoftwareVersionString,
+	bdbidef.AttrManufacturingDate, bdbidef.AttrPartNumber, bdbidef.AttrProductUrl,
+	bdbidef.AttrProductLabel, bdbidef.AttrSerialNumber, bdbidef.AttrProductAppearance,
+}
+
+// optionalLocked is the value of an optional attribute and whether it is
+// served; b.mu is held.
+func (b *BridgedDeviceBasicInformation) optionalLocked(id datatype.AttributeID) (any, bool) {
+	switch id {
+	case bridgedBasicInfoAttrUniqueID:
+		return b.uniqueID, true
+	case bridgedBasicInfoAttrNodeLabel:
+		return b.labelLocked(), b.nodeLabelServedLocked()
+	case bridgedBasicInfoAttrConfigurationVersion:
+		// Raised by IncreaseConfigurationVersion once enabled.
+		return b.configVersion, b.configVersion != 0
+	}
+	if !slices.Contains(bridgedDescribed, id) {
+		return nil, false
+	}
+	v, stated := b.described[id]
+	return v, stated
+}
+
 // instanceOptions declares the optional attributes this instance serves:
 // UniqueID ("Rev >= v4, O": mandatory at the cluster's revision 6)
-// always, ConfigurationVersion ("[Rev >= v6]") when enabled, NodeLabel
-// (writable) and every other optional one only when the host set it —
-// Apple Home's HAP service mapper validates per-attribute constraints
-// (e.g. ManufacturingDate min=8) against every attribute the cluster
-// advertises, even if it would surface as the empty string; matter.js's
-// bridged sample owns an attribute only when the application set it.
-// b.mu is held.
+// always, the others while they have a value. b.mu is held.
 func (b *BridgedDeviceBasicInformation) instanceOptions() specserver.Selection {
-	opts := specserver.Selection{Attributes: []datatype.AttributeID{bridgedBasicInfoAttrUniqueID}}
-	for _, o := range []struct {
-		set  bool
-		attr datatype.AttributeID
-	}{
-		{b.configVersion != 0, bridgedBasicInfoAttrConfigurationVersion},
-		{b.nodeLabelServedLocked(), bridgedBasicInfoAttrNodeLabel},
-		{b.vendorName != "", bridgedBasicInfoAttrVendorName},
-		{b.vendorID != 0, bridgedBasicInfoAttrVendorID},
-		{b.productName != "", bridgedBasicInfoAttrProductName},
-		{b.productID != 0, bridgedBasicInfoAttrProductID},
-		{b.hardwareVersion != 0, bridgedBasicInfoAttrHardwareVersion},
-		{b.hardwareString != "", bridgedBasicInfoAttrHardwareVersionStr},
-		{b.softwareVersion != 0, bridgedBasicInfoAttrSoftwareVersion},
-		{b.softwareString != "", bridgedBasicInfoAttrSoftwareVersionStr},
-		{b.manufacturingDate != "", bridgedBasicInfoAttrManufacturingDate},
-		{b.partNumber != "", bridgedBasicInfoAttrPartNumber},
-		{b.productURL != "", bridgedBasicInfoAttrProductURL},
-		{b.productLabel != "", bridgedBasicInfoAttrProductLabel},
-		{b.serialNumber != "", bridgedBasicInfoAttrSerialNumber},
-		{b.productAppearance != nil, bridgedBasicInfoAttrProductAppearance},
-	} {
-		if o.set {
-			opts.Attributes = append(opts.Attributes, o.attr)
+	var opts specserver.Selection
+	for _, id := range append([]datatype.AttributeID{
+		bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion, bridgedBasicInfoAttrNodeLabel,
+	}, bridgedDescribed...) {
+		if _, served := b.optionalLocked(id); served {
+			opts.Attributes = append(opts.Attributes, id)
 		}
 	}
 	return opts
@@ -391,23 +400,23 @@ func (b *BridgedDeviceBasicInformation) inst() *specserver.Elements {
 func validateBridgedBasicInfoAttributes(cfg BridgedConfig, log *slog.Logger) {
 	// Warn when a stated SerialNumber equals UniqueID, so operators can
 	// identify over-reused identifiers in multi-device setups.
-	if cfg.SerialNumber != "" && cfg.SerialNumber == cfg.UniqueID {
+	if sn := cfg.Stated.SerialNumber; sn != nil && *sn == cfg.uniqueID() {
 		log.Warn(
 			"matter.bridged_device_basic_information.validate",
 			slog.String("field", "SerialNumber"),
 			slog.String("reason", "SerialNumber equals UniqueID — they should differ for controller caches"),
-			slog.String("value", cfg.UniqueID),
+			slog.String("value", cfg.uniqueID()),
 		)
 	}
 }
 
-// ErrBridgedIdentity is the refusal of a VendorID or ProductID that is
-// no device identity ([CheckBridgedVendorID], [CheckBridgedProductID]).
+// ErrBridgedIdentity is the refusal of a VendorID, ProductID or UniqueID
+// that is no device identity ([CheckBridgedVendorID],
+// [CheckBridgedProductID], [CheckBridgedUniqueID]).
 var ErrBridgedIdentity = errors.New("core: BridgedDeviceBasicInformation identity")
 
-// CheckBridgedVendorID refuses a stated VendorID of 0 or above 0xFFF4 —
-// stated, because 0 is also the unset value of [BridgedConfig.VendorID].
-// Mirrors matter.js basic-information-validators.ts:32-36 at db91886c
+// CheckBridgedVendorID refuses a stated VendorID of 0 or above 0xFFF4.
+// Mirrors matter.js basic-information-validators.ts:32-36 at effbe2151
 // (validateBasicInfoAttributes throws ImplementationError when vendorId is
 // set and 0 or above 0xfff4, for the bridged server as for the root, W2-D5c).
 func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
@@ -418,10 +427,21 @@ func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
 }
 
 // CheckBridgedProductID refuses a stated ProductID of 0. Mirrors matter.js
-// basic-information-validators.ts:38-40 at db91886c (W2-D5c).
+// basic-information-validators.ts:38-40 at effbe2151 (W2-D5c).
 func CheckBridgedProductID(id uint16, stated bool) error {
 	if stated && id == 0 {
 		return fmt.Errorf("%w: ProductID 0", ErrBridgedIdentity)
+	}
+	return nil
+}
+
+// CheckBridgedUniqueID refuses a stated UniqueID that is empty: it names no
+// device. matter.js serves an empty one
+// (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43
+// at effbe2151 creates one only for undefined).
+func CheckBridgedUniqueID(id string, stated bool) error {
+	if stated && id == "" {
+		return fmt.Errorf("%w: UniqueID is empty", ErrBridgedIdentity)
 	}
 	return nil
 }
@@ -434,131 +454,24 @@ var (
 )
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-// Returns the current per-cluster monotonic counter bumped after every
-// successful Reachable flip or NodeLabel write. Mirrors matter.js
-// BridgedDeviceBasicInformationServer.ts DataVersion tracking.
+// Returns the server's own counter, advanced with every change it reports
+// to its listeners.
 func (b *BridgedDeviceBasicInformation) MatterDataVersion() datatype.DataVersion {
 	return b.dataVersion.Current()
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
-	if attrID == spec.AttrFeatureMap || attrID == spec.AttrClusterRevision {
+func (b *BridgedDeviceBasicInformation) MatterRead(_ context.Context, attrID datatype.AttributeID) (any, bool) {
+	switch attrID {
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return b.inst().ReadGlobal(attrID)
+	case bridgedBasicInfoAttrReachable:
+		return b.Reachable(), true
 	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	switch attrID {
-	// VendorName / VendorID / ProductName / ProductID and the
-	// hardware/software version attributes are all OPTIONAL on
-	// BridgedDeviceBasicInformation (Matter Core §9.13.6 — mandatory is
-	// only Reachable + UniqueID + the global metadata attributes;
-	// NodeLabel is mandatory-writable). matter.js's bridge sample
-	// (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts:91-99`)
-	// only sets nodeLabel + productName + productLabel + serialNumber +
-	// reachable on each bridged endpoint and leaves vendorName / vendorId
-	// / productId undefined → matter.js does not put them on the wire.
-	// Apple Home's HAP-service mapper treats VendorID=0xFFF1 (CSA Test
-	// Vendor) on a bridged endpoint as "test hardware" and quietly
-	// excludes the endpoint from its persistent MTRDevice cache — surfaces
-	// as `Storing cluster information count: 3` (vs. the 30+ records a
-	// fully accepted bridge produces). Mirror matter.js: when the field
-	// is zero/empty, treat the attribute as unimplemented.
-	case bridgedBasicInfoAttrVendorName:
-		if b.vendorName == "" {
-			return nil, false
-		}
-		return b.vendorName, true
-	case bridgedBasicInfoAttrVendorID:
-		if b.vendorID == 0 {
-			return nil, false
-		}
-		return b.vendorID, true
-	case bridgedBasicInfoAttrProductName:
-		if b.productName == "" {
-			return nil, false
-		}
-		return b.productName, true
-	case bridgedBasicInfoAttrProductID:
-		if b.productID == 0 {
-			return nil, false
-		}
-		return b.productID, true
-	case bridgedBasicInfoAttrNodeLabel:
-		if !b.nodeLabelServedLocked() {
-			return nil, false
-		}
-		return b.labelLocked(), true
-	case bridgedBasicInfoAttrHardwareVersion:
-		if b.hardwareVersion == 0 {
-			return nil, false
-		}
-		return b.hardwareVersion, true
-	case bridgedBasicInfoAttrHardwareVersionStr:
-		if b.hardwareString == "" {
-			return nil, false
-		}
-		return b.hardwareString, true
-	case bridgedBasicInfoAttrSoftwareVersion:
-		if b.softwareVersion == 0 {
-			return nil, false
-		}
-		return b.softwareVersion, true
-	case bridgedBasicInfoAttrSoftwareVersionStr:
-		if b.softwareString == "" {
-			return nil, false
-		}
-		return b.softwareString, true
-	// Optional attributes are advertised conditionally — exposing them
-	// with an empty value violates matter.js's per-attribute constraint
-	// (e.g. ManufacturingDate min=8) and Apple Home's HAP service mapper
-	// rejects the cluster, sending RemoveFabric. matter.js's
-	// home-assistant-matter-bridge only emits these when the underlying
-	// device registry has a real value; we mirror that by returning
-	// (nil, false) for empty values, which surfaces as
-	// `UnsupportedAttribute` to the controller — exactly the spec's
-	// signal for "this optional attribute is not implemented".
-	case bridgedBasicInfoAttrManufacturingDate:
-		if b.manufacturingDate == "" {
-			return nil, false
-		}
-		return b.manufacturingDate, true
-	case bridgedBasicInfoAttrPartNumber:
-		if b.partNumber == "" {
-			return nil, false
-		}
-		return b.partNumber, true
-	case bridgedBasicInfoAttrProductURL:
-		if b.productURL == "" {
-			return nil, false
-		}
-		return b.productURL, true
-	case bridgedBasicInfoAttrProductLabel:
-		if b.productLabel == "" {
-			return nil, false
-		}
-		return b.productLabel, true
-	case bridgedBasicInfoAttrSerialNumber:
-		if b.serialNumber == "" {
-			return nil, false
-		}
-		return b.serialNumber, true
-	case bridgedBasicInfoAttrReachable:
-		return b.reachable, true
-	case bridgedBasicInfoAttrUniqueID:
-		return b.uniqueID, true
-	case bridgedBasicInfoAttrProductAppearance:
-		if b.productAppearance == nil {
-			return nil, false
-		}
-		return *b.productAppearance, true
-	case bridgedBasicInfoAttrConfigurationVersion:
-		// Served when enabled; raised by IncreaseConfigurationVersion
-		// when the bridged device's functionality changes.
-		if b.configVersion == 0 {
-			return nil, false
-		}
-		return b.configVersion, true
+	if v, served := b.optionalLocked(attrID); served {
+		return v, true
 	}
 	return nil, false
 }
@@ -569,7 +482,7 @@ func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID d
 // It names the written attribute when the NodeLabel differs from the one
 // served — the comparison, made under the lock that stores it, that
 // advances the server's own version (matter.js Datasource.ts:1672-1673,
-// :1695 at db91886c) — and reports it to the change listeners with the
+// :1695 at effbe2151) — and reports it to the change listeners with the
 // request's origin. A label equal to the one served is not stored and
 // reaches no listener (matter.js observes no equal field,
 // Datasource.ts:1406-1407 and :1695).
@@ -589,12 +502,12 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 		return nil, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
 	}
 	// NodeLabel is BasicInformation's by reference
-	// (bridged-device-basic-information.element.ts:30 at db91886c), "max
+	// (bridged-device-basic-information.element.ts:30 at effbe2151), "max
 	// 32" (basic-information.element.ts:36); a longer label is refused
 	// with CONSTRAINT_ERROR as the root cluster's checkLabelWrite refuses
 	// it. Mirrors matter.js
 	// packages/node/src/behavior/state/validation/constraint.ts:204-215 at
-	// db91886c (ConstraintError, "String length of … is not within
+	// effbe2151 (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
 		return nil, refusedWrite(fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), err)
@@ -625,6 +538,17 @@ func (b *BridgedDeviceBasicInformation) SetNodeLabel(ctx context.Context, label 
 // writes it even when it equals the label served (the host's rename), else
 // only a label that differs (a controller's write).
 func (b *BridgedDeviceBasicInformation) writeLabel(ctx context.Context, label string, always bool) (changed bool, err error) {
+	changed, err = b.storeLabel(ctx, label, always)
+	if changed {
+		b.changed(ctx, contract.OriginFrom(ctx), bridgedBasicInfoAttrNodeLabel)
+	}
+	return changed, err
+}
+
+// storeLabel is writeLabel up to the report: writeMu is held from the
+// comparison through the store and the set, and released before a listener
+// is told.
+func (b *BridgedDeviceBasicInformation) storeLabel(ctx context.Context, label string, always bool) (changed bool, err error) {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
 	b.mu.RLock()
@@ -648,10 +572,6 @@ func (b *BridgedDeviceBasicInformation) writeLabel(ctx context.Context, label st
 		b.rebindLocked()
 	}
 	b.mu.Unlock()
-	if changed {
-		b.dataVersion.Bump()
-		b.changed(ctx, contract.OriginFrom(ctx), bridgedBasicInfoAttrNodeLabel)
-	}
 	return changed, nil
 }
 
@@ -671,22 +591,25 @@ func (b *BridgedDeviceBasicInformation) NodeLabel() string {
 // enters it; the listeners see it.
 func (b *BridgedDeviceBasicInformation) SetHostName(ctx context.Context, name string) (served bool) {
 	ctx = hostcall.Enter(ctx)
-	b.writeMu.Lock()
-	defer b.writeMu.Unlock()
-	b.mu.Lock()
-	before, wasServed := b.labelLocked(), b.nodeLabelServedLocked()
-	b.hostName = &name
-	served = b.written == nil
-	moved := b.labelLocked() != before
-	if b.nodeLabelServedLocked() != wasServed {
-		b.rebindLocked()
-	}
-	b.mu.Unlock()
+	served, moved := b.holdHostName(name)
 	if moved {
-		b.dataVersion.Bump()
 		b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrNodeLabel)
 	}
 	return served
+}
+
+// holdHostName is SetHostName up to the report.
+func (b *BridgedDeviceBasicInformation) holdHostName(name string) (served, moved bool) {
+	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	before, wasServed := b.labelLocked(), b.nodeLabelServedLocked()
+	b.hostName = &name
+	if b.nodeLabelServedLocked() != wasServed {
+		b.rebindLocked()
+	}
+	return b.written == nil, b.labelLocked() != before
 }
 
 // ClearHostName drops the host's name, so the description's label is
@@ -738,7 +661,7 @@ func (b *BridgedDeviceBasicInformation) RestoreConfigurationVersion(v uint32) {
 // version is not enabled refuses with [ErrConfigurationVersionNotEnabled]
 // and raises nothing. The change is reported to the listeners. Mirrors
 // matter.js BridgedDeviceBasicInformationServer.increaseConfigurationVersion
-// (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c: not enabled is
+// (BridgedDeviceBasicInformationServer.ts:65-70 at effbe2151: not enabled is
 // an error, checked before the change) and
 // BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146:
 // overflow from 0xffffffff to 1). Raising the bridge's version with it is
@@ -758,7 +681,6 @@ func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion(ctx context
 	}
 	b.configVersion = next
 	b.mu.Unlock()
-	b.dataVersion.Bump()
 	b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrConfigurationVersion)
 	return next, nil
 }
@@ -773,7 +695,7 @@ func (b *BridgedDeviceBasicInformation) Reachable() bool {
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb hears
 // every change of Reachable, NodeLabel and ConfigurationVersion with the
 // attribute that moved and its origin. It runs with no lock of the
-// server's held.
+// server's held, so it may call the server, its setters included.
 //
 // cb gets the context of the change — a controller's write or the host's
 // entered call — without its cancellation.
@@ -781,37 +703,14 @@ func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(ctx context.Co
 	if cb == nil {
 		return func() {}
 	}
-	b.listenMu.Lock()
-	if b.listeners == nil {
-		b.listeners = map[uint64]func(context.Context, contract.Change){}
-	}
-	id := b.nextListener
-	b.nextListener++
-	b.listeners[id] = cb
-	b.listenMu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			b.listenMu.Lock()
-			delete(b.listeners, id)
-			b.listenMu.Unlock()
-		})
-	}
+	return b.changes.OnAttributeChange(cb)
 }
 
-// changed tells every listener that attr moved.
+// changed advances the version and tells every listener that attr moved;
+// no lock is held.
 func (b *BridgedDeviceBasicInformation) changed(ctx context.Context, origin contract.Origin, attr datatype.AttributeID) {
-	ctx = committed(ctx) // a listener runs whatever becomes of the request
-	b.listenMu.Lock()
-	ids := slices.Sorted(maps.Keys(b.listeners))
-	cbs := make([]func(context.Context, contract.Change), 0, len(ids))
-	for _, id := range ids {
-		cbs = append(cbs, b.listeners[id])
-	}
-	b.listenMu.Unlock()
-	for _, cb := range cbs {
-		cb(ctx, contract.Change{Attributes: []datatype.AttributeID{attr}, Origin: origin})
-	}
+	b.dataVersion.Bump()
+	b.changes.NotifyFrom(ctx, origin, attr)
 }
 
 // MatterInvoke always rejects — BridgedDeviceBasicInformation has no
@@ -849,50 +748,56 @@ func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescrip
 // [contract.EventEmitter] when it has been wired via
 // [SetMatterEventEmitter], and reports Reachable to the change listeners.
 // Mirrors matter.js BridgedDeviceBasicInformationServer.ts:37, :100-102 at
-// db91886c: the server emits reachableChanged with { reachableNewValue }
+// effbe2151: the server emits reachableChanged with { reachableNewValue }
 // from the change of its own reachable state; the priority is the
 // definition's (bridged-device-basic-information.element.ts:55, info). Without
 // the event, Apple Home's HAP-service mapper never learns about
 // availability flips and silently caches the boot-time value, so
 // ongoing device drop-outs never surface to the user.
 //
-// Concurrent calls are ordered from the compare through the event, so the
-// last event carries the value the attribute holds; the emitter must not
-// call SetReachable.
+// The events follow the order of the changes, so the last one carries the
+// value the attribute holds, also when a listener calls SetReachable; the
+// emitter must not call it.
 //
 // ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
 // enters it; the listeners and the event emitter see it.
 func (b *BridgedDeviceBasicInformation) SetReachable(ctx context.Context, reachable bool) (changed bool) {
 	ctx = hostcall.Enter(ctx)
-	b.reachMu.Lock()
-	defer b.reachMu.Unlock()
 	b.mu.Lock()
 	changed = b.reachable != reachable
-	b.reachable = reachable
-	emitter := b.emitter
-	endpoint := b.endpoint
+	if changed {
+		b.reachable = reachable
+		b.flips = append(b.flips, reachableFlip{ctx, reachable})
+	}
 	b.mu.Unlock()
 	if changed {
-		// Bump DataVersion after a successful Reachable flip so
-		// DataVersionFilter evaluation correctly detects the cluster
-		// changed. Must happen after the state mutation succeeds.
-		b.dataVersion.Bump()
 		b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrReachable)
-		if emitter != nil {
-			// Priority INFO per matter.js HEAD
-			// packages/model/src/standard/elements/bridged-device-basic-information.element.ts:55
-			// (`Event({ name: "ReachableChanged", id: 0x3, priority: "info" })`).
-			// Critical here also starved the event log: a host interface
-			// flap flips every bridged device at once, and the buffer's
-			// critical class is where the boot-once StartUp / BootReason
-			// events live.
-			emitter.MatterEmitEvent(ctx, endpoint, bridgedBasicInfoClusterID,
-				bridgedBasicInfoEventReachableChanged,
-				bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
-				b.inst().EventPriority(bridgedBasicInfoEventReachableChanged))
-		}
+		b.emitFlips()
 	}
 	return changed
+}
+
+// emitFlips emits ReachableChanged for every change of Reachable that has
+// none yet, oldest first. When it returns, the event of every change made
+// before the call is emitted, by it or by the call it waited for. The
+// priority is the definition's, INFO: an interface that goes down flips
+// every bridged device at once, and critical events would push the boot
+// events out of the log.
+func (b *BridgedDeviceBasicInformation) emitFlips() {
+	b.emitMu.Lock()
+	defer b.emitMu.Unlock()
+	b.mu.Lock()
+	flips, emitter, endpoint := b.flips, b.emitter, b.endpoint
+	b.flips = nil
+	b.mu.Unlock()
+	if emitter == nil {
+		return
+	}
+	priority := b.inst().EventPriority(bridgedBasicInfoEventReachableChanged)
+	for _, f := range flips {
+		emitter.MatterEmitEvent(f.ctx, endpoint, bridgedBasicInfoClusterID, bridgedBasicInfoEventReachableChanged,
+			bdbidef.ReachableChangedEvent{ReachableNewValue: f.reachable}, priority)
+	}
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -28,6 +28,9 @@ type fakeConn struct {
 	// fail with the error it returns; the message is still recorded.
 	fail     func(attempt int) error
 	attempts int
+	// take, when set, takes an injected response at once, in place of the
+	// channel, whose reader runs whenever the scheduler lets it.
+	take func(mdns.QueryResponse)
 }
 
 func newFakeConn() *fakeConn { return &fakeConn{out: make(chan mdns.QueryResponse, 256)} }
@@ -88,7 +91,7 @@ func newFakeClock() *fakeClock {
 }
 
 // advance moves the clock forward by d, firing each due timer in time
-// order and letting the loop process what it posted before the next.
+// order and letting the cache finish with it before the next.
 func (c *fakeClock) advance(n *Names, d time.Duration) {
 	target := c.Now().Add(d)
 	for {
@@ -97,10 +100,10 @@ func (c *fakeClock) advance(n *Names, d time.Duration) {
 			break
 		}
 		c.Advance(max(at.Sub(c.Now()), 0))
-		_ = n.loop.call(func() {})
+		settled(n)
 	}
 	c.Advance(max(target.Sub(c.Now()), 0))
-	_ = n.loop.call(func() {})
+	settled(n)
 }
 
 // testNames builds a cache on a fake connection and a fake clock.
@@ -113,6 +116,7 @@ func testNames(t *testing.T) (*Names, *fakeConn, *fakeClock) {
 		random:        func() uint32 { return 0 },
 		interfaceName: func(i int) string { return map[int]string{0: "", 7: "eth7"}[i] },
 	})
+	conn.take = func(r mdns.QueryResponse) { receiveNow(n, r) }
 	t.Cleanup(func() { _ = n.Close() })
 	return n, conn, clk
 }
@@ -129,9 +133,7 @@ func deliver(t *testing.T, n *Names, ifIndex int, answers []dns.RR, extra ...dns
 	if err != nil {
 		t.Fatalf("pack: %v", err)
 	}
-	if err := n.loop.call(func() { n.handleMessage(mdns.QueryResponse{Msg: b, IfIndex: ifIndex}) }); err != nil {
-		t.Fatalf("deliver: %v", err)
-	}
+	inTurn(t, n, func() { n.handleMessage(mdns.QueryResponse{Msg: b, IfIndex: ifIndex}) })
 }
 
 func hdr(name string, t uint16, ttl uint32, flush bool) dns.RR_Header {
@@ -158,14 +160,6 @@ func aaaaRR(name, ip string, ttl uint32, flush bool) dns.RR {
 	return &dns.AAAA{Hdr: hdr(name, dns.TypeAAAA, ttl, flush), AAAA: net.ParseIP(ip)}
 }
 
-// onLoop runs fn on the cache's loop.
-func onLoop(t *testing.T, n *Names, fn func()) {
-	t.Helper()
-	if err := n.loop.call(fn); err != nil {
-		t.Fatalf("loop: %v", err)
-	}
-}
-
 func mdnsResponse(b []byte, ifIndex int) mdns.QueryResponse {
 	return mdns.QueryResponse{Msg: b, IfIndex: ifIndex}
 }
@@ -174,7 +168,9 @@ func ptrRR(name, target string, ttl uint32) dns.RR {
 	return &dns.PTR{Hdr: hdr(name, dns.TypePTR, ttl, false), Ptr: dns.Fqdn(target)}
 }
 
-// inject queues a response on the fake connection, as the network would.
+// inject delivers a response on the fake connection, as the network
+// would. On a cache of testNames it is processed when inject returns, also
+// when the device answers from inside a Send.
 func inject(t *testing.T, c *fakeConn, ifIndex int, answers []dns.RR, extra ...dns.RR) {
 	t.Helper()
 	m := new(dns.Msg)
@@ -185,7 +181,12 @@ func inject(t *testing.T, c *fakeConn, ifIndex int, answers []dns.RR, extra ...d
 	if err != nil {
 		t.Fatalf("pack: %v", err)
 	}
-	c.out <- mdns.QueryResponse{Msg: b, IfIndex: ifIndex}
+	r := mdns.QueryResponse{Msg: b, IfIndex: ifIndex}
+	if c.take != nil {
+		c.take(r)
+		return
+	}
+	c.out <- r
 }
 
 // asked reports whether any sent query asks for name/type.

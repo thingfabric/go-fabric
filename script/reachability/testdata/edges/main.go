@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package main is the program TestRTAEdgesMatchTheCallGraph analyses twice —
 // with x/tools' RTA call graph and with rtaEdges — to hold the two to the same

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
 // A port of matter.js packages/node/test/node/ReportedSessionParametersTest.ts
-// at db91886c: both ends keep what the peer sent in PASE and CASE
+// at effbe2151: both ends keep what the peer sent in PASE and CASE
 // establishment (:46-54) and in a resumed CASE session (:56-76). The
 // controller's record is client/exchange.Session.ReportedParameters, the
 // device's is node.SessionInfo.PeerIdleInterval (secure/operational.Entry
@@ -42,7 +42,7 @@ func rspOptions() fabrictest.PairOptions {
 }
 
 // deviceReportedIdle is the matter.js helper reportedIdle(sessions, isPase)
-// on the device's side (:43): the PeerIdleInterval of every open session
+// on the device's side (ReportedSessionParametersTest.ts:42-44): the PeerIdleInterval of every open session
 // of the kind.
 func deviceReportedIdle(n *node.Node, pase bool) []time.Duration {
 	var out []time.Duration
@@ -68,7 +68,7 @@ func wantAll(t *testing.T, what string, got []time.Duration, want time.Duration)
 }
 
 // TestReportedSessionParametersParityMatterJS ports "holds what the peer
-// sent in PASE and CASE establishment" (:46-54).
+// sent in PASE and CASE establishment" (ReportedSessionParametersTest.ts:46-54).
 func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 	holdSite(t)
 	site := quietSite(t)
@@ -77,7 +77,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 	ctx := context.Background()
 
 	// PASE: the device's record of the controller, the controller's of the
-	// device (:50-51). A device of its own: a device holds one PASE
+	// device (ReportedSessionParametersTest.ts:50-51). A device of its own: a device holds one PASE
 	// session at a time, so the commissioning below pairs a second one.
 	paseDev := site.AddDevice(opts.Device)
 	pase, err := ctrl.PASE(ctx, paseDev)
@@ -89,7 +89,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 		t.Errorf("controller PASE: reported %+v, want idle %v", rp, rspDeviceIdle)
 	}
 
-	// CASE (:52-53), on a second device commissioned to the end.
+	// CASE (ReportedSessionParametersTest.ts:52-53), on a second device commissioned to the end.
 	dev := site.AddDevice(opts.Device)
 	pair, err := ctrl.Commission(ctx, dev, opts.Commission)
 	if err != nil {
@@ -115,8 +115,8 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 // place. The device then answers with a full Sigma2, and no session is
 // resumed: CI run 48004770790 (#726). matter.js saves the responder's
 // record later still, after the Success's acknowledgement wait
-// (packages/protocol/src/session/case/CaseServer.ts:331, :357 at
-// db91886c); its test resolves the graceful closes with macrotasks
+// (packages/protocol/src/session/case/CaseServer.ts:341, :367 at
+// effbe2151); its test resolves the graceful closes with macrotasks
 // before it reconnects (packages/node/test/node/ReportedSessionParametersTest.ts:64-68).
 // The same wait as clientPair.awaitResponderRecord (#578).
 func awaitDeviceRecord(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {
@@ -143,7 +143,7 @@ func awaitDeviceRecord(ctx context.Context, t *testing.T, site *fabrictest.Site,
 }
 
 // TestReportedSessionParametersResumedParityMatterJS ports "holds what the
-// peer sent in a resumed CASE session" (:56-76): after the controller
+// peer sent in a resumed CASE session" (ReportedSessionParametersTest.ts:56-76): after the controller
 // drops its session, the next interaction resumes CASE (Sigma2_Resume) and
 // both ends still hold the peer's intervals.
 func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {

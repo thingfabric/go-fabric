@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # go-fabric's certification harness image: matter.js's CHIP image (the
-# Makefile's CHIP_TEST_IMAGE, ghcr.io/matter-js/chip) with what the Joint
-# Fabric and Push AV families need on top, built from the same CHIP commit:
+# Makefile's CHIP_BASE_IMAGE, ghcr.io/matter-js/chip) with what the Joint
+# Fabric, Push AV, fabric-synchronization and NFC cases need on top, built from
+# the same CHIP commit:
 #
 #   - /bin/jfa-app and /bin/jfc-app, chip's examples/jf-admin-app and
 #     examples/jf-control-app (the JFADMIN and JFDS cases' ${JF_ADMIN_APP}
@@ -35,6 +36,21 @@
 #     case files that import it (review II, decisions 642, 644, 647). The
 #     family runner runs a case only that descriptor files with
 #     /opt/matter-webrtc/bin/python3, every other case as before.
+#   - /bin/all-devices-app, /bin/fabric-admin, /bin/fabric-bridge-app and
+#     /bin/chip-lighting-data-model-no-unique-id-app: the TH apps of the
+#     CCTRL, ECOINFO and MCORE_FS cases (${ALL_DEVICES_APP},
+#     ${FABRIC_ADMIN_APP}, ${FABRIC_BRIDGE_APP}, ${LIGHTING_APP_NO_UNIQUE_ID}),
+#     with chip's script fabric-sync-app.py, which starts the second and the
+#     third as one node; it stands where the cases look for it, below /examples.
+#   - the Python packages ndeflib and pyscard, which matter.testing.nfc
+#     imports: the base image has neither, so its descriptor skips the seven
+#     case files that import that module. /lib/test-descriptor.json is written
+#     again with them.
+#
+# Each app or controller has its own stage and a stage out-<part> that holds
+# only the result. chip-image.yml builds every out-<part> in a job of its own
+# and hands it to the last stage as a build context of that name, which takes
+# the stage's place; without those contexts one build makes everything.
 #
 # The CHIP source and build stages are matter.js's own (support/chip/
 # Dockerfile at matter.js 862ad75f, stages base, build and source; its
@@ -86,9 +102,10 @@ ENV PW_PROJECT_ROOT=/connectedhomeip
 ENV PATH=/connectedhomeip/.environment/pigweed-venv/bin:/connectedhomeip/.environment/cipd/packages/pigweed:/connectedhomeip/.environment/cipd/packages/zap:$PATH
 RUN sed -i 's/"-g\${symbol_level}"/""/' build/config/compiler/BUILD.gn
 
-FROM source AS bins
+# source with protoc, for the apps built with the pigweed RPC server.
+FROM source AS rpcsource
 ARG TARGETPLATFORM
-# The JF apps' pigweed RPC services are generated with protoc, which
+# The apps' pigweed RPC services are generated with protoc, which
 # matter.js's bootstrap (CIPD packages only, fewer of them) does not
 # install and none of its apps needs. Pigweed's protos use editions, so
 # Ubuntu's protoc 3.21 is too old: protobuf's own release, by checksum.
@@ -103,12 +120,41 @@ RUN set -e; \
     echo "$sum  /tmp/protoc.zip" | sha256sum -c -; \
     unzip -q -o /tmp/protoc.zip -d /usr/local bin/protoc 'include/*'; \
     rm /tmp/protoc.zip; protoc --version
+
+FROM rpcsource AS jf
+ARG TARGETPLATFORM
 # Warnings are not errors here, as matter.js builds its camera-app (its
 # Dockerfile at 862ad75f): chip's CI builds these apps with its own
 # toolchain, and Ubuntu's clang reports pigweed's socket_stream.h under
 # -Wthread-safety-analysis. The code is upstream's.
 RUN build-one jf-admin-app/linux jfa-app jfa-app treat_warnings_as_errors=false
 RUN build-one jf-control-app jfc-app jfc-app treat_warnings_as_errors=false
+
+FROM scratch AS out-jf
+COPY --from=jf /dist/bin/ /bin/
+
+# fabric-admin and fabric-bridge-app with the RPC server they talk to each
+# other through, which chip's build_examples.py switches on for their "-rpc"
+# targets with the same import (scripts/build/builders/host.py), and the
+# lighting app without UniqueID, which has no RPC.
+FROM rpcsource AS fabricsync
+ARG TARGETPLATFORM
+RUN build-one fabric-admin fabric-admin fabric-admin 'import("//with_pw_rpc.gni")' treat_warnings_as_errors=false
+RUN build-one fabric-bridge-app/linux fabric-bridge-app fabric-bridge-app 'import("//with_pw_rpc.gni")' treat_warnings_as_errors=false
+RUN build-one lighting-app-data-mode-no-unique-id/linux chip-lighting-app chip-lighting-data-model-no-unique-id-app treat_warnings_as_errors=false
+
+FROM scratch AS out-fabricsync
+COPY --from=fabricsync /dist/bin/ /bin/
+COPY --from=fabricsync /connectedhomeip/examples/fabric-admin/scripts/fabric-sync-app.py /examples/fabric-admin/scripts/fabric-sync-app.py
+
+FROM source AS alldevices
+ARG TARGETPLATFORM
+RUN build-one all-devices-app/posix all-devices-app all-devices-app treat_warnings_as_errors=false
+
+FROM scratch AS out-alldevices
+COPY --from=alldevices /dist/bin/ /bin/
+
+FROM source AS bleapps
 # chip-tool and the all-clusters app with BLE and Wi-Fi, as chip's CI builds
 # them for its ble-wifi run (.github/workflows/tests.yaml:301-302, :486-488
 # at the pin: linux-x64-chip-tool and linux-x64-all-clusters with no
@@ -134,6 +180,9 @@ RUN set -e; \
     }; \
     ble_one chip-tool chip-tool chip-tool-ble; \
     ble_one all-clusters-app/linux chip-all-clusters-app all-clusters-app-ble
+
+FROM scratch AS out-bleapps
+COPY --from=bleapps /dist/bin/ /bin/
 
 # The Python controller with BLE, for the certification cases whose TH
 # commissions over BLE onto Wi-Fi in the test (`make chiptool-ble-cases`).
@@ -163,6 +212,9 @@ RUN set -e; \
     /opt/matter-ble/bin/pip uninstall -q -y pip; \
     find /opt/matter-ble -name '*.so' | xargs strip; \
     rm -rf out
+
+FROM scratch AS out-pyble
+COPY --from=pyble /opt/matter-ble /opt/matter-ble
 
 # The Python controller with chip's WebRTC bindings, for the certification
 # cases whose file imports matter.webrtc (TC_WEBRTCP_2_11, 2_12, 2_17 …
@@ -199,14 +251,30 @@ RUN set -e; \
     find /opt/matter-webrtc -name '*.so' | xargs strip; \
     rm -rf out
 
+FROM scratch AS out-pywebrtc
+COPY --from=pywebrtc /opt/matter-webrtc /opt/matter-webrtc
+
+# What matter.testing.nfc imports (src/python_testing/requirements.nfc.txt
+# names both without a version). pip finds no wheel of pyscard for this
+# Python on Linux: it is built here, with the PC/SC headers the build stage has.
+FROM build AS pynfc
+RUN --mount=type=cache,sharing=locked,target=/var/cache/apt \
+    --mount=type=cache,sharing=locked,target=/var/lib/apt \
+    apt-get -qq update && apt-get -qq -y install --no-install-recommends swig
+RUN pip wheel --no-cache-dir --no-deps -w /wheels pyscard==2.3.2 ndeflib==0.3.3
+
 FROM ${CHIP_TEST_IMAGE} AS chip
 ARG CHIP_COMMIT=043d5633caf595cf69465d9fe9ae69d58b729ab9
 LABEL org.opencontainers.image.title="go-fabric CHIP certification harness"
 LABEL org.opencontainers.image.source=https://github.com/thingfabric/go-fabric/tree/main/internal/chiptool/image
 LABEL org.opencontainers.image.revision=${CHIP_COMMIT}
-COPY --from=bins /dist/bin/jfa-app /dist/bin/jfc-app /dist/bin/chip-tool-ble /dist/bin/all-clusters-app-ble /bin/
-COPY --from=pyble /opt/matter-ble /opt/matter-ble
-COPY --from=pywebrtc /opt/matter-webrtc /opt/matter-webrtc
+COPY --from=out-jf /bin/ /bin/
+COPY --from=out-bleapps /bin/ /bin/
+COPY --from=out-alldevices /bin/ /bin/
+COPY --from=out-fabricsync /bin/ /bin/
+COPY --from=out-fabricsync /examples /examples
+COPY --from=out-pyble /opt/matter-ble /opt/matter-ble
+COPY --from=out-pywebrtc /opt/matter-webrtc /opt/matter-webrtc
 COPY --from=source /connectedhomeip/src/tools/push_av_server /src/tools/push_av_server
 # The base image installs libcurl4 for chip-camera-app (matter.js
 # support/chip/Dockerfile:28-33 at 862ad75f); its apt state does not survive
@@ -216,12 +284,18 @@ COPY --from=source /connectedhomeip/src/tools/push_av_server /src/tools/push_av_
 # ("libcurl.so.4 => not found"); since 482f8caf it loads (issue 415).
 RUN --mount=type=cache,sharing=locked,target=/var/cache/apt \
     --mount=type=cache,sharing=locked,target=/var/lib/apt \
+    --mount=type=bind,from=pynfc,source=/wheels,target=/wheels \
     apt-get -qq update && apt-get -qq -y install --no-install-recommends python3-pip patch libglib2.0-0t64 && \
     pip install --break-system-packages --no-cache-dir -r /src/tools/push_av_server/requirements.txt && \
     patch -d "$(python3 -c 'import hypercorn, os; print(os.path.dirname(os.path.dirname(hypercorn.__file__)))')" -p0 < /src/tools/push_av_server/hypercorn.patch && \
     pip install --break-system-packages --no-cache-dir bluezoo==1.0.2 && \
-    apt-mark manual libcurl4t64 libglib2.0-0t64 && apt-get -qq -y purge python3-pip && apt-get -qq -y autoremove && \
+    pip install --break-system-packages --no-cache-dir --no-deps --no-index /wheels/*.whl && \
+    apt-mark manual libcurl4t64 libglib2.0-0t64 libpcsclite1 && apt-get -qq -y purge python3-pip && apt-get -qq -y autoremove && \
     bluezoo --help >/dev/null && \
+    for b in /bin/jfa-app /bin/jfc-app /bin/all-devices-app /bin/fabric-admin /bin/fabric-bridge-app /bin/chip-lighting-data-model-no-unique-id-app; do \
+      { [ -x "$b" ] && ! ldd "$b" | grep 'not found'; } || { echo "$b is missing or misses a library" >&2; exit 1; }; \
+    done && \
+    python3 -c 'import ctypes, matter.testing.nfc; ctypes.CDLL("libpcsclite.so.1")' && \
     for b in /bin/chip-tool-ble /bin/all-clusters-app-ble; do \
       ! ldd "$b" | grep 'not found' || { echo "$b misses a library" >&2; exit 1; }; \
       grep -q org.bluez "$b" || { echo "$b has no BlueZ support" >&2; exit 1; }; \
@@ -231,10 +305,20 @@ RUN --mount=type=cache,sharing=locked,target=/var/cache/apt \
     grep -q org.bluez "$lib" || { echo "/opt/matter-ble's controller has no BlueZ support" >&2; exit 1; }; \
     /opt/matter-ble/bin/python3 -c 'import ctypes, os, matter, matter.testing.linux; d = os.path.dirname(matter.__file__); assert d.startswith("/opt/matter-ble/"), d; ctypes.CDLL(d + "/_ChipDeviceCtrl.so").pychip_ble_adapter_list_new' && \
     python3 -c 'import matter; assert matter.__file__.startswith("/usr/local/"), matter.__file__'
+# The descriptor again, with the case files that import matter.testing.nfc: all
+# the old one has, unchanged, and the seven it lacks.
+RUN set -e; \
+    python3 /bin/generate-test-descriptor > /tmp/descriptor.json 2> /tmp/descriptor.err; \
+    if grep -E "No module named '(ndef|smartcard)" /tmp/descriptor.err; then echo "the descriptor still skips the NFC case files" >&2; exit 1; fi; \
+    python3 -c 'import json; \
+flat = lambda n, t=(): {k: v for m in n.get("members", []) for k, v in ([(t + (m["name"],), m)] if m["kind"] != "suite" else flat(m, t + (m["name"],)).items())}; \
+old, new = (flat(json.load(open(f))) for f in ("/lib/test-descriptor.json", "/tmp/descriptor.json")); \
+moved = [k for k in old if new.get(k) != old[k]]; assert not moved, moved; \
+gained = sorted("/".join(k) for k in new if k not in old); assert gained == ["DD/1.5", "DD/3.23", "DD/3.24", "DD/3.25", "DD/3.26", "DD/3.27", "IDM/10.7"], gained'; \
+    mv /tmp/descriptor.json /lib/test-descriptor.json; rm /tmp/descriptor.err
 # The WebRTC controller loads, is the venv's, and carries the bindings; the
 # base image's generate-test-descriptor, run with it, files the case files
-# the base image's descriptor skips for want of matter.webrtc. The base
-# image's /lib/test-descriptor.json stays as it is.
+# the base image's descriptor skips for want of matter.webrtc. /lib/test-descriptor.json stays as it is.
 RUN set -e; \
     /opt/matter-webrtc/bin/python3 -c 'import ctypes, os, matter, matter.webrtc; d = os.path.dirname(matter.__file__); assert d.startswith("/opt/matter-webrtc/"), d; ctypes.CDLL(d + "/_ChipDeviceCtrl.so").pychip_webrtc_provider_client_create'; \
     /opt/matter-webrtc/bin/python3 /bin/generate-test-descriptor > /lib/test-descriptor-webrtc.json 2> /tmp/webrtc-descriptor.err; \

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -13,7 +13,7 @@ import (
 )
 
 // ACLTarget is one entry in the Targets list of an ACE. Each field
-// is optional (nullable) per Matter §11.2.12.4: a missing field
+// is optional (nullable) per Matter §9.10.5.6: a missing field
 // matches anything in that dimension.
 type ACLTarget struct {
 	Cluster    *datatype.ClusterID      `json:"cluster,omitempty"`

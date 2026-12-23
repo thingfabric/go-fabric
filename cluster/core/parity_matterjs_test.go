@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -7,6 +7,10 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 
@@ -148,14 +152,14 @@ func parityCases() []parityCase {
 			// "P, [Rev >= v5]"). Production code in MatterRead and
 			// The description's Attributes already serves uint32(1) for this attribute.
 			codeAttrIDs: []datatype.AttributeID{
-				bridgedBasicInfoAttrVendorName, bridgedBasicInfoAttrVendorID,
-				bridgedBasicInfoAttrProductName, bridgedBasicInfoAttrProductID,
+				bdbidef.AttrVendorName, bdbidef.AttrVendorId,
+				bdbidef.AttrProductName, bdbidef.AttrProductId,
 				bridgedBasicInfoAttrNodeLabel,
-				bridgedBasicInfoAttrHardwareVersion, bridgedBasicInfoAttrHardwareVersionStr,
-				bridgedBasicInfoAttrSoftwareVersion, bridgedBasicInfoAttrSoftwareVersionStr,
-				bridgedBasicInfoAttrManufacturingDate, bridgedBasicInfoAttrPartNumber,
-				bridgedBasicInfoAttrProductURL, bridgedBasicInfoAttrProductLabel,
-				bridgedBasicInfoAttrSerialNumber, bridgedBasicInfoAttrReachable,
+				bdbidef.AttrHardwareVersion, bdbidef.AttrHardwareVersionString,
+				bdbidef.AttrSoftwareVersion, bdbidef.AttrSoftwareVersionString,
+				bdbidef.AttrManufacturingDate, bdbidef.AttrPartNumber,
+				bdbidef.AttrProductUrl, bdbidef.AttrProductLabel,
+				bdbidef.AttrSerialNumber, bridgedBasicInfoAttrReachable,
 				bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion,
 			},
 		},
@@ -194,14 +198,14 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(accessControlClusterID), // 0x001F
-			codeClusterID: accessControlClusterID,
+			jsID:          uint32(acldef.ClusterID), // 0x001F
+			codeClusterID: acldef.ClusterID,
 			codeAttrIDs: []datatype.AttributeID{
-				accessControlAttrACL, accessControlAttrExtension,
-				accessControlAttrSubjectsPerAccessControl,
-				accessControlAttrTargetsPerAccessControl,
-				accessControlAttrAccessControlEntriesPerFabric,
-				accessControlAttrAuxiliaryACL, // AUX, with Groupcast mounted
+				acldef.AttrAcl, acldef.AttrExtension,
+				acldef.AttrSubjectsPerAccessControlEntry,
+				acldef.AttrTargetsPerAccessControlEntry,
+				acldef.AttrAccessControlEntriesPerFabric,
+				acldef.AttrAuxiliaryAcl, // AUX, with Groupcast mounted
 			},
 		},
 		{

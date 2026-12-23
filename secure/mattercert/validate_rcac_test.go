@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert_test
 
@@ -20,7 +20,7 @@ import (
 // extension fields. All parameters that are not overridden assume
 // chip-valid defaults (keyCertSign set, PathLen=1, SKI==AKI).
 //
-// Mirrors chip CHIPCert.cpp:1116-1144 ValidateChipRCAC — used to pin
+// Mirrors chip CHIPCert.cpp:1118-1146 ValidateChipRCAC — used to pin
 // each of the four new checks introduced in chip NEW-1.
 type rcacBuildOpts struct {
 	rcacID uint64
@@ -32,7 +32,7 @@ type rcacBuildOpts struct {
 	basicConstraintsPathLen    uint8
 
 	hasKeyUsage bool
-	keyUsage    uint16
+	keyUsage    mattercert.KeyUsage
 
 	hasSKI bool
 	ski    []byte
@@ -113,7 +113,7 @@ func buildRCACProbe(t *testing.T, pubKey []byte, o rcacBuildOpts, now uint64) []
 // carry an identical NotBefore, or the self-signature computed over
 // one NotBefore will not verify against a cert re-serialised with a
 // different one. matter.js keeps this invariant by signing and
-// returning the same in-memory object (Certificate.ts:101
+// returning the same in-memory object (at effbe2151 Certificate.ts:130
 // signEcdsa(key, this.asUnsignedDer()); Rcac.ts:135 verifies
 // verifyEcdsa(..., this.asUnsignedDer(), this.signature) over that
 // same object) instead of re-deriving NotBefore per call.
@@ -226,7 +226,7 @@ func TestValidateRCAC_Valid(t *testing.T) {
 // TestValidateRCAC_CRLSignAbsent verifies that an RCAC with keyCertSign
 // but without cRLSign is accepted. chip does NOT require cRLSign;
 // go-fabric must not reject it.
-// Mirrors chip CHIPCert.cpp:1141 — only kKeyCertSign is mandatory.
+// Mirrors chip CHIPCert.cpp:1143 — only kKeyCertSign is mandatory.
 func TestValidateRCAC_CRLSignAbsent(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -244,7 +244,7 @@ func TestValidateRCAC_CRLSignAbsent(t *testing.T) {
 
 // TestValidateRCAC_SKIMismatch verifies that an RCAC where
 // SubjectKeyId != AuthorityKeyId is rejected.
-// Mirrors chip CHIPCert.cpp:1133 mSubjectKeyId.data_equal(mAuthKeyId).
+// Mirrors chip CHIPCert.cpp:1135 mSubjectKeyId.data_equal(mAuthKeyId).
 func TestValidateRCAC_SKIMismatch(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -269,7 +269,7 @@ func TestValidateRCAC_SKIMismatch(t *testing.T) {
 // BasicConstraints PathLenConstraint is accepted. chip-tool and the
 // default openssl-generated commissioner RCACs omit the constraint
 // (an absent constraint means "no caller-imposed depth limit") and
-// chip CHIPCert.cpp:1136 gates the upper-bound check on its presence.
+// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence.
 // A stricter validation here rejected every chip-tool commissioning
 // at SendTrustedRootCert; see the regression diagnosis on
 // audit/full-parity.
@@ -329,7 +329,7 @@ func TestValidateRCAC_PathLenTooLarge(t *testing.T) {
 
 // TestValidateRCAC_SelfSigFail verifies that an RCAC signed by a
 // foreign key (self-signature fails) is rejected.
-// Mirrors chip CHIPCert.cpp:1144 VerifyCertSignature(certData, certData).
+// Mirrors chip CHIPCert.cpp:1145 VerifyCertSignature(certData, certData).
 func TestValidateRCAC_SelfSigFail(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -428,10 +428,10 @@ func fixedP256RCACKey(t *testing.T) *ecdsa.PrivateKey {
 // self-signature must verify when the TBS-DER that gets hashed is the
 // TBS-DER that was actually signed.
 //
-// Mirrors matter.js packages/protocol/src/certificate/kinds/Rcac.ts:135
+// Mirrors matter.js packages/protocol/src/certificate/kinds/Rcac.ts:135 at effbe2151
 // verifyEcdsa(PublicKey(...), this.asUnsignedDer(), this.signature),
 // which checks the self-signature against the same in-memory
-// certificate object that Certificate.ts:101 signEcdsa(key,
+// certificate object that Certificate.ts:130 signEcdsa(key,
 // this.asUnsignedDer()) signed — never a re-derived copy.
 func TestValidateRCAC_FixedVectorSelfSignatureVerifies(t *testing.T) {
 	t.Parallel()

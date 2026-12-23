@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy
 
@@ -264,7 +264,7 @@ func (s *WaterHeaterManagementServer) tell(ctx context.Context, tx *specserver.T
 }
 
 // boost carries out Boost. The field rules are chip's
-// (WaterHeaterManagementCluster.cpp:152-189, HandleBoost): with TP, a
+// (WaterHeaterManagementCluster.cpp:154-191, HandleBoost): with TP, a
 // TargetPercentage or TargetReheat above 100 is INVALID_COMMAND, as is a
 // TargetReheat without a TargetPercentage or together with OneShot;
 // without TP, either field is INVALID_COMMAND. Then the host boosts; on
@@ -300,25 +300,25 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (_ 
 }
 
 // checkBoost applies chip's HandleBoost field rules
-// (WaterHeaterManagementCluster.cpp:153-189).
+// (WaterHeaterManagementCluster.cpp:155-191).
 func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoStruct) error {
 	invalid := func(msg string) error { return spec.Errorf(contract.StatusInvalidCommand, "%s", "energy: Boost: "+msg) }
 	if !s.HasFeature(whm.FeatureTankPercent) {
 		if info.TargetPercentage != nil || info.TargetReheat != nil {
-			return invalid("TargetPercentage or TargetReheat without the TankPercent feature") // :185-189
+			return invalid("TargetPercentage or TargetReheat without the TankPercent feature")
 		}
 		return nil
 	}
 	switch {
-	case info.TargetPercentage != nil && *info.TargetPercentage > 100: // :155-161
+	case info.TargetPercentage != nil && *info.TargetPercentage > 100:
 		return invalid(fmt.Sprintf("TargetPercentage %d > 100", *info.TargetPercentage))
 	case info.TargetReheat == nil:
 		return nil
-	case *info.TargetReheat > 100: // :166-170
+	case *info.TargetReheat > 100:
 		return invalid(fmt.Sprintf("TargetReheat %d > 100", *info.TargetReheat))
-	case info.TargetPercentage == nil: // :172-176
+	case info.TargetPercentage == nil:
 		return invalid("TargetReheat without TargetPercentage")
-	case info.OneShot != nil: // :178-182
+	case info.OneShot != nil:
 		return invalid("TargetReheat together with OneShot")
 	}
 	return nil

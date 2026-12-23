@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -24,7 +24,7 @@ import (
 // TrustedRootCertificates and NOCs unfiltered, and the
 // SignVIDVerificationRequest with that session's attestation challenge.
 // connectedhomeip's JCMCommissionee reads over the invoking session itself
-// (JCMCommissionee.cpp:46-69, :297-322 at 6170af84) and its
+// (JCMCommissionee.cpp:46-69, :304-329 at 043d5633) and its
 // VendorIdVerificationClient takes the challenge of the session it sends
 // on (VendorIdVerificationClient.cpp:145-162); here the node opens its own
 // CASE session to the peer, whose challenge the signature covers. The
@@ -82,7 +82,7 @@ func (r commissionerReach) readReport(ctx context.Context, p jfadef.Peer, path i
 // commissionerPath is the concrete request path of an attribute the reach
 // reads: every Has* flag set, as connectedhomeip's JCMCommissionee reads
 // each attribute by its type on one endpoint (ReadAttribute<…>,
-// JCMCommissionee.cpp:46-69 at 6170af84). A path without them is a
+// JCMCommissionee.cpp:46-69 at 043d5633). A path without them is a
 // wildcard on the wire — the whole node in the report (#429).
 func commissionerPath(endpointID datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
@@ -113,7 +113,8 @@ func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p j
 	return datatype.FabricIndex(idx.Value), idx.Null, nil
 }
 
-// ReadFabrics reads the commissioner's Fabrics (:226-261).
+// ReadFabrics reads the commissioner's Fabrics
+// (JCMCommissionee.cpp:226-268).
 func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrFabrics))
 	if err != nil {
@@ -123,7 +124,7 @@ func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]op
 }
 
 // ReadTrustedRootCertificates reads the commissioner's
-// TrustedRootCertificates (:342-408).
+// TrustedRootCertificates (JCMCommissionee.cpp:349-415).
 func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jfadef.Peer) ([][]byte, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrTrustedRootCertificates))
 	if err != nil {
@@ -132,7 +133,7 @@ func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jf
 	return spec.DecodeList(spec.DecodeBytes)(v)
 }
 
-// ReadNOCs reads the commissioner's NOCs (:410-479).
+// ReadNOCs reads the commissioner's NOCs (JCMCommissionee.cpp:417-486).
 func (r commissionerReach) ReadNOCs(ctx context.Context, p jfadef.Peer) ([]opcreds.NOCStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrNocs))
 	if err != nil {

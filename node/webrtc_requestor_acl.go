@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -25,8 +25,8 @@ type WebRTCRequestorConfig struct {
 	// a camera among them, may then invoke the requestor's commands. nil
 	// writes it into no fabric. matter.js writes it only into the first
 	// fabric its node's own controller administers, by root certificate
-	// (WebRtcTransportRequestorServer.ts:143-181 at db91886c,
-	// fabricAuthority.fabrics[0] at :145; FabricAuthority.ts:112-114,
+	// (WebRtcTransportRequestorServer.ts:142-180 at effbe2151,
+	// fabricAuthority.fabrics[0] at :144; FabricAuthority.ts:112-114,
 	// :126-128), and a [Node] has no controller of its own, so no fabric
 	// gets it unasked: the fabric's administrator grants the access, or the
 	// host returns true here for the fabrics its cameras signal on. The node
@@ -53,9 +53,9 @@ type WebRTCRequestorConfig struct {
 // fabric without GrantFabric. matter.js adds it to the first fabric its
 // own controller administers
 // (packages/node/src/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServer.ts at db91886c: initialize :118-129,
-// #nodeOnline :143-181, fabricAuthority.fabrics[0] at :145, the duplicate
-// check :154-167, the entry :168-177; FabricAuthority.ts:112-114, :126-128: the
+// WebRtcTransportRequestorServer.ts at effbe2151: initialize :117-128,
+// #nodeOnline :142-180, fabricAuthority.fabrics[0] at :144, the duplicate
+// check :153-166, the entry :167-176; FabricAuthority.ts:112-114, :126-128: the
 // fabrics whose root certificate is its CA's), which a [Node] does not
 // have. The facade calls it at Start and after each CommissioningComplete,
 // matter.js's node-online and fabric-added reactions, and after each
@@ -90,7 +90,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 		n.logger.WarnContext(ctx, "webrtc.requestor.acl_list_failed", slog.Any("err", err))
 		return
 	}
-	if len(fabrics) == 0 { // :146-149
+	if len(fabrics) == 0 { // WebRtcTransportRequestorServer.ts:145-148
 		return
 	}
 	for i := range fabrics {
@@ -104,8 +104,8 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 }
 
 // ensureRequestorACLOn adds the requestor's Operate/CASE entry to
-// fabricIndex's ACL unless it is there (the duplicate check :154-167, the
-// entry :168-177) through AccessControl.EnsureEntry
+// fabricIndex's ACL unless it is there (the duplicate check
+// WebRtcTransportRequestorServer.ts:153-166, the entry :167-176) through AccessControl.EnsureEntry
 // (addLocalOperateEntry).
 func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, webrtctransportrequestor.ClusterID, "webrtc.requestor.acl") {

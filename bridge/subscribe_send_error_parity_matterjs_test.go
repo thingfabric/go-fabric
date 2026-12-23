@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -72,13 +71,11 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		r.sub = sub
 		// Routed to a session the lookup does not know: every send fails
 		// before a datagram leaves.
-		r.b.reports.targetMap().Store(sub.ID, subTarget{
+		r.b.plantTarget(sub.ID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          21,
 			sessionID:           sessionID + 100,
-			peerInitiator:       true,
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE},
 		})
 		return r
@@ -173,15 +170,14 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: &atomic.Int32{}}
-	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { r.graceful.Add(1) })
+	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: dev.farewells}
 	// The silent peer: a socket nobody reads.
 	peerAddr := memPeer(t, nw).UDPAddr()
 	for _, sid := range []uint16{uint16(r.reportSID), uint16(r.siblingSID)} {
 		if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.routes.storePeer(datatype.SessionID(sid), peerAddr)
+		dev.br.routes.storePeer(datatype.SessionID(sid), routeOf(peerAddr))
 	}
 	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
@@ -192,8 +188,8 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.br.reports.targetMap().Store(r.sub.ID, subTarget{
-		src:       peerAddr,
+	dev.br.plantTarget(r.sub.ID, subTarget{
+		src:       routeOf(peerAddr),
 		sessionID: r.reportSID,
 		subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
 	})
@@ -230,6 +226,17 @@ func (r *undeliveredReportRig) reportPaths(t *testing.T, paths []im.ConcreteAttr
 	return ended
 }
 
+// acknowledged is the receive path's note that the peer acknowledged counter on
+// the exchange of the last report.
+func (r *undeliveredReportRig) acknowledged(t *testing.T, counter datatype.MessageCounter) {
+	t.Helper()
+	exchange, ok := lastReportExchange(r.sub)
+	if !ok {
+		t.Fatal("no report rides an exchange")
+	}
+	r.dev.br.releaseReportCounter(exchange.SessionID, exchange.ExchangeID, counter)
+}
+
 // answer answers the report that waits for its StatusResponse on the
 // subscription's session with status, as the inbound StatusResponse does
 // ([Bridge.absorbStatusResponse] → signalStatusResponseRX).
@@ -237,17 +244,11 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-				key, found = ek, true
-				return false
-			}
-			return true
-		})
+		var found bool
+		key, found = r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
-	if !r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
+	if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, status) {
 		t.Fatal("the StatusResponse found no waiting report")
 	}
 }
@@ -257,12 +258,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 func (r *undeliveredReportRig) answerChecked(t *testing.T, status contract.Status, before func()) {
 	t.Helper()
 	settle(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			ek, ok := k.(mrp.ExchangeKey)
-			found = ok && ek.SessionID == r.reportSID && ek.Initiator
-			return !found
-		})
+		_, found := r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
 	before()
@@ -285,9 +281,9 @@ func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 	settle(t, "a report tracked for retransmission", func() bool {
 		r.outbound.mu.Lock()
 		defer r.outbound.mu.Unlock()
-		for key := range r.outbound.pending {
-			if key.sessionID == r.reportSID {
-				counter = key.counter
+		for _, e := range r.outbound.entriesLocked() {
+			if e.exchange.SessionID == r.reportSID {
+				counter = e.counter
 				return true
 			}
 		}
@@ -324,7 +320,7 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // TestUndeliveredReportIsOneFailedUpdateParity ports matter.js
 // packages/node/test/node/ServerSubscriptionTest.ts "abandons the
 // subscription after repeated MRP exhaustion, leaving the session alone"
-// at db91886c: a report whose message runs out of retransmissions is one
+// at effbe2151: a report whose message runs out of retransmissions is one
 // failed update — its data is owed again, and the subscription ends after
 // the third (ServerSubscription.ts:569-604). It is no peer loss: report
 // exchanges are opened with suppressPeerLoss (InteractionServer.ts:96-97,
@@ -358,10 +354,10 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 // TestDeliveredReportRestartsTheFailedUpdateCount: a report the peer
 // answers with a Success StatusResponse is a delivered update, and the
 // count of failed ones starts again. matter.js ServerSubscription.ts:560-562
-// at db91886c resets #sendUpdateErrorCounter when #sendUpdateMessage
+// at effbe2151 resets #sendUpdateErrorCounter when #sendUpdateMessage
 // returns, which is after the peer's StatusResponse to the report
-// (packages/protocol/src/interaction/InteractionMessenger.ts:839-846,
-// waitForSuccess at :845). The report's acknowledgement alone delivers
+// (packages/protocol/src/interaction/InteractionMessenger.ts:852-859,
+// waitForSuccess at :858). The report's acknowledgement alone delivers
 // nothing (F-db021da0-36).
 func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 	t.Parallel()
@@ -379,13 +375,13 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(counter)) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
-		if raw, _ := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); raw != 2 {
+		r.acknowledged(t, datatype.MessageCounter(counter))
+		if raw, _ := r.dev.br.failedUpdatesOf(r.sub.ID); raw != 2 {
 			t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
 		}
 		r.answer(t, contract.StatusSuccess)
 		settle(t, "the delivered update", func() bool {
-			_, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
+			_, counted := r.dev.br.failedUpdatesOf(r.sub.ID)
 			return !counted
 		})
 		r.report(t)
@@ -409,8 +405,8 @@ func (r *undeliveredReportRig) inFlight() int {
 	r.outbound.mu.Lock()
 	defer r.outbound.mu.Unlock()
 	n := 0
-	for key := range r.outbound.pending {
-		if key.sessionID == r.reportSID {
+	for _, e := range r.outbound.entriesLocked() {
+		if e.exchange.SessionID == r.reportSID {
 			n++
 		}
 	}
@@ -422,8 +418,8 @@ func (r *undeliveredReportRig) inFlight() int {
 // acknowledged report still waits — and the changes made meanwhile leave
 // in one next report once it is answered. matter.js sends no update while
 // one is in flight (packages/node/src/node/server/ServerSubscription.ts:524-533
-// at db91886c), an update lasts until sendDataReport's waitForSuccess
-// (packages/protocol/src/interaction/InteractionMessenger.ts:839-846), and
+// at effbe2151), an update lasts until sendDataReport's waitForSuccess
+// (packages/protocol/src/interaction/InteractionMessenger.ts:852-859), and
 // what changed meanwhile is sent as one next report (ServerSubscription.ts
 // :349-360, :541-547, :612-624).
 func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
@@ -435,7 +431,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(first)) {
 			t.Fatal("the report's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(first))
+		r.acknowledged(t, datatype.MessageCounter(first))
 		for range 3 {
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
@@ -461,10 +457,10 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 	})
 }
 
-// TestRefusedReportEndsTheSubscriptionParity: a report the peer answers
-// with an error status ends the subscription at once, without a retry,
+// TestRefusedReportEndsTheSubscriptionParity: an error status in answer to a
+// report ends the subscription at once, without a retry,
 // and leaves its sessions. matter.js ServerSubscription.ts:976-988 at
-// db91886c: every error status marks the subscription terminated and
+// effbe2151: every error status marks the subscription terminated and
 // #closeFromUpdate cancels it.
 func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 	t.Parallel()
@@ -480,7 +476,7 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 					_, err := r.dev.subs.Get(r.sub.ID)
 					return err != nil
 				})
-				if _, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); counted {
+				if _, counted := r.dev.br.failedUpdatesOf(r.sub.ID); counted {
 					t.Error("a refused report counted as a failed update")
 				}
 				r.sessionsKept(t, "after the refusal")
@@ -492,9 +488,9 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 // TestKeepAliveWaitsForItsStatusResponseParity: the keep-alive, an empty
 // report, waits for the peer's StatusResponse as a report with data does
 // — its reporter returns only once it is answered. matter.js sends it with
-// `suppressResponse: false` (ServerSubscription.ts:951-952 at db91886c)
+// `suppressResponse: false` (ServerSubscription.ts:951-952 at effbe2151)
 // through the same sendDataReport and its waitForSuccess
-// (InteractionMessenger.ts:839-846).
+// (InteractionMessenger.ts:852-859).
 func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -504,7 +500,7 @@ func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 		if !r.outbound.Ack(r.reportSID, datatype.MessageCounter(counter)) {
 			t.Fatal("the keep-alive's acknowledgement found no entry")
 		}
-		r.dev.br.releaseReportCounter(r.reportSID, datatype.MessageCounter(counter))
+		r.acknowledged(t, datatype.MessageCounter(counter))
 		// The keep-alive's reporter waits for its StatusResponse (answer
 		// finds the wait) and has not returned on the acknowledgement.
 		r.answerChecked(t, contract.StatusSuccess, func() {

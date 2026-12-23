@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -23,7 +23,10 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	otaprov "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	pushav "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -31,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport"
 )
 
 // hostStub is an OnOff server that holds no state of its own: every read
@@ -488,6 +492,21 @@ func TestObserveCommissioningInvoke(t *testing.T) {
 	}
 }
 
+// TestPairingReportNamesTheTransportOfTheRoute: a message that arrived on a
+// BTP connection is reported as "ble", one over TCP or UDP as "ip".
+func TestPairingReportNamesTheTransportOfTheRoute(t *testing.T) {
+	t.Parallel()
+	b := &Bridge{}
+	for _, tc := range []struct {
+		conn transport.Conn
+		want string
+	}{{&bleLikeConn{}, "ble"}, {&fakeConn{}, "ip"}, {b.udpConn(loopbackSrc().UDPAddr), "ip"}} {
+		if got := transportOf(b.routeFor(tc.conn)); got != tc.want {
+			t.Errorf("transportOf(%T) = %q, want %q", tc.conn, got, tc.want)
+		}
+	}
+}
+
 // TestPayloadSummaryKeepsNoDiagnosticSecret: the values on the module's
 // own list — an OTA update token, an SDP, an ICE server's username —
 // are redacted from a payload summary like matter.js's isSecret ones,
@@ -508,6 +527,10 @@ func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 		{"QueryImageResponse", otaprov.ClusterID, otaprov.CmdQueryImage, true, otaprov.QueryImageResponse{Status: otaprov.StatusUpdateAvailable, UpdateToken: &token, MetadataForRequestor: &token}, "Status"},
 		{"ApplyUpdateRequest", otaprov.ClusterID, otaprov.CmdApplyUpdateRequest, false, otaprov.ApplyUpdateRequestRequest{UpdateToken: token, NewVersion: 7}, "NewVersion"},
 		{"NotifyUpdateApplied", otaprov.ClusterID, otaprov.CmdNotifyUpdateApplied, false, otaprov.NotifyUpdateAppliedRequest{UpdateToken: token, SoftwareVersion: 7}, "SoftwareVersion"},
+		{"QueryImage", otaprov.ClusterID, otaprov.CmdQueryImage, false, otaprov.QueryImageRequest{SoftwareVersion: 7, MetadataForProvider: &token}, "SoftwareVersion"},
+		{"AnnounceOTAProvider", otareq.ClusterID, otareq.CmdAnnounceOtaProvider, false, otareq.AnnounceOtaProviderRequest{ProviderNodeId: 7, MetadataForNode: &token}, "ProviderNodeId"},
+		{"Offer", wrdef.ClusterID, wrdef.CmdOffer, false, wrdef.OfferRequest{Sdp: sdp, IceServers: &[]wrdef.ICEServerStruct{{Urls: []string{"turn:turn.example.org"}, Username: ptr(user)}}}, "turn.example.org"},
+		{"ManuallyTriggerTransport", pushav.ClusterID, pushav.CmdManuallyTriggerTransport, false, pushav.ManuallyTriggerTransportRequest{ConnectionId: 7, UserDefined: &token}, "ConnectionId"},
 		{"ProvideOffer", wpdef.ClusterID, wpdef.CmdProvideOffer, false, wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: sdp, IceServers: &[]wpdef.ICEServerStruct{{Urls: []string{"turn:turn.example.org"}, Username: ptr(user)}}}, "turn.example.org"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -531,5 +554,47 @@ func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestDiagSecretsNameFields: every name on the diagnostic list is a field
+// of a command, an event or an attribute of its cluster, at any depth. The
+// list is matched by name, so a field the model renames would otherwise be
+// kept in the public report without a word.
+func TestDiagSecretsNameFields(t *testing.T) {
+	t.Parallel()
+	for cluster, names := range diagSecrets {
+		def := spec.Lookup(cluster)
+		if def == nil {
+			t.Errorf("cluster 0x%04X has no definition", cluster)
+			continue
+		}
+		found := map[string]bool{}
+		var walk func(f *spec.Field, within []*spec.Struct)
+		walk = func(f *spec.Field, within []*spec.Struct) {
+			found[f.Name] = true
+			if f.Type.Entry != nil {
+				walk(f.Type.Entry, within)
+			}
+			if st := f.Type.Struct; st != nil && !slices.Contains(within, st) {
+				for i := range st.Fields {
+					walk(&st.Fields[i], append(slices.Clip(within), st))
+				}
+			}
+		}
+		for i := range def.Commands {
+			walk(spec.CommandField(&def.Commands[i]), nil)
+		}
+		for i := range def.Events {
+			walk(spec.EventField(&def.Events[i]), nil)
+		}
+		for i := range def.Attributes {
+			walk(attributeModel(cluster, def.Attributes[i].ID), nil)
+		}
+		for name := range names {
+			if !found[name] {
+				t.Errorf("%s has no field %q", def.Name, name)
+			}
+		}
 	}
 }

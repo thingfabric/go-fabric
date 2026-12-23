@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media
 
@@ -16,7 +16,8 @@ import (
 type KeypadConfig struct {
 	// Port carries out SendKey; required.
 	Port keypaddef.Keypad
-	// Features is the FeatureMap (NV, LK, NK; :22-27): the key groups the
+	// Features is the FeatureMap (NV, LK, NK;
+	// keypad-input.element.ts:22-27 at effbe2151): the key groups the
 	// device takes.
 	Features keypaddef.Feature
 }

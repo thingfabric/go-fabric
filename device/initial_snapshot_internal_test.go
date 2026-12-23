@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -159,7 +159,7 @@ import (
 // refusedStructs are the struct attributes of the snapshot refusedAtInit
 // refuses — not nullable, no stated default, a mandatory child matter.js
 // leaves undefined when it builds the struct from its children's defaults
-// (DefaultValue.ts:130-143, :153-179 at db91886c) — each with that child,
+// (DefaultValue.ts:130-143, :153-179 at effbe2151) — each with that child,
 // as "<cluster>.<attribute>" → "<child path>". The set is exact in both
 // directions.
 var refusedStructs = map[string]string{

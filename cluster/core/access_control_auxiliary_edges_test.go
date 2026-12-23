@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -38,10 +41,10 @@ func (s *failingAuxSource) AuxiliaryACL(ctx context.Context, fabric datatype.Fab
 	return s.auxSource.AuxiliaryACL(ctx, fabric)
 }
 
-func auxUpdates(e *gcRecordingEmitter) []core.AuxiliaryAccessUpdatedEvent {
-	var out []core.AuxiliaryAccessUpdatedEvent
+func auxUpdates(e *gcRecordingEmitter) []acldef.AuxiliaryAccessUpdatedEvent {
+	var out []acldef.AuxiliaryAccessUpdatedEvent
 	for _, ev := range e.take() {
-		if u, ok := ev.data.(core.AuxiliaryAccessUpdatedEvent); ok {
+		if u, ok := ev.data.(acldef.AuxiliaryAccessUpdatedEvent); ok {
 			out = append(out, u)
 		}
 	}
@@ -122,6 +125,38 @@ func TestAuxiliarySyncOnASourceErrorKeepsTheState(t *testing.T) {
 	}
 }
 
+// fabricsFailOnce is an auxSource whose Fabrics fails while failing is set.
+type fabricsFailOnce struct {
+	auxSource
+	failing atomic.Bool
+}
+
+func (s *fabricsFailOnce) Fabrics(ctx context.Context) ([]datatype.FabricIndex, error) {
+	if s.failing.Load() {
+		return nil, errors.New("source down")
+	}
+	return s.auxSource.Fabrics(ctx)
+}
+
+// TestAuxiliaryEventSurvivesAFailedFabricsRead: when the source cannot list
+// its fabrics, the change is owed whole, and AuxiliaryAccessUpdated comes
+// with the next run instead of never.
+func TestAuxiliaryEventSurvivesAFailedFabricsRead(t *testing.T) {
+	t.Parallel()
+	src := &fabricsFailOnce{auxSource: auxSource{fabrics: []datatype.FabricIndex{1}}}
+	acl, em := newAuxACL(t, src)
+	src.failing.Store(true)
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
+	if got := auxUpdates(em); len(got) != 0 {
+		t.Fatalf("events while the source is down: %+v", got)
+	}
+	src.failing.Store(false)
+	acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007) // a read settles what is owed
+	if got := auxUpdates(em); len(got) != 1 || got[0].FabricIndex != 1 {
+		t.Fatalf("events once the source answers: %+v, want one for fabric 1", got)
+	}
+}
+
 // TestAuxiliarySyncWithoutAChange: a signal whose entries did not change
 // keeps the DataVersion and emits nothing.
 func TestAuxiliarySyncWithoutAChange(t *testing.T) {
@@ -183,7 +218,7 @@ func TestAuxiliaryEventAdminNode(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("%s: events %+v, want one", tc.name, got)
 		}
-		switch a := got[0].AdminNodeID; {
+		switch a := nodeOrNil(got[0].AdminNodeId); {
 		case tc.want == 0 && a != nil:
 			t.Errorf("%s: AdminNodeID %#x, want none", tc.name, *a)
 		case tc.want != 0 && (a == nil || *a != tc.want):
@@ -211,5 +246,98 @@ func TestAuxiliaryACLSplitEdges(t *testing.T) {
 	}
 	if len(got[0].Subjects.Value) != 0 || len(got[1].Subjects.Value) != 4 || len(got[2].Subjects.Value) != 4 {
 		t.Fatalf("AuxiliaryAcl subjects %v %v %v, want [] and 4 + 4", got[0].Subjects.Value, got[1].Subjects.Value, got[2].Subjects.Value)
+	}
+}
+
+// TestAuxiliaryEntriesGoWithTheirFabric: the source cannot be read while a
+// fabric is removed, so no synchronisation reports its entries gone. The
+// removal does; and the next fabric at the index is told of its own entries,
+// the same ones included, and of nothing when it has none.
+func TestAuxiliaryEntriesGoWithTheirFabric(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		entries []contract.ACLEntry
+		updates int
+	}{
+		{"the same entries", []contract.ACLEntry{auxEntry(2, []datatype.EndpointNumber{3})}, 1},
+		{"no entry", nil, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			src := &failingAuxSource{auxSource: auxSource{fabrics: []datatype.FabricIndex{1, 2}}}
+			acl, em := newAuxACL(t, src)
+			fail := func(failing bool) {
+				src.mu.Lock()
+				src.failing = failing
+				src.mu.Unlock()
+			}
+			src.emit(auxEntry(2, []datatype.EndpointNumber{3}))
+			if got := auxUpdates(em); len(got) != 1 {
+				t.Fatalf("precondition: %d updates, want 1", len(got))
+			}
+			fail(true)
+			src.emit() // the fabric's groups go
+			var moved []datatype.AttributeID
+			acl.OnAttributeChange(func(_ context.Context, change contract.Change) { moved = append(moved, change.Attributes...) })
+			before := acl.MatterDataVersion()
+			if err := acl.MatterDropFabric(context.Background(), 2); err != nil {
+				t.Fatal(err)
+			}
+			if acl.MatterDataVersion() == before || !slices.Equal(moved, []datatype.AttributeID{acldef.AttrAuxiliaryAcl}) {
+				t.Errorf("the drop reported %v at data version %d (before %d), want AuxiliaryAcl and the next version", moved, acl.MatterDataVersion(), before)
+			}
+			fail(false)
+			before = acl.MatterDataVersion()
+			src.emit(c.entries...)
+			if got := auxUpdates(em); len(got) != c.updates {
+				t.Errorf("%d updates for the next fabric at the index, want %d: %+v", len(got), c.updates, got)
+			}
+			if bumped := acl.MatterDataVersion() != before; bumped != (c.updates > 0) {
+				t.Errorf("the next fabric's synchronisation moved the data version: %t", bumped)
+			}
+		})
+	}
+}
+
+// loggingEmitter records every event in an event log, as the bridge does, and
+// runs told after each.
+type loggingEmitter struct {
+	log  *im.EventLog
+	told func(event contract.FabricEvent)
+}
+
+func (e loggingEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+	ev := data.(contract.FabricEvent)
+	e.log.AppendRecord(im.EventRecord{Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: data, Fabric: ev.EventFabric(), HasFabric: true})
+	e.told(ev)
+}
+
+// TestAuxiliaryEventOfAFabricThatWentMeanwhile: one synchronisation tells the
+// changes of two fabrics; the second fabric is removed while the first one's
+// event is told, and the log has none of the second's.
+func TestAuxiliaryEventOfAFabricThatWentMeanwhile(t *testing.T) {
+	t.Parallel()
+	src := &auxSource{fabrics: []datatype.FabricIndex{1, 2}}
+	acl, _ := newAuxACL(t, src)
+	log := im.NewEventLog()
+	told := map[datatype.FabricIndex]bool{}
+	acl.SetMatterEventEmitter(loggingEmitter{log: log, told: func(ev contract.FabricEvent) {
+		told[ev.EventFabric()] = true
+		if ev.EventFabric() == 1 {
+			if err := acl.MatterDropFabric(context.Background(), 2); err != nil {
+				t.Error(err)
+			}
+			log.DropFabric(2)
+		}
+	}})
+	src.emit(auxEntry(1, []datatype.EndpointNumber{3}), auxEntry(2, []datatype.EndpointNumber{3}))
+	if !told[1] || !told[2] {
+		t.Fatalf("the synchronisation told %v, want both fabrics", told)
+	}
+	for _, rec := range log.Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0) {
+		if rec.Fabric != 1 {
+			t.Errorf("the log has an event of fabric %d", rec.Fabric)
+		}
 	}
 }

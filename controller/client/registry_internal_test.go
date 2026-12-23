@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -239,20 +239,20 @@ func TestRegistryRestore(t *testing.T) {
 		t.Fatalf("an unbound node read: %v", err)
 	}
 	// ForAddress allocates past peer12.
-	n13, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
+	n13, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
 	if err != nil || n13.ID() != "peer13" || !n13.IsCommissioned() || n13.peer() == nil || n13.Record().DiscoveredAt.IsZero() {
 		t.Fatalf("ForAddress %v %v", n13, err)
 	}
-	if again, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil || again != n13 {
+	if again, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil || again != n13 {
 		t.Fatal("ForAddress created a second node")
 	}
-	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 4, NodeID: 0x20}, ""); !errors.Is(err, ErrForeignFabric) {
+	if _, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 4, NodeID: 0x20}, ""); !errors.Is(err, ErrForeignFabric) {
 		t.Fatalf("a foreign fabric: %v", err)
 	}
-	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x21}, "kitchen"); !errors.Is(err, ErrConfig) {
+	if _, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x21}, "kitchen"); !errors.Is(err, ErrConfig) {
 		t.Fatalf("a taken id: %v", err)
 	}
-	if own, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}, "hall"); err != nil || own.ID() != "hall" {
+	if own, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}, "hall"); err != nil || own.ID() != "hall" {
 		t.Fatalf("an own id: %v", err)
 	}
 	// A restored record keeps its discovery time; a new node takes now.
@@ -306,7 +306,7 @@ func TestRegistryAutoStart(t *testing.T) {
 	if err := r.Start(t.Context()); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Start after Close: %v", err)
 	}
-	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x30}, ""); !errors.Is(err, ErrClosed) {
+	if _, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x30}, ""); !errors.Is(err, ErrClosed) {
 		t.Fatalf("ForAddress after Close: %v", err)
 	}
 	// The store keeps the nodes across Close.
@@ -345,7 +345,7 @@ func TestRegistryBuildsWholeNodes(t *testing.T) {
 		cfg.MaxImageBytesPerNode = quota
 		cfg.Node.EventHistory = 7
 	})
-	fresh, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
+	fresh, err := r.ForAddress(t.Context(), exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/DotQualifiedConstraintTest.ts at
-// 862ad75f: constraints that name a field of a sibling attribute
+// effbe2151: constraints that name a field of a sibling attribute
 // ("holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax",
 // "soilMoistureMeasurementLimits.minMeasuredValue to …maxMeasuredValue") —
 // written over the wire, set locally, and checked when the server is built.
@@ -40,7 +40,8 @@ import (
 // holdTimeLimits is HOLD_TIME_LIMITS (DotQualifiedConstraintTest.ts:26).
 var holdTimeLimits = occ.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100, HoldTimeDefault: 50}
 
-// occupancyDevice is OccupancyDevice (:28-34): PassiveInfrared, PIR, HoldTime 50.
+// occupancyDevice is OccupancyDevice (DotQualifiedConstraintTest.ts:28-34):
+// PassiveInfrared, PIR, HoldTime 50.
 func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, error) {
 	limits := holdTimeLimits
 	return device.NewOccupancySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
@@ -54,8 +55,8 @@ func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, err
 		})
 }
 
-// ambientEndpoint is AmbientContextSensingEndpoint (:36-45): device type
-// 0x0015, HumanActivity.
+// ambientEndpoint is AmbientContextSensingEndpoint
+// (DotQualifiedConstraintTest.ts:36-45): device type 0x0015, HumanActivity.
 func ambientEndpoint(*fabrictest.Site) (node.Endpoint, error) {
 	srv, err := specserver.New(ambient.Definition, specserver.Selection{Features: uint32(ambient.FeatureHumanActivity), Attributes: []datatype.AttributeID{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		ambient.AttrHoldTime:       uint64(50),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -75,8 +75,8 @@ func attemptOf(p *Peer, addr string) *attempt {
 func retainedOf(c *connection) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make([]string, 0, len(c.retained))
-	for ap := range c.retained {
+	out := make([]string, 0, len(c.candidates.retained()))
+	for _, ap := range c.candidates.retained() {
 		out = append(out, ap.String())
 	}
 	return out
@@ -462,7 +462,7 @@ func TestIssue507_SessionEndsAnchor(t *testing.T) {
 // Sigma1 to the node's proven addresses; a Busy at the proven address
 // still holds the peer (review II, R2-P1-net-05). matter.js holds every
 // address of the connection for it (PeerConnection.ts:536-545, :683 at
-// db91886c; BD-Matter-PeerBusyDeadline).
+// effbe2151; BD-Matter-PeerBusyDeadline).
 func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, host string }{{"proven host", i507Host}, {"host never learned", ""}} {
@@ -506,7 +506,7 @@ func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 // the peer's deadline is the minimum wait the node asked for, and the
 // attempt that received the Busy, after sleeping the handler's 2 s, waits
 // out the rest of it before its next Sigma1 (matter.js
-// PeerConnection.ts:683 before :686, the hook doc :845-846 at db91886c;
+// PeerConnection.ts:683 before :686, the hook doc :845-846 at effbe2151;
 // decision 734).
 func TestIssue507_BusyIgnoresTheHandlersDelay(t *testing.T) {
 	t.Parallel()
@@ -588,8 +588,8 @@ func (f *fakeMDNS) announceOn(t *testing.T, ifIndex int, rrs ...dns.RR) {
 }
 
 // TestIssue507_ZoneSpelledTwoWays: the stored operational address carries
-// its zone as the interface index (the session's spelling), discovery
-// spells it with the interface's name. The anchor treats them as one
+// its zone as the interface index, discovery spells it with the
+// interface's name. The anchor treats them as one
 // address: it is not anchored beside its own discovered spelling, and its
 // retention ends when the other spelling is advertised.
 func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
@@ -618,7 +618,7 @@ func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			if n := len(c.attempts) + len(c.pending); n != 1 {
+			if n := c.candidates.attempts.Len() + c.candidates.queue.Len(); n != 1 {
 				t.Fatalf("%d attempts and pending addresses, want the discovered one alone", n)
 			}
 		})

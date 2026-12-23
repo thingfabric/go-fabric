@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -61,9 +61,9 @@ func (n *Node) WindowCodes() (WindowCodes, bool) {
 		basic *basicWindow
 	)
 	for {
-		basic = n.window.currentBasic()
 		snap = n.window.snapshot(win)
-		if n.window.currentBasic() == basic {
+		basic = n.window.basicOf(snap.Generation)
+		if win.Snapshot().Generation == snap.Generation {
 			break
 		}
 	}

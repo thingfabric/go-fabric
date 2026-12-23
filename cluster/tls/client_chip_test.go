@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // TlsClientManagement: a port of connectedhomeip
 // src/app/clusters/tls-client-management-server/tests/
-// TestTLSClientManagementCluster.cpp at 6170af84, by meaning. chip's
-// MockCertificateTable holds two root certificates of the test fabric
-// (:292-295); here a CertificateManagement holds two the test provisions
-// first. chip's MockTLSClientManagementDelegate (:150-282) keeps the
-// endpoints in the test from id 1; here the server keeps them, with
-// chip's IncrementingIdHelper ids from 0.
+// TestTLSClientManagementCluster.cpp, by meaning. chip's MockCertificateTable
+// holds two root certificates of the test fabric
+// (TestTLSClientManagementCluster.cpp:295-298); here a CertificateManagement
+// holds two the test provisions first. chip's MockTLSClientManagementDelegate
+// (:149-283) keeps the endpoints in the test from id 1; here the server keeps
+// them, with chip's IncrementingIdHelper ids from 0.
 package tls_test
 
 import (
@@ -27,10 +27,11 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-const testMaxProvisioned = 10 // :42
+const testMaxProvisioned = 10 // kMaxProvisioned, TestTLSClientManagementCluster.cpp:43
 
-// newClient builds a ClientManagement over a CertificateManagement that
-// holds two root certificates of the test fabric (chip's SetUp, :292-295).
+// newClient builds a ClientManagement over a CertificateManagement that holds
+// two root certificates of the test fabric (chip's SetUp,
+// TestTLSClientManagementCluster.cpp:290-298).
 func newClient(t *testing.T) (*tls.ClientManagement, *tls.CertificateManagement, []uint16) {
 	t.Helper()
 	certs, _ := newCerts(t)
@@ -64,7 +65,7 @@ func clusterCode(err error) (uint8, bool) {
 	return cs.MatterClusterStatus()
 }
 
-// TestClientAttributesList (:317-327): the mandatory attributes only.
+// TestClientAttributesList: the mandatory attributes only.
 func TestClientAttributesList(t *testing.T) {
 	m, _, _ := newClient(t)
 	got := m.MatterDescribe().Attributes
@@ -75,7 +76,6 @@ func TestClientAttributesList(t *testing.T) {
 	}
 }
 
-// TestClientAcceptedCommands (:329-344).
 func TestClientAcceptedCommands(t *testing.T) {
 	m, _, _ := newClient(t)
 	got := slices.Sorted(slices.Values(m.MatterDescribe().AcceptedCommands))
@@ -85,7 +85,6 @@ func TestClientAcceptedCommands(t *testing.T) {
 	}
 }
 
-// TestClientReadMaxProvisioned (:346-351).
 func TestClientReadMaxProvisioned(t *testing.T) {
 	m, _, _ := newClient(t)
 	if got := readAs[uint8](t, specserver.LocalRead(m), tcldef.AttrMaxProvisioned); got != testMaxProvisioned {
@@ -93,7 +92,6 @@ func TestClientReadMaxProvisioned(t *testing.T) {
 	}
 }
 
-// TestClientReadClusterRevision (:353-358).
 func TestClientReadClusterRevision(t *testing.T) {
 	m, _, _ := newClient(t)
 	if got := readAs[uint16](t, specserver.LocalRead(m), 0xFFFD); got != tcldef.Revision {
@@ -101,7 +99,6 @@ func TestClientReadClusterRevision(t *testing.T) {
 	}
 }
 
-// TestClientReadFeatureMap (:360-365).
 func TestClientReadFeatureMap(t *testing.T) {
 	m, _, _ := newClient(t)
 	if got := readAs[uint32](t, specserver.LocalRead(m), 0xFFFC); got != 0 {
@@ -109,7 +106,6 @@ func TestClientReadFeatureMap(t *testing.T) {
 	}
 }
 
-// TestClientReadProvisionedEndpointsEmpty (:367-374).
 func TestClientReadProvisionedEndpointsEmpty(t *testing.T) {
 	m, _, _ := newClient(t)
 	if got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints); len(got) != 0 {
@@ -117,8 +113,7 @@ func TestClientReadProvisionedEndpointsEmpty(t *testing.T) {
 	}
 }
 
-// TestProvisionEndpointSuccess (:376-394): the endpoint is stored under
-// the first id.
+// TestProvisionEndpointSuccess: the endpoint is stored under the first id.
 func TestProvisionEndpointSuccess(t *testing.T) {
 	m, _, roots := newClient(t)
 	if id := provisionEndpoint(t, m, provisionRequest(roots[0])); id != 0 {
@@ -130,8 +125,8 @@ func TestProvisionEndpointSuccess(t *testing.T) {
 	}
 }
 
-// TestProvisionEndpointConstraintErrors (:396-416): a hostname of 3
-// bytes is CONSTRAINT_ERROR; a CAID the fabric does not hold fails.
+// TestProvisionEndpointConstraintErrors: a hostname of 3 bytes is
+// CONSTRAINT_ERROR; a CAID the fabric does not hold fails.
 func TestProvisionEndpointConstraintErrors(t *testing.T) {
 	m, _, roots := newClient(t)
 	req := provisionRequest(roots[0])
@@ -146,7 +141,6 @@ func TestProvisionEndpointConstraintErrors(t *testing.T) {
 	}
 }
 
-// TestProvisionEndpointRootCertNotFound (:418-432).
 func TestProvisionEndpointRootCertNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(99))
@@ -156,7 +150,6 @@ func TestProvisionEndpointRootCertNotFound(t *testing.T) {
 	}
 }
 
-// TestProvisionEndpointClientCertNotFound (:434-443).
 func TestProvisionEndpointClientCertNotFound(t *testing.T) {
 	m, _, roots := newClient(t)
 	req := provisionRequest(roots[0])
@@ -167,7 +160,6 @@ func TestProvisionEndpointClientCertNotFound(t *testing.T) {
 	}
 }
 
-// TestFindEndpointSuccess (:445-475).
 func TestFindEndpointSuccess(t *testing.T) {
 	m, _, roots := newClient(t)
 	req := provisionRequest(roots[0])
@@ -179,21 +171,18 @@ func TestFindEndpointSuccess(t *testing.T) {
 	}
 }
 
-// TestFindEndpointNotFound (:477-488).
 func TestFindEndpointNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 999})
 	wantStatus(t, "FindEndpoint", err, contract.StatusNotFound)
 }
 
-// TestFindEndpointConstraintError (:490-501).
 func TestFindEndpointConstraintError(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 65535})
 	wantStatus(t, "FindEndpoint", err, contract.StatusConstraintError)
 }
 
-// TestRemoveEndpointSuccess (:503-532).
 func TestRemoveEndpointSuccess(t *testing.T) {
 	m, _, roots := newClient(t)
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
@@ -204,14 +193,12 @@ func TestRemoveEndpointSuccess(t *testing.T) {
 	}
 }
 
-// TestRemoveEndpointNotFound (:534-545).
 func TestRemoveEndpointNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 999})
 	wantStatus(t, "RemoveEndpoint", err, contract.StatusNotFound)
 }
 
-// TestRemoveEndpointConstraintError (:547-558).
 func TestRemoveEndpointConstraintError(t *testing.T) {
 	m, _, _ := newClient(t)
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 65535})

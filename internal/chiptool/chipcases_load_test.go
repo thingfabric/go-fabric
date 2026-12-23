@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -98,10 +98,10 @@ func TestMergeWebRTCCases(t *testing.T) {
 	}
 }
 
-// pqcDescriptor is the shape generate-test-descriptor gives a case whose
-// header names its runs ml-dsa-44 and ml-dsa-65 (TC_DA_1_10.py:19-20, :42
-// at chip 043d5633): a suite of two runs with the method's PICS and steps
-// each. Configs cut to the storage path.
+// pqcDescriptor is the shape generate-test-descriptor gives a case with a run
+// per ML-DSA parameter set, 44 and 65 (TC_DA_1_10.py:19-20, :42 at chip
+// 043d5633): a suite of two runs with the method's PICS and steps each.
+// Configs cut to the storage path.
 const pqcDescriptor = `{"name": "chip", "format": 2, "kind": "suite", "members": [
  {"name": "DA", "kind": "suite", "members": [
   {"kind": "suite", "path": "/src/python_testing/TC_DA_1_10.py", "name": "1.10", "members": [

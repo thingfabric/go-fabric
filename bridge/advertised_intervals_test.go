@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -14,7 +14,7 @@ import (
 // (Config.SessionIntervals), as matter.js DeviceAdvertiser.ts:361-364
 // advertises the session manager's, capped by
 // SessionIntervals.forAdvertisement (SessionIntervals.ts:69-92) at
-// db91886c; an ICD's provider replaces them.
+// effbe2151; an ICD's provider replaces them.
 func TestOperationalRecordCarriesSessionIntervals(t *testing.T) {
 	newBridge := func(t *testing.T, iv sessionparams.Intervals) (*Bridge, *deviceAdvertiserRecorder) {
 		t.Helper()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -20,7 +20,7 @@ var (
 	overlayUnknown = supportOf(0)
 )
 
-// overlaysOf fails the test when the camera lacks a demanded feature.
+// overlaysOf is a selection's overlays; the test fails for one refused.
 func overlaysOf(t *testing.T, s overlaySelection) overlayBounds {
 	t.Helper()
 	if s.unsupported != 0 {
@@ -56,8 +56,6 @@ func TestResolveOverlaysParityMatterjsServer(t *testing.T) {
 		{"sends both fields as false when the camera advertises both and the caller stated neither", overlayBounds{}, overlayBoth, overlayBounds{watermark: flagOff, osd: flagOff}},
 		{"sends what the caller stated when the camera advertises the feature", overlayBounds{watermark: flagOn, osd: flagOff}, overlayBoth, overlayBounds{watermark: flagOn, osd: flagOff}},
 		{"sends neither field to a camera that advertises neither feature", overlayBounds{}, overlayNeither, overlayBounds{}},
-		// Met, not refused: the camera has no overlay to apply, and sending
-		// the field is INVALID_COMMAND.
 		{"sends neither field for a caller that declined both on a camera that has neither", overlayBounds{watermark: flagOff, osd: flagOff}, overlayNeither, overlayBounds{}},
 		{"refuses nothing while the feature map has not arrived", overlayBounds{watermark: flagOn}, overlayUnknown, overlayBounds{watermark: flagOn}},
 		{"resolves each feature against its own support", overlayBounds{}, supportOf(csdef.FeatureVideo | csdef.FeatureWatermark), overlayBounds{watermark: flagOff}},
@@ -97,8 +95,6 @@ func TestOverlaysMatchParityMatterjsServer(t *testing.T) {
 		wanted  overlayBounds
 		want    bool
 	}{
-		// The one place absence reads as a value; elsewhere it means the
-		// field stays off an allocate.
 		{"reads a flag the camera stated nothing about as off", overlayBounds{}, overlayBounds{watermark: flagOff, osd: flagOff}, true},
 		{"reads a flag the camera stated nothing about as off", overlayBounds{}, overlayBounds{watermark: flagOn}, false},
 		{"reads a flag the camera stated nothing about as off", overlayBounds{watermark: flagOn}, overlayBounds{osd: flagOn}, false},

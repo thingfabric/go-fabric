@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/dcl/DclCertificateService.ts (matter.js) — pin lifts are followed function by function.
 
 package dcl
 
@@ -34,15 +36,15 @@ const (
 	derUTCTime         = 0x17
 	derGeneralizedTime = 0x18
 	derSequence        = 0x30
-	// derContext0 is [0] IMPLICIT/EXPLICIT constructed: the crlExtensions
-	// of a TBSCertList, distributionPoint and its fullName in an Issuing
-	// Distribution Point (DclCertificateService.ts:264-265).
+	// derContext0 is [0] IMPLICIT/EXPLICIT constructed: a TBSCertList's
+	// crlExtensions; an Issuing Distribution Point's distributionPoint, and
+	// the fullName in that (DclCertificateService.ts:278-279).
 	derContext0 = 0xa0
 	// derDirectoryName is [4] EXPLICIT Name, GeneralName's directoryName
-	// (:261-262).
+	// (DclCertificateService.ts:275-276).
 	derDirectoryName = 0xa4
 	// derURIGeneralName is [6] IMPLICIT IA5String, GeneralName's
-	// uniformResourceIdentifier (:267-268).
+	// uniformResourceIdentifier (DclCertificateService.ts:281-282).
 	derURIGeneralName = 0x86
 	// derKeyIdentifier is [0] IMPLICIT, AuthorityKeyIdentifier's
 	// keyIdentifier.
@@ -67,7 +69,7 @@ const (
 )
 
 // The extensions parseCrl reads, by OID content as hex — KNOWN_CRL_EXTENSIONS
-// and KNOWN_CRL_ENTRY_EXTENSIONS (DclCertificateService.ts:235-241).
+// and KNOWN_CRL_ENTRY_EXTENSIONS (DclCertificateService.ts:249-253).
 var (
 	knownCRLExtensions      = []string{"551d23", "551d1c", "551d14"}
 	knownCRLEntryExtensions = []string{"551d15", "551d18", "551d1d"}
@@ -127,15 +129,15 @@ func derEncode(n derNode) []byte {
 	return der.Encode(n)
 }
 
-// isCritical is DclCertificateService.ts:243-246.
+// isCritical is DclCertificateService.ts:257-260.
 func isCritical(ext derNode) bool {
 	return len(ext.Elements) > 1 && ext.Elements[1].Tag == derBoolean && len(ext.Elements[1].Bytes) > 0 && ext.Elements[1].Bytes[0] != 0
 }
 
-// issuingDistributionPointURIOf is :127-150: the URI of a critical Issuing
-// Distribution Point whose distributionPoint is a fullName of exactly one
-// uniformResourceIdentifier, as Matter Core §6.2.6.1 step 7.2 requires;
-// "" otherwise.
+// issuingDistributionPointURIOf is issuingDistributionPointUriOf
+// (DclCertificateService.ts:141-164): the one URI a critical Issuing
+// Distribution Point extension names in full (Matter Core §6.2.4.1 step 7.b);
+// "" for any other form.
 func issuingDistributionPointURIOf(ext derNode) string {
 	if len(ext.Elements) < 3 {
 		return ""
@@ -159,9 +161,10 @@ func issuingDistributionPointURIOf(ext derNode) string {
 	return string(uri.Bytes)
 }
 
-// certificateIssuerOf is :249-259: the single directoryName of a
-// certificateIssuer entry extension as Name DER, nil unless it names
-// exactly one.
+// certificateIssuerOf is certificateIssuerOf
+// (DclCertificateService.ts:263-273): the single directoryName of a
+// certificateIssuer entry extension as Name DER, nil unless it names exactly
+// one.
 func certificateIssuerOf(ext derNode) []byte {
 	if len(ext.Elements) == 0 {
 		return nil
@@ -177,12 +180,12 @@ func certificateIssuerOf(ext derNode) []byte {
 	return names.Elements[0].Bytes
 }
 
-// directoryStringTags are DIRECTORY_STRING_TAGS (:177-182).
+// directoryStringTags are DIRECTORY_STRING_TAGS
+// (DclCertificateService.ts:191-196).
 var directoryStringTags = []byte{derUTF8String, derPrintableString, derT16String, derIA5String}
 
-// sameName is :188-212: two DER Names are the same name under RFC 5280
-// §7.1 — string attributes compare ignoring case, surrounding and repeated
-// whitespace, and their string type.
+// sameName compares names as RFC 5280 §7.1 asks, since a CRL and its CA need
+// not encode one name alike (sameName, DclCertificateService.ts:202-226).
 func sameName(a, b []byte) bool {
 	if bytes.Equal(a, b) {
 		return true
@@ -236,48 +239,20 @@ func canonicalName(name []byte) ([]string, error) {
 	return out, nil
 }
 
-// sameNameHex is :215-218: sameName for Names as hex; a value that is not
-// hex names nothing.
-func sameNameHex(a, b string) bool {
-	da, ok := decodeHex(a)
-	if !ok {
-		return false
-	}
-	db, ok := decodeHex(b)
-	if !ok {
-		return false
-	}
-	return sameName(da, db)
-}
-
-func decodeHex(s string) ([]byte, bool) {
-	if len(s)%2 != 0 {
-		return nil, false
-	}
-	out := make([]byte, len(s)/2)
-	for i := range out {
-		v, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
-		if err != nil {
-			return nil, false
-		}
-		out[i] = byte(v)
-	}
-	return out, true
-}
-
-// crlParseResult is DclCertificateService.CrlParseResult (:2123-2159).
+// crlParseResult is DclCertificateService.CrlParseResult
+// (DclCertificateService.ts:2240-2276).
 type crlParseResult struct {
-	// serials are the revoked serial numbers, uppercase hex of the DER
+	// serials are the revoked serial numbers, the DER
 	// INTEGER content.
-	serials map[string]struct{}
-	// issuerDN is the hex of the issuer Name DER, "" when absent.
-	issuerDN string
+	serials serialSet
+	// issuer is the DER of the issuer Name, nil when absent.
+	issuer []byte
 	// authorityKeyID is uppercase hex, "" when absent.
 	authorityKeyID string
 	// tbs is the re-encoded tbsCertList the signature is over.
 	tbs []byte
-	// signatureAlgorithm is the AlgorithmIdentifier DER, nil when it
-	// differs from the one inside tbsCertList.
+	// signatureAlgorithm is what the signature is verified with; without it
+	// the CRL is refused.
 	signatureAlgorithm []byte
 	// signatureValue is nil unless a BIT STRING without unused bits.
 	signatureValue []byte
@@ -291,11 +266,11 @@ type crlParseResult struct {
 	nextUpdate time.Time
 }
 
-// parseCRL is DclCertificateService.parseCrl (:1785-1998). authorityName,
-// when set, drops the entries an indirect CRL names for another issuer
-// (§6.2.6.1 step 10.1).
+// parseCRL is DclCertificateService.parseCrl
+// (DclCertificateService.ts:1900-2113). authorityName, when set, drops the
+// entries an indirect CRL names for another issuer (§6.2.4.1 step 10.a).
 func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
-	r := crlParseResult{serials: map[string]struct{}{}}
+	r := crlParseResult{serials: serialSet{}}
 	decoded, err := derDecode(crlDER)
 	if err != nil {
 		return r, err
@@ -315,7 +290,8 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 			r.signatureValue = bits
 		}
 	}
-	// RFC 5280 §5.1.1.2: the outer algorithm equals the inner (:1817-1824).
+	// RFC 5280 §5.1.1.2: the outer algorithm equals the inner
+	// (DclCertificateService.ts:1932-1939).
 	outer := derEncode(list[1])
 	if i := slices.IndexFunc(tbs, func(n derNode) bool { return n.Tag == derSequence }); i >= 0 && bytes.Equal(outer, derEncode(tbs[i])) {
 		r.signatureAlgorithm = outer
@@ -329,7 +305,7 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 		idx++
 	}
 	if at(derSequence) {
-		r.issuerDN = hexUpper(derEncode(tbs[idx]))
+		r.issuer = derEncode(tbs[idx])
 		idx++
 	}
 	if at(derUTCTime, derGeneralizedTime) {
@@ -342,7 +318,7 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 		return r, err
 	}
 	// revokedCertificates: the first SEQUENCE whose first element is a
-	// SEQUENCE starting with an INTEGER (:1921-1936).
+	// SEQUENCE starting with an INTEGER (DclCertificateService.ts:2036-2051).
 	var revoked *derNode
 	for i := range tbs {
 		el := &tbs[i]
@@ -360,9 +336,9 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 	return r, nil
 }
 
-// readExtensions reads the crlExtensions, [0] EXPLICIT (:1876-1919): the
-// first unsupported critical one, the Issuing Distribution Point URI and
-// the authority key identifier.
+// readExtensions reads the crlExtensions, [0] EXPLICIT
+// (DclCertificateService.ts:1991-2034): the first unsupported critical one,
+// the Issuing Distribution Point URI and the authority key identifier.
 func (r *crlParseResult) readExtensions(tbs []derNode) error {
 	for _, el := range tbs {
 		if el.Tag != derContext0 {
@@ -393,8 +369,8 @@ func (r *crlParseResult) readExtensions(tbs []derNode) error {
 	return nil
 }
 
-// readAuthorityKeyID is :1897-1915: the keyIdentifier, [0], of the value
-// after the critical flag.
+// readAuthorityKeyID reads the keyIdentifier, [0], of the value after the
+// critical flag (DclCertificateService.ts:2012-2030).
 func (r *crlParseResult) readAuthorityKeyID(ext derNode) error {
 	vi := 1
 	if len(ext.Elements) > 2 {
@@ -421,10 +397,11 @@ func (r *crlParseResult) unsupported(oid string) {
 	}
 }
 
-// readEntries reads the revoked serials (:1952-1985). An indirect CRL's
-// certificateIssuer applies to the entries after it until another (RFC
-// 5280 §5.3.3); an entry of another issuer than authorityName is not the
-// authority's (§6.2.6.1 step 10.1).
+// readEntries reads the revoked serials (DclCertificateService.ts:2067-2100).
+// In an indirect CRL an entry with a certificateIssuer sets the issuer of the
+// following ones too, up to the next such entry (RFC 5280 §5.3.3); an entry of
+// another issuer than authorityName is not the authority's (§6.2.4.1 step
+// 10.a).
 func (r *crlParseResult) readEntries(entries []derNode, authorityName []byte) {
 	var certificateIssuer []byte
 	for _, entry := range entries {
@@ -439,7 +416,7 @@ func (r *crlParseResult) readEntries(entries []derNode, authorityName []byte) {
 		if certificateIssuer != nil && authorityName != nil && !sameName(certificateIssuer, authorityName) {
 			continue
 		}
-		r.serials[hexUpper(entry.Elements[0].Bytes)] = struct{}{}
+		r.serials.add(entry.Elements[0].Bytes)
 	}
 }
 
@@ -470,9 +447,10 @@ func (r *crlParseResult) readEntryExtensions(exts []derNode) (certificateIssuer 
 	return certificateIssuer
 }
 
-// parseCRLTime reads a UTCTime (YYMMDDHHMMSSZ, a year of 50 and above in
-// the 1900s) or GeneralizedTime (YYYYMMDDHHMMSSZ), :1849-1874; a value
-// that does not read is the zero time.
+// parseCRLTime reads a UTCTime (YYMMDDHHMMSSZ, a year of 50 and above in the
+// 1900s) or GeneralizedTime (YYYYMMDDHHMMSSZ),
+// DclCertificateService.ts:1964-1989; a value that does not read is the zero
+// time.
 func parseCRLTime(n derNode) time.Time {
 	s := string(n.Bytes)
 	var year int

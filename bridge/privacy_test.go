@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -66,8 +66,8 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 // TestSendReply_NeverSetsThePrivacyFlag: the unicast reply carries no P
 // bit, whatever the request header says, and the peer decrypts it as it
 // is. matter.js sends unicast with hasPrivacyEnhancements false
-// (MessageExchange.ts:734) and refuses a unicast message that carries
-// the flag (hasPrivacyEnhancements, MessageCodec.ts:250-253), as the bridge's inbound
+// (MessageExchange.ts:748) and refuses a unicast message that carries
+// the flag (hasPrivacyEnhancements, MessageCodec.ts:252-255), as the bridge's inbound
 // gate does, so a P-flagged request never reaches the reply path; the
 // test calls sendReply directly to pin that the echo is gone
 // (review 2026-11 W6-reg-07).
@@ -98,7 +98,7 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}
-		if err := b.sendReply(peerAddr, requestHdr, requestProto, im.OpcodeStatusResponse, body); err != nil {
+		if err := b.sendReply(inbound{src: peerAddr, hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, body); err != nil {
 			t.Fatalf("sendReply: %v", err)
 		}
 
@@ -116,7 +116,7 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		if _, _, err := peerSess.Decrypt(&hdr, datagram[3], datagram[hdrLen:]); err != nil {
+		if _, _, err := peerSess.Decrypt(&hdr, datagram[hdrLen:]); err != nil {
 			t.Fatalf("peer Decrypt of the reply: %v", err)
 		}
 	})

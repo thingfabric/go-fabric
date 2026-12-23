@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -186,7 +186,9 @@ func TestMessagesPerFabric(t *testing.T) {
 
 // TestMessagesLifecycle: a presented message joins ActiveMessageIds and
 // completes with MessageComplete; a cancelled one leaves the queue; a
-// repeated id replaces the queued message (MessagesManager.cpp).
+// repeated id replaces the queued message
+// (examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:74-88 at
+// 043d5633).
 func TestMessagesLifecycle(t *testing.T) {
 	t.Parallel()
 	m, d, ev := newMessages(t, messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse|messagesdef.FeatureConfirmationReply)
@@ -239,7 +241,7 @@ func TestMessagesLifecycle(t *testing.T) {
 }
 
 // TestMessagesRefusals: Responses without ConfirmationResponse is
-// INVALID_COMMAND (messages-server.cpp:359-363 at 6170af84), a full queue
+// INVALID_COMMAND (MessagesCluster.cpp:359-363 at 043d5633), a full queue
 // RESOURCE_EXHAUSTED, the presenter's failure FAILURE, a session without a
 // fabric UNSUPPORTED_ACCESS, a write UNSUPPORTED_WRITE.
 func TestMessagesRefusals(t *testing.T) {
@@ -320,11 +322,11 @@ func (p presentWithBareOption) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // TestMessagesResponseOptionRules pins where connectedhomeip's rules for
 // the response options of PresentMessagesRequest are held: in the generated
 // decoder, before the server sees the request (review II, W3-clucore-09).
-// chip src/app/clusters/messages-server/messages-server.cpp at 6170af84:
-// more than four options CONSTRAINT_ERROR (:365-367), an option without id
-// or label INVALID_COMMAND (:375-377), a MessageResponseID below 1
-// CONSTRAINT_ERROR (:379-381), a label above 32 CONSTRAINT_ERROR
-// (:383-385). None of them reaches the presenter.
+// chip src/app/clusters/messages-server/MessagesCluster.cpp at 043d5633:
+// more than four options CONSTRAINT_ERROR (MessagesCluster.cpp:365-367), an option without id
+// or label INVALID_COMMAND (MessagesCluster.cpp:375-377), a MessageResponseID below 1
+// CONSTRAINT_ERROR (MessagesCluster.cpp:379-381), a label above 32 CONSTRAINT_ERROR
+// (MessagesCluster.cpp:383-385). None of them reaches the presenter.
 func TestMessagesResponseOptionRules(t *testing.T) {
 	t.Parallel()
 	m, d, _ := newMessages(t, messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -75,7 +75,7 @@ func liveSubscription(t *testing.T, b *Bridge, m *subscription.Manager, peer uin
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.reports.targetMap().Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(peer), FabricFiltered: true}})
+	b.plantTarget(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(peer), FabricFiltered: true}})
 	b.activateSubscription(sub, time.Now())
 	return sub.ID
 }
@@ -93,12 +93,12 @@ func TestKeepSubscriptionsFalseForgetsThePeersFormerRows(t *testing.T) {
 		seedRow(t, st, 0x102, 1, other) // another peer's
 		seedRow(t, st, 0x103, 2, peer)  // the same node id on another fabric
 		kept := liveSubscription(t, b, m, peer, true)
-		b.persistSubscription(context.Background(), kept)
+		b.persistSubscription(context.Background())
 		if got := persistedIDs(t, st); !slices.Contains(got, 0x101) {
 			t.Fatalf("KeepSubscriptions=true dropped a former row: %v", got)
 		}
 		fresh := liveSubscription(t, b, m, peer, false)
-		b.persistSubscription(context.Background(), fresh)
+		b.persistSubscription(context.Background())
 		got := persistedIDs(t, st)
 		want := []uint32{0x102, 0x103, kept, fresh}
 		if !slices.Equal(got, want) {
@@ -116,7 +116,7 @@ func TestPersistedRowsAreCappedPerFabric(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, m, st := boundTestBridge(t)
 		live := liveSubscription(t, b, m, 0xA1, true)
-		b.persistSubscription(context.Background(), live) // the oldest row, live
+		b.persistSubscription(context.Background()) // the oldest row, live
 		for id := uint32(0x201); id <= 0x205; id++ {
 			seedRow(t, st, id, 1, 0xA1)
 		}
@@ -125,9 +125,9 @@ func TestPersistedRowsAreCappedPerFabric(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.resumption.mu.Lock()
+		b.resumption.storeMu.Lock()
 		b.boundPersistedSubscriptionsLocked(context.Background(), m, sub.PeerSubscription(true), true, 3)
-		b.resumption.mu.Unlock()
+		b.resumption.storeMu.Unlock()
 		if got, want := persistedIDs(t, st), []uint32{live, 0x204, 0x205, 0x301}; !slices.Equal(got, want) {
 			t.Fatalf("rows after the cap = %#x, want %#x", got, want)
 		}
@@ -161,9 +161,9 @@ func TestPersistSubscriptionSkipsUnattributableTargets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			b.reports.targetMap().Store(sub.ID, tc.target)
+			b.plantTarget(sub.ID, tc.target)
 			b.activateSubscription(sub, time.Now())
-			b.persistSubscription(context.Background(), sub.ID)
+			b.persistSubscription(context.Background())
 			if got := persistedIDs(t, st); (len(got) == 1) != tc.persist {
 				t.Errorf("%s: store holds %#x, persisted want %v", tc.name, got, tc.persist)
 			}
@@ -189,7 +189,7 @@ func TestPersistedRowsAreCappedAtTheManagersQuota(t *testing.T) {
 		}
 		seedRow(t, st, 0x301, 2, 0xA1)
 		live := liveSubscription(t, b, m, 0xA1, true)
-		b.persistSubscription(context.Background(), live)
+		b.persistSubscription(context.Background())
 		if got, want := persistedIDs(t, st), []uint32{0x204, 0x205, 0x301, live}; !slices.Equal(got, want) {
 			t.Fatalf("rows after the subscribe = %#x, want %#x", got, want)
 		}
@@ -200,4 +200,10 @@ func TestPersistedRowsAreCappedAtTheManagersQuota(t *testing.T) {
 			t.Errorf("default MaxSubscriptionsPerFabric = %d, want %d", got, subscription.DefaultMaxSubscriptionsPerFabric)
 		}
 	})
+}
+
+// resumptionStoreOf is the store the bridge records its subscriptions in.
+func resumptionStoreOf(b *Bridge) SubscriptionStore {
+	st, _ := b.resumption.persistence()
+	return st
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver_test
 
@@ -27,9 +27,10 @@ import (
 // attribute the conformance does not allow is not served and answers
 // UNSUPPORTED_ATTRIBUTE.
 
-// bitConformanceCluster is state/validation/ValueValidatorTest.ts:136-162 bitmapCluster: a
-// map16 Modes whose bits are gated on the feature LT (Latching, bit 0)
-// by every conformance form the bitmap validator meets.
+// bitConformanceCluster is state/validation/ValueValidatorTest.ts:228-254
+// at effbe2151, bitmapCluster: a map16 Modes whose bits are gated on the
+// feature LT (Latching, bit 0) by every conformance form the bitmap
+// validator meets.
 func bitConformanceCluster(t *testing.T) *spec.Cluster {
 	t.Helper()
 	member := func(name string, bit, width uint, conformance string) spec.BitmapMember {
@@ -55,9 +56,9 @@ func bitConformanceCluster(t *testing.T) *spec.Cluster {
 	}
 }
 
-// reservedBitmapCluster is state/validation/ValueValidatorTest.ts:47-52: a map8 whose
-// multiA occupies bits 0–2 and multiB bits 4–6; bits 3 and 7 are
-// reserved.
+// reservedBitmapCluster is state/validation/ValueValidatorTest.ts:101-107
+// at effbe2151: a map8 whose multiA occupies bits 0–2 and multiB bits 4–6;
+// bits 3 and 7 are reserved.
 var reservedBitmapCluster = &spec.Cluster{
 	ID: 0xFFF1_FC04, Name: "Reserved", Revision: 1,
 	Attributes: []spec.Attribute{
@@ -93,21 +94,21 @@ func wantConstraint(t *testing.T, err error, words ...string) {
 func TestValueValidatorParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// "bitmap reserved bits" (:45-81).
+	// "bitmap reserved bits" (state/validation/ValueValidatorTest.ts:105-141).
 	reserved := mustInstance(t, reservedBitmapCluster, 0)
-	t.Run("accepts defined multi-bit field values", func(t *testing.T) { // :56-58
+	t.Run("accepts defined multi-bit field values", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:116-118
 		t.Parallel()
 		if _, err := reserved.ValidateWrite(1, uint64(0b0110_0101), nil); err != nil {
 			t.Fatal(err)
 		}
 	})
-	t.Run("rejects a reserved gap bit", func(t *testing.T) { // :60-65
+	t.Run("rejects a reserved gap bit", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:120-125
 		t.Parallel()
 		_, err := reserved.ValidateWrite(1, uint64(0b0000_1000), nil)
 		wantConstraint(t, err, "reserved")
 	})
 
-	// "bitmap bit conformance" (:134-309): judged on a value the device
+	// "bitmap bit conformance" (state/validation/ValueValidatorTest.ts:226-401): judged on a value the device
 	// sets, never on a controller's write.
 	lt := uint32(1)
 	local := func(t *testing.T, features uint32, value uint64) error {
@@ -124,26 +125,26 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 	refuses := func(t *testing.T, features uint32, value uint64) {
 		t.Helper()
 		err := local(t, features, value)
-		wantConstraint(t, err, "Matter does not allow you to set this value")
+		wantConstraint(t, err, "the bit must stay clear")
 		if !errors.Is(err, specserver.ErrConformance) {
 			t.Errorf("err %v is not ErrConformance", err)
 		}
 	}
-	t.Run("accepts a bit the value leaves clear", func(t *testing.T) { t.Parallel(); accepts(t, 0, 0) }) // :186-190
-	t.Run("accepts a bit that states no gate", func(t *testing.T) { t.Parallel(); accepts(t, 0, 1<<1) }) // :192-196
-	t.Run("accepts a deprecated bit", func(t *testing.T) { t.Parallel(); accepts(t, 0, 1<<2) })          // :199-203
-	t.Run("rejects a bit whose choice is gated on an unsupported feature", func(t *testing.T) {          // :205-209
+	t.Run("accepts a bit the value leaves clear", func(t *testing.T) { t.Parallel(); accepts(t, 0, 0) }) // state/validation/ValueValidatorTest.ts:277-281
+	t.Run("accepts a bit that states no gate", func(t *testing.T) { t.Parallel(); accepts(t, 0, 1<<1) }) // state/validation/ValueValidatorTest.ts:283-287
+	t.Run("accepts a deprecated bit", func(t *testing.T) { t.Parallel(); accepts(t, 0, 1<<2) })          // state/validation/ValueValidatorTest.ts:290-294
+	t.Run("rejects a bit whose choice is gated on an unsupported feature", func(t *testing.T) {          // state/validation/ValueValidatorTest.ts:296-300
 		t.Parallel()
 		refuses(t, 0, 1<<3)
 	})
-	t.Run("rejects a bit a group disallows once its gate fails", func(t *testing.T) { t.Parallel(); refuses(t, 0, 1<<9) }) // :212-216
-	t.Run("rejects a bit the specification disallows", func(t *testing.T) { t.Parallel(); refuses(t, lt, 1<<7) })          // :218-222
-	t.Run("accepts a bit whose conformance names something a value would decide", func(t *testing.T) {                     // :226-230
+	t.Run("rejects a bit a group disallows once its gate fails", func(t *testing.T) { t.Parallel(); refuses(t, 0, 1<<9) }) // state/validation/ValueValidatorTest.ts:303-307
+	t.Run("rejects a bit the specification disallows", func(t *testing.T) { t.Parallel(); refuses(t, lt, 1<<7) })          // state/validation/ValueValidatorTest.ts:309-313
+	t.Run("accepts a bit whose conformance names something a value would decide", func(t *testing.T) {                     // state/validation/ValueValidatorTest.ts:317-321
 		t.Parallel()
 		accepts(t, 0, 1<<4)
 	})
-	t.Run("accepts a bit whose conformance the compiler cannot read", func(t *testing.T) { t.Parallel(); accepts(t, 0, 1<<8) }) // :233-237
-	t.Run("judges a range of bits by whether the write sets any of them", func(t *testing.T) {                                  // :239-244
+	t.Run("accepts a bit whose conformance the compiler cannot read", func(t *testing.T) { t.Parallel(); accepts(t, 0, 1<<8) }) // state/validation/ValueValidatorTest.ts:324-328
+	t.Run("judges a range of bits by whether the write sets any of them", func(t *testing.T) {                                  // state/validation/ValueValidatorTest.ts:330-335
 		t.Parallel()
 		accepts(t, 0, 0)
 		refuses(t, 0, 1<<5)
@@ -151,11 +152,11 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		accepts(t, lt, 3<<5)
 	})
 	// The gated bit itself, which the cases above take for granted
-	// (:176-184).
+	// (state/validation/ValueValidatorTest.ts:267-275).
 	refuses(t, 0, 1<<0)
 	accepts(t, lt, 1<<0)
 
-	// :248-257: WindowCovering.OperationalStatus with Lift and
+	// state/validation/ValueValidatorTest.ts:339-348: WindowCovering.OperationalStatus with Lift and
 	// PositionAwareLift — Lift (bits 2–3) may be set, Tilt (bits 4–5) not.
 	// The attribute is read-only, so the device sets it (CheckValue).
 	t.Run("judges a range of a shipped cluster by its feature alone", func(t *testing.T) {
@@ -168,7 +169,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		wantConstraint(t, err, "Tilt", `"TL"`)
 	})
 
-	// :261-274: the bits of a feature map are the selection the others are
+	// state/validation/ValueValidatorTest.ts:352-365: the bits of a feature map are the selection the others are
 	// judged against, so a FeatureMap value (0xFFFC) is not judged by its
 	// bits' conformance; the same bitmap on another attribute is.
 	t.Run("does not judge the bits of a feature map", func(t *testing.T) {
@@ -197,7 +198,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		wantConstraint(t, err, "RemoteLatching")
 	})
 
-	// :287-291: a write from the wire is not judged by a bit's conformance.
+	// state/validation/ValueValidatorTest.ts:378-382: a write from the wire is not judged by a bit's conformance.
 	t.Run("ignores the bit on a write from the wire", func(t *testing.T) {
 		t.Parallel()
 		inst := mustInstance(t, bitConformanceCluster(t), 0)
@@ -206,7 +207,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "list constraint of the type a list derives from" (:311-335): the
+	// "list constraint of the type a list derives from" (state/validation/ValueValidatorTest.ts:403-427): the
 	// generator resolves a list's constraint inherited from its named
 	// datatype into the attribute's (script/clustergen), so the attribute
 	// carries "max 2".
@@ -214,19 +215,19 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		rw(1, "History", spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindUint, Bits: 8}}}, spec.Quality{}, spec.Constraint{Text: "max 2", Max: &spec.Bound{Int: 2}}),
 	}}
 	list := mustInstance(t, listCluster, 0)
-	t.Run("accepts a list within the bound", func(t *testing.T) { // :327-329
+	t.Run("accepts a list within the bound", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:419-421
 		t.Parallel()
 		if _, err := list.ValidateWrite(1, []uint8{1, 2}, nil); err != nil {
 			t.Fatal(err)
 		}
 	})
-	t.Run("rejects a list beyond the bound and names the bound", func(t *testing.T) { // :331-334
+	t.Run("rejects a list beyond the bound and names the bound", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:423-426
 		t.Parallel()
 		_, err := list.ValidateWrite(1, []uint8{1, 2, 3}, nil)
 		wantConstraint(t, err, `"max 2"`)
 	})
 
-	// "obsolete elements" (:337-379): an obsolete (Z) attribute is not
+	// "obsolete elements" (state/validation/ValueValidatorTest.ts:429-470): an obsolete (Z) attribute is not
 	// served, an obsolete enum value is not supported.
 	obsolete := mustInstance(t, &spec.Cluster{ID: 0xFFF1_FC07, Name: "Test", Revision: 1, Attributes: []spec.Attribute{
 		{ID: 0, Name: "Legacy", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfObsolete), Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeOperate}},
@@ -234,13 +235,13 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 			{Value: 0, Name: "On", Conformance: op(schema.ConfObsolete)}, {Value: 1, Name: "Off"},
 		}}}, spec.Quality{}, spec.Constraint{}),
 	}}, 0)
-	t.Run("rejects an obsolete attribute on a server write", func(t *testing.T) { // :360-363
+	t.Run("rejects an obsolete attribute on a server write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:451-454
 		t.Parallel()
 		if _, err := obsolete.ValidateWrite(0, uint64(1), nil); statusOf(err) != contract.StatusUnsupportedAttribute {
 			t.Errorf("err = %v, want UNSUPPORTED_ATTRIBUTE", err)
 		}
 	})
-	t.Run("rejects an obsolete enum value on a server write", func(t *testing.T) { // :370-373
+	t.Run("rejects an obsolete enum value on a server write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:461-464
 		t.Parallel()
 		_, err := obsolete.ValidateWrite(1, uint64(0), nil)
 		wantConstraint(t, err)
@@ -249,10 +250,10 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "client peer leniency" (:381-500): the server-side halves; the Go
+	// "client peer leniency" (state/validation/ValueValidatorTest.ts:472-726): the server-side halves; the Go
 	// client path validates nothing, so every forwarding case has no
 	// subject.
-	t.Run("still rejects a structurally invalid bitmap field even alongside reserved bits on a peer write", func(t *testing.T) { // :471-476
+	t.Run("still rejects a structurally invalid bitmap field even alongside reserved bits on a peer write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:607-615
 		t.Parallel()
 		// multiA = 99 does not fit bits 0–2: it sets bits outside every
 		// member, alongside reserved bit 7.
@@ -273,28 +274,28 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		},
 	}
 	ints := mustInstance(t, uint8Cluster, 0)
-	t.Run("still rejects a wrong-datatype value on a client peer write", func(t *testing.T) { // :478-480
+	t.Run("still rejects a wrong-datatype value on a client peer write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:617-619
 		t.Parallel()
 		_, err := ints.ValidateWrite(0, "nope", nil)
 		wantConstraint(t, err)
 	})
-	t.Run("still rejects an integer outside its wire type on a client peer write", func(t *testing.T) { // :622-624 at b25ed960
+	t.Run("still rejects an integer outside its wire type on a client peer write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:622-624 at effbe2151
 		t.Parallel()
 		_, err := ints.ValidateWrite(0, uint64(0x1ff), nil)
 		wantConstraint(t, err)
 	})
-	t.Run("rejects a schema-constraint violation on a server write", func(t *testing.T) { // :627-629 at b25ed960
+	t.Run("rejects a schema-constraint violation on a server write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:627-629 at effbe2151
 		t.Parallel()
 		_, err := ints.ValidateWrite(1, uint64(20), nil)
 		wantConstraint(t, err, `"0 to 10"`)
 	})
-	t.Run("rejects a feature-disallowed attribute on a server write", func(t *testing.T) { // :490-492
+	t.Run("rejects a feature-disallowed attribute on a server write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:672-674
 		t.Parallel()
 		if _, err := ints.ValidateWrite(2, uint64(5), nil); statusOf(err) != contract.StatusUnsupportedAttribute {
 			t.Errorf("err = %v, want UNSUPPORTED_ATTRIBUTE", err)
 		}
 	})
-	t.Run("still validates datatype when a forwarded conformance failure would otherwise skip it", func(t *testing.T) { // :498-500
+	t.Run("still validates datatype when a forwarded conformance failure would otherwise skip it", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:680-682
 		t.Parallel()
 		if _, err := ints.ValidateWrite(2, "nope", nil); err == nil {
 			t.Error("wrong datatype on a feature-disallowed attribute accepted")

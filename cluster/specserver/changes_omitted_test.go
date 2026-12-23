@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -21,8 +21,8 @@ import (
 // told to the change listeners, and is left out of the report listeners'
 // broadcast; a plain attribute changed with it is reported. matter.js
 // filters the suppressed names out before broadcastChanges
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173 at
-// db91886c).
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:167-172 at
+// effbe2151).
 func TestChangesOmittedIsNotReported(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(eth.Definition, specserver.Selection{

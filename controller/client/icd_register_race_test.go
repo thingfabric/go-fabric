@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -30,7 +30,7 @@ func TestICDRegisterJoinsARegistrationStartedDuringItsChecks(t *testing.T) {
 	p.site.Net().Filter(func(d fabrictest.Datagram) bool { return !hold.Load() || !sameUDP(d.To, dev) })
 	var first, checked atomic.Bool
 	var other atomic.Pointer[started]
-	client.OnRegisterChecked(p.icd(), func() {
+	checkedOnce := func() {
 		if !first.CompareAndSwap(false, true) {
 			return
 		}
@@ -44,8 +44,8 @@ func TestICDRegisterJoinsARegistrationStartedDuringItsChecks(t *testing.T) {
 			}
 		}
 		checked.Store(true)
-	})
-	this := start(func() error { return p.icd().Register(parityCtx(t), uncovered) })
+	}
+	this := start(func() error { return client.RegisterChecked(parityCtx(t), p.icd(), uncovered, checkedOnce) })
 	p.eventually(t, "the first call's checks", checked.Load)
 	hold.Store(false)
 	p.eventually(t, "both Register calls", func() bool { return this.done.Load() && other.Load().done.Load() })

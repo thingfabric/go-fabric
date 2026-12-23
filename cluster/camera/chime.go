@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024-2025 Project CHIP Authors, Apache-2.0.
 
 package camera
 
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
@@ -19,6 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/chime-server/ChimeCluster.cpp: the steps of PlayChimeSound.
 
 // ErrNoChimePort reports a Chime built without its port.
 var ErrNoChimePort = errors.New("camera: Chime needs a ChimePort")
@@ -37,7 +39,7 @@ type ChimeConfig struct {
 
 // Chime implements [contract.ClusterServer] for Chime: the installed sounds
 // are the port's, read on every read of InstalledChimeSounds; SelectedChime
-// and Enabled are held here and accept a controller's write; PlayChimeSound
+// and Enabled are stored and accept a controller's write; PlayChimeSound
 // plays through the port and emits ChimeStartedPlaying. The rules are
 // connectedhomeip's ChimeCluster.cpp at 043d5633 (matter.js's ChimeServer
 // is the generated behaviour).
@@ -47,12 +49,6 @@ type Chime struct {
 
 	srv  *specserver.Server
 	port chimedef.ChimePort
-
-	// mu guards endpoint, selected and enabled.
-	mu       sync.Mutex
-	endpoint datatype.EndpointNumber
-	selected uint8
-	enabled  bool
 }
 
 // Compile-time assertions.
@@ -72,37 +68,34 @@ func NewChime(cfg ChimeConfig) (*Chime, error) {
 	if cfg.Port == nil {
 		return nil, ErrNoChimePort
 	}
-	c := &Chime{port: cfg.Port, selected: cfg.SelectedChime, enabled: true}
-	if cfg.Enabled != nil {
-		c.enabled = *cfg.Enabled
-	}
+	c := &Chime{port: cfg.Port}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{chimedef.CmdPlayChimeSound: c.playChimeSound}
 	srv, err := specserver.New(chimedef.Definition, specserver.Selection{}, specserver.Config{
-		Handlers: handlers, Source: chimeSounds{c}, Sink: chimeSink{c},
+		Handlers: handlers, Source: chimeSounds{c}, WriteRule: c.checkWrite,
+		Initial: map[datatype.AttributeID]any{
+			chimedef.AttrSelectedChime: cfg.SelectedChime,
+			chimedef.AttrEnabled:       cfg.Enabled == nil || *cfg.Enabled,
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	// no request: the constructor's initial store, before any observer.
-	if err := srv.SetAttributes(context.Background(), specbase.Values{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
-		return nil, fmt.Errorf("camera: %w", err)
-	}
 	return c, nil
 }
 
 // SelectedChime returns the selected chime.
 func (c *Chime) SelectedChime() uint8 {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.selected
+	v, _ := c.srv.Value(chimedef.AttrSelectedChime)
+	id, _ := v.(uint8)
+	return id
 }
 
 // Enabled reports whether the chime plays.
 func (c *Chime) Enabled() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.enabled
+	v, _ := c.srv.Value(chimedef.AttrEnabled)
+	on, _ := v.(bool)
+	return on
 }
 
 // SoundsChanged reports a change of the port's installed sounds:
@@ -125,9 +118,10 @@ func (c *Chime) isSupportedChimeID(ctx context.Context, id uint8) bool {
 }
 
 // chimeSounds serves InstalledChimeSounds from the port, read on every
-// read; an error, or a list the attribute's schema refuses, fails the
-// read. Mirrors chip ChimeCluster.cpp:119-121, :137-173
-// (EncodeSupportedChimeSounds).
+// read. An error, or a list the attribute's schema refuses, is no answer:
+// the attribute reads as not served, because [contract.ClusterServer]'s
+// read carries no status. chip answers such a read with the delegate's
+// error (ChimeCluster.cpp:119-121, :137-173, EncodeSupportedChimeSounds).
 type chimeSounds struct{ c *Chime }
 
 // MatterAttribute implements [specserver.Source].
@@ -150,31 +144,17 @@ func (s chimeSounds) MatterAttribute(ctx context.Context, attrID datatype.Attrib
 	return list, true
 }
 
-// chimeSink carries out a write of SelectedChime or Enabled after the
-// definition's checks. SelectedChime must name an installed sound
-// (NOT_FOUND), checked before an unchanged value is a no-op; the
-// unchanged value of either is stored without a report. Mirrors chip
-// ChimeCluster.cpp:195-238 (WriteAttribute, SetSelectedChime,
-// SetEnabled).
-type chimeSink struct{ c *Chime }
-
-// MatterWriteAttribute implements [specserver.Sink].
-func (k chimeSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	c := k.c
-	switch attrID {
-	case chimedef.AttrSelectedChime:
-		id, _ := value.(uint8)
-		if !c.isSupportedChimeID(ctx, id) { // :218
-			return spec.Errorf(contract.StatusNotFound, "Chime: SelectedChime %d is not installed", id)
-		}
-		c.mu.Lock()
-		c.selected = id
-		c.mu.Unlock()
-	case chimedef.AttrEnabled:
-		on, _ := value.(bool)
-		c.mu.Lock()
-		c.enabled = on
-		c.mu.Unlock()
+// checkWrite is the rule of a controller's write ([specserver.Config.WriteRule]):
+// SelectedChime must name an installed sound (NOT_FOUND), the value it
+// holds included — a sound can have been removed since. Mirrors chip
+// ChimeCluster.cpp:215-219 (SetSelectedChime: the check comes before the
+// comparison with the held value).
+func (c *Chime) checkWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+	if attrID != chimedef.AttrSelectedChime {
+		return nil
+	}
+	if id, _ := value.(uint8); !c.isSupportedChimeID(ctx, id) {
+		return spec.Errorf(contract.StatusNotFound, "Chime: SelectedChime %d is not installed", id)
 	}
 	return nil
 }
@@ -204,14 +184,6 @@ func (c *Chime) SetAttributes(ctx context.Context, patch specserver.Patch) error
 		}
 		checked[id] = v
 	}
-	c.mu.Lock()
-	if v, ok := checked[chimedef.AttrSelectedChime]; ok {
-		c.selected, _ = v.(uint8)
-	}
-	if v, ok := checked[chimedef.AttrEnabled]; ok {
-		c.enabled, _ = v.(bool)
-	}
-	c.mu.Unlock()
 	return c.srv.SetAttributes(ctx, specbase.Values(checked))
 }
 
@@ -226,22 +198,20 @@ func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "Chime: PlayChimeSound payload %T", fields)
 	}
-	c.mu.Lock()
-	enabled, id := c.enabled, c.selected
-	c.mu.Unlock()
-	if !enabled { // :263-266
+	if !c.Enabled() {
 		return nil, nil
 	}
-	if req.ChimeId != nil { // :271-280
+	id := c.SelectedChime()
+	if req.ChimeId != nil {
 		if !c.isSupportedChimeID(ctx, *req.ChimeId) {
 			return nil, spec.Errorf(contract.StatusNotFound, "Chime: ChimeID %d is not installed", *req.ChimeId)
 		}
 		id = *req.ChimeId
 	}
-	if err := c.port.PlayChimeSound(ctx, id); err != nil { // :282
+	if err := c.port.PlayChimeSound(ctx, id); err != nil {
 		return nil, portError("PlayChimeSound", err)
 	}
-	if c.Emits(chimedef.EventChimeStartedPlaying) { // :283-287
+	if c.Emits(chimedef.EventChimeStartedPlaying) {
 		_ = c.srv.EmitEvent(ctx, chimedef.EventChimeStartedPlaying, chimedef.ChimeStartedPlayingEvent{ChimeId: id})
 	}
 	return nil, nil
@@ -282,9 +252,6 @@ func (c *Chime) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
 func (c *Chime) SetEndpoint(endpoint datatype.EndpointNumber) {
-	c.mu.Lock()
-	c.endpoint = endpoint
-	c.mu.Unlock()
 	c.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 }
 

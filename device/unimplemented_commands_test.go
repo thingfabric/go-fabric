@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -19,7 +19,7 @@ import (
 // ModeSelect, whose server needs the host's mode port — is matter.js's
 // generated behavior, whose commands are Behavior.unimplemented: non-strict
 // validation drops them from AcceptedCommandList (ValidatedElements.ts:341-343,
-// :361-368; ServerBehaviorBacking.ts:124-141 at db91886c). A handler the
+// :361-368; ServerBehaviorBacking.ts:123-140 at effbe2151). A handler the
 // host registers lists the command again.
 func TestDefaultServerCommandsUnimplementedUntilHandled(t *testing.T) {
 	t.Parallel()

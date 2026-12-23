@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -38,10 +38,12 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 	id := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	adapter := func() *CaseAdapter {
-		responder := sigma.NewResponder(id, caseTestVerifier{}, 0x2001)
-		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-		a := NewCaseAdapter(responder)
-		a.SetOnEstablished(func(sigma.Established) error { return nil })
+		responder := sigma.ResponderConfig{
+			Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resumption: &fakeResumptionStore{id: rid, secret: secret},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnEstablished(func(sigma.Established) error { return nil })
 		return a
 	}
 	if provided {
@@ -133,6 +135,36 @@ func TestR2P6Sec3320KeepsAcknowledged(t *testing.T) {
 	})
 }
 
+// TestResumeOfAHostWithoutCompletionLeavesNoWait: a host that installs its
+// sessions established ([CaseConfig].OnCompletion nil) has nothing to wait for:
+// the resumption leaves nothing in the router once its Sigma2_Resume was
+// acknowledged, nor once it was given up.
+func TestResumeOfAHostWithoutCompletionLeavesNoWait(t *testing.T) {
+	t.Parallel()
+	for name, acknowledged := range map[string]bool{"acknowledged": true, "given up": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, true)
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+				if acknowledged {
+					report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+					if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+						t.Fatal(err)
+					}
+				}
+				rr.giveUp()
+				if n := rr.r.b.sc.resumeWaits(); n != 0 {
+					t.Errorf("%d resumed sessions wait for a Success, want none", n)
+				}
+			})
+		})
+	}
+}
+
 // TestR2P6Sec3320Ends: review II, R2-P6-sec-3320 — the other ends of a
 // Sigma2_Resume the initiator did not acknowledge: its time on the
 // unsecured session running out, its send failing, and its handshake ended
@@ -177,7 +209,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr := resumed(t)
 			for i := range unsecuredEntryLimit {
-				rr.r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: datatype.ExchangeID(0x7000 + i)}, []byte{1}, rr.p.conn.LocalAddr(), rr.clk.Now(), nil)
+				rr.r.b.outboundReliable.trackUnsecured(datatype.MessageCounter(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: datatype.ExchangeID(0x7000 + i)}, []byte{1}, routeOf(rr.p.conn.LocalAddr()), rr.clk.Now(), nil)
 			}
 			rr.giveUp()
 			if got := rr.closed(); len(got) != 0 {
@@ -193,7 +225,7 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 			proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
 			datagram := append(append(headerBytes(hdr), headerBytes(proto)...), sigma1...)
 			// A route the bridge cannot send on: the reply's send fails.
-			_ = rr.r.b.dispatch(t.Context(), datagram, &net.IPAddr{IP: net.IPv6loopback})
+			_ = rr.r.b.dispatch(t.Context(), datagram, routeOf(&net.IPAddr{IP: net.IPv6loopback}))
 			if got := rr.closed(); !slices.Equal(got, []datatype.SessionID{0x2001}) {
 				t.Fatalf("closed %v after the Sigma2_Resume's send failed, want [0x2001]", got)
 			}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -77,7 +77,7 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	}()
 	<-br.entered
 	armed = false
-	n.OnFailSafeExpired(ctx)
+	n.OnFailSafeExpired(ctx, 0)
 	crumbsAtExpiry := len(crumbs)
 	close(br.release)
 	<-done

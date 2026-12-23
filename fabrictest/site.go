@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest
 
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/metrics"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,8 +25,16 @@ import (
 var DefaultStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // DefaultSettle is the quiet period of [Site.Settle], and of [Site.Run]
-// before it moves a fake clock to its next deadline.
+// before it moves a fake clock to its next deadline, on a site whose work the
+// site cannot count whole: on loopback sockets, or on another clock than a
+// [clocktest.Fake].
 const DefaultSettle = 10 * time.Millisecond
+
+// countedSettle is the default quiet period of an in-memory site on a fake
+// clock. Its datagrams, its hosts' work in hand and its timers are counted, and
+// a goroutine of the process that works is seen; the period covers the instants
+// between two of these.
+const countedSettle = 3 * time.Millisecond
 
 // holdBudget is how long, on the wall clock, a host's counted work holds
 // a fake site clock while nothing on the site moves — no datagram sent,
@@ -33,11 +42,22 @@ const DefaultSettle = 10 * time.Millisecond
 // site logs it): work that waits on the clock while counted would
 // otherwise stall the site. matter.js MockTime abandons a host operation
 // after MAX_HOST_ASYNC_MS (packages/testing/src/mocks/time.ts:63-70 and
-// :169-180 at db91886c), measured on the host's clock for the same
+// :169-180 at effbe2151), measured on the host's clock for the same
 // reason: counted in turns it would shrink when the machine is loaded.
-// A node.build (inflight.NodeBuild) holds the clock without a budget: it
-// waits on no clock, so it cannot stall the site, and it can take longer.
+// Work of [pinning] has no budget.
 const holdBudget = time.Second
+
+// idleBudget is the budget of counted work in a process that has been idle all
+// that time — no goroutine runnable, running or in a system call: such work
+// waits for the clock or the peer (a report for its answer, a stop for that
+// report), and nothing but a step moves it. It holds on an in-memory site
+// alone; work that waits for a lock or the disk is [pinning]'s.
+const idleBudget = 100 * time.Millisecond
+
+// pinning is the work that holds the clock without a budget: a node.build and
+// a store call wait on no clock, so they cannot stall the site, and on a
+// loaded machine they can take longer.
+var pinning = []string{inflight.NodeBuild, inflight.StoreCalls}
 
 // busyGrace bounds the process-wide goroutine check on an in-memory site
 // with a fake clock: a runnable goroutine delays a step by at most this
@@ -46,6 +66,15 @@ const holdBudget = time.Second
 // first message being computed); bounding it keeps the goroutines of the
 // tests running beside this one from starving the site's clock.
 const busyGrace = 50 * time.Millisecond
+
+// busyRate is how much faster than the wall clock the site's clock may run
+// while a goroutine of the process works: a step to a deadline d away waits
+// up to d/busyRate for an idle process, at least busyGrace. The goroutine
+// may be the site's own, woken by the step before and not scheduled yet; a
+// far deadline reached without it ends what it was about to finish — a
+// search cancelled at 3 min returned at the next deadline, 15 s later. An
+// idle process steps at once, however far.
+const busyRate = 5
 
 // DefaultWait is how long [Site.Eventually] and [Site.Settle] wait, on the
 // site's wall clock ([Options].Wall), when their context has no deadline
@@ -79,7 +108,8 @@ type Options struct {
 	// parents and subtests) holds an open one, as the site's quiet check
 	// cannot tell another loopback site's work from its own.
 	Loopback bool
-	// Settle is the quiet period of [Site.Settle]; 0 is [DefaultSettle].
+	// Settle is the quiet period of [Site.Settle]; 0 is [DefaultSettle], or 3 ms
+	// on an in-memory site with a fake clock, whose work is counted.
 	Settle time.Duration
 	// Wait bounds [Site.Eventually] and [Site.Settle] on the Wall clock
 	// when their context has no deadline; 0 is [DefaultWait]. A context
@@ -132,6 +162,8 @@ type Site struct {
 	// (matter.js marks the operation abandoned, time.ts:169-180). Guarded
 	// by mu.
 	abandoned map[*inflight.Group]map[string]int64
+	// staleUnread is the same for the timers whose time nobody received.
+	staleUnread int
 
 	// inSyscall is the number of the process's standing goroutines in a
 	// system call (os/signal's loop, once a test of the binary called
@@ -176,7 +208,10 @@ func NewSite(tb TB, opts Options) *Site {
 		s.opts.Wait = DefaultWait
 	}
 	if s.opts.Settle <= 0 {
-		s.opts.Settle = DefaultSettle
+		s.opts.Settle = countedSettle
+		if s.strictBusy() {
+			s.opts.Settle = DefaultSettle
+		}
 	}
 	if !opts.Loopback {
 		s.net = newNetwork(s.clk, opts.Net)
@@ -300,7 +335,7 @@ const loopbackListen = "[::1]:0"
 // any other clock it holds as long as a goroutine works. It moves no
 // clock. A ctx without a deadline is bounded by [Options].Wait
 // ([ErrWaited]).
-func (s *Site) Settle(ctx context.Context) error { return s.quiet(ctx, nil, s.waitUntil(ctx)) }
+func (s *Site) Settle(ctx context.Context) error { return s.quiet(ctx, nil, s.waitUntil(ctx), nil) }
 
 // Step moves a fake site clock by d under the quiet protocol: it waits
 // until the site is quiet ([Site.Settle]), advances the clock by d —
@@ -310,18 +345,50 @@ func (s *Site) Settle(ctx context.Context) error { return s.quiet(ctx, nil, s.wa
 // [Site.Fake]().Advance while the stack may be working: the clock would
 // move under a host still handling a message. It is matter.js's mock
 // clock `advance(ms)`, awaited (packages/testing/src/mocks/time.ts:638-663
-// at db91886c), between two waits for the task queue to drain. Without a
+// at effbe2151), between two waits for the task queue to drain. Without a
 // fake clock it fails.
 func (s *Site) Step(ctx context.Context, d time.Duration) error {
 	if s.fake == nil {
 		return errors.New("fabrictest: Step needs a fake site clock (Options.Clock is not a clocktest.Fake)")
 	}
-	if err := s.quiet(ctx, nil, s.waitUntil(ctx)); err != nil {
+	if err := s.quiet(ctx, nil, s.waitUntil(ctx), func() time.Duration { return d }); err != nil {
 		return fmt.Errorf("fabrictest: step: %w", err)
 	}
 	s.fake.Advance(d)
-	if err := s.quiet(ctx, nil, s.waitUntil(ctx)); err != nil {
+	if err := s.quiet(ctx, nil, s.waitUntil(ctx), nil); err != nil {
 		return fmt.Errorf("fabrictest: step: %w", err)
+	}
+	return nil
+}
+
+// advanceSteps bounds the steps of one [Site.Advance].
+const advanceSteps = 60
+
+// Advance moves a fake site clock by d from deadline to deadline, the site
+// quiet before each step and at the end, so what a timer starts runs before the
+// next one fires. A d with many deadlines is walked in at most about sixty
+// steps, each firing the timers in it in order as [Site.Step] does. Without a
+// fake clock it fails.
+func (s *Site) Advance(ctx context.Context, d time.Duration) error {
+	if s.fake == nil {
+		return errors.New("fabrictest: Advance needs a fake site clock (Options.Clock is not a clocktest.Fake)")
+	}
+	end, least, until := s.fake.Monotonic()+d, d/advanceSteps, s.waitUntil(ctx)
+	next := func() time.Duration {
+		left := end - s.fake.Monotonic()
+		if at, ok := s.fake.Next(); ok {
+			return min(left, max(at.Sub(s.fake.Now()), least))
+		}
+		return left
+	}
+	for next() > 0 {
+		if err := s.quiet(ctx, nil, until, next); err != nil {
+			return fmt.Errorf("fabrictest: advance: %w", err)
+		}
+		s.fake.Advance(next())
+	}
+	if err := s.quiet(ctx, nil, until, nil); err != nil {
+		return fmt.Errorf("fabrictest: advance: %w", err)
 	}
 	return nil
 }
@@ -376,7 +443,7 @@ func (s *Site) drain(ctx context.Context, own *inflight.Group) error {
 		switch {
 		case cur != last || s.pending() > 0:
 			last, since, moved = cur, now, now
-		case s.opts.Loopback && s.busyHolds(samples, now.Sub(moved), &starved):
+		case s.opts.Loopback && s.busyHolds(samples, now.Sub(moved), holdBudget, &starved):
 			since = now
 		default:
 			stable := now.Sub(since)
@@ -413,15 +480,21 @@ func (s *Site) hostClock(g *inflight.Group) clock.Clock {
 type siteState struct {
 	sent    uint64
 	changes uint64
+	unread  int
 }
 
 // state is the site's look for the quiet check: held reports counted
-// work beyond its abandoned level, pinned a node.build, which holds the
-// clock without a budget.
+// work beyond its abandoned level or a timer's time nobody received yet
+// ([clocktest.Fake.Unread]), pinned work without a budget ([pinning]).
 func (s *Site) state() (st siteState, held, pinned bool) {
 	st.sent = s.sent()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fake != nil {
+		st.unread = s.fake.Unread()
+		held = st.unread > s.staleUnread
+		s.staleUnread = min(s.staleUnread, st.unread)
+	}
 	for _, g := range s.groups {
 		st.changes += g.Changes()
 		snap := g.Snapshot()
@@ -431,9 +504,7 @@ func (s *Site) state() (st siteState, held, pinned bool) {
 				held = true
 			}
 		}
-		if snap[inflight.NodeBuild] > 0 {
-			pinned = true
-		}
+		pinned = pinned || slices.ContainsFunc(pinning, func(c string) bool { return snap[c] > 0 })
 		for c, a := range ab {
 			if v := snap[c]; v < a {
 				if v <= 0 {
@@ -452,6 +523,9 @@ func (s *Site) state() (st siteState, held, pinned bool) {
 func (s *Site) abandon() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fake != nil {
+		s.staleUnread = s.fake.Unread()
+	}
 	if s.abandoned == nil {
 		s.abandoned = map[*inflight.Group]map[string]int64{}
 	}
@@ -464,7 +538,7 @@ func (s *Site) abandon() {
 			s.abandoned[g] = map[string]int64{}
 		}
 		for c, v := range snap {
-			if c == inflight.NodeBuild {
+			if slices.Contains(pinning, c) {
 				continue
 			}
 			s.abandoned[g][c] = max(s.abandoned[g][c], v)
@@ -479,6 +553,11 @@ func (s *Site) inflightString() string {
 	groups := s.groups
 	s.mu.Unlock()
 	var out string
+	if s.fake != nil {
+		if n := s.fake.Unread(); n > 0 {
+			out = fmt.Sprintf("clock %d fired, not received", n)
+		}
+	}
 	for _, g := range groups {
 		snap := g.Snapshot()
 		if len(snap) == 0 {
@@ -516,12 +595,23 @@ func (s *Site) waitUntil(ctx context.Context) time.Time {
 // waits unread, no host holds counted work (or the work held the clock
 // past holdBudget with nothing moving), and the process-wide goroutine
 // check passed (strictBusy) or its grace ran out.
-func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time) error {
+//
+// step is how far the clock moves next, asked at each look since the site's
+// work arms and disarms deadlines; it lengthens the grace ([busyRate]). Nil
+// is a wait no step follows.
+func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time, step func() time.Duration) error {
+	grace := func() time.Duration {
+		if step == nil {
+			return busyGrace
+		}
+		return max(step()/busyRate, busyGrace)
+	}
 	pollers.Add(1)
 	defer pollers.Add(-1)
 	wall := s.wall
 	since := wall.Now()
 	moved, starved := since, false
+	idle := since // since when the process has been idle
 	last, _, _ := s.state()
 	samples := make([]metrics.Sample, len(busyMetrics))
 	for i, name := range busyMetrics {
@@ -546,28 +636,44 @@ func (s *Site) quiet(ctx context.Context, done <-chan struct{}, until time.Time)
 		strict := s.strictBusy()
 		switch {
 		case cur != last || s.pending() > 0:
-			last, since, moved = cur, now, now
-		case strict && s.busyHolds(samples, now.Sub(moved), &starved):
+			last, since, moved, idle = cur, now, now, now
+		case strict && s.busyHolds(samples, now.Sub(moved), max(grace(), holdBudget), &starved):
 			since = now
 		default:
 			stable := now.Sub(since)
 			if stable < s.opts.Settle {
 				break
 			}
-			if held && (pinned || stable < holdBudget) {
+			working := !strict && busy(samples, &s.inSyscall, false)
+			if strict || working {
+				idle = now
+			}
+			if held && (pinned || (stable < holdBudget && now.Sub(idle) < idleBudget)) {
 				break
 			}
-			if !strict && stable < busyGrace && busy(samples, &s.inSyscall, false) {
+			if working && stable < grace() {
 				break
 			}
 			if held {
-				s.tb.Logf("fabrictest: counted work held the clock %v with nothing moving; the site moves on without it (in flight: %s)", holdBudget, s.inflightString())
+				s.tb.Logf("fabrictest: counted work held the clock %v with nothing moving; the site moves on without it (in flight: %s)", stable.Round(100*time.Millisecond), s.inflightString())
 				s.abandon()
 			}
 			return nil
 		}
 		pollSleep(wall, time.Millisecond, done)
 	}
+}
+
+// toNext is how far the fake clock's next deadline is, 0 without one.
+func (s *Site) toNext() time.Duration {
+	if s.fake == nil {
+		return 0
+	}
+	at, ok := s.fake.Next()
+	if !ok {
+		return 0
+	}
+	return at.Sub(s.fake.Now())
 }
 
 // pollers is the number of the process's goroutines awake in a site's
@@ -593,8 +699,8 @@ func pollSleep(wall clock.Clock, d time.Duration, done <-chan struct{}) {
 
 // busyHolds is the strict goroutine check of a loopback or wall-clock
 // site: whether a working goroutine of the process holds the site, still
-// is how long nothing on the site moved. It holds for at most
-// holdBudget of stillness: past it, the work is taken to be the tests'
+// is how long nothing on the site moved. It holds for at most budget of
+// stillness (holdBudget, or a far step's grace): past it, the work is taken to be the tests'
 // beside this one, and holding longer let a busy package starve a
 // loopback site's steps until its context ended
 // (TestControllerServesTheCameraRequestor's Restart and Close in the
@@ -604,17 +710,17 @@ func pollSleep(wall clock.Clock, d time.Duration, done <-chan struct{}) {
 // it logs abandoned counted work (which this check does not touch).
 // matter.js MockTime abandons a host operation the same way
 // (MAX_HOST_ASYNC_MS, packages/testing/src/mocks/time.ts:63-70 at
-// db91886c). The site logs the first time it moves on in one wait.
-func (s *Site) busyHolds(samples []metrics.Sample, still time.Duration, starved *bool) bool {
+// effbe2151). The site logs the first time it moves on in one wait.
+func (s *Site) busyHolds(samples []metrics.Sample, still, budget time.Duration, starved *bool) bool {
 	if !busy(samples, &s.inSyscall, true) {
 		return false
 	}
-	if still < holdBudget {
+	if still < budget {
 		return true
 	}
 	if !*starved {
 		*starved = true
-		s.tb.Logf("fabrictest: the process stayed busy %v with nothing on the site moving; the site moves on (the work is beside the site's)", holdBudget)
+		s.tb.Logf("fabrictest: the process stayed busy %v with nothing on the site moving; the site moves on (the work is beside the site's)", budget)
 	}
 	return false
 }
@@ -694,9 +800,9 @@ func (s *Site) pending() int {
 // fn.
 //
 // This is MockTime.resolve (packages/testing/src/mocks/time.ts:537-622 at
-// db91886c), under which the matter.js site commissions (mock-site.ts:156):
+// effbe2151), under which the matter.js site commissions (mock-site.ts:156):
 // time moves only while nothing else can — no host operation pending
-// (:603, withholdVirtualTime) — read in Go as "no datagram in the
+// (mocks/time.ts:603, withholdVirtualTime) — read in Go as "no datagram in the
 // network, no counted work on a host, no goroutine working" ([Site.Settle]).
 func (s *Site) Run(ctx context.Context, fn func(ctx context.Context) error) error {
 	_, err := s.run(ctx, fn)
@@ -720,7 +826,7 @@ func (s *Site) run(ctx context.Context, fn func(ctx context.Context) error) (fin
 		result = fn(ctx)
 	}()
 	for {
-		if err := s.quiet(ctx, done, until); err != nil {
+		if err := s.quiet(ctx, done, until, s.toNext); err != nil {
 			return false, err
 		}
 		select {
@@ -763,7 +869,7 @@ func runValue[T any](ctx context.Context, s *Site, fn func(ctx context.Context) 
 func (s *Site) Eventually(ctx context.Context, what string, cond func() bool) error {
 	until := s.waitUntil(ctx)
 	for !cond() {
-		if err := s.quiet(ctx, nil, until); err != nil {
+		if err := s.quiet(ctx, nil, until, s.toNext); err != nil {
 			return fmt.Errorf("fabrictest: waiting for %s: %w", what, err)
 		}
 		if cond() {

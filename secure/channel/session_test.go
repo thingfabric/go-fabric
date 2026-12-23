@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package channel
 
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -53,7 +55,7 @@ func TestRoundTripAliceToBob(t *testing.T) {
 	var hdr message.Header
 	hdr.SessionID = 0x1234
 	plaintext := []byte("hello matter session")
-	out, err := alice.Encrypt(&hdr, 0, plaintext)
+	out, err := alice.Encrypt(&hdr, plaintext)
 	if err != nil {
 		t.Fatalf("alice.Encrypt: %v", err)
 	}
@@ -68,7 +70,7 @@ func TestRoundTripAliceToBob(t *testing.T) {
 			hdr.HasSourceNodeID, hdr.SourceNodeID)
 	}
 
-	got, _, err := bob.Decrypt(&hdr, 0, out.Ciphertext)
+	got, _, err := bob.Decrypt(&hdr, out)
 	if err != nil {
 		t.Fatalf("bob.Decrypt: %v", err)
 	}
@@ -99,20 +101,20 @@ func TestNewKeepsItsOwnKeys(t *testing.T) {
 	}
 	var hdr message.Header
 	hdr.SessionID = 0x1234
-	out, err := alice.Encrypt(&hdr, 0, []byte("after the caller's copy is gone"))
+	out, err := alice.Encrypt(&hdr, []byte("after the caller's copy is gone"))
 	if err != nil {
 		t.Fatalf("alice.Encrypt: %v", err)
 	}
-	if got, _, err := bob.Decrypt(&hdr, 0, out.Ciphertext); err != nil || !bytes.Equal(got, []byte("after the caller's copy is gone")) {
+	if got, _, err := bob.Decrypt(&hdr, out); err != nil || !bytes.Equal(got, []byte("after the caller's copy is gone")) {
 		t.Fatalf("bob.Decrypt = %q, %v: Alice's session lost its key with the caller's buffer", got, err)
 	}
 	var back message.Header
 	back.SessionID = 0x1234
-	reply, err := bob.Encrypt(&back, 0, []byte("and back"))
+	reply, err := bob.Encrypt(&back, []byte("and back"))
 	if err != nil {
 		t.Fatalf("bob.Encrypt: %v", err)
 	}
-	if got, _, err := alice.Decrypt(&back, 0, reply.Ciphertext); err != nil || !bytes.Equal(got, []byte("and back")) {
+	if got, _, err := alice.Decrypt(&back, reply); err != nil || !bytes.Equal(got, []byte("and back")) {
 		t.Fatalf("alice.Decrypt = %q, %v: Alice's session lost its decrypt key with the caller's buffer", got, err)
 	}
 }
@@ -120,7 +122,7 @@ func TestNewKeepsItsOwnKeys(t *testing.T) {
 // TestReplayDuplicateFlagged — second copy of the same frame still
 // authenticates (we need the plaintext to extract the ProtocolHeader
 // for the StandaloneAck) but Decrypt flags it as duplicate so the
-// caller skips re-processing. Per Matter §4.12 + matter.js
+// caller skips re-processing. Per Matter §4.12.5.2 + matter.js
 // MessageExchange.ts:294-300.
 func TestReplayDuplicateFlagged(t *testing.T) {
 	aCfg, bCfg := aliceBobConfigs()
@@ -128,14 +130,14 @@ func TestReplayDuplicateFlagged(t *testing.T) {
 	bob, _ := New(bCfg)
 
 	var hdr message.Header
-	out, err := alice.Encrypt(&hdr, 0, []byte("once"))
+	out, err := alice.Encrypt(&hdr, []byte("once"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, dup, err := bob.Decrypt(&hdr, 0, out.Ciphertext); err != nil || dup {
+	if _, dup, err := bob.Decrypt(&hdr, out); err != nil || dup {
 		t.Fatalf("first Decrypt: err=%v dup=%v (want err=nil dup=false)", err, dup)
 	}
-	plain, dup, err := bob.Decrypt(&hdr, 0, out.Ciphertext)
+	plain, dup, err := bob.Decrypt(&hdr, out)
 	if err != nil {
 		t.Fatalf("second Decrypt err=%v (want nil)", err)
 	}
@@ -154,9 +156,9 @@ func TestTamperedCiphertextRejected(t *testing.T) {
 	alice, _ := New(aCfg)
 	bob, _ := New(bCfg)
 	var hdr message.Header
-	out, _ := alice.Encrypt(&hdr, 0, []byte("important"))
-	out.Ciphertext[0] ^= 0x01
-	if _, _, err := bob.Decrypt(&hdr, 0, out.Ciphertext); !errors.Is(err, ErrUnauthenticated) {
+	out, _ := alice.Encrypt(&hdr, []byte("important"))
+	out[0] ^= 0x01
+	if _, _, err := bob.Decrypt(&hdr, out); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("err = %v, want ErrUnauthenticated", err)
 	}
 }
@@ -168,9 +170,9 @@ func TestTamperedHeaderRejected(t *testing.T) {
 	alice, _ := New(aCfg)
 	bob, _ := New(bCfg)
 	var hdr message.Header
-	out, _ := alice.Encrypt(&hdr, 0, []byte("important"))
+	out, _ := alice.Encrypt(&hdr, []byte("important"))
 	hdr.SessionID = 0xFFFF // controller-level Session-ID swap
-	if _, _, err := bob.Decrypt(&hdr, 0, out.Ciphertext); !errors.Is(err, ErrUnauthenticated) {
+	if _, _, err := bob.Decrypt(&hdr, out); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("err = %v, want ErrUnauthenticated", err)
 	}
 }
@@ -182,14 +184,14 @@ func TestMonotonicCounters(t *testing.T) {
 	var prev uint32
 	for i := range 5 {
 		var hdr message.Header
-		out, err := alice.Encrypt(&hdr, 0, []byte{byte(i)})
+		_, err := alice.Encrypt(&hdr, []byte{byte(i)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if i > 0 && out.Counter != datatype.MessageCounter(prev+1) {
-			t.Fatalf("step %d: counter=%d, prev=%d", i, out.Counter, prev)
+		if i > 0 && hdr.MessageCounter != datatype.MessageCounter(prev+1) {
+			t.Fatalf("step %d: counter=%d, prev=%d", i, hdr.MessageCounter, prev)
 		}
-		prev = uint32(out.Counter)
+		prev = uint32(hdr.MessageCounter)
 	}
 }
 
@@ -198,7 +200,7 @@ func TestEncryptOnClosedSessionFails(t *testing.T) {
 	aCfg, _ := aliceBobConfigs()
 	alice, _ := New(aCfg)
 	alice.Close()
-	if _, err := alice.Encrypt(&message.Header{}, 0, nil); !errors.Is(err, ErrSessionInactive) {
+	if _, err := alice.Encrypt(&message.Header{}, nil); !errors.Is(err, ErrSessionInactive) {
 		t.Fatalf("err = %v, want ErrSessionInactive", err)
 	}
 }
@@ -220,7 +222,7 @@ func TestConcurrentEncryptAndClose(t *testing.T) {
 		defer wg.Done()
 		for range 2000 {
 			var hdr message.Header
-			_, _ = alice.Encrypt(&hdr, 0, []byte("x"))
+			_, _ = alice.Encrypt(&hdr, []byte("x"))
 		}
 	}()
 	go func() {
@@ -240,21 +242,64 @@ func TestNewRejectsBadKey(t *testing.T) {
 	}
 }
 
-// TestSecurityFlagsBindToNonce changes the secFlags byte; decryption
-// must fail because the nonce diverges.
+// TestSecurityFlagsBindToNonce seals a frame for each kind of header and
+// opens it with a nonce made of the encoded bytes alone: the Security Flags
+// byte the tag was made with is the one that goes on the wire, also for a
+// header that still carries the bytes it was received with. The receiver
+// takes the byte as it arrived: a reserved bit the sender set decrypts, one
+// changed on the way does not.
 func TestSecurityFlagsBindToNonce(t *testing.T) {
 	aCfg, bCfg := aliceBobConfigs()
-	alice, _ := New(aCfg)
-	bob, _ := New(bCfg)
-	var hdr message.Header
-	out, _ := alice.Encrypt(&hdr, 0x00, []byte("p"))
-	if _, _, err := bob.Decrypt(&hdr, 0x80, out.Ciphertext); !errors.Is(err, ErrUnauthenticated) {
-		t.Fatalf("err = %v, want ErrUnauthenticated (secFlags drift)", err)
+	received := message.Header{SessionID: 7, Privacy: true}
+	raw, err := received.MarshalPacket()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, hdr := range map[string]message.Header{
+		"plain":           {SessionID: 7},
+		"privacy":         {SessionID: 7, Privacy: true},
+		"control":         {SessionID: 7, Control: true},
+		"group":           {SessionID: 7, SessionType: message.SessionGroup, HasSourceNodeID: true, SourceNodeID: 1, DestSize: message.DestGroup, DestGroupID: 2},
+		"received before": {SessionID: 7, Raw: raw},
+	} {
+		alice, _ := New(aCfg)
+		out, err := alice.Encrypt(&hdr, []byte("p"))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		wire, err := hdr.MarshalPacket()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cipher, err := aesccm.New(aCfg.EncryptKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := cipher.Open(nil, buildNonce(wire[3], hdr.MessageCounter, aCfg.LocalNodeID), out, wire); err != nil {
+			t.Errorf("%s: the frame does not open with the Security Flags on the wire (%#x): %v", name, wire[3], err)
+		}
+
+		reserved := slices.Clone(wire)
+		reserved[3] |= 0x08
+		sealed, err := cipher.Seal(nil, buildNonce(reserved[3], hdr.MessageCounter, aCfg.LocalNodeID), []byte("p"), reserved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := hdr
+		in.Raw = reserved
+		bob, _ := New(bCfg)
+		if plain, _, err := bob.Decrypt(&in, sealed); err != nil || string(plain) != "p" {
+			t.Errorf("%s: a reserved bit the sender set: %q, %v", name, plain, err)
+		}
+		in.Raw = wire
+		if _, _, err := bob.Decrypt(&in, sealed); !errors.Is(err, ErrUnauthenticated) {
+			t.Errorf("%s: a flag changed on the way: %v, want ErrUnauthenticated", name, err)
+		}
 	}
 }
 
 // TestNonceConstructionMatchesSpec locks the byte layout per Matter
-// Core Spec §4.4.3 — secFlags || counter (LE) || srcNodeID (LE).
+// Core Spec §4.8.1.1 — secFlags || counter (LE) || srcNodeID (LE).
 func TestNonceConstructionMatchesSpec(t *testing.T) {
 	got := buildNonce(0x05, 0x11223344, 0xAABBCCDD_EEFF0011)
 	want := []byte{
@@ -284,7 +329,7 @@ func TestCloseDropsCipherReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdr := message.Header{SessionID: 1}
-	out, err := alice.Encrypt(&hdr, 0, []byte("hello"))
+	out, err := alice.Encrypt(&hdr, []byte("hello"))
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
@@ -298,7 +343,7 @@ func TestCloseDropsCipherReferences(t *testing.T) {
 	}
 
 	bob.Close()
-	if _, _, err := bob.Decrypt(&hdr, 0, out.Ciphertext); !errors.Is(err, ErrSessionInactive) {
+	if _, _, err := bob.Decrypt(&hdr, out); !errors.Is(err, ErrSessionInactive) {
 		t.Fatalf("Decrypt after Close: err = %v, want ErrSessionInactive", err)
 	}
 }
@@ -321,21 +366,21 @@ func TestDecryptAcceptsCounterOvertakenAtSessionStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var h1, h2 message.Header
-	first, err := alice.Encrypt(&h1, 0, []byte("first"))
+	first, err := alice.Encrypt(&h1, []byte("first"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := alice.Encrypt(&h2, 0, []byte("second"))
+	second, err := alice.Encrypt(&h2, []byte("second"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, dup, err := bob.Decrypt(&h2, 0, second.Ciphertext); err != nil || dup {
+	if _, dup, err := bob.Decrypt(&h2, second); err != nil || dup {
 		t.Fatalf("second message first: err=%v dup=%v (want nil, false)", err, dup)
 	}
-	if _, dup, err := bob.Decrypt(&h1, 0, first.Ciphertext); err != nil || dup {
+	if _, dup, err := bob.Decrypt(&h1, first); err != nil || dup {
 		t.Fatalf("overtaken first message: err=%v dup=%v (want nil, false)", err, dup)
 	}
-	if _, dup, err := bob.Decrypt(&h1, 0, first.Ciphertext); err != nil || !dup {
+	if _, dup, err := bob.Decrypt(&h1, first); err != nil || !dup {
 		t.Fatalf("first message again: err=%v dup=%v (want nil, true)", err, dup)
 	}
 }
@@ -353,13 +398,13 @@ func TestRolloverDueOnceNearExhaustion(t *testing.T) {
 		t.Fatal(err)
 	}
 	var h message.Header
-	if _, err := alice.Encrypt(&h, 0, []byte("x")); err != nil {
+	if _, err := alice.Encrypt(&h, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 	if alice.RolloverDue() {
 		t.Fatalf("RolloverDue after counter %#x, want false (one short of the margin)", h.MessageCounter)
 	}
-	if _, err := alice.Encrypt(&h, 0, []byte("x")); err != nil {
+	if _, err := alice.Encrypt(&h, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
 	if !alice.RolloverDue() {

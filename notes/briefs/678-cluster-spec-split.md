@@ -180,16 +180,16 @@ that name runtime identifiers (`docs/getting-started/device.md`,
 
 ## 6. Architecture standard
 
-- **Better than matter.js.** Equal on the line that matters (types | node).
+- **Compared with matter.js.** Equal on the line that matters (types | node).
   Coarser on purpose where matter.js has model | types: its cluster types are
   built from the model (`ClusterType(model)`, `ClusterType.ts:108`); ours are
   generated Go values, so model and codec have one reader (§2 C). Better for
   the host: one import per cluster carries definition, typed state and typed
   server, where matter.js's server imports two (`OnOffServer.ts:14-15`). Not
-  better: matter.js's separation reaches the per-cluster artefacts; ours stops
+  the same: matter.js's separation reaches the per-cluster artefacts; ours stops
   at the root package (decision 5).
-- **Better than chip:** not read; no claim.
-- **Better than before.** The path states the role. The client and controller
+- **Compared with chip:** not read; no claim.
+- **Compared with before.** The path states the role. The client and controller
   machinery stop importing a package with `contract`, `clock` and `cluster`
   behind it (§1.1, §1.3). A host guard allows `cluster/spec` and refuses
   `cluster/specserver` without an exception; openccu-loom's two reaches into

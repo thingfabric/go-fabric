@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/access-control/AccessControlAuxiliaryTest.ts
 // at 862ad75f: the auxiliary entries of the AccessControl Auxiliary feature
@@ -11,8 +11,9 @@
 // FabricAccessControl.aclList installs (recordAcl). The Go AccessControl has
 // no installed list: its provider is the node's group state (Groupcast,
 // AuxiliaryACLSource), and the access check composes the stored entries and
-// the provider's at every request (endpoint.TopologyDispatcher.CheckACL,
-// AccessControlServer #applyFabricAcl's `[...realAcl, ...auxiliary]`). So
+// the provider's at every request (endpoint.TopologyDispatcher.CheckACL),
+// in the order AccessControlServer.ts:463-473 at effbe2151 installs them
+// (#applyFabricAcl: the real entries, then the auxiliary ones). So
 // the cases that read the installed list run on a fabrictest device and
 // assert what the installed list decides — the device's access check for
 // the group subject and for the CASE subject the case writes — and the
@@ -37,11 +38,12 @@
 // there is no untyped provider entry to ignore. "keeps the applied real
 // entries when auxiliary entries change during a controller ACL write" —
 // the Go ACL write lands in the store at once, where matter.js applies the
-// effective list when the interaction ends (AccessControlServer.ts:545-605,
-// #handleInteractionEnd, #delayAclUpdateFor). "applies an overridden
+// effective list when the interaction ends (AccessControlServer.ts:554-560,
+// :642-655, :690-700 at effbe2151, #handleInteractionEnd,
+// #delayAclUpdateFor, #applyDelayedAclUpdateFor). "applies an overridden
 // extension access check to a fabric commissioned after startup" — the Go
 // server has no overridable extensionEntryAccessCheck
-// (AccessControlServer.ts:441-450).
+// (AccessControlServer.ts:439-447 at effbe2151).
 package core_test
 
 import (
@@ -69,9 +71,9 @@ import (
 )
 
 const (
-	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:37).
+	// auxGroup is auxEntry's default group, 0x0101 (AccessControlAuxiliaryTest.ts:36).
 	auxGroup datatype.GroupID = 0x0101
-	// auxViewSubject is the CASE subject of the cases' View entry (:150).
+	// auxViewSubject is the CASE subject of the cases' View entry (AccessControlAuxiliaryTest.ts:150).
 	auxViewSubject datatype.NodeID = 0x1234
 	// auxOnOff is the cluster an access check of a group asks for.
 	auxOnOff datatype.ClusterID = 0x0006
@@ -121,7 +123,7 @@ func (s *auxSource) emit(entries ...contract.ACLEntry) {
 	}
 }
 
-// auxEntry is the test's auxEntry (:36-45): Operate for the groups on the
+// auxEntry is the test's auxEntry (AccessControlAuxiliaryTest.ts:36-45): Operate for the groups on the
 // endpoints.
 func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, groups ...uint64) contract.ACLEntry {
 	if len(groups) == 0 {
@@ -138,7 +140,7 @@ func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, 
 // AuxiliaryAccessUpdated only for fabrics whose entries changed"
 // (AccessControlAuxiliaryTest.ts:125-142): entries for two fabrics report
 // both, a change of the second fabric's entries reports it alone
-// (AccessControlServer.ts #syncAuxAcl :505-543).
+// (AccessControlServer.ts #syncAuxAcl :503-541).
 func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 	t.Parallel()
 	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -155,7 +157,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 
 	var updated []uint8
 	for _, e := range emitter.take() {
-		if ev, ok := e.data.(core.AuxiliaryAccessUpdatedEvent); ok && e.cluster == 0x001F && e.event == 0x0003 {
+		if ev, ok := e.data.(acldef.AuxiliaryAccessUpdatedEvent); ok && e.cluster == 0x001F && e.event == 0x0003 {
 			updated = append(updated, uint8(ev.FabricIndex))
 		}
 	}
@@ -168,7 +170,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // entries to the per-entry subject and target limits"
 // (AccessControlAuxiliaryTest.ts:196-214): six endpoints and five groups
 // become four entries of at most four subjects and four targets, subjects
-// outer, targets inner (AccessControlServer.ts #auxiliaryAclFor :666-690).
+// outer, targets inner (AccessControlServer.ts #auxiliaryAclFor :664-688).
 // The Go access check evaluates the provider's entry unsplit, which grants
 // what the split entries grant; the split shows in the attribute, matter.js's
 // auxiliaryAcl state.
@@ -224,8 +226,8 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 // follows the limits the server is configured with — the ones its
 // SubjectsPerAccessControlEntry and TargetsPerAccessControlEntry
 // advertise — not the defaults: matter.js captures the state's limits as
-// auxiliaryEntryLimits (AccessControlServer.ts:67-70 at db91886c) and
-// #auxiliaryAclFor splits by them (:671, :681-682).
+// auxiliaryEntryLimits (AccessControlServer.ts:67-70 at effbe2151) and
+// #auxiliaryAclFor splits by them (:669, :679-680).
 func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	t.Parallel()
 	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{
@@ -348,7 +350,7 @@ func isAuxEntry(e acldef.AccessControlEntryStruct, fabric datatype.FabricIndex) 
 		e.Targets.Value[0].Cluster.Null && e.Targets.Value[0].DeviceType.Null
 }
 
-// viewEntry is the cases' View entry for the CASE subject 0x1234 (:146-152).
+// viewEntry is the cases' View entry for the CASE subject 0x1234 (AccessControlAuxiliaryTest.ts:146-152).
 func viewEntry(fabric datatype.FabricIndex) acldef.AccessControlEntryStruct {
 	return acldef.AccessControlEntryStruct{Privilege: 1, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(auxViewSubject)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: fabric}
 }
@@ -357,7 +359,7 @@ func viewEntry(fabric datatype.FabricIndex) acldef.AccessControlEntryStruct {
 // entries after a restart" (AccessControlAuxiliaryTest.ts:99-123): the
 // node restarted on its store with the same provider entries installs them
 // — the group keeps its access and the attribute its entry
-// (AccessControlServer.ts :518-521, "unchanged does not mean installed").
+// (AccessControlServer.ts :515-518, "unchanged does not mean installed").
 func TestAccessControlAuxiliaryRestart(t *testing.T) {
 	t.Parallel()
 	p := auxDevice(t)

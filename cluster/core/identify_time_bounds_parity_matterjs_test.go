@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -22,7 +22,7 @@ import (
 // attribute as it was, where it used to be masked into another valid
 // value; a value of another type is INVALID_ACTION — matter.js
 // packages/types/src/tlv/TlvNumber.ts:145-156 and
-// packages/types/src/common/ValidationError.ts:35-38 at db91886c
+// packages/types/src/common/ValidationError.ts:35-38 at effbe2151
 // (W3-clucore-04).
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
@@ -85,8 +85,8 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 
 // TestParityMatterJS_IdentifyCountdownZeroReported: the countdown reaching
 // zero is reported once and advances the DataVersion, the per-second ticks
-// are not — matter.js IdentifyServer.ts:42-48 at db91886c (the quiet
-// event emits at once for a change to 0; W3-clucore-05).
+// are not — matter.js IdentifyServer.ts:46-57 at effbe2151 (a countdown
+// step is quiet unless it reaches 0; W3-clucore-05).
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))

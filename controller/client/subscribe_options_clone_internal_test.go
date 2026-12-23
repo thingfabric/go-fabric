@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -10,23 +10,23 @@ import (
 
 // TestDefaultSubscriptionKeepsItsOwnIntervals (review II, R2-P6-api-2356):
 // the node keeps a copy of the interval bounds it is given and hands out a
-// copy, so neither the caller's pointer nor the returned options change the
-// node's setting. Before, clone shared the pointees.
+// copy, so neither a write to the caller's options nor one to the returned
+// changes the node's setting.
 func TestDefaultSubscriptionKeepsItsOwnIntervals(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
-	floor, ceiling := 2*time.Second, time.Minute
-	if err := n.SetDefaultSubscription(t.Context(), &SubscribeOptions{MinIntervalFloor: &floor, MaxIntervalCeiling: &ceiling}); err != nil {
+	given := SubscribeOptions{MinIntervalFloor: Interval(2 * time.Second), MaxIntervalCeiling: Interval(time.Minute)}
+	mine := given
+	if err := n.SetDefaultSubscription(t.Context(), &mine); err != nil {
 		t.Fatal(err)
 	}
-	floor, ceiling = 7*time.Second, time.Hour
+	mine.MinIntervalFloor, mine.MaxIntervalCeiling = Interval(7*time.Second), Interval(time.Hour)
 	got := n.DefaultSubscription()
-	if *got.MinIntervalFloor != 2*time.Second || *got.MaxIntervalCeiling != time.Minute {
-		t.Fatalf("after the caller's write: floor %v, ceiling %v; want 2s, 1m", *got.MinIntervalFloor, *got.MaxIntervalCeiling)
+	if got.MinIntervalFloor != given.MinIntervalFloor || got.MaxIntervalCeiling != given.MaxIntervalCeiling {
+		t.Fatalf("after the caller's write: %+v, want %+v", got, given)
 	}
-	*got.MinIntervalFloor, *got.MaxIntervalCeiling = 9*time.Second, 2*time.Hour
-	again := n.DefaultSubscription()
-	if *again.MinIntervalFloor != 2*time.Second || *again.MaxIntervalCeiling != time.Minute {
-		t.Fatalf("after a write to the returned options: floor %v, ceiling %v; want 2s, 1m", *again.MinIntervalFloor, *again.MaxIntervalCeiling)
+	got.MinIntervalFloor, got.MaxIntervalCeiling = Interval(9*time.Second), Interval(2*time.Hour)
+	if again := n.DefaultSubscription(); again.MinIntervalFloor != given.MinIntervalFloor || again.MaxIntervalCeiling != given.MaxIntervalCeiling {
+		t.Fatalf("after a write to the returned options: %+v, want %+v", again, given)
 	}
 }

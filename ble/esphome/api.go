@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package esphome
 
@@ -155,7 +155,7 @@ func (a *apiConn) open(psk []byte, clientInfo string) error {
 	a.flags = info.BluetoothProxyFeatureFlags
 	// From API 1.15 the flags live in DeviceCapabilitiesResponse; the
 	// device still fills the DeviceInfoResponse field for older clients
-	// (api.proto:265-269, :311-312). device_capabilities_compat
+	// (api.proto:265-269, api.proto:311-312). device_capabilities_compat
 	// (client.py:520-545) picks the source by the version.
 	if hello.APIVersionMajor > 1 || hello.APIVersionMinor >= 15 {
 		if err := a.f.WriteMessage(wire.Empty(wire.TypeDeviceCapabilitiesRequest)); err != nil {

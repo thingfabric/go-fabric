@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package main is a mutation sampler: it measures whether the tests notice
 // a small, deliberate change to a production file.
@@ -316,6 +316,11 @@ func run(args []string, stderr io.Writer) int {
 		}
 		defer func() { _ = os.RemoveAll(d) }()
 		c.tmp = d
+	} else if fi, err := os.Stat(c.tmp); err != nil || !fi.IsDir() {
+		// Every mutant is written there: without the directory each would
+		// count as INVALID and the run would look like one.
+		logf(stderr, "mutate: -tmp %s is not a directory", c.tmp)
+		return 2
 	}
 	// The overlay names files by the path the go command resolves, which
 	// follows symbolic links (macOS's /var is /private/var): resolve them

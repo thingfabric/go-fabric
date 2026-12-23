@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -19,7 +19,7 @@ func assertClosed(t *testing.T, g *GeneralCommissioning) {
 	t.Helper()
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if !g.closed {
+	if !g.failSafe.closed {
 		t.Fatal("Close did not set closed")
 	}
 }
@@ -63,7 +63,7 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 		wg.Wait()
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		if g.failSafeArmed {
+		if g.failSafe.window != nil {
 			t.Error("the fail-safe is armed after Close")
 		}
 	})
@@ -100,7 +100,7 @@ func TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose(t *testing.
 		<-closeDone
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		if g.failSafeArmed {
+		if g.failSafe.window != nil {
 			t.Error("the fail-safe is armed after Close")
 		}
 	})

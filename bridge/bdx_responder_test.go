@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -86,7 +86,7 @@ func (l *bdxPeerLog) next(t *testing.T) bdx.Message {
 // the following sender on the same exchange — ReceiveAccept, a Block per
 // BlockQuery, the last as BlockEof — the way matter.js's ExchangeManager
 // hands a new exchange to BdxProtocol.onNewExchange
-// (ExchangeManager.ts:456-489 at db91886c, BdxProtocol.ts:110-173).
+// (ExchangeManager.ts:456-489, BdxProtocol.ts:166-270 at effbe2151).
 func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -142,7 +142,7 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 
 // TestBDXResponder_RefusedWithoutResponder: without an attached responder a
 // BDX exchange a peer opens is not answered — the bridge takes it as a
-// protocol it has no handler for (matter.js ExchangeManager.ts:441-455:
+// protocol it has no handler for (matter.js ExchangeManager.ts:490-510:
 // acknowledged when it asks for it, then dropped).
 func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 	t.Parallel()
@@ -169,7 +169,7 @@ func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 
 // TestBDXResponder_UnknownScope: a ReceiveInit naming a scope the peer is
 // not enabled for is answered with a FileDesignatorUnknown StatusReport
-// (BdxProtocol.ts:132-137, :159-164).
+// (BdxProtocol.ts:186-199, :255-262 at effbe2151).
 func TestBDXResponder_UnknownScope(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

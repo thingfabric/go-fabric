@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataDecoderTest.ts
-// at 862ad75f: decoding attribute reports into values — chunked lists with
-// indexed changes, chip-tool captures, duplicates, tag compression,
+// at effbe2151. The cases decode attribute reports into values: chunked lists
+// with indexed changes, chip-tool captures, duplicates, tag compression,
 // unknown clusters.
 //
 // matter.js decodes through normalizeAndDecodeReadAttributeReport and its

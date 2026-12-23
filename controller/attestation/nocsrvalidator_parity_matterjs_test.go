@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation_test
 
 // A port of matter.js packages/protocol/test/certificate/NocsrValidatorTest.ts
-// at db91886c: NocsrValidator.validate is attestation.ValidateNOCSR, its
+// at effbe2151: NocsrValidator.validate is attestation.ValidateNOCSR, its
 // NocsrError with the failed NocsrCheck an *attestation.NOCSRError. The
 // CSR is Go's x509.CreateCertificateRequest for the operational key, not
 // matter.js's Certificate.createCertificateSigningRequest; the checks only
@@ -25,11 +25,12 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// nocsrCSRPublicKeyPrefix is CSR_PUBLIC_KEY_PREFIX (:14-15): the BIT
-// STRING of 66 bytes, no unused bits, an uncompressed point.
+// nocsrCSRPublicKeyPrefix is CSR_PUBLIC_KEY_PREFIX
+// (NocsrValidatorTest.ts:14-15), what precedes the key in a CSR: a BIT STRING
+// header and the 04 of an uncompressed point.
 var nocsrCSRPublicKeyPrefix = []byte{0x03, 0x42, 0x00, 0x04}
 
-// nocsrScenario is the scenario() of :18-61.
+// nocsrScenario is the scenario() of NocsrValidatorTest.ts:18-61.
 type nocsrScenario struct {
 	ctx            attestation.NOCSRContext
 	dacKey         *ecdsa.PrivateKey
@@ -83,15 +84,16 @@ func nocsrElements(t *testing.T, csr, nonce, reserved1 []byte) []byte {
 	return b
 }
 
-// respondRaw is the CSRResponse for elements, signed with the DAC key
-// over elements ‖ challenge (:26-31).
+// respondRaw signs what it is given, decodable or not
+// (NocsrValidatorTest.ts:26-31).
 func (s nocsrScenario) respondRaw(t *testing.T, elements []byte) attestation.NOCSRResponse {
 	t.Helper()
 	return attestation.NOCSRResponse{Elements: elements, Signature: sign(t, s.dacKey, elements, s.ctx.Challenge)}
 }
 
-// respond is the CSRResponse of a device with the given NOCSR Information
-// fields replaced (:34-36); nil keeps the scenario's.
+// respond is a device's answer to CSRRequest, in which a case replaces fields
+// of the NOCSR Information; nil keeps the scenario's
+// (NocsrValidatorTest.ts:34-36).
 func (s nocsrScenario) respond(t *testing.T, csr, nonce []byte) attestation.NOCSRResponse {
 	t.Helper()
 	if csr == nil {
@@ -103,8 +105,8 @@ func (s nocsrScenario) respond(t *testing.T, csr, nonce []byte) attestation.NOCS
 	return s.respondRaw(t, nocsrElements(t, csr, nonce, nil))
 }
 
-// respondWithLength is a valid CSRResponse whose NOCSRElements are length
-// bytes long, filled up with vendorReserved1 (:39-51).
+// respondWithLength is an answer good but for its size: vendorReserved1 brings
+// NOCSRElements to length bytes (NocsrValidatorTest.ts:39-51).
 func (s nocsrScenario) respondWithLength(t *testing.T, length int) attestation.NOCSRResponse {
 	t.Helper()
 	encode := func(fill int) []byte { return nocsrElements(t, s.csr, s.ctx.CSRNonce, make([]byte, fill)) }
@@ -118,7 +120,7 @@ func (s nocsrScenario) respondWithLength(t *testing.T, length int) attestation.N
 	return s.respondRaw(t, encode(fill))
 }
 
-// nocsrExpectFailure is expectFailure (:63-65).
+// nocsrExpectFailure is expectFailure (NocsrValidatorTest.ts:63-65).
 func nocsrExpectFailure(t *testing.T, err error, check attestation.NOCSRCheck) {
 	t.Helper()
 	var ne *attestation.NOCSRError
@@ -136,7 +138,7 @@ func nocsrMustHex(t *testing.T, s string) []byte {
 	return b
 }
 
-// TestNocsrValidatorParity is the describe "NocsrValidator" (:17).
+// TestNocsrValidatorParity is the describe "NocsrValidator" (NocsrValidatorTest.ts:17).
 func TestNocsrValidatorParity(t *testing.T) {
 	t.Parallel()
 	t.Run("returns the operational public key of a valid response", func(t *testing.T) {
@@ -238,7 +240,7 @@ func TestNocsrValidatorParity(t *testing.T) {
 		t.Parallel()
 		s := newNOCSRScenario(t)
 		// Another key's CSR with the scenario's key put in, its signature
-		// left the other key's (:169-183).
+		// left the other key's (NocsrValidatorTest.ts:169-183).
 		otherKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		otherCSR := nocsrCSR(t, otherKey)
 		own, _ := s.operationalKey.PublicKey.Bytes()

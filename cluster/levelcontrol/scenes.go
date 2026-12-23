@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol
 
 import (
 	"context"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
 // scenesRef boxes the scenes port for the atomic pointer.
@@ -20,8 +22,8 @@ type scenesRef struct{ sc onoff.Scenes }
 // endpoint layer calls it with the endpoint's ScenesManagement where it
 // mounts one, as it does for the OnOff and ColorControl servers. matter.js
 // LevelControlServer reaches ScenesManagementServer through its agent
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:145,
-// :760-763 at db91886c).
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:148,
+// :883-886 at effbe2151).
 func (s *Server) SetScenes(sc onoff.Scenes) {
 	if sc == nil {
 		s.scenes.Store(nil)
@@ -33,8 +35,8 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 // MatterInvalidatesScenes implements cluster/core's SceneInvalidator:
 // with a scenes port the server invalidates the current scene itself.
 // Under the engine it does so from the eight commands after the
-// ExecuteIfOff gate, as matter.js does (LevelControlServer.ts:269-276,
-// :293, :354-359, :373, :421-426, :442, :482-487, :498 at db91886c): a
+// ExecuteIfOff gate, as matter.js does (LevelControlServer.ts:299-306,
+// :323, :420-425, :441, :494-499, :520, :562-567, :578 at effbe2151): a
 // plain command the gate turns into a no-op leaves the scene valid, a
 // "with On/Off" one always ends it. On the hand-off path the gate of a
 // [NativeSource] is the module's and is honoured the same way; a host's
@@ -44,7 +46,7 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 func (s *Server) MatterInvalidatesScenes() bool { return s.scenes.Load() != nil }
 
 // invalidateScenes is matter.js #invalidateScenes
-// (LevelControlServer.ts:760-763 at db91886c):
+// (LevelControlServer.ts:883-886 at effbe2151):
 // ScenesManagementServer.makeAllFabricSceneInfoEntriesInvalid, when the
 // endpoint has a ScenesManagement.
 func (s *Server) invalidateScenes() {
@@ -135,4 +137,34 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.invalidateScenes()
 	return nil
+}
+
+func init() { onoffseam.RecallOn = recallOn }
+
+// recallOn implements [onoffseam.RecallOn] for a [NativeSource] whose device
+// gets On/Off and level as one ramp: the recall's CurrentLevel over no time,
+// with the switch-on the scene's OnOff asks for. A [lvldef.NativeSwitcher]
+// keeps its two calls: its OnOff is the device's report, not this server's.
+func recallOn(ctx context.Context, srv contract.ClusterServer, level uint8) (joined bool, err error) {
+	s, ok := srv.(*Server)
+	if !ok {
+		return false, nil
+	}
+	n, ok := s.src.(nativeDriven)
+	if !ok || level <= n.minLevel || level > lvldef.LevelMax {
+		return false, nil
+	}
+	_, switches := n.dev.(lvldef.NativeSwitcher)
+	if _, joins := n.onOff.(onoffseam.Joiner); !joins || switches || n.onOff.OnOff() {
+		return false, nil
+	}
+	s.forwarding.Add(1)
+	err = n.ramp(ctx, level, func(uint8) time.Duration { return 0 }, true)
+	s.forwarding.Add(-1)
+	if err != nil {
+		return true, err
+	}
+	s.observeLevel(ctx, nil, contract.OriginCommand)
+	s.invalidateScenes()
+	return true, nil
 }

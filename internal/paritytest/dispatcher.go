@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package paritytest
 
@@ -60,6 +60,14 @@ func (DispatcherCapabilities) CommandPathStatus(im.ConcreteCommandPath) contract
 // CurrentDataVersion knows no DataVersion.
 func (DispatcherCapabilities) CurrentDataVersion(context.Context, datatype.EndpointNumber, datatype.ClusterID) (datatype.DataVersion, bool) {
 	return 0, false
+}
+
+// DiagnosticsCluster marks no cluster.
+func (DispatcherCapabilities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
+
+// AttributeFixed marks no attribute.
+func (DispatcherCapabilities) AttributeFixed(datatype.ClusterID, datatype.AttributeID) bool {
+	return false
 }
 
 const (

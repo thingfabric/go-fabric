@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest_test
 
@@ -46,7 +46,7 @@ func TestControllerCommissionNode(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	ctx := testContext(t)
 	p := site.UncommissionedPair(fabrictest.PairOptions{})
-	n, err := p.Controller.CommissionNode(ctx, p.Device, client.CommissionOptions{})
+	n, err := p.Controller.CommissionNode(ctx, p.Device, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,13 +63,17 @@ func TestControllerCommissionNode(t *testing.T) {
 // not trust the device's chain.
 func TestControllerAttestationStore(t *testing.T) {
 	t.Parallel()
+	anotherRoot, err := attestation.NewStaticStore([]attestation.PAA{{DER: secattestation.TestPAAFFF1Cert}}, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name  string
 		opts  fabrictest.ControllerOptions
 		check attestation.Check
 	}{
 		{"no store", fabrictest.ControllerOptions{NoAttestationStore: true}, attestation.DclServiceUnavailable},
-		{"another root", fabrictest.ControllerOptions{Attestation: &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert}}, AcceptTest: true}}, attestation.PaaNotTrusted},
+		{"another root", fabrictest.ControllerOptions{Attestation: anotherRoot}, attestation.PaaNotTrusted},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

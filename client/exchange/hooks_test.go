@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -62,7 +62,7 @@ func (r *hookRecorder) snapshot() (sends []int, receipts int) {
 // TestOnSendAndOnReceive: OnSend sees 0 for a first transmission and the
 // retransmission number after (MessageExchange.ts:825, :1017); OnReceive
 // sees every message the exchange takes, the ack included
-// (MessageExchange.ts:512 at db91886c).
+// (MessageExchange.ts:512 at effbe2151).
 func TestOnSendAndOnReceive(t *testing.T) {
 	t.Parallel()
 	m, conn, clock := newTestManager(t, Config{})
@@ -72,7 +72,7 @@ func TestOnSendAndOnReceive(t *testing.T) {
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 	first := p.decode(t, conn.nextOn(t, x).bytes)
 	iv, active := s.timing()
-	clock.Advance(RetransmissionInterval(0, iv, active, 0.5))
+	clock.Advance(RetransmissionInterval(0, iv, active, 0.5, Pad{}))
 	conn.next(t)
 	_ = x.HasUnackedMessage()
 	reply := message.ProtocolHeader{NeedsAck: true, HasAck: true, AckCounter: first.hdr.MessageCounter, Opcode: im.OpcodeReportData, ExchangeID: x.ID(), ProtocolID: im.InteractionModelProtocolID}
@@ -91,7 +91,7 @@ func TestOnSendAndOnReceive(t *testing.T) {
 // TestReceiveNotifierSeesEveryMessage: the receive notifier is called with
 // every message the exchange takes — a standalone ack, a reliable message
 // and its duplicate — with the duplicate flag onMessageReceived takes
-// (MessageExchange.ts:488 at db91886c), on the receive path: it has run
+// (MessageExchange.ts:488 at effbe2151), on the receive path: it has run
 // when the datagram's delivery returns (the call at :512 precedes the
 // acknowledgement bookkeeping).
 func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
@@ -131,7 +131,7 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 // is accepted without options; SetReceiveNotifier installs its notifier,
 // which sees the messages that follow, and a second call leaves the first
 // notifier in place — matter.js MessageExchange's onReceive setter
-// (MessageExchange.ts:398-402 at db91886c).
+// (MessageExchange.ts:398-402 at effbe2151).
 func TestSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, testSetReceiveNotifierOnAPeerOpenedExchange)
@@ -168,7 +168,7 @@ func testSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 // TestQueueNotifierSeesOnlyQueuedMessages: the queue notifier hears of a
 // message only when the exchange queues it for Next — a BDX BlockAckEof
 // whose piggybacked acknowledgement names the wrong counter is dropped by
-// the acknowledgement checks (MessageExchange.ts:535-547 at db91886c) and
+// the acknowledgement checks (MessageExchange.ts:535-547 at effbe2151) and
 // never reaches it, a standalone ack and a duplicate neither; the
 // BlockAckEof with the right acknowledgement does, before Next returns it.
 // The receive notifier, matter.js's (:512), sees all of them.

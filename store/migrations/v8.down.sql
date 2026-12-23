@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Reverts v8. A v7 database has no pending mark, so every pending fabric
 -- is rolled back first, as RollbackFabric does: an uncommitted UpdateNOC's

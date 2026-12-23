@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridgetest
 
@@ -7,10 +7,8 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -51,39 +49,9 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 	}
 	errs := make([]error, 0, 6)
 	errs = append(errs, b.AttachACLLister(endpoint.UnenforcedACL{}))
-	sessions := operational.NewManager(nil)
+	sessions := operational.NewManager()
 	sessions.SetClock(b.Clock())
-	lookup, err := bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return nil, false
-		}
-		return e.Session(), true
-	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
-		// One read of the entry: the fabric is its only part that
-		// changes (AddNOC's adoption, under the entry's lock); the PASE
-		// mark and the session's node ids and CATs are fixed when the
-		// entry and its session are built.
-		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session() == nil {
-			return bridge.SessionDescriptor{}, false
-		}
-		mode := datatype.AuthModeCASE
-		if e.IsPASE() {
-			mode = datatype.AuthModePASE
-		}
-		return bridge.SessionDescriptor{
-			AuthMode:    mode,
-			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session().PeerNodeID(),
-			PeerCATs:    e.Session().PeerCATs(),
-			LocalNodeID: e.Session().LocalNodeID(),
-		}, true
-	}, bridge.SessionResolvers{})
-	if err != nil {
-		return RequiredPorts{}, err
-	}
-	errs = append(errs, b.AttachSessionLookup(lookup), b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
+	errs = append(errs, b.AttachSessionLookup(bridge.NewOperationalSessionLookup(sessions)), b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 	subs := subscription.NewManager(subscription.Config{Clock: b.Clock()}, nil)
 	errs = append(errs, b.AttachSubscriptionManager(subs))
 	sessions.OnSessionClose(subs.CloseSession)

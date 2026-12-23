@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 // The committed Wi-Fi network across a restart, after connectedhomeip at
-// the harness pin (6170af84): the Linux driver stores SSID and credentials
+// the harness pin (043d5633): the Linux driver stores SSID and credentials
 // at CommitConfiguration and loads them at Init
-// (src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:135-167,
-// :77-128); the cluster starts with the last status, network id and
+// (src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:135-168,
+// NetworkCommissioningWiFiDriver.cpp:77-128); the cluster starts with the last status, network id and
 // connect error null (NetworkCommissioningCluster.cpp:200-214) and records
-// the link's return as OnNetworkingStatusChange does (:283-307). The
-// failsafe revert restores the committed list (:992-1014).
+// the link's return as OnNetworkingStatusChange does (NetworkCommissioningCluster.cpp:283-307). The
+// failsafe revert restores the committed list (NetworkCommissioningCluster.cpp:997-1019).
 
 import (
 	"context"
@@ -30,12 +30,12 @@ import (
 // wifiOn builds a Wi-Fi server on st with an armed failsafe.
 func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissioning {
 	t.Helper()
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, Store: st,
-		SetBreadcrumb: func(v uint64) { t.Errorf("breadcrumb %d written outside a command", v) },
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d, Store: st,
+
 		// A held clock: a rejoin the server arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, true }, func(v uint64) { t.Errorf("breadcrumb %d written outside a command", v) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,10 +71,10 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := first.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	first.OnCommissioningComplete(ctx)
+	first.OnCommissioningComplete(ctx, 0)
 
 	// The restart: the network is back, not connected, the last values
-	// null (Init :200-214); Start rejoins it with the stored credentials.
+	// null (Init NetworkCommissioningCluster.cpp:200-214); Start rejoins it with the stored credentials.
 	d := &simDriver{}
 	w := wifiOn(t, st, d)
 	if n := wifiNetworks(t, w); len(n) != 1 || string(n[0].NetworkId) != "lab" || n[0].Connected {
@@ -104,9 +104,10 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	// The link never left lab: the restored network is connected
-	// (WiFiNetworkIterator::Next, :275-310), and the revert is reported.
+	// (WiFiNetworkIterator::Next,
+	// NetworkCommissioningWiFiDriver.cpp:288-325), and the revert is reported.
 	if n := wifiNetworks(t, w); len(n) != 1 || string(n[0].NetworkId) != "lab" || !n[0].Connected {
 		t.Fatalf("Networks after the revert = %+v, want lab, connected", n)
 	}
@@ -121,7 +122,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnCommissioningComplete(t.Context())
+	w.OnCommissioningComplete(t.Context(), 0)
 	empty := &simDriver{}
 	none := wifiOn(t, st, empty)
 	none.Start(ctx)
@@ -179,34 +180,34 @@ func TestWiFiNetworkCommissioningStoredValueRules(t *testing.T) {
 	}
 }
 
-// TestWiFiStoreNetworksAheadOfTheCommit pins review II R2-P2-store-01:
-// StoreNetworks writes the staged list before the fabric's commit and
+// TestWiFiPrepareCommitAheadOfTheCommit pins review II R2-P2-store-01:
+// PrepareCommit writes the staged list before the fabric's commit and
 // leaves the list in force alone; its restore, for a fabric commit that
 // failed, writes the committed list back; after a commit that landed,
 // OnCommissioningComplete commits the stored list in memory.
-func TestWiFiStoreNetworksAheadOfTheCommit(t *testing.T) {
+func TestWiFiPrepareCommitAheadOfTheCommit(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := memstore.New()
 	w := wifiOn(t, st, &simDriver{})
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	restore, err := w.StoreNetworks(ctx)
+	restore, err := w.PrepareCommit(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := wifiNetworks(t, wifiOn(t, st, &simDriver{})); len(n) != 1 {
-		t.Fatalf("after StoreNetworks a restart finds %v, want lab", n)
+		t.Fatalf("after PrepareCommit a restart finds %v, want lab", n)
 	}
 	restore(ctx)
 	if n := wifiNetworks(t, wifiOn(t, st, &simDriver{})); len(n) != 0 {
 		t.Fatalf("after the restore a restart finds %v, want the committed (empty) list", n)
 	}
-	if _, err := w.StoreNetworks(ctx); err != nil {
+	if _, err := w.PrepareCommit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	w.OnCommissioningComplete(ctx)
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(ctx, 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if n := wifiNetworks(t, w); len(n) != 1 {
 		t.Fatalf("after the commit and a later expiry Networks = %v, want lab committed", n)
 	}

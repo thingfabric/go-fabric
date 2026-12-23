@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spectest_test
 
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -19,6 +20,20 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
+
+// ownerless is a fabric-sensitive payload that states no owner.
+type ownerless acldef.AccessControlEntryChangedEvent
+
+func (o ownerless) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	acldef.AccessControlEntryChangedEvent(o).EncodeTLV(enc, tag)
+}
+
+// otherOwner states another owner than its field.
+type otherOwner struct {
+	acldef.AccessControlEntryChangedEvent
+}
+
+func (otherOwner) EventFabric() datatype.FabricIndex { return 9 }
 
 // recorder collects what a check reports instead of failing the test.
 type recorder struct {
@@ -190,17 +205,17 @@ func (f *fake) MatterDescribe() contract.ClusterDescription {
 
 var serverDef = &spec.Cluster{
 	ID: 0xFFF1_FC03, Name: "Server", Revision: 2,
-	Features: []spec.Feature{{Name: "F", Title: "Feat", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfOptional}}},
+	Features: []spec.Feature{{Name: "F", Title: "Feat", Bit: 0, Conformance: schema.Conformance{Op: schema.ConfOptional}}},
 	Attributes: []spec.Attribute{
-		{ID: 0, Name: "RO", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead}},
-		{ID: 1, Name: "RW", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeManage}},
-		{ID: 2, Name: "Never", Conformance: spec.Conformance{Op: schema.ConfDisallowed}},
+		{ID: 0, Name: "RO", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWRead}},
+		{ID: 1, Name: "RW", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeManage}},
+		{ID: 2, Name: "Never", Conformance: schema.Conformance{Op: schema.ConfDisallowed}},
 	},
 	Commands: []spec.Command{
-		{ID: 0, Name: "Do", Direction: spec.Request, Response: "DoResponse", Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 1, Name: "DoResponse", Direction: spec.Response, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 0, Name: "Do", Direction: spec.Request, Response: "DoResponse", Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 1, Name: "DoResponse", Direction: spec.Response, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 	},
-	Events: []spec.Event{{ID: 0, Name: "Happened", Conformance: spec.Conformance{Op: schema.ConfMandatory}}},
+	Events: []spec.Event{{ID: 0, Name: "Happened", Conformance: schema.Conformance{Op: schema.ConfMandatory}}},
 }
 
 func TestCheckServer(t *testing.T) {
@@ -297,6 +312,13 @@ func TestRoundTrips(t *testing.T) {
 			spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToModeResponse, spec.Response, &broken{})
 		}, "names response"},
 		{"unknown event", func(tb *recorder) { spectest.RoundTripEvent(tb, rvcrunmode.Definition, 0, good) }, "no event"},
+		{"sensitive event without an owner", func(tb *recorder) {
+			spectest.RoundTripEvent(tb, acldef.Definition, acldef.EventAccessControlEntryChanged, ownerless{FabricIndex: 1})
+		}, "implements contract.FabricEvent false"},
+		{"event of another fabric than its field's", func(tb *recorder) {
+			spectest.RoundTripEvent(tb, acldef.Definition, acldef.EventAccessControlEntryChanged,
+				otherOwner{acldef.AccessControlEntryChangedEvent{FabricIndex: 1}})
+		}, "belongs to fabric 9, its field says 1"},
 		{"unknown attribute", func(tb *recorder) { spectest.RoundTripAttribute(tb, rvcrunmode.Definition, 99, good) }, "no attribute"},
 		{"no decoder", func(tb *recorder) {
 			spectest.RoundTripAttribute(tb, rvcrunmode.Definition, rvcrunmode.AttrCurrentMode, good)

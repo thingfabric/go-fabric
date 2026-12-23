@@ -1,84 +1,67 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
-
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam: a
-// PBKDFParamRequest that meets a closed commissioning window — a window
-// attached and closed, no PASE acceptor — is answered with a failure
-// report (GeneralFailure, InvalidParameter) and begins nothing: no claim,
-// no counted failure. matter.js sends InvalidParam when no PASE server is
-// set (SecureChannelProtocol.ts:121-129 at effbe2151; review II, owner
-// decision 97). The controls: a bridge
-// without a window, and one whose window is open without an acceptor, keep
-// the fail-closed noop (no answer); an acceptor attached while the window
-// is closed runs the handshake.
+// PBKDFParamRequest that meets no PASE acceptor — the window closed, open
+// without one, or none attached — is answered with a failure report
+// (GeneralFailure, InvalidParameter) and begins nothing: no claim, no
+// counted failure. matter.js sends InvalidParam when no PASE server is set
+// (SecureChannelProtocol.ts:122-128 at effbe2151; review II, owner decision
+// 97). The control: an acceptor attached while the window is closed runs the
+// handshake.
 func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 	t.Parallel()
 	request := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, 32))
 	const exchange = uint16(0x3100)
 	key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: datatype.ExchangeID(exchange)}
 
-	t.Run("closed window, no acceptor", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			r := newUnsecuredRig(t)
-			r.b.AttachCommissioningWindow(NewDisarmedWindowForTest())
-			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
-			body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-			sr, ok := mrp.DecodeStatusReport(body)
-			if !ok {
-				t.Fatalf("StatusReport body %x too short", body)
-			}
-			if sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
-				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", sr.General, sr.Protocol)
-			}
-			if got := r.b.gate.attempts(); got != 0 {
-				t.Fatalf("PASE failures = %d, want 0", got)
-			}
-			if r.b.paseHandshakeOfAnother(HandshakeKey{}) {
-				t.Fatal("the refused request took the single-active-PASE claim")
-			}
-		})
-	})
-
-	t.Run("no window", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			r := newUnsecuredRig(t)
-			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
-			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(exchange), "a PBKDFParamRequest without a window")
-		})
-	})
-
-	t.Run("open window, no acceptor", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			r := newUnsecuredRig(t)
+	for name, window := range map[string]func(t *testing.T) *CommissioningWindow{
+		"closed window": func(*testing.T) *CommissioningWindow { return NewDisarmedWindowForTest() },
+		"no window":     func(*testing.T) *CommissioningWindow { return nil },
+		"open window": func(t *testing.T) *CommissioningWindow {
+			t.Helper()
 			w := NewDisarmedWindowForTest()
-			if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
+			if err := w.OpenOwnWindow(t.Context(), 0); err != nil {
 				t.Fatal(err)
 			}
-			r.b.AttachCommissioningWindow(w)
-			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
-			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(exchange), "a PBKDFParamRequest on an open window without an acceptor")
+			return w
+		},
+	} {
+		t.Run(name+", no acceptor", func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newUnsecuredRig(t)
+				if w := window(t); w != nil {
+					r.b.AttachCommissioningWindow(w)
+				}
+				peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
+				_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
+				body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the StatusReport")
+				if sr, ok := mrp.DecodeStatusReport(body); !ok || sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
+					t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", sr.General, sr.Protocol)
+				}
+				if got := r.b.gate.attempts(); got != 0 {
+					t.Fatalf("PASE failures = %d, want 0", got)
+				}
+				if r.b.paseHandshakeOfAnother(HandshakeKey{}) {
+					t.Fatal("the refused request took the single-active-PASE claim")
+				}
+			})
 		})
-	})
+	}
 
 	t.Run("closed window, acceptor attached", func(t *testing.T) {
 		t.Parallel()
@@ -86,7 +69,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			r := newUnsecuredRig(t)
 			r.b.AttachCommissioningWindow(NewDisarmedWindowForTest())
 			a := newPaseAdapterWithVerifier(t)
-			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			r.b.attachSharedPaseHandler(a)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
@@ -107,8 +90,8 @@ type paseListingRegistry struct {
 
 func (paseListingRegistry) Close(datatype.SessionID) error { return nil }
 func (paseListingRegistry) CloseAllGraceful(time.Time) int { return 0 }
-func (r paseListingRegistry) PASESessionIDs() []datatype.SessionID {
-	return []datatype.SessionID{datatype.SessionID(r.id)}
+func (r paseListingRegistry) Sessions() []operational.SessionInfo {
+	return []operational.SessionInfo{{SessionID: datatype.SessionID(r.id), IsPASE: true}}
 }
 
 // TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession: the window's

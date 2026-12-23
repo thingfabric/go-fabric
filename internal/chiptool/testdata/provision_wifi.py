@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # Puts a Wi-Fi network on the commissioned reference daemon (--wifi-sim) as a
 # TH commissioning it over BLE-Wi-Fi would have: ArmFailSafe,

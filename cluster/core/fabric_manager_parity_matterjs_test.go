@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -26,6 +26,8 @@ import (
 	"slices"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -36,12 +38,12 @@ import (
 )
 
 const (
-	fabricManagerGroup    = datatype.GroupID(0x0101) // FabricManagerTest.ts:22
-	fabricManagerKeySetID = uint16(0x1a1)            // FabricManagerTest.ts:23
+	fabricManagerGroup    = datatype.GroupID(0x0101) // FabricManagerTest.ts:27
+	fabricManagerKeySetID = uint16(0x1a1)            // FabricManagerTest.ts:28
 )
 
 // fabricManagerReplaceable is replaceable() (FabricManagerTest.ts:96-101)
-// with provisionGroup (:31-46): a commissioned fabric with key set 0x1a1,
+// with provisionGroup (:55-70): a commissioned fabric with key set 0x1a1,
 // group 0x0101 mapped to it with endpoint 1 and the IanaAddr policy.
 type fabricManagerReplaceable struct {
 	fs       *fakeStore
@@ -74,7 +76,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 		}),
 		r.fs.SetGroupKeyMapping(ctx, mstore.GroupKeyMapping{FabricIndex: r.idx, GroupID: fabricManagerGroup, GroupKeySetID: fabricManagerKeySetID}),
 		r.fs.UpsertGroupTableEntry(ctx, mstore.GroupTableEntry{FabricIndex: r.idx, GroupID: fabricManagerGroup, Endpoints: []datatype.EndpointNumber{1}}),
-		r.fs.UpsertGroupcastGroup(ctx, mstore.GroupcastGroup{FabricIndex: r.idx, GroupID: fabricManagerGroup, McastAddrPolicy: groups.PolicyIanaAddr}),
+		r.fs.UpsertGroupcastGroup(ctx, mstore.GroupcastGroup{FabricIndex: r.idx, GroupID: fabricManagerGroup, McastAddrPolicy: uint8(groupcastdef.MulticastAddrPolicyIanaAddr)}),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -107,17 +109,17 @@ func (r *fabricManagerReplaceable) operationalKey(t *testing.T) []byte {
 }
 
 // replace sends UpdateNOC with a NOC of the same root for nodeID.
-func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
+func (r *fabricManagerReplaceable) replace(t *testing.T, signer *ecdsa.PrivateKey, nodeID datatype.NodeID) nocResult {
 	t.Helper()
 	noc := mintUpdateNOC(r.fabCtx, t, r.oc, signer, testDefaultFabricID, nodeID)
 	resp, err := r.oc.MatterInvoke(r.fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	return resp.(core.NOCResponse)
+	return nocAnswer(resp)
 }
 
-// groupState is what the replaced listener reads (FabricManagerTest.ts:107-113).
+// groupState is what the replaced listener reads (FabricManagerTest.ts:182-188).
 type fabricManagerGroupState struct {
 	keySetID  uint16
 	endpoints []datatype.EndpointNumber
@@ -170,7 +172,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 			t.Fatalf("UpdateNOC = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 		}
 
-		want := fabricManagerGroupState{keySetID: fabricManagerKeySetID, endpoints: []datatype.EndpointNumber{1}, address: "ff05::fa"} // :117
+		want := fabricManagerGroupState{keySetID: fabricManagerKeySetID, endpoints: []datatype.EndpointNumber{1}, address: "ff05::fa"} // FabricManagerTest.ts:192
 		if seen == nil || seen.keySetID != want.keySetID || !slices.Equal(seen.endpoints, want.endpoints) || seen.address != want.address {
 			t.Fatalf("replaced listener saw %+v, want %+v", seen, want)
 		}

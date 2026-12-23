@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // CameraAvStreamManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-stream-management-server/tests/
-// TestCameraAVStreamManagementCluster.cpp at 6170af84, by meaning. chip's
-// ClusterTester reads, writes and invokes the cluster directly; here the
-// server's MatterRead, MatterWrite and MatterInvoke do. The fixture is
-// MakeInitArguments (:85-125) with InitializeCameraAVSMDefaults
-// (:291-314), the mock delegate MockCameraAVStreamManagementDelegate
-// (:127-282). The 57 cases of TestCameraAVStreamManagementCluster are
-// ported; the seven of TestCodegenCameraAVStreamManagementMigration
-// (:1790-1929) are left out: they test connectedhomeip's move of a stored
-// scalar from its earlier persistence provider to the current one, and
-// this module has one store and no earlier one to move from.
+// TestCameraAVStreamManagementCluster.cpp, by meaning, its 57 cases of
+// 6170af84. chip's ClusterTester reads, writes and invokes the cluster
+// directly; here the server's MatterRead, MatterWrite and MatterInvoke do.
+// The fixture and the mock delegate are chip's, each cited where it stands.
+// The seven cases of TestCodegenCameraAVStreamManagementMigration are left
+// out: they test connectedhomeip's move of a stored scalar from its earlier
+// persistence provider to the current one, and this module has one store and
+// no earlier one to move from.
 package camera_test
 
 import (
@@ -31,7 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The fixture's capabilities (:50-83).
+// The fixture's capabilities (TestCameraAVStreamManagementCluster.cpp:51-82).
 func audioCapabilities() csdef.AudioCapabilitiesStruct {
 	return csdef.AudioCapabilitiesStruct{
 		MaxNumberOfChannels:  2,
@@ -64,12 +62,14 @@ func snapshotCapabilities() []csdef.SnapshotCapabilitiesStruct {
 
 var supportedStreamUsages = []csdef.StreamUsageEnum{csdef.StreamUsageLiveView, csdef.StreamUsageRecording}
 
-// dummyJPEG is the start of the mock's image (:251-260).
+// dummyJPEG is the start of the mock's image
+// (TestCameraAVStreamManagementCluster.cpp:281-290).
 var dummyJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9}
 
-// mockStreams is MockCameraAVStreamManagementDelegate (:127-282): one
-// stream of each kind at a time, the codecs, sample rates and bit depths
-// of the capabilities, ids counting from 1.
+// mockStreams is MockCameraAVStreamManagementDelegate
+// (TestCameraAVStreamManagementCluster.cpp:148-317): one stream of each kind
+// at a time, the codecs, sample rates and bit depths of the capabilities, ids
+// counting from 1.
 type mockStreams struct {
 	mu                          sync.Mutex
 	videos, audios, snapshots   int
@@ -178,8 +178,8 @@ func (m *mockStreams) CaptureSnapshot(_ context.Context, _ *uint16, res csdef.Vi
 	return csdef.CaptureSnapshotResponse{Data: slices.Clone(data), ImageCodec: csdef.ImageCodecJpeg, Resolution: res}, nil
 }
 
-// chipAvStreamConfig is MakeInitArguments (:85-125) and
-// InitializeCameraAVSMDefaults (:291-314).
+// chipAvStreamConfig is MakeInitArguments
+// (TestCameraAVStreamManagementCluster.cpp:90-146).
 func chipAvStreamConfig(m *mockStreams) camera.AvStreamConfig {
 	return camera.AvStreamConfig{
 		Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot | csdef.FeatureSpeaker |
@@ -285,7 +285,8 @@ func res(w, h uint16) csdef.VideoResolutionStruct {
 	return csdef.VideoResolutionStruct{Width: w, Height: h}
 }
 
-// videoAllocate is the request the command cases share (:1098-1113).
+// videoAllocate is the request the command cases share
+// (TestCameraAVStreamManagementCluster.cpp:1117-1129).
 func videoAllocate() csdef.VideoStreamAllocateRequest {
 	return csdef.VideoStreamAllocateRequest{
 		StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,
@@ -294,7 +295,8 @@ func videoAllocate() csdef.VideoStreamAllocateRequest {
 	}
 }
 
-// audioAllocate is the request the command cases share (:978-984).
+// audioAllocate is the request the command cases share
+// (TestCameraAVStreamManagementCluster.cpp:995-1003).
 func audioAllocate() csdef.AudioStreamAllocateRequest {
 	return csdef.AudioStreamAllocateRequest{
 		StreamUsage: csdef.StreamUsageLiveView, AudioCodec: csdef.AudioCodecOpus,
@@ -302,7 +304,8 @@ func audioAllocate() csdef.AudioStreamAllocateRequest {
 	}
 }
 
-// snapshotAllocate is the request the command cases share (:1278-1285).
+// snapshotAllocate is the request the command cases share
+// (TestCameraAVStreamManagementCluster.cpp:1296-1304).
 func snapshotAllocate() csdef.SnapshotStreamAllocateRequest {
 	return csdef.SnapshotStreamAllocateRequest{
 		ImageCodec: csdef.ImageCodecJpeg, MaxFrameRate: 30, MinResolution: res(640, 480), MaxResolution: res(1280, 720),
@@ -311,7 +314,7 @@ func snapshotAllocate() csdef.SnapshotStreamAllocateRequest {
 }
 
 func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest per chip TEST_F
-	t.Run("TestAttributes", func(t *testing.T) { // :340-384
+	t.Run("TestAttributes", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		want := []uint32{
 			uint32(csdef.AttrMaxConcurrentEncoders), uint32(csdef.AttrMaxEncodedPixelRate), uint32(csdef.AttrVideoSensorParams),
@@ -339,7 +342,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 			t.Fatalf("attributes %v, want %v", got, want)
 		}
 	})
-	t.Run("TestAcceptedCommands", func(t *testing.T) { // :386-403
+	t.Run("TestAcceptedCommands", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		want := []datatype.CommandID{
 			csdef.CmdVideoStreamAllocate, csdef.CmdVideoStreamDeallocate, csdef.CmdVideoStreamModify,
@@ -353,7 +356,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 			t.Fatalf("accepted %v, want %v", got, want)
 		}
 	})
-	t.Run("TestReadClusterRevisionAttribute", func(t *testing.T) { // :405-429
+	t.Run("TestReadClusterRevisionAttribute", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		if got := readStream[uint16](t, a, 0xFFFD); got != csdef.Revision {
 			t.Fatalf("ClusterRevision %d", got)
@@ -529,17 +532,17 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		initial any
 		writes  []any
 	}{
-		{"TestReadWriteHDRModeEnabled :562-575", csdef.AttrHdrModeEnabled, false, []any{true, false}},
-		{"TestReadWriteSoftRecordingPrivacyModeEnabled :647-663", csdef.AttrSoftRecordingPrivacyModeEnabled, true, []any{false, true}},
-		{"TestReadWriteSoftLivestreamPrivacyModeEnabled :665-681", csdef.AttrSoftLivestreamPrivacyModeEnabled, true, []any{false, true}},
-		{"TestReadWriteNightVision :690-704", csdef.AttrNightVision, csdef.TriStateAutoAuto, []any{csdef.TriStateAutoOn, csdef.TriStateAutoOff}},
-		{"TestReadWriteSpeakerMuted :747-760", csdef.AttrSpeakerMuted, true, []any{false, true}},
-		{"TestReadWriteMicrophoneMuted :808-821", csdef.AttrMicrophoneMuted, true, []any{false, true}},
-		{"TestReadWriteImageFlipHorizontal :900-913", csdef.AttrImageFlipHorizontal, false, []any{true, false}},
-		{"TestReadWriteImageFlipVertical :915-928", csdef.AttrImageFlipVertical, false, []any{true, false}},
-		{"TestReadWriteStatusLightEnabled :930-943", csdef.AttrStatusLightEnabled, true, []any{false, true}},
+		{"TestReadWriteHDRModeEnabled", csdef.AttrHdrModeEnabled, false, []any{true, false}},
+		{"TestReadWriteSoftRecordingPrivacyModeEnabled", csdef.AttrSoftRecordingPrivacyModeEnabled, true, []any{false, true}},
+		{"TestReadWriteSoftLivestreamPrivacyModeEnabled", csdef.AttrSoftLivestreamPrivacyModeEnabled, true, []any{false, true}},
+		{"TestReadWriteNightVision", csdef.AttrNightVision, csdef.TriStateAutoAuto, []any{csdef.TriStateAutoOn, csdef.TriStateAutoOff}},
+		{"TestReadWriteSpeakerMuted", csdef.AttrSpeakerMuted, true, []any{false, true}},
+		{"TestReadWriteMicrophoneMuted", csdef.AttrMicrophoneMuted, true, []any{false, true}},
+		{"TestReadWriteImageFlipHorizontal", csdef.AttrImageFlipHorizontal, false, []any{true, false}},
+		{"TestReadWriteImageFlipVertical", csdef.AttrImageFlipVertical, false, []any{true, false}},
+		{"TestReadWriteStatusLightEnabled", csdef.AttrStatusLightEnabled, true, []any{false, true}},
 		{
-			"TestReadWriteStatusLightBrightness :945-968", csdef.AttrStatusLightBrightness, csdef.ThreeLevelAutoMedium,
+			"TestReadWriteStatusLightBrightness", csdef.AttrStatusLightBrightness, csdef.ThreeLevelAutoMedium,
 			[]any{csdef.ThreeLevelAutoLow, csdef.ThreeLevelAutoHigh, csdef.ThreeLevelAutoAuto, csdef.ThreeLevelAutoMedium},
 		},
 	}
@@ -565,7 +568,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 			}
 		})
 	}
-	t.Run("TestReadWriteViewport :706-745", func(t *testing.T) {
+	t.Run("TestReadWriteViewport", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		full := csdef.ViewportStruct{X2: 1920, Y2: 1080}
 		if vp := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); vp != full {
@@ -588,8 +591,8 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		write, readBack   uint8
 		outOfRange        []uint8
 	}{
-		{"TestReadWriteSpeakerVolumeLevel :762-792", uint32(csdef.AttrSpeakerVolumeLevel), uint32(csdef.AttrSpeakerMinLevel), uint32(csdef.AttrSpeakerMaxLevel), 100, 100, []uint8{0, 255}},
-		{"TestReadWriteMicrophoneVolumeLevel :823-853", uint32(csdef.AttrMicrophoneVolumeLevel), uint32(csdef.AttrMicrophoneMinLevel), uint32(csdef.AttrMicrophoneMaxLevel), 50, 50, []uint8{0, 255}},
+		{"TestReadWriteSpeakerVolumeLevel", uint32(csdef.AttrSpeakerVolumeLevel), uint32(csdef.AttrSpeakerMinLevel), uint32(csdef.AttrSpeakerMaxLevel), 100, 100, []uint8{0, 255}},
+		{"TestReadWriteMicrophoneVolumeLevel", uint32(csdef.AttrMicrophoneVolumeLevel), uint32(csdef.AttrMicrophoneMinLevel), uint32(csdef.AttrMicrophoneMaxLevel), 50, 50, []uint8{0, 255}},
 	}
 	for _, l := range levels {
 		t.Run(l.name, func(t *testing.T) {
@@ -614,7 +617,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 			wantCode(t, "restore", writeStream(a, datatype.AttributeID(l.level), uint8(1)), contract.StatusSuccess)
 		})
 	}
-	t.Run("TestReadWriteImageRotation :876-898", func(t *testing.T) {
+	t.Run("TestReadWriteImageRotation", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		if readStream[uint16](t, a, csdef.AttrImageRotation) != 0 {
 			t.Fatal("initial rotation")
@@ -631,7 +634,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 }
 
 func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx // one subtest per chip TEST_F
-	t.Run("TestAudioStreamAllocateCommand", func(t *testing.T) { // :970-1029
+	t.Run("TestAudioStreamAllocateCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -657,14 +660,14 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			wantCode(t, c.what, st, c.want)
 		}
 	})
-	t.Run("TestAudioStreamAllocateCommandUnsupportedBitDepth", func(t *testing.T) { // :1031-1050
+	t.Run("TestAudioStreamAllocateCommandUnsupportedBitDepth", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		req := audioAllocate()
 		req.BitDepth = 8
 		_, st := invokeStream(a, csdef.CmdAudioStreamAllocate, req)
 		wantCode(t, "bitDepth 8", st, contract.StatusDynamicConstraintError)
 	})
-	t.Run("TestAudioStreamDeallocateCommand", func(t *testing.T) { // :1052-1090
+	t.Run("TestAudioStreamDeallocateCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -682,7 +685,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			wantCode(t, "unknown", st, contract.StatusNotFound)
 		}
 	})
-	t.Run("TestVideoStreamAllocateCommand", func(t *testing.T) { // :1092-1158
+	t.Run("TestVideoStreamAllocateCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		req := videoAllocate()
 		req.MaxFrameRate = videoSensorParams().MaxFps
@@ -710,7 +713,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			wantCode(t, c.what, st, c.want)
 		}
 	})
-	t.Run("TestVideoStreamDeallocateCommand", func(t *testing.T) { // :1160-1202
+	t.Run("TestVideoStreamDeallocateCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -725,7 +728,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			wantCode(t, "unknown", st, contract.StatusNotFound)
 		}
 	})
-	t.Run("TestVideoStreamModifyCommand", func(t *testing.T) { // :1204-1269
+	t.Run("TestVideoStreamModifyCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -741,7 +744,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 999, WatermarkEnabled: bptr(false)})
 		wantCode(t, "unknown", st, contract.StatusNotFound)
 	})
-	t.Run("TestSnapshotStreamAllocateCommand", func(t *testing.T) { // :1271-1327
+	t.Run("TestSnapshotStreamAllocateCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -766,7 +769,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			wantCode(t, c.what, st, c.want)
 		}
 	})
-	t.Run("TestSnapshotStreamDeallocateCommand", func(t *testing.T) { // :1329-1367
+	t.Run("TestSnapshotStreamDeallocateCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		req := snapshotAllocate()
 		req.MaxResolution = res(640, 480)
@@ -783,7 +786,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			wantCode(t, "unknown", st, contract.StatusNotFound)
 		}
 	})
-	t.Run("TestSnapshotStreamModifyCommand", func(t *testing.T) { // :1369-1430
+	t.Run("TestSnapshotStreamModifyCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		req := snapshotAllocate()
 		req.MinResolution, req.MaxResolution = res(1280, 720), res(1280, 720)
@@ -801,7 +804,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 999, WatermarkEnabled: bptr(false)})
 		wantCode(t, "unknown", st, contract.StatusNotFound)
 	})
-	t.Run("TestSetStreamPrioritiesCommand", func(t *testing.T) { // :1432-1523
+	t.Run("TestSetStreamPrioritiesCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		set := func(p ...csdef.StreamUsageEnum) contract.Status {
 			_, st := invokeStream(a, csdef.CmdSetStreamPriorities, csdef.SetStreamPrioritiesRequest{StreamPriorities: p})
@@ -818,7 +821,8 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		wantCode(t, "allocate", st, contract.StatusSuccess)
 		wantCode(t, "with a stream", set(csdef.StreamUsageLiveView), contract.StatusInvalidInState)
 		// The allocated-streams check comes before the unknown usage
-		// (CameraAVStreamManagementCluster.cpp:2577-2578, :2583-2585).
+		// (CameraAVStreamManagementCluster.cpp:2689-2690, :2695-2698 at
+		// 043d5633).
 		wantCode(t, "with a stream, unknown 0xFF", set(0xFF), contract.StatusInvalidInState)
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 1})
 		wantCode(t, "deallocate", st, contract.StatusSuccess)
@@ -826,7 +830,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 			t.Fatal("no stream")
 		}
 	})
-	t.Run("TestCaptureSnapshotCommand", func(t *testing.T) { // :1525-1579
+	t.Run("TestCaptureSnapshotCommand", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		resp, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -852,7 +856,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		_, st = invokeStream(a, csdef.CmdCaptureSnapshot, req)
 		wantCode(t, "unknown stream", st, contract.StatusNotFound)
 	})
-	t.Run("TestCaptureSnapshotCommand_NoStreamAllocated", func(t *testing.T) { // :1581-1598
+	t.Run("TestCaptureSnapshotCommand_NoStreamAllocated", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
@@ -864,58 +868,58 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 
 func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest per chip TEST_F
 	refCase := func(t *testing.T, allocate func(a *camera.AvStream) uint16, count func(a *camera.AvStream) uint8,
-		update func(a *camera.AvStream, ctx context.Context, id uint16, inc bool) error, underflow bool,
+		kind csdef.StreamKind, underflow bool,
 	) {
 		t.Helper()
 		a, _ := newChipAvStream(t)
 		id := allocate(a)
 		initial := count(a)
-		if err := update(a, context.Background(), id, true); err != nil {
+		if err := a.AcquireStream(context.Background(), kind, id); err != nil {
 			t.Fatal(err)
 		}
 		if count(a) != initial+1 {
 			t.Fatalf("count %d after increment", count(a))
 		}
-		if err := update(a, context.Background(), id, false); err != nil {
+		if err := a.ReleaseStream(context.Background(), kind, id); err != nil {
 			t.Fatal(err)
 		}
 		if count(a) != initial {
 			t.Fatalf("count %d after decrement", count(a))
 		}
-		if err := update(a, context.Background(), 999, true); err != camera.ErrStreamNotFound { //nolint:errorlint // the sentinel as is
+		if err := a.AcquireStream(context.Background(), kind, 999); err != camera.ErrStreamNotFound { //nolint:errorlint // the sentinel as is
 			t.Fatalf("unknown stream: %v", err)
 		}
 		if underflow {
-			if err := update(a, context.Background(), id, false); err != camera.ErrStreamRefCount { //nolint:errorlint // the sentinel as is
+			if err := a.ReleaseStream(context.Background(), kind, id); err != camera.ErrStreamRefCount { //nolint:errorlint // the sentinel as is
 				t.Fatalf("below 0: %v", err)
 			}
 		}
 	}
-	t.Run("TestUpdateVideoStreamRefCount", func(t *testing.T) { // :1600-1654
+	t.Run("TestUpdateVideoStreamRefCount", func(t *testing.T) {
 		refCase(t, func(a *camera.AvStream) uint16 {
 			resp, _ := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
 			return resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 		}, func(a *camera.AvStream) uint8 {
 			return readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams)[0].ReferenceCount
-		}, (*camera.AvStream).UpdateVideoStreamRefCount, true)
+		}, csdef.StreamKindVideo, true)
 	})
-	t.Run("TestUpdateAudioStreamRefCount", func(t *testing.T) { // :1656-1701
+	t.Run("TestUpdateAudioStreamRefCount", func(t *testing.T) {
 		refCase(t, func(a *camera.AvStream) uint16 {
 			resp, _ := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
 			return resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
 		}, func(a *camera.AvStream) uint8 {
 			return readStream[[]csdef.AudioStreamStruct](t, a, csdef.AttrAllocatedAudioStreams)[0].ReferenceCount
-		}, (*camera.AvStream).UpdateAudioStreamRefCount, false)
+		}, csdef.StreamKindAudio, false)
 	})
-	t.Run("TestUpdateSnapshotStreamRefCount", func(t *testing.T) { // :1703-1746
+	t.Run("TestUpdateSnapshotStreamRefCount", func(t *testing.T) {
 		refCase(t, func(a *camera.AvStream) uint16 {
 			resp, _ := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 			return resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		}, func(a *camera.AvStream) uint8 {
 			return readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams)[0].ReferenceCount
-		}, (*camera.AvStream).UpdateSnapshotStreamRefCount, false)
+		}, csdef.StreamKindSnapshot, false)
 	})
-	t.Run("TestReferenceCountResetOnBoot", func(t *testing.T) { // :1748-1784
+	t.Run("TestReferenceCountResetOnBoot", func(t *testing.T) {
 		a, _ := newChipAvStream(t, func(cfg *camera.AvStreamConfig) {
 			cfg.AllocatedVideoStreams = []csdef.VideoStreamStruct{{
 				VideoStreamId: 1, StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,

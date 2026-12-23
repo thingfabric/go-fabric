@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -11,40 +11,43 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
-	"strconv"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // The camera's WebRTC signalling, as connectedhomeip's camera-app at the
-// harness pin 6170af84 does it
+// harness pin 043d5633 does it
 // (examples/camera-app/linux/src/clusters/webrtc-provider/
 // webrtc-provider-manager.cpp): a ProvideOffer counts the session's
-// streams (AcquireAudioVideoStreams, :522), the offer goes to the peer
+// streams (AcquireAudioVideoStreams, :598), the offer goes to the peer
 // connection and its answer to the requestor as the Answer command once
-// the local description is there (:531-532, OnLocalDescription
-// :1124-1150, ScheduleAnswerSend :865-889, SendAnswerCommand :1189-1218);
-// a session's end releases the streams (CleanupSession :1021-1032); soft
+// the local description is there (:607-608, HandleLocalDescription
+// :1267-1299, ScheduleAnswerSend :966-985, SendAnswerCommand :1322-1352);
+// a session's end releases the streams (CleanupSession :1131-1163); soft
 // livestream privacy turned on ends every session with End reason
-// PrivacyMode (LiveStreamPrivacyModeChanged :1063-1087, the End at
-// :990-1000; camera-device.cpp:1670-1677).
+// PrivacyMode (PrivacyModesChanged :1176-1205;
+// camera-device.cpp:2628-2640).
 //
-// The camera-app's answer comes from libdatachannel; this simulation has
-// no media stack, so the answer is synthetic: the offer's media sections
-// mirrored, a fresh ICE ufrag and pwd, and the SHA-256 fingerprint of a
-// self-signed certificate generated for the camera. It is shaped to what
-// the harness's peer connection accepts in set_remote_answer
-// (camAnswerSDP). No ICE candidate is gathered or sent and no DTLS
-// handshake answered: a case that waits for the camera's candidates, a
-// connected peer or media (TC-WEBRTCP-2.22, 2.23, 2.33) still times out.
+// The camera-app has a media stack that describes its sessions; this
+// simulation has none and writes the descriptions itself, by the rules
+// for WebRTC endpoints (JSEP, RFC 8829): an answer to each offered media
+// section, an ICE ufrag and pwd of the session, and the SHA-256
+// fingerprint of a self-signed certificate generated for the camera. No
+// ICE candidate is gathered or sent and no DTLS handshake answered: a
+// case that waits for the camera's candidates, a connected peer or media
+// (TC-WEBRTCP-2.22, 2.23, 2.33) still times out.
 
 // camSessionStreams are the streams a WebRTC session counted.
 type camSessionStreams struct{ videos, audios []uint16 }
@@ -54,9 +57,9 @@ type camSessionStreams struct{ videos, audios []uint16 }
 // waits for that, on the provider's change notification — and the
 // requestor knows it only once it read ProvideOfferResponse
 // (WebRTCTransportProviderClient::HandleProvideOfferResponse →
-// UpsertSession, src/controller/webrtc/WebRTCTransportProviderClient.cpp:
-// 312-334 at 6170af84); before that its Answer handler answers NOT_FOUND
-// (WebRTCTransportRequestorCluster.cpp:199-202). The camera-app sends the
+// RecordOfferedSession, src/controller/webrtc/WebRTCTransportProviderClient.cpp:
+// 402-415 at 043d5633); before that its Answer handler answers NOT_FOUND
+// (WebRTCTransportRequestorCluster.cpp:214-215). The camera-app sends the
 // Answer from a lambda scheduled after the command (ScheduleAnswerSend),
 // so the response leaves first; here a NOT_FOUND is retried instead, on
 // the camera's clock, a few times: the window is the requestor reading
@@ -68,15 +71,21 @@ const (
 	camAnswerRetry    = 50 * time.Millisecond
 )
 
-// camSessionSignal is what a WebRTC session's answers share: one ICE
-// ufrag and pwd for every answer of the session — another pair on the
-// requestor's peer connection is an ICE restart, which libjuice refuses
-// and libdatachannel throws for (libjuice agent.c:536-550 at 3c40a354,
-// libdatachannel impl/icetransport.cpp:224-226 at 443f6934) — and ended,
-// closed when the session ends, which stops a pending Answer.
+// camSessionSignal is what a WebRTC session's descriptions share: one ICE
+// ufrag and pwd — another pair asks for an ICE restart (RFC 8839
+// §4.4.1.1.1), which the harness's peer connection refuses — and one
+// session id, whose version each description raises (RFC 8866 §5.2). ended
+// is closed when the session ends, which stops a pending Answer.
 type camSessionSignal struct {
-	ufrag, pwd string
-	ended      chan struct{}
+	ufrag, pwd  string
+	sdpID       uint64
+	sdpVersions atomic.Uint64
+	ended       chan struct{}
+}
+
+// local is what the session's next description says of the camera.
+func (s *camSessionSignal) local(fingerprint string) camLocal {
+	return camLocal{sdpID: s.sdpID, sdpVersion: s.sdpVersions.Add(1), ufrag: s.ufrag, pwd: s.pwd, fingerprint: fingerprint}
 }
 
 // sessionSignal is the session's signal, made at its first answer.
@@ -89,12 +98,12 @@ func (c *demoCamera) sessionSignal(id uint16) *camSessionSignal {
 	if c.signals == nil {
 		c.signals = map[uint16]*camSessionSignal{}
 	}
-	sig := &camSessionSignal{ufrag: camICEString(8), pwd: camICEString(24), ended: make(chan struct{})}
+	sig := &camSessionSignal{ufrag: camICEString(8), pwd: camICEString(24), sdpID: camSDPID(), ended: make(chan struct{})}
 	c.signals[id] = sig
 	return sig
 }
 
-// sessionEnded is the camera-app's CleanupSession (:1021-1050) for the
+// sessionEnded is the camera-app's CleanupSession (webrtc-provider-manager.cpp:1131-1163) for the
 // simulation: the session's streams are released and its pending Answer
 // stopped.
 func (c *demoCamera) sessionEnded(ctx context.Context, id uint16) {
@@ -128,8 +137,8 @@ func (c *demoCamera) provider() (*wpdef.Server, wpdef.Host, bool) {
 }
 
 // acquireStreams is AcquireAudioVideoStreams
-// (webrtc-provider-manager.cpp:1331-1344 →
-// camera-av-stream-manager.cpp:966-1025 OnTransportAcquireAudioVideoStreams):
+// (webrtc-provider-manager.cpp:1464-1482 →
+// camera-av-stream-manager.cpp:1063-1140 OnTransportAcquireAudioVideoStreams):
 // each of the session's streams is counted up; one the stream management
 // refuses is logged and not counted. What was counted is kept for the
 // release.
@@ -140,14 +149,14 @@ func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audi
 	}
 	var got camSessionStreams
 	for _, a := range deref(audios) {
-		if err := host.UpdateAudioStreamRefCount(ctx, a, true); err != nil {
+		if err := host.AcquireStream(ctx, csdef.StreamKindAudio, a); err != nil {
 			c.logger.Info("camerasim.acquire", slog.Uint64("session", uint64(id)), slog.Uint64("audio", uint64(a)), slog.Any("err", err))
 			continue
 		}
 		got.audios = append(got.audios, a)
 	}
 	for _, v := range deref(videos) {
-		if err := host.UpdateVideoStreamRefCount(ctx, v, true); err != nil {
+		if err := host.AcquireStream(ctx, csdef.StreamKindVideo, v); err != nil {
 			c.logger.Info("camerasim.acquire", slog.Uint64("session", uint64(id)), slog.Uint64("video", uint64(v)), slog.Any("err", err))
 			continue
 		}
@@ -161,25 +170,34 @@ func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audi
 	c.mu.Unlock()
 }
 
-// releaseStreams is ReleaseAudioVideoStreams (:1346-1359 →
+// releaseStreams is ReleaseAudioVideoStreams (webrtc-provider-manager.cpp:1484-1500 →
 // OnTransportReleaseAudioVideoStreams, camera-av-stream-manager.cpp:
-// 1027-1086): the streams the session counted are counted down, once.
+// 1143-1201): the streams the session counted are counted down, once.
 func (c *demoCamera) releaseStreams(ctx context.Context, id uint16) {
+	c.countDown(ctx, id, c.takeStreams(id))
+}
+
+// takeStreams takes what the session counted out of the record.
+func (c *demoCamera) takeStreams(id uint16) camSessionStreams {
 	c.mu.Lock()
-	got, ok := c.sessionStreams[id]
+	defer c.mu.Unlock()
+	got := c.sessionStreams[id]
 	delete(c.sessionStreams, id)
-	c.mu.Unlock()
+	return got
+}
+
+func (c *demoCamera) countDown(ctx context.Context, id uint16, got camSessionStreams) {
 	host := c.camera.CameraAvStreamManagement().Host()
-	if !ok || host == nil {
+	if host == nil {
 		return
 	}
 	for _, a := range got.audios {
-		if err := host.UpdateAudioStreamRefCount(ctx, a, false); err != nil {
+		if err := host.ReleaseStream(ctx, csdef.StreamKindAudio, a); err != nil {
 			c.logger.Info("camerasim.release", slog.Uint64("session", uint64(id)), slog.Uint64("audio", uint64(a)), slog.Any("err", err))
 		}
 	}
 	for _, v := range got.videos {
-		if err := host.UpdateVideoStreamRefCount(ctx, v, false); err != nil {
+		if err := host.ReleaseStream(ctx, csdef.StreamKindVideo, v); err != nil {
 			c.logger.Info("camerasim.release", slog.Uint64("session", uint64(id)), slog.Uint64("video", uint64(v)), slog.Any("err", err))
 		}
 	}
@@ -215,7 +233,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 		return
 	}
 	sig := c.sessionSignal(id)
-	answer, err := camAnswerSDP(offer, fingerprint, sig.ufrag, sig.pwd)
+	answer, err := camAnswerSDP(offer, sig.local(fingerprint))
 	if err != nil {
 		c.logger.Info("camerasim.answer", slog.Uint64("session", uint64(id)), slog.Any("err", err))
 		return
@@ -241,7 +259,7 @@ func (c *demoCamera) offerSolicited(ctx context.Context, id uint16) {
 		return
 	}
 	sig := c.sessionSignal(id)
-	offer := camOfferSDP(fingerprint, sig.ufrag, sig.pwd)
+	offer := camOfferSDP(sig.local(fingerprint))
 	c.sendSDP(ctx, id, "offer", func(ctx context.Context, provider wpdef.Host) error { return provider.Offer(ctx, id, offer) })
 }
 
@@ -318,27 +336,6 @@ func (c *demoCamera) sendSDP(ctx context.Context, id uint16, what string, send f
 	}()
 }
 
-// livestreamPrivacyOn is LiveStreamPrivacyModeChanged(true)
-// (webrtc-provider-manager.cpp:1063-1087): every session ends with End
-// reason PrivacyMode (the End chosen at :990-997 while
-// mSoftLiveStreamPrivacyEnabled) and is cleaned up (:999-1000,
-// CleanupSession: its streams released). The camera-app sends End
-// asynchronously and releases at once; here the release comes first, so
-// a requestor that reads the counts after End sees them released either
-// way. [camera.Provider.End] takes the session out of CurrentSessions.
-func (c *demoCamera) livestreamPrivacyOn(ctx context.Context) {
-	_, provider, ok := c.provider()
-	if !ok {
-		return
-	}
-	for _, s := range provider.Sessions() {
-		c.sessionEnded(ctx, s.Id)
-		if err := provider.End(c.lifeContext(), s.Id, wpdef.WebRTCEndReasonPrivacyMode); err != nil { //nolint:contextcheck // the daemon's life ends the session's end, not the privacy change that asked for it
-			c.logger.Info("camerasim.privacyend", slog.Uint64("session", uint64(s.Id)), slog.Any("err", err))
-		}
-	}
-}
-
 // dtlsFingerprint is the SHA-256 fingerprint of the camera's DTLS
 // certificate, a self-signed ECDSA P-256 one made at the first answer.
 // Its key never takes part in a handshake: no ICE pair forms.
@@ -391,180 +388,255 @@ func camICEString(n int) string {
 	return string(b)
 }
 
-// camOfferSection is one media section of an offer.
-type camOfferSection struct {
-	kind, port, proto, mid, dir string
-	pts                         []string
-	// rtpmaps are the a=rtpmap values by payload type, fmtps the a=fmtp
-	// values.
-	rtpmaps map[string]string
-	fmtps   map[string][]string
-}
-
-// camOfferSDP is the camera's offer, the session the camera-app's peer
-// connection describes after AddAudioTrack and AddVideoTrack
-// (webrtc-provider-manager.cpp:325-326 at 043d5633): an audio section
-// "audio" sending and receiving opus at payload type 111 and a video
-// section "video" sending H264 at 96 (webrtc-transport.h:116-119;
-// webrtc-libdatachannel.cpp:31, :36, :472-484), each with the ICE
-// credentials, the fingerprint and a=setup:actpass, the offerer's role.
-// The session lines are camAnswerSDP's.
-func camOfferSDP(fingerprint, ufrag, pwd string) string {
-	const eol = "\r\n"
-	var b strings.Builder
-	b.WriteString("v=0" + eol)
-	b.WriteString("o=rtc " + strconv.FormatUint(uint64(time.Now().UnixNano()&0x7fffffff), 10) + " 0 IN IP4 127.0.0.1" + eol)
-	b.WriteString("s=-" + eol)
-	b.WriteString("t=0 0" + eol)
-	b.WriteString("a=group:BUNDLE audio video" + eol)
-	b.WriteString("a=msid-semantic:WMS *" + eol)
-	b.WriteString("a=fingerprint:sha-256 " + fingerprint + eol)
-	for _, m := range []struct{ kind, mid, dir, pt, rtpmap, fmtp string }{
-		{"audio", "audio", "sendrecv", "111", "opus/48000/2", "minptime=10;maxaveragebitrate=96000;stereo=1;sprop-stereo=1;useinbandfec=1"},
-		{"video", "video", "sendonly", "96", "H264/90000", "profile-level-id=42e01f;packetization-mode=1;level-asymmetry-allowed=1"},
-	} {
-		b.WriteString("m=" + m.kind + " 9 UDP/TLS/RTP/SAVPF " + m.pt + eol)
-		b.WriteString("c=IN IP4 0.0.0.0" + eol)
-		b.WriteString("a=mid:" + m.mid + eol)
-		b.WriteString("a=" + m.dir + eol)
-		b.WriteString("a=rtcp-mux" + eol)
-		b.WriteString("a=rtpmap:" + m.pt + " " + m.rtpmap + eol)
-		b.WriteString("a=fmtp:" + m.pt + " " + m.fmtp + eol)
-		b.WriteString("a=setup:actpass" + eol)
-		b.WriteString("a=ice-ufrag:" + ufrag + eol)
-		b.WriteString("a=ice-pwd:" + pwd + eol)
+// camSDPID is a session id for the o= line: 63 random bits, as RFC 8829
+// §5.2.1 recommends.
+func camSDPID() uint64 {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err) // crypto/rand.Read does not fail (Go 1.24+)
 	}
-	return b.String()
+	return binary.BigEndian.Uint64(b[:]) >> 1
 }
 
-// camAnswerSDP is the answer to offer, shaped to what the harness's peer
-// connection takes in set_remote_answer (WebRTCClient::SetRemoteDescription,
-// src/controller/webrtc/WebRTCClient.cpp:278-306 at 6170af84, and
-// libdatachannel at chip's submodule pin 443f6934):
+// camLocal is what a description says of the camera itself.
+type camLocal struct {
+	sdpID, sdpVersion       uint64
+	ufrag, pwd, fingerprint string
+}
+
+// transport are the attributes of the camera's transport: its ICE
+// credentials (RFC 8839 §5.4), its certificate (RFC 8122 §5) and its DTLS
+// role (RFC 8842 §5.2, §5.3).
+func (l camLocal) transport(role string) []string {
+	return []string{"ice-ufrag:" + l.ufrag, "ice-pwd:" + l.pwd, "fingerprint:sha-256 " + l.fingerprint, "setup:" + role}
+}
+
+// camMedia is a media section the camera describes.
+type camMedia struct {
+	kind, proto, format string
+	attrs               []string
+}
+
+// camSDP writes a session description (RFC 8866 §5). What the session part
+// says is fixed by RFC 8829 §5.2.1: no user name, no address and no name of
+// the session, no time bounds. Every section has port 9 and the
+// unspecified address, which stand for "no candidate yet" (RFC 8840
+// §4.1.1). No ICE option is named: the camera trickles no candidate.
+func camSDP(local camLocal, groups [][]string, media []camMedia) string {
+	lines := []string{
+		"v=0", fmt.Sprintf("o=- %d %d IN IP4 0.0.0.0", local.sdpID, local.sdpVersion), "s=-", "t=0 0",
+	}
+	for _, mids := range groups {
+		lines = append(lines, "a=group:BUNDLE "+strings.Join(mids, " "))
+	}
+	for _, m := range media {
+		lines = append(lines, fmt.Sprintf("m=%s 9 %s %s", m.kind, m.proto, m.format), "c=IN IP4 0.0.0.0")
+		for _, a := range m.attrs {
+			lines = append(lines, "a="+a)
+		}
+	}
+	return strings.Join(lines, "\r\n") + "\r\n"
+}
+
+// camOfferSDP is the camera's offer. What it offers is what the camera-app
+// adds to its peer connection (AddAudioTrack, AddVideoTrack,
+// webrtc-provider-manager.cpp:325-326 at 043d5633): opus audio in both
+// directions at payload type 111 in the section "audio" and H264 video to
+// the requestor at 96 in the section "video" (webrtc-transport.h:116-119).
+// opus is always 48000/2 in an rtpmap (RFC 7587 §7); the H264 profile is
+// constrained baseline, level 3.1, in non-interleaved mode (RFC 6184 §8.1).
 //
-//   - the session lines and per section c=, ice-ufrag, ice-pwd and the
-//     fingerprint chip's ValidateSdpFields looks for (WebRTCClient.cpp:
-//     72-82; without one the answer is dropped, nothing set);
-//   - a fingerprint of a known algorithm with exactly its size in hex
-//     bytes (libdatachannel description.cpp:108-143, :1363-1380), the
-//     ufrag and pwd, at least one active media section
-//     (impl/peerconnection.cpp:924-953 validateRemoteDescription);
-//   - a=setup:active, never actpass in an answer
-//     (impl/icetransport.cpp:204-217); active is the role libdatachannel's
-//     own answerer takes against an actpass offer (:216-218), as the
-//     camera-app's does;
-//   - each offered section answered in order, of its kind, protocol and
-//     mid (the requestor's tracks are found by mid,
-//     impl/peerconnection.cpp:1113-1122), the direction reversed, and one
-//     payload type: the camera-app answers H264 video and opus audio
-//     (webrtc-provider-manager.cpp:502-517 GetPayloadType), else the
-//     first offered;
-//   - each rtpmap as "<pt> <format>/<clock>" (description.cpp:1150-1160):
-//     copied from the offer, with its fmtp lines.
+// Both sections are bundled, and as no answer has agreed to that yet each
+// carries the transport (RFC 9143 §7.1.3). The offerer's DTLS role is
+// actpass (RFC 8842 §5.2).
+func camOfferSDP(local camLocal) string {
+	section := func(kind, direction, format, codec, parameters string) camMedia {
+		return camMedia{kind: kind, proto: "UDP/TLS/RTP/SAVPF", format: format, attrs: slices.Concat(
+			[]string{"rtpmap:" + format + " " + codec, "fmtp:" + format + " " + parameters, direction, "mid:" + kind},
+			local.transport("actpass"), []string{"rtcp-mux"})}
+	}
+	return camSDP(local, [][]string{{"audio", "video"}}, []camMedia{
+		section("audio", "sendrecv", "111", "opus/48000/2", "useinbandfec=1"),
+		section("video", "sendonly", "96", "H264/90000", "packetization-mode=1;profile-level-id=42e01f"),
+	})
+}
+
+// camAnswerSDP is the answer to offer: one section for each offered one,
+// in the offer's order (RFC 3264 §6), with
 //
-// The session lines follow libdatachannel's generateSdp
-// (description.cpp:290-360). An offer without a media section is an
-// error.
-func camAnswerSDP(offer, fingerprint, ufrag, pwd string) (string, error) {
-	sections, err := camParseOffer(offer)
+//   - the offer's kind and protocol, and its mid if it has one (RFC 8829
+//     §5.3.1);
+//   - one of the offered formats (chooseFormat), with the offer's rtpmap and
+//     fmtp values for it;
+//   - the opposite direction (RFC 3264 §6.1);
+//   - for a data channel the SCTP port in place of the direction (RFC 8841
+//     §5.1).
+//
+// The bundles offered are taken as they are. The camera's transport stands
+// in the first section of a bundle, for all of its sections, and in every
+// section outside one (RFC 9143 §7.1.3, §7.3.1), with rtcp-mux if the offer
+// has it (RFC 5761 §5.1.1). Sections outside a bundle share the session's
+// one pair of ICE credentials, where RFC 8829 §5.3.1 wants a pair for each:
+// no pair of the camera is ever used. The DTLS role is active, the
+// answerer's to an offer of actpass (RFC 8842 §5.3).
+//
+// The harness's peer connection drops an answer without ICE credentials
+// and a fingerprint (ValidateSdpFields, src/controller/webrtc/
+// WebRTCClient.cpp:72-82 at 043d5633), refuses one without an active media
+// section, and finds its tracks by mid.
+//
+// An offer without a media section is an error.
+func camAnswerSDP(offer string, local camLocal) (string, error) {
+	offered, err := camParseOffer(offer)
 	if err != nil {
 		return "", err
 	}
-	const eol = "\r\n"
-	var b strings.Builder
-	mids := make([]string, 0, len(sections))
-	for _, s := range sections {
-		mids = append(mids, s.mid)
+	media := make([]camMedia, 0, len(offered.sections))
+	for _, s := range offered.sections {
+		m := camMedia{kind: s.kind, proto: s.proto, format: s.chooseFormat()}
+		if s.isData() {
+			m.attrs = append(m.attrs, "sctp-port:5000")
+		} else {
+			for _, name := range []string{"rtpmap", "fmtp"} {
+				for _, value := range s.values(name) {
+					if format, _, _ := strings.Cut(value, " "); format == m.format {
+						m.attrs = append(m.attrs, name+":"+value)
+					}
+				}
+			}
+			m.attrs = append(m.attrs, camOpposite(s.direction()))
+		}
+		mid, named := s.value("mid")
+		if named {
+			m.attrs = append(m.attrs, "mid:"+mid)
+		}
+		if !named || !offered.bundledIntoAnother(mid) {
+			m.attrs = append(m.attrs, local.transport("active")...)
+			if _, mux := s.value("rtcp-mux"); mux {
+				m.attrs = append(m.attrs, "rtcp-mux")
+			}
+		}
+		media = append(media, m)
 	}
-	b.WriteString("v=0" + eol)
-	b.WriteString("o=rtc " + strconv.FormatUint(uint64(time.Now().UnixNano()&0x7fffffff), 10) + " 0 IN IP4 127.0.0.1" + eol)
-	b.WriteString("s=-" + eol)
-	b.WriteString("t=0 0" + eol)
-	b.WriteString("a=group:BUNDLE " + strings.Join(mids, " ") + eol)
-	b.WriteString("a=msid-semantic:WMS *" + eol)
-	b.WriteString("a=fingerprint:sha-256 " + fingerprint + eol)
-	reverse := map[string]string{"recvonly": "sendonly", "sendonly": "recvonly", "sendrecv": "sendrecv", "inactive": "inactive"}
-	for _, s := range sections {
-		pt := s.choosePT()
-		b.WriteString("m=" + s.kind + " 9 " + s.proto + " " + pt + eol)
-		b.WriteString("c=IN IP4 0.0.0.0" + eol)
-		b.WriteString("a=mid:" + s.mid + eol)
-		dir, ok := reverse[s.dir]
-		if !ok {
-			dir = "sendrecv" // an offer without one is sendrecv (RFC 3264 §5.1)
-		}
-		b.WriteString("a=" + dir + eol)
-		if s.kind != "application" {
-			b.WriteString("a=rtcp-mux" + eol)
-		}
-		if m, ok := s.rtpmaps[pt]; ok {
-			b.WriteString("a=rtpmap:" + pt + " " + m + eol)
-		}
-		for _, f := range s.fmtps[pt] {
-			b.WriteString("a=fmtp:" + pt + " " + f + eol)
-		}
-		b.WriteString("a=setup:active" + eol)
-		b.WriteString("a=ice-ufrag:" + ufrag + eol)
-		b.WriteString("a=ice-pwd:" + pwd + eol)
-	}
-	return b.String(), nil
+	return camSDP(local, offered.bundles, media), nil
 }
 
-// choosePT is the answered payload type: the camera-app's codec of the
-// section's kind if offered, else the first offered.
-func (s camOfferSection) choosePT() string {
-	codec := map[string]string{"video": "h264", "audio": "opus"}[s.kind]
-	for _, pt := range s.pts {
-		format, _, _ := strings.Cut(s.rtpmaps[pt], "/")
-		if codec != "" && strings.EqualFold(format, codec) {
-			return pt
-		}
+// camOpposite is the direction that answers an offered one.
+func camOpposite(direction string) string {
+	switch direction {
+	case "sendonly":
+		return "recvonly"
+	case "recvonly":
+		return "sendonly"
 	}
-	return s.pts[0]
+	return direction
 }
 
-// camParseOffer reads the media sections of an offer: each m-line's kind,
-// port, protocol and formats, its mid (the section's index without one,
-// as libdatachannel numbers them, description.cpp:90), direction, rtpmap
-// and fmtp lines. A section without a protocol or a format, or an offer
-// without a section, is an error.
-func camParseOffer(offer string) ([]camOfferSection, error) {
-	var sections []camOfferSection
-	for line := range strings.SplitSeq(offer, "\n") {
-		line = strings.TrimRight(line, "\r")
-		if strings.HasPrefix(line, "m=") {
-			f := strings.Fields(line[2:])
+// camOffer is what the answer is made from.
+type camOffer struct {
+	// bundles are the mids of each BUNDLE group.
+	bundles  [][]string
+	sections []camOffered
+}
+
+// bundledIntoAnother reports whether the section mid shares the transport
+// of another one, the first of its bundle.
+func (o camOffer) bundledIntoAnother(mid string) bool {
+	return slices.ContainsFunc(o.bundles, func(mids []string) bool { return slices.Index(mids, mid) > 0 })
+}
+
+// camOffered is an offered media section. Its attributes are those of the
+// section, then those of the session, which hold for each section that does
+// not have its own (RFC 8829 §5.3.1).
+type camOffered struct {
+	kind, proto string
+	formats     []string
+	attrs       []string
+}
+
+// values are the values of the attributes called name; that of an
+// attribute without one is "".
+func (s camOffered) values(name string) []string {
+	var out []string
+	for _, a := range s.attrs {
+		if key, value, _ := strings.Cut(a, ":"); key == name {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+func (s camOffered) value(name string) (string, bool) {
+	if v := s.values(name); len(v) > 0 {
+		return v[0], true
+	}
+	return "", false
+}
+
+// direction is the offered direction, sendrecv without one (RFC 3264 §5.1).
+func (s camOffered) direction() string {
+	for _, a := range s.attrs {
+		switch a {
+		case "sendrecv", "sendonly", "recvonly", "inactive":
+			return a
+		}
+	}
+	return "sendrecv"
+}
+
+// isData reports a data channel's section (RFC 8841 §4.2).
+func (s camOffered) isData() bool { return strings.HasSuffix(s.proto, "/SCTP") }
+
+// chooseFormat is the answered format: H264 for video and opus for audio,
+// the codecs the camera-app answers with (GetPayloadType,
+// webrtc-provider-manager.cpp:578-593), else the first offered.
+func (s camOffered) chooseFormat() string {
+	codec := map[string]string{"video": "H264", "audio": "opus"}[s.kind]
+	for _, value := range s.values("rtpmap") {
+		format, encoding, _ := strings.Cut(value, " ")
+		name, _, _ := strings.Cut(encoding, "/")
+		if strings.EqualFold(name, codec) && slices.Contains(s.formats, format) {
+			return format
+		}
+	}
+	return s.formats[0]
+}
+
+// camParseOffer reads the bundles and the media sections of an offer. One
+// without a section, or with an m= line short of a protocol or a format
+// (RFC 8866 §5.14), is an error.
+func camParseOffer(offer string) (camOffer, error) {
+	var out camOffer
+	var session []string
+	for line := range strings.Lines(offer) {
+		line = strings.TrimRight(line, "\r\n")
+		if media, ok := strings.CutPrefix(line, "m="); ok {
+			f := strings.Fields(media)
 			if len(f) < 4 {
-				return nil, fmt.Errorf("offer media line %q: no protocol or format", line)
+				return camOffer{}, fmt.Errorf("offer media line %q: no protocol or format", line)
 			}
-			sections = append(sections, camOfferSection{
-				kind: f[0], port: f[1], proto: f[2], pts: f[3:], mid: strconv.Itoa(len(sections)),
-				rtpmaps: map[string]string{}, fmtps: map[string][]string{},
-			})
+			out.sections = append(out.sections, camOffered{kind: f[0], proto: f[2], formats: f[3:]})
 			continue
 		}
-		if len(sections) == 0 || !strings.HasPrefix(line, "a=") {
+		attr, ok := strings.CutPrefix(line, "a=")
+		if !ok {
 			continue
 		}
-		s := &sections[len(sections)-1]
-		key, value, _ := strings.Cut(line[2:], ":")
-		switch key {
-		case "mid":
-			s.mid = value
-		case "sendonly", "recvonly", "sendrecv", "inactive":
-			s.dir = key
-		case "rtpmap":
-			if pt, m, ok := strings.Cut(value, " "); ok {
-				s.rtpmaps[pt] = m
-			}
-		case "fmtp":
-			if pt, f, ok := strings.Cut(value, " "); ok {
-				s.fmtps[pt] = append(s.fmtps[pt], f)
-			}
+		if n := len(out.sections); n > 0 {
+			out.sections[n-1].attrs = append(out.sections[n-1].attrs, attr)
+			continue
 		}
+		if mids, ok := strings.CutPrefix(attr, "group:BUNDLE "); ok {
+			out.bundles = append(out.bundles, strings.Fields(mids))
+			continue
+		}
+		session = append(session, attr)
 	}
-	if len(sections) == 0 {
-		return nil, errors.New("offer has no media section")
+	if len(out.sections) == 0 {
+		return camOffer{}, errors.New("offer has no media section")
 	}
-	return sections, nil
+	for i := range out.sections {
+		out.sections[i].attrs = append(out.sections[i].attrs, session...)
+	}
+	return out, nil
 }

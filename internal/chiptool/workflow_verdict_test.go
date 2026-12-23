@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package chiptool
 
@@ -355,6 +355,7 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 		"Go-TH certification cases (gocert-cadmin)",
 		"Go-TH certification cases (gocert-dd)",
 		"Go-TH certification cases (gocert-rest)",
+		"Go-TH certification cases (gocert-image)",
 		coreSU,
 		longJob,
 	}

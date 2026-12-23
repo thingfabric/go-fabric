@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 
 GO              ?= go
 GOFUMPT         ?= gofumpt
@@ -323,12 +323,18 @@ ahead-check: ## check the Ahead-of-matter.js markers of notes/parity/by_design.m
 	exit $$rc
 
 .PHONY: cite-report
-cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.json and chip.json — the matter.js (and matterjs-server) citations checked at the pin, connectedhomeip's at the harness commit
+cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.json, bare.json, chip.json, edges.json and stale.json — the matter.js (and matterjs-server) citations checked at the pin, connectedhomeip's at the harness commit
 	@# Reads MATTERJS_DIR, MATTERJS_SERVER_DIR and CHIP_ROOT through git
 	@# plumbing only (a clone may stand at any commit that has the cited ones;
-	@# CHIP_ROOT must hold CHIP_TEST_IMAGE_COMMIT). Exit 2 when a clone or the
-	@# pin is missing.
-	$(GO) run ./script/citecheck -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT) -report
+	@# CHIP_ROOT must hold CHIP_TEST_IMAGE_COMMIT). stale.json compares with
+	@# the commits followed before (stalecheck.go), which both clones must hold
+	@# too. Exit 2 when a clone or a commit is missing.
+	$(GO) run ./script/citecheck -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT) -report -earlier
+
+.PHONY: chip-drift
+chip-drift: ## list the connectedhomeip files the production code cites that changed since FROM=<old harness commit>, most changed first (TO=<commit>, default the harness commit): what a chip lift reads
+	@test -n "$(FROM)" || { echo "chip-drift: FROM=<old harness commit> is missing"; exit 2; }
+	@$(GO) run ./script/citecheck -chip $(CHIP_ROOT) -chip-drift $(FROM) -chip-to "$(TO)"
 
 .PHONY: cite-check
 cite-check: no-untracked-go ## regenerate the citation artefacts, then fail on a hard error or when they moved off the committed ones
@@ -337,7 +343,7 @@ cite-check: no-untracked-go ## regenerate the citation artefacts, then fail on a
 	@bin=$$(mktemp -d)/citecheck; $(GO) build -o $$bin ./script/citecheck || exit 1; \
 	$$bin -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT); rc=$$?; rm -rf $$(dirname $$bin); \
 	if [ $$rc -eq 2 ]; then echo "cite-check: no matter.js clone with the pin at $(MATTERJS_DIR), no matterjs-server clone at $(MATTERJS_SERVER_DIR), or no connectedhomeip clone with CHIP_TEST_IMAGE_COMMIT at $(CHIP_ROOT)"; exit 2; fi; \
-	git diff --quiet HEAD -- script/citecheck/drift.json script/citecheck/summary.md script/citecheck/registers.json script/citecheck/chip.json || { \
+	git diff --quiet HEAD -- script/citecheck/drift.json script/citecheck/summary.md script/citecheck/registers.json script/citecheck/chip.json script/citecheck/bare.json script/citecheck/edges.json || { \
 		echo ""; \
 		echo "The committed citation artefacts are stale: regenerating them changed the files."; \
 		echo "Run 'make cite-report', read the diff, and commit it with the change that moved"; \
@@ -348,6 +354,66 @@ cite-check: no-untracked-go ## regenerate the citation artefacts, then fail on a
 	}; \
 	if [ $$rc -ne 0 ]; then echo "cite-check: hard errors (summary.md lists them)"; exit $$rc; fi
 	$(GO) test -count=1 -run 'Citecheck' ./script/citecheck/
+
+# The file header (script/headercheck): SPDX and copyright line, the latter
+# naming the projects a file has portions of. TestLicenseHeaderOnEveryGoFile
+# holds every file to its line offline; header-check measures the comment
+# text the files share with matter.js, connectedhomeip and matterjs-server.
+.PHONY: headers
+headers: ## set the copyright line of every file from what it says (generated files: their generators, see script/headercheck)
+	$(GO) run ./script/headercheck
+
+.PHONY: header-check
+header-check: no-untracked-go ## fail when a file has comment text of a source it does not name, or text script/headercheck/overlap.json does not record
+	@# Built, not `go run`, for the same reason as cite-check: exit 2 (no
+	@# clone, a commit missing) must not read as a finding.
+	@bin=$$(mktemp -d)/headercheck; $(GO) build -o $$bin ./script/headercheck || exit 1; \
+	$$bin -overlap -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT); rc=$$?; rm -rf $$(dirname $$bin); exit $$rc
+	$(GO) test -count=1 -run 'Headercheck' ./script/headercheck/
+
+.PHONY: header-upstream
+header-upstream: ## as header-check, against UPSTREAM_REF of the three clones instead of the pins: what the next lift would bring; writes nothing
+	$(GO) run ./script/headercheck -upstream "$(UPSTREAM_REF)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+UPSTREAM_REF ?= origin/HEAD
+
+.PHONY: header-report
+header-report: no-untracked-go ## write script/headercheck/notices.tsv from the sources and take the comment text that is gone out of overlap.json (new text is refused); the two ratchets follow in the same commit
+	$(GO) run ./script/headercheck -overlap -update -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+.PHONY: header-accept
+header-accept: no-untracked-go ## as header-report, and take new comment text into overlap.json with REASON (a renamed file, a source that adopted the words)
+	@test -n "$(REASON)" || { echo "header-accept: set REASON"; exit 2; }
+	$(GO) run ./script/headercheck -overlap -accept "$(REASON)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+# The specification is not in the repository: MATTER_SPEC_TEXT names a
+# directory with its documents as text (pdftotext -layout). Without it the
+# check does not run and says so. script/headercheck/spectext.tsv holds what it
+# found by file, and TestHeadercheckSpecText fails for a file whose words are
+# others.
+.PHONY: spectext-check
+spectext-check: no-untracked-go ## fail when a tracked text has a run of the Matter specification's words (needs MATTER_SPEC_TEXT, a directory with its text)
+	$(GO) run ./script/headercheck -spectext
+
+.PHONY: spectext-report
+spectext-report: no-untracked-go ## as spectext-check, and write script/headercheck/spectext.tsv; commit it with the text that moved
+	$(GO) run ./script/headercheck -spectext -update
+
+.PHONY: compared
+compared: no-untracked-go ## take the final rows of a table of reads (FROM) into script/headercheck/compared.tsv, and write the notices, the copyright lines and the lists that follow; `make header-report` afterwards
+	@test -n "$(FROM)" || { echo "compared: set FROM"; exit 2; }
+	$(GO) run ./script/headercheck -compared "$(FROM)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+.PHONY: structure-list
+structure-list: ## list the files that declare the structure of a source file, as TSV: source, project, reason, code lines, the source's commits in the six months before its pin (REASON='pin lifts' keeps one reason)
+	@$(GO) run ./script/headercheck -structures -reason "$(REASON)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
+.PHONY: ledger
+ledger: ## print the open cells of the provenance ledger and its totals (script/headercheck)
+	$(GO) run ./script/headercheck -ledger
+
+.PHONY: provenance-sample
+provenance-sample: ## print the repeatable random sample of files of SEED, without their class, for an independent read (script/headercheck/sample.go)
+	@$(GO) run ./script/headercheck -sample $(SEED)
 
 # --- the real-commissioner guard ----------------------------------------
 #
@@ -371,15 +437,17 @@ CHIPTOOL_BIN_DIR     ?= bin
 # (CHIP_BASE_IMAGE, ../matter.js/support/chip: chip-tool, the YAML and Python
 # certification cases and the CHIP reference apps at one CHIP commit) plus
 # chip's jf-admin-app, jf-control-app and Push AV server at that commit
-# (phase 34), and since wave 28c chip-tool-ble and all-clusters-app-ble
-# (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg. Both pinned by digest, never a floating tag; the CHIP commit
+# (phase 34), its all-devices-app, fabric-admin, fabric-bridge-app and
+# lighting app without a UniqueID (2026-12), and since wave 28c
+# chip-tool-ble and all-clusters-app-ble (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
+# the rest. Both pinned by digest, never a floating tag; the CHIP commit
 # is in the images' org.opencontainers.image.revision label and
 # /etc/chip-version, recorded below; `make chiptool-setup` checks the CHIP
 # source out at that commit. Bump the three together, deliberately: a new
 # digest is a new commissioner and a new case set — lift CHIP_BASE_IMAGE and
 # the commit, dispatch chip-image.yml, then pin the digest it prints here.
 CHIP_BASE_IMAGE        ?= ghcr.io/matter-js/chip@sha256:85ca8edc32a3e0659b31059f38b67b2554a7f66f1a5ec99632a4a2cfbfd57d57
-CHIP_TEST_IMAGE        ?= ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a1299146f3de2e8142b7da98d965593cf8f8aa71d7ee8
+CHIP_TEST_IMAGE        ?= ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8aca1f9247811fbae63ccc825488ffde23a157cb900b
 CHIP_TEST_IMAGE_COMMIT ?= 043d5633caf595cf69465d9fe9ae69d58b729ab9
 
 # The CHIP data model directory the snapshot is cross-checked against
@@ -436,6 +504,10 @@ chipdm-check: ## run the CHIP data model cross-check against CHIP_ROOT; fails in
 chipcases-check: ## hold the certification family table to chip's Python cases at CHIP_TEST_IMAGE_COMMIT (CHIP_ROOT); fails instead of skipping without the checkout
 	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipPythonCasesCovered|TestChipPythonCoverageSeeded|TestChipPyCaseID' -v ./internal/chiptool/
 
+.PHONY: pinned-examples-check
+pinned-examples-check: ## hold the certificates and setup data the tests carry in place of matter.js's to the originals at the schema pin (MATTERJS_DIR); fails instead of skipping without the clone
+	MATTERJS_DIR="$(abspath $(MATTERJS_DIR))" GOFABRIC_MATTERJS_REQUIRED=1 $(GO) test -count=1 -run 'TestPqcAnnexHCertificatesParityMatterJS|TestCertificatesPinnedSetParityMatterJS|TestQrCodeTlvDataPinnedParityMatterJS' -v ./controller/attestation/ ./secure/mattercert/ ./secure/setup/
+
 .PHONY: chipdm-report
 chipdm-report: ## rewrite the generated block of docs/chip-datamodel-crosscheck.md from CHIP_ROOT
 	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipDataModelCrosscheck' ./internal/chipdm/ -args -update-chipdm-doc
@@ -488,7 +560,7 @@ chiptool-test: chiptool-build ## commission the reference daemon and run the chi
 # skipped, each for a measured reason (2026-11-13, main 95e03096): the
 # group toggle of TestChipToolSuite/groups never arrives in the container
 # (the cause — presumably multicast on the bridge network — is not
-# established), and CAMERA-GO needs Docker inside the container. The
+# established), and the Go-TH cases against the harness image need Docker inside the container. The
 # certification families and the BLE legs need the harness image and stay
 # in CI. CHIPTOOL_CONTAINER_RUN narrows the run, e.g.
 # CHIPTOOL_CONTAINER_RUN='^TestChipToolCommissionsReferenceBridge$$'.
@@ -500,7 +572,7 @@ CHIPTOOL_CONTAINER_IMAGE   ?= gofabric-chiptool-container:local
 CHIPTOOL_CONTAINER_NETWORK ?= gofabric-chiptool
 CHIPTOOL_CONTAINER_SUBNET  ?= fd00:6f66:6162:c7::/64
 CHIPTOOL_CONTAINER_RUN     ?= .
-CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^CAMERA-GO$$
+CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^(CAMERA-GO|WEBRTCR)$$|^TestGoCertificationCases$$/^DA$$/^1\.[489]$$|^TestGoCertificationCases$$/^SC$$/^3\.5$$
 GO_MOD_VERSION := $(shell sed -n 's/^go //p' go.mod)
 # The Go image of chiptool-container, by tag and digest (R2-P5-sup-07; the
 # index digest of golang:1.27.4 on 2026-11-18). The target refuses a GO_IMAGE
@@ -554,12 +626,13 @@ chiptool-ble-cases: ## chip's Python certification cases that commission over BL
 chiptool-gocert: chiptool-build ## run the Go-TH leg alone: matter.js's cert cases with the Go controller as TH (read mirrored) and as DUT (GOFABRIC_GOCERT=DD,ICDM narrows, -CADMIN leaves a family out)
 	@# Part of chiptool-test's scope as well; needs the daemon binary and
 	@# the host's multicast, and Docker with the CHIP harness image for
-	@# CAMERA-GO alone (gocert_camera_test.go pulls CHIP_TEST_IMAGE).
+	@# the cases of chiptool.yml's gocert-image group (goCertCase.image).
 	@# GOFABRIC_GOCERT takes families and case ids, comma-separated; an
 	@# entry with a leading - excludes, and an entry that names no
-	@# registered case fails the test.
+	@# registered case fails the test. GOCERT_ARGS=-update-chip-cases
+	@# writes the counts of the cases that pass into the golden file.
 	$(GO) test -tags=chiptool -count=1 -timeout=$(CHIPTOOL_TIMEOUT) -v \
-		-run '^TestGoCertificationCases$$' ./internal/chiptool/...
+		-run '^TestGoCertificationCases$$' ./internal/chiptool/... $(if $(GOCERT_ARGS),-args $(GOCERT_ARGS))
 
 .PHONY: chiptool-families
 chiptool-families: chiptool-build ## run the CSA certification families in the CHIP harness image (GOFABRIC_CHIP_FAMILIES=IDM,ACL narrows)
@@ -571,6 +644,15 @@ chiptool-families-update: chiptool-build ## the families run that rewrites its f
 	$(GO) test -tags=chiptool -count=1 -timeout=$(CHIP_FAMILIES_TIMEOUT) -v \
 		-run '^TestChipCertificationFamilies$$' ./internal/chiptool/... \
 		-args -update-chip-cases -update-certifiability-doc
+
+.PHONY: chiptool-fixtures-apply
+chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it)
+	@# Entry by entry against the run's commit (script/fixtures): a conflict
+	@# writes nothing. The status page is rendered from the result, and the
+	@# slices are held to the daemon's compositions.
+	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)"
+	$(GO) test -count=1 -run '^TestCertifiabilityDocument$$' ./internal/chiptool/ -args -update-certifiability-doc
+	$(GO) test -count=1 -run '^(TestCertifiabilityDocument|TestCommittedSlicesMatchComposition)$$' ./internal/chiptool/
 
 # What fmt and fmt-check hand gofumpt: every top-level directory and the
 # top-level .go files, but not .claude, whose worktrees hold other
@@ -783,10 +865,11 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 	$(ZIZMOR) --offline .github/workflows
 
 # What ci.yml runs, as make targets: `make ci` the guards that need no
-# network beyond the module proxy, `make ci-net` the three that read a clone
-# at a pinned commit (matter.js and matterjs-server for cite-check and
-# testparity-snapshot-check, the connectedhomeip data model for
-# chipdm-check; MATTERJS_DIR,
+# network beyond the module proxy, `make ci-net` the six that read a clone
+# at a pinned commit (matter.js for cite-check, header-check,
+# testparity-snapshot-check and pinned-examples-check, matterjs-server for the
+# first three, connectedhomeip for cite-check, header-check, chipdm-check and
+# chipcases-check; MATTERJS_DIR,
 # MATTERJS_SERVER_DIR and CHIP_ROOT name them, `make chiptool-setup`
 # makes the last). Not in either, each for a reason script/requiredchecks
 # records (TestMakeCIRunsWhatCIRuns): test-32bit needs a Linux host,
@@ -795,4 +878,4 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 ci: build build-32bit vet archcheck principles-check apidiff-check race lint cover-check bench-smoke reachability-check surface-check testparity-check bluez-check esphome-check wpasupplicant-check ble-wifi-light-check ## everything the pipeline runs offline (ci-net: the guards that read a pinned clone)
 
 .PHONY: ci-net
-ci-net: cite-check testparity-snapshot-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)
+ci-net: cite-check header-check testparity-snapshot-check pinned-examples-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)

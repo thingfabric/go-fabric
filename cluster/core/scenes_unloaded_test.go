@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -109,9 +109,9 @@ func TestScenesStoreGlobalSceneLoadsFirst(t *testing.T) {
 	if n := globalScenes(store.table(t), 1); n != 1 {
 		t.Fatalf("global scenes of fabric 1 after StoreGlobalScene on an unloaded table: %d, want 1", n)
 	}
-	m := invoke(t, s, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0}).(core.GetSceneMembershipResponse)
-	if !slices.Equal(m.SceneList, []uint8{0}) {
-		t.Errorf("GetSceneMembership(0) %v, want [0]", m.SceneList)
+	m := invoke(t, s, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0}).(scenesdef.GetSceneMembershipResponse)
+	if !slices.Equal(*m.SceneList, []uint8{0}) {
+		t.Errorf("GetSceneMembership(0) %v, want [0]", *m.SceneList)
 	}
 
 	failing := &sceneStore{data: storedGlobalScene(t), refuse: true}
@@ -151,7 +151,7 @@ func TestScenesRecallGlobalSceneLoadsFirst(t *testing.T) {
 		t.Fatal("RecallGlobalScene on an unloaded table applied nothing")
 	}
 	v, _ := s.MatterRead(fabric1, 0x0002)
-	si := v.([]core.SceneInfoStruct)
+	si := v.([]scenesdef.SceneInfoStruct)
 	if len(si) != 1 || si[0].CurrentScene != 0 || si[0].CurrentGroup != 0 || !si[0].SceneValid {
 		t.Errorf("FabricSceneInfo after the recall: %+v", si)
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The reference daemon's guards over the wiring the node took over from it
 // (brief R): moved here with the code they test, assertions unchanged.
@@ -29,7 +29,7 @@ func TestCaseInitiatorProviderNeedsALoadedIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := testStore(t)
-	sessions := operational.NewManager(st)
+	sessions := operational.NewManager()
 	before := sessions.Occupancy()
 	provider := caseInitiatorProvider(st, sessions, newCaseIdentities(slog.Default(), nil), slog.Default(), nil)
 	if init, err := provider(ctx, 1, 0xC0FFEE); err == nil || init != nil {

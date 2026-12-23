@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package softwareupdate
 
@@ -14,12 +14,12 @@ import (
 // AvailableUpdate is an update a check found for a node, as
 // [Manager.AvailableUpdates] lists it and an [AvailableUpdateStore] keeps
 // it. matter.js keeps the same per peer (Internal.knownUpdates,
-// SoftwareUpdateManager.ts:2256 at db91886c) but in memory only and
+// SoftwareUpdateManager.ts:2272 at effbe2151) but in memory only and
 // without a getter (BD-Matter-OTAManager-KnownUpdatesKept).
 //
 // The manager keeps it until the node's queued update completes (also to a
 // lower version than the one found, as matter.js's #completeUpdate drops
-// knownUpdates, SoftwareUpdateManager.ts:1126-1127 at db91886c), the node's
+// knownUpdates, SoftwareUpdateManager.ts:1126-1127 at effbe2151), the node's
 // Basic Information reports the found version or a higher one or another
 // vendor or product than the update's, a check of
 // the node's product succeeds without an update within the scope it was
@@ -53,7 +53,8 @@ type AvailableUpdate struct {
 // consents. matter.js keeps them in memory only
 // (BD-Matter-OTAManager-KnownUpdatesKept).
 //
-// Load is called once, by [Manager.Start], before the first check. Save
+// Load is called by [Manager.Start], before the first check, and again as
+// long as it fails. Save
 // is called with every update the manager keeps after each change of
 // them, never with the manager's lock held and one call at a time; it
 // replaces what was stored, and must return promptly: [Manager.Close]
@@ -64,12 +65,12 @@ type AvailableUpdate struct {
 // whose node's vendor or product differ from the update's, or whose node
 // runs the found version or a higher one is dropped — at Start without an
 // event, at run time with [UpdateWithdrawn]. A failed Load leaves the
-// manager with what it finds from then on and saves nothing, so the stored
-// updates are not overwritten — except a Load whose error wraps
+// manager with what it finds from then on and saves nothing until a later one
+// succeeds, so the stored updates are not overwritten — except a Load whose error wraps
 // [ErrAvailableUpdatesUnreadable]: what is stored cannot be read and never
 // will be, so Start logs it, starts without stored updates and overwrites
-// it with its first save. A failed Save is logged and retried with the
-// next change of the manager's state, as a [ConsentStore]'s.
+// it with its first save. A store that failed is tried again as a [ConsentStore]
+// is; the failure is logged.
 type AvailableUpdateStore interface {
 	Load(ctx context.Context) ([]AvailableUpdate, error)
 	Save(ctx context.Context, updates []AvailableUpdate) error

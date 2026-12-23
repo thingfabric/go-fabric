@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/
-// AttestationCertificateProfileTest.ts at effbe2151: the DAC and PAI
+// AttestationCertificateProfileTest.ts at effbe2151. It holds the DAC and PAI
 // certificate profile on connectedhomeip's commissioner DUT vectors and on
 // edited certificates, the encoding the parser keeps, and the validator's
 // DacFormatInvalid / PaiFormatInvalid. The "VendorID and ProductID in the
@@ -34,49 +34,49 @@ type profileRefusal struct {
 func profileRule(rule string) profileRefusal { return profileRefusal{profile: true, rule: rule} }
 func parseRule(rule string) profileRefusal   { return profileRefusal{rule: rule} }
 
-// dacRefusals is DAC_REFUSALS (:25-44 at db021da0).
+// dacRefusals is DAC_REFUSALS (AttestationCertificateProfileTest.ts:25-44 at effbe2151).
 var dacRefusals = map[string]profileRefusal{
-	"struct_dac_cert_version_v2":                   profileRule(`DAC version field must be 2`),
-	"struct_dac_ext_basic_ca_missing":              profileRule(`DAC basic constraints must not have a pathLen`),
-	"struct_dac_ext_basic_ca_wrong":                profileRule(`DAC basic constraints must have cA set to FALSE`),
-	"struct_dac_ext_basic_critical_missing":        profileRule(`DAC basic constraints extension must be marked critical`),
-	"struct_dac_ext_basic_critical_wrong":          profileRule(`DAC basic constraints extension must be marked critical`),
-	"struct_dac_ext_basic_missing":                 profileRule(`DAC must carry the basic constraints extension`),
-	"struct_dac_ext_basic_pathlen0":                profileRule(`DAC basic constraints must not have a pathLen, found 0`),
-	"struct_dac_ext_basic_pathlen1":                profileRule(`DAC basic constraints must not have a pathLen, found 1`),
-	"struct_dac_ext_basic_pathlen2":                profileRule(`DAC basic constraints must not have a pathLen, found 2`),
-	"struct_dac_ext_basic_pathlen_presence_wrong":  profileRule(`DAC basic constraints must not have a pathLen`),
-	"struct_dac_ext_key_usage_critical_missing":    profileRule(`DAC key usage extension must be marked critical`),
-	"struct_dac_ext_key_usage_critical_wrong":      profileRule(`DAC key usage extension must be marked critical`),
-	"struct_dac_ext_key_usage_crl_sign_wrong":      profileRule(`DAC key usage must have only digitalSignature set`),
-	"struct_dac_ext_key_usage_dig_sig_wrong":       profileRule(`DAC key usage must have only digitalSignature set`),
-	"struct_dac_ext_key_usage_key_cert_sign_wrong": profileRule(`DAC key usage must have only digitalSignature set`),
+	"struct_dac_cert_version_v2":                   profileRule(`DAC is no X.509 v3 certificate, .* reads 1$`),
+	"struct_dac_ext_basic_ca_missing":              profileRule(`the DAC states a pathLen`),
+	"struct_dac_ext_basic_ca_wrong":                profileRule(`the DAC is a CA certificate \(cA\)`),
+	"struct_dac_ext_basic_critical_missing":        profileRule(`DAC with basic constraints that are not critical`),
+	"struct_dac_ext_basic_critical_wrong":          profileRule(`DAC with basic constraints that are not critical`),
+	"struct_dac_ext_basic_missing":                 profileRule(`DAC without basic constraints`),
+	"struct_dac_ext_basic_pathlen0":                profileRule(`the DAC states a pathLen, 0`),
+	"struct_dac_ext_basic_pathlen1":                profileRule(`the DAC states a pathLen, 1`),
+	"struct_dac_ext_basic_pathlen2":                profileRule(`the DAC states a pathLen, 2`),
+	"struct_dac_ext_basic_pathlen_presence_wrong":  profileRule(`the DAC states a pathLen`),
+	"struct_dac_ext_key_usage_critical_missing":    profileRule(`DAC with a key usage that is not critical`),
+	"struct_dac_ext_key_usage_critical_wrong":      profileRule(`DAC with a key usage that is not critical`),
+	"struct_dac_ext_key_usage_crl_sign_wrong":      profileRule(`the DAC's key usage is not digitalSignature alone`),
+	"struct_dac_ext_key_usage_dig_sig_wrong":       profileRule(`the DAC's key usage is not digitalSignature alone`),
+	"struct_dac_ext_key_usage_key_cert_sign_wrong": profileRule(`the DAC's key usage is not digitalSignature alone`),
 	"struct_dac_ext_key_usage_missing":             parseRule(`(?i)missing required extensions in certificate: keyUsage`),
 	"struct_dac_ext_akid_missing":                  parseRule(`(?i)missing required extensions in certificate: authorityKeyIdentifier`),
 	"struct_dac_ext_skid_missing":                  parseRule(`(?i)missing required extensions in certificate: subjectKeyIdentifier`),
 }
 
-// paiRefusals is PAI_REFUSALS (:46-63 at db021da0).
+// paiRefusals is PAI_REFUSALS (AttestationCertificateProfileTest.ts:46-63 at effbe2151).
 var paiRefusals = map[string]profileRefusal{
-	"struct_pai_cert_version_v2":                   profileRule(`PAI version field must be 2`),
-	"struct_pai_ext_basic_ca_missing":              profileRule(`PAI basic constraints must have cA set to TRUE`),
-	"struct_pai_ext_basic_ca_wrong":                profileRule(`PAI basic constraints must have cA set to TRUE`),
-	"struct_pai_ext_basic_critical_missing":        profileRule(`PAI basic constraints extension must be marked critical`),
-	"struct_pai_ext_basic_critical_wrong":          profileRule(`PAI basic constraints extension must be marked critical`),
-	"struct_pai_ext_basic_missing":                 profileRule(`PAI must carry the basic constraints extension`),
-	"struct_pai_ext_basic_pathlen1":                profileRule(`PAI basic constraints must have pathLen 0, not 1`),
-	"struct_pai_ext_basic_pathlen2":                profileRule(`PAI basic constraints must have pathLen 0, not 2`),
-	"struct_pai_ext_basic_pathlen_presence_wrong":  profileRule(`PAI basic constraints must have pathLen 0, not undefined`),
-	"struct_pai_ext_key_usage_critical_missing":    profileRule(`PAI key usage extension must be marked critical`),
-	"struct_pai_ext_key_usage_critical_wrong":      profileRule(`PAI key usage extension must be marked critical`),
-	"struct_pai_ext_key_usage_crl_sign_wrong":      profileRule(`PAI key usage must have keyCertSign and cRLSign set`),
-	"struct_pai_ext_key_usage_key_cert_sign_wrong": profileRule(`PAI key usage must have keyCertSign and cRLSign set`),
+	"struct_pai_cert_version_v2":                   profileRule(`PAI is no X.509 v3 certificate, .* reads 1$`),
+	"struct_pai_ext_basic_ca_missing":              profileRule(`the PAI is no CA certificate \(cA\)`),
+	"struct_pai_ext_basic_ca_wrong":                profileRule(`the PAI is no CA certificate \(cA\)`),
+	"struct_pai_ext_basic_critical_missing":        profileRule(`PAI with basic constraints that are not critical`),
+	"struct_pai_ext_basic_critical_wrong":          profileRule(`PAI with basic constraints that are not critical`),
+	"struct_pai_ext_basic_missing":                 profileRule(`PAI without basic constraints`),
+	"struct_pai_ext_basic_pathlen1":                profileRule(`the PAI's pathLen has to be 0 and is 1`),
+	"struct_pai_ext_basic_pathlen2":                profileRule(`the PAI's pathLen has to be 0 and is 2`),
+	"struct_pai_ext_basic_pathlen_presence_wrong":  profileRule(`the PAI's pathLen has to be 0 and is undefined`),
+	"struct_pai_ext_key_usage_critical_missing":    profileRule(`PAI with a key usage that is not critical`),
+	"struct_pai_ext_key_usage_critical_wrong":      profileRule(`PAI with a key usage that is not critical`),
+	"struct_pai_ext_key_usage_crl_sign_wrong":      profileRule(`the PAI's key usage is not keyCertSign and cRLSign`),
+	"struct_pai_ext_key_usage_key_cert_sign_wrong": profileRule(`the PAI's key usage is not keyCertSign and cRLSign`),
 	"struct_pai_ext_key_usage_missing":             parseRule(`(?i)missing required extensions in certificate: keyUsage`),
 	"struct_pai_ext_akid_missing":                  parseRule(`(?i)missing required extensions in certificate: authorityKeyIdentifier`),
 	"struct_pai_ext_skid_missing":                  parseRule(`(?i)missing required extensions in certificate: subjectKeyIdentifier`),
 }
 
-// expectRefusal is expectRefusal (:69-74 at db021da0): a parse refusal is
+// expectRefusal is expectRefusal (AttestationCertificateProfileTest.ts:69-74 at effbe2151): a parse refusal is
 // never a profile violation.
 func expectRefusal(t *testing.T, der []byte, kind certKind, want profileRefusal) {
 	t.Helper()
@@ -96,7 +96,7 @@ const (
 	keyUsageOID         = "551d0f"
 )
 
-// validProfilePair is VALID_DAC and VALID_PAI (:183-184 at db021da0), the
+// validProfilePair is VALID_DAC and VALID_PAI (AttestationCertificateProfileTest.ts:183-184 at effbe2151), the
 // struct_dac_cert_version_v3 success vector.
 func validProfilePair(t *testing.T) (dac, pai []byte) {
 	t.Helper()
@@ -105,7 +105,7 @@ func validProfilePair(t *testing.T) (dac, pai []byte) {
 }
 
 // TestAttestationProfileRefusesDAC: describe "refuses a DAC that violates
-// the DAC profile" (:207-234 at db021da0).
+// the DAC profile" (AttestationCertificateProfileTest.ts:207-234 at effbe2151).
 func TestAttestationProfileRefusesDAC(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["refusedDAC"] {
@@ -121,9 +121,9 @@ func TestAttestationProfileRefusesDAC(t *testing.T) {
 	valid, _ := validProfilePair(t)
 	t.Run("with a key usage bit beyond decipherOnly", func(t *testing.T) {
 		t.Parallel()
-		// BIT STRING with 6 unused bits: digitalSignature and bit 9.
+		// digitalSignature, and a bit past the named ones.
 		dac := withExtensionValue(t, valid, keyUsageOID, "0303068040")
-		expectRefusal(t, dac, kindDAC, profileRule(`DAC key usage must have only digitalSignature set`))
+		expectRefusal(t, dac, kindDAC, profileRule(`the DAC's key usage is not digitalSignature alone`))
 	})
 	t.Run("without a version field", func(t *testing.T) {
 		t.Parallel()
@@ -135,7 +135,7 @@ func TestAttestationProfileRefusesDAC(t *testing.T) {
 		})
 		// crypto/x509 reads a v1 certificate's extensions too little to
 		// matter: the encoding reader states the version.
-		expectRefusal(t, v1, kindDAC, profileRule(`DAC version field must be 2 \(v3\), not 0`))
+		expectRefusal(t, v1, kindDAC, profileRule(`DAC is no X.509 v3 certificate, its version field \(v3 is 2\) reads 0`))
 	})
 	t.Run("with a basic constraints extension it carries twice", func(t *testing.T) {
 		t.Parallel()
@@ -147,7 +147,7 @@ func TestAttestationProfileRefusesDAC(t *testing.T) {
 }
 
 // TestAttestationProfileRefusesPAI: describe "refuses a PAI that violates
-// the PAI profile" (:236-263 at db021da0).
+// the PAI profile" (AttestationCertificateProfileTest.ts:236-263 at effbe2151).
 func TestAttestationProfileRefusesPAI(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["refusedPAI"] {
@@ -163,15 +163,16 @@ func TestAttestationProfileRefusesPAI(t *testing.T) {
 	_, valid := validProfilePair(t)
 	t.Run("with a key usage bit besides keyCertSign, cRLSign and digitalSignature", func(t *testing.T) {
 		t.Parallel()
-		// BIT STRING with 1 unused bit: keyEncipherment, keyCertSign and cRLSign.
+		// keyCertSign and cRLSign as they should be, with keyEncipherment
+		// beside them.
 		pai := withExtensionValue(t, valid, keyUsageOID, "03020126")
-		expectRefusal(t, pai, kindPAI, profileRule(`PAI key usage must have keyCertSign and cRLSign set`))
+		expectRefusal(t, pai, kindPAI, profileRule(`the PAI's key usage is not keyCertSign and cRLSign`))
 	})
 	t.Run("with a key usage extension it carries twice", func(t *testing.T) {
 		t.Parallel()
 		pai := editExtensions(t, valid, func(exts *[]derNode) {
 			ku := (*exts)[extensionNamed(t, *exts, keyUsageOID)]
-			// A second copy without the critical flag.
+			// Key usage once more, this time not critical.
 			*exts = append(*exts, derNode{Tag: ku.Tag, Elements: []derNode{ku.Elements[0], ku.Elements[len(ku.Elements)-1]}})
 		})
 		expectRefusal(t, pai, kindPAI, profileRule(`PAI carries more than one keyUsage extension`))
@@ -179,7 +180,7 @@ func TestAttestationProfileRefusesPAI(t *testing.T) {
 }
 
 // TestAttestationProfileAcceptsSuccessVectors: describe "accepts the DAC
-// and PAI of each TC-DA-1.8 success vector" (:265-272 at db021da0).
+// and PAI of each TC-DA-1.8 success vector" (AttestationCertificateProfileTest.ts:265-272 at effbe2151).
 func TestAttestationProfileAcceptsSuccessVectors(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["acceptedProfile"] {
@@ -197,7 +198,7 @@ func TestAttestationProfileAcceptsSuccessVectors(t *testing.T) {
 }
 
 // TestProfileAcceptViolation: describe "when accepting a profile
-// violation" and "PAA" (:274-323 at db021da0).
+// violation" and "PAA" (AttestationCertificateProfileTest.ts:274-323 at effbe2151).
 func TestProfileAcceptViolation(t *testing.T) {
 	t.Parallel()
 	t.Run("parses a DAC and a PAI that violate their profile", func(t *testing.T) {
@@ -233,8 +234,8 @@ func TestProfileAcceptViolation(t *testing.T) {
 			t.Fatalf("parse = %v", err)
 		}
 	})
-	// A PAI without basic constraints stands in for a PAA without them; the
-	// PAA profile is not checked.
+	// The PAA is a PAI without basic constraints; nothing checks a PAA's
+	// profile.
 	noBC := unhex(t, chipVectorNamed(t, "struct_pai_ext_basic_missing").PAICert)
 	t.Run("PAA requires the basic constraints extension", func(t *testing.T) {
 		t.Parallel()
@@ -255,7 +256,7 @@ func TestProfileAcceptViolation(t *testing.T) {
 	})
 }
 
-// TestProfileParser: describe "parser" (:325-425 at db021da0), the
+// TestProfileParser: describe "parser" (AttestationCertificateProfileTest.ts:325-425 at effbe2151), the
 // encoding the reader keeps.
 func TestProfileParser(t *testing.T) {
 	t.Parallel()
@@ -291,8 +292,8 @@ func TestProfileParser(t *testing.T) {
 	})
 	t.Run("reads an explicit critical FALSE as not critical", func(t *testing.T) {
 		t.Parallel()
-		// keyUsage (2.5.29.15) with critical TRUE, rewritten in place to an
-		// explicit FALSE.
+		// The BOOLEAN of keyUsage, 2.5.29.15, set from TRUE to FALSE where it
+		// stands.
 		h := hex.EncodeToString(validDAC)
 		const criticalKeyUsage = "0603551d0f0101ff"
 		if c := strings.Count(h, criticalKeyUsage); c != 1 {
@@ -345,17 +346,17 @@ func TestProfileParser(t *testing.T) {
 	})
 	t.Run("reads a pathLen that needs more than one byte", func(t *testing.T) {
 		t.Parallel()
-		// SEQUENCE { cA TRUE, pathLen 256 }, whose low byte alone would
-		// read as 0.
+		// A CA with pathLen 256: a parser that keeps one byte takes it for 0.
 		pai := withExtensionValue(t, validPAI, basicConstraintsOID, "30070101ff02020100")
 		if e := enc(t, pai); !e.isCA || e.pathLen.Int64() != 256 {
 			t.Fatalf("basic constraints cA %v pathLen %v", e.isCA, e.pathLen)
 		}
-		expectRefusal(t, pai, kindPAI, profileRule(`pathLen 0, not 256`))
+		expectRefusal(t, pai, kindPAI, profileRule(`pathLen has to be 0 and is 256`))
 	})
 	t.Run("reads all key usage bits", func(t *testing.T) {
 		t.Parallel()
-		// digitalSignature, decipherOnly (bit 8) and bit 9.
+		// Beside digitalSignature the last named bit, decipherOnly, and one
+		// past it.
 		e := enc(t, withExtensionValue(t, validDAC, keyUsageOID, "03030680c0"))
 		if e.keyUsage == nil || *e.keyUsage != 0x0301 {
 			t.Fatalf("key usage %v", e.keyUsage)
@@ -372,7 +373,7 @@ func TestProfileParser(t *testing.T) {
 	})
 }
 
-// profileValidate is validate (:186-204 at db021da0): the validator with
+// profileValidate is validate (AttestationCertificateProfileTest.ts:186-204 at effbe2151): the validator with
 // the attestation fields empty, so it fails at the first check.
 func profileValidate(t *testing.T, dac, pai []byte) *Error {
 	t.Helper()
@@ -387,7 +388,7 @@ func profileValidate(t *testing.T, dac, pai []byte) *Error {
 }
 
 // TestProfileDeviceAttestationFindings: describe "device attestation
-// findings" (:646-678 at db021da0).
+// findings" (AttestationCertificateProfileTest.ts:646-678 at effbe2151).
 func TestProfileDeviceAttestationFindings(t *testing.T) {
 	t.Parallel()
 	_, validPAI := validProfilePair(t)
@@ -395,7 +396,7 @@ func TestProfileDeviceAttestationFindings(t *testing.T) {
 	t.Run("reports a DAC that violates the DAC profile as DacFormatInvalid", func(t *testing.T) {
 		t.Parallel()
 		ae := profileValidate(t, caWrongDAC, validPAI)
-		if ae.Check != DacFormatInvalid || !regexp.MustCompile(`DAC certificate that violates the DAC profile: DAC basic constraints must have cA set to FALSE`).MatchString(ae.Message) {
+		if ae.Check != DacFormatInvalid || !regexp.MustCompile(`The DAC does not have the DAC certificate profile: the DAC is a CA certificate \(cA\)`).MatchString(ae.Message) {
 			t.Fatalf("%s %q", ae.Check, ae.Message)
 		}
 	})
@@ -416,7 +417,7 @@ func TestProfileDeviceAttestationFindings(t *testing.T) {
 }
 
 // The DN attribute OIDs and TBSCertificate positions the DN cases edit
-// (:126-130 at db021da0).
+// (AttestationCertificateProfileTest.ts:126-130 at effbe2151).
 const (
 	vendorIDOID    = "2b0601040182a27c0201"
 	productIDOID   = "2b0601040182a27c0202"
@@ -425,7 +426,7 @@ const (
 	subjectElement = 5
 )
 
-// dnAttributeOf is attributeOf (:132-139 at db021da0): the first attribute
+// dnAttributeOf is attributeOf (AttestationCertificateProfileTest.ts:132-139 at effbe2151): the first attribute
 // of name whose type is oidHex.
 func dnAttributeOf(t *testing.T, name *derNode, oidHex string) *derNode {
 	t.Helper()
@@ -441,7 +442,7 @@ func dnAttributeOf(t *testing.T, name *derNode, oidHex string) *derNode {
 	return nil
 }
 
-// dnRDNIndexOf is rdnIndexOf (:177-181 at db021da0).
+// dnRDNIndexOf is rdnIndexOf (AttestationCertificateProfileTest.ts:177-181 at effbe2151).
 func dnRDNIndexOf(t *testing.T, name *derNode, oidHex string) int {
 	t.Helper()
 	for i, rdn := range name.Elements {
@@ -455,21 +456,21 @@ func dnRDNIndexOf(t *testing.T, name *derNode, oidHex string) int {
 	return -1
 }
 
-// editName is editSubject (:141-144 at db021da0) for the TBSCertificate
+// editName is editSubject (AttestationCertificateProfileTest.ts:141-144 at effbe2151) for the TBSCertificate
 // element at (the issuer or the subject).
 func editName(t *testing.T, der []byte, at int, edit func(name *derNode)) []byte {
 	t.Helper()
 	return editTBS(t, der, func(tbs *[]derNode) { edit(&(*tbs)[at]) })
 }
 
-// withNameText is withIssuerText / withSubjectText (:146-158 at
-// db021da0): the text of the name's attribute oidHex replaced.
+// withNameText is withIssuerText / withSubjectText
+// (AttestationCertificateProfileTest.ts:146-158 at effbe2151) in one.
 func withNameText(t *testing.T, der []byte, at int, oidHex, text string) []byte {
 	t.Helper()
 	return editName(t, der, at, func(name *derNode) { dnAttributeOf(t, name, oidHex).Elements[1].Bytes = []byte(text) })
 }
 
-// withRepeatedSubjectAttribute is :160-168 at db021da0: a copy of the RDN
+// withRepeatedSubjectAttribute is AttestationCertificateProfileTest.ts:160-168 at effbe2151: a copy of the RDN
 // that carries oidHex appended to the subject.
 func withRepeatedSubjectAttribute(t *testing.T, der []byte, oidHex string) []byte {
 	t.Helper()
@@ -478,8 +479,8 @@ func withRepeatedSubjectAttribute(t *testing.T, der []byte, oidHex string) []byt
 	})
 }
 
-// asCommonName is :170-175 at db021da0: the subject's attribute oidHex
-// turned into a commonName with text.
+// asCommonName is AttestationCertificateProfileTest.ts:170-175 at effbe2151;
+// the id is then one the commonName fallback finds.
 func asCommonName(t *testing.T, name *derNode, oidHex, text string) {
 	t.Helper()
 	a := dnAttributeOf(t, name, oidHex)
@@ -488,7 +489,7 @@ func asCommonName(t *testing.T, name *derNode, oidHex, text string) {
 }
 
 // TestProfileVendorProductIDInTheDN: describe "VendorID and ProductID in
-// the distinguished name" (:427-644 at db021da0), the cases that parse
+// the distinguished name" (AttestationCertificateProfileTest.ts:427-644 at effbe2151), the cases that parse
 // without acceptMalformedVidPid — every caller in this package does. The
 // cases with acceptMalformedVidPid are the device's read of its own chain,
 // secure/attestation's TestProductIDsAcceptMalformed (DeviceCertification.ts
@@ -534,8 +535,9 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 		}
 	})
 
-	// describe "in the commonName" (:489-608): the DAC subject is
-	// commonName "Matter Test DAC", then VendorID, then ProductID.
+	// describe "in the commonName"
+	// (AttestationCertificateProfileTest.ts:489-608). The DAC's subject has
+	// three attributes: commonName, VendorID, ProductID.
 	dacWithFallback := func(t *testing.T, edit func(subject *derNode)) []byte {
 		t.Helper()
 		return editName(t, validDAC, subjectElement, edit)
@@ -641,14 +643,14 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 			dnAttributeOf(t, s, commonNameOID).Elements[1].Bytes = []byte("Matter Mpid:")
 			asCommonName(t, s, vendorIDOID, "Mvid:FFF1 Mpid:8000")
 			dropProductID(t, s)
-		}), `Mpid: not followed by 4 uppercase hex digits`)
+		}), `Mpid: in a commonName needs 4 uppercase hex digits`)
 	})
 	t.Run("refuses a value that byte 64 of a commonName cuts", func(t *testing.T) {
 		t.Parallel()
 		refused(t, dacWithFallback(t, func(s *derNode) {
 			asCommonName(t, s, vendorIDOID, x(56)+"Mvid:FFF1")
 			dropProductID(t, s)
-		}), `Mvid: not followed by 4 uppercase hex digits`)
+		}), `Mvid: in a commonName needs 4 uppercase hex digits`)
 	})
 
 	t.Run("reports a DAC with a malformed VendorID as DacFormatInvalid", func(t *testing.T) {

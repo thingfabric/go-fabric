@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -48,9 +49,12 @@ type Config struct {
 	// answer points (review II, R2-P6-sec-2028). A host that needs
 	// redirects followed passes its own client, which is used as given.
 	HTTPClient *http.Client
-	// Clock stamps a [Probe]'s Capability.ProbedAt; the system clock when
-	// nil.
+	// Clock measures Timeout and stamps a [Probe]'s Capability.ProbedAt;
+	// the system clock when nil.
 	Clock clock.Clock
+	// Logger takes the debug lines of [Client.Diagnostics] (an entry or a
+	// field skipped for its shape); slog.Default when nil.
+	Logger *slog.Logger
 }
 
 // Client is a thin HTTP client for the OTBR REST API, matter.js's
@@ -63,6 +67,8 @@ type Client struct {
 	baseURL string
 	timeout time.Duration
 	http    *http.Client
+	clock   clock.Clock
+	logger  *slog.Logger
 }
 
 // NewClient returns a client of the border router cfg names.
@@ -78,9 +84,12 @@ func NewClient(cfg Config) (*Client, error) {
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
 	}
-	c := &Client{baseURL: "http://" + host + ":" + strconv.Itoa(port), timeout: cfg.Timeout, http: cfg.HTTPClient}
+	c := &Client{baseURL: "http://" + host + ":" + strconv.Itoa(port), timeout: cfg.Timeout, http: cfg.HTTPClient, clock: cfg.Clock, logger: cfg.Logger}
 	if c.timeout == 0 {
 		c.timeout = DefaultTimeout
+	}
+	if c.logger == nil {
+		c.logger = slog.Default()
 	}
 	if c.http == nil {
 		c.http = &http.Client{Transport: ownTransport(), CheckRedirect: refuseRedirect}
@@ -133,7 +142,7 @@ func (r response) ok() bool { return r.status >= 200 && r.status < 300 }
 // timeout (OtbrRestClient.ts:790-812, :814-846). A transport failure is
 // [CodeUnreachable].
 func (c *Client) do(ctx context.Context, method, path, accept, contentType string, body []byte) (response, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := clock.WithTimeout(ctx, c.clock, c.timeout)
 	defer cancel()
 	var reader io.Reader
 	if body != nil {
@@ -164,9 +173,8 @@ func (c *Client) do(ctx context.Context, method, path, accept, contentType strin
 }
 
 // maxResponseBody bounds a border router's answer; the REST API's largest,
-// the dataset and the diagnostics, are a few KiB. A JSON body decodes into
-// a tree many times its size and NormalizeKeys copies it once more, so the
-// bound is 1 MiB, not more (review II, R2-P6-bound-2023).
+// the dataset and the diagnostics, are a few KiB (review II,
+// R2-P6-bound-2023).
 const maxResponseBody = 1 << 20
 
 // statusError is a non-2xx answer (OtbrRestClient.ts:762-766).
@@ -174,29 +182,24 @@ func statusError(method, path string, status int) *Error {
 	return &Error{Code: codeForStatus(status), Message: fmt.Sprintf("%s %s returned %d", method, path, status), HTTPStatus: status}
 }
 
-// fetchJSON is #fetchJson (OtbrRestClient.ts:757-777): 204 is a nil body
-// without a key format; the body parsed, its key format detected on an
-// object, its keys normalized.
-func (c *Client) fetchJSON(ctx context.Context, path string) (any, KeyFormat, error) {
+// fetchJSON is #fetchJson (OtbrRestClient.ts:757-777): the JSON body, nil
+// for 204. Its caller reads the shape it expects from it.
+func (c *Client) fetchJSON(ctx context.Context, path string) (json.RawMessage, error) {
 	r, err := c.do(ctx, http.MethodGet, path, "application/json", "", nil)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if r.status == http.StatusNoContent {
-		return nil, "", nil
+		return nil, nil
 	}
 	if !r.ok() {
-		return nil, "", statusError(http.MethodGet, path, r.status)
+		return nil, statusError(http.MethodGet, path, r.status)
 	}
-	parsed, err := decodeJSON(r.body)
-	if err != nil {
-		return nil, "", &Error{Code: CodeProtocol, Message: fmt.Sprintf("GET %s returned non-JSON body", path), Cause: err}
+	var body json.RawMessage
+	if err := json.Unmarshal(r.body, &body); err != nil {
+		return nil, &Error{Code: CodeProtocol, Message: fmt.Sprintf("GET %s returned non-JSON body", path), Cause: err}
 	}
-	var format KeyFormat
-	if obj, ok := parsed.(map[string]any); ok {
-		format = DetectKeyFormat(obj)
-	}
-	return NormalizeKeys(parsed), format, nil
+	return body, nil
 }
 
 // fetchText is #fetchText (OtbrRestClient.ts:779-788): false on 204.
@@ -227,167 +230,141 @@ func (c *Client) mutate(ctx context.Context, method, path, contentType string, b
 	return nil
 }
 
-// record is the normalized JSON object at path, [CodeProtocol] for another
+// fetch reads the JSON at path as what as reads, [CodeProtocol] for another
 // shape.
-func (c *Client) record(ctx context.Context, path string) (map[string]any, error) {
-	body, _, err := c.fetchJSON(ctx, path)
+func fetch[T any](ctx context.Context, c *Client, path, what string, as func(json.RawMessage) (T, bool)) (T, error) {
+	var none T
+	body, err := c.fetchJSON(ctx, path)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	obj, ok := body.(map[string]any)
+	v, ok := as(body)
 	if !ok {
-		return nil, protocolError("%s did not return a JSON object", path)
+		return none, protocolError("GET %s did not return %s", path, what)
 	}
-	return obj, nil
-}
-
-// expectString is a /node field that must be a string.
-func expectString(rec map[string]any, key string) (string, error) {
-	s, ok := rec[key].(string)
-	if !ok {
-		return "", protocolError("/node: missing or non-string field %s", key)
-	}
-	return s, nil
-}
-
-func expectUint(rec map[string]any, key, where string, maxValue uint64) (uint64, error) {
-	if _, ok := asNumber(rec[key]); !ok {
-		return 0, protocolError("%s: missing or non-numeric field %s", where, key)
-	}
-	n, ok := asUint(rec[key], maxValue)
-	if !ok {
-		return 0, protocolError("%s: field %s out of range", where, key)
-	}
-	return n, nil
-}
-
-// leaderData reads a leader record (OtbrRestClient.ts:189-196, :338-351).
-func leaderData(rec map[string]any, where string) (thread.LeaderData, error) {
-	var errs []error
-	get := func(key string, maxValue uint64) uint64 {
-		n, err := expectUint(rec, key, where, maxValue)
-		errs = append(errs, err)
-		return n
-	}
-	ld := thread.LeaderData{
-		PartitionID:       uint32(get("partitionId", math.MaxUint32)),     //nolint:gosec // bounded by expectUint
-		Weighting:         uint8(get("weighting", math.MaxUint8)),         //nolint:gosec // bounded by expectUint
-		DataVersion:       uint8(get("dataVersion", math.MaxUint8)),       //nolint:gosec // bounded by expectUint
-		StableDataVersion: uint8(get("stableDataVersion", math.MaxUint8)), //nolint:gosec // bounded by expectUint
-		LeaderRouterID:    uint8(get("leaderRouterId", math.MaxUint8)),    //nolint:gosec // bounded by expectUint
-	}
-	if err := errors.Join(errs...); err != nil {
-		return thread.LeaderData{}, err
-	}
-	return ld, nil
+	return v, nil
 }
 
 // Node fetches /node (getNode, OtbrRestClient.ts:183-208): every field
 // typed, the binary ones decoded from hex in their sizes, rloc16 a JSON
 // number or a hex string.
 func (c *Client) Node(ctx context.Context) (NodeInfo, error) {
-	const where = "/node"
-	body, err := c.record(ctx, where)
+	w, err := fetchRecord[wireNode](ctx, c, "/node")
 	if err != nil {
 		return NodeInfo{}, err
 	}
-	leaderRaw, ok := body["leaderData"].(map[string]any)
-	if !ok {
-		return NodeInfo{}, protocolError("%s: missing or non-object field leaderData", where)
-	}
-	ld, err := leaderData(leaderRaw, where+".leaderData")
+	routers, err := w.routers()
 	if err != nil {
 		return NodeInfo{}, err
 	}
-	var errs []error
-	str := func(key string) string {
-		s, err := expectString(body, key)
-		errs = append(errs, err)
-		return s
-	}
-	hexOf := func(key string, n int) []byte {
-		s, err := expectString(body, key)
-		if err != nil {
-			errs = append(errs, err)
-			return nil
-		}
-		b, err := parseHexBytes(s, where+"."+key, n)
-		errs = append(errs, err)
-		return b
-	}
-	info := NodeInfo{
-		BaID:        hexOf("baId", 16),
-		State:       str("state"),
-		NumOfRouter: -1,
-		RlocAddress: str("rlocAddress"),
-		ExtAddress:  hexOf("extAddress", 8),
-		NetworkName: str("networkName"),
-		LeaderData:  ld,
-		ExtPANID:    hexOf("extPanId", 8),
-	}
-	if err := errors.Join(errs...); err != nil {
+	baID, err := parseHexBytes(w.BaID.value, "/node.baId", 16)
+	if err != nil {
 		return NodeInfo{}, err
 	}
-	rloc16, ok := parseRloc16(body["rloc16"])
-	if !ok {
-		return NodeInfo{}, protocolError("%s: missing or invalid field rloc16", where)
+	extAddress, err := parseHexBytes(w.ExtAddress.value, "/node.extAddress", 8)
+	if err != nil {
+		return NodeInfo{}, err
 	}
-	info.Rloc16 = rloc16
-	for _, key := range []string{"numOfRouter", "routerCount"} { // OtbrRestClient.ts:200
-		v, isNumber := body[key].(json.Number)
-		if !isNumber {
-			continue
-		}
-		// A count of routers: an integer within a byte, as Rloc16 is
-		// checked for its range (review II, R2-P6-wire-2024).
-		n, ok := asUint(v, maxNumOfRouter)
-		if !ok {
-			return NodeInfo{}, protocolError("%s: invalid field %s", where, key)
-		}
-		info.NumOfRouter = int(n) //nolint:gosec // G115: bounded by asUint
-		break
+	extPANID, err := parseHexBytes(w.ExtPANID.value, "/node.extPanId", 8)
+	if err != nil {
+		return NodeInfo{}, err
 	}
-	return info, nil
+	return NodeInfo{
+		BaID: baID, State: w.State.value, NumOfRouter: routers, RlocAddress: w.RlocAddress.value, ExtAddress: extAddress,
+		NetworkName: w.NetworkName.value, Rloc16: w.Rloc16.value, LeaderData: w.LeaderData.value.leaderData(), ExtPANID: extPANID,
+	}, nil
+}
+
+// wireNode is the /node record. The router count has another name since 2024
+// and is missing on some builds.
+type wireNode struct {
+	BaID        text                   `json:"baId"`
+	State       text                   `json:"state"`
+	NumOfRouter json.RawMessage        `json:"numOfRouter"`
+	RouterCount json.RawMessage        `json:"routerCount"`
+	RlocAddress text                   `json:"rlocAddress"`
+	ExtAddress  text                   `json:"extAddress"`
+	NetworkName text                   `json:"networkName"`
+	Rloc16      shortAddress           `json:"rloc16"`
+	LeaderData  record[wireLeaderData] `json:"leaderData"`
+	ExtPANID    text                   `json:"extPanId"`
+}
+
+// wireNodeProbe is what a probe reads of the /node record.
+type wireNodeProbe struct {
+	NetworkName text `json:"networkName"`
+	ExtPANID    text `json:"extPanId"`
+}
+
+// fetchRecord reads the object at path into the wire struct W, every
+// required field there.
+func fetchRecord[W any](ctx context.Context, c *Client, path string) (W, error) {
+	w, err := fetch(ctx, c, path, "an object", asRecord[W])
+	if err == nil {
+		err = checkFields(path, w)
+	}
+	return w, err
+}
+
+// routers is the node's router count under the name its build gives it
+// (OtbrRestClient.ts:200), -1 without one: an integer within a byte, as
+// Rloc16 is checked for its range (review II, R2-P6-wire-2024).
+func (w wireNode) routers() (int, error) {
+	count, name := w.NumOfRouter, "numOfRouter"
+	if _, ok := asNumber(count); !ok {
+		count, name = w.RouterCount, "routerCount"
+	}
+	if _, ok := asNumber(count); !ok {
+		return -1, nil
+	}
+	var n integer[uint8]
+	_ = n.UnmarshalJSON(count) // check says what is wrong
+	return int(n.value), n.check("/node", name)
 }
 
 // ProbeNode is the light probe of /node (probeNode, OtbrRestClient.ts:
 // 210-232): the observed key casing, the network name and the Extended
 // PAN ID, without validating the rest of the node.
 func (c *Client) ProbeNode(ctx context.Context) (format KeyFormat, networkName string, extPANID []byte, err error) {
-	body, format, err := c.fetchJSON(ctx, "/node")
+	body, err := c.fetchJSON(ctx, "/node")
 	if err != nil {
 		return "", "", nil, err
 	}
-	obj, ok := body.(map[string]any)
-	if !ok || format == "" {
-		return "", "", nil, protocolError("/node did not return an OTBR node object")
+	w, ok := asRecord[wireNodeProbe](body)
+	if format = keyFormat(body); !ok || format == "" {
+		return "", "", nil, protocolError("/node answered with something else than a node")
 	}
-	if networkName, err = expectString(obj, "networkName"); err != nil {
+	if err := checkFields("/node", w); err != nil {
 		return "", "", nil, err
 	}
-	xp, err := expectString(obj, "extPanId")
+	extPANID, err = parseHexBytes(w.ExtPANID.value, "/node.extPanId", 8)
 	if err != nil {
 		return "", "", nil, err
 	}
-	if extPANID, err = parseHexBytes(xp, "/node.extPanId", 8); err != nil {
-		return "", "", nil, err
-	}
-	return format, networkName, extPANID, nil
+	return format, w.NetworkName.value, extPANID, nil
 }
 
-// Diagnostics fetches the /diagnostics array as-is, keys normalized
-// (getDiagnostics, OtbrRestClient.ts:234-251); [Translate] types an
-// entry.
-func (c *Client) Diagnostics(ctx context.Context) ([]any, error) {
-	body, _, err := c.fetchJSON(ctx, "/diagnostics")
+// Diagnostics fetches the records of /diagnostics (getDiagnostics,
+// OtbrRestClient.ts:234-251, with translation.ts:264-377). A field a record
+// does not carry, or carries in an unexpected shape, stays nil, the latter
+// logged at debug level on the [Config]'s Logger (a [BorderRouter] logs on
+// its [BorderRouterConfig].Logger); an entry that is not an object is left out.
+func (c *Client) Diagnostics(ctx context.Context) ([]thread.DiagnosticResponse, error) {
+	return c.diagnostics(ctx, c.logger)
+}
+
+func (c *Client) diagnostics(ctx context.Context, log *slog.Logger) ([]thread.DiagnosticResponse, error) {
+	entries, err := fetch(ctx, c, "/diagnostics", "an array", asList)
 	if err != nil {
 		return nil, err
 	}
-	list, ok := body.([]any)
-	if !ok {
-		return nil, protocolError("/diagnostics did not return a JSON array")
+	var out []thread.DiagnosticResponse
+	for _, e := range entries {
+		if r, ok := translateEntry(e, log); ok {
+			out = append(out, r)
+		}
 	}
-	return list, nil
+	return out, nil
 }
 
 // DatasetHex is the active and pending dataset as the border router
@@ -412,28 +389,7 @@ func (c *Client) Datasets(ctx context.Context) (DatasetHex, error) {
 
 // jsonString is #getJsonString (OtbrRestClient.ts:526-532).
 func (c *Client) jsonString(ctx context.Context, path string) (string, error) {
-	body, _, err := c.fetchJSON(ctx, path)
-	if err != nil {
-		return "", err
-	}
-	s, ok := body.(string)
-	if !ok {
-		return "", protocolError("GET %s did not return a string", path)
-	}
-	return s, nil
-}
-
-// jsonNumber is #getJsonNumber (OtbrRestClient.ts:534-540).
-func (c *Client) jsonNumber(ctx context.Context, path string) (float64, error) {
-	body, _, err := c.fetchJSON(ctx, path)
-	if err != nil {
-		return 0, err
-	}
-	n, ok := asNumber(body)
-	if !ok {
-		return 0, protocolError("GET %s did not return a number", path)
-	}
-	return n, nil
+	return fetch(ctx, c, path, "a string", asString)
 }
 
 // State fetches the node role from /node/state ("router", "leader",
@@ -456,31 +412,21 @@ func (c *Client) Rloc(ctx context.Context) (string, error) {
 
 // Rloc16 fetches /node/rloc16 (OtbrRestClient.ts:298-303).
 func (c *Client) Rloc16(ctx context.Context) (uint16, error) {
-	n, err := c.jsonNumber(ctx, "/node/rloc16")
-	if err != nil {
-		return 0, err
-	}
-	if n < 0 || n > math.MaxUint16 || n != math.Trunc(n) {
-		return 0, protocolError("GET /node/rloc16 out of range")
-	}
-	return uint16(n), nil
+	n, err := c.jsonUint(ctx, "/node/rloc16", math.MaxUint16)
+	return uint16(n), err //nolint:gosec // G115: bounded by jsonUint
 }
 
 // NumOfRouter fetches /node/num-of-router (OtbrRestClient.ts:305-310): an
 // integer within a byte, else [CodeProtocol] (review II, R2-P6-wire-2024).
 func (c *Client) NumOfRouter(ctx context.Context) (int, error) {
-	body, _, err := c.fetchJSON(ctx, "/node/num-of-router")
-	if err != nil {
-		return 0, err
-	}
-	if _, ok := asNumber(body); !ok {
-		return 0, protocolError("GET /node/num-of-router did not return a number")
-	}
-	n, ok := asUint(body, maxNumOfRouter)
-	if !ok {
-		return 0, protocolError("GET /node/num-of-router out of range")
-	}
-	return int(n), nil //nolint:gosec // G115: bounded by asUint
+	n, err := c.jsonUint(ctx, "/node/num-of-router", maxNumOfRouter)
+	return int(n), err //nolint:gosec // G115: bounded by jsonUint
+}
+
+// jsonUint is #getJsonNumber (OtbrRestClient.ts:534-540) for an integer
+// within [0, max].
+func (c *Client) jsonUint(ctx context.Context, path string, maxValue uint64) (uint64, error) {
+	return fetch(ctx, c, path, "an integer in its range", func(raw json.RawMessage) (uint64, bool) { return asUint(raw, maxValue) })
 }
 
 // maxNumOfRouter bounds a router count the border router reports. The
@@ -506,25 +452,24 @@ func (c *Client) ExtAddress(ctx context.Context) ([]byte, error) {
 	return c.hexEndpoint(ctx, "/node/ext-address", 8)
 }
 
-// ExtPANID fetches the 8-byte Extended PAN ID from /node/ext-panid
-// (OtbrRestClient.ts:319-324).
+// ExtPANID reads /node/ext-panid, 8 bytes (OtbrRestClient.ts:319-324).
 func (c *Client) ExtPANID(ctx context.Context) ([]byte, error) {
 	return c.hexEndpoint(ctx, "/node/ext-panid", 8)
 }
 
-// BorderAgentID fetches the 16-byte Border Agent ID from /node/ba-id
-// (OtbrRestClient.ts:326-333); [CodeUnsupported] on older firmware.
+// BorderAgentID reads /node/ba-id, 16 bytes (OtbrRestClient.ts:326-333);
+// [CodeUnsupported] on older firmware.
 func (c *Client) BorderAgentID(ctx context.Context) ([]byte, error) {
 	return c.hexEndpoint(ctx, "/node/ba-id", 16)
 }
 
 // LeaderData fetches /node/leader-data (OtbrRestClient.ts:335-351).
 func (c *Client) LeaderData(ctx context.Context) (thread.LeaderData, error) {
-	rec, err := c.record(ctx, "/node/leader-data")
+	w, err := fetchRecord[wireLeaderData](ctx, c, "/node/leader-data")
 	if err != nil {
 		return thread.LeaderData{}, err
 	}
-	return leaderData(rec, "/node/leader-data")
+	return w.leaderData(), nil
 }
 
 // dataset is #getDataset (OtbrRestClient.ts:509-519): nil on 204 or an
@@ -568,56 +513,37 @@ func (c *Client) CommissionerState(ctx context.Context) (string, error) {
 	return c.jsonString(ctx, "/node/commissioner/state")
 }
 
-// Joiners fetches the commissioner's pending joiners, keys normalized
-// (getJoiners, OtbrRestClient.ts:389-403).
-func (c *Client) Joiners(ctx context.Context) ([]any, error) {
-	body, _, err := c.fetchJSON(ctx, "/node/commissioner/joiner")
-	if err != nil {
-		return nil, err
-	}
-	list, ok := body.([]any)
-	if !ok {
-		return nil, protocolError("/node/commissioner/joiner did not return a JSON array")
-	}
-	return list, nil
+// Joiners fetches the commissioner's pending joiners, each as the border
+// router sent it (getJoiners, OtbrRestClient.ts:389-403).
+func (c *Client) Joiners(ctx context.Context) ([]json.RawMessage, error) {
+	return fetch(ctx, c, "/node/commissioner/joiner", "an array", asList)
 }
 
 // collection reads a collection response as an array, the bare form or
 // the JSON:API envelope {data: [...]} (asCollectionArray,
 // OtbrRestClient.ts:92-100).
-func collection(body any, where string) ([]any, error) {
-	if list, ok := body.([]any); ok {
-		return list, nil
+func collection(body json.RawMessage) ([]json.RawMessage, bool) {
+	if envelope, ok := asRecord[struct {
+		Data json.RawMessage `json:"data"`
+	}](body); ok {
+		body = envelope.Data
 	}
-	if obj, ok := body.(map[string]any); ok {
-		if list, ok := obj["data"].([]any); ok {
-			return list, nil
-		}
-	}
-	return nil, protocolError("%s did not return a JSON array", where)
+	return asList(body)
 }
 
 // DiagnosticsCollection fetches the post-2024 diagnostics collection
-// /api/diagnostics, keys normalized (getDiagnosticsCollection,
-// OtbrRestClient.ts:627-634). It holds what the border router's actions
-// last collected; the actions themselves (postAction, getAction,
-// clearDiagnostics) are not wrapped.
-func (c *Client) DiagnosticsCollection(ctx context.Context) ([]any, error) {
-	body, _, err := c.fetchJSON(ctx, "/api/diagnostics")
-	if err != nil {
-		return nil, err
-	}
-	return collection(body, "/api/diagnostics")
+// /api/diagnostics, each entry as the border router sent it
+// (getDiagnosticsCollection, OtbrRestClient.ts:627-634). It holds what the
+// border router's actions last collected; the actions themselves
+// (postAction, getAction, clearDiagnostics) are not wrapped.
+func (c *Client) DiagnosticsCollection(ctx context.Context) ([]json.RawMessage, error) {
+	return fetch(ctx, c, "/api/diagnostics", "an array", collection)
 }
 
-// Devices fetches the discovered-device directory /api/devices
-// (listDevices, OtbrRestClient.ts:636-640).
-func (c *Client) Devices(ctx context.Context) ([]any, error) {
-	body, _, err := c.fetchJSON(ctx, "/api/devices")
-	if err != nil {
-		return nil, err
-	}
-	return collection(body, "/api/devices")
+// Devices fetches the discovered-device directory /api/devices, each entry
+// as the border router sent it (listDevices, OtbrRestClient.ts:636-640).
+func (c *Client) Devices(ctx context.Context) ([]json.RawMessage, error) {
+	return fetch(ctx, c, "/api/devices", "an array", collection)
 }
 
 // DiagnosticsAPI is the diagnostics flavour a border router serves
@@ -626,8 +552,8 @@ type DiagnosticsAPI string
 
 // The diagnostics flavours.
 const (
-	// DiagnosticsAPICollection is the post-2024 action model under
-	// /api/diagnostics.
+	// DiagnosticsAPICollection is /api/diagnostics, where a request is an
+	// action (builds since 2024).
 	DiagnosticsAPICollection DiagnosticsAPI = "collection"
 	// DiagnosticsAPILegacy is the GET /diagnostics snapshot.
 	DiagnosticsAPILegacy DiagnosticsAPI = "legacy"
@@ -666,10 +592,10 @@ func (c *Client) setState(ctx context.Context, enable bool) error {
 	return c.mutate(ctx, http.MethodPut, "/node/state", "application/json", []byte(body))
 }
 
-// setDataset PUTs a dataset's TLVs as text/plain hex to the active or the
-// pending endpoint (setActiveDataset, setPendingDataset, #putDataset,
-// OtbrRestClient.ts:417-442, :521-524); [CodeConflict] when Thread is
-// active and the active dataset cannot be replaced in place.
+// setDataset PUTs the TLVs in hex, as text/plain, to one of the two dataset
+// endpoints (setActiveDataset, setPendingDataset, #putDataset,
+// OtbrRestClient.ts:417-442, :521-524). The border router refuses a new active
+// dataset while its Thread interface is up: [CodeConflict].
 func (c *Client) setDataset(ctx context.Context, pending bool, tlvs []byte) error {
 	path := "/node/dataset/active"
 	if pending {

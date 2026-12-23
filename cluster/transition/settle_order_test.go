@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package transition_test
 
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/transition"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestReplaceSettlesAfterTheImmediateValue (R2-C2-fsm-1401): an immediate
@@ -27,7 +28,7 @@ func TestReplaceSettlesAfterTheImmediateValue(t *testing.T) {
 		e := transition.New(transition.Config{
 			Manage:     true,
 			Properties: level,
-			Read: func(string) (float64, bool) {
+			Read: func(datatype.AttributeID) (float64, bool) {
 				mu.Lock()
 				defer mu.Unlock()
 				return value, true
@@ -40,17 +41,17 @@ func TestReplaceSettlesAfterTheImmediateValue(t *testing.T) {
 				}
 				return nil
 			},
-			Settled: func(string) {
+			Settled: func(datatype.AttributeID) {
 				mu.Lock()
 				defer mu.Unlock()
 				atSettl = append(atSettl, value)
 			},
 		})
-		if err := e.Start(transition.Transition{Name: "level", Rate: 253.0 / 15, Target: 254}); err != nil {
+		if err := e.Start(transition.Transition{Attribute: attrLevel, Rate: 253.0 / 15, Target: 254}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(time.Second)
-		if err := e.Start(transition.Transition{Name: "level", Target: 100}); err != nil {
+		if err := e.Start(transition.Transition{Attribute: attrLevel, Target: 100}); err != nil {
 			t.Fatal(err)
 		}
 		mu.Lock()

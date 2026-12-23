@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -120,7 +120,7 @@ func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterSe
 // fabric 1 to paths.
 func readsNothingSubscription(paths ...im.ConcreteAttributePath) (subTarget, *subscription.Subscription) {
 	target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
-	return target, &subscription.Subscription{ID: 7, FabricIndex: 1, AttributePaths: paths}
+	return target, &subscription.Subscription{ID: 7, FabricIndex: 1, AttributePaths: paths, State: &reportState{}}
 }
 
 func rootOnOffPath() im.ConcreteAttributePath {
@@ -325,53 +325,5 @@ func TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly(t *testing.T) {
 				t.Fatal("the subject refused every path at two observations of one ACL and one served set of paths is not found to read nothing")
 			}
 		})
-	})
-}
-
-// closingACL is an ACL source whose listing closes a subscription first:
-// the close lands between the reporter's look-up of its target and its
-// subject-access entry.
-type closingACL struct {
-	switchableACL
-	close func()
-}
-
-func (c *closingACL) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
-	if c.close != nil {
-		c.close()
-	}
-	return c.switchableACL.ListACL(ctx, fabricIndex)
-}
-
-// TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription (review II,
-// R2-P6-conc-0512): a subscription closed while its subject's access is
-// judged — after the close released its routing — keeps no subject-access
-// entry, which would otherwise outlive it for the process lifetime.
-func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		acl := &closingACL{}
-		acl.set(otherAdminEntry(0xA0AD))
-		b := newStartedBridge(t)
-		mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}})
-		b.AttachACLLister(acl)
-		if err := b.Reassemble(t.Context()); err != nil {
-			t.Fatalf("Reassemble: %v", err)
-		}
-		m := subscription.NewManager(subscription.Config{}, nil)
-		b.AttachSubscriptionManager(m)
-		sub, err := m.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: 1, PeerNodeID: datatype.NodeID(readsNothingSubject), SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
-			AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
-		acl.close = func() { _ = m.Close(sub.ID) }
-		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
-		if _, ok := b.reports.accessMap().Load(sub.ID); ok {
-			t.Fatal("a closed subscription keeps its subject-access entry")
-		}
 	})
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -222,14 +222,14 @@ type OTAPeer = mattercore.OTAPeer
 // OTAUpdateStatus is the status [Node.OnOTAProviderStatus] reports for a requestor ([mattercore.OTAUpdateStatus]).
 type OTAUpdateStatus = mattercore.OTAUpdateStatus
 
-// OTAApplier is the type of [OTAConfig].Applier: the requestor's consent and apply hooks ([mattercore.OtaApplier]).
-type OTAApplier = mattercore.OtaApplier
+// OTAApplier is the type of [OTAConfig].Applier: the requestor's consent and apply hooks ([mattercore.OTAApplier]).
+type OTAApplier = mattercore.OTAApplier
 
 // OTADownloadProtocol is the element type of [OTAConfig].TransferProtocols ([provdef.DownloadProtocolEnum]).
 type OTADownloadProtocol = provdef.DownloadProtocolEnum
 
-// OTAHTTPClient is the type of [OTAConfig].HTTPClient: the GET of an HTTPS download ([mattercore.OtaHTTPClient]); *http.Client implements it.
-type OTAHTTPClient = mattercore.OtaHTTPClient
+// OTAHTTPClient is the type of [OTAConfig].HTTPClient: the GET of an HTTPS download ([mattercore.OTAHTTPClient]); *http.Client implements it.
+type OTAHTTPClient = mattercore.OTAHTTPClient
 
 // The download protocols [OTAConfig].TransferProtocols takes
 // ([provdef.DownloadProtocolBdxSynchronous], [provdef.DownloadProtocolHttps]).

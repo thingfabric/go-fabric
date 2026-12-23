@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription_test
 
@@ -50,7 +50,7 @@ func TestReportSenderPanicDropsTheReportNotTheProcessW2B10(t *testing.T) {
 
 	var mu sync.Mutex
 	calls := 0
-	m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, _ subscription.Report) subscription.ReportOutcome {
+	m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, _ subscription.Report) {
 		mu.Lock()
 		calls++
 		n := calls
@@ -58,7 +58,6 @@ func TestReportSenderPanicDropsTheReportNotTheProcessW2B10(t *testing.T) {
 		if n == 1 {
 			panic("host encoder left a container open")
 		}
-		return subscription.Sent
 	})
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
@@ -107,7 +106,7 @@ func TestFlushSenderPanicDropsTheFlushNotTheProcessW2B10(t *testing.T) {
 
 	var mu sync.Mutex
 	var flushes, reports int
-	m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+	m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) {
 		mu.Lock()
 		defer mu.Unlock()
 		if r.Flush {
@@ -115,7 +114,6 @@ func TestFlushSenderPanicDropsTheFlushNotTheProcessW2B10(t *testing.T) {
 			panic("host encoder left a container open")
 		}
 		reports++
-		return subscription.Sent
 	})
 	args := defaultArgs()
 	sub, err := m.Subscribe(args)

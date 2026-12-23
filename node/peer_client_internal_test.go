@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -108,14 +108,20 @@ func TestFabricUpdateEndsAHandshakeInFlight(t *testing.T) {
 }
 
 // clientSessionTo opens a secure session of the node's configured client
-// stack to addr and adopts it into the peer set: a session the node opened.
+// stack, id telling its keys and the peer's id apart, to addr and adopts it into the peer set: a session the node opened.
 // Nobody answers at its address, so a failed send does not count as the
 // peer's loss (SuppressPeerLoss): only the sweep under test closes it.
 func clientSessionTo(t *testing.T, n *Node, id uint16, addr exchange.PeerAddress) *exchange.Session {
 	t.Helper()
 	key := bytes.Repeat([]byte{byte(id)}, 16)
+	// The id is the node's to give: the client stack's sessions share the
+	// session table's id space.
+	local, err := n.client.exchanges.AllocateSessionID(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	s, err := n.client.exchanges.NewSecureSession(exchange.SecureSessionConfig{
-		ID: datatype.SessionID(id), Route: route.UDP(netip.MustParseAddrPort("[::1]:5540")), FabricIndex: addr.FabricIndex,
+		ID: local, Route: route.UDP(netip.MustParseAddrPort("[::1]:5540")), FabricIndex: addr.FabricIndex,
 		Channel:          channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: addr.NodeID, PeerSessionID: datatype.SessionID(0x7000 + id)},
 		SuppressPeerLoss: true,
 	})
@@ -175,20 +181,4 @@ func TestClientSessionCommandGetsItsResponse(t *testing.T) {
 			t.Error("the invoking session's peer outlived the response")
 		}
 	})
-}
-
-// TestClientServerStampsTheSessionIdentity: a request on a client-stack
-// session carries the *exchange.Session as its identity and no bridge id
-// (review II, Fable R2-1).
-func TestClientServerStampsTheSessionIdentity(t *testing.T) {
-	t.Parallel()
-	n := clientNode(t)
-	s := clientSessionTo(t, n, 0x0304, exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77})
-	ctx := n.clientServerConfig().RequestContext(context.Background(), s)
-	if got, _ := mattercore.InvokeSessionFromContext(ctx).(*exchange.Session); got != s {
-		t.Errorf("identity %v, want the session", mattercore.InvokeSessionFromContext(ctx))
-	}
-	if id := mattercore.InvokeSessionIDFromContext(ctx); id != 0 {
-		t.Errorf("bridge id %d stamped on a client-stack request", id)
-	}
 }

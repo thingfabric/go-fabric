@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from cie-rgb-converter, Copyright 2017 www.usolved.net, MIT.
 
 package colorcontrol
 
@@ -26,6 +26,11 @@ import (
 // 0..1, colour temperature in mireds; the cluster/light server maps them to
 // and from the attributes' Matter ranges. They live beside the generated
 // definition so a declaration-only host converts without a server package.
+//
+// The formulas and matrices of RGBToXY and XYToRGB matter.js takes from
+// cie-rgb-converter cie_rgb_converter.js (MIT, Copyright (c) 2017
+// www.usolved.net; ColorConversionUtils.ts:162, ColorConversionUtils.ts:189 at
+// effbe2151).
 
 // HSVToXY is matter.js hsvToXy: hue (0..360) and saturation (0..1) at full
 // value to CIE x/y, each cropped to 0..1.

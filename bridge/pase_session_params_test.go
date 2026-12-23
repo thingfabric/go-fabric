@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -12,16 +12,14 @@ import (
 
 // TestPaseAdapterAdvertisesDefaultSessionParameters: with nothing
 // configured, PBKDFParamResponse tag 5 carries the same parameters Sigma2
-// advertises (matter.js PaseServer.ts:151 and CaseServer.ts:272 both send
+// advertises (matter.js PaseServer.ts:158 and CaseServer.ts:280 both send
 // `sessions.sessionParameters`), and a host's structure replaces them.
 func TestPaseAdapterAdvertisesDefaultSessionParameters(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := make([]byte, spake2.PBKDFRandomSize)
-	respond := func() spake2.PBKDFParamResponse {
+	respond := func(stated *sessionparams.Parameters) spake2.PBKDFParamResponse {
 		t.Helper()
+		a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1, SessionParameters: stated})
 		_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)))
 		if err != nil {
 			t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -32,16 +30,14 @@ func TestPaseAdapterAdvertisesDefaultSessionParameters(t *testing.T) {
 		}
 		return resp
 	}
-	if got, want := respond().ResponderSessionParams, DefaultSessionParameters(); got == nil || *got != want {
+	if got, want := respond(nil).ResponderSessionParams, DefaultSessionParameters(); got == nil || *got != want {
 		t.Fatalf("default tag 5 = %+v, want %+v", got, want)
 	}
 	custom := SessionParametersFor(sessionparams.TransportTCPServer, 0)
-	a.SetResponderSessionParams(&custom)
-	if got := respond().ResponderSessionParams; got == nil || *got != custom || got.MaxTCPMessageSize != sessionparams.DefaultMaxTCPMessageSize {
+	if got := respond(&custom).ResponderSessionParams; got == nil || *got != custom || got.MaxTCPMessageSize != sessionparams.DefaultMaxTCPMessageSize {
 		t.Fatalf("configured tag 5 = %+v, want %+v", got, custom)
 	}
-	a.SetResponderSessionParams(&sessionparams.Parameters{})
-	if got := respond().ResponderSessionParams; got != nil {
+	if got := respond(&sessionparams.Parameters{}).ResponderSessionParams; got != nil {
 		t.Fatalf("empty structure must omit tag 5, got %+v", got)
 	}
 }

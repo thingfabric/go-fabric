@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Tests for Matter §5.1 Manual Pairing Code and §5.7 QR Onboarding Payload
-// per the Matter Core Specification 1.5.1.
+// Tests for Matter §5.1.4 Manual Pairing Code and §5.1.3 QR Code
+// per the Matter Core Specification 1.6.1.
 package setup
 
 import (
@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// base38AlphabetSet is the set of allowed base38 characters per §5.7.4.
+// base38AlphabetSet is the set of allowed base38 characters per §5.1.3.1.
 const base38AlphabetSet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 
 // ----------------------------------------------------------------------------

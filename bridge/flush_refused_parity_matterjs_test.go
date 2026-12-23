@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
 // Ports by meaning of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at db91886c:
+// packages/node/test/node/ServerSubscriptionTest.ts at effbe2151:
 // "terminates when the peer refuses a report sent during a shutdown close"
 // (:279-305). matter.js marks the subscription terminated when the peer
 // answers a report with an error status, "even during a shutdown close"
 // (packages/node/src/node/server/ServerSubscription.ts:976-989 at
-// db91886c), and as the closing subscription awaits its flush before it
+// effbe2151), and as the closing subscription awaits its flush before it
 // emits cancelled (:861-864, :872), the record of a subscription whose
 // flush report was refused is dropped
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts
@@ -38,9 +38,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 	flushing := func(t *testing.T, base uint16) (*undeliveredReportRig, *memSubscriptionStore, uint16, <-chan struct{}) {
 		t.Helper()
 		r := newUndeliveredReportRig(t, base)
-		r.dev.br.resumption.mu.Lock()
-		st, ok := r.dev.br.resumption.storeLocked().(*memSubscriptionStore)
-		r.dev.br.resumption.mu.Unlock()
+		st, ok := resumptionStoreOf(r.dev.br).(*memSubscriptionStore)
 		if !ok {
 			t.Fatal("no in-memory subscription store")
 		}
@@ -60,13 +58,8 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		}()
 		var exch datatype.ExchangeID
 		settle(t, "the flush report waiting for its StatusResponse", func() bool {
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					exch, found = ek.ExchangeID, true
-				}
-				return !found
-			})
+			key, found := r.dev.br.routing.reportWait(r.reportSID)
+			exch = key.ExchangeID
 			return found
 		})
 		return r, st, uint16(exch), flushed
@@ -84,7 +77,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r, st, exch, flushed := flushing(t, 0x1801)
-			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, contract.StatusInvalidSubscription) {
+			if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: r.reportSID, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusInvalidSubscription) {
 				t.Fatal("the refusal found no waiting flush report")
 			}
 			<-flushed
@@ -96,7 +89,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 			}
 			// The shutdown closed the advertiser before the flush in matter.js
 			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-332,
-			// :356-357 at db91886c): a refused flush announces nothing.
+			// :356-357 at effbe2151): a refused flush announces nothing.
 			if reannounced(r) {
 				t.Fatal("a refused flush report re-announced the fabric")
 			}
@@ -119,7 +112,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r, st, exch, flushed := flushing(t, 0x1805)
-			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, contract.StatusSuccess) {
+			if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: r.reportSID, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusSuccess) {
 				t.Fatal("the answer found no waiting flush report")
 			}
 			<-flushed

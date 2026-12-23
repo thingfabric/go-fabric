@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -63,8 +63,7 @@ func TestResumeRecordOfTheWrongShapeIsAMiss(t *testing.T) {
 		// (R2-C2-sec-0101), which the control must not hit.
 		id := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 		id.FabricIndex = 1
-		r := NewResponder(id, testVerifier{}, 0x2001)
-		r.SetResumptionStore(store)
+		r := NewResponder(ResponderConfig{Identity: id, Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 		res, err := r.ProcessSigma1(s1)
 		if err != nil {
 			t.Fatalf("ProcessSigma1: %v", err)

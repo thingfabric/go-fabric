@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -26,19 +26,28 @@ type StatusCodeError interface {
 	Error() string
 }
 
+// StatusOf is the status err answers with: the one it carries
+// ([StatusCodeError]), FAILURE for an error that carries none.
+func StatusOf(err error) contract.Status {
+	if sce, ok := errors.AsType[StatusCodeError](err); ok {
+		return sce.MatterStatusCode()
+	}
+	return contract.StatusFailure
+}
+
 // MatterClusterStatusError extends [StatusCodeError] with the
-// cluster-specific status (Matter §10.6.2.2 Table 53) an error carries
+// cluster-specific status (Matter §10.6.17) an error carries
 // beside its IM status. When the dispatcher finds it via errors.As and
 // MatterClusterStatus reports one, it encodes StatusIB with both
 // Status and ClusterStatus; without one, the IM status alone.
 //
-// Use case: AdministratorCommissioning §11.19.7.3 PAKEParameterError,
+// Use case: AdministratorCommissioning §11.19.6.1 PAKEParameterError,
 // FAILURE with the cluster status 0x03 — a server spells it with
 // cluster/spec's ClusterErrorf.
 type MatterClusterStatusError interface {
 	StatusCodeError
 	// MatterClusterStatus returns the cluster-specific status code to
-	// embed in StatusIB.ClusterStatus per Matter Core Spec §10.6.2.2,
+	// embed in StatusIB.ClusterStatus per Matter Core Spec §10.6.17,
 	// and whether the error carries one.
 	MatterClusterStatus() (uint8, bool)
 }
@@ -66,7 +75,7 @@ func (unsupportedCommandError) Is(target error) bool {
 }
 
 // ErrUnsupportedCommand is the sentinel [UnsupportedCommandf] values
-// match under errors.Is. Matter §10.6.7.4 UnsupportedCommand (0x81).
+// match under errors.Is. Matter §8.10.1 UnsupportedCommand (0x81).
 var ErrUnsupportedCommand StatusCodeError = unsupportedCommandError{"im: unsupported command"}
 
 // UnsupportedCommandf builds an error that carries the message verbatim
@@ -76,7 +85,7 @@ func UnsupportedCommandf(format string, args ...any) error {
 	return unsupportedCommandError{msg: fmt.Sprintf(format, args...)}
 }
 
-// StatusIB tag numbers (Matter Core Spec §10.6.2).
+// StatusIB tag numbers (Matter Core Spec §10.6.17).
 const (
 	tagStatusIBStatus        uint8 = 0
 	tagStatusIBClusterStatus uint8 = 1
@@ -112,7 +121,7 @@ func (s StatusIB) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // integer of at most 8 bits. A wider value is refused, never masked — a
 // masked 0x100 would read as Success. chip refuses it the same way
 // (src/app/MessageDef/StatusIB.cpp:55-60 with
-// src/lib/core/TLVReader.cpp:204-214 at 6170af84,
+// src/lib/core/TLVReader.cpp:207-217 at 043d5633,
 // CHIP_ERROR_INVALID_INTEGER_VALUE); matter.js reads both as a 32-bit enum
 // (packages/types/src/protocol/types/TlvStatus.ts:15-16,
 // packages/types/src/tlv/TlvNumber.ts:303 at effbe2151) and keeps the

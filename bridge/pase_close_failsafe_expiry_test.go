@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -125,10 +125,9 @@ func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 // that wired nothing for it — no node facade, no fail-safe-expiry hook.
 // Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
-// (rollback: "1. Terminate any open PASE secure session by clearing any
-// associated Secure Session Context at the Server" → closePaseSession,
-// :191-196). Before, the close was the host's call from its own hook, and a
-// host that did not make it kept the commissioning channel's implicit
+// (rollback, step 2 of the cleanup in Core §11.10.7.2, numbered 1 there: an
+// open PASE session ends → closePaseSession, :191-196). Before, the close
+// was the host's call from its own hook, and a host that did not make it kept the commissioning channel's implicit
 // Administer open (review II, R2-P0-sec-A03, owner decision 9).
 func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
@@ -208,8 +207,7 @@ func TestFailSafeExpiredAfterItsInteractionClosesAtOnce(t *testing.T) {
 // to the bridge closes the PASE sessions when it is revoked, for a host
 // that wired no PaseSessionCloser. Mirrors matter.js
 // packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at effbe2151 (revokeCommissioning, "Step 1: Regardless of window state —
-// terminate PASE sessions" → getPaseSession().initiateClose()).
+// at effbe2151 (revokeCommissioning: getPaseSession().initiateClose()).
 func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	t.Run("no closer wired", func(t *testing.T) {
@@ -275,7 +273,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 // countingPaseCloser is a host's PaseSessionCloser that closes nothing.
 type countingPaseCloser struct{ calls int }
 
-func (c *countingPaseCloser) ClosePaseSessions(context.Context) error {
+func (c *countingPaseCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	c.calls++
-	return nil
+	return nil, nil
 }

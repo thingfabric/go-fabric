@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package refusalcheck guards how a test asserts that a cluster server
 // refuses a write or a command: by the status it answers, not by "some

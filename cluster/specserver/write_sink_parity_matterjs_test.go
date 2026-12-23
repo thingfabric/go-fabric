@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -19,7 +19,7 @@ import (
 // the server holds reaches no Sink, stores nothing and answers unchanged;
 // a write of another value reaches the Sink, then the store, and answers
 // changed. matter.js emits neither `$Changing` for a field whose value
-// equals the held one (Datasource.ts:1615-1616 at db91886c,
+// equals the held one (Datasource.ts:1615-1616 at effbe2151,
 // #computePreCommitChange) nor `$Changed` (:1695, #noteIfChanged), and
 // stores only the noted fields (:1663-1667) — a write of the held value
 // reaches no observer.
@@ -76,7 +76,7 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 // stored value moved and nothing for a write of the held value, the same
 // verdict MatterWrite gives; a refused write names nothing and
 // carries its error. matter.js notes a name in a commit's change list only
-// when its value differs (Datasource.ts:1692-1700 at db91886c).
+// when its value differs (Datasource.ts:1692-1700 at effbe2151).
 func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -117,7 +117,7 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 // part of the write's commit — named beside the written attribute — and
 // the server's version advances once for the write, not once per Set.
 // matter.js advances a datasource's version once per transaction for every
-// field it noted (Datasource.ts:1672-1673, :1692-1700 at db91886c).
+// field it noted (Datasource.ts:1672-1673, :1692-1700 at effbe2151).
 func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 	t.Parallel()
 	sk := &siblingSink{}

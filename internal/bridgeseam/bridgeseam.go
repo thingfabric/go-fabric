@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package bridgeseam carries the one-way seams through which packages of
 // this module reach bridge internals that are not public API: the
@@ -26,10 +26,12 @@
 package bridgeseam
 
 import (
+	"context"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
-	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 )
 
@@ -60,24 +62,24 @@ type Bridge interface {
 	// hands it the commissionee side's signals (internal/pairsignal);
 	// nil removes it.
 	SetPairingSink(sink pairsignal.Sink)
-	// OnWindowTransition registers fn on the attached commissioning
-	// window's transitions, with the bridge.WindowState each transition
-	// left, taken where it changed; a no-op stop when no window is
-	// attached.
-	OnWindowTransition(fn func(state any)) (stop func())
+	// ReopenOwnWindow is the attached commissioning window's
+	// OpenOwnWindow for the default time that leaves a PASE lockout in
+	// force: the node brings its window back after too many failed
+	// attempts closed another one.
+	ReopenOwnWindow(ctx context.Context) error
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string
 }
 
-// Adapter is the test-support view of a *bridge.CaseAdapter.
+// Adapter is the view node's internal tests have of a *bridge.CaseAdapter; a
+// host installs a session from the [sigma.Established] value its callback
+// receives.
 type Adapter interface {
-	// Responder returns the responder the adapter wraps as it stands when
-	// read, nil when it holds none. Test support for node's internal
-	// tests, which read the session id a handshake staked and the
-	// parameters the responder announces; a host installs a session from
-	// the [sigma.Established] value its callback receives instead.
-	Responder() *sigma.Responder
+	// StakedSessionID is the session id set aside for the adapter's handshake.
+	StakedSessionID() datatype.SessionID
+	// SessionParameters are those the adapter's responder states, nil for none.
+	SessionParameters() *sessionparams.Parameters
 }
 
 // The resolvers. Each is set by bridge's init; nil until that package is

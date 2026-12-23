@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -42,7 +42,7 @@ type Snapshot struct {
 	// (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
 	// load, :109-130 assignNumber;
 	// packages/node/src/node/server/ServerEndpointInitializer.ts:59-65
-	// eraseDescendant, :67-69 deactivateDescendant at db91886c). The
+	// eraseDescendant, :67-69 deactivateDescendant at effbe2151). The
 	// owner erases a number with [Store.RemoveEndpoint].
 	Endpoints []Spec
 }
@@ -154,10 +154,10 @@ type Endpoint struct {
 	// chip bridge-app sets parentEndpointId = 1 for every bridged
 	// endpoint via AddDeviceEndpoint(..., parentEndpointId). matter.js
 	// establishes the same relationship via aggregator.add(child).
-	// Per Matter §9.5.3, ParentEndpoint is optional for flat bridges
-	// (all bridged directly under Aggregator) but chip populates it
-	// for every bridged endpoint. We mirror chip's behaviour.
-	// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
+	// A flat bridge (all bridged directly under the Aggregator) could do
+	// without the parent; chip populates it for every bridged endpoint,
+	// and so does this module.
+	// Mirrors chip examples/bridge-app/linux/main.cpp:265-280
 	// AddDeviceEndpoint(..., parentEndpointId=1).
 	ParentEndpointID datatype.EndpointNumber
 	// HasParentEndpointID is true when ParentEndpointID carries a
@@ -181,8 +181,8 @@ type Endpoint struct {
 	// this endpoint (Core § 9.2.6), as declared ("PhysicalInputs",
 	// "LanguageLocale"): what describes the product rather than the
 	// topology, so [ValidateDeviceTypes] cannot derive it. Stating one
-	// makes it true, which can make a requirement mandatory; a name that
-	// names no condition in the endpoint's scope is reported. Carried from
+	// makes it true, which can make a requirement mandatory; a name unknown in
+	// the endpoint's scope is reported. Carried from
 	// [Spec.DeviceConditions], and on the root from
 	// [Config.RootDeviceConditions]. Mirrors matter.js
 	// Endpoint.Options.deviceConditions.
@@ -260,7 +260,7 @@ type Endpoint struct {
 	// DataVersion trackers and keeps the key's controller-written state
 	// ([keyState]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:763 at
-	// db91886c (version sampled once per Datasource, bound to the
+	// effbe2151 (version sampled once per Datasource, bound to the
 	// behavior's lifetime) / :1672-1673 (increment per committed change,
 	// advanceVersion :856-865). The root and
 	// the Aggregator an [Assembler] builds carry its own root and
@@ -371,7 +371,8 @@ func (e *Endpoint) endpointState() *endpointState {
 
 // SameInstance reports whether e serves the instance prev served: false
 // when the assembler bound both to a key and the host put a new instance
-// behind the key in between ([Spec.Instance]), or when they serve
+// behind the key in between ([Spec.Instance]) or gave it another UniqueID
+// ([Spec.BridgedBasicInformation]), or when they serve
 // different keys. An endpoint the assembler did not bind to a key — the
 // root, the Aggregator, a bare one — is never a new instance. The bridge
 // announces an endpoint whose instance changed as it announces an added
@@ -441,7 +442,10 @@ type endpointState struct {
 	// instance is the [Spec.Instance] the state was bound for; assembled
 	// is set on a state the registry bound (never on a bare endpoint's
 	// private one). The registry's mu guards instance.
+	// uniqueID is the UniqueID it was bound for, a part's that of its
+	// bridged endpoint; it never changes.
 	instance  any
+	uniqueID  string
 	assembled bool
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
@@ -551,10 +555,10 @@ func newEndpointState(clk clock.Clock) *endpointState {
 
 // renewed returns a state for a new instance behind s's key: new
 // DataVersion trackers, first read at a new random value (as matter.js
-// samples a new version per Datasource, Datasource.ts:763 at db91886c),
+// samples a new version per Datasource, Datasource.ts:763 at effbe2151),
 // no kept servers, and s's key state.
-func (s *endpointState) renewed(instance any) *endpointState {
-	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
+func (s *endpointState) renewed(instance any, uniqueID string) *endpointState {
+	return &endpointState{keyState: s.keyState, instance: instance, uniqueID: uniqueID, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
 }
 
 // bumpWritten advances s's version of clusterID after a write changed
@@ -666,7 +670,9 @@ func newEndpointStateRegistry(clk clock.Clock) *endpointStateRegistry {
 // stateFor returns the state for key, creating it on first use, and the
 // instance the host put behind it ([Spec.Instance]). The returned pointer
 // is stable for key across the registry's lifetime while the instance
-// stays. For a new instance it returns a renewed state ([endpointState.renewed]).
+// stays. For a new instance, or another uniqueID — another device by the
+// identity the wire knows it by — it returns a renewed state
+// ([endpointState.renewed]).
 // What the call would change in the registry — the first use's state, an
 // instance adopted by a state served without one, a new instance's state —
 // is install: the caller runs it at the topology's commit
@@ -674,13 +680,13 @@ func newEndpointStateRegistry(clk clock.Clock) *endpointStateRegistry {
 // it was (issue #605). install is nil when nothing is to be installed.
 // first reports the first use's state: no other topology reaches it
 // before its install.
-func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpointState, install func(), first bool) {
+func (r *endpointStateRegistry) stateFor(key SourceKey, instance any, uniqueID string) (st *endpointState, install func(), first bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.states[key]
 	if s == nil {
 		s = newEndpointState(r.clock)
-		s.instance, s.assembled = instance, true
+		s.instance, s.uniqueID, s.assembled = instance, uniqueID, true
 		return s, func() {
 			r.mu.Lock()
 			if r.states[key] == nil {
@@ -689,7 +695,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 			r.mu.Unlock()
 		}, true
 	}
-	if !newInstance(s.instance, instance) {
+	if s.uniqueID == uniqueID && !newInstance(s.instance, instance) {
 		if s.instance != nil || instance == nil {
 			return s, nil, false
 		}
@@ -701,7 +707,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 			r.mu.Unlock()
 		}, false
 	}
-	fresh := s.renewed(instance)
+	fresh := s.renewed(instance, uniqueID)
 	return fresh, func() {
 		r.mu.Lock()
 		if r.states[key] == s {
@@ -758,7 +764,7 @@ func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.Dat
 // BumpClusterDataVersion advances the per-(endpoint, cluster)
 // DataVersion after a state change so DataVersionFilters miss and
 // subscribers receive the fresh value. Mirrors matter.js
-// Datasource.ts:856-865 at db91886c (advanceVersion), which a commit that
+// Datasource.ts:856-865 at effbe2151 (advanceVersion), which a commit that
 // changed a property calls once (:1672-1673); past 0xFFFF_FFFF it wraps to
 // 0 there (:862-864), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).
@@ -835,7 +841,7 @@ func (e *Endpoint) SetHostName(ctx context.Context, name string) (served bool) {
 // the attribute ([mattercore.BridgedDeviceBasicInformation.SetReachable]).
 // changed reports whether the value changed. Mirrors matter.js, where the
 // host sets the bridged server's reachable state and the server emits the
-// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at db91886c).
+// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at effbe2151).
 // ctx is the host's: entered as every host setter enters it, it is the
 // context the listeners and the event emitter see.
 func (e *Endpoint) SetReachable(ctx context.Context, reachable bool) (changed bool) {
@@ -861,7 +867,7 @@ func (e *Endpoint) ConfigurationVersion() uint32 {
 // [Spec.ConfigurationVersion]); the cluster's server reports the change.
 // It does not raise the bridge's version: bridge.Bridge.IncreaseConfigurationVersion
 // is the entry that does (matter.js BridgedDeviceBasicInformationServer.ts:79-88
-// at db91886c). A version not enabled refuses with
+// at effbe2151). A version not enabled refuses with
 // [mattercore.ErrConfigurationVersionNotEnabled]. ctx is the host's:
 // entered as every host setter enters it, it is the context the
 // listeners see.
@@ -928,19 +934,18 @@ func (e *Endpoint) IsBare() bool {
 // bridged endpoint.
 func (e *Endpoint) IsAggregator() bool { return e.Aggregator }
 
-// Topology is the assembled output: an ordered list of endpoints
-// and the bridge metadata used to populate the BasicInformation
-// cluster on the root endpoint.
+// Topology is the assembled output: an ordered list of endpoints, and the
+// bridge metadata for the root endpoint's BasicInformation.
 type Topology struct {
 	// Endpoints is the assembled list. Index 0 is always the root
 	// bridge endpoint; the rest are bridged endpoints sorted by
 	// endpoint_id ascending.
 	Endpoints []*Endpoint
 	// VendorID is the bridge's IANA-assigned vendor identifier
-	// (BasicInformation.VendorID, Matter §11.1.5.2).
+	// (BasicInformation.VendorID, Matter §11.1.5.3).
 	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier
-	// (BasicInformation.ProductID, Matter §11.1.5.4).
+	// (BasicInformation.ProductID, Matter §11.1.5.5).
 	ProductID uint16
 	// CommissionsOverBLE states that the node commissions over Bluetooth
 	// LE (a node with a BLE radio, node.Network.GATT): the node condition
@@ -1085,7 +1090,7 @@ func (e *Endpoint) ForgetFabricScenes(fabricIndex datatype.FabricIndex) {
 // the scene from its own logic ([mattercore.SceneInvalidator]: the OnOff,
 // LevelControl and ColorControl servers with their scenes port) is left
 // to do so: matter.js's OnOffServer invalidates only when OnOff changes
-// (OnOffServer.ts:97-100, :119-122), its LevelControlServer and
+// (OnOffServer.ts:98-101, :120-123), its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
 //
 //nolint:contextcheck // the scene table's invalidation is a module-to-module seam without a context (core.ScenesState.InvalidateCurrentScene)

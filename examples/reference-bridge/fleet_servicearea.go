@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -34,11 +34,11 @@ const (
 
 // vacuumArea is the vacuum's ServiceArea, served on the vacuum's endpoint:
 // MAPS and PROG with CurrentArea, EstimatedEndTime and SkipArea, as
-// matter.js's RVC test node enables it (RvcTestInstance.ts:38,
-// TestServiceAreaServer.with(Maps, ProgressReporting)). The device's
-// decisions are that node's (support/chip-testing/src/cluster/
-// TestServiceAreaServer.ts): no selection while cleaning, no skip while
-// idle, and every Progress entry Skipped when the run mode returns to
+// matter.js's RVC test node enables it (RvcTestInstance.ts:38, the
+// EstimatedEndTime; TestServiceAreaServer.ts:11-14, the two features, at
+// effbe2151). The device's decisions are that node's
+// (support/chip-testing/src/cluster/TestServiceAreaServer.ts:20-74): no
+// selection while cleaning, no skip while idle, and every Progress entry Skipped when the run mode returns to
 // Idle.
 type vacuumArea struct {
 	v *demoVacuum
@@ -133,7 +133,7 @@ func (a *vacuumArea) skipAll(ctx context.Context) {
 // is Cleaning (TestServiceAreaServer.selectAreas).
 func (a *vacuumArea) SelectAreas(ctx context.Context, areas []uint32) (status sadef.SelectAreasStatus, text string, err error) {
 	if a.runMode(ctx) == rvcCleaning {
-		return sadef.SelectAreasStatusInvalidInMode, "Cleaning mode does not support area selection", nil
+		return sadef.SelectAreasStatusInvalidInMode, "no areas to choose in this cleaning mode", nil
 	}
 	slog.Info("vacuum.areas", slog.String("device", a.v.name), slog.Any("areas", areas))
 	return sadef.SelectAreasStatusSuccess, "", nil
@@ -143,7 +143,7 @@ func (a *vacuumArea) SelectAreas(ctx context.Context, areas []uint32) (status sa
 // area's Progress entry becomes Skipped (TestServiceAreaServer.skipArea).
 func (a *vacuumArea) SkipArea(ctx context.Context, area uint32) (status sadef.SkipAreaStatus, text string, err error) {
 	if a.runMode(ctx) == rvcIdle {
-		return sadef.SkipAreaStatusInvalidInMode, "Idle mode does not support area skipping", nil
+		return sadef.SkipAreaStatusInvalidInMode, "there is no area to skip while idle", nil
 	}
 	srv, _ := a.servers()
 	progress := srv.Get(ctx).Progress

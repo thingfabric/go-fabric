@@ -56,8 +56,9 @@ Prerequisites:
   new release finds fixed or justified in the same commit.
 
 `make help` lists the targets; `make ci` runs what the pipeline runs
-offline, `make ci-net` the four guards that read a clone at a pinned commit
-(`cite-check`, `testparity-snapshot-check`, `chipdm-check`). `TestMakeCIRunsWhatCIRuns`
+offline, `make ci-net` the six guards that read a clone at a pinned commit
+(`cite-check`, `header-check`, `testparity-snapshot-check`,
+`pinned-examples-check`, `chipdm-check`, `chipcases-check`). `TestMakeCIRunsWhatCIRuns`
 (`script/requiredchecks`) holds both to `ci.yml`; `test-32bit` (a Linux host)
 and `workflow-lint` (zizmor) stay outside them.
 
@@ -102,8 +103,13 @@ explains the rest.
 
   ```go
   // SPDX-License-Identifier: Apache-2.0
-  // Copyright (C) 2026 SukramJ.
+  // Copyright (C) 2026 The go-fabric Authors.
   ```
+
+  A file with portions of matter.js, connectedhomeip or matterjs-server names
+  them on the second line; `make headers` sets it from what the file says
+  (`script/headercheck`). A contributor who wants to be named adds themselves
+  to [`AUTHORS`](./AUTHORS) in the pull request.
 
 ## Matter-side changes
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -61,7 +61,7 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 		t.Fatal(err)
 	}
 	// Key set 0x10 and a GroupKeyMap binding groups 1..5 to it.
-	if _, err := gkm.MatterInvoke(f.ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
+	if _, err := gkm.MatterInvoke(f.ctx, 0x00, keySetWrite(keySet{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 	})); err != nil {
 		t.Fatal(err)
@@ -105,9 +105,9 @@ func (f *groupsFixture) addGroup(t *testing.T, srv *core.Groups, gid uint16, nam
 	if status != contract.StatusSuccess {
 		t.Fatalf("AddGroup(%d) failed: %v", gid, status)
 	}
-	r := resp.(core.AddGroupResponse)
-	if r.GroupID != datatype.GroupID(gid) {
-		t.Fatalf("AddGroupResponse.GroupID = %d, want %d", r.GroupID, gid)
+	r := resp.(groupsdef.AddGroupResponse)
+	if r.GroupId != datatype.GroupID(gid) {
+		t.Fatalf("AddGroupResponse.GroupId = %d, want %d", r.GroupId, gid)
 	}
 	return r.Status
 }
@@ -175,15 +175,15 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f := newGroupsFixture(t, 0)
 		f.addGroup(t, f.ep3, 1, "Kitchen")
 		resp, _ := f.invoke(t, f.ep3, 0x01, groupsdef.ViewGroupRequest{GroupId: 1})
-		if r := resp.(core.ViewGroupResponse); r.Status != contract.StatusSuccess || r.GroupName != "Kitchen" {
+		if r := resp.(groupsdef.ViewGroupResponse); r.Status != contract.StatusSuccess || r.GroupName != "Kitchen" {
 			t.Errorf("ViewGroup = %+v", r)
 		}
 		resp, _ = f.invoke(t, f.ep4, 0x01, groupsdef.ViewGroupRequest{GroupId: 1})
-		if r := resp.(core.ViewGroupResponse); r.Status != contract.StatusNotFound || r.GroupName != "" {
+		if r := resp.(groupsdef.ViewGroupResponse); r.Status != contract.StatusNotFound || r.GroupName != "" {
 			t.Errorf("ViewGroup on a non-member endpoint = %+v, want NotFound", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x01, groupsdef.ViewGroupRequest{GroupId: 0})
-		if r := resp.(core.ViewGroupResponse); r.Status != contract.StatusConstraintError {
+		if r := resp.(groupsdef.ViewGroupResponse); r.Status != contract.StatusConstraintError {
 			t.Errorf("ViewGroup(0) = %+v, want ConstraintError", r)
 		}
 	})
@@ -195,12 +195,12 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f.addGroup(t, f.ep3, 1, "")
 		f.addGroup(t, f.ep4, 3, "")
 		resp, _ := f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{})
-		r := resp.(core.GetGroupMembershipResponse)
-		if r.Capacity != 0xFE-2 || !slices.Equal(r.GroupList, []datatype.GroupID{1, 2}) {
+		r := resp.(groupsdef.GetGroupMembershipResponse)
+		if r.Capacity.Value != 0xFE-2 || !slices.Equal(r.GroupList, []datatype.GroupID{1, 2}) {
 			t.Errorf("all groups = %+v, want capacity 0xFC and [1 2]", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{GroupList: []datatype.GroupID{3, 2, 9}})
-		if r := resp.(core.GetGroupMembershipResponse); !slices.Equal(r.GroupList, []datatype.GroupID{2}) || r.Capacity != 0xFC {
+		if r := resp.(groupsdef.GetGroupMembershipResponse); !slices.Equal(r.GroupList, []datatype.GroupID{2}) || r.Capacity.Value != 0xFC {
 			t.Errorf("filtered = %+v, want [2]", r)
 		}
 		if _, status := f.invoke(t, f.ep3, 0x02, groupsdef.GetGroupMembershipRequest{GroupList: []datatype.GroupID{0}}); status != contract.StatusConstraintError {
@@ -215,23 +215,23 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f.addGroup(t, f.ep3, 2, "")
 		f.addGroup(t, f.ep4, 2, "")
 		resp, _ := f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 1})
-		if r := resp.(core.RemoveGroupResponse); r.Status != contract.StatusSuccess || r.GroupID != 1 {
+		if r := resp.(groupsdef.RemoveGroupResponse); r.Status != contract.StatusSuccess || r.GroupId != 1 {
 			t.Errorf("RemoveGroup = %+v", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 1})
-		if r := resp.(core.RemoveGroupResponse); r.Status != contract.StatusNotFound {
+		if r := resp.(groupsdef.RemoveGroupResponse); r.Status != contract.StatusNotFound {
 			t.Errorf("RemoveGroup again = %+v, want NotFound", r)
 		}
 		resp, _ = f.invoke(t, f.ep3, 0x03, groupsdef.RemoveGroupRequest{GroupId: 0})
-		if r := resp.(core.RemoveGroupResponse); r.Status != contract.StatusConstraintError {
+		if r := resp.(groupsdef.RemoveGroupResponse); r.Status != contract.StatusConstraintError {
 			t.Errorf("RemoveGroup(0) = %+v, want ConstraintError", r)
 		}
 		if _, status := f.invoke(t, f.ep3, 0x04, nil); status != contract.StatusSuccess {
 			t.Fatalf("RemoveAllGroups: %v", status)
 		}
 		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
-		got := table.([]core.GroupInfoMapStruct)
-		if len(got) != 1 || got[0].GroupID != 2 || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{4}) {
+		got := table.([]gkmdef.GroupInfoMapStruct)
+		if len(got) != 1 || got[0].GroupId != 2 || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{4}) {
 			t.Errorf("GroupTable after RemoveAllGroups on ep 3 = %+v, want only group 2 on ep 4", got)
 		}
 	})
@@ -267,13 +267,13 @@ func TestGroupsParityMatterJS(t *testing.T) {
 			t.Error("GroupTable change left the GroupKeyManagement DataVersion unchanged")
 		}
 		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
-		got := table.([]core.GroupInfoMapStruct)
+		got := table.([]gkmdef.GroupInfoMapStruct)
 		if len(got) != 1 || got[0].GroupName == nil || *got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{3, 4}) || got[0].FabricIndex != 1 {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.
 		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
-		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]core.GroupInfoMapStruct)) != 0 {
+		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]gkmdef.GroupInfoMapStruct)) != 0 {
 			t.Errorf("fabric 2 sees fabric 1's groups: %+v", v)
 		}
 	})

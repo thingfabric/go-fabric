@@ -94,8 +94,8 @@ returned nothing.
 
 - Verdict: **still present** (override file unchanged pin → HEAD). Model-level only.
 - M: `support/models/src/local/GroupKeyManagementOverrides.ts:15-16`
-  `// Conformance of this field in the struct is "provisional, mandatory" which in fact means "optional"` /
-  `// TODO: We should do this already in the conformance interpreter`; `:26`
+  reads the struct field's "P, M" as optional
+  and leaves a TODO to the interpreter; `:26`
   `{ tag: "field", id: 0x8, name: "GroupKeyMulticastPolicy", conformance: "O", default: 0 },` — no `until`.
 - M: scrapes: `support/models/src/v1.4/spec.ts` … `v1.5.1` `conformance: "P, M"`; `v1.6` and
   `v1.6.1/spec.ts:35289-35290` `conformance: "D"`. Result `packages/model/src/standard/elements/group-key-management.element.ts:133-134`
@@ -103,7 +103,7 @@ returned nothing.
 - M: chip `043d5633:data_model/1.6.1/clusters/Group-Key-Management-Cluster.xml:178-180` `<deprecateConform/>`.
 - M: matter.js's server already treats the field as on its way out:
   `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:48-49`
-  ("reported as the PerGroupID default until the field is obsolete"). PR #4595 (merged) is that change.
+  (the field keeps the PerGroupID default while it exists). PR #4595 (merged) is that change.
 - go-fabric: `docs/chip-datamodel-crosscheck.md:303-307`, `internal/chipdm/acknowledged.go:237-247`.
 - Evidence kind: code reading only; no wire behaviour differs (a D field may still be sent), so no log shows it.
 - Duplicates: none. Terms `GroupKeySetStruct conformance`, `GroupKeyMulticastPolicy deprecated`,
@@ -174,14 +174,14 @@ returned nothing.
   of the entry is gone too.
 - go-fabric: `notes/briefs/reports/AQ.md:238-242`; `notes/parity/pin-lifts.md:425` records #4826 as closed in P4b/P5-A;
   `cluster/core/ota_provider.go:550` already follows the new shape.
-- **Stale:** `by_design.md:4581-4587` (`BD-Matter-OTA-MirroredQuirks`) still states both consent clauses "as matter.js
+- **Stale:** `by_design.md:4581-4587` (`BD-Matter-OTA-MirroredBehaviour`) still states both consent clauses "as matter.js
   has them at `db021da0`". Ours to fix (the entry), not upstream.
 
 ## C-07 — `OperationalDataset.redact` keeps `raw`
 
 - Verdict: **still present** at pin and HEAD (file last changed `e2679210a`, 2026-07-06).
 - M: `packages/protocol/src/thread/OperationalDataset.ts:41` `raw: Bytes;` on the interface; `:60` `raw: blob.slice(),`
-  in `decode`; `:94` "Safe to log or expose via the public API — secret material is removed"; `:100-102`
+  in `decode`; `:94` promises a copy without secrets, fit for logs and the public API; `:100-102`
   `return { ...ds, pskc: undefined, networkKey: undefined };` — the spread keeps `raw`, the undecoded dataset with
   the network key and PSKc. The tests build their input with `raw: new Uint8Array()`
   (`packages/protocol/test/thread/OperationalDatasetTest.ts:156-200`), so they do not see it.
@@ -283,7 +283,7 @@ returned nothing.
 
 1. `by_design.md:9871-9873` `BD-Matter-ACLRemovedEventEntry` — matter.js caught up (#5113), C-10.
 2. `by_design.md:1282` `L3-FQ64-Decoder` — matter.js caught up (`e21a1e724`), C-11.
-3. `by_design.md:4581-4587` `BD-Matter-OTA-MirroredQuirks`, the two consent clauses — gone with #4826, C-06; the
+3. `by_design.md:4581-4587` `BD-Matter-OTA-MirroredBehaviour`, the two consent clauses — gone with #4826, C-06; the
    byte-count clause needs a re-read (C-02).
 4. `by_design.md:3538-3541` cites `0ceb202d`; lines moved by one at the pin (C-01).
 5. `by_design.md:10129`, `docs/certifiability.md:592` cite chip `6170af84`; lines and one path moved at `043d5633` (C-04).

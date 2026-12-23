@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -112,7 +112,7 @@ func TestContextWiring(t *testing.T) {
 	}
 	// The responder hands its session over at the Success's first
 	// transmission and saves the record after (decision 335, as matter.js
-	// CaseServer.ts:331, :357 at db91886c), so the record follows.
+	// CaseServer.ts:341, :367 at effbe2151), so the record follows.
 	eventually(t, "a resumption record of the inbound session", func() bool {
 		_, ok, _ := resumption.FindResumptionRecord(context.Background(), fabric.AddressOf(datatype.NodeID(commissionedNode)))
 		return ok

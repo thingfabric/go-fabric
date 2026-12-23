@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package pairsignal carries the device side's diagnostic signals from
 // where they happen — the bridge's PASE responder and invoke path, the
@@ -106,8 +106,8 @@ const (
 	// ("report-unacknowledged" with Count the failed updates,
 	// "peer-refused", "subject-reads-nothing"), just before it closes it.
 	SubscriptionEnding Kind = "subscription-ending"
-	// SubscriptionClosed: the subscription manager closed SubscriptionID
-	// (Cause "terminated" when it closed it for good: the peer replaced
+	// SubscriptionClosed, once per subscription: the subscription manager
+	// closed SubscriptionID (Cause "terminated" when it closed it for good: the peer replaced
 	// it, or its fabric went; "" for a close with its session).
 	SubscriptionClosed Kind = "subscription-closed"
 	// FabricClosing: the bridge is about to close FabricIndex's
@@ -183,15 +183,13 @@ const (
 	// Version; HasStatus with Status the action, Seconds; DebugText).
 	OTARequestorApply Kind = "ota-requestor-apply"
 	// OTADownload: one download attempt of this node's requestor ended
-	// (Count the attempt; Cause "finished", "failed", "timeout"; Code and
+	// (Count the attempt; Cause [OTADownloadFinished] or beside it; Code and
 	// HasStatus a BDX status the provider sent (General its general
 	// status), Extended a status this node sent; Bytes, Length; Duration;
 	// DebugText).
 	OTADownload Kind = "ota-download"
-	// OTARequestorEvent: this node's requestor reports Cause
-	// ("download-error", "version-applied", "image-invalid",
-	// "storage-failed", "consent-asked", "consent-denied") with Version,
-	// Bytes, PlatformCode, DebugText.
+	// OTARequestorEvent: this node's requestor reports Cause ([OTADownloadError] and
+	// the constants beside it) with Version, Bytes, PlatformCode, DebugText.
 	OTARequestorEvent Kind = "ota-requestor-event"
 )
 
@@ -211,6 +209,32 @@ const (
 	OTAAppliedBelowQuery    = "apply-failed-query"
 	OTAUndeliverable        = "undeliverable"
 	OTAUnknownTokenVersion0 = "unknown-token-version-zero"
+)
+
+// The causes of [OTARequestorEvent]: what the requestor reports of itself. Those of
+// the second group say why it refused what a provider answered its last query.
+const (
+	OTADownloadError   = "download-error"
+	OTAVersionApplied  = "version-applied"
+	OTAImageInvalid    = "image-invalid"
+	OTAStorageFailed   = "storage-failed"
+	OTAConsentAsked    = "consent-asked"
+	OTAConsentDenied   = "consent-denied"
+	OTAVersionNotTaken = "apply-failed-startup" // the node starts below the version it applied
+
+	OTARefusedProtocol     = "protocol-not-supported"
+	OTARefusedIncomplete   = "response-incomplete"
+	OTARefusedURINode      = "uri-node-mismatch"
+	OTARefusedVersion      = "version-not-newer"
+	OTARefusedNoConsent    = "consent-impossible"
+	OTAProviderUnreachable = "provider-unreachable" // of [OTARequestorQuery]
+)
+
+// The causes of [OTADownload].
+const (
+	OTADownloadFinished = "finished"
+	OTADownloadFailed   = "failed"
+	OTADownloadTimeout  = "timeout"
 )
 
 // The operations of [Interaction], [InteractionRefused] and

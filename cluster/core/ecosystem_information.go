@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -20,6 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
+
+// Parts of this file have the behaviour of connectedhomeip:
+//   - src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp: the checks of a device entry.
 
 // The bounds connectedhomeip holds an EcosystemInformation entry to
 // before it accepts it
@@ -58,19 +61,19 @@ type EcosystemDirectory interface {
 // server logic. The rules are connectedhomeip's at the harness pin:
 //
 //   - An entry its builders refuse never reaches a directory
-//     (EcosystemDeviceStruct::Builder::Build :135-157,
-//     EcosystemLocationStruct::Builder::Build :215-229, AddLocationInfo
-//     :271-288); this server leaves such a host entry out of the read.
+//     (EcosystemDeviceStruct::Builder::Build ecosystem-information-server.cpp:135-157,
+//     EcosystemLocationStruct::Builder::Build ecosystem-information-server.cpp:215-229, AddLocationInfo
+//     ecosystem-information-server.cpp:271-288); this server leaves such a host entry out of the read.
 //   - A second location with the same UniqueLocationId and FabricIndex is
-//     refused (:282-284): the first one stays. Locations read in the
+//     refused (ecosystem-information-server.cpp:282-284): the first one stays. Locations read in the
 //     order of that key (std::map over EcosystemLocationKey,
 //     ecosystem-information-server.h:235-249).
-//   - DeviceNameLastEdit is sent only with a DeviceName (Encode :162-167).
+//   - DeviceNameLastEdit is sent only with a DeviceName (Encode ecosystem-information-server.cpp:162-167).
 //   - Both attributes are fabric-scoped lists: a fabric-filtered read
 //     sees the reading fabric's entries only, an unfiltered one every
 //     fabric's, another fabric's with its fabric-sensitive fields (all of
 //     them) left out — connectedhomeip's AttributeValueEncoder
-//     ListEncodeHelper::Encode (src/app/AttributeValueEncoder.h:96-107),
+//     ListEncodeHelper::Encode (src/app/AttributeValueEncoder.h:97-107),
 //     which skips a foreign entry on a filtered read and encodes it for
 //     the accessing fabric otherwise.
 //
@@ -128,7 +131,7 @@ func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformat
 
 // DirectoryChanged tells the server the host's directory moved: both
 // attributes change, as connectedhomeip marks the attribute dirty on
-// every AddDeviceInfo / AddLocationInfo (:267, :286). ctx is the host's,
+// every AddDeviceInfo / AddLocationInfo (ecosystem-information-server.cpp:267, ecosystem-information-server.cpp:286). ctx is the host's,
 // entered as every host call that changes module state is
 // (internal/hostcall.Enter): not abortable, no module request value; the
 // listeners see it.
@@ -223,24 +226,24 @@ func scopeEntry(v spec.Encodable, owner datatype.FabricIndex, filtered bool, fab
 }
 
 // validEcosystemDevice holds a device entry to
-// EcosystemDeviceStruct::Builder::Build (:135-150).
+// EcosystemDeviceStruct::Builder::Build (ecosystem-information-server.cpp:135-150).
 func validEcosystemDevice(d ecodef.EcosystemDeviceStruct) bool {
-	if d.DeviceName != nil && len(*d.DeviceName) > ecoDeviceNameMaxSize { // :138
+	if d.DeviceName != nil && len(*d.DeviceName) > ecoDeviceNameMaxSize { // ecosystem-information-server.cpp:138
 		return false
 	}
-	if d.OriginalEndpoint == nil || *d.OriginalEndpoint == 0xFFFF { // :139, kInvalidEndpointId
+	if d.OriginalEndpoint == nil || *d.OriginalEndpoint == 0xFFFF { // ecosystem-information-server.cpp:139, kInvalidEndpointId
 		return false
 	}
-	if len(d.DeviceTypes) == 0 { // :140
+	if len(d.DeviceTypes) == 0 { // ecosystem-information-server.cpp:140
 		return false
 	}
-	if len(d.UniqueLocationIds) > ecoUniqueLocationIDsListMaxSize { // :141-142
+	if len(d.UniqueLocationIds) > ecoUniqueLocationIDsListMaxSize { // ecosystem-information-server.cpp:141-142
 		return false
 	}
-	if !validFabricIndex(d.FabricIndex) { // :143-144
+	if !validFabricIndex(d.FabricIndex) { // ecosystem-information-server.cpp:143-144
 		return false
 	}
-	for _, id := range d.UniqueLocationIds { // :146-149
+	for _, id := range d.UniqueLocationIds { // ecosystem-information-server.cpp:146-149
 		if len(id) > ecoUniqueLocationIDMaxSize {
 			return false
 		}
@@ -248,7 +251,7 @@ func validEcosystemDevice(d ecodef.EcosystemDeviceStruct) bool {
 	return true
 }
 
-// normalizeEcosystemDevice applies Encode's name rule (:162-167): a
+// normalizeEcosystemDevice applies Encode's name rule (ecosystem-information-server.cpp:162-167): a
 // DeviceName goes out only when it is not empty, and with it its
 // DeviceNameLastEdit, which the builder defaults to 0
 // (ecosystem-information-server.h:88); without a name neither is sent.
@@ -265,9 +268,9 @@ func normalizeEcosystemDevice(d ecodef.EcosystemDeviceStruct) ecodef.EcosystemDe
 }
 
 // ecosystemLocations keeps the locations connectedhomeip would hold — a
-// valid entry (EcosystemLocationStruct::Builder::Build :215-222,
-// AddLocationInfo :276-279), the first of each (UniqueLocationId,
-// FabricIndex) key (:282-284) — ordered by that key.
+// valid entry (EcosystemLocationStruct::Builder::Build ecosystem-information-server.cpp:215-222,
+// AddLocationInfo ecosystem-information-server.cpp:276-279), the first of each (UniqueLocationId,
+// FabricIndex) key (ecosystem-information-server.cpp:282-284) — ordered by that key.
 func ecosystemLocations(in []ecodef.EcosystemLocationStruct) []ecodef.EcosystemLocationStruct {
 	out := make([]ecodef.EcosystemLocationStruct, 0, len(in))
 	for _, l := range in {

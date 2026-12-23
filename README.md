@@ -65,9 +65,8 @@ As of `v0.24.0` (2026-11-22); the starting point of the milestones is [the roadm
 
 ## Not certified
 
-This is an independent open-source implementation. It is **not certified by
-the Connectivity Standards Alliance**, and it is not a project of the
-Alliance. No warranty or assurance is made about rights that may be required
+This is an independent open-source implementation. It has **no certification** from the Connectivity
+Standards Alliance and is not a project of the Alliance. No warranty or assurance is made about rights that may be required
 to implement it. Using it does not certify anything: it does not assure
 compliance with the Matter specification, and it does not convey any right to
 describe a device, product or service built with it as Matter compliant,
@@ -148,11 +147,11 @@ package, and Go makes all of them unimportable from outside — the one-way
 seams through which the facade, the test-support packages, the reference
 programs and the module's own tests reach package internals (`bridgeseam`,
 `controllerseam`, `coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
-`nodeseam`, `sealseam`, `sessionseam`, `subscriptionseam`, `surfaceseam`, `vocabseam`, `wrapseam`, `inflight`, `clockvar`; each in one of
+`interactionseam`, `nodeseam`, `onoffseam`, `sealseam`, `sessionseam`, `storeseam`, `subscriptionseam`, `surfaceseam`, `vocabseam`, `wrapseam`, `inflight`, `clockvar`; each in one of
 two forms, a resolver or a function variable its owner installs once,
 [ADR 0035](./docs/adr/0035-module-private-seams.md)); shared
-internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `dclfetch`, `specbase`, `serverlife`, `portbind`, `der`, `pairsignal`, `diagrecord`, `hostcall`, `tracing`, `metriclabel`, `aclrule`);
-and test support (`paritytest`, `failsafetest`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
+internals behind them (`serialqueue`, `observe`, `ordered`, `changetx`, `moved`, `outbox`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `aclsubject`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `dclfetch`, `specbase`, `serverlife`, `portbind`, `der`, `pairsignal`, `thobserve`, `diagrecord`, `hostcall`, `tracing`, `metriclabel`, `aclrule`, `restticker`, `writetx`);
+and test support (`paritytest`, `failsafetest`, `storeimage`, `changetest`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
 the controller's update manager, the seam to the value package it
 serves, and the seam through which the controller's packages' tests load
@@ -319,8 +318,8 @@ matter.js and connectedhomeip, with their patent grant; `v0.4.0` and earlier
 were released under MIT and stay so, except that what they contain from
 matter.js — the extracted data model and the code mirrored from it — stays
 under matter.js's Apache-2.0 licence and its NOTICE, which those versions
-carried too). Upstream notices and the dependency
-licences are recorded in
+carried too). Parts are ported from connectedhomeip and matterjs-server,
+both Apache-2.0. Upstream notices and the dependency licences are recorded in
 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md). Contributions need
 the contributor licence agreement in [`CLA.md`](./CLA.md), agreed once per
 account in the first pull request. The use of AI tools when

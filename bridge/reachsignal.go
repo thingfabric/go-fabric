@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -82,21 +82,6 @@ func (b *Bridge) signalSubscription(kind pairsignal.Kind, subID uint32, cause st
 		return
 	}
 	b.pairSignal(pairsignal.Event{Kind: kind, SubscriptionID: subID, Cause: cause, Count: count})
-}
-
-// resolvedFabric is the fabric the adapter's responder resolved the
-// Sigma1's destination identifier to, 0 for none (a Sigma1 it refused
-// leaves the responder without an identity).
-func (a *CaseAdapter) resolvedFabric() datatype.FabricIndex {
-	r := a.snapshotResponder()
-	if r == nil {
-		return 0
-	}
-	fi, _, ok := r.SessionIdentity()
-	if !ok {
-		return 0
-	}
-	return fi
 }
 
 // markPeerCancel names the subscriber's replacement as the end reason of

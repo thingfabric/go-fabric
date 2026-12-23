@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -101,10 +101,10 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 // the client's fields reader for a structure CommandFields fails the
 // decode with the reader's error, as matter.js's invoke throws from the
 // response's decodeTlv (packages/protocol/src/action/client/
-// ClientInteraction.ts:579 at db91886c, no catch in #invokeSingle) — never
+// ClientInteraction.ts:580 at effbe2151, no catch in #invokeSingle) — never
 // an entry that reads as a Success without fields, never a per-command
 // status. It fails every command of the response, the ones that decoded
-// included (#executeBatch rejects them all, :1006-1011).
+// included (#executeBatch rejects them all, :1007-1012).
 func TestInvokeResponseFieldsATypedReaderRejectFailTheResponse(t *testing.T) {
 	t.Parallel()
 	reject := func(_ CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
@@ -176,9 +176,9 @@ func (missingFieldReject) FieldsContainerConsumed() bool     { return true }
 // field — is discarded, not read as a Success without fields: matter.js
 // logs "Discarding invoke response without mandated payload" and skips the
 // entry when commandFields is undefined and the response schema is not
-// TlvVoid (packages/protocol/src/action/client/ClientInteraction.ts:572-577
-// at db91886c); the command then has no response, which the client reports
-// as NoCommandResponse (:637-665). The other entries stand; a reader that
+// TlvVoid (packages/protocol/src/action/client/ClientInteraction.ts:573-578
+// at effbe2151); the command then has no response, which the client reports
+// as NoCommandResponse (:638-666). The other entries stand; a reader that
 // takes {} keeps the entry, as before.
 func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {
 	t.Parallel()
@@ -264,7 +264,7 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 		{Endpoint: 1, Cluster: 0xFFFFFFFF, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 1, Cluster: 0x3B, Event: 0xFFFFFFFF, HasEndpoint: true, HasCluster: true, HasEvent: true},
 	} {
-		if reps := buildEventReports([]ConcreteEventPath{p}, log, nil); len(reps) != 0 {
+		if reps := buildEventReports([]ConcreteEventPath{p}, log, 0); len(reps) != 0 {
 			t.Errorf("concrete path %+v selected %d events, want none", p, len(reps))
 		}
 	}
@@ -278,7 +278,7 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 		{ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, HasEndpoint: true, HasCluster: true}, 1},
 		{ConcreteEventPath{}, 2},
 	} {
-		if reps := buildEventReports([]ConcreteEventPath{tc.p}, log, nil); len(reps) != tc.want {
+		if reps := buildEventReports([]ConcreteEventPath{tc.p}, log, 0); len(reps) != tc.want {
 			t.Errorf("wildcard path %+v selected %d events, want %d", tc.p, len(reps), tc.want)
 		}
 	}

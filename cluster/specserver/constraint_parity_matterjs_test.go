@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver_test
 
@@ -16,7 +16,7 @@ import (
 
 // Parity with matter.js
 // packages/node/test/behavior/state/validation/constraintTest.ts at
-// 862ad75f, the table groups the existing ports do not hold. matter.js
+// effbe2151, the table groups the existing ports do not hold. matter.js
 // validates a record whose "test" field carries the constraint and whose
 // siblings it names; here "Test" is an attribute of a synthetic cluster,
 // its siblings attributes the Siblings resolve, and the bound is the form
@@ -55,7 +55,12 @@ func (r record) peers(id datatype.AttributeID) (any, bool) { v, ok := r[id]; ret
 var uint16Type = spec.Type{Kind: spec.KindUint, Bits: 16}
 
 // ref is a reference node of matter.js's Constraint.Expression tree.
-func ref(name string) string { return `{"type":"reference","name":"` + name + `"}` }
+func ref(name string) spec.BoundExpr { return spec.BoundExpr{Op: spec.BoundRef, Ref: name} }
+
+// plus is ref(name) + n.
+func plus(name string, n float64) *spec.BoundExpr {
+	return &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{ref(name), {Op: spec.BoundNumber, Num: n}}}
+}
 
 func TestConstraintParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -81,7 +86,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		}
 	}
 
-	// :26-37: percent100ths "0.01% to 100.00%", which the generator writes
+	// state/validation/constraintTest.ts:26-37: percent100ths "0.01% to 100.00%", which the generator writes
 	// in the encoded unit (1 to 10000) as it does ClosureDimension's
 	// Resolution.
 	t.Run("percentage bound", func(t *testing.T) {
@@ -97,7 +102,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :38-56: the entry constraint of a list of percent100ths.
+	// state/validation/constraintTest.ts:38-56: the entry constraint of a list of percent100ths.
 	t.Run("percentage bound of a list entry", func(t *testing.T) {
 		t.Parallel()
 		entry := spec.Constraint{Text: "0% to 100%", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 10000}}
@@ -109,7 +114,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :57-70: "min MinVal", MinVal nullable.
+	// state/validation/constraintTest.ts:57-70: "min MinVal", MinVal nullable.
 	t.Run("min with reference", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "min minVal", Min: &spec.Bound{Ref: "minVal"}}
@@ -121,10 +126,10 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :71-84: "min (MinVal + 1)".
+	// state/validation/constraintTest.ts:71-84: "min (MinVal + 1)".
 	t.Run("min with expression", func(t *testing.T) {
 		t.Parallel()
-		c := spec.Constraint{Text: "min minVal + 1", Min: &spec.Bound{Expr: `{"type":"+","lhs":` + ref("minVal") + `,"rhs":1}`}}
+		c := spec.Constraint{Text: "min minVal + 1", Min: &spec.Bound{Expr: plus("minVal", 1)}}
 		run(t, constraintCluster(uint16Type, c, spec.Attribute{Name: "MinVal"}), c.Text, []check{
 			{"accepts if over", uint64(6), record{1: uint16(4)}, true},
 			{"rejects if under", uint64(4), record{1: uint16(4)}, false},
@@ -133,7 +138,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :99-114: "max MaxVal".
+	// state/validation/constraintTest.ts:99-114: "max MaxVal".
 	t.Run("max with reference", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "max maxVal", Max: &spec.Bound{Ref: "maxVal"}}
@@ -145,17 +150,17 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :182-197: "0 to NumberOfPositions-1".
+	// state/validation/constraintTest.ts:182-197: "0 to NumberOfPositions-1".
 	t.Run("range with expression", func(t *testing.T) {
 		t.Parallel()
-		c := spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: `{"type":"-","lhs":` + ref("numberOfPositions") + `,"rhs":1}`}}
+		c := spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: plus("numberOfPositions", -1)}}
 		run(t, constraintCluster(uint16Type, c, spec.Attribute{Name: "NumberOfPositions"}), c.Text, []check{
 			{"accepts if under", uint64(1), record{1: uint16(2)}, true},
 			{"rejects if over", uint64(2), record{1: uint16(2)}, false},
 		})
 	})
 
-	// :198-262: "Limits.HoldTimeMin to Limits.HoldTimeMax", the dotted
+	// state/validation/constraintTest.ts:198-262: "Limits.HoldTimeMin to Limits.HoldTimeMax", the dotted
 	// reference the generator keeps as a qualified Ref.
 	t.Run("range with dot-qualified reference", func(t *testing.T) {
 		t.Parallel()
@@ -177,7 +182,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :540-562 at b25ed960: "max 2" bounds the length in UTF-8 bytes
+	// state/validation/constraintTest.ts:540-562 at effbe2151: "max 2" bounds the length in UTF-8 bytes
 	// (#4995), so "éa", two characters, is three bytes and over.
 	t.Run("string length", func(t *testing.T) {
 		t.Parallel()
@@ -189,7 +194,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :564-568 at b25ed960: "min 3" is reached by "éa" in bytes.
+	// state/validation/constraintTest.ts:564-568 at effbe2151: "min 3" is reached by "éa" in bytes.
 	t.Run("string minimum length", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "min 3", Min: &spec.Bound{Int: 3}}
@@ -198,7 +203,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :570-584 at b25ed960: "max 8{1}", one codepoint at most; the length
+	// state/validation/constraintTest.ts:570-584 at effbe2151: "max 8{1}", one codepoint at most; the length
 	// stays in bytes ("𩸽" is four), the codepoints a second bound.
 	t.Run("string length with codepoints", func(t *testing.T) {
 		t.Parallel()

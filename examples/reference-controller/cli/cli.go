@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package cli is the reference controller's command line: the module's
 // controller role as a tool that pairs Matter nodes over IP or BLE, reads,

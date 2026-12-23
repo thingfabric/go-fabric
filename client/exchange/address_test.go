@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -34,7 +34,7 @@ func TestAddressOverrideAndSetRoute(t *testing.T) {
 	}
 	first := p.decode(t, d.bytes)
 	iv, active := s.timing()
-	clock.Advance(RetransmissionInterval(0, iv, active, 0.5))
+	clock.Advance(RetransmissionInterval(0, iv, active, 0.5, Pad{}))
 	if d := conn.next(t); d.to != other {
 		t.Fatalf("override retransmission went to %v", d.to)
 	}
@@ -63,7 +63,7 @@ func TestAddressOverrideAndSetRoute(t *testing.T) {
 }
 
 // TestActiveTimestamp: a secure session starts active at creation
-// (NodeSession.ts:119); a receipt moves the stamp (Session.ts:141-147); the
+// (NodeSession.ts:119); a receipt moves the stamp (Session.ts:142-148); the
 // unsecured session is zero until the peer's first message.
 func TestActiveTimestamp(t *testing.T) {
 	t.Parallel()

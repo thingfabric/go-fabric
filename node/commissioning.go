@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -35,8 +36,8 @@ import (
 // the window carries, and fall back to its configured state when the window
 // closes or is revoked. The cluster server owns the command surface; the
 // [bridge.CommissioningWindow] owns the window; this file plugs the
-// two into the node's PASE provider and advertisement (ported from
-// examples/reference-bridge/commissioning.go). Mirrors matter.js
+// two into the node's PASE provider and advertisement, for every host
+// that builds a node with this package. Mirrors matter.js
 // AdministratorCommissioningServer.ts openCommissioningWindow →
 // PaseServer.fromVerificationValue, and the advertisement of
 // DeviceCommissioner.ts.
@@ -48,8 +49,10 @@ type commissioningHost struct {
 	sessions *operational.Manager
 	root     *RootClusters
 	logger   *slog.Logger
-	baseline *bridge.PerExchangePaseProvider // the configured-passcode provider
-	salts    *windowSalt                     // the baseline's salt, drawn per window open
+	// passcode and iterations are the configured commissioning secret
+	// ([commissioningHost.configuredCredentials]).
+	passcode   uint32
+	iterations int
 	// responderParams is what the window's PASE adapters advertise
 	// (security.go responderSessionParams).
 	responderParams *sessionparams.Parameters
@@ -57,19 +60,9 @@ type commissioningHost struct {
 	// deviceType is the record's device type when advert carries none
 	// ([ProductDescription].DeviceType zero).
 	deviceType *commissionableDeviceType
-	// installMu guards active, stopped and acceptor.
-	installMu sync.Mutex
-	active    *bridge.PerExchangePaseProvider // the window's provider, nil between windows
-	// acceptor is the provider attached to the bridge last ([setAcceptor]),
-	// nil for none.
-	acceptor *bridge.PerExchangePaseProvider
-	// testAfterInstall, a test seam, runs in openBasic between the
-	// install of its acceptor and the record of its window; nil outside
-	// tests.
-	testAfterInstall func()
-	// stopped: stop ran; no verifier is installed from then on, so no
-	// provider and no reaper outlive the node (review II, R2-P2-stop-02).
-	stopped bool
+	// basic is the last [Node.OpenBasicWindow] window that opened, nil for
+	// none ([commissioningHost.basicOf]).
+	basic atomic.Pointer[basicWindow]
 	// observers lists the host's observers, Config.Observers first
 	// (Node.observerList); nil: none.
 	observers func() []Observers
@@ -89,9 +82,16 @@ type commissioningHost struct {
 	// is off, and the record carries no RI.
 	rotatingID func(context.Context) string
 
-	// basicMu guards basic.
-	basicMu sync.Mutex
-	basic   *basicWindow // the open OpenBasicWindow window, nil without one
+	// recordMu guards the four fields below, by which one goroutine at a
+	// time publishes the window's record ([commissioningHost.settleRecord]):
+	// recordWanted counts the transitions, recordCancel ends the BLE step of
+	// the pass running, and recorded is the window state the record was last
+	// published for, read and written by the running pass alone.
+	recordMu      sync.Mutex
+	recordRunning bool
+	recordWanted  uint64
+	recordCancel  context.CancelFunc
+	recorded      bridge.WindowState
 
 	// ble is whether the node has a BLE radio (Network.GATT); clk paces
 	// the bound of leaving it. fabricCount counts the node's fabrics
@@ -114,8 +114,7 @@ type commissioningHost struct {
 }
 
 // wireCommissioningWindow builds the window, gives it to the bridge and the
-// cluster, and installs the hooks. Called once the session manager and the
-// configured PASE provider exist.
+// cluster, and installs the hooks. Called once the session manager exists.
 func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store.Fabrics) error {
 	// The window's link to the fail-safe is its configuration; the window
 	// and AdministratorCommissioning's controller are attached once.
@@ -140,93 +139,109 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
-	window.SetPaseVerifierInstaller(h)
+	if err := window.SetPaseAcceptorSource(h); err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
+	}
 	// The facade's callback is the window's first: the window is not yet
 	// reachable by a host ([Node.Bridge] hands it out after New), so every
 	// host callback registers after it, runs after it and cannot remove it
-	// — the stop is dropped.
-	//
-	// Registered through the seam, so each transition hands over the state
-	// it left, taken where it changed: the pairing recorder records that
-	// state, not one a later transition may have moved.
-	bridgeseam.Of(h.br).OnWindowTransition(func(state any) {
+	// — the stop is dropped. The pairing recorder records the state the
+	// transition left, not one a later transition may have moved.
+	window.OnTransition(func(state bridge.WindowState) {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
-		reopen := h.transition(ctx, window)
+		basicClosed := !state.Open && h.basicOf(state.Generation) != nil
+		h.settleRecord(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
 		h.notifyTransition(h.observerContext(), window) //nolint:contextcheck // the transition carries no request: the observers get the node's run values, not the window's lifetime
-		if st, ok := state.(bridge.WindowState); ok && h.onWindow != nil {
-			h.onWindow(window, st)
+		if h.onWindow != nil {
+			h.onWindow(window, state)
 		}
-		if reopen && ctx.Err() == nil {
+		h.dropBasic(state)
+		if basicClosed && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's
 			// own window with the configured credentials comes back, as at
 			// start. After the observer saw the close, so the host sees
 			// close, then open.
-			h.reopenIfDecommissioned(ctx, st) //nolint:contextcheck // as above
+			h.reopenIfDecommissioned(ctx, st, state.CloseReason == bridge.WindowClosedFailedAttempts) //nolint:contextcheck // as above
 		}
 	})
 	return nil
 }
 
-// transition is the facade's handling of a window transition: the PASE
-// acceptor and the commissionable record follow the window. It reports
-// whether a [Node.OpenBasicWindow] window just closed with no other window
-// open, after which the caller restores the node's own window if the node
-// has no fabric.
+// settleRecord publishes the commissionable record of the window as it is
+// now, on DNS-SD and BLE, or withdraws it while the window is closed.
 //
-// ctx is the window's lifetime (Node.windowLife), which Stop cancels
-// first: once it is done the transition switches the PASE acceptor only.
-// The record and the radio are Stop's — br.Stop withdraws every record
-// and stops the BLE advertisement — so no announce, withdraw or BLE step
-// runs under the cancelled lifetime (review II, R2-P2-stop-04).
-func (h *commissioningHost) transition(ctx context.Context, window *bridge.CommissioningWindow) (reopen bool) {
-	live := ctx.Err() == nil
-	snap := window.CurrentWindow(ctx)
-	basic := h.currentBasic()
-	endedBasic := false
-	if basic != nil && !window.IsOwnWindow() {
-		// The basic window closed, or an administrator's replaced it: its
-		// acceptor goes (the configured one is not attached here — the
-		// branches below decide what the window now accepts).
-		h.endBasic(basic)
-		basic, endedBasic = nil, true
+// Transitions run on the goroutine that changed the window — an open and a
+// revoke of two administrators' sessions, the window's timer, the host's
+// call — so two can overlap, and one can be overtaken by a later one. It
+// therefore does not act for the transition that called it: it reads the
+// window as it is now, so whichever transition runs last leaves the record as
+// the window is.
+//
+// One goroutine at a time publishes. A transition that meets one publishing
+// leaves its state to it and returns: the publisher reads the window again
+// once its pass is through. It does not wait, because a pass calls the host —
+// its advertiser, its radio's service registration — and the host may close or
+// open a window from inside that call.
+//
+// ctx is the window's lifetime (Node.windowLife), which Stop cancels first.
+// Once it is done the record and the radio are Stop's — br.Stop withdraws
+// every record and stops the BLE advertisement — so no announce, withdraw or
+// BLE step runs under the cancelled lifetime (review II, R2-P2-stop-04).
+func (h *commissioningHost) settleRecord(ctx context.Context, window *bridge.CommissioningWindow) {
+	h.recordMu.Lock()
+	defer h.recordMu.Unlock()
+	h.recordWanted++
+	if h.recordRunning {
+		h.recordCancel()
+		return
 	}
-	if window.IsOwnWindow() {
-		if basic != nil && !h.consumeOpening(basic) {
-			// The own window was (re)opened directly
-			// ([Node.OpenOwnWindow]) while a basic window
-			// was open: the basic window ends, and the restarted window
-			// runs with the configured credentials and discriminator.
-			h.endBasic(basic)
-			basic = nil
-		}
-		// The node's own window: PASE with the configured passcode,
-		// advertised CM=1 (matter.js allowBasicCommissioning) — or, for
-		// the transition OpenBasicWindow's own open fires, the basic
-		// window's acceptor (installed, so attachPase leaves it) and its
+	h.recordRunning = true
+	defer func() { h.recordRunning = false }()
+	for done := uint64(0); done != h.recordWanted; {
+		done = h.recordWanted
+		var bleCtx context.Context
+		bleCtx, h.recordCancel = context.WithCancel(ctx)
+		h.publishUnlocked(ctx, bleCtx, window)
+		h.recordCancel()
+	}
+}
+
+// publishUnlocked is one pass of settleRecord: it gives recordMu, held by
+// the caller, back while it runs. bleCtx ends when a later transition
+// supersedes the pass, so a slow registration with the radio does not hold
+// that one's record back.
+func (h *commissioningHost) publishUnlocked(ctx, bleCtx context.Context, window *bridge.CommissioningWindow) {
+	h.recordMu.Unlock()
+	defer h.recordMu.Lock()
+	st := window.Snapshot()
+	if st == h.recorded {
+		return
+	}
+	h.recorded = st
+	live := ctx.Err() == nil
+	adv := h.advertisement()
+	switch {
+	case st.Own:
+		// The node's own window, advertised CM=1 (matter.js
+		// allowBasicCommissioning), a basic window under its own
 		// discriminator.
-		h.renewSalt(window)
-		h.attachPase(h.baseline)
-		adv := h.advertisement()
-		if basic != nil {
-			adv.Discriminator = basic.discriminator
+		if b := h.basicOf(st.Generation); b != nil {
+			adv.Discriminator = b.discriminator
 		}
 		if live {
 			adv = h.withRotatingID(ctx, adv)
 			h.announce(ctx, adv, "commissioning.own_window.announce")
-			h.followOnBLE(ctx, adv)
+			h.followOnBLE(bleCtx, adv)
 		}
 		h.logger.InfoContext(ctx, "commissioning.own_window.open", slog.Int("discriminator", int(adv.Discriminator)))
-		return false
-	}
-	if snap.Status == admdef.CommissioningWindowStatusEnhancedWindowOpen && window.HasSuppliedVerifier() {
-		adv := h.advertisement()
-		adv.Discriminator = window.Discriminator()
+	case st.SuppliedVerifier:
+		adv.Discriminator = st.Discriminator
 		adv.CommissioningMode = 2 // §4.3.1.3 CM=2: enhanced window opened by an admin
-		if window.IsJointFabric() {
+		if st.JointFabric {
 			// CM=3: a joint commissioning window (connectedhomeip
-			// CommissioningWindowManager.cpp:491, kEnabledJointFabric).
+			// CommissioningWindowManager.cpp:534 at 043d5633, kEnabledJointFabric).
 			adv.CommissioningMode = 3
 		}
 		if live {
@@ -238,123 +253,37 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 			h.withdrawBLE(ctx)
 		}
 		h.logger.InfoContext(ctx, "commissioning.window.open", slog.Int("discriminator", int(adv.Discriminator)))
-		return false
-	}
-	if snap.Status == admdef.CommissioningWindowStatusBasicWindowOpen {
-		// An administrator's basic window (OpenBasicCommissioningWindow,
-		// the BC feature): PASE with the configured passcode and the
-		// commissionable record under the configured discriminator, CM=1
-		// — matter.js allowBasicCommissioning builds the PASE server from
-		// the node's own passcode (DeviceCommissioner.ts:129-136 at
-		// db91886c) and #open advertises the configured discriminator
-		// (:269-289), the status BasicWindowOpen.
-		h.renewSalt(window)
-		h.attachPase(h.baseline)
+	case st.Administrator.Status == admdef.CommissioningWindowStatusBasicWindowOpen:
+		// An administrator's basic window: the record under the configured
+		// discriminator, CM=1, as matter.js #openWindow advertises it
+		// (DeviceCommissioner.ts:269-301 at effbe2151).
 		if live {
-			h.announce(ctx, h.withRotatingID(ctx, h.advertisement()), "commissioning.basic_window.announce")
+			h.announce(ctx, h.withRotatingID(ctx, adv), "commissioning.basic_window.announce")
 			h.withdrawBLE(ctx)
 		}
-		h.logger.InfoContext(ctx, "commissioning.basic_window.open", slog.Int("discriminator", int(h.advert.Discriminator)))
-		return false
-	}
-	if snap.Status == admdef.CommissioningWindowStatusWindowNotOpen {
-		// No window: no PASE acceptor and no commissionable record
-		// (matter.js #closeWindow: removePaseCommissioner,
+		h.logger.InfoContext(ctx, "commissioning.basic_window.open", slog.Int("discriminator", int(adv.Discriminator)))
+	case !st.Open:
+		// No window: no commissionable record (matter.js #closeWindow:
 		// exitCommissioningMode).
-		h.attachPase(nil)
-		h.salts.end()
 		if live {
 			h.br.WithdrawCommissioning(ctx)
 			h.withdrawBLE(ctx)
 			h.setAnnounced(0, 0)
 		}
 		h.logger.InfoContext(ctx, "commissioning.window.closed")
-		return endedBasic && !window.IsOpen(ctx)
 	}
-	return false
-}
-
-// basicWindow is an open [Node.OpenBasicWindow] window: the discriminator
-// it is advertised under and the restore of its PASE acceptor.
-type basicWindow struct {
-	discriminator uint16
-	// codes are the window's QR payload and manual code
-	// ([Node.WindowCodes]), encoded from its credentials at the open.
-	codes   pairingCodePair
-	restore func()
-	// opening marks the window until the transition its own
-	// OpenOwnWindow fires has consumed it (guarded by basicMu).
-	opening bool
-}
-
-// consumeOpening reports whether b was marked opening, clearing the mark.
-func (h *commissioningHost) consumeOpening(b *basicWindow) bool {
-	h.basicMu.Lock()
-	defer h.basicMu.Unlock()
-	was := b.opening
-	b.opening = false
-	return was
-}
-
-// currentBasic returns the open basic window, nil without one.
-func (h *commissioningHost) currentBasic() *basicWindow {
-	h.basicMu.Lock()
-	defer h.basicMu.Unlock()
-	return h.basic
-}
-
-// endBasic removes b's acceptor once, if b is still the open basic window.
-func (h *commissioningHost) endBasic(b *basicWindow) {
-	h.basicMu.Lock()
-	if h.basic != b {
-		h.basicMu.Unlock()
-		return
+	if bleCtx.Err() != nil {
+		// Superseded: its BLE step may have been cut short, so the next
+		// pass publishes even if it finds the same state.
+		h.recorded = bridge.WindowState{}
 	}
-	h.basic = nil
-	h.basicMu.Unlock()
-	b.restore()
 }
 
-// openBasic opens the node's own window with vc as its PASE acceptor,
+// openBasic opens the node's own window with creds as its credentials,
 // advertised CM=1 under discriminator (see [Node.OpenBasicWindow]).
-func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierContext, iterations uint32, salt []byte, discriminator uint16, codes pairingCodePair, timeout time.Duration) error {
-	window := h.br.CommissioningWindow()
-	// Checked under the install's lock, in the install, which would
-	// replace the administrator's acceptor: an administrator's window
-	// opens before its verifier is installed under the same lock, so
-	// one that opens after this check installs its acceptor after this
-	// one, and the basic window's open then fails without detaching it
-	// (review II, R2-P6-conc-2413).
-	adminOpen := func() error {
-		if window.IsOpen(ctx) && !window.IsOwnWindow() {
-			return bridge.ErrAdministratorWindowOpen
-		}
-		return nil
-	}
-	//nolint:contextcheck // the provider outlives this call; the adapters it builds carry no ctx of their own (as InstallVerifier's)
-	restore, err := h.installVerifierContext(vc, iterations, salt, adminOpen)
-	if err != nil {
-		return err
-	}
-	if h.testAfterInstall != nil {
-		h.testAfterInstall()
-	}
-	b := &basicWindow{discriminator: discriminator, codes: codes, restore: restore, opening: true}
-	h.basicMu.Lock()
-	prev := h.basic
-	h.basic = b
-	h.basicMu.Unlock()
-	if prev != nil {
-		// A basic window replaced by the next: its provider stops (the
-		// new one is installed already, so its restore leaves the
-		// bridge's acceptor alone).
-		prev.restore()
-	}
-	if err := window.OpenOwnWindow(ctx, timeout); err != nil {
-		h.endBasic(b)
-		return err
-	}
-	return nil
+func (h *commissioningHost) openBasic(ctx context.Context, creds paseCredentials, discriminator uint16, codes pairingCodePair, timeout time.Duration) error {
+	acceptor := h.newWindowPASE(creds, &basicWindow{host: h, discriminator: discriminator, codes: codes})
+	return h.br.CommissioningWindow().OpenOwnWindowWith(ctx, timeout, acceptor)
 }
 
 // advertisement is the node's commissionable record, its device type
@@ -395,9 +324,10 @@ const bleStopTimeout = 5 * time.Second
 
 // followOnBLE advertises the own window adv announces over BLE while the
 // node has no fabric — matter.js adds the BLE advertiser only to an
-// uncommissioned node (ServerNetworkRuntime.ts:255-275 at db91886c), and
-// its peripheral registers the GATT service only once it advertises
-// (BlenoBleServer.ts:224-231). A node with a fabric — committed or still
+// uncommissioned node
+// (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:258-274
+// at effbe2151), and its peripheral registers the GATT service only once it
+// advertises (packages/nodejs-ble/src/BlenoBleServer.ts:237-242). A node with a fabric — committed or still
 // under the fail-safe — advertises nothing over BLE; the GATT service and
 // a central stay until the node is commissioned ([Node]'s
 // leaveRadioWhenCommissioned).
@@ -487,7 +417,7 @@ func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowS
 			snap.Kind = WindowAdministratorBasic
 		case !snap.Own:
 			snap.Kind = WindowEnhanced
-		case h.currentBasic() != nil:
+		case h.basicOf(st.Generation) != nil:
 			snap.Kind = WindowBasic
 		default:
 			snap.Kind = WindowOwn
@@ -499,47 +429,13 @@ func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowS
 	return snap
 }
 
-// renewSalt gives the window open now a fresh PBKDF salt for the
-// configured passcode, once per open ([windowSalt]; decision 251). A
-// failed draw keeps the previous salt and is logged.
-func (h *commissioningHost) renewSalt(window *bridge.CommissioningWindow) {
-	if h.salts == nil {
-		return
-	}
-	openedAt, _, _ := window.Timing()
-	if err := h.salts.renew(openedAt); err != nil {
-		h.logger.Warn("commissioning.salt", slog.Any("err", err))
-	}
-}
-
-// attachPase makes p the bridge's PASE acceptor (nil: none) unless an
-// administrator's verifier window has its own installed.
-func (h *commissioningHost) attachPase(p *bridge.PerExchangePaseProvider) {
-	h.installMu.Lock()
-	defer h.installMu.Unlock()
-	if h.active != nil {
-		return
-	}
-	h.setAcceptor(p)
-}
-
-// setAcceptor attaches p as the bridge's PASE acceptor (nil: none);
-// installMu is held.
-func (h *commissioningHost) setAcceptor(p *bridge.PerExchangePaseProvider) {
-	h.acceptor = p
-	if p == nil {
-		h.br.AttachPaseHandlerProvider(nil)
-		return
-	}
-	h.br.AttachPaseHandlerProvider(p.Resolve)
-}
-
 // reopenIfDecommissioned opens the node's own window once its last fabric is
 // gone and no window is open (a rolled-back first commissioning leaves the
 // node's own window open, which keeps its timer). With
 // [Commissioning].WindowOnDemand it opens nothing: the window is the
-// host's to open.
-func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store.Fabrics) {
+// host's to open. afterAttemptCap: the window it follows closed at the
+// failed-attempt limit, whose lockout the reopened one does not lift.
+func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store.Fabrics, afterAttemptCap bool) {
 	if h.onDemand {
 		return
 	}
@@ -550,103 +446,12 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 	if recs, err := st.ListFabrics(ctx); err != nil || len(recs) > 0 {
 		return
 	}
-	if err := win.OpenOwnWindow(ctx, 0); err != nil {
+	open := func() error { return win.OpenOwnWindow(ctx, 0) }
+	if afterAttemptCap {
+		open = func() error { return bridgeseam.Of(h.br).ReopenOwnWindow(ctx) }
+	}
+	if err := open(); err != nil {
 		h.logger.WarnContext(ctx, "commissioning.own_window", slog.Any("err", err))
-	}
-}
-
-// InstallVerifier implements [bridge.PaseVerifierInstaller]: for the
-// window's lifetime, PASE runs against the commissioner's verifier.
-func (h *commissioningHost) InstallVerifier(verifier []byte, iterations uint32, salt []byte) (func(), error) {
-	const want = spake2.VerifierW0Size + spake2.VerifierLSize // 97 bytes, Matter §3.10.5
-	if len(verifier) != want {
-		return nil, fmt.Errorf("node: PAKE passcode verifier is %d bytes, want %d", len(verifier), want)
-	}
-	vc, err := spake2.NewVerifierFromValue(verifier[:spake2.VerifierW0Size], verifier[spake2.VerifierW0Size:])
-	if err != nil {
-		return nil, fmt.Errorf("PAKE passcode verifier: %w", err)
-	}
-	return h.installVerifierContext(vc, iterations, salt, nil)
-}
-
-// installVerifierContext makes a PASE acceptor over vc the bridge's until
-// the returned restore runs: the path both an administrator's verifier
-// (InstallVerifier) and [Node.OpenBasicWindow]'s credentials take. Once
-// stop ran it installs nothing and returns [ErrStopped]: a window opened
-// while the node stops has no acceptor and starts no reaper (review II,
-// R2-P2-stop-02). refuse, when set, runs under the install's lock first,
-// and its error installs nothing.
-func (h *commissioningHost) installVerifierContext(vc *spake2.VerifierContext, iterations uint32, salt []byte, refuse func() error) (restore func(), err error) {
-	h.installMu.Lock()
-	defer h.installMu.Unlock()
-	if h.stopped {
-		return nil, ErrStopped
-	}
-	if refuse != nil {
-		if err := refuse(); err != nil {
-			return nil, err
-		}
-	}
-	provider := bridge.NewPerExchangePaseProvider(func() *bridge.PaseAdapter {
-		adapter, err := buildPaseAdapterFromContext(h.life, h.sessions, h.root, vc, salt, int(iterations), h.responderParams)
-		if err != nil {
-			h.logger.Warn("pase.window.build_failed", slog.Any("err", err))
-			return nil
-		}
-		return adapter
-	})
-	provider.SetClock(h.br.Clock())
-	// On the node's lifetime: a provider no restore stops ends with the
-	// node.
-	provider.StartReaper(h.life, handshakeReapInterval, handshakeAdapterTTL)
-
-	if h.active != nil {
-		h.active.Stop()
-	}
-	h.active = provider
-	h.setAcceptor(provider)
-	h.logger.Info("pase.window.verifier_installed", slog.Int("iterations", int(iterations)))
-
-	return func() {
-		h.installMu.Lock()
-		defer h.installMu.Unlock()
-		if h.active == provider {
-			// Back to the acceptor the window open now takes: the
-			// configured one for a window that carries no verifier of its
-			// own (the node's own, an administrator's basic window), none
-			// otherwise. The window's transition hook attaches the same,
-			// but it may have run while this provider was still active —
-			// an administrator's basic window opening between a basic
-			// window's install and its open, whose attachPase left the
-			// window without an acceptor (review II, R3-conc-3751).
-			h.active = nil
-			h.setAcceptor(h.idleAcceptor())
-		}
-		provider.Stop()
-		h.logger.Info("pase.window.verifier_restored")
-	}, nil
-}
-
-// idleAcceptor is the acceptor the window open now takes with no window
-// provider active: the configured one while a window without a supplied
-// verifier is open, nil otherwise.
-func (h *commissioningHost) idleAcceptor() *bridge.PerExchangePaseProvider {
-	w := h.br.CommissioningWindow()
-	if w == nil || !w.IsOpen(context.Background()) || w.HasSuppliedVerifier() { // no request: the window's own state, ctx not read
-		return nil
-	}
-	return h.baseline
-}
-
-// stop ends a window provider still running at shutdown; no verifier is
-// installed afterwards.
-func (h *commissioningHost) stop() {
-	h.installMu.Lock()
-	defer h.installMu.Unlock()
-	h.stopped = true
-	if h.active != nil {
-		h.active.Stop()
-		h.active = nil
 	}
 }
 
@@ -698,8 +503,7 @@ func (c *WindowCredentials) validate() error {
 
 // OpenBasicWindow opens the node's own commissioning window with its own
 // credentials: PASE runs against a verifier computed from creds
-// (spake2.NewVerifierContext, the function commissioning/ uses) and
-// installed through the path an administrator's verifier takes, and the
+// (spake2.NewVerifierContext, the function commissioning/ uses), and the
 // node is advertised with CM=1 under creds.Discriminator. The window is
 // the node's own (Window().Kind is WindowBasic): it reads WindowNotOpen
 // on the AdministratorCommissioning cluster, an administrator's
@@ -722,9 +526,9 @@ func (c *WindowCredentials) validate() error {
 // matter.js has no per-window basic credentials: openBasicCommissioningWindow
 // opens the window with the node's own passcode
 // (packages/node/src/behaviors/administrator-commissioning/
-// AdministratorCommissioningServer.ts:105-121), and DeviceCommissioner
+// AdministratorCommissioningServer.ts:115-127), and DeviceCommissioner
 // #openWindow advertises `discriminator ?? commissioningConfig.discriminator`
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:236-256). This is a
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:269-301 at effbe2151). This is a
 // host extension, exposed as the facade's own API rather than as a cluster
 // command.
 func (n *Node) OpenBasicWindow(ctx context.Context, creds WindowCredentials) error {
@@ -745,7 +549,7 @@ func (n *Node) OpenBasicWindow(ctx context.Context, creds WindowCredentials) err
 	if codes.qr, codes.manual, err = n.PairingCodesFor(creds); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidWindowCredentials, err)
 	}
-	return stoppedAs(n.window.openBasic(ctx, vc, creds.PBKDFIterations, append([]byte(nil), creds.Salt...), creds.Discriminator, codes, creds.Timeout))
+	return stoppedAs(n.window.openBasic(ctx, suppliedCredentials(vc, int(creds.PBKDFIterations), slices.Clone(creds.Salt)), creds.Discriminator, codes, creds.Timeout))
 }
 
 // stoppedAs is err with the bridge's ErrStopped — its window refused an
@@ -769,7 +573,7 @@ func stoppedAs(err error) error {
 //
 // Mirrors matter.js DeviceCommissioner.allowBasicCommissioning
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at
-// db91886c), which
+// effbe2151), which
 // opens the window with the node's configured passcode; ADR 0025 principle
 // 3 (the window's wiring stays behind [Node.Bridge]). Before [Node.Start]
 // completed it returns [ErrNotStarted], and from the first [Node.Stop] on
@@ -791,9 +595,8 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 	return stoppedAs(n.br.CommissioningWindow().OpenOwnWindow(ctx, timeout))
 }
 
-// CloseWindow closes the open commissioning window, whoever opened it —
-// the node's own, a [Node.OpenBasicWindow] window or an administrator's:
-// the PASE acceptor goes and the commissionable record is withdrawn, while
+// CloseWindow closes the commissioning window — the node's own, one of
+// [Node.OpenBasicWindow] or an administrator's: the PASE acceptor goes and the commissionable record is withdrawn, while
 // a PASE session already established and an armed fail-safe are left to
 // their commissioner. Without an open window it does nothing. A node
 // without a fabric that closes a basic window reopens its own window, as
@@ -803,11 +606,10 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 // before [Node.Start] completed, and [ErrStopped] from the first
 // [Node.Stop] on.
 //
-// Mirrors matter.js DeviceCommissioner.endCommissioning ("Close the open
-// commissioning window, whoever opened it",
-// packages/protocol/src/protocol/DeviceCommissioner.ts:315-325), whose
+// Mirrors matter.js DeviceCommissioner.endCommissioning
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:351-359 at effbe2151), whose
 // #closeWindow removes the PASE commissioner and exits commissioning mode
-// (:283-297); ADR 0025 principle 3.
+// (:318-334); ADR 0025 principle 3.
 func (n *Node) CloseWindow(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

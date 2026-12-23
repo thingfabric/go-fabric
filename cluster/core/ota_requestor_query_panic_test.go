@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -13,14 +13,14 @@ import (
 // panickingConnector fails a query by panicking.
 type panickingConnector struct{}
 
-func (panickingConnector) ConnectOtaProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (OtaProviderSession, error) {
+func (panickingConnector) ConnectOTAProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (OTAProviderSession, error) {
 	panic("connector panics")
 }
 
 // TestOTARequestor_QueryRunningClearedOnPanic: a query that panics still
 // clears queryRunning, so the next timer queries again — matter.js clears
-// it in a finally block (OtaSoftwareUpdateRequestorServer.ts:576-581 at
-// db91886c).
+// it in a finally block (OtaSoftwareUpdateRequestorServer.ts:585-590 at
+// effbe2151).
 func TestOTARequestor_QueryRunningClearedOnPanic(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Connector = panickingConnector{} })

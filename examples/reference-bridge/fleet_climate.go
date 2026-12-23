@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -41,9 +41,8 @@ import (
 // SpeedSetting; a setting written while off follows the cluster's rules,
 // but the currents stay zero; On brings the currents back to the settings,
 // a null setting leaving its current as it is. This is chip's example
-// delegate (connectedhomeip 043d5633
-// examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:55-80
-// ApplyOnOffToFan, :233-237 a settings change while off, :260-276 the
+// delegate (LoggingFanDelegate.cpp of the all-devices app at 043d5633, lines
+// 55-80 ApplyOnOffToFan, 233-237 a settings change while off, 260-276 the
 // startup and change hooks), which TC-FAN-4.1 checks
 // (src/python_testing/TC_FAN_4_1.py:201-312). The coupling is the
 // device's, not the cluster server's: matter.js has none
@@ -178,7 +177,7 @@ func (f *demoFan) setPower(ctx context.Context, on bool) {
 }
 
 // followSettingsLocked sets the currents after a change: zero while the
-// fan is off (LoggingFanDelegate.cpp:233-237), else each non-null setting.
+// fan is off (LoggingFanDelegate.cpp:247-249), else each non-null setting.
 func (f *demoFan) followSettingsLocked() {
 	st := &f.state
 	if f.off {
@@ -250,13 +249,14 @@ func copyUint8(v *uint8) *uint8 {
 //
 // It serves Presets (PRES) in the shape of matter.js's CHIP test
 // thermostat (support/chip-testing/src/AllClustersTestInstance.ts:1087-1132
-// at db91886c): three preset types — UserDefined, Occupied, Unoccupied —
+// at effbe2151): three preset types — UserDefined, Occupied, Unoccupied —
 // of one preset each, Automatic and SupportsNames, NumberOfPresets 5, and
 // two presets shipped with the device ("UD", UserDefined; "Occ", Occupied,
 // built-in), kept in the daemon's store. TC-TSTAT-4.2 fills each scenario
-// once and counts null — "no name" — as a name that may not repeat within
-// a scenario, so a single scenario of five unnamed presets refuses its
-// step 13. No Occupancy: the endpoint has no occupancy sensor.
+// once. For that null has to count as a name like others, which only one
+// preset of a scenario can have; with five unnamed presets in a single
+// scenario step 13 of the case would be refused. No Occupancy: the endpoint
+// has no occupancy sensor.
 //
 // It serves the optional TemperatureSetpointHold (off: following its
 // program; with it TemperatureSetpointHoldDuration, null) and
@@ -276,8 +276,8 @@ func copyUint8(v *uint8) *uint8 {
 //
 // It serves ThermostatSuggestions (cluster/thermo suggestions.go), as
 // matter.js's ThermostatServer serves the feature
-// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2253-2285 at
-// db91886c, #setupSuggestions): five suggestions of its presets, on the
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2245-2277 at
+// effbe2151, #setupSuggestions): five suggestions of its presets, on the
 // host clock, synchronised from 2025 (ThermostatServer.ts:67, :689-691 at
 // effbe2151; owner decision 2026-12-20).
 type demoThermostat struct {

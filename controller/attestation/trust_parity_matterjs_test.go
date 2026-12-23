@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation_test
 
@@ -19,7 +19,7 @@ import (
 // acceptsTestCertificates is `acceptTestCertificates ??
 // fetchTestCertificates ?? false`
 // (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
-// db91886c), and DclBehavior leaves fetchTestCertificates false
+// effbe2151), and DclBehavior leaves fetchTestCertificates false
 // (packages/node/src/behavior/system/dcl/DclBehavior.ts:172): left unset,
 // nothing trusts the test roots. Here an unset TrustMode yields no store
 // at all, and the one mode that accepts test certificates is the named

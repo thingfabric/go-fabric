@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera_test
 
@@ -217,13 +217,13 @@ func TestAvStreamRefCountWaitsOutADeallocation(t *testing.T) {
 			done <- st
 		}()
 		<-g.entered
-		if err := a.UpdateVideoStreamRefCount(context.Background(), id, true); !errors.Is(err, camera.ErrStreamNotFound) {
+		if err := a.AcquireStream(context.Background(), csdef.StreamKindVideo, id); !errors.Is(err, camera.ErrStreamNotFound) {
 			t.Errorf("refused %v: increment on a leaving stream: %v, want ErrStreamNotFound", refused, err)
 		}
 		close(g.gate)
 		if refused {
 			wantCode(t, "refused deallocation", <-done, contract.StatusFailure)
-			if err := a.UpdateVideoStreamRefCount(context.Background(), id, true); err != nil {
+			if err := a.AcquireStream(context.Background(), csdef.StreamKindVideo, id); err != nil {
 				t.Errorf("increment after a refused deallocation: %v", err)
 			}
 			continue
@@ -251,7 +251,7 @@ func TestAvStreamDeallocateWaitsOutAnIncrementsPublication(t *testing.T) {
 	id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 	entered, release := blockFirstChange(a)
 	incremented := make(chan error, 1)
-	go func() { incremented <- a.UpdateVideoStreamRefCount(context.Background(), id, true) }()
+	go func() { incremented <- a.AcquireStream(context.Background(), csdef.StreamKindVideo, id) }()
 	<-entered
 	deallocated := make(chan contract.Status, 1)
 	go func() {

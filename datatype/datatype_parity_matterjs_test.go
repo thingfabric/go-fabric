@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package datatype
 
@@ -9,7 +9,7 @@ import (
 )
 
 // TestDatatypeWidthParityMatterJS holds each identifier type to the width of
-// its matter.js TLV schema at db91886c (packages/types/src/datatype): a wider
+// its matter.js TLV schema at effbe2151 (packages/types/src/datatype): a wider
 // Go type would accept a value matter.js cannot put on the wire, a narrower
 // one would truncate one it can.
 func TestDatatypeWidthParityMatterJS(t *testing.T) {
@@ -46,7 +46,7 @@ func TestDatatypeWidthParityMatterJS(t *testing.T) {
 }
 
 // TestDatatypeSpecialValuesParityMatterJS holds every constant of the package
-// to the value matter.js names at db91886c.
+// to the value matter.js names at effbe2151.
 func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -71,7 +71,7 @@ func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 }
 
 // TestDatatypeBoundsParityMatterJS holds the predicates to the ranges matter.js
-// checks at db91886c, at both edges of each range.
+// checks at effbe2151, at both edges of each range.
 func TestDatatypeBoundsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

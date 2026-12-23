@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -15,13 +15,13 @@ import (
 // attributeReports and the eventReports array only when it has an entry
 // for it — a keep-alive, an event-only report and an empty read response
 // carry no attributeReports field at all. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:491-492 at
-// db91886c (`attributeReports: undefined, eventReports: undefined`), :765-768
-// and :783-786 (each array is created with its first entry) and :513-514
+// packages/protocol/src/interaction/InteractionMessenger.ts:504-505 at
+// effbe2151 (`attributeReports: undefined, eventReports: undefined`), :778-781
+// and :796-799 (each array is created with its first entry) and :526-527
 // (both deleted after a chunk went out); both fields are optional
 // (packages/types/src/protocol/messages/TlvDataReportForSend.ts:20, :23).
 // chip's ReadClient reads either array as absent or present
-// (src/app/ReadClient.cpp:688-712 at 6170af84, CHIP_END_OF_TLV is no error).
+// (src/app/ReadClient.cpp:721-745 at 043d5633, CHIP_END_OF_TLV is no error).
 // The expected bytes of the first two rows are matter.js's own
 // (im/testdata/im-wire-fixtures.json: report_data_keepalive_no_subid,
 // report_data_supress_false_empty_attrs).

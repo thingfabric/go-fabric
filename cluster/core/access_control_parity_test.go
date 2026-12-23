@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package core — AccessControl cluster-server parity tests against
 // matter.js HEAD.
@@ -37,7 +37,7 @@ import (
 // TestParityMatterJS_AccessControl_ClusterID pins 0x001F.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:5 (id: 0x001F).
+// access-control.element.ts:20 (id: 0x001F).
 func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -71,7 +71,7 @@ func TestParityMatterJS_AccessControl_ClusterRevision3(t *testing.T) {
 // present on every fabric-scope read.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:23 (Acl id=0x0000, type list[AccessControlEntryStruct],
+// access-control.element.ts:31 (Acl id=0x0000, type list[AccessControlEntryStruct],
 // access "RW F A").
 func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 	t.Parallel()
@@ -138,7 +138,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 // access-control.element.ts.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:32 (Extension id=0x0001).
+// access-control.element.ts:35 (Extension id=0x0001).
 func TestParityMatterJS_AccessControl_ExtensionAttributePresent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -219,12 +219,12 @@ func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts — PASE auth mode is forbidden per Matter spec
-// §9.10.4.3.
+// §9.10.7.
 func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	paseEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 1, Subjects: spec.ValueOf([]uint64{1} /* PASE — forbidden per Matter §9.10.4.3 */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
+	paseEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 1, Subjects: spec.ValueOf([]uint64{1} /* PASE — forbidden per Matter §9.10.7 */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("AuthMode for ACL must not be
 	// PASE", AccessControlServer.ts:200-201).
 	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, paseEntry); statusOf(err) != contract.StatusConstraintError {
@@ -234,7 +234,7 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 
 // TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden
 // verifies that Administer privilege with Group AuthMode (3) is rejected.
-// matter.js access-control.element.ts §9.10.4.4 forbids this combination.
+// Core §9.10.7 has the cluster refuse this combination with CONSTRAINT_ERROR.
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts validation for the Administer+Group prohibition.
@@ -257,7 +257,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts (acl write → emit entryChanged at priority Info).
 // Matches the audit item and matter.js
-// access-control.element.ts:62 (AccessControlEntryChanged event, priority Info).
+// access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
 func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControlWithStore(t, &seededACLStore{})
@@ -286,7 +286,7 @@ func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) 
 		t.Errorf("event = 0x%04X, want 0x0000 (AccessControlEntryChanged)", ev.event)
 	}
 	if ev.priority != contract.EventPriorityInfo {
-		t.Errorf("priority = %v, want Info (matter.js access-control.element.ts:62)", ev.priority)
+		t.Errorf("priority = %v, want Info (matter.js access-control.element.ts:73)", ev.priority)
 	}
 }
 
@@ -308,7 +308,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxSubjectsFloor4 asserts the
 // SubjectsPerAccessControlEntry limit is at least the spec floor of 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.8.3 — the Matter
+// Mirrors matter.js access-control.element.ts §9.10.6.5 — the Matter
 // Core Spec requires at least 4 subjects per entry; matter.js uses
 // `MAX_ACL_SUBJECTS_PER_ENTRY = 4`.
 func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
@@ -326,7 +326,7 @@ func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxTargetsFloor4 asserts the
 // TargetsPerAccessControlEntry limit is at least 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.8.4.
+// Mirrors matter.js access-control.element.ts §9.10.6.6.
 func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -342,7 +342,7 @@ func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 // TestParityMatterJS_AccessControl_MaxEntriesFloor4 asserts the
 // AccessControlEntriesPerFabric limit is at least 4.
 //
-// Mirrors matter.js access-control.element.ts §9.10.8.5 — spec minimum
+// Mirrors matter.js access-control.element.ts §9.10.6.7 — spec minimum
 // is 3, but matter.js defaults to 4.
 func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 	t.Parallel()
@@ -366,7 +366,7 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 // the events the cluster may emit.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/access-control.element.ts:62-88 — events section lists
+// elements/access-control.element.ts:72-88 — events section lists
 // AccessControlEntryChanged (id 0, priority Info, conformance M) and
 // AccessControlExtensionChanged (id 1, priority Info, conformance EXTS).
 func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.T) {

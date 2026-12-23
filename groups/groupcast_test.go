@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package groups
 
 import (
 	"context"
 	"errors"
+	"net"
 	"slices"
 	"sync"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-func ptr[T any](v T) *T { return &v }
 
 // TestGroupcastMembershipDerivation pins matter.js GroupcastServer
 // #deriveMembership: a member is a group with Groupcast properties or a
@@ -33,7 +33,10 @@ func TestGroupcastMembershipDerivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Groupcast group without a binding.
-	if err := m.SetGroupProperties(ctx, 1, 0x0303, ptr(PolicyIanaAddr), ptr(true)); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0303, func(p *GroupProperties) {
+		p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr
+		p.HasAuxiliaryACL = true
+	}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := m.GroupcastMemberships(ctx)
@@ -41,8 +44,8 @@ func TestGroupcastMembershipDerivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []GroupcastMembership{
-		{FabricIndex: 1, GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{3}, KeySetID: 0x10, McastAddrPolicy: PolicyPerGroup},
-		{FabricIndex: 1, GroupID: 0x0303, Endpoints: []datatype.EndpointNumber{}, KeySetID: UnmappedKeySetID, McastAddrPolicy: PolicyIanaAddr, HasAuxiliaryACL: true},
+		{FabricIndex: 1, GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{3}, KeySetID: 0x10, McastAddrPolicy: groupcastdef.MulticastAddrPolicyPerGroup},
+		{FabricIndex: 1, GroupID: 0x0303, Endpoints: []datatype.EndpointNumber{}, KeySetID: UnmappedKeySetID, McastAddrPolicy: groupcastdef.MulticastAddrPolicyIanaAddr, HasAuxiliaryACL: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Membership = %+v, want %+v", got, want)
@@ -63,13 +66,16 @@ func TestGroupPropertiesApplyOnlyGivenFields(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, st := newTestManager(t)
-	if err := m.SetGroupProperties(ctx, 1, 0x0102, ptr(PolicyIanaAddr), ptr(true)); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0102, func(p *GroupProperties) {
+		p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr
+		p.HasAuxiliaryACL = true
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0102, ptr(PolicyIanaAddr), nil); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0102, func(p *GroupProperties) { p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr }); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0104, nil, nil); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0104, func(*GroupProperties) {}); err != nil {
 		t.Fatal(err)
 	}
 	restarted, err := NewManager(st, nil)
@@ -80,10 +86,10 @@ func TestGroupPropertiesApplyOnlyGivenFields(t *testing.T) {
 	if err != nil || len(got) != 2 {
 		t.Fatalf("after a restart: %+v, %v", got, err)
 	}
-	if !got[0].HasAuxiliaryACL || got[0].McastAddrPolicy != PolicyIanaAddr {
+	if !got[0].HasAuxiliaryACL || got[0].McastAddrPolicy != groupcastdef.MulticastAddrPolicyIanaAddr {
 		t.Errorf("0x0102 = %+v, want IanaAddr with its auxiliary ACL kept", got[0])
 	}
-	if got[1].HasAuxiliaryACL || got[1].McastAddrPolicy != DefaultMcastAddrPolicy {
+	if got[1].HasAuxiliaryACL || got[1].McastAddrPolicy != defaultMcastAddrPolicy {
 		t.Errorf("0x0104 = %+v, want the defaults", got[1])
 	}
 }
@@ -105,8 +111,26 @@ func TestGroupcastPolicyMovesTheMulticastMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 	rebinds = 0
+	// The first properties of a group on the default policy leave its
+	// address as it is.
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0103, 3, new("")); err != nil {
+		t.Fatal(err)
+	}
+	rebinds = 0
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0103, func(p *GroupProperties) { p.HasAuxiliaryACL = true }); err != nil || rebinds != 0 {
+		t.Errorf("properties without a policy change re-triggered the join %d times (%v), want none", rebinds, err)
+	}
+	if _, err := m.RemoveEndpoint(ctx, 1, 3, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []datatype.GroupID{0x0101, 0x0102} {
+		if err := m.AddEndpointForGroup(ctx, 1, g, 3, new("")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rebinds = 0
 	for _, gid := range []uint16{0x0101, 0x0102} {
-		if err := m.SetGroupProperties(ctx, 1, datatype.GroupID(gid), ptr(PolicyIanaAddr), nil); err != nil {
+		if err := m.UpdateGroupProperties(ctx, 1, datatype.GroupID(gid), func(p *GroupProperties) { p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -124,10 +148,10 @@ func TestGroupcastPolicyMovesTheMulticastMembership(t *testing.T) {
 	}
 	// Unchanged properties are no change.
 	rebinds = 0
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, ptr(PolicyIanaAddr), nil); err != nil || rebinds != 0 {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(p *GroupProperties) { p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr }); err != nil || rebinds != 0 {
 		t.Errorf("an unchanged policy rebound (%d, %v)", rebinds, err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0102, ptr(PolicyPerGroup), nil); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0102, func(p *GroupProperties) { p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyPerGroup }); err != nil {
 		t.Fatal(err)
 	}
 	if addr, _ := m.MulticastAddressFor(ctx, 1, 0x0102); !addr.Equal(MulticastAddress(0x0FAB, 0x0102)) {
@@ -161,7 +185,10 @@ func TestGroupLeavingTheTableLosesItsProperties(t *testing.T) {
 	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 4, new("")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, ptr(PolicyIanaAddr), ptr(true)); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(p *GroupProperties) {
+		p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr
+		p.HasAuxiliaryACL = true
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.RemoveEndpoint(ctx, 1, 3, 0x0101, false); err != nil {
@@ -191,14 +218,17 @@ func TestGroupRetainedSenderOnly(t *testing.T) {
 	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("kitchen")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, ptr(PolicyPerGroup), ptr(true)); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(p *GroupProperties) {
+		p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyPerGroup
+		p.HasAuxiliaryACL = true
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := m.RemoveEndpointRetainingSender(ctx, 1, 3, 0x0101); err != nil || !ok {
 		t.Fatalf("RemoveEndpointRetainingSender = %v, %v", ok, err)
 	}
 	got, _ := m.GroupcastMemberships(ctx)
-	if len(got) != 1 || len(got[0].Endpoints) != 0 || got[0].McastAddrPolicy != PolicyPerGroup || !got[0].HasAuxiliaryACL {
+	if len(got) != 1 || len(got[0].Endpoints) != 0 || got[0].McastAddrPolicy != groupcastdef.MulticastAddrPolicyPerGroup || !got[0].HasAuxiliaryACL {
 		t.Fatalf("sender-only membership = %+v", got)
 	}
 	if acl, _ := m.AuxiliaryACL(ctx, 1); len(acl) != 0 {
@@ -246,7 +276,7 @@ func TestAuxiliaryACLEntries(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := m.SetGroupProperties(ctx, step.fabric, datatype.GroupID(step.gid), nil, ptr(step.aux)); err != nil {
+		if err := m.UpdateGroupProperties(ctx, step.fabric, datatype.GroupID(step.gid), func(p *GroupProperties) { p.HasAuxiliaryACL = step.aux }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -294,7 +324,7 @@ func TestGroupcastChangeSignal(t *testing.T) {
 	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, nil, ptr(true)); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(p *GroupProperties) { p.HasAuxiliaryACL = true }); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.Reload(ctx, 1); err != nil {
@@ -303,13 +333,13 @@ func TestGroupcastChangeSignal(t *testing.T) {
 	if _, err := m.RemoveEndpoint(ctx, 1, 3, 0x0101, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, nil, ptr(true)); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(p *GroupProperties) { p.HasAuxiliaryACL = true }); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.RemoveGroupProperties(ctx, 1, 0x0101); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetGroupProperties(ctx, 1, 0x0102, nil, nil); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0102, func(*GroupProperties) {}); err != nil {
 		t.Fatal(err)
 	}
 	m.ForgetFabric(1)
@@ -329,17 +359,17 @@ func TestGroupcastStoreFailures(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, st := newTestManager(t)
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, nil, nil); err != nil {
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(*GroupProperties) {}); err != nil {
 		t.Fatal(err)
 	}
 	st.failPut = errors.New("disk full")
-	if err := m.SetGroupProperties(ctx, 1, 0x0101, nil, ptr(true)); err == nil {
-		t.Error("SetGroupProperties swallowed a store failure")
+	if err := m.UpdateGroupProperties(ctx, 1, 0x0101, func(p *GroupProperties) { p.HasAuxiliaryACL = true }); err == nil {
+		t.Error("UpdateGroupProperties swallowed a store failure")
 	}
 	if err := m.RemoveGroupProperties(ctx, 1, 0x0101); err == nil {
 		t.Error("RemoveGroupProperties swallowed a store failure")
 	}
-	if err := m.SetGroupProperties(ctx, 9, 1, nil, nil); !errors.Is(err, ErrNoFabric) {
+	if err := m.UpdateGroupProperties(ctx, 9, 1, func(*GroupProperties) {}); !errors.Is(err, ErrNoFabric) {
 		t.Errorf("unknown fabric: %v", err)
 	}
 	if err := m.RemoveGroupProperties(ctx, 9, 1); !errors.Is(err, ErrNoFabric) {
@@ -352,27 +382,52 @@ func TestGroupcastStoreFailures(t *testing.T) {
 func TestGroupMessageListeners(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager(t)
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultFailedAuth}) // no listener
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultFailedAuth}) // no listener
 	var a, b []GroupMessageEvent
 	unA := m.OnGroupMessage(func(ev GroupMessageEvent) { a = append(a, ev) })
 	unB := m.OnGroupMessage(func(ev GroupMessageEvent) { b = append(b, ev) })
 	m.OnGroupMessage(nil)()
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultMessageReplay, FabricIndex: 1})
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultMessageReplay, FabricIndex: 1})
 	unA()
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultSuccess})
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultSuccess})
 	unB()
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultNoAvailableKey})
-	if len(a) != 1 || a[0].Result != TestResultMessageReplay || len(b) != 2 || b[1].Result != TestResultSuccess {
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultNoAvailableKey})
+	if len(a) != 1 || a[0].Result != groupcastdef.GroupcastTestResultMessageReplay || len(b) != 2 || b[1].Result != groupcastdef.GroupcastTestResultSuccess {
 		t.Errorf("a=%+v b=%+v", a, b)
 	}
 }
 
-// TestDecodeNeverTriesAnUnmappedKeySet pins matter.js
-// GroupSession.decodeWithCandidateKeys at db91886c (GroupSession.ts:372-375,
-// :455-462): a key set that GroupKeyMap maps no group to is never tried,
-// even when its key would open the message — the message has no
-// candidate, names no fabric, and behind privacy reveals no group; a plain
-// header's group id is named without a fabric.
+// TestGroupMessageListenersInOrder: the listeners hear of a message in the
+// order they registered, one that panics ends neither the delivery nor the
+// receive path, and none can change what the caller or a later report holds.
+func TestGroupMessageListenersInOrder(t *testing.T) {
+	t.Parallel()
+	m, _ := newTestManager(t)
+	var order []int
+	for i := range 20 {
+		m.OnGroupMessage(func(GroupMessageEvent) {
+			order = append(order, i)
+			if i == 3 {
+				panic("a listener's own fault")
+			}
+		})
+	}
+	m.OnGroupMessage(func(ev GroupMessageEvent) { ev.CandidateFabrics[0], ev.SourceIP[0] = 9, 9 })
+	sent := GroupMessageEvent{CandidateFabrics: []datatype.FabricIndex{1}, SourceIP: net.IP{1, 2, 3, 4}}
+	m.ReportGroupMessage(sent)
+	if len(order) != 20 || !slices.IsSorted(order) {
+		t.Errorf("listeners ran in the order %v", order)
+	}
+	if sent.CandidateFabrics[0] != 1 || sent.SourceIP[0] != 1 {
+		t.Errorf("a listener changed the caller's event: %+v", sent)
+	}
+}
+
+// TestDecodeNeverTriesAnUnmappedKeySet: a key set without a group in
+// GroupKeyMap is no candidate (GroupSession.decodeWithCandidateKeys,
+// GroupSession.ts:372-375, :455-462 at effbe2151), though its key would open
+// the message. So the error names no fabric, and a group only if the header is
+// plain.
 func TestDecodeNeverTriesAnUnmappedKeySet(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

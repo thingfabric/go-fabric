@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package modebase_test
 
@@ -272,7 +272,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	if r := change(t, srv, 0); r != (modeResponse{Status: 0}) || len(c.asked) != 0 {
 		t.Errorf("current mode: %+v, asked %v", r, c.asked)
 	}
-	// An unsupported mode: UnsupportedMode with matter.js's text.
+	// An unsupported mode: UnsupportedMode with the mode in the text.
 	if r := change(t, srv, 9); r != (modeResponse{Status: 1, StatusText: "Unsupported mode: 9"}) || len(c.asked) != 0 {
 		t.Errorf("unsupported mode: %+v", r)
 	}
@@ -360,7 +360,8 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 // non-Idle run modes answers InvalidInMode before the host is asked; a
 // change to or from Idle reaches the host; with DIRECTMODECH every change
 // does. The rule of rvc-run-mode.resource.ts:24-28 as connectedhomeip's
-// RVC example applies it (rvc-device.cpp:53-57 at 6170af84; TC_RVCRUNM_2_2 steps 6-7).
+// robotic vacuum applies it (SimulatedRoboticVacuumCleaner.cpp:702-707
+// at 043d5633; TC_RVCRUNM_2_2 steps 6-7).
 func TestRvcRunModeDirectModeChange(t *testing.T) {
 	t.Parallel()
 	c := &changer{}

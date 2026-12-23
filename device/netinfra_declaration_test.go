@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package device_test
 
@@ -15,7 +15,7 @@ import (
 )
 
 // netinfraDataset is chip's kDataset1 (TestThreadNetworkDirectoryCluster.cpp:
-// 49-60 at 6170af84): Extended PAN ID 39758ec8144b07fb, Active Timestamp 1.
+// 50-61 at 043d5633): Extended PAN ID 39758ec8144b07fb, Active Timestamp 1.
 var netinfraDataset = []byte{
 	0x0e, 0x08, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x00, 0x03, 0x00, 0x00, 0x0f, 0x35, 0x04, 0x07, 0xff, 0xf8, 0x00,
 	0x02, 0x08, 0x39, 0x75, 0x8e, 0xc8, 0x14, 0x4b, 0x07, 0xfb,

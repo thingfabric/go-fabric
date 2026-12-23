@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabric is Matter in pure Go: the device and bridge side and a
 // full commissioner/controller, as an embeddable library. It follows
-// matter.js as its reference implementation; not certified by the
+// matter.js as its reference implementation. It has no certification of the
 // Connectivity Standards Alliance.
 // Subpackages:
 //
@@ -29,7 +29,7 @@
 //   - transport/     UDP/IPv6, TCP, MRP, message framing
 //   - mdns/          DNS-SD advertisement and re-announce
 //   - store/         SQLite persistence: fabrics, NOCs, settings, migrations
-//   - tlv/           TLV codec (Matter Core Spec §A.7)
+//   - tlv/           TLV codec (Matter Core Spec, Appendix A)
 //   - schema/, parity/  the embedded matter.js schema and its typed lookups
 //   - diagevent/, eligibility/  pairing trace, host allowlist helpers
 //   - conformance/   golden-vector regression, load and chip-tool smoke tests

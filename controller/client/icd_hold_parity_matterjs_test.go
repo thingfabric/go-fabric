@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Ports of matter.js at 862ad75f around the ICD client's hold and errors:
+// Ports of matter.js at effbe2151 around the ICD client's hold and errors:
 // packages/node/test/behavior/system/icd/IcdMultiAdminErrorTest.ts,
 // IcdPeerAsleepErrorTest.ts, holdUntilIcdPeerAwakeTest.ts,
 // packages/node/test/node/client/ClientNodeInteractionIcdTest.ts and
@@ -219,8 +219,8 @@ func TestClientNodePhysicalPropertiesIcdParity(t *testing.T) {
 }
 
 // registeredLITPair is ClientNodeInteractionIcdTest.ts:51-71: a LIT-operating
-// DSLS device, re-registered under a subject the subscription does not
-// cover, the awake window of the registration lapsed.
+// DSLS device, registered anew for a subject without a subscription, the
+// awake window of the registration lapsed.
 func registeredLITPair(t *testing.T) *icdPair {
 	t.Helper()
 	p := litOperatingPair(t)

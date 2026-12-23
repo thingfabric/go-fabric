@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package snapshot
 
@@ -23,8 +23,8 @@ import (
 
 var testNow = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 
-// cdSignerDER is the CSA "Certification Declaration Signing Key 001" of
-// the embedded data, a certificate the CSA CD root issued, and its key.
+// cdSignerDER is the embedded certificate of the CSA's "Certification
+// Declaration Signing Key 001", which the CSA CD root signed, and its key.
 func cdSignerDER(t *testing.T) (der []byte, skid string, key *ecdsa.PublicKey) {
 	t.Helper()
 	const id = "FE343F959947763B61EE4539131338494FE67D8E"
@@ -126,6 +126,15 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("%d PAAs loaded, %d skipped", n, s.Skipped())
 	}
 
+	// Skipped: a key identifier loaded before.
+	s, err = load(mapFS(t, Source{PAA: section(good, good)}, files), testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.Len(); n != 1 || s.Skipped() != 1 {
+		t.Fatalf("a repeated entry: %d PAAs loaded, %d skipped, want 1 and 1", n, s.Skipped())
+	}
+
 	// Malformed: the load of the kind stops; what came before is kept.
 	bad := good
 	bad.SHA256 = strings.Repeat("0", 64)
@@ -158,7 +167,7 @@ func TestLoad(t *testing.T) {
 // Certificate Policy §1.4.5, §4.9.6).
 func TestSnapshotIsNoRevocationSource(t *testing.T) {
 	var store attestation.PAAStore = &Snapshot{}
-	if revoked, err := store.IsRevoked(context.Background(), []byte{1}, []byte{1}, ""); revoked || err != nil {
+	if revoked, err := store.IsRevoked(context.Background(), []byte{1}, []byte{1}, nil); revoked || err != nil {
 		t.Fatalf("the snapshot answered a revocation question: %v %v", revoked, err)
 	}
 }

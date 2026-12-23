@@ -160,7 +160,7 @@
           "reason": "the choice between matter.js's native Node.js ML-DSA backend and its portable one, and restricted-provider behaviour; the module has one implementation, crypto/mldsa"
         }
       ],
-      "reason": "ML-DSA (PQC Phase 1, a forward feature) by meaning on controller/attestation: the RFC 9881 OIDs, the Annex H certificates' algorithms and SubjectPublicKeyInfo round trip, malformed key info refused, verification and its refusals, generated keys, the seed length. Missing: a public key of the wrong length refused by the signature check itself.",
+      "reason": "ML-DSA (PQC Phase 1, a forward feature) by meaning on controller/attestation: the RFC 9881 OIDs, the example certificates' algorithms and SubjectPublicKeyInfo round trip (minted by pqc_examples_test.go, held to matter.js's by make pinned-examples-check), malformed key info refused, verification and its refusals, generated keys, the seed length. Missing: a public key of the wrong length refused by the signature check itself.",
       "snapshotSha": "485deba2013fee6ad20d28ee00eed37a2d53c2b6"
     },
     {
@@ -514,10 +514,10 @@
         {
           "it": "returns empty when maximumCount is 0",
           "class": "js-runtime-only",
-          "reason": "a maximumCount of 0 told apart from an undefined one; the module's Retries reads a zero field as unset (client/discovery)"
+          "reason": "a maximumCount of 0 told apart from an undefined one; clock.RetrySchedule reads a zero field as unset"
         }
       ],
-      "reason": "The retry schedule of client/discovery (Retries): defaults, initial interval, backoff, maximum count, timeout and its final-interval cut, the maximum interval, jitter and the merge with defaults. Missing: combinations and edge values the schedule computes without a test asserting them.",
+      "reason": "The one retry schedule, clock.RetrySchedule: defaults, initial interval, backoff, maximum count, timeout and its final-interval cut, the maximum interval, jitter and the merge with defaults. Missing: combinations and edge values the schedule computes without a test asserting them.",
       "snapshotSha": "5d4a5c5592082083deaddf034f01c3235e8e21ca"
     },
     {
@@ -1785,42 +1785,42 @@
         {
           "it": "computes an expression of numbers",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes nothing from a name",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes nothing from a unit",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes nothing that is no number",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "compares a bigint with a number in a function",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "multiplies a bigint",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "computes a fractional power beyond the safe integers as a number",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "leaves a number as stated",
           "class": "js-runtime-only",
-          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/spec evaluates a bound at run time (evalBound, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
+          "reason": "Constraint.constantOf, the constant folding matter.js's ModelBounds uses to type a schema bound as number or bigint; cluster/specserver computes a bound at run time (bound_expr.go, TestBoundExpressionParity), its precision is the findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact"
         },
         {
           "it": "states a code point maximum as a number",
@@ -1903,7 +1903,7 @@
           "reason": "introspection of a parsed Constraint's names for matter.js's model validator; cluster/spec resolves a bound's names at run time (resolveName)"
         }
       ],
-      "reason": "The value tests of the plain constraints (a value, min, max, a range) on cluster/spec CheckValue and the computed bounds on evalBound. Missing: bounds and values beyond 2^53 (findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact).",
+      "reason": "The value tests of the plain constraints (a value, min, max, a range) on cluster/spec CheckValue and the computed bounds on specserver.Elements (bound_expr.go). Missing: bounds and values beyond 2^53 (findings register (phase 33): cluster/spec bounds compare as float64 and Bound.Int is int64, so a bound or value beyond 2^53 is inexact).",
       "snapshotSha": "fe22e5457953cb80626eb01a4fcd359662f47b3e"
     },
     {
@@ -3383,12 +3383,12 @@
         {
           "it": "announces the clear once when a decommission waits behind an unregister() commit",
           "class": "js-runtime-only",
-          "reason": "matter.js's transaction model: :1737-1769, the decommission's reaction waiting for the ICD state the unregister() commit holds"
+          "reason": "matter.js's transaction model: :1737-1769, the decommission's reaction waiting for ICD state locked by the unregister() commit"
         },
         {
           "it": "announces registered, then unregistered, when a decommission waits behind the register commit",
           "class": "js-runtime-only",
-          "reason": "matter.js's transaction model: :1771-1801, the decommission's reaction waiting for the ICD state the register commit holds"
+          "reason": "matter.js's transaction model: :1771-1801, the decommission's reaction waiting for ICD state locked by the register commit"
         },
         {
           "it": "logs an error when the stored registration cannot be refreshed",
@@ -3865,7 +3865,7 @@
         {
           "it": "sends nothing more for a property that waits while another one still moves",
           "class": "by-design",
-          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: a Transitions subclass whose applyUpdates leaves the state to hardware feedback; the Go engine has no feedback wait, a reached target ends after its step (cluster/transition/transition.go:53-59)."
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: a Transitions subclass that lets the hardware report the state; the Go engine has no feedback wait, a reached target ends after its step (cluster/transition/transition.go:53-59)."
         },
         {
           "it": "reports a remaining time of zero when the last moving transition ends while a short one waits",
@@ -4335,7 +4335,7 @@
     },
     {
       "path": "packages/node/test/behaviors/level-control/LevelControlServerTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/transition:TestStepCadenceRoundingAndFinish",
         "cluster/transition:TestRemainingTimeReportsOnCommandChanges",
@@ -4354,10 +4354,6 @@
         "cluster/levelcontrol:TestParityMatterJS_LevelControlStartUpCurrentLevel",
         "cluster/levelcontrol:TestParityMatterJS_LevelControlAsynchronousApply",
         "cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce"
-      ],
-      "missing": [
-        "takes the OnOffTransitionTime where the command gives no transition time",
-        "sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null"
       ],
       "left": [
         {
@@ -4396,7 +4392,7 @@
           "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
         }
       ],
-      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only). Certification wave U5: 28 cases ported (cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go: the transition times, the stop while off, the On/Off coupling edges, GlobalSceneControl and OnTime on the device kit's dimmable light, the speaker without OO, the null CurrentLevel cases, the asynchronous host write as the Go form of applyUpdates, StartUpCurrentLevel), two left as js-runtime-only; Certification wave U4 (U5 findings): the off() called once (cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce; commit consumes the coupling's turnsOff at the minimum, LevelControlServer.ts:744-757) and the two speaker cases with an ExecuteIfOff override (TestParityMatterJS_LevelControlWithoutTheOnOffFeature; ExecuteIfOff honoured without features, :846-863) are ported; the five hardware-feedback cases are left by-design (BD-Matter-Transitions-NoFeedbackWait); two stay missing: the OnOffTransitionTime cases, findings F-effbe2151-1 (the optional OnOffTransitionTime and DefaultMoveRate are not offered, cluster/levelcontrol/levelcontrol_server.go:47-51).",
+      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only). Certification wave U5: 28 cases ported (cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go: the transition times, the stop while off, the On/Off coupling edges, GlobalSceneControl and OnTime on the device kit's dimmable light, the speaker without OO, the null CurrentLevel cases, the asynchronous host write as the Go form of applyUpdates, StartUpCurrentLevel), two left as js-runtime-only; Certification wave U4 (U5 findings): the off() called once (cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce; commit consumes the coupling's turnsOff at the minimum, LevelControlServer.ts:744-757) and the two speaker cases with an ExecuteIfOff override (TestParityMatterJS_LevelControlWithoutTheOnOffFeature; ExecuteIfOff honoured without features, :846-863) are ported; the five hardware-feedback cases are left by-design (BD-Matter-Transitions-NoFeedbackWait); the two OnOffTransitionTime cases are ported with the attribute (TestParityMatterJS_LevelControlTransitionTimes, TestParityMatterJS_LevelControlNullCurrentLevel).",
       "snapshotSha": "35f1ce84d4fbc17700ec9dfbf97224daa5779b2a"
     },
     {
@@ -4580,7 +4576,7 @@
     },
     {
       "path": "packages/node/test/behaviors/ota/OtaTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/core:TestOTARequestor_AnnouncementDuringQuery",
         "cluster/core:TestParityMatterJS_OTAProviderApplyTable",
@@ -4633,77 +4629,32 @@
         "cluster/core:TestOTARequestor_MaxDownloadSizeValidated",
         "cluster/core:TestOTARequestorHTTPS_ImageOfExactlyMaxDownloadSize",
         "cluster/core:TestOTARequestorHTTPS_SizeCap",
-        "cluster/core:TestParityMatterJS_OTAProviderDownloadProtocolAnswers"
-      ],
-      "missing": [
-        "OTA reboot: closes older sessions and does not re-subscribe a device that feeds its subscription",
-        "OTA reboot: force re-subscribes (Mechanism B) when the subscription is not fed within the grace window",
-        "refuses to force an update of a node without OTA requestor, storing no consent",
-        "moves an update whose apply did not take to the version consented while it applied",
-        "offers and transfers a stored local image once test images are enabled",
-        "offers a stored local image over an older version on the production DCL once test images are enabled",
-        "offers no image at the version the device already runs",
-        "answers not available and fails the queued update when the consented version is not stored",
-        "keeps an applying update when not available is reported for its device with the old version",
-        "fails a queued update on not available only while it waits for the query of a device below its target",
-        "lets the device apply a failed update when it queries on its own, without announcing it again",
-        "drops a failed update with its consent 24 hours after it failed",
-        "does not announce a failed update again when the update the node revived is reset",
-        "keeps a new consent for a failed update given while the node cannot be updated",
-        "announces a failed update again for a new consent",
-        "moves an announced update to the version consented meanwhile and fails that version when it has no image",
-        "moves an update whose transfer was cancelled to the version consented while it ran",
-        "queues the version consented while an update ran once that update is done",
-        "counts the 24 hours of a failed update from its first failure",
-        "cancels a failed update without reporting it as failed again",
-        "reports a failed update once, also when the update the node revived fails again or is cancelled",
-        "returns a stalled update the node revived after a failure to failed and drops it after 24 hours",
-        "keeps a failed update and its consent when the consent for another version is removed",
-        "replaces the consent for a lower version when one for a higher version is added, and updates to the higher",
-        "moves a queued update to the version of a new consent also while the node cannot be updated",
-        "removes the consent and the queued update of a node when no version is named",
-        "keeps the consent of an applying update and completes it when the node restarts into it",
-        "changes no consent and no apply right when a forced update is refused for another product",
-        "queues a consent below the newest version at the update check and asks for consent to the newest",
-        "cancels a BDX transfer without a queued update only when all consents of the node are removed",
-        "refuses a forced update to the version the node already runs, without changing anything",
-        "moves a stale update that a forced update to a lower version replaces to the forced version, without a failure",
-        "stores no consent for a version the node already runs",
-        "announces again after an announcement failed unexpectedly",
-        "replaces an announcement that is stuck for longer than the progress timeout",
-        "does not offer an image on the consent of another product, also when its version matches",
-        "refuses the apply of a delegated update token once removeConsent() is called for the node",
-        "keeps the queued update when the node reports a version its cached state does not show yet",
-        "keeps the queued update when an overriding checkUpdateAvailable() finds nothing",
-        "announces a forced update once while another node waits in the queue",
-        "keeps the queued update unchanged when its offer does not reach the node because ${reason}",
-        "keeps the queued update and its consent when an offer of a lower version is cancelled or does not take",
-        "ignores a late Done of a completed update while the next update of the node runs",
-        "reports a failed update again when it fails after a new consent for its version",
-        "keeps an update in progress with its ended attempt when the controller goes offline and online, failed ${failed}",
-        "links an update that followed an ended attempt to the next answered offer of the node, failed ${failed}",
-        "resets an update that followed an ended attempt when the stall check finds no new attempt, failed ${failed}",
-        "resets an update to queued, without a failure, when the node restarts into its old version before it applies",
-        "answers not available without a status when the attempt ended while the consent was asked for",
-        "emits updateFailed once the state is final, so a listener sees it and its own removal stays",
-        "keeps the consent an updateFailed listener gives for another version",
-        "offers what an override makes without consentRequired, although the manager holds no consent for it",
-        "drops all OTA state of a node that ${how}, without an event, and announces the next update",
-        "refuses a consent and a forced update for a peer address no node has, and creates no node",
-        "refuses a consent and a forced update for another vendor than the node's, and changes nothing",
-        "announces a forced update at once while the update of another node is announced",
-        "reports no update available for the version of a failed consent, but for a newer one",
-        "drops the queued update of a node removed while updates were suppressed, without an event, when the queue runs next",
-        "emits the next event of a change when a listener of an earlier event fails",
-        "lists a failed update while the node retries it on its own",
-        "answers an apply request when an updateApplying listener throws",
-        "keeps the running BDX transfer of the target when the update is forced again",
-        "refuses a forced update while a delegated BDX transfer of another version runs, and changes no consent",
-        "refuses a forced update while a BDX transfer of unknown version runs, and changes nothing",
-        "announces the next node's update when the update of a node leaves the queue as its consent is removed",
-        "refuses a forced update to a version below the one the node runs, without changing anything"
+        "cluster/core:TestParityMatterJS_OTAProviderDownloadProtocolAnswers",
+        "controller/internal/updates:TestManagerUndeliverableUpdateParity",
+        "controller/internal/updates:TestManagerFailedUpdateLifeParity",
+        "controller/internal/updates:TestManagerConsentDuringAnUpdateParity",
+        "controller/internal/updates:TestManagerRestartBeforeTheApplyParity",
+        "controller/internal/updates:TestManagerOneConsentPerNodeParity",
+        "controller/internal/updates:TestManagerRefusesAForcedUpdateParity",
+        "controller/internal/updates:TestManagerForcedDuringATransferParity",
+        "controller/internal/updates:TestManagerForcedUpdateAnnouncesParity",
+        "controller/internal/updates:TestManagerNodeGoneParity",
+        "controller/internal/updates:TestManagerQueryAnswerParity",
+        "controller/internal/updates:TestManagerUndeliveredOfferParity",
+        "controller/internal/updates:TestManagerAnnouncesAgainParity",
+        "controller/internal/updates:TestManagerLocalImageOverTheLedgerParity",
+        "controller/internal/updates:TestManagerListenerParity",
+        "controller/internal/updates:TestManagerAfterAControllerRestartParity",
+        "controller:TestOTATransfersAStoredLocalImageParity",
+        "controller:TestOTAForgetsANodeHoweverItLeaves",
+        "controller:TestOTARebootParity"
       ],
       "left": [
+        {
+          "it": "keeps an update in progress with its ended attempt when the controller goes offline and online, failed ${failed}",
+          "class": "by-design",
+          "reason": "BD-Matter-OTAManager-ConsentsPersist: a closed Go manager is not started again; the next one restores the consents and queues each update from them, so an update that ran waits as queued (as failed when its consent failed) and follows no ended attempt. The offline half is ported (controller/internal/updates:TestManagerQueuePhasesParity, \"keeps an update in progress with its ended attempt when the manager goes offline\"); what follows the restart is ported with the two cases beside it (…TestManagerAfterAControllerRestartParity)."
+        },
         {
           "it": "logs a rejecting async update event listener instead of leaving an unhandled rejection",
           "class": "js-runtime-only",
@@ -4715,7 +4666,7 @@
           "reason": "The identity of matter.js's observer group and Reactor objects across update checks; the Go manager keeps the observed nodes as a map of versions (controller/internal/updates/manager.go:406-409) with no observer or reactor objects."
         }
       ],
-      "reason": "The requestor's cases run on two fabrictest devices of one site, the Go provider being a node's (node/ota_parity_matterjs_test.go): the update through download, apply and NotifyUpdateApplied after the restart into the new version, the restart from storage into the new and the previous version, the failed apply, no query while applying, the announcement during a running query (fix: handled once the query ended, OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582) and the Busy describe. The provider's answers run on the provider (cluster/core/ota_provider_parity_matterjs_test.go): the apply without consent, the update-token rules (fix: OtaSoftwareUpdateProviderServer.ts:417-430, :444-464), the apply delay on the wire, queryImage cases A, B (the provider's half) and C, and Done clearing the consent. The controller's SoftwareUpdateManager (controller/softwareupdate, brief CM §1) runs the push end to end on a site (controller/ota_e2e_test.go, controller/ota_parity_matterjs_test.go: transfer options, the queued path, no requestor, the cancel by removing the consent with a requestor that cannot consent) and its queue cases on its own state, as matter.js sets su.internal.updateQueue directly (controller/softwareupdate/manager_parity_matterjs_test.go: Cancelled reset, the stall during the apply delay, the failed apply on startUp, the startUp suppression, the outcome after the resubscription, the test-image cleanup). Go cannot express a negative, fractional or NaN block size or a NaN delay; those invalid-option cases are the type's. Phase 32: the inbound report's session, the armer's failed-apply and node-gone cases, the BDX liveness of the manager and the provider's transfer entry (controller:TestOTAReportAnnouncesItsSessionParity, controller/internal/updates:TestManager*Parity, cluster/core:TestParityMatterJS_OTAProviderTransferKeepsEntryAlive). Missing: the two reboot cases (Mechanism A/B, OtaTest.ts:706-890) — they assert the controller-side RebootResubscribeArmer (RebootResubscribeArmer.ts at 862ad75f), not the device: matter.js's device only sets its BasicInformation softwareVersion across stop/start (:783-785, :874-876), which the Go device already reports after its restart into the new version (node:TestOtaParityMatterJS); what is missing is the controller seeing the returning device's own (non-initiator) session — the Go armer is fed through the peer set (controller/ota.go sessionAdded), and the NotifyUpdateApplied session reaches the controller's own node (BD-Matter-OwnNode-SeparateIdentity), whose sessions the armer is not fed, nor does the controller publish an operational record a device could re-establish its subscription to; only the return-timeout backstop runs (seam wave, issue #396: no device-side image/version feed unblocks them). Pin lift b25ed960: matter.js rewrote the provider and manager flow around update attempts (#4826); the 103 cases it added are open, units P4-C (attempts, admission, apply and notify) and P5-A (the manager's policy), and the cases ported before are re-read against the new bodies by P4-C's pre-read. Pin lift b25ed960, wave P4b (unit C, owner decision 435): the provider's apply table, admission table, consent while querying and NotifyUpdateApplied run on the default manager (cluster/core:TestParityMatterJS_OTAProviderApplyTable, …Admission, …ConsentWhileQuerying, …UpdateApplied, replacing …ApplyConsentAndToken, …QueryInProgress, …DoneClearsConsent), and the manager's half — consent removal, admission row 2 and the failing cancel, the startUp suppression, the NotifyUpdateApplied branches, the failed apply on startUp, the delegation switch — on controller/softwareupdate's manager (TestManager…Parity, controller:TestOTADelegatesConsentOnlyWhenOnParity); thirteen cases leave missing. Pin lift b25ed960, wave P5 (unit A, decision 292): the queue's phases, the failed consent with its 24-hour expiry, #retarget, the abortable announcement, the consent tables, the exact offer and dropUndeliverableUpdate run on controller/softwareupdate's manager (TestManagerQueuePhasesParity, …OfferParity, …ApplyOfTheTokenParity — with OtaTest.ts:1873 now on a consent held and dropped without RemoveConsent —, …AdmitsANewQueryOfANodeWithARunningAttemptParity with stillLinked on all seven rows of OtaTest.ts:5539, …DelegatedOfferParity, …ConsentRequiredOverrideParity, …BDXCancelOfRemovedConsentsParity, …RemovedConsentDisarmsParity, …ProductCheckQueuesParity). P5-A2: the stored-image selection rows (OtaTest.ts:3591, :3613, :3709, :3726) are ported on the manager rig (controller/internal/updates:TestManagerStoredImageSelectionParity): the update check and the QueryImage answer select through one helper as findApplicable. Missing: the two cases of OtaTest.ts:5122 (the controller stops and starts; Go's Manager is terminal after Close; the offline half is TestManagerQueuePhasesParity/keeps an update in progress with its ended attempt when the manager goes offline); the other missing cases are not ported yet. Pin lift effbe2151: 9 case(s) added; ported: the requestor refused after an offer, two requestors at once, the admission table and the maxDownloadSize cases (cluster/core OTA provider and requestor tests, controller/internal/updates:TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity); the rest missing. Certification wave U5: the provider's download-protocol answers (\"answers ${what}\", four rows) are ported (cluster/core:TestParityMatterJS_OTAProviderDownloadProtocolAnswers); the async-listener rejection and the observer/reactor identity cases are left as js-runtime-only; the other missing cases test the controller's SoftwareUpdateManager (controller/internal/updates) and stay missing for a controller unit.",
+      "reason": "The requestor's cases run on two fabrictest devices of one site, the Go provider being a node's (node/ota_parity_matterjs_test.go): the update through download, apply and NotifyUpdateApplied after the restart into the new version, the restart from storage into the new and the previous version, the failed apply, no query while applying, the announcement during a running query (fix: handled once the query ended, OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582) and the Busy describe. The provider's answers run on the provider (cluster/core/ota_provider_parity_matterjs_test.go): the apply without consent, the update-token rules (fix: OtaSoftwareUpdateProviderServer.ts:417-430, :444-464), the apply delay on the wire, queryImage cases A, B (the provider's half) and C, and Done clearing the consent. The controller's SoftwareUpdateManager (controller/softwareupdate, brief CM §1) runs the push end to end on a site (controller/ota_e2e_test.go, controller/ota_parity_matterjs_test.go: transfer options, the queued path, no requestor, the cancel by removing the consent with a requestor that cannot consent) and its queue cases on its own state, as matter.js sets su.internal.updateQueue directly (controller/softwareupdate/manager_parity_matterjs_test.go: Cancelled reset, the stall during the apply delay, the failed apply on startUp, the startUp suppression, the outcome after the resubscription, the test-image cleanup). Go cannot express a negative, fractional or NaN block size or a NaN delay; those invalid-option cases are the type's. Phase 32: the inbound report's session, the armer's failed-apply and node-gone cases, the BDX liveness of the manager and the provider's transfer entry (controller:TestOTAReportAnnouncesItsSessionParity, controller/internal/updates:TestManager*Parity, cluster/core:TestParityMatterJS_OTAProviderTransferKeepsEntryAlive). Pin lift b25ed960: matter.js rewrote the provider and manager flow around update attempts (#4826); the 103 cases it added are open, units P4-C (attempts, admission, apply and notify) and P5-A (the manager's policy), and the cases ported before are re-read against the new bodies by P4-C's pre-read. Pin lift b25ed960, wave P4b (unit C, owner decision 435): the provider's apply table, admission table, consent while querying and NotifyUpdateApplied run on the default manager (cluster/core:TestParityMatterJS_OTAProviderApplyTable, …Admission, …ConsentWhileQuerying, …UpdateApplied, replacing …ApplyConsentAndToken, …QueryInProgress, …DoneClearsConsent), and the manager's half — consent removal, admission row 2 and the failing cancel, the startUp suppression, the NotifyUpdateApplied branches, the failed apply on startUp, the delegation switch — on controller/softwareupdate's manager (TestManager…Parity, controller:TestOTADelegatesConsentOnlyWhenOnParity); thirteen cases leave missing. Pin lift b25ed960, wave P5 (unit A, decision 292): the queue's phases, the failed consent with its 24-hour expiry, #retarget, the abortable announcement, the consent tables, the exact offer and dropUndeliverableUpdate run on controller/softwareupdate's manager (TestManagerQueuePhasesParity, …OfferParity, …ApplyOfTheTokenParity — with OtaTest.ts:1873 now on a consent held and dropped without RemoveConsent —, …AdmitsANewQueryOfANodeWithARunningAttemptParity with stillLinked on all seven rows of OtaTest.ts:5539, …DelegatedOfferParity, …ConsentRequiredOverrideParity, …BDXCancelOfRemovedConsentsParity, …RemovedConsentDisarmsParity, …ProductCheckQueuesParity). P5-A2: the stored-image selection rows (OtaTest.ts:3591, :3613, :3709, :3726) are ported on the manager rig (controller/internal/updates:TestManagerStoredImageSelectionParity): the update check and the QueryImage answer select through one helper as findApplicable. Pin lift effbe2151: 9 case(s) added; ported: the requestor refused after an offer, two requestors at once, the admission table and the maxDownloadSize cases (cluster/core OTA provider and requestor tests, controller/internal/updates:TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity). Certification wave U5: the provider's download-protocol answers (\"answers ${what}\", four rows) are ported (cluster/core:TestParityMatterJS_OTAProviderDownloadProtocolAnswers); the async-listener rejection and the observer/reactor identity cases are left as js-runtime-only. Unit U3 (2026-12-22) ports the remaining 65 cases by meaning. On the manager rig: how an update fails, is retried, retargeted and forgotten, forced updates and their refusals, the consents, the queue's turn, the listeners; the node's QueryImage and ApplyUpdateRequest go through the provider the controller builds over the manager. On a site: the transfer of a stored local image, the three ways a node leaves, and the two reboot cases, read from the sessions and the subscription (controller:TestOTARebootParity). The cases of a controller that stops and starts run on a second manager over the first one's stored consents. A listener is a Manager.Observe callback on its own goroutine, and a listener that throws one that panics.",
       "snapshotSha": "fc70ac0a28bcdaf9af02251b676636cb101a82f1"
     },
     {
@@ -4781,7 +4732,19 @@
         "cluster/switch:TestSwitchServerMSMSRNotMSLMSM",
         "cluster/switch:TestSwitchServerResetState"
       ],
-      "reason": "All 69 cases in the ten describes are ported one to one onto cluster/switch on a clocktest.Fake: the validators, debounce, the latching switch, the momentary switch with and without release, long press and multi press, the action switch, and resetState with the switch state lock.",
+      "left": [
+        {
+          "it": "waits for the switch state lock held by another transaction",
+          "class": "by-design",
+          "reason": "BD-Matter-Switch-LockAsMutexAndOutbox: no other transaction can hold the Go server's state, so its reset waits for nothing"
+        },
+        {
+          "it": "drops a debounced position whose reaction still waits for the lock at the reset",
+          "class": "by-design",
+          "reason": "BD-Matter-Switch-LockAsMutexAndOutbox: the Go server applies a debounced position when it decides it, so none waits at a reset"
+        }
+      ],
+      "reason": "67 of the 69 cases in the ten describes are ported onto cluster/switch on a clocktest.Fake: the validators, debounce, the latching switch, the momentary switch with and without release, long press and multi press, the action switch, and resetState; two resetState cases are left. The Go server applies an input when it decides it, so no case holds the switch state lock: three debounce cases expect another order, and in 'reports a debounced position before a later direct write without overwriting it' CurrentPosition goes 0, 1, 2 for matter.js's 0, 2 (BD-Matter-Switch-LockAsMutexAndOutbox).",
       "snapshotSha": "2d2fce0f4c31c1f2382221e0f30e9033d1babefd"
     },
     {
@@ -4840,7 +4803,7 @@
       "go": [
         "cluster/thermo:TestParityMatterJS_PresetsConfigurationTest"
       ],
-      "reason": "The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; a behavior type's defaults and an endpoint's options are one ThermostatConfig.Presets in Go. Pin lift b25ed960 (#4467): a start with more stored presets than NumberOfPresets raises the limit, ported (P1-E). Pin lift effbe2151: bodies changed, no case added or removed.",
+      "reason": "The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; ThermostatConfig.Presets is both, the behavior's defaults and the endpoint's options, in Go. Pin lift b25ed960 (#4467): a start with more stored presets than NumberOfPresets raises the limit, ported (P1-E). Pin lift effbe2151: bodies changed, no case added or removed.",
       "snapshotSha": "fac0229f080b6b028028b698f1b9073e7eb60e7a",
       "left": [
         {
@@ -5158,7 +5121,7 @@
       "go": [
         "device:TestParityMatterJS_ThreadNetworkDiagnosticsProvisional"
       ],
-      "reason": "Both cases run on a ThreadBorderRouter built by the device kit: ExtAddress and Rloc16 (\"P, M\") are optional to spec.Conformance, absent from the AttributeList of the generated server by default and listed once the declaration's Initial supplies them, null as in the matter.js case (device/threaddiag_parity_matterjs_test.go).",
+      "reason": "Both cases run on a ThreadBorderRouter built by the device kit: ExtAddress and Rloc16 (\"P, M\") are optional to schema.Conformance, absent from the AttributeList of the generated server by default and listed once the declaration's Initial supplies them, null as in the matter.js case (device/threaddiag_parity_matterjs_test.go).",
       "snapshotSha": "b7c1de35767659dbb9969e8df122c54dc799b4f3"
     },
     {
@@ -5650,7 +5613,7 @@
         {
           "it": "validates no node scope for an endpoint in none",
           "class": "by-design",
-          "reason": "BD-Matter-DeviceTypeValidationPerTopology: the Go validator judges the whole topology in one pass and has no per-scope entry point (validateNodeScope); an endpoint in no node scope is unjudged, held by does not judge an endpoint in no node scope"
+          "reason": "BD-Matter-DeviceTypeValidationPerTopology: the Go validator judges the whole topology in one pass and has no per-scope entry point (validateNodeScope); an endpoint outside every node scope is unjudged, held by does not judge an endpoint in no node scope"
         }
       ],
       "reason": "The service's logging, recording, refusal and Root-assertion flag (#4746) over the Go DeviceTypeValidator; the environment-variable mode, the per-call refuse option and the per-scope entry point are by design (BD-Matter-DeviceTypeValidationPerTopology).",
@@ -6094,7 +6057,7 @@
           "reason": "endpoint.require placeholders and hand-built peer structures"
         }
       ],
-      "reason": "How the client builds a bridge peer's tree: a composed device's parts below it on a real bridge (fabrictest), and on Descriptor reports applied to the image (Node.apply) — the claims kept across two interactions, the root omitting an endpoint, lists that change, an aggregator below an aggregator, bridged devices of several endpoints, the claimant ranking and the several-parents warning (controller/client:TestClientBridgeStructure*; fix: the claimant naming the fewest other claimants, then the shorter list, then the lower number owns a part whatever the arrival order, an endpoint the root no longer names is not waited for and not warned about, ClientStructure.ts:1436-1599 at db021da0). Missing: a sensor added to a composed device at run time and deleted again (device.Device has no part removal), and the real nested-aggregator device (the Go node serves one Aggregator at endpoint 1; the fed case covers the client's placement). Pin lift b25ed960 (097e5a8da, P2-C): placement from the current lists. An endpoint is on the node when the root's PartsList, or that of an endpoint on the node, names it once it reported; only endpoints that were on the node are erased; the root is ignored in other lists; one warning for an incomplete root list. Describe 'a peer whose root names only its aggregator' is ported on the pair device (root + OnOffLight on endpoint 1, pairPeer); devices reported before the root names their aggregator are admitted by decision 342.",
+      "reason": "How the client builds a bridge peer's tree: a composed device's parts below it on a real bridge (fabrictest), and on Descriptor reports applied to the image (Node.apply) — the claims kept across two interactions, the root omitting an endpoint, lists that change, an aggregator below an aggregator, bridged devices of several endpoints, the claimant ranking and the several-parents warning (controller/client:TestClientBridgeStructure*; fix: the claimant naming the fewest other claimants, then the shorter list, then the lower number owns a part whatever the arrival order, an endpoint the root no longer names is not waited for and not warned about, ClientStructure.ts:1436-1599 at db021da0). Missing: a sensor added to a composed device at run time and deleted again (device.Device has no part removal), and the real nested-aggregator device (the Go node serves one Aggregator at endpoint 1; the fed case covers the client's placement). Pin lift b25ed960 (097e5a8da, P2-C): placement from the current lists. An endpoint is on the node when the root's PartsList, or another endpoint's that is on the node, has it once it reported; only endpoints that were on the node are erased; the root is ignored in other lists; one warning for an incomplete root list. Describe 'a peer whose root names only its aggregator' is ported on the pair device (root + OnOffLight on endpoint 1, pairPeer); devices reported before the root names their aggregator are admitted by decision 342.",
       "snapshotSha": "aa02f0a0c940e11ad3d153b739b1b1c7146bfdf7"
     },
     {
@@ -7785,7 +7748,7 @@
         "controller/client:TestPeersLoadFailureParity",
         "controller/client:TestPeersLoadFailureByAddressParity"
       ],
-      "reason": "A stored node whose peer names a fabric the controller does not have is kept, unavailable with the cause (client.Node.LoadError, ErrLoadFailed wrapping peer.ErrNoFabric; Start refuses with it), the warning logged once; the fabric's other node loads and is the one commissioned node (fix: Peers.ts:144-161 at 862ad75f). The stored data stays until the node is erased. matter.js's EndpointBehaviorsError wrapper and the unhandled-rejection check have no Go shape: the cause is the error chain. A node that failed to load is found by the peer address stored in its record, the field read on its own as ClientNode.peerAddress reads storage, and the nodes after it by theirs (controller/client:TestPeersLoadFailureByAddressParity; #4833, P1-D); client.Node.PeerAddress() of such a node answers that stored address while IsCommissioned stays false (P2b-K, decision 314), and a fabric operation on it is refused with its load error, the node and its store kept (decision 357; controller/client:TestCompleteCommissioningOnNodeThatFailedToLoad, TestDecommissionOfNodeThatFailedToLoad).",
+      "reason": "A stored node with a peer of a fabric unknown to the controller is kept, unavailable with the cause (client.Node.LoadError, ErrLoadFailed wrapping peer.ErrNoFabric; Start refuses with it), the warning logged once; the fabric's other node loads and is the one commissioned node (fix: Peers.ts:144-161 at 862ad75f). The stored data stays until the node is erased. matter.js's EndpointBehaviorsError wrapper and the unhandled-rejection check have no Go shape: the cause is the error chain. A node that failed to load is found by the peer address stored in its record, the field read on its own as ClientNode.peerAddress reads storage, and the nodes after it by theirs (controller/client:TestPeersLoadFailureByAddressParity; #4833, P1-D); client.Node.PeerAddress() of such a node answers that stored address while IsCommissioned stays false (P2b-K, decision 314), and a fabric operation on it is refused with its load error, the node and its store kept (decision 357; controller/client:TestCompleteCommissioningOnNodeThatFailedToLoad, TestDecommissionOfNodeThatFailedToLoad).",
       "snapshotSha": "2fe273483c118756e6c91e220a2139780ff52553"
     },
     {
@@ -7869,14 +7832,12 @@
     },
     {
       "path": "packages/nodejs-ble/test/NobleBleChannelTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
+        "controller/ble:TestDialAttemptsParityMatterJS",
         "controller/ble:TestNobleBleChannelAttMtuSettle",
         "controller/ble:TestNobleBleChannelRenegotiation",
         "controller/ble:TestNobleBleChannelRenegotiationLoss"
-      ],
-      "missing": [
-        "disconnects once per attempt and reports the reason when the peripheral rejects the BTP handshake"
       ],
       "left": [
         {
@@ -7885,84 +7846,44 @@
           "reason": "noble's central is one long-lived object whose close() sets #closed and onData clears it again (#5052, NobleBleChannel.ts:491-493 at db91886c); controller/ble's Central has no close and no closed state and ble.Dial builds a new Channel per dial, so the controller has nothing to reopen"
         },
         {
-          "it": "retries a connect reported as failed and gives up after three attempts",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "reports the last connect error as cause",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "retries a connect error reported as an Error instance",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
           "it": "connects a peripheral a previous call left in the failed state",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "bounds the attempts when the connect error is reported from within connectAsync",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "continues with the connected peripheral once a retried connect succeeds",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "retries a link that drops while connecting and reports the disconnect reason as cause",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "keeps the peripheral reserved while a retry started from the interview runs",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "rejects without connecting when the abort signal is already set",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "stops retrying when the abort signal fires between attempts",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "leaves no abort listener behind once the attempts end",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "disconnects the peripheral when the abort lands during the interview",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "cancels a pending connect when the abort lands before the peripheral answers",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "rejects rather than throws when a disconnect-driven retry races the interface closing",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "closes a channel that completes after the caller aborted",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "bounds a disconnect that never completes after a failed channel setup",
-          "class": "js-runtime-only",
-          "reason": "noble leaves a disconnect pending for a vanished peripheral, so matter.js bounds it (BLE_DISCONNECT_TIMEOUT); a Go Connection.Disconnect returns, and a platform that cannot is the platform module's concern"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "raises an abort during the unsubscribe that follows a handshake timeout",
@@ -7970,14 +7891,14 @@
           "reason": "the cleanup unsubscribe after a handshake timeout runs on a context that outlives the caller's and Dial reports ErrHandshakeTimeout, not the abort (BD-Matter-BTP-RenegotiationAfterStall)"
         }
       ],
-      "reason": "controller/ble/channel_parity_matterjs_test.go ports the ATT_MTU settle wait and the BTP renegotiation after a stall by meaning (phase 39): the bletest peripheral's Stall and Faults play handshakeOnlyMatterService, a synctest bubble on clocktest plays MockTime, a goroutine the parked send. The left cases are noble's connect handling, the platform's behind the ble.Central seam, and one recorded difference. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol (U-A7) unit ports them.",
+      "reason": "controller/ble/channel_parity_matterjs_test.go ports the ATT_MTU settle wait and the BTP renegotiation after a stall by meaning: the bletest peripheral's Stall and Faults play handshakeOnlyMatterService, a synctest bubble on clocktest plays MockTime, a goroutine the parked send. controller/ble/dial_retry_parity_matterjs_test.go ports the attempts of openChannel. The left cases are noble's connect handling, the platform's behind the ble.Central seam, and one recorded difference.",
       "snapshotSha": "e3ff124138962a8bb1d5037ea7546c9c458bf5bb"
     },
     {
       "path": "packages/nodejs-ble/test/ScanControlTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
-      "reason": "ScanControl keeps noble's radio scan where BleScanner wants it, one radio call at a time (ScanControl.ts:24-30): the platform's scan arbitration behind the ble.Central seam (StartScanning, StopScanning), which ble/bluez and ble/esphome implement on their own stacks.",
+      "reason": "ScanControl keeps noble's radio scan in the state BleScanner asks for, its calls in sequence (ScanControl.ts:24-30): the platform's scan arbitration behind the ble.Central seam (StartScanning, StopScanning), which ble/bluez and ble/esphome implement on their own stacks.",
       "snapshotSha": "82e28dddce1c6e61a7c8f2d09316041efc0655e0"
     },
     {
@@ -8955,7 +8876,7 @@
         "secure/attestation:TestPqcAttestationCertificatesDeviceCertificationProduct",
         "controller/attestation:TestPqcAttestationCertificatesParsingParityMatterJS"
       ],
-      "reason": "PQC Phase 1 in controller/attestation behind the module's forward-feature switch (internal/forward PQCPhase1, off as matter.js's pqc-phase-1, Specification.ts:78-105 at 862ad75f): the Annex H certificates (testdata/pqc-annex-h, PqcAnnexHCertificates.ts verbatim) parse with their key and signature algorithms and verify link by link (VerifyIssuedBy over crypto/mldsa), a tampered certificate, a foreign issuer key and an ML-DSA DAC key are refused, chains under ML-DSA PAAs and PAIs pass Validate and a PAI stronger than its PAA or not signed by it fails (mayIssue); with the feature off every ML-DSA certificate is ErrMLDSAAttestationDisabled; the traditional refusals and the device-side refusal stay as before. Phase 32: the DER surgery cases of 'parsing' and the product judged against the chain (controller/attestation:TestPqcAttestationCertificatesParsingParityMatterJS, secure/attestation:TestPqcAttestationCertificatesDeviceCertificationProduct). Left: the generation and OpenSSL cases, the ledger-store cases (BD-Matter-DCL-MirroredScope) and the re-encoding.",
+      "reason": "PQC Phase 1 in controller/attestation behind the module's forward-feature switch (internal/forward PQCPhase1, off as matter.js's pqc-phase-1, Specification.ts:78-105 at 862ad75f): the example certificates (minted by pqc_examples_test.go, held to PqcAnnexHCertificates.ts by make pinned-examples-check) parse with their key and signature algorithms and verify link by link (VerifyIssuedBy over crypto/mldsa), a tampered certificate, a foreign issuer key and an ML-DSA DAC key are refused, chains under ML-DSA PAAs and PAIs pass Validate and a PAI stronger than its PAA or not signed by it fails (mayIssue); with the feature off every ML-DSA certificate is ErrMLDSAAttestationDisabled; the traditional refusals and the device-side refusal stay as before. Phase 32: the DER surgery cases of 'parsing' and the product judged against the chain (controller/attestation:TestPqcAttestationCertificatesParsingParityMatterJS, secure/attestation:TestPqcAttestationCertificatesDeviceCertificationProduct). Left: the generation and OpenSSL cases, the ledger-store cases (BD-Matter-DCL-MirroredScope) and the re-encoding.",
       "snapshotSha": "64aa9992dc61650ae7f17ae3b486049d30a0a363",
       "left": [
         {
@@ -9264,7 +9185,7 @@
         "leaves no update timer running when closed during the startup fetch",
         "fetches GitHub certs by default when test certs enabled"
       ],
-      "reason": "Every other it case is ported through CertificateStore over a MockFetch-like RoundTripper with the CHIP test PAAs and CD signer; missing: OpenCertificateStore returns no handle before its startup update ends, so nothing can close it during that fetch; GitHub stays opt-in (by_design BD-Matter-DCL-OptIn). Pin lift wave P2 (#431): lookupCdSigner, addCertificate as CD signer and getOrFetchCdSigner on CertificateStore.CDSigner and AddCertificate (TestDclCertificateServiceLookupCdSigner, TestCertificateStoreCDSigner), the seed cases on controller/dcl/snapshot (a seeded certificate counts only if it verifies; TestDclCertificateServiceSeed, TestLoad); the CSA-issued signer that is not built in is CSA key 001 under another key identifier with the store's verification seam standing in for the root, as matter.js's test stands in the crypto.",
+      "reason": "Every other it case is ported through CertificateStore over a MockFetch-like RoundTripper with the CHIP test PAAs and CD signer; missing: OpenCertificateStore returns no handle before its startup update ends, so nothing can close it during that fetch; GitHub stays opt-in (by_design BD-Matter-DCL-OptIn). Pin lift wave P2 (#431): lookupCdSigner, addCertificate as CD signer and getOrFetchCdSigner on CertificateStore.CDSigner and AddCertificate (TestDclCertificateServiceLookupCdSigner, TestCertificateStoreCDSigner), the seed cases on controller/dcl/snapshot (a seed is used after its verification alone; TestDclCertificateServiceSeed, TestLoad); the CSA-issued signer that is not built in is CSA key 001 under another key identifier with the store's verification seam standing in for the root, as matter.js's test stands in the crypto.",
       "snapshotSha": "cdf9d0f4d2c28e9853db94c980e0408120d0ad97",
       "left": [
         {
@@ -9662,10 +9583,10 @@
       "path": "packages/protocol/test/icd/FabricIcdTest.ts",
       "status": "ported",
       "go": [
-        "icd:TestFabricIcdDeviceRole",
+        "cluster/core:TestFabricIcdDeviceRole",
         "icd:TestFabricIcdControllerRole"
       ],
-      "reason": "Go splits matter.js's FabricIcd by role: the device's registrations are icd.Registrations, the controller's peers icd.PeerTable — trial decryption under the current and the pending key, the replay drop, the promotion counted modulo 2^32, ConfirmKey, RefreshNeeded and the peers' wakefulness on the fake clock; the thrown handler error is a handler panic, the broken crypto a peer key the codec cannot use, which ProcessCheckIn returns (icd/fabricicd_parity_matterjs_test.go, icd/fabricicd_controller_parity_matterjs_test.go).",
+      "reason": "Go splits matter.js's FabricIcd by role: the device's registrations are the ICDManagement server's, the controller's peers icd.PeerTable — trial decryption under the current and the pending key, the replay drop, the promotion counted modulo 2^32, ConfirmKey, RefreshNeeded and the peers' wakefulness on the fake clock; the thrown handler error is a handler panic, the broken crypto a peer key the codec cannot use, which ProcessCheckIn returns (cluster/core/icd_registrations_parity_matterjs_test.go, icd/fabricicd_controller_parity_matterjs_test.go).",
       "snapshotSha": "887aa640d481599b87d43448937cc99621716dd6"
     },
     {
@@ -9701,7 +9622,7 @@
       "go": [
         "icd:TestIcdCounter"
       ],
-      "reason": "The boot bump, the change callback on increment and advance, the wrap at 2^32, and the refused advance as ErrCounterAdvance; the fractional and NaN advances are not representable in the Go signature, so the refusal holds the two ends of the range (icd/counter_parity_matterjs_test.go).",
+      "reason": "The boot bump, the change callback on increment and advance, the wrap at 2^32, ported to icd/counter_parity_matterjs_test.go. The refused advance has no subject: the Go method takes a uint32, which is an integer from 0 to 0xffffffff.",
       "snapshotSha": "2bb80a11d7cdce1a0fc21e256b5f2ded6c168250"
     },
     {
@@ -10311,7 +10232,7 @@
           "reason": "the case monkeypatches MessageCodec.decodePayload to throw an InternalError; groups/decode.go treats any UnmarshalProtocolHeader error, a data error only, as a failed candidate"
         }
       ],
-      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level. Certification wave U4 (U6 findings): a group data message with the R or A flag dropped unreported before its counter (groups Decode, bridge receive path), a malformed plain group header dropped unreported before any key (message.CheckFixedHeader), and a group Sender and the received LocalNodeID following the fabric's node id after an UpdateNOC (groups Sender, node fabricUpdated).",
+      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level. Certification wave U4 (U6 findings): an R or A flag on a group data message: dropped unreported before its counter (groups Decode, bridge receive path), a malformed plain group header dropped unreported before any key (message.CheckFixedHeader), and a group Sender and the received LocalNodeID following the fabric's node id after an UpdateNOC (groups Sender, node fabricUpdated).",
       "snapshotSha": "cdd62acd976ece63628644c7ce7b5445458b317f"
     },
     {
@@ -10556,7 +10477,7 @@
           "reason": "the session set a matter.js Fabric object holds (hasSessionForPeer, #4930); a Go fabric is a store row and holds no session set"
         }
       ],
-      "reason": "The paths-per-invoke fallback, decrypt and encrypt against the pinned vectors and the group-session cases (header-derived nonce, both round trips with the failure of an unmapped key set, the describe \"GroupKeyMap check\" in groups:TestSecureSessionGroupKeyMapCheck, the send address, the cached-session key, the privacy flag) are ported; of that describe the two cases on an authenticated payload that does not parse, the two on an error that escapes the candidate loop and the privacy message with message extensions are not — groups.Decode does not parse the payload (the bridge does, after it) and takes no injected crypto; Go sessions own no subscriptions and the peer-loss hook carries no exchange, and a cached groups.Sender keeps the node id it was created with across an UpdateNOC (register candidate).",
+      "reason": "The paths-per-invoke fallback, decrypt and encrypt against the pinned vectors and the group-session cases (header-derived nonce, both round trips with the failure of an unmapped key set, the describe \"GroupKeyMap check\" in groups:TestSecureSessionGroupKeyMapCheck, the send address, the cached-session key, the privacy flag) are ported; of that describe the two cases on a payload that authenticates and is malformed, the two on an error that escapes the candidate loop and the privacy message with message extensions are not — groups.Decode does not parse the payload (the bridge does, after it) and takes no injected crypto; Go sessions own no subscriptions and the peer-loss hook carries no exchange, and a cached groups.Sender keeps the node id it was created with across an UpdateNOC (register candidate).",
       "snapshotSha": "9532ed4c74542694066cb3bbe83cc1fb67de9e92"
     },
     {
@@ -10934,11 +10855,10 @@
       "path": "packages/thread-br-client/test/CaseNormalizerTest.ts",
       "status": "ported",
       "go": [
-        "thread/otbr:TestNormalizeKeysIrregularAndFirstLetter",
-        "thread/otbr:TestNormalizeKeysStructure",
+        "thread/otbr:TestTranslateReadsBothKeyCasings",
         "thread/otbr:TestDetectKeyFormat"
       ],
-      "reason": "All 11 cases run against otbr.NormalizeKeys: the irregular keys, the first letter, idempotence, nesting, arrays, primitives, empty containers; detectKeyFormat is added.",
+      "reason": "By meaning: a record reads alike in both key casings, the irregular acronyms, nested objects and arrays included. No keys are rewritten, so idempotence, primitives and empty containers have nothing to hold; detectKeyFormat is added.",
       "snapshotSha": "639b81fe415c699db2118cb65c1c0ff5c36db521"
     },
     {
@@ -11342,7 +11262,7 @@
         "parseIpv6 throws on multiple :: occurrences",
         "treats parentPriority -1 as low, +1 as high, 0 as medium"
       ],
-      "reason": "otbr.Translate covers the records the ThreadNetworkDiagnostics server reads; the missing cases test records it does not translate (IPv6 addresses, connectivity, unknown TLVs).",
+      "reason": "The translation covers the records the ThreadNetworkDiagnostics server reads; the missing cases test records it does not translate (IPv6 addresses, connectivity, unknown TLVs).",
       "snapshotSha": "f9e5320e15e7a52e3587ddf45e47ec678c946c11"
     },
     {
@@ -11363,91 +11283,91 @@
       "path": "packages/thread-br-client/test/diag/ChildIpv6AddressListTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "bc65aaa7650457c39fe5133f39a83fe60f39fea4"
     },
     {
       "path": "packages/thread-br-client/test/diag/ChildTableTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "4a0e514063855a72de4b686cb85fed826f4ac927"
     },
     {
       "path": "packages/thread-br-client/test/diag/ConnectivityTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "c7b0fd8c1c0d5e0ab7e44ad81ef5a9bbcf2ce5ef"
     },
     {
       "path": "packages/thread-br-client/test/diag/Ipv6AddressListTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "af26de1c5c35031718147b660ec9c70c8b84280f"
     },
     {
       "path": "packages/thread-br-client/test/diag/LeaderDataTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "c427782d9bfc88d25e8a4000c0e37449d1380341"
     },
     {
       "path": "packages/thread-br-client/test/diag/MacCountersTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "2f8f4cc45c85ff525d49b7364cac38d3272e6235"
     },
     {
       "path": "packages/thread-br-client/test/diag/MleCountersTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "98473c9be221d0eee95758894b13086b5fcbf053"
     },
     {
       "path": "packages/thread-br-client/test/diag/ModeTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "4d0fc7e78dc7933dab22c94a393f3a2675e559bc"
     },
     {
       "path": "packages/thread-br-client/test/diag/PrimitivesTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "5ae49bec6fa3081ec0cd7179dea37e386540c645"
     },
     {
       "path": "packages/thread-br-client/test/diag/Route64Test.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "9d6d75dc010881c518cc9766e27b723dcf4477a1"
     },
     {
       "path": "packages/thread-br-client/test/diag/RouterNeighborTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "7ffe7eb3a97d01ffea6bdf50181ce62fcb0f6fa2"
     },
     {
       "path": "packages/thread-br-client/test/diag/TimeoutTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "cd2b04aca476a5ef6abef8dfd7fbbf574298d7f8"
     },
     {
       "path": "packages/thread-br-client/test/diag/VendorInfoTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "dcf6f2c7040133a60e72e3de6b2d86fbc512e468"
     },
     {
@@ -12344,7 +12264,7 @@
     },
     {
       "test": "im:TestReadParity_ChunkingSessionNotRequired",
-      "source": "chip src/app/tests/TestReadInteraction.cpp:1536 (TestReadChunking)",
+      "source": "chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking)",
       "reason": "End-to-end chunking needs the secure-session send layer; the MoreChunkedMessages encoding is covered by TestReadRequestRoundTrip."
     },
     {
@@ -12354,12 +12274,12 @@
     },
     {
       "test": "store:TestParityChip_AddFabric_ChipStagedCommit_NotApplicable",
-      "source": "chip src/credentials/tests/TestFabricTable.cpp:1800",
+      "source": "chip src/credentials/tests/TestFabricTable.cpp:1804",
       "reason": "chip's pending/commit/rollback fabric table has no store counterpart: a store write is durable per transaction."
     },
     {
       "test": "store:TestParityChip_FabricLabel_TooLongFails",
-      "source": "chip src/credentials/tests/TestFabricTable.cpp:2470",
+      "source": "chip src/credentials/tests/TestFabricTable.cpp:2474-2478",
       "reason": "The label-length limit is enforced by the OperationalCredentials server (UpdateFabricLabel), not by the store."
     }
   ]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -26,16 +26,15 @@ type aclReadingEmitterP8G struct {
 }
 
 func (e *aclReadingEmitterP8G) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
-	if _, ok := e.a.MatterRead(e.ctx, accessControlAttrACL); ok {
+	if _, ok := e.a.MatterRead(e.ctx, acldef.AttrAcl); ok {
 		e.reads.Add(1)
 	}
 }
 
 // TestAccessControlEventHookReadsAclDuringAWriteP8G (decision 681, gate
-// a-B1 of R5-conc-5004): an Acl write emits AccessControlEntryChanged
-// while it holds writeMu; a hook that reads Acl from inside that emit
-// returns, and the write with it. Before, the read took writeMu on the
-// goroutine that held it and the write never returned. Not parallel:
+// a-B1 of R5-conc-5004): a hook that reads Acl from inside the emit of an
+// Acl write's AccessControlEntryChanged returns, and the write with it. Not
+// parallel:
 // WaitParkedOnMutexA1 reads every goroutine's stack.
 func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	ctx := context.Background()
@@ -58,10 +57,10 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, werr = a.MatterWrite(wctx, accessControlAttrACL, rows)
+		_, werr = a.MatterWrite(wctx, acldef.AttrAcl, rows)
 	}()
 	if WaitParkedOnMutexA1(t, done, "listACLMarking") {
-		t.Fatal("the hook's Acl read waits for writeMu, which the emitting write holds: the write never returns")
+		t.Fatal("the hook's Acl read waits for the lock of the emitting write: the write never returns")
 	}
 	<-done
 	if werr != nil {
@@ -86,7 +85,8 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.mu.Lock()
-	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), 1: ctx}
+	a.auxOwed = auxOwesEvents
+	a.fabric(f).aux.owed, a.fabric(1).aux.owed = &auxChange{}, &auxChange{}
 	a.mu.Unlock()
 	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
@@ -94,10 +94,10 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 	}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	if _, ok := a.auxOwedCtx[f]; ok {
+	if a.fabrics[f].aux.owed != nil {
 		t.Error("the drop kept the dropped fabric's owed context")
 	}
-	if _, ok := a.auxOwedCtx[1]; !ok {
+	if a.fabrics[1].aux.owed == nil {
 		t.Error("the drop of fabric 3 forgot fabric 1's owed context")
 	}
 }

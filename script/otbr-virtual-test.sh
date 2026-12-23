@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # The virtual OTBR of ADR 0027 decision 7: an otbr-agent with its REST API
 # on the simulation RCP, built as connectedhomeip's CI builds it

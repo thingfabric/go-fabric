@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -18,14 +18,14 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// --bridge-sim (TESTING ONLY): the bridge the bridge-client certification
-// case TC-BR-4 runs the module's controller against, after matter.js's
-// bridge test instance (support/chip-testing/src/BridgeTestInstance.ts at
-// db91886c), which lays its devices out as chip's bridge-app does: a
-// light, two temperature sensors, a battery-powered composed device
-// carrying two more temperature sensors as its own parts, and four further
-// lights (:148-172); a second light the app pipe adds, and the first one
-// it removes — "not inverses of one another" (:27-28).
+// --bridge-sim (TESTING ONLY): the bridge the bridge-client certification case
+// TC-BR-4 runs the module's controller against, after matter.js's bridge test
+// instance (support/chip-testing/src/BridgeTestInstance.ts at effbe2151) and
+// so after chip's bridge-app. Its devices are light 1, two "TempSensor"s, a
+// "composed device" with a battery and two sensors of its own, and four
+// "Action Light"s (BridgeTestInstance.ts:148-172). The app pipe can add light
+// 2 and remove light 1, which does not lead back to the start
+// (BridgeTestInstance.ts:27-28).
 //
 // The composition is matter.js's by meaning, not by number: an endpoint
 // number here is the node's persisted allocation (endpoint/identity.go),
@@ -35,45 +35,45 @@ import (
 // PICS slices and goldens the chip-tool leg holds it to — does not move.
 //
 // The app pipe's five commands are the test instance's backchannel
-// (:177-203; packages/testing/src/device/backchannel.ts:134-150):
+// (BridgeTestInstance.ts:177-203; packages/testing/src/device/backchannel.ts:164-171):
 // toggleBridgedLights, warmBridgedTemperatureSensors, renameBridgedLights,
 // addBridgedLight and removeBridgedLight, each without further fields.
 
 // Bridge-simulation constants (BridgeTestInstance.ts).
 const (
-	// bridgeSimOneDegree is how far one warming moves a sensor, in the
-	// hundredths of a degree the cluster reports (ONE_DEGREE, :46).
+	// bridgeSimOneDegree is one step of the warming command, 1 °C in the
+	// cluster's unit (ONE_DEGREE, BridgeTestInstance.ts:46).
 	bridgeSimOneDegree = 100
 	// bridgeSimInitialCelsius is every sensor's starting reading:
-	// INITIAL_MEASURED_VALUE 100 (:50) in hundredths of a degree; the
+	// INITIAL_MEASURED_VALUE 100 (BridgeTestInstance.ts:50) in hundredths of a degree; the
 	// declaration's bounds are MIN_MEASURED_VALUE and MAX_MEASURED_VALUE
 	// (:48-49), temperatureDeclaration's.
 	bridgeSimInitialCelsius = 1
 )
 
-// The NodeLabels of the test instance's devices (:152-172, :251).
+// The NodeLabels of the test instance's devices (BridgeTestInstance.ts:152-172, :251).
 const (
 	bridgeSimLight1Label   = "Light 1"
 	bridgeSimLight2Label   = "Light 2"
 	bridgeSimComposedLabel = "Composed Device"
 )
 
-// bridgeSimRenames are the labels renameBridgedLights gives the two lights
-// (:234-237).
+// bridgeSimRenames are the labels the renaming command gives the two lights
+// (BridgeTestInstance.ts:234-237).
 var bridgeSimRenames = [2]string{"Light 1b", "Light 2b"}
 
 // demoBridgeSim is the simulated bridge: the device handles the app pipe
 // acts on, and the Aggregator it adds and removes lights through.
 type demoBridgeSim struct {
-	// light1 and light2 are the two lights the commands name (:207);
-	// light2 is built up front and added only by addBridgedLight.
+	// light1 and light2 are the two lights the commands name (BridgeTestInstance.ts:207);
+	// light2 is built up front and joins the Aggregator by command only.
 	light1, light2 *bridgeSimLight
-	// actionLights are "Action Light 1"–"4" (:169-172), which no command
+	// actionLights are "Action Light 1"–"4" (BridgeTestInstance.ts:169-172), which no command
 	// touches.
 	actionLights []*device.OnOffLight
 	// sensors are "TempSensor 1", "TempSensor 2" and the composed device's
 	// two parts, in the order #warmTemperatureSensors names them
-	// (:218-223).
+	// (BridgeTestInstance.ts:218-223).
 	sensors  []*device.TemperatureSensor
 	composed *device.BridgedNode
 
@@ -112,8 +112,8 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 		errs = append(errs, err)
 		return d
 	}
-	// The composed device's sensors share a device type, so each carries a
-	// number tag that tells them apart (#temperatureSensor, :306-317).
+	// The tag is what a controller tells the two sensors apart by
+	// (#temperatureSensor, BridgeTestInstance.ts:306-317).
 	tagged := func(opts device.Options, tag device.SemanticTag) device.Options {
 		opts.Tags = []device.SemanticTag{tag}
 		return opts
@@ -123,8 +123,9 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	s.sensors = []*device.TemperatureSensor{
 		sensor(f.bridged("bridgesim-temp1", "TempSensor 1")),
 		sensor(f.bridged("bridgesim-temp2", "TempSensor 2")),
-		// The composed device's sensors are its parts and carry no
-		// BridgedDeviceBasicInformation of their own (:159-167).
+		// Only the composed device is described by a
+		// BridgedDeviceBasicInformation, not its sensors
+		// (BridgeTestInstance.ts:159-167).
 		sensor(tagged(f.part("demo:bridgesim-composed:temp1"), bridgeSimNumberTag(1, "One"))),
 		sensor(tagged(f.part("demo:bridgesim-composed:temp2"), bridgeSimNumberTag(2, "Two"))),
 	}
@@ -135,7 +136,7 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	}
 	// The composed device: a Bridged Node with the PowerSource server's
 	// Battery feature and two Temperature Sensors as its own parts, listing
-	// Power Source beside Bridged Node (#composedDevice, :323-351;
+	// Power Source beside Bridged Node (#composedDevice, BridgeTestInstance.ts:323-351;
 	// deviceTypeList :330-335).
 	composedOpts := f.bridged("bridgesim-composed", bridgeSimComposedLabel)
 	composedOpts.DeviceTypes = []datatype.DeviceTypeID{device.PowerSourceID}
@@ -153,7 +154,7 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	return s, nil
 }
 
-// bridgeSimBattery is the composed device's PowerSource (:337-349): the
+// bridgeSimBattery is the composed device's PowerSource (BridgeTestInstance.ts:337-349): the
 // Battery feature, Active, order 0, "Battery", charge level Ok
 // (BAT_CHARGE_LEVEL, :55-62), no replacement needed, not replaceable. Its
 // EndpointList names the composed endpoint and its two parts once the node
@@ -176,7 +177,7 @@ func bridgeSimBattery() device.Declaration {
 }
 
 // endpoints are the simulated bridge's devices in the order the test
-// instance adds them (:152-172): "Light 1", the two sensors, the composed
+// instance adds them (BridgeTestInstance.ts:152-172): "Light 1", the two sensors, the composed
 // device with its parts, the four action lights. "Light 2" is not among
 // them until addBridgedLight.
 func (s *demoBridgeSim) endpoints() []node.Endpoint {
@@ -200,7 +201,7 @@ func (s *demoBridgeSim) attach(agg *node.Aggregator) {
 }
 
 // numberPowerSource sets the composed device's EndpointList to the
-// endpoints the node serves it and its parts under (:344-348), once the
+// endpoints the node serves it and its parts under (BridgeTestInstance.ts:344-348), once the
 // node has numbered them.
 func (s *demoBridgeSim) numberPowerSource(ctx context.Context) error {
 	if s == nil {
@@ -221,7 +222,7 @@ func (s *demoBridgeSim) numberPowerSource(ctx context.Context) error {
 // errNoBridgeSim is a bridge-simulation command without the flag.
 func errNoBridgeSim(name string) error { return fmt.Errorf("%s needs --bridge-sim", name) }
 
-// toggle is #toggleLights (:205-214): OnOff toggled on the two lights the
+// toggle is #toggleLights (BridgeTestInstance.ts:205-214): OnOff toggled on the two lights the
 // command names, a light the bridge does not hold skipped; the action
 // lights are left alone.
 func (s *demoBridgeSim) toggle(ctx context.Context) error {
@@ -238,7 +239,7 @@ func (s *demoBridgeSim) toggle(ctx context.Context) error {
 	return nil
 }
 
-// warm is #warmTemperatureSensors (:216-230): every sensor's MeasuredValue
+// warm is #warmTemperatureSensors (BridgeTestInstance.ts:216-230): every sensor's MeasuredValue
 // one degree up, from the initial value where it holds none.
 func (s *demoBridgeSim) warm(ctx context.Context) error {
 	if s == nil {
@@ -259,7 +260,7 @@ func (s *demoBridgeSim) warm(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// rename is #renameLights (:232-244): "Light 1b" and "Light 2b" on
+// rename is #renameLights (BridgeTestInstance.ts:232-244): "Light 1b" and "Light 2b" on
 // whichever of the two lights the bridge holds — the device's Rename,
 // which reports the NodeLabel to a subscribed controller
 // (device/lifecycle.go Rename, node/lifecycle.go NotifyEndpointNodeLabel).
@@ -278,7 +279,7 @@ func (s *demoBridgeSim) rename(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// add is #addLight2 (:246-252): the second light under the Aggregator, a
+// add is #addLight2 (BridgeTestInstance.ts:246-252): the second light under the Aggregator, a
 // no-op when it is there. Its StableKey is its own, so the node gives it a
 // number no device had (node/aggregator.go Add); the running node
 // reassembles and reports the root's and the Aggregator's PartsList and
@@ -302,7 +303,7 @@ func (s *demoBridgeSim) add(ctx context.Context) error {
 	return nil
 }
 
-// remove is #removeLight1 (:254-261): the first light taken off the
+// remove is #removeLight1 (BridgeTestInstance.ts:254-261): the first light taken off the
 // Aggregator, a no-op when it is gone. Its key keeps its number reserved
 // (node/aggregator.go Remove), so the second light never takes it.
 func (s *demoBridgeSim) remove(ctx context.Context) error {

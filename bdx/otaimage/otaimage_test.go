@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otaimage_test
 
@@ -27,7 +27,7 @@ func image(t *testing.T, digest uint8) []byte {
 	return img
 }
 
-// TestDigestTypes: every digest matter.js computes (Crypto.ts:64-69)
+// TestDigestTypes: every digest matter.js computes (Crypto.ts:69-74)
 // round-trips through ExtractPayload; another is refused
 // (OtaImageReader.ts:315-318).
 func TestDigestTypes(t *testing.T) {
@@ -42,7 +42,7 @@ func TestDigestTypes(t *testing.T) {
 	}
 }
 
-// TestRefusals mirrors OtaImageReader's refusals: identifier (:178-180),
+// TestRefusals mirrors OtaImageReader's refusals: identifier (OtaImageReader.ts:178-180),
 // truncation (:159-162), payload size (:258-260), digest (:325-329), total
 // size (:128-134), checksum (:89-93).
 func TestRefusals(t *testing.T) {
@@ -78,7 +78,7 @@ func TestRefusals(t *testing.T) {
 	}
 	sum := sha256.Sum256(good)
 	right := base64.StdEncoding.EncodeToString(sum[:])
-	// A matching checksum wins over a size mismatch (:94-106).
+	// A matching checksum wins over a size mismatch (OtaImageReader.ts:94-106).
 	if _, err := otaimage.ValidateFile(bytes.NewReader(good), otaimage.FileOptions{ExpectedChecksum: right, ExpectedTotalSize: &wrong}); err != nil {
 		t.Fatal(err)
 	}

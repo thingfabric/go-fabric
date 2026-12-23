@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
@@ -84,9 +85,9 @@ func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerS
 
 // The demo's ids: one endpoint list, two actions. connectedhomeip's
 // all-clusters app serves three actions that support no command at all
-// (examples/all-clusters-app/all-clusters-common/include/
-// bridged-actions-stub.h:36-40, ActionStructStorage(…, 0, kInactive)); these two
-// support InstantAction, so a controller can run them.
+// (all-clusters-common/include/bridged-actions-stub.h:36-40 at 043d5633,
+// ActionStructStorage(…, 0, kInactive)); these two support InstantAction, so a
+// controller can run them.
 const (
 	demoLivingRoomList uint16 = 0xE001
 	demoLightsOn       uint16 = 0x1001
@@ -165,6 +166,10 @@ func (a *demoActions) HandleAction(ctx context.Context, req node.ActionRequest) 
 // fabric reads the directory empty (filtered) or redacted (unfiltered).
 const demoEcosystemFabric datatype.FabricIndex = 1
 
+// demoEcosystemEdited is when the ecosystem's names and places were last
+// edited, an epoch-us: 2026-01-01.
+var demoEcosystemEdited = matterMicros(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+
 // demoEcosystem is a static [node.EcosystemDirectory]: the air
 // quality sensor as the ecosystem behind the bridge knows it, in one room.
 type demoEcosystem struct{ name string }
@@ -177,14 +182,16 @@ func (e demoEcosystem) EcosystemDevices(context.Context) []ecodef.EcosystemDevic
 	original := datatype.EndpointNumber(1)
 	airQuality := contract.MeasurementClassDeviceType(contract.MeasurementCO2)
 	return []ecodef.EcosystemDeviceStruct{{
-		DeviceName:       &name,
-		OriginalEndpoint: &original,
+		DeviceName:         &name,
+		DeviceNameLastEdit: &demoEcosystemEdited,
+		OriginalEndpoint:   &original,
 		DeviceTypes: []ecodef.DeviceTypeStruct{{
 			DeviceType: airQuality,
 			Revision:   deviceTypeRevision(airQuality),
 		}},
-		UniqueLocationIds: []string{"living-room"},
-		FabricIndex:       demoEcosystemFabric,
+		UniqueLocationIds:         []string{"living-room"},
+		UniqueLocationIdsLastEdit: demoEcosystemEdited,
+		FabricIndex:               demoEcosystemFabric,
 	}}
 }
 
@@ -197,6 +204,7 @@ func (demoEcosystem) EcosystemLocations(context.Context) []ecodef.EcosystemLocat
 			FloorNumber:  spec.Nullable[int16]{Value: 0},
 			AreaType:     spec.Nullable[uint8]{Null: true},
 		},
-		FabricIndex: demoEcosystemFabric,
+		LocationDescriptorLastEdit: demoEcosystemEdited,
+		FabricIndex:                demoEcosystemFabric,
 	}}
 }

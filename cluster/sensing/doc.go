@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sensing contains the server of the AmbientContextSensing cluster
 // (0x0431, milestone 6, concept v10 §C wave 26-C): a sensor that reports
@@ -8,15 +8,16 @@
 //
 // [AmbientContext] is built on the generated definition
 // (cluster/spec/ambientcontextsensing, ADR 0013) and the generated server
-// ([specserver.Server]): ids, the feature-dependent element lists, FeatureMap,
-// ClusterRevision, privileges, the codecs and the write checks come from
-// there. matter.js serves the cluster with the generated behaviour only
-// (packages/node/src/behaviors/ambient-context-sensing/
-// AmbientContextSensingServer.ts:14 at effbe2151 is the empty subclass), so
-// the rules are connectedhomeip's at the harness commit 6170af84
-// (src/app/clusters/ambient-context-sensing-server/
-// AmbientContextSensingCluster.cpp), cited by line; the Ahead-of-matter.js
-// register in notes/parity/by_design.md lists it.
+// ([specserver.Server]): ids, the feature-dependent element lists,
+// FeatureMap, ClusterRevision, privileges, the codecs and the write checks
+// come from there. matter.js serves the cluster with the generated behaviour
+// only
+// (packages/node/src/behaviors/ambient-context-sensing/AmbientContextSensingServer.ts:14
+// at effbe2151 is the empty subclass), so the rules are connectedhomeip's at
+// the harness commit
+// (src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp),
+// cited by line; the Ahead-of-matter.js register in notes/parity/by_design.md
+// lists it.
 //
 // chip's delegate (AmbientContextSensingDelegate.h:78-106) holds buffers
 // and a wall clock. Here they are the server's own state: the supported
@@ -34,10 +35,9 @@
 // PRED), so this server has neither.
 //
 // Persistence: chip persists HoldTime and the ObjectCountConfig threshold
-// (AmbientContextSensingCluster.cpp:59-89, :357-364, :427-433). As for the
+// (AmbientContextSensingCluster.cpp:59-88, :377-384, :447-453). As for the
 // camera servers (cluster/camera) and BooleanStateConfiguration
-// (cluster/boolcfg), the host persists them here: every change is
-// reported through the server's change notification (the typed
-// OnChanged), and [AmbientContextConfig] (the declaration's Initial)
-// restores them.
+// (cluster/boolcfg), the host persists them here: every change is reported
+// through the server's change notification (the typed OnChanged), and
+// [AmbientContextConfig] (the declaration's Initial) restores them.
 package sensing

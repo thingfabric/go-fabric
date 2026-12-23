@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Error-injection tests: every Store method called against a closed *sql.DB must
 // return a non-nil error. closedStore opens a fresh DB, closes it immediately,
@@ -125,7 +125,7 @@ func TestResumption_GetByPeer_ClosedDB(t *testing.T) {
 func TestResumption_Remove_ClosedDB(t *testing.T) {
 	t.Parallel()
 	s := closedStore(t)
-	err := s.RemoveResumption(context.Background(), 1, 0x1234)
+	_, err := s.RemoveResumption(context.Background(), 1, 0x1234)
 	if err == nil {
 		t.Error("RemoveResumption on closed DB: want error, got nil")
 	}

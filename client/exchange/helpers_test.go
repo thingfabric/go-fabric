@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -243,7 +243,7 @@ func (p *securePeer) decode(t *testing.T, b []byte) decoded {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, _, err := p.ch.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+	plain, _, err := p.ch.Decrypt(&hdr, b[hl:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,11 +264,11 @@ func (p *securePeer) send(t *testing.T, sessionID datatype.SessionID, proto mess
 func (p *securePeer) sendFrom(t *testing.T, src route.Route, sessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	hdr := message.Header{SessionID: sessionID}
-	sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
+	sealed, err := p.ch.Encrypt(&hdr, append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := append(headerBytes(hdr), sealed.Ciphertext...)
+	b := append(headerBytes(hdr), sealed...)
 	p.m.HandleMessage(b, src)
 	return b
 }

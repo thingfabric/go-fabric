@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package attestids reads the Matter vendor and product id of an
 // attestation certificate's distinguished name — the one implementation of
@@ -27,9 +27,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
+// The fallback encoding of the ids is matter.js's, its expression and error
+// texts included (packages/protocol/src/certificate/kinds/DistinguishedName.ts),
+// and one more error text is (packages/protocol/src/certificate/kinds/Certificate.ts).
+
 // The Matter attestation DN attributes: matter-oid-vid and matter-oid-pid
 // (matter.js names them VendorID and ProductID, DistinguishedName.ts:244
-// at db91886c), and X.520 commonName (2.5.4.3), whose value carries
+// at effbe2151), and X.520 commonName (2.5.4.3), whose value carries
 // the `Mvid:`/`Mpid:` fallback.
 var (
 	OIDVendorID   = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 2, 1}
@@ -38,9 +42,9 @@ var (
 )
 
 // ErrMalformedAttribute is wrapped by the error [FromName] returns, without
-// acceptMalformed, for a matter-oid-vid or matter-oid-pid attribute that is
-// not exactly 4 uppercase hex digits or that occurs more than once. The
-// commonName fallback's refusal does not wrap it.
+// acceptMalformed, for a vendor or product id attribute (OIDVendorID,
+// OIDProductID) it cannot take: another value than 4 uppercase hex digits, or
+// a second occurrence. The commonName fallback's refusal does not wrap it.
 var ErrMalformedAttribute = errors.New("attestids: malformed Matter id attribute")
 
 // attributeError is a malformed or repeated id attribute; its text is the
@@ -53,22 +57,22 @@ func (e *attributeError) Is(target error) bool { return target == ErrMalformedAt
 
 // FromName is the vendor and product id of one DN, as matter.js's
 // parseSubjectOrIssuer and decodeDistinguishedName read them
-// (Certificate.ts:302-382, DistinguishedName.ts:252-328 at db91886c):
+// (Certificate.ts:302-382, DistinguishedName.ts:252-328 at effbe2151):
 //
-//   - a matter-oid-vid or matter-oid-pid attribute must be exactly 4
-//     uppercase hex digits (parseMatterRdnHex, Certificate.ts:242-249,
-//     :341-353) and occur once (DistinguishedName.ts:261-270, :277-281).
-//     Without acceptMalformed either violation is an error wrapping
-//     [ErrMalformedAttribute], the first in DN order, an invalid value
-//     reported before a repetition; with acceptMalformed the id is read as
-//     absent, whatever the other attribute of its type says (:258, :318-320);
-//   - the commonName fallback is read only when the DN carries neither
-//     attribute, a malformed one counting (Certificate.ts:343, :377-381):
-//     the first commonName, in DN order, that carries a VendorID or
-//     ProductID supplies both, searched in its first 64 bytes
-//     (DistinguishedName.ts:345-374); a prefix without 4 uppercase hex
-//     digits in a commonName read is an error under either policy, which
-//     acceptMalformedVidPid does not cover (:63-72).
+//   - each id attribute must be exactly 4 uppercase hex digits
+//     (parseMatterRdnHex, Certificate.ts:242-249, :341-353) and occur once
+//     (DistinguishedName.ts:261-270, :277-281). Without acceptMalformed either
+//     violation is an error wrapping [ErrMalformedAttribute], the first in DN
+//     order, an invalid value reported before a repetition; with
+//     acceptMalformed the id is read as absent, whatever the other attribute
+//     of its type says (DistinguishedName.ts:258,
+//     DistinguishedName.ts:318-320).
+//   - The fallback is read only when the DN carries neither
+//     attribute, a malformed one counting (Certificate.ts:343, :377-381). Both
+//     ids then come from one commonName, the first in DN order with either of
+//     them in its first 64 bytes (DistinguishedName.ts:345-374); a prefix
+//     without 4 uppercase hex digits in a commonName read is an error under
+//     either policy (DistinguishedName.ts:63-72).
 //
 // A value that is not a string counts as malformed; a commonName that is
 // not a string is not read. crypto/x509 has decoded the values by their
@@ -87,7 +91,7 @@ func FromName(name pkix.Name, acceptMalformed bool) (vid *datatype.VendorID, pid
 // content bytes as text, whatever its string tag, as matter.js's
 // parseSubjectOrIssuer does (`Bytes.toString(Bytes.of(valueNode._bytes))`,
 // packages/protocol/src/certificate/kinds/Certificate.ts:321-326 at
-// db91886c): "FFF1" in an OCTET STRING is 0xFFF1, in a BMPString it is
+// effbe2151): "FFF1" in an OCTET STRING is 0xFFF1, in a BMPString it is
 // malformed. An attribute of other than two elements is skipped (:319); one
 // whose first element is not an OBJECT IDENTIFIER is skipped too, a rule of
 // this module (matter.js looks its bytes up by hex without a tag test,
@@ -189,12 +193,12 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid *datatype.Vend
 		switch {
 		case !ok:
 			if !acceptMalformed {
-				return nil, nil, &attributeError{msg: fmt.Sprintf("Invalid %s %q: expected exactly 4 uppercase hexadecimal digits", field, s)}
+				return nil, nil, &attributeError{msg: fmt.Sprintf("%s %q is not made of 4 uppercase hex digits", field, s)}
 			}
 			*unusable = true
 		case *out != nil:
 			if !acceptMalformed {
-				return nil, nil, &attributeError{msg: fmt.Sprintf("Distinguished name contains %s more than once", field)}
+				return nil, nil, &attributeError{msg: fmt.Sprintf("the name has %s twice", field)}
 			}
 			*unusable = true
 		default:
@@ -214,11 +218,11 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid *datatype.Vend
 }
 
 // maxFallbackCommonNameBytes is MAX_FALLBACK_COMMON_NAME_BYTES
-// (DistinguishedName.ts:345-346 at db91886c).
+// (DistinguishedName.ts:345-346 at effbe2151).
 const maxFallbackCommonNameBytes = 64
 
 // fallbackIDs is fallbackVidPid (DistinguishedName.ts:354-374 at
-// db91886c): the first commonName whose first 64 bytes carry a VendorID
+// effbe2151): the first commonName whose first 64 bytes carry a VendorID
 // or ProductID supplies both, the VendorID read first (:367-368); a later
 // one is not read, an earlier one with a malformed prefix refuses the DN.
 func fallbackIDs(commonNames []string) (vid *datatype.VendorID, pid *uint16, err error) {
@@ -252,7 +256,7 @@ func vendorOf(raw *uint16) *datatype.VendorID {
 }
 
 // ParseHexID is parseMatterRdnHex(field, text, 2) (Certificate.ts:242-249
-// at db91886c): exactly 4 uppercase hex digits, nothing else.
+// at effbe2151): exactly 4 uppercase hex digits, nothing else.
 func ParseHexID(s string) (uint16, bool) {
 	if !hexIDPattern.MatchString(s) {
 		return 0, false
@@ -269,7 +273,7 @@ var fallbackPatterns = map[string]*regexp.Regexp{
 }
 
 // FallbackID is parseMatterFallbackVidPid (DistinguishedName.ts:63-72 at
-// db91886c): the leftmost prefix followed by 4 uppercase hex digits; the
+// effbe2151): the leftmost prefix followed by 4 uppercase hex digits; the
 // prefix without them is an error. prefix is "Mvid:" or "Mpid:".
 func FallbackID(cn, prefix string) (*uint16, error) {
 	if m := fallbackPatterns[prefix].FindStringSubmatch(cn); m != nil {
@@ -278,7 +282,7 @@ func FallbackID(cn, prefix string) (*uint16, error) {
 		return &id, nil
 	}
 	if strings.Contains(cn, prefix) {
-		return nil, fmt.Errorf("attestation: commonName contains %s not followed by 4 uppercase hex digits", prefix)
+		return nil, fmt.Errorf("attestation: %s in a commonName needs 4 uppercase hex digits after it", prefix)
 	}
 	return nil, nil
 }

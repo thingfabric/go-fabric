@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver
 
@@ -9,24 +9,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-// TestDottedReference: the qualified name a "." tree of references spells
-// (DotQualifiedConstraintTest.ts at 862ad75f), nothing for any other tree.
-func TestDottedReference(t *testing.T) {
-	t.Parallel()
-	for expr, want := range map[string]string{
-		`{"type":".","lhs":{"type":"reference","name":"holdTimeLimits"},"rhs":{"type":"reference","name":"holdTimeMin"}}`:                                   "holdTimeLimits.holdTimeMin",
-		`{"type":".","lhs":{"type":".","lhs":{"type":"reference","name":"a"},"rhs":{"type":"reference","name":"b"}},"rhs":{"type":"reference","name":"c"}}`: "a.b.c",
-		`{"type":"reference","name":"x"}`: "x",
-		`{"type":".","lhs":{"type":"value","value":1},"rhs":{"type":"reference","name":"y"}}`: "",
-		`{"type":"+","lhs":{"type":"reference","name":"a"}}`:                                  "",
-		`not json`: "",
-	} {
-		if got := dottedReference(expr); got != want {
-			t.Errorf("dottedReference(%s) = %q, want %q", expr, got, want)
-		}
-	}
-}
 
 // TestStructField: a field by name without regard to case, through
 // pointers; nothing for a missing field or a value that is no struct.
@@ -68,13 +50,13 @@ func TestBoundQualified(t *testing.T) {
 	inst := &Elements{def: def}
 	type limitsStruct struct{ Min uint16 }
 	peers := func(id datatype.AttributeID) (any, bool) { return limitsStruct{Min: 5}, id == 1 }
-	expr := `{"type":".","lhs":{"type":"reference","name":"limits"},"rhs":{"type":"reference","name":"min"}}`
-	for _, b := range []*spec.Bound{{Ref: "limits.min"}, {Expr: expr}} {
+	expr := ref("limits.min")
+	for _, b := range []*spec.Bound{{Ref: "limits.min"}, {Expr: &expr}} {
 		if got, ok := inst.bound(b, peers); !ok || got != 5 {
 			t.Errorf("bound(%+v) = %v, %v; want 5", b, got, ok)
 		}
 	}
-	for _, b := range []*spec.Bound{nil, {Ref: "limits.max"}, {Ref: "other.min"}, {Expr: `{"type":"+"}`}} {
+	for _, b := range []*spec.Bound{nil, {Ref: "limits.max"}, {Ref: "other.min"}, {Expr: &spec.BoundExpr{Op: spec.BoundAdd}}} {
 		if _, ok := inst.bound(b, peers); ok {
 			t.Errorf("bound(%+v) resolved", b)
 		}

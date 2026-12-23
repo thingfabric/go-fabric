@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -18,7 +18,7 @@ import (
 // the cluster's DataVersion; and beside it, in a key space of its own, the
 // node's own entries ([Store.LoadEntry]). It replaces matter.js's ClientNodeStore,
 // ClientEndpointStore and LocalWriter (packages/node/src/storage/client/ at
-// 0ceb202d), whose layout is nodes/<id>/endpoints/<ep>/<cluster>/<attr>
+// effbe2151), whose layout is nodes/<id>/endpoints/<ep>/<cluster>/<attr>
 // with the version under "__version__". A value is the attribute's TLV
 // encoding. Implementations must be safe for concurrent use.
 type Store interface {
@@ -59,7 +59,8 @@ type Store interface {
 	NodeIDs(ctx context.Context) ([]string, error)
 }
 
-// StoredEndpoint is one endpoint of a node as a [Store] holds it.
+// StoredEndpoint is an endpoint number with the clusters a [Store] keeps for
+// it.
 type StoredEndpoint struct {
 	Number   datatype.EndpointNumber
 	Clusters []StoredCluster
@@ -273,22 +274,21 @@ func (m *MemoryStore) EraseEntries(_ context.Context, nodeID string, keys ...sto
 
 // storeIO is the context of store I/O no caller's context reaches: a
 // write the node makes on its own — a report's flush, a reaction to the
-// peer, a save under the node's lock — which a context that ends would
+// peer, a save — which a context that ends would
 // cut off from state the node already holds in memory. It carries the
 // values of its registry's lifetime ([NewRegistry]'s context), never its
 // end: the registry's Close waits for the final flush instead.
 // context.Background() for a node no registry holds. A caller's path that
 // reaches such a write carries //nolint:contextcheck naming it.
-func (p *persister) storeIO() context.Context {
-	if p == nil || p.io == nil {
+func (w *storeWrites) storeIO() context.Context {
+	if w.io == nil {
 		return context.Background()
 	}
-	return p.io
+	return w.io
 }
 
 // storeIO is the context of the registry's own store I/O no caller's
-// context reaches — the load of a node an id-only call (ForAddress)
-// creates: the registry lifetime's values, never its end.
+// context reaches: the registry lifetime's values, never its end.
 func (r *Registry) storeIO() context.Context {
 	if r.ctx == nil {
 		return context.Background()

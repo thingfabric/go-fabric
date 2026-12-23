@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package groups
 
@@ -38,7 +38,7 @@ func TestUnparsablePayloadFailsItsCandidate(t *testing.T) {
 	m.receptionMu.Lock()
 	windows := 0
 	for _, perKey := range m.reception {
-		windows += len(perKey)
+		windows += len(perKey.windows)
 	}
 	m.receptionMu.Unlock()
 	if windows != 0 {

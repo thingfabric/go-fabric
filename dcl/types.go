@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The ledger's records, in the wire form of DclRestApiTypes.ts at 0ceb202d:
+// The ledger's records, in the wire form of DclRestApiTypes.ts at effbe2151:
 // every field is sent, an unset optional one as "" or 0. Where matter.js's
 // DclClient maps "" or 0 to undefined, the Go field keeps the zero value,
 // which means the same.
@@ -86,9 +86,8 @@ type DeviceModel struct {
 	SchemaVersion                              int                   `json:"schemaVersion"`
 }
 
-// mapped is mapRawDeviceModel (DclClient.ts:337-358): the LSF revision only
-// with an LSF URL, the Terms and Conditions revision, digest and size only
-// with their URL.
+// mapped drops what stands without the URL it belongs to, for LSF and for the
+// Terms and Conditions (mapRawDeviceModel, DclClient.ts:337-358).
 func (m DeviceModel) mapped() DeviceModel {
 	if m.LSFURL == "" {
 		m.LSFRevision = 0
@@ -157,7 +156,7 @@ var decimal = regexp.MustCompile(`^\d+$`)
 //
 // A record without maxApplicableSoftwareVersion has no upper bound: it maps
 // to math.MaxUint32, as matter.js skips the check for an undefined maximum
-// (DclOtaUpdateService.ts:811-816); it read as 0 and the update was never
+// (DclOtaUpdateService.ts:832-837); it read as 0 and the update was never
 // offered (W4-ctlint-06). An absent minimum is 0, unbounded as well.
 func (r rawSoftwareVersion) mapped() SoftwareVersion {
 	var size uint64

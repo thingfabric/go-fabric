@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabricscopecheck
 
@@ -77,9 +77,9 @@ type schemaCluster struct {
 	} `json:"attributes"`
 }
 
-// fabricScopedClusters returns the clusters with an attribute whose
-// effective access is fabric-scoped (F) or fabric-sensitive (S), by id,
-// with their name — matter.js AttributeModel.fabricScoped.
+// fabricScopedClusters returns the clusters with an attribute that has an "F"
+// or an "S" in its effective access, by id, with their name — matter.js
+// AttributeModel.fabricScoped.
 func fabricScopedClusters(schema []byte) (map[uint32]string, error) {
 	var doc struct {
 		Clusters []schemaCluster `json:"clusters"`

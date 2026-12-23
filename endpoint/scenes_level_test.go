@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -35,10 +35,10 @@ func (p levelOnOff) SetOnOff(ctx context.Context, on bool) error {
 // server's scenes port end to end, through the dispatcher: mounting
 // ScenesManagement hands it the endpoint's server, so a MoveToLevel the
 // ExecuteIfOff gate refuses leaves the current scene valid (matter.js
-// LevelControlServer.ts:269-276 at db91886c, the gate before
-// #invalidateScenes), while a MoveToLevelWithOnOff ends it (:293); and a
+// LevelControlServer.ts:299-306 at effbe2151, the gate before
+// #invalidateScenes), while a MoveToLevelWithOnOff ends it (:323); and a
 // scene's CurrentLevel outside MinLevel..MaxLevel is not recalled
-// (#applySceneValues, :746-758).
+// (#applySceneValues, :873-881).
 func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
@@ -75,7 +75,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	valid := func() bool {
 		v, _ := scenes.MatterRead(ctx, 0x0002)
-		si, _ := v.([]mattercore.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	currentLevel := func() any {
@@ -101,7 +101,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0008, AttributeValueList: []scenesdef.AttributeValuePairStruct{
 			{AttributeId: 0, ValueUnsigned8: new(uint8(0))},
 		}}},
-	}); r.(mattercore.SceneStatusResponse).Status != contract.StatusSuccess {
+	}); r.(scenesdef.AddSceneResponse).Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %+v", r)
 	}
 	if _, err := scenes.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1}); err != nil {

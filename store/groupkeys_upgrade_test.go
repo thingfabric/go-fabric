@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package store_test
 
@@ -34,7 +34,7 @@ func TestGroupKeyMapping_KeySetNeedNotExist(t *testing.T) {
 
 // TestRemoveGroupKeySet_DropsOnlyItsMappings: KeySetRemove removes the
 // fabric's entries naming the removed set and leaves every other one
-// (matter.js keySetRemove's groupKeyMap filter, core§11.2.7.4.1).
+// (matter.js keySetRemove's groupKeyMap filter, core§11.2.7.4).
 func TestRemoveGroupKeySet_DropsOnlyItsMappings(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

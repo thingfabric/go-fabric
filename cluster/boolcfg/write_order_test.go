@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package boolcfg_test
 
@@ -15,37 +15,45 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 )
 
+// holdingDelegate waits in CurrentSensitivityLevelChanged.
+type holdingDelegate struct {
+	delegate
+	entered, release chan struct{}
+}
+
+func (d *holdingDelegate) CurrentSensitivityLevelChanged(context.Context, uint8) error {
+	close(d.entered)
+	<-d.release
+	return nil
+}
+
 // TestWrittenSensitivityFollowsTheServersState (R3-conc-3203): a host's
-// SetCurrentSensitivityLevel that lands between a controller write's Sink
-// and the write's store leaves the served value and the server's state
-// equal. Before the fix the Sink set the field to the written level, the
-// host set and published its own, and the write then stored the written
-// level: State() read the host's level while reads served the
-// controller's.
+// SetCurrentSensitivityLevel that lands while the Delegate takes a
+// controller's write leaves the served value and the server's state equal,
+// at the write's level: the write is stored last.
 func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 	t.Parallel()
-	s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4})
+	d := &holdingDelegate{entered: make(chan struct{}), release: make(chan struct{})}
+	s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4, Delegate: d})
 	if err != nil {
 		t.Fatal(err)
 	}
-	entered, release := make(chan struct{}), make(chan struct{})
-	boolcfg.HoldAfterSensitivitySink(s, entered, release)
 	done := make(chan error, 1)
 	go func() {
 		_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel, uint64(1))
 		done <- err
 	}()
-	<-entered
+	<-d.entered
 	if err := s.SetCurrentSensitivityLevel(context.Background(), 2); err != nil {
 		t.Fatal(err)
 	}
-	close(release)
+	close(d.release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 	state := s.State().CurrentSensitivityLevel
 	served, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel)
-	if fmt.Sprintf("%d", served) != strconv.FormatUint(uint64(state), 10) {
-		t.Errorf("CurrentSensitivityLevel serves %v while the server's state is %d", served, state)
+	if fmt.Sprintf("%d", served) != strconv.FormatUint(uint64(state), 10) || state != 1 {
+		t.Errorf("CurrentSensitivityLevel serves %v while the server's state is %d, want 1", served, state)
 	}
 }

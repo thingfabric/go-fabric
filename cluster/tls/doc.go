@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
-// Package tls holds the kit's servers of the two TLS clusters a camera's
-// push transport depends on: TlsCertificateManagement
-// ([CertificateManagement]) keeps the root certificates and the client
-// certificates of every fabric, TlsClientManagement ([ClientManagement])
-// the TLS endpoints they provision. Both are connectedhomeip's server
-// logic at 6170af84 (TLSCertificateManagementCluster.cpp,
-// TLSClientManagementCluster.cpp and their example delegates' tables);
-// matter.js's server for each is the generated behaviour
-// (TlsCertificateManagementServer.ts:14, TlsClientManagementServer.ts:14
-// at effbe2151).
+// Package tls holds the kit's servers of the two TLS clusters a camera's push
+// transport depends on: TlsCertificateManagement ([CertificateManagement])
+// keeps the root certificates and the client certificates of every fabric,
+// TlsClientManagement ([ClientManagement]) the TLS endpoints they provision.
+// Both are connectedhomeip's server logic
+// (TLSCertificateManagementCluster.cpp, TLSClientManagementCluster.cpp and
+// their example delegates' tables); matter.js's server for each is the
+// generated behaviour (TlsCertificateManagementServer.ts:14,
+// TlsClientManagementServer.ts:14 at effbe2151).
 //
 // The module keeps the tables and their rules — the size bounds, the
 // per-fabric capacities, the node-wide ids, the duplicate and dependency

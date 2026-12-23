@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -44,7 +44,7 @@ func TestConformanceNamesAnEnumMemberAsMatterJS(t *testing.T) {
 		ID: 0xFFF1FC0C, Name: "ContainerProbe", Revision: 1,
 		Attributes: []spec.Attribute{{
 			ID: 0, Name: "Options", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: pushav.ContainerOptionsStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: rw,
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: rw,
 		}},
 	}, specserver.Selection{})
 	if err != nil {

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v6 (brief BM, milestone 3 phase 17d): the DoorLock server's
 -- users, credentials and schedules (cluster/lock AuthStore), nonvolatile as

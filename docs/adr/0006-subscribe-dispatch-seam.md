@@ -8,7 +8,10 @@
 
 - **Status**: accepted. Note (2026-11-18, review II, R2-P6-doc-3012): the
   style template it names was OpenCCU-Loom's ADR 0031, which is
-  [ADR 0002](./0002-im-opcode-dispatch-seam.md) here.
+  [ADR 0002](./0002-im-opcode-dispatch-seam.md) here. Note (2026-12-22):
+  helpers 1 and 3 are gone; a priming report is generated and sent chunk by
+  chunk (`newPrimingSource`, `streamPrimingReport`), and only tests drain
+  it whole.
 - **Date**: 2026-06-16
 - **Related**:
   `bridge/subscribe.go` (`handleSubscribeRequest`),
@@ -99,7 +102,7 @@ removed from the orchestrator; `gocognit` is retained on
 
 - **Single extracted method for chunks + subscribe-response.** Rejected:
   the chunk streaming and the subscribe-response send are semantically
-  distinct (different Matter spec sections §10.6.6 vs §10.6.5); merging
+  distinct (different Matter spec sections §10.7.3 vs §10.7.5); merging
   them would conflate concerns that are individually legible when separate.
 - **Expose `buildInitialReport` as a non-method package-level function.**
   Rejected: the function reads `b.eventLog` and calls `b.logger`; a

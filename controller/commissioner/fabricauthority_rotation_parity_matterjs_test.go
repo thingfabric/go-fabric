@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/ca"
@@ -35,7 +36,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	}
 	t.Run("rotates NOC keypair when getting default fabric with rotateNoc=true", func(t *testing.T) {
 		t.Parallel()
-		// :130-163.
+		// FabricAuthorityTest.ts:130-163.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		initial, err := a.CreateFabric(context.Background(), cfgOf(st, []uint32{0x00010001}))
 		if err != nil {
@@ -49,7 +50,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			t.Fatal("the key pair was not rotated")
 		}
 		s := faNOCSubject(t, rotated)
-		if s.MatterFabricID != 1 || s.MatterNodeID != 100 || !slices.Equal(s.CASEAuthTags, []uint32{0x00010001}) {
+		if s.FabricID() != 1 || s.NodeID() != 100 || !slices.Equal(s.CASEAuthTags(), []uint32{0x00010001}) {
 			t.Fatalf("NOC subject %+v", s)
 		}
 		if rotated.FabricIndex != initial.FabricIndex || rotated.RootNodeID != initial.RootNodeID || !bytes.Equal(rotated.IPK, initial.IPK) {
@@ -58,7 +59,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("rotation occurs exactly once per runtime per fabric", func(t *testing.T) {
 		t.Parallel()
-		// :207-234 and "rotatedFabricIndices Set correctly prevents
+		// FabricAuthorityTest.ts:207-234 and "rotatedFabricIndices Set correctly prevents
 		// duplicate rotations" (:236-259).
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		initial, err := a.CreateFabric(context.Background(), cfgOf(st, nil))
@@ -92,7 +93,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("new fabric is properly persisted after rotation", func(t *testing.T) {
 		t.Parallel()
-		// :261-288: a later load sees the rotated key.
+		// FabricAuthorityTest.ts:261-288: a later load sees the rotated key.
 		c, st := faCA(t), &ca.MemoryStore{}
 		a := NewFabricAuthority(c, nil)
 		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
@@ -112,7 +113,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("does not rotate when rotateNoc=false", func(t *testing.T) {
 		t.Parallel()
-		// :290-307.
+		// FabricAuthorityTest.ts:290-307.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		initial, err := a.CreateFabric(context.Background(), cfgOf(st, nil))
 		if err != nil {
@@ -130,7 +131,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		name string
 		cats []uint32
 	}{
-		// :309-380: the fabric id, node id and CATs of the old NOC, with
+		// FabricAuthorityTest.ts:309-380: the fabric id, node id and CATs of the old NOC, with
 		// and without CATs.
 		{"preserves fabricId, nodeId and caseAuthenticatedTags from operational certificate during rotation", []uint32{0x00010001, 0x00020001}},
 		{"handles fabric without caseAuthenticatedTags during rotation", nil},
@@ -146,14 +147,14 @@ func TestFabricAuthorityRotation(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := faNOCSubject(t, rotated)
-			if s.MatterFabricID != 1 || s.MatterNodeID != 100 || !slices.Equal(s.CASEAuthTags, row.cats) {
+			if s.FabricID() != 1 || s.NodeID() != 100 || !slices.Equal(s.CASEAuthTags(), row.cats) {
 				t.Fatalf("NOC subject %+v, want CATs %v", s, row.cats)
 			}
 		})
 	}
 	t.Run("rotation works with multiple fabrics", func(t *testing.T) {
 		t.Parallel()
-		// :382-421 by meaning: one authority, two stores (a Go controller
+		// FabricAuthorityTest.ts:382-421 by meaning: one authority, two stores (a Go controller
 		// keeps one fabric per store), each rotated once.
 		a := NewFabricAuthority(faCA(t), nil)
 		st1, st2 := &ca.MemoryStore{}, &ca.MemoryStore{}
@@ -193,13 +194,13 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.RootNodeID = 101
-		if _, err := a.rotate(context.Background(), f, FabricConfig{}); !errors.Is(err, ErrNodeIDChanged) {
+		if _, err := a.rotate(context.Background(), f, nil); !errors.Is(err, ErrNodeIDChanged) {
 			t.Fatalf("err %v, want ErrNodeIDChanged", err)
 		}
 	})
 	t.Run("sets the configured label on the default fabric", func(t *testing.T) {
 		t.Parallel()
-		// :97-99.
+		// FabricAuthorityTest.ts:97-99.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
 			t.Fatal(err)
@@ -217,7 +218,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 }
 
 // TestFabricAuthorityFabricAdded: "emits fabricAdded event when creating
-// fabric" (:437-451): CreateFabric reports the fabric after persisting it;
+// fabric" (FabricAuthorityTest.ts:437-451): CreateFabric reports the fabric after persisting it;
 // a loaded default fabric is not added.
 func TestFabricAuthorityFabricAdded(t *testing.T) {
 	t.Parallel()
@@ -243,4 +244,47 @@ func TestFabricAuthorityFabricAdded(t *testing.T) {
 	if len(added) != 1 || added[0] != f {
 		t.Fatalf("added %v, want the created fabric once", added)
 	}
+}
+
+// TestFabricAuthorityObserversRunInTheirOrder: several fabricAdded
+// observers are called in their order of registration, on every run.
+func TestFabricAuthorityObserversRunInTheirOrder(t *testing.T) {
+	t.Parallel()
+	a := NewFabricAuthority(faCA(t), nil)
+	var order []int
+	for i := range 32 {
+		a.OnFabricAdded(func(context.Context, *Fabric) { order = append(order, i) })
+	}
+	if _, err := a.CreateFabric(context.Background(), FabricConfig{FabricID: 1, RootNodeID: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if len(order) != 32 || !slices.IsSorted(order) {
+		t.Errorf("observers ran in the order %v", order)
+	}
+}
+
+// TestFabricRecordBesideSetLabel: the record of a fabric is read while
+// SetLabel stores another label (make race).
+func TestFabricRecordBesideSetLabel(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	authority := faCA(t)
+	f, err := NewFabric(ctx, authority, FabricConfig{FabricID: 1, RootNodeID: 100, Label: "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range 100 {
+			if err := f.SetLabel(ctx, []string{"a", "b"}[i%2]); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	for range 100 {
+		if l := fabricRecord(f, authority).Label; l != "a" && l != "b" {
+			t.Errorf("label %q", l)
+		}
+	}
+	wg.Wait()
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -188,7 +188,7 @@ func (f encFn) encode() ([]byte, error) { return f() }
 // TestBdxMessagesParityMatterJS: every BDX message encodes to matter.js's
 // bytes (BdxMessage.encode), and decodes back to what matter.js decodes
 // (BdxMessage.decode) — the zero length of an indefinite *Init dropped as
-// matter.js drops it (BdxInitMessagesSchema.ts:130, :164-166).
+// matter.js drops it (BdxInitMessagesSchema.ts:131, :164-166).
 func TestBdxMessagesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, fx := range loadFixtures(t).Messages {
@@ -281,7 +281,7 @@ func TestBdxStatusReportParityMatterJS(t *testing.T) {
 
 // TestBdxRefusedPayloadsParityMatterJS: a payload matter.js's decoder
 // refuses is refused here with the same BdxStatusCode
-// (BdxInitMessagesSchema.ts:185-210, BdxAcceptMessagesSchema.ts:82-98).
+// (BdxInitMessagesSchema.ts:186-211, BdxAcceptMessagesSchema.ts:83-100).
 func TestBdxRefusedPayloadsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, fx := range loadFixtures(t).Refused {

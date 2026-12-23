@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mdns
 
@@ -116,11 +116,11 @@ func TestResponderSocketsAnnounceOnThisHost(t *testing.T) {
 		sent := map[int]string{}
 		for _, l := range s.links() {
 			rc, err := s.multicast(payload, l)
-			if rc == reachAll || rc == reachSome {
+			if rc == ReachAll || rc == ReachSome {
 				sent[l.index] = l.name
 			}
 			if err != nil {
-				t.Logf("link %d (%s): reach %d: %v", l.index, l.name, rc, err)
+				t.Logf("link %d (%s): reach %s: %v", l.index, l.name, rc, err)
 			}
 		}
 		return sent

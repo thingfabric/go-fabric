@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cover_test
 
@@ -19,7 +19,7 @@ import (
 // write names what it changed — Mode, and ConfigStatus when the Mode moved
 // it — and the Mode in effect names nothing. Mirrors matter.js: a commit
 // names a property only when its value differs (Datasource.ts:1692-1697,
-// :1527 at db91886c).
+// :1527 at effbe2151).
 func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

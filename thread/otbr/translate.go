@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
@@ -7,15 +7,13 @@ import (
 	"encoding/json"
 	"log/slog"
 	"math"
-	"regexp"
-	"strconv"
 
 	"thingfabric.dev/go-fabric/thread"
 )
 
 // The OTBR /diagnostics record translated into a
 // [thread.DiagnosticResponse], after matter.js
-// packages/thread-br-client/src/otbr-rest/translation.ts at 862ad75f — the
+// packages/thread-br-client/src/otbr-rest/translation.ts at effbe2151 — the
 // records the ThreadNetworkDiagnostics server reads: the extended address,
 // RLOC16, mode, Route64, leader data, MAC and MLE counters, child table and
 // Thread version. Connectivity, network data, the IPv6 addresses, the
@@ -26,242 +24,247 @@ import (
 // (translation.ts:22).
 const timeoutExpMin = 4
 
-// requireUint is a record's key as an integer within [0, max]
-// (requireNumber, translation.ts:60-64, narrowed to the Go field).
-func requireUint(rec map[string]any, key, where string, maxValue uint64) (uint64, error) {
-	n, ok := asUint(rec[key], maxValue)
-	if !ok {
-		return 0, protocolError("%s: missing numeric %s", where, key)
-	}
-	return n, nil
+// wireMode is a mode record; a flag is set when its number is not 0
+// (translateMode, translation.ts:66-72).
+type wireMode struct {
+	RxOnWhenIdle integer[uint32] `json:"rxOnWhenIdle"`
+	DeviceType   integer[uint32] `json:"deviceType"`
+	NetworkData  integer[uint32] `json:"networkData"`
 }
 
-var decimalDigits = regexp.MustCompile(`^\d+$`)
-
-// requireUint64 is requireBigInt (translation.ts:140-160): a 64-bit
-// counter as a JSON number or, beyond 2^53, a decimal string, in uint64
-// range.
-func requireUint64(rec map[string]any, key, where string) (uint64, error) {
-	switch v := rec[key].(type) {
-	case string:
-		if decimalDigits.MatchString(v) {
-			n, err := strconv.ParseUint(v, 10, 64)
-			if err != nil {
-				return 0, protocolError("%s: %s outside uint64 range", where, key)
-			}
-			return n, nil
-		}
-	case json.Number:
-		if n, err := strconv.ParseUint(v.String(), 10, 64); err == nil {
-			return n, nil
-		}
-		f, ok := asNumber(v)
-		if !ok {
-			break
-		}
-		f = math.Trunc(f)
-		if f < 0 || f >= math.MaxUint64 {
-			return 0, protocolError("%s: %s outside uint64 range", where, key)
-		}
-		return uint64(f), nil
+func (w wireMode) mode() thread.Mode {
+	return thread.Mode{
+		RxOnWhenIdle:     w.RxOnWhenIdle.value != 0,
+		FullThreadDevice: w.DeviceType.value != 0,
+		FullNetworkData:  w.NetworkData.value != 0,
 	}
-	return 0, protocolError("%s: missing numeric %s", where, key)
 }
 
-// fields collects a record's first error.
-type fields struct {
-	rec   map[string]any
-	where string
-	err   error
+// wireRoute is a Route64 record (translateRoute, translation.ts:94-114).
+type wireRoute struct {
+	IDSequence integer[uint8]      `json:"idSequence"`
+	RouteData  records[wireRouter] `json:"routeData"`
 }
 
-func (f *fields) uint(key string, maxValue uint64) uint64 {
-	n, err := requireUint(f.rec, key, f.where, maxValue)
-	if f.err == nil {
-		f.err = err
-	}
-	return n
+type wireRouter struct {
+	RouteID        integer[uint8] `json:"routeId"`
+	LinkQualityOut integer[uint8] `json:"linkQualityOut"`
+	LinkQualityIn  integer[uint8] `json:"linkQualityIn"`
+	RouteCost      integer[uint8] `json:"routeCost"`
 }
 
-func (f *fields) uint64(key string) uint64 {
-	n, err := requireUint64(f.rec, key, f.where)
-	if f.err == nil {
-		f.err = err
-	}
-	return n
-}
-
-// translateMode is translateMode (translation.ts:66-72): a flag is set
-// when its number is not 0.
-func translateMode(rec map[string]any) (thread.Mode, error) {
-	f := &fields{rec: rec, where: "mode"}
-	m := thread.Mode{
-		RxOnWhenIdle:     f.uint("rxOnWhenIdle", math.MaxUint32) != 0,
-		FullThreadDevice: f.uint("deviceType", math.MaxUint32) != 0,
-		FullNetworkData:  f.uint("networkData", math.MaxUint32) != 0,
-	}
-	return m, f.err
-}
-
-// translateRoute is translateRoute (translation.ts:94-114).
-func translateRoute(rec map[string]any) (thread.Route64, error) {
-	f := &fields{rec: rec, where: "route"}
-	r := thread.Route64{IDSequence: uint8(f.uint("idSequence", math.MaxUint8))} //nolint:gosec // bounded
-	data, ok := rec["routeData"].([]any)
-	if !ok {
-		return thread.Route64{}, protocolError("route: missing routeData array")
-	}
-	for _, raw := range data {
-		e, ok := raw.(map[string]any)
-		if !ok {
-			return thread.Route64{}, protocolError("route.routeData: entry is not an object")
-		}
-		g := &fields{rec: e, where: "route.routeData"}
+func (w wireRoute) route64() thread.Route64 {
+	r := thread.Route64{IDSequence: w.IDSequence.value}
+	for _, e := range w.RouteData.value {
 		r.Entries = append(r.Entries, thread.Route64Entry{
-			RouterID:       uint8(g.uint("routeId", math.MaxUint8)),        //nolint:gosec // bounded
-			LinkQualityOut: uint8(g.uint("linkQualityOut", math.MaxUint8)), //nolint:gosec // bounded
-			LinkQualityIn:  uint8(g.uint("linkQualityIn", math.MaxUint8)),  //nolint:gosec // bounded
-			RouteCost:      uint8(g.uint("routeCost", math.MaxUint8)),      //nolint:gosec // bounded
-		})
-		if g.err != nil {
-			return thread.Route64{}, g.err
-		}
-	}
-	return r, f.err
-}
-
-// translateMacCounters is translateMacCounters (translation.ts:126-138).
-func translateMacCounters(rec map[string]any) (thread.MacCounters, error) {
-	f := &fields{rec: rec, where: "macCounters"}
-	u := func(key string) uint32 { return uint32(f.uint(key, math.MaxUint32)) } //nolint:gosec // bounded
-	c := thread.MacCounters{
-		IfInUnknownProtos: u("ifInUnknownProtos"), IfInErrors: u("ifInErrors"), IfOutErrors: u("ifOutErrors"),
-		IfInUcastPkts: u("ifInUcastPkts"), IfInBroadcastPkts: u("ifInBroadcastPkts"), IfInDiscards: u("ifInDiscards"),
-		IfOutUcastPkts: u("ifOutUcastPkts"), IfOutBroadcastPkts: u("ifOutBroadcastPkts"), IfOutDiscards: u("ifOutDiscards"),
-	}
-	return c, f.err
-}
-
-// translateMleCounters is translateMleCounters (translation.ts:162-183):
-// the OTBR names MLE counters differently from the record's fields
-// (radioDisabledCount is disabledRole, totalTrackingTime trackedTime, …).
-func translateMleCounters(rec map[string]any) (thread.MleCounters, error) {
-	f := &fields{rec: rec, where: "mleCounters"}
-	u := func(key string) uint16 { return uint16(f.uint(key, math.MaxUint16)) } //nolint:gosec // bounded
-	c := thread.MleCounters{
-		DisabledRole:                  u("radioDisabledCount"),
-		DetachedRole:                  u("detachedRoleCount"),
-		ChildRole:                     u("childRoleCount"),
-		RouterRole:                    u("routerRoleCount"),
-		LeaderRole:                    u("leaderRoleCount"),
-		AttachAttempts:                u("attachAttemptsCount"),
-		PartitionIDChanges:            u("partIdChangesCount"),
-		BetterPartitionAttachAttempts: u("betterPartIdAttachAttemptsCount"),
-		ParentChanges:                 u("newParentCount"),
-		TrackedTime:                   f.uint64("totalTrackingTime"),
-		DisabledTime:                  f.uint64("radioDisabledTime"),
-		DetachedTime:                  f.uint64("detachedRoleTime"),
-		ChildTime:                     f.uint64("childRoleTime"),
-		RouterTime:                    f.uint64("routerRoleTime"),
-		LeaderTime:                    f.uint64("leaderRoleTime"),
-	}
-	return c, f.err
-}
-
-// translateChildTable is translateChildTable (translation.ts:185-209):
-// the timeout in seconds is 2^(exponent-4), the exponent floored at 4; the
-// OTBR leaves out the incoming link quality, 0 as OpenThread's default.
-func translateChildTable(list []any) ([]thread.ChildTableEntry, error) {
-	out := []thread.ChildTableEntry{}
-	for _, raw := range list {
-		rec, ok := raw.(map[string]any)
-		if !ok {
-			return nil, protocolError("childTable: entry is not an object")
-		}
-		modeRec, ok := rec["mode"].(map[string]any)
-		if !ok {
-			return nil, protocolError("childTable: entry missing mode")
-		}
-		f := &fields{rec: rec, where: "childTable"}
-		exp := f.uint("timeout", timeoutExpMin+31)
-		id := f.uint("childId", math.MaxUint16)
-		if f.err != nil {
-			return nil, f.err
-		}
-		mode, err := translateMode(modeRec)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, thread.ChildTableEntry{
-			TimeoutExponent: uint8(exp),                                             //nolint:gosec // bounded
-			TimeoutSeconds:  uint32(1) << (max(exp, timeoutExpMin) - timeoutExpMin), //nolint:gosec // bounded
-			ChildID:         uint16(id),                                             //nolint:gosec // bounded
-			Mode:            mode,
+			RouterID:       e.RouteID.value,
+			LinkQualityOut: e.LinkQualityOut.value,
+			LinkQualityIn:  e.LinkQualityIn.value,
+			RouteCost:      e.RouteCost.value,
 		})
 	}
-	return out, nil
+	return r
 }
 
-// optional runs a field's translation and keeps the field only when it
-// succeeds — one node's malformed record must not abort the mesh view
-// (optionalField, translation.ts:26-38).
-func optional[T any](log *slog.Logger, field string, fn func() (T, error)) *T {
-	v, err := fn()
-	if err != nil {
-		log.Debug("otbr.diagnostics.field_skipped", slog.String("field", field), slog.Any("err", err))
+// wireLeaderData is a leader record (OtbrRestClient.ts:189-196, :338-351).
+type wireLeaderData struct {
+	PartitionID       integer[uint32] `json:"partitionId"`
+	Weighting         integer[uint8]  `json:"weighting"`
+	DataVersion       integer[uint8]  `json:"dataVersion"`
+	StableDataVersion integer[uint8]  `json:"stableDataVersion"`
+	LeaderRouterID    integer[uint8]  `json:"leaderRouterId"`
+}
+
+func (w wireLeaderData) leaderData() thread.LeaderData {
+	return thread.LeaderData{
+		PartitionID:       w.PartitionID.value,
+		Weighting:         w.Weighting.value,
+		DataVersion:       w.DataVersion.value,
+		StableDataVersion: w.StableDataVersion.value,
+		LeaderRouterID:    w.LeaderRouterID.value,
+	}
+}
+
+// wireMacCounters is a MAC counter record (translateMacCounters,
+// translation.ts:126-138).
+type wireMacCounters struct {
+	IfInUnknownProtos  integer[uint32] `json:"ifInUnknownProtos"`
+	IfInErrors         integer[uint32] `json:"ifInErrors"`
+	IfOutErrors        integer[uint32] `json:"ifOutErrors"`
+	IfInUcastPkts      integer[uint32] `json:"ifInUcastPkts"`
+	IfInBroadcastPkts  integer[uint32] `json:"ifInBroadcastPkts"`
+	IfInDiscards       integer[uint32] `json:"ifInDiscards"`
+	IfOutUcastPkts     integer[uint32] `json:"ifOutUcastPkts"`
+	IfOutBroadcastPkts integer[uint32] `json:"ifOutBroadcastPkts"`
+	IfOutDiscards      integer[uint32] `json:"ifOutDiscards"`
+}
+
+func (w wireMacCounters) macCounters() thread.MacCounters {
+	return thread.MacCounters{
+		IfInUnknownProtos:  w.IfInUnknownProtos.value,
+		IfInErrors:         w.IfInErrors.value,
+		IfOutErrors:        w.IfOutErrors.value,
+		IfInUcastPkts:      w.IfInUcastPkts.value,
+		IfInBroadcastPkts:  w.IfInBroadcastPkts.value,
+		IfInDiscards:       w.IfInDiscards.value,
+		IfOutUcastPkts:     w.IfOutUcastPkts.value,
+		IfOutBroadcastPkts: w.IfOutBroadcastPkts.value,
+		IfOutDiscards:      w.IfOutDiscards.value,
+	}
+}
+
+// wireMleCounters is an MLE counter record under the OTBR's names, which are
+// not the diagnostic record's (translateMleCounters, translation.ts:162-183).
+type wireMleCounters struct {
+	RadioDisabledCount             integer[uint16] `json:"radioDisabledCount"`
+	DetachedRoleCount              integer[uint16] `json:"detachedRoleCount"`
+	ChildRoleCount                 integer[uint16] `json:"childRoleCount"`
+	RouterRoleCount                integer[uint16] `json:"routerRoleCount"`
+	LeaderRoleCount                integer[uint16] `json:"leaderRoleCount"`
+	AttachAttemptsCount            integer[uint16] `json:"attachAttemptsCount"`
+	PartIDChangesCount             integer[uint16] `json:"partIdChangesCount"`
+	BetterPartIDAttachAttemptCount integer[uint16] `json:"betterPartIdAttachAttemptsCount"`
+	NewParentCount                 integer[uint16] `json:"newParentCount"`
+	TotalTrackingTime              counter         `json:"totalTrackingTime"`
+	RadioDisabledTime              counter         `json:"radioDisabledTime"`
+	DetachedRoleTime               counter         `json:"detachedRoleTime"`
+	ChildRoleTime                  counter         `json:"childRoleTime"`
+	RouterRoleTime                 counter         `json:"routerRoleTime"`
+	LeaderRoleTime                 counter         `json:"leaderRoleTime"`
+}
+
+func (w wireMleCounters) mleCounters() thread.MleCounters {
+	return thread.MleCounters{
+		DisabledRole:                  w.RadioDisabledCount.value,
+		DetachedRole:                  w.DetachedRoleCount.value,
+		ChildRole:                     w.ChildRoleCount.value,
+		RouterRole:                    w.RouterRoleCount.value,
+		LeaderRole:                    w.LeaderRoleCount.value,
+		AttachAttempts:                w.AttachAttemptsCount.value,
+		PartitionIDChanges:            w.PartIDChangesCount.value,
+		BetterPartitionAttachAttempts: w.BetterPartIDAttachAttemptCount.value,
+		ParentChanges:                 w.NewParentCount.value,
+		TrackedTime:                   w.TotalTrackingTime.value,
+		DisabledTime:                  w.RadioDisabledTime.value,
+		DetachedTime:                  w.DetachedRoleTime.value,
+		ChildTime:                     w.ChildRoleTime.value,
+		RouterTime:                    w.RouterRoleTime.value,
+		LeaderTime:                    w.LeaderRoleTime.value,
+	}
+}
+
+// wireChild is a child table entry (translateChildTable,
+// translation.ts:185-209).
+type wireChild struct {
+	Timeout childTimeout     `json:"timeout"`
+	ChildID integer[uint16]  `json:"childId"`
+	Mode    record[wireMode] `json:"mode"`
+}
+
+// childTimeout is a child's timeout exponent, at most the one whose timeout a
+// uint32 of seconds holds.
+type childTimeout struct{ integer[uint8] }
+
+func (c *childTimeout) UnmarshalJSON(raw []byte) error {
+	err := c.integer.UnmarshalJSON(raw)
+	c.ok = c.ok && c.value <= timeoutExpMin+31
+	return err
+}
+
+// entry is the record's form of the child: the timeout in seconds is
+// 2^(exponent-4), the exponent floored at 4; the OTBR leaves out the incoming
+// link quality, 0 as OpenThread's default.
+func (w wireChild) entry() thread.ChildTableEntry {
+	return thread.ChildTableEntry{
+		TimeoutExponent: w.Timeout.value,
+		TimeoutSeconds:  uint32(1) << (max(w.Timeout.value, timeoutExpMin) - timeoutExpMin),
+		ChildID:         w.ChildID.value,
+		Mode:            w.Mode.value.mode(),
+	}
+}
+
+// wireNodeDiagnostics is one /diagnostics entry. Every member is raw: an
+// entry may lack each of them, and one it carries in an unexpected shape
+// costs that member alone.
+type wireNodeDiagnostics struct {
+	ExtAddress  json.RawMessage `json:"extAddress"`
+	Rloc16      json.RawMessage `json:"rloc16"`
+	Mode        json.RawMessage `json:"mode"`
+	Route       json.RawMessage `json:"route"`
+	LeaderData  json.RawMessage `json:"leaderData"`
+	MacCounters json.RawMessage `json:"macCounters"`
+	MleCounters json.RawMessage `json:"mleCounters"`
+	ChildTable  json.RawMessage `json:"childTable"`
+	Version     json.RawMessage `json:"version"`
+}
+
+// logSkipped logs a member an entry carries in an unexpected shape: one
+// node's malformed record must not abort the mesh view (optionalField,
+// translation.ts:26-38).
+func logSkipped(log *slog.Logger, member string, err error) {
+	log.Debug("otbr.diagnostics.field_skipped", slog.String("field", member), slog.Any("err", err))
+}
+
+// part is the member raw of an entry, an object read into the wire struct W
+// and handed to convert; nil when the entry has none, or a malformed one,
+// which is logged.
+func part[W, R any](log *slog.Logger, member string, raw json.RawMessage, convert func(W) R) *R {
+	w, ok := asRecord[W](raw)
+	if !ok {
 		return nil
 	}
-	return &v
+	if err := checkFields(member, w); err != nil {
+		logSkipped(log, member, err)
+		return nil
+	}
+	return new(convert(w))
 }
 
-// Translate types one /diagnostics entry, keys already normalized
-// (translateNodeJson, translation.ts:264-377): a field the entry does not
-// carry, or carries in an unexpected shape, stays nil, logged at debug
-// level on slog.Default (a [BorderRouter] logs on its
-// [BorderRouterConfig].Logger). An entry that is not an object is
-// [CodeProtocol].
-func Translate(entry any) (thread.DiagnosticResponse, error) {
-	return translateEntry(entry, slog.Default())
-}
-
-// translateEntry is [Translate] with the logger of the skipped fields.
-func translateEntry(entry any, log *slog.Logger) (thread.DiagnosticResponse, error) {
-	rec, ok := entry.(map[string]any)
+// translateEntry types one /diagnostics entry (translateNodeJson,
+// translation.ts:264-377); ok is false for one that is not an object. A
+// field the entry does not carry, or carries in an unexpected shape, stays
+// nil, the latter logged on log at debug level.
+func translateEntry(entry json.RawMessage, log *slog.Logger) (out thread.DiagnosticResponse, ok bool) {
+	w, ok := asRecord[wireNodeDiagnostics](entry)
 	if !ok {
-		return thread.DiagnosticResponse{}, protocolError("translateNodeJson: input is not an object")
+		return out, false
 	}
-	var out thread.DiagnosticResponse
-	if s, ok := rec["extAddress"].(string); ok { // :276-279
-		if b := optional(log, "extAddress", func() ([]byte, error) { return parseHexBytes(s, "extAddress", 8) }); b != nil {
-			out.ExtMACAddress = *b
+	if s, ok := asString(w.ExtAddress); ok { // translation.ts:276-279
+		b, err := parseHexBytes(s, "extAddress", 8)
+		if err != nil {
+			logSkipped(log, "extAddress", err)
 		}
+		out.ExtMACAddress = b
 	}
-	if r, ok := parseRloc16(rec["rloc16"]); ok { // :281-282
+	if r, ok := parseRloc16(w.Rloc16); ok { // translation.ts:281-282
 		out.Rloc16 = &r
 	}
-	if m, ok := rec["mode"].(map[string]any); ok { // :284-285
-		out.Mode = optional(log, "mode", func() (thread.Mode, error) { return translateMode(m) })
+	out.Mode = part(log, "mode", w.Mode, wireMode.mode)                                    // translation.ts:284-285
+	out.Route64 = part(log, "route", w.Route, wireRoute.route64)                           // translation.ts:295-296
+	out.LeaderData = part(log, "leaderData", w.LeaderData, wireLeaderData.leaderData)      // translation.ts:298-300
+	out.MacCounters = part(log, "macCounters", w.MacCounters, wireMacCounters.macCounters) // translation.ts:327-329
+	out.MleCounters = part(log, "mleCounters", w.MleCounters, wireMleCounters.mleCounters) // translation.ts:331-333
+	if _, ok := asList(w.ChildTable); ok {                                                 // translation.ts:335-337
+		out.ChildTable = childTable(log, w.ChildTable)
 	}
-	if r, ok := rec["route"].(map[string]any); ok { // :295-296
-		out.Route64 = optional(log, "route", func() (thread.Route64, error) { return translateRoute(r) })
+	if v, ok := asUint(w.Version, math.MaxUint16); ok { // translation.ts:352-353
+		out.Version = new(uint16(v)) //nolint:gosec // G115: bounded by asUint
 	}
-	if l, ok := rec["leaderData"].(map[string]any); ok { // :298-300
-		out.LeaderData = optional(log, "leaderData", func() (thread.LeaderData, error) { return leaderData(l, "leaderData") })
+	return out, true
+}
+
+// childTable is an entry's child table, nil and logged when a child in it is
+// malformed.
+func childTable(log *slog.Logger, raw json.RawMessage) []thread.ChildTableEntry {
+	var children records[wireChild]
+	_ = children.UnmarshalJSON(raw) // check says what is wrong
+	if err := children.check("diagnostics", "childTable"); err != nil {
+		logSkipped(log, "childTable", err)
+		return nil
 	}
-	if m, ok := rec["macCounters"].(map[string]any); ok { // :327-329
-		out.MacCounters = optional(log, "macCounters", func() (thread.MacCounters, error) { return translateMacCounters(m) })
+	out := make([]thread.ChildTableEntry, 0, len(children.value))
+	for _, c := range children.value {
+		out = append(out, c.entry())
 	}
-	if m, ok := rec["mleCounters"].(map[string]any); ok { // :331-333
-		out.MleCounters = optional(log, "mleCounters", func() (thread.MleCounters, error) { return translateMleCounters(m) })
-	}
-	if l, ok := rec["childTable"].([]any); ok { // :335-337
-		if t := optional(log, "childTable", func() ([]thread.ChildTableEntry, error) { return translateChildTable(l) }); t != nil {
-			out.ChildTable = *t
-		}
-	}
-	if v, ok := asUint(rec["version"], math.MaxUint16); ok { // :352-353
-		version := uint16(v) //nolint:gosec // G115: bounded by asUint
-		out.Version = &version
-	}
-	return out, nil
+	return out
 }

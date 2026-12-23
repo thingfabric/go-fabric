@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -49,9 +49,8 @@ func TestBridgedBasicInfo_ValidationEmptyUniqueID(t *testing.T) {
 }
 
 // TestBridgedBasicInfo_EmptyNodeLabelAccepted: NodeLabel is optional on the
-// bridged cluster. matter.js: "All attributes are optional except for the
-// "reachable" attribute" (BridgedDeviceBasicInformationServer.ts:20 at
-// db91886c); the attribute's conformance is "O"
+// bridged cluster, in matter.js too
+// (BridgedDeviceBasicInformationServer.ts:20 at effbe2151); the attribute's conformance is "O"
 // (bridged-device-basic-information.element.ts:30).
 // A device whose host stated an empty name serves the empty string (until
 // 2026-10-30 the constructor refused it, and the bridged endpoint lost its
@@ -61,7 +60,7 @@ func TestBridgedBasicInfo_EmptyNodeLabelAccepted(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
 	cfg.NodeLabel = ""
-	cfg.NodeLabelStated = true
+	cfg.Stated.NodeLabel = new("")
 	b, err := core.NewBridgedDeviceBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("empty NodeLabel refused: %v", err)
@@ -95,23 +94,25 @@ func TestBridgedBasicInfo_ClusterRevision(t *testing.T) {
 func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 	t.Parallel()
 	cfg := core.BridgedConfig{
-		UniqueID:           "HM-1:2",
-		NodeLabel:          "Test Device",
-		VendorName:         "Homematic",
-		VendorID:           0x00AB,
-		ProductName:        "HM-CC-RT-DN",
-		ProductID:          0x0001,
-		HardwareVersion:    1,
-		HardwareVersionStr: "1.0",
-		SoftwareVersion:    2,
-		SoftwareVersionStr: "2.0",
-		ManufacturingDate:  "20240101",
-		PartNumber:         "PN-001",
-		ProductURL:         "https://example.com",
-		ProductLabel:       "Thermostat",
-		SerialNumber:       "SN123",
-		ProductAppearance:  &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)},
-		Reachable:          true,
+		UniqueID:  "HM-1:2",
+		NodeLabel: "Test Device",
+		Stated: bdbidef.Patch{
+			VendorName:            new("Homematic"),
+			VendorId:              new(datatype.VendorID(0x00AB)),
+			ProductName:           new("HM-CC-RT-DN"),
+			ProductId:             new(uint16(0x0001)),
+			HardwareVersion:       new(uint16(1)),
+			HardwareVersionString: new("1.0"),
+			SoftwareVersion:       new(uint32(2)),
+			SoftwareVersionString: new("2.0"),
+			ManufacturingDate:     new("20240101"),
+			PartNumber:            new("PN-001"),
+			ProductUrl:            new("https://example.com"),
+			ProductLabel:          new("Thermostat"),
+			SerialNumber:          new("SN123"),
+			ProductAppearance:     &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)},
+		},
+		Reachable: true,
 	}
 	b, err := core.NewBridgedDeviceBasicInformation(cfg)
 	if err != nil {
@@ -494,10 +495,12 @@ func TestBridgedBasicInfo_MatterRead_UnknownAttr(t *testing.T) {
 func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{
-		UniqueID:          "ua-001",
-		NodeLabel:         "Fancy Device",
-		Reachable:         true,
-		ProductAppearance: &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](5)},
+		UniqueID:  "ua-001",
+		NodeLabel: "Fancy Device",
+		Reachable: true,
+		Stated: bdbidef.Patch{
+			ProductAppearance: &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](5)},
+		},
 	})
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
@@ -563,19 +566,19 @@ func TestBridgedBasicInfo_MatterReportable(t *testing.T) {
 func TestBridgedBasicInfo_MatterAttributesFullSurface(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()
-	cfg.VendorName = "Acme"
-	cfg.VendorID = 0x1234
-	cfg.ProductName = "Sensor"
-	cfg.ProductID = 0x5678
-	cfg.HardwareVersion = 1
-	cfg.HardwareVersionStr = "1.0"
-	cfg.SoftwareVersion = 2
-	cfg.SoftwareVersionStr = "2.0"
-	cfg.ManufacturingDate = "20260101"
-	cfg.PartNumber = "PN-99"
-	cfg.ProductURL = "https://example.com"
-	cfg.ProductLabel = "My Sensor"
-	cfg.SerialNumber = "SN-007"
+	cfg.Stated.VendorName = new("Acme")
+	cfg.Stated.VendorId = new(datatype.VendorID(0x1234))
+	cfg.Stated.ProductName = new("Sensor")
+	cfg.Stated.ProductId = new(uint16(0x5678))
+	cfg.Stated.HardwareVersion = new(uint16(1))
+	cfg.Stated.HardwareVersionString = new("1.0")
+	cfg.Stated.SoftwareVersion = new(uint32(2))
+	cfg.Stated.SoftwareVersionString = new("2.0")
+	cfg.Stated.ManufacturingDate = new("20260101")
+	cfg.Stated.PartNumber = new("PN-99")
+	cfg.Stated.ProductUrl = new("https://example.com")
+	cfg.Stated.ProductLabel = new("My Sensor")
+	cfg.Stated.SerialNumber = new("SN-007")
 	cfg.UniqueID = "unique-007"
 	b, err := core.NewBridgedDeviceBasicInformation(cfg)
 	if err != nil {

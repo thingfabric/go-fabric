@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -60,19 +60,23 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // PBKDFParamRequest that lacks one of its mandatory fields, or carries
 // one of another type or width, is refused before a response is built,
 // and the refusal reaches the PASE failure count. Mirrors matter.js at
-// db91886c: TlvPbkdfParamRequest makes tags 1-4 TlvFields
+// effbe2151: TlvPbkdfParamRequest makes tags 1-4 TlvFields
 // (packages/protocol/src/session/pase/PaseMessages.ts:70-73: ByteString of
 // 32, UInt16, UInt16, Boolean); Schema.decode validates
 // (packages/types/src/schema/Schema.ts:18-24), a missing field throws
-// (packages/types/src/tlv/TlvObject.ts:252-261), an element of another
-// type throws (TlvNumber.ts:124-131, TlvBoolean.ts:22-24), a UInt16 above
+// (packages/types/src/tlv/TlvObject.ts:253-262), an element of another
+// type throws (packages/types/src/tlv/TlvNumber.ts:124-131,
+// packages/types/src/tlv/TlvBoolean.ts:22-24), a UInt16 above
 // 0xFFFF fails its bound (TlvNumber.ts:155); SecureChannelMessenger.decode
 // rethrows it as UnexpectedDataError
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:123-137),
-// read inside handlePairingRequest (PaseServer.ts:122, the read :143;
-// PaseMessenger.ts:37), whose throw is answered (PaseServer.ts:96-106,
-// cancelPairing :106) and counted as a failed attempt of the window
-// (:116-118 `pairingFailed`, DeviceCommissioner.ts:181-198, :251). Before this check the request without
+// read inside handlePairingRequest
+// (packages/protocol/src/session/pase/PaseServer.ts:124-150,
+// packages/protocol/src/session/pase/PaseMessenger.ts:37), whose throw is
+// answered (PaseServer.ts:102-108, cancelPairing) and counted as a failed
+// attempt of the window (PaseServer.ts:118-120, pairingFailed;
+// packages/protocol/src/protocol/DeviceCommissioner.ts:181-199, bound at
+// DeviceCommissioner.ts:251). Before this check the request without
 // PasscodeID and HasPBKDFParameters was answered with a
 // PBKDFParamResponse: PasscodeID read as the default 0 and
 // HasPBKDFParameters as false.
@@ -89,9 +93,9 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 		return pbkdfRequestField{tag, func(enc *tlv.Encoder, tg tlv.Tag) { enc.PutInt(tg, 1) }}
 	}
 	adapter := func() *PaseAdapter {
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		a.rand = fixedRandom{0x11}
 		return a
 	}
 	// The control: the well-formed request is answered.
@@ -130,7 +134,7 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 			b := newStartedBridge(t)
 			b.attachSharedPaseHandler(adapter())
 			req := pbkdfRequestWith(t, absent(3), absent(4))
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), req)
+			_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0)}, req)
 			if got := b.gate.attempts(); got != 1 {
 				t.Fatalf("failedAttempts = %d, want 1", got)
 			}

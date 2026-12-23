@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package chipdm cross-checks the matter.js schema snapshot
 // (parity/schema.json) against connectedhomeip's spec-derived data model
@@ -17,9 +17,9 @@
 // (acknowledged.go). The cross-check test fails on any other difference and
 // on any acknowledgement that no longer matches one.
 //
-// The comparison is a port of matter.js's own
+// The comparison has the rules of matter.js's own
 // (support/codegen/src/chipdm/, validate-chipdm-model.ts), which validates
-// matter.js's specification scrape against the same XML; it reads the CHIP
+// matter.js's specification scrape against the same XML. It reads the CHIP
 // XML the same way, normalizes the same representation differences, and
 // starts its acknowledged table from matter.js's by-design.ts. What differs:
 // matter.js compares its model objects, this package compares the extract

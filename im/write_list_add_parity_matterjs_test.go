@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -10,13 +10,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestListAddMarkerParityMatterJS: a list ADD (null list index) is valid
-// only right after a write path of the same attribute in the same write
-// interaction — across its chunks — and is answered BUSY otherwise, before
-// anything else is checked, leaving the marker where it was (matter.js
-// packages/node/src/node/server/InteractionServer.ts:516-536, the marker
-// previousProcessedAttributePath :461-463 kept across chunks, unchanged by
-// a BUSY path :534, at db91886c; issue 438).
+// TestListAddMarkerParityMatterJS: a list ADD (null list index) has to follow
+// a write path of its own attribute, in the same chunk or one before it in the
+// interaction. Any other is BUSY, before anything else is checked, and leaves
+// the marker where it was
+// (matter.js packages/node/src/node/server/InteractionServer.ts:516-536, the
+// marker previousProcessedAttributePath :461-463 kept across chunks, unchanged
+// by a BUSY path :534, at effbe2151; issue 438).
 func TestListAddMarkerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))

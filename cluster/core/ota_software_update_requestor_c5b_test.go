@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -19,7 +19,7 @@ import (
 func TestOTARequestorRefusedSaveThenDropStoresTheDrop(t *testing.T) {
 	var st *r4RefusingOtaStore
 	h := newOtaHarness(t, func(c *OTARequestorConfig) {
-		st = &r4RefusingOtaStore{OtaRequestorStore: c.Store}
+		st = &r4RefusingOtaStore{OTARequestorStore: c.Store}
 		c.Store = st
 	})
 	ctx := context.Background()

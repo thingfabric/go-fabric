@@ -9,3 +9,17 @@ This module is the BlueZ platform layer of go-fabric
 (thingfabric.dev/go-fabric), whose NOTICE applies to the main module it
 requires. The attribution of the Go modules this module adds is in
 THIRD-PARTY-NOTICES.md.
+
+Portions of central_linux.go and peripheral_linux.go are derived from
+connectedhomeip (https://github.com/project-chip/connectedhomeip), files of
+src/platform/Linux and src/platform/Linux/bluez: Copyright (c) 2020-2026
+Project CHIP Authors and Copyright (c) 2018 Nest Labs, Inc., licensed under
+the Apache License 2.0, whose NOTICE is reproduced in
+licenses/NOTICE-connectedhomeip.txt; and, for BluezEndpoint.cpp, Copyright
+(c) 2016-2019, The OpenThread Authors, licensed under the BSD-3-Clause
+licence, reproduced in licenses/LICENSE-openthread.txt.
+
+Portions of central_linux.go are derived from matter.js
+(https://github.com/matter-js/matter.js), files of packages/nodejs-ble:
+Copyright 2022-2026 Matter.js Authors, licensed under the Apache License 2.0,
+whose NOTICE is reproduced in licenses/NOTICE-matter.js.txt.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -23,7 +23,7 @@ import (
 // found inferred again on the next change of the endpoint tree; once
 // found, the state is no longer UNKNOWN_DEVICE_TYPE and the inference does
 // not run again). matter.js reads the state at each window it opens
-// (DeviceCommissioner.ts:244-254, #openWindow), so a window opened after
+// (DeviceCommissioner.ts:277-287, #openWindow), so a window opened after
 // the endpoints changed carries the type then found; this module
 // evaluates it at the same point, the announcement of a window.
 //
@@ -54,7 +54,7 @@ func (c *commissionableDeviceType) resolve() datatype.DeviceTypeID {
 
 // inferDeviceType walks topo from the root as matter.js inferDeviceType
 // walks the endpoint tree (ProductDescriptionServer.ts:93-126 at
-// db91886c): an endpoint whose DeviceTypeList holds RootNode, BridgedNode
+// effbe2151): an endpoint whose DeviceTypeList holds RootNode, BridgedNode
 // or Aggregator is descended into, part by part; at an endpoint whose own
 // device type is of the simple class every other entry of its
 // DeviceTypeList is a candidate, and the first one is the answer. The

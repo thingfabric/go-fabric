@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package conformance_test
 
@@ -13,8 +13,9 @@ import (
 )
 
 // TestTLVCoreVectors pins the Matter TLV codec to a small set of
-// fixed byte sequences derived from Matter Core Spec §A.7 (Appendix
-// A.7 Encoding Examples). Each vector exercises a different element
+// fixed byte sequences; the integer 42 is among the encodings of
+// connectedhomeip's src/controller/java/tests/matter/tlv/TlvReadWriteTest.kt:336
+// at 043d5633. Each vector exercises a different element
 // shape. Failure indicates a wire-codec drift the Sonnet round-trip
 // tests in tlv_test.go cannot catch by themselves.
 func TestTLVCoreVectors(t *testing.T) {

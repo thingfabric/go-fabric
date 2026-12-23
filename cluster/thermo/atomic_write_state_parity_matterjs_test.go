@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts
-// at 862ad75f: the atomic-write state emits closed exactly once.
+// at effbe2151: the atomic-write state emits closed exactly once.
 //
 // The state is unexported (cluster/thermo/atomic.go, the port of
 // AtomicWriteState.ts), so the port runs in the package, on a
-// clocktest.Fake; matter.js's `closed` Observable is whenClosed.
+// clocktest.Fake; matter.js's `closed` Observable is onClosed.
 package thermo
 
 import (
@@ -32,7 +32,7 @@ func TestAtomicWriteStateParity(t *testing.T) {
 		t.Parallel()
 		st := newParityAtomicState()
 		closedCount := 0
-		st.whenClosed(func() { closedCount++ })
+		st.onClosed = func() { closedCount++ }
 
 		st.close()
 		st.close()

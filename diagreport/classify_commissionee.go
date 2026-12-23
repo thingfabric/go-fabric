@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -316,18 +316,18 @@ func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...
 		switch sub {
 		case "disarmed-after-extension":
 			// chip's commissioner, with an attestation delegate, extends the
-			// fail-safe while it asks the user (CHIPDeviceController.cpp:1569-1574,
-			// :1725-1745 at 6170af84).
+			// fail-safe while it asks the user (CHIPDeviceController.cpp:1652-1657,
+			// :1808-1828 at 043d5633).
 			note("The controller extended the fail-safe after reading the attestation and then disarmed it: the pattern chip's commissioner shows when it asks the user whether to accept a device it does not trust — not a verdict the device can see.")
 			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
 		case endDisarmed:
 			// A commissioner disarms when a step fails: chip's AutoCommissioner
-			// moves a failed step to kCleanup (AutoCommissioner.cpp:465-468),
-			// whose step is CleanupCommissioning (CHIPDeviceController.cpp:4593-4594;
-			// the fallback when the delegate itself fails is :2386-2394), which
+			// moves a failed step to kCleanup (controller/AutoCommissioner.cpp:477-480),
+			// whose step is CleanupCommissioning (CHIPDeviceController.cpp:4652-4653;
+			// the fallback when the delegate itself fails is :2469-2477), which
 			// sends ArmFailSafe(0) when the failure was before network setup
-			// (:2271-2278) at 6170af84; ControllerCommissioningFlow.ts:477, :1153
-			// at db91886c.
+			// (:2354-2361) at 043d5633; ControllerCommissioningFlow.ts:477, :1153
+			// at effbe2151.
 			note("The controller disarmed the fail-safe after reading the attestation: a deliberate stop, which is what chip's and matter.js's commissioners do when a step fails.")
 			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
 		}

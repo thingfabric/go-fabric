@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tcp
 
@@ -21,7 +21,7 @@ import (
 type Dialer struct {
 	// MaxPayloadSize is the largest message a connection sends or
 	// receives, the length prefix not counted (TcpChannel.ts:37-41 at
-	// db91886c). Zero means [DefaultMaxPayloadSize].
+	// effbe2151). Zero means [DefaultMaxPayloadSize].
 	MaxPayloadSize int
 	// Logger receives the connections' log lines. nil means
 	// slog.Default.

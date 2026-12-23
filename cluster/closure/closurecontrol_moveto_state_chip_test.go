@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package closure_test
 
@@ -19,8 +19,8 @@ import (
 // WaitingForMotion and Stopped only; in every other MainState it answers
 // INVALID_IN_STATE without calling the mover or changing the state, as
 // connectedhomeip's HandleMoveTo does
-// (src/app/clusters/closure-control-server/ClosureControlCluster.cpp:599-605
-// at 6170af84; W3-club1-01). matter.js has no ClosureControl logic
+// (src/app/clusters/closure-control-server/ClosureControlCluster.cpp:604-610
+// at 043d5633; W3-club1-01). matter.js has no ClosureControl logic
 // (ClosureControlServer.ts:17, the empty subclass).
 func TestClosureControlMoveToMainStateChip(t *testing.T) {
 	t.Parallel()

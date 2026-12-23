@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -107,7 +107,7 @@ func verdictCases() []verdictCase {
 		{"core.OTASoftwareUpdateRequestor", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
-				NodeInformation: func() mattercore.OtaNodeInformation { return mattercore.OtaNodeInformation{VendorID: 0xFFF1} },
+				NodeInformation: func() mattercore.OTANodeInformation { return mattercore.OTANodeInformation{VendorID: 0xFFF1} },
 				DownloadDir:     t.TempDir(),
 				Logger:          slog.New(slog.DiscardHandler),
 			})
@@ -242,7 +242,7 @@ func verdictCases() []verdictCase {
 // served DataVersion once, and the same write again as unchanged, leaving
 // it. matter.js advances a datasource's version only for a commit that
 // changed a value (packages/node/src/behavior/state/managed/
-// Datasource.ts:1672-1673 at db91886c) and holds an equal value as no
+// Datasource.ts:1672-1673 at effbe2151) and holds an equal value as no
 // change (:1692-1697, #noteIfChanged). A server that answered unchanged for
 // every write would leave its cluster's version where it is for good and
 // report none of its writes; this table is what fails then.
@@ -337,18 +337,7 @@ var verdictExempt = map[string]string{
 	"filter.Server":                       exemptDelegates,
 	"jointfabric.Administrator":           exemptDelegates,
 	"jointfabric.Datastore":               exemptDelegates,
-	"measurement.AirQualityServer":        exemptRefuses,
-	"measurement.ElectricalEnergyServer":  exemptRefuses,
-	"measurement.ElectricalPowerServer":   exemptRefuses,
-	"measurement.FlowServer":              exemptRefuses,
-	"measurement.HumidityServer":          exemptRefuses,
-	"measurement.IlluminanceServer":       exemptRefuses,
-	"measurement.PowerSourceServer":       exemptRefuses,
-	"measurement.PowerTopologyServer":     exemptRefuses,
-	"measurement.PressureServer":          exemptRefuses,
-	"measurement.SoilMeasurementServer":   exemptRefuses,
-	"measurement.TemperatureServer":       exemptRefuses,
-	"measurement.concentrationServer":     exemptRefuses,
+	"measurement.readOnly":                exemptRefuses,
 	"modebase.Server":                     exemptRefuses,
 	"modeselect.Server":                   exemptRefuses,
 	"netinfra.WiFiManagementServer":       exemptDelegates,
@@ -433,7 +422,7 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 			t.Errorf("%s is a verdict case and declares no MatterWrite", typ)
 		}
 	}
-	if len(declared) < 80 {
+	if len(declared) < 70 {
 		t.Fatalf("found %d types declaring MatterWrite under cluster/, expected the kit's servers", len(declared))
 	}
 }
@@ -491,6 +480,7 @@ func typeKey(srv any) string {
 
 // memACL is a fabric's ACL held in memory.
 type memACL struct {
+	noACLExtensions
 	mu   sync.Mutex
 	acls map[uint8][]store.ACLEntry
 }
@@ -511,10 +501,23 @@ func (m *memACL) ReplaceACL(_ context.Context, f datatype.FabricIndex, e []store
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*memACL) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 // memGroupKeys holds a GroupKeyMap in memory; it keeps no key sets.
 type memGroupKeys struct {
 	mu   sync.Mutex
 	maps []store.GroupKeyMapping
+}
+
+func (*memGroupKeys) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
+}
+
+func (*memGroupKeys) ListGroupTable(context.Context, datatype.FabricIndex) ([]store.GroupTableEntry, error) {
+	return nil, nil
 }
 
 func (m *memGroupKeys) UpsertGroupKeySet(context.Context, store.GroupKeySet) error { return nil }

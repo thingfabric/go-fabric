@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package mattercert decodes and verifies Matter Operational
 // Certificates (NOC, ICAC, RCAC) per Matter Core Specification §6.5.
@@ -10,16 +10,17 @@
 // follows §6.5 with context-tagged fields under a top-level
 // structure.
 //
-// The package serves two consumers:
+// Its consumers are:
 //
 //   - The [Verifier] type implements
 //     [thingfabric.dev/go-fabric/secure/sigma.PeerVerifier]
 //     so the CASE handshake can validate peer NOCs against the local
 //     fabric root.
 //
-//   - Stufe 6 (commissioning driver) uses the decoder to inspect the
-//     bridge's own NOC after AddNOC, and to validate the DAC chain
-//     (DAC → PAI → PAA) supplied by the commissioner during PASE.
+//   - The operational-credentials server (cluster/core) and the
+//     commissioner (controller/commissioner) decode RCAC, ICAC, and NOC
+//     and check them. The device attestation chain (DAC → PAI → PAA) is
+//     not a Matter TLV certificate; controller/attestation checks it.
 //
 // The package depends on [thingfabric.dev/go-fabric/tlv] for the wire
 // codec and on [crypto/ecdsa] + [crypto/sha256] for signature

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -49,12 +49,12 @@ func TestNames_CachedRecordsAreBounded(t *testing.T) {
 		}
 		deliver(t, n, 0, answers, extra...)
 	}
-	var cached, names int
-	onLoop(t, n, func() { cached, names = len(n.expiring), n.names.len() })
-	if cached > maxCachedRecords {
-		t.Fatalf("%d records cached, want at most %d", cached, maxCachedRecords)
+	var cached int
+	inTurn(t, n, func() { cached = n.ages.len() })
+	if cached != maxCachedRecords {
+		t.Fatalf("%d records cached after a flood, want the bound %d", cached, maxCachedRecords)
 	}
-	if names > 2*maxCachedRecords {
+	if names := nameCount(t, n); names > 2*maxCachedRecords {
 		t.Fatalf("%d names cached", names)
 	}
 	if n.Has(inst(0)) || n.Has(host(0)) {
@@ -65,18 +65,11 @@ func TestNames_CachedRecordsAreBounded(t *testing.T) {
 	}
 }
 
-// stagedAddresses counts the addresses staged under every host and the
-// largest number staged under one.
-func stagedAddresses(t *testing.T, n *Names) (total, perHost int) {
+// stagedAddresses counts the addresses staged under every host.
+func stagedAddresses(t *testing.T, n *Names) (total int) {
 	t.Helper()
-	onLoop(t, n, func() {
-		for _, key := range n.stagedIPs.snapshotKeys() {
-			s, _ := n.stagedIPs.get(key)
-			total += len(s)
-			perHost = max(perHost, len(s))
-		}
-	})
-	return total, perHost
+	inTurn(t, n, func() { total = n.stagedCount })
+	return total
 }
 
 // TestNames_StagedAddressesAreWithinTheCacheBound: addresses staged for
@@ -109,15 +102,18 @@ func TestNames_StagedAddressesAreWithinTheCacheBound(t *testing.T) {
 				}
 				deliver(t, n, 0, answers, extra...)
 			}
-			staged, perHost := stagedAddresses(t, n)
+			staged := stagedAddresses(t, n)
 			var cached int
-			onLoop(t, n, func() { cached = len(n.expiring) })
+			inTurn(t, n, func() { cached = n.ages.len() })
 			if staged+cached > maxCachedRecords {
 				t.Fatalf("%d staged addresses beside %d cached records — %d in all, past the bound of %d",
 					staged, cached, staged+cached, maxCachedRecords)
 			}
-			if perHost > maxStagedAddressesPerHost {
-				t.Fatalf("one host stages %d addresses, want at most %d", perHost, maxStagedAddressesPerHost)
+			if tc.hosts > 1 && staged+cached != maxCachedRecords {
+				t.Fatalf("%d staged addresses and %d cached records, want the bound of %d used up", staged, cached, maxCachedRecords)
+			}
+			if tc.hosts == 1 && staged > maxStagedAddressesPerHost {
+				t.Fatalf("one host stages %d addresses, want at most %d", staged, maxStagedAddressesPerHost)
 			}
 		})
 	}
@@ -162,11 +158,11 @@ func TestNames_StagedAddressGoesWhenACachedRecordWould(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
 	deliver(t, n, 0, []dns.RR{txtRR(instQ, 0xFFFFFFF0, true, "D=1")}, aRR("other.local", "192.0.2.4", 20, false))
-	if staged, _ := stagedAddresses(t, n); staged != 1 {
+	if staged := stagedAddresses(t, n); staged != 1 {
 		t.Fatalf("%d staged addresses, want 1", staged)
 	}
 	clk.advance(n, time.Duration(float64(20*time.Second)*DefaultTTLGraceFactor)+time.Millisecond)
-	if staged, _ := stagedAddresses(t, n); staged != 0 {
+	if staged := stagedAddresses(t, n); staged != 0 {
 		t.Fatalf("%d staged addresses past their graced TTL, before the prune interval %v", staged, stagedIPPruneInterval)
 	}
 }
@@ -242,7 +238,7 @@ func TestNames_FloodEvictsUnresolvedNamesFirst(t *testing.T) {
 				deliver(t, n, 0, answers, extra...)
 			}
 			var cached int
-			onLoop(t, n, func() { cached = len(n.expiring) })
+			inTurn(t, n, func() { cached = n.ages.len() })
 			if cached > maxCachedRecords {
 				t.Fatalf("%d records cached, want at most %d", cached, maxCachedRecords)
 			}

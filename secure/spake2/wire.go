@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spake2
 
@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// PASE wire-format helpers per Matter Core Spec §4.13.5.
+// PASE wire-format helpers per Matter Core Spec §4.14.1.2.
 //
 // Pake1, Pake2 and Pake3 each ride as a top-level TLV Structure with
 // a small set of context-tagged octet-string fields:
@@ -35,7 +35,7 @@ const (
 	tagPake3CA uint8 = 1
 )
 
-// PBKDFParamRequest field tags per Matter §4.13.5.2.
+// PBKDFParamRequest field tags per Matter §4.14.1.2.
 const (
 	tagPBKDFReqInitiatorRandom    uint8 = 1
 	tagPBKDFReqInitiatorSessionID uint8 = 2
@@ -44,7 +44,7 @@ const (
 	tagPBKDFReqInitiatorMRPParams uint8 = 5 // optional, decoded as raw octets / skipped
 )
 
-// PBKDFParamResponse field tags per Matter §4.13.5.2.
+// PBKDFParamResponse field tags per Matter §4.14.1.2.
 const (
 	tagPBKDFRespInitiatorRandom    uint8 = 1
 	tagPBKDFRespResponderRandom    uint8 = 2
@@ -60,7 +60,7 @@ const (
 )
 
 // PBKDFRandomSize is the byte length of the InitiatorRandom /
-// ResponderRandom fields per Matter §4.13.5.2.
+// ResponderRandom fields per Matter §4.14.1.2.
 const PBKDFRandomSize = 32
 
 // Wire-format errors.
@@ -88,7 +88,7 @@ func EncodePake1(pA []byte) []byte {
 // is not looked at (5a-3 S-5, pinned by
 // TestPASEDecodersTakeBytesAfterTheMessageEnd).
 // Mirrors matter.js packages/types/src/tlv/TlvSchema.ts:48-50
-// (decodeInternal) and TlvObject.ts:205-211 at db91886c: one top-level
+// (decodeInternal) and TlvObject.ts:205-211 at effbe2151: one top-level
 // element is decoded and the reader is dropped; bytes after the
 // structure's end-of-container are not inspected.
 
@@ -236,7 +236,7 @@ func decodeSingleOctet(payload []byte, wantTag uint8, msgName string) ([]byte, e
 
 // uint16Member returns el's value when el is an unsigned integer of at
 // most 0xFFFF, [ErrWireMalformed] otherwise: matter.js's TlvUInt16
-// (packages/types/src/tlv/TlvNumber.ts:277 at db91886c) refuses an element
+// (packages/types/src/tlv/TlvNumber.ts:277 at effbe2151) refuses an element
 // of another type (:124-131) and a value above its maximum (:155) instead
 // of masking it.
 func uint16Member(el tlv.Element, name string) (uint16, error) {
@@ -263,7 +263,7 @@ func isUnsignedInt(t tlv.ElementType) bool {
 // never gets here, the tlv decoder refuses it — is [ErrWireMalformed]:
 // matter.js's TlvObject decode throws for it at the member's position,
 // before it looks the field up
-// (packages/types/src/tlv/TlvObject.ts:212-214 at db91886c). A context tag
+// (packages/types/src/tlv/TlvObject.ts:212-214 at effbe2151). A context tag
 // the structure does not declare, 0 included, is the caller's to skip
 // ([skipMember]).
 func memberTag(el tlv.Element, name string) (uint8, error) {
@@ -279,7 +279,7 @@ func memberTag(el tlv.Element, name string) (uint8, error) {
 // the members of an unknown container never count as the message's
 // fields and its end never ends the message — as matter.js's TlvObject
 // decode skips a context-tagged field it does not declare
-// (packages/types/src/tlv/TlvObject.ts:216-219 at db91886c) and refuses a
+// (packages/types/src/tlv/TlvObject.ts:216-219 at effbe2151) and refuses a
 // member whose tag is not context-specific (:212-214, [memberTag]).
 // Inside the skipped member the tag forms are not looked at, as
 // matter.js's TlvAny reads them (packages/types/src/tlv/TlvAny.ts:87-90);
@@ -310,10 +310,10 @@ func skipMember(dec *tlv.Decoder, el tlv.Element, name string) error {
 // octetMember returns a copy of el's octets when el is an octet string,
 // [ErrWireMalformed] otherwise. A field that repeats is replaced, never
 // merged: matter.js decodes each declared member through its schema as
-// it reads it (TlvObject.ts:222) and keeps the last occurrence of a
-// repeated one (:229-234), whose length the caller then checks. The copy
-// is defensive: the TLV decoder's Octets slice aliases the input buffer,
-// which the caller may recycle.
+// it reads it (TlvObject.ts:222 at effbe2151) and keeps the last
+// occurrence of a repeated one (:229-234), whose length the caller then
+// checks. The copy is defensive: the TLV decoder's Octets slice aliases the
+// input buffer, which the caller may recycle.
 func octetMember(el tlv.Element, name string) ([]byte, error) {
 	if el.Type < tlv.TypeOctetStr1 || el.Type > tlv.TypeOctetStr8 {
 		return nil, fmt.Errorf("%w: %s not an octet string", ErrWireMalformed, name)
@@ -322,7 +322,7 @@ func octetMember(el tlv.Element, name string) ([]byte, error) {
 }
 
 // PBKDFParamRequest is the in-memory form of the commissioner's
-// initial PASE message per Matter §4.13.5.2. The bridge consumes
+// initial PASE message per Matter §4.14.1.2. The bridge consumes
 // it via [DecodePBKDFParamRequest], assembles a matching
 // [PBKDFParamResponse], and ships it back via the SecureChannel
 // router's reply path.
@@ -349,22 +349,23 @@ type PBKDFParamRequest struct {
 	// (tag 5, nil when absent): the MRP intervals, the revisions,
 	// MaxPathsPerInvoke and, from Matter 1.5, SupportedTransports and
 	// MaxTCPMessageSize — the full TlvSessionParameters of matter.js
-	// PaseMessages.ts:28-58, :74. The PASE session opener stamps them
-	// onto the operational entry (PaseServer.ts:155-157
-	// `session.timingParameters = initiatorSessionParams`).
+	// PaseMessages.ts:28-55, :74 at effbe2151. The PASE session opener
+	// stamps them onto the operational entry; matter.js sets them on the
+	// unsecured session (PaseServer.ts:161-163) and reports them for the
+	// new one (:191-202).
 	InitiatorSessionParams *sessionparams.Parameters
 }
 
 // DecodePBKDFParamRequest parses a Matter PBKDFParamRequest TLV
 // payload, including the optional InitiatorSessionParams field (tag 5)
 // so the eventual PASE session can honour the commissioner's
-// retransmit intervals (matter.js PaseServer.ts:135-157).
+// retransmit intervals (matter.js PaseServer.ts:140-163 at effbe2151).
 //
 // Tags 1-4 are mandatory and typed, as matter.js's TlvPbkdfParamRequest
 // declares them (packages/protocol/src/session/pase/PaseMessages.ts:70-73
-// at db91886c: ByteString of 32, UInt16, UInt16, Boolean): a request that
+// at effbe2151: ByteString of 32, UInt16, UInt16, Boolean): a request that
 // lacks one, or carries one of another type or above its width, is
-// [ErrWireMalformed] — matter.js's decode throws (TlvObject.ts:252-261,
+// [ErrWireMalformed] — matter.js's decode throws (TlvObject.ts:253-261,
 // TlvNumber.ts:124-131, :155, TlvBoolean.ts:22-24), and a missing
 // PasscodeID or HasPBKDFParameters is never read as 0 or false.
 func DecodePBKDFParamRequest(payload []byte) (PBKDFParamRequest, error) {
@@ -443,12 +444,12 @@ func DecodePBKDFParamRequest(payload []byte) (PBKDFParamRequest, error) {
 	return req, nil
 }
 
-// PBKDFParamResponse is the bridge's reply per Matter §4.13.5.2. The
+// PBKDFParamResponse is the bridge's reply per Matter §4.14.1.2. The
 // caller fills in fields and calls [PBKDFParamResponse.Marshal] to
 // get the wire bytes.
 type PBKDFParamResponse struct {
 	// InitiatorRandom MUST equal the value from the inbound
-	// PBKDFParamRequest — Matter §4.13.5.2 ties the request /
+	// PBKDFParamRequest — Matter §4.14.1.2 ties the request /
 	// response into the verifier's transcript hash.
 	InitiatorRandom []byte
 	// ResponderRandom is a fresh 32-byte random the bridge picks
@@ -462,36 +463,36 @@ type PBKDFParamResponse struct {
 	// HasPBKDFParameters=false; nil otherwise.
 	Parameters *PBKDFParameters
 	// ResponderSessionParams is the bridge's SessionParameters for the
-	// commissioner (tag 5): the full structure matter.js's PaseServer.ts:151
+	// commissioner (tag 5): the full structure matter.js's PaseServer.ts:158
 	// sends (`responderSessionParams = this.sessions.sessionParameters`,
 	// the same parameters CASE advertises). Nil omits the field.
 	ResponderSessionParams *sessionparams.Parameters
 }
 
 // PBKDFParameters carries the bridge's PBKDF salt + iteration count
-// per Matter §4.13.5.2. The commissioner uses these to derive
+// per Matter §4.14.1.2. The commissioner uses these to derive
 // (w0, w1) on its side identically to the bridge.
 type PBKDFParameters struct {
 	Iterations uint32
 	Salt       []byte
 }
 
-// PBKDF salt + iteration count bounds per Matter §3.10.3 (pbkdf2_*
+// PBKDF salt + iteration count bounds per Matter §3.9 (pbkdf2_*
 // fields). Decoded responses outside these bounds are rejected so a
 // hostile or buggy peer cannot push us into a brute-forceable region
 // (low iterations) or DoS us with extreme values (huge iterations).
 const (
 	// PBKDFMinSaltSize is the lower bound on the PBKDF2 salt length
-	// in bytes (Matter §3.10.3 — pbkdf2_iterations_salt MIN).
+	// in bytes (Matter §3.9 — pbkdf2_iterations_salt MIN).
 	PBKDFMinSaltSize = 16
 	// PBKDFMaxSaltSize is the upper bound on the PBKDF2 salt length
-	// in bytes (Matter §3.10.3 — pbkdf2_iterations_salt MAX).
+	// in bytes (Matter §3.9 — pbkdf2_iterations_salt MAX).
 	PBKDFMaxSaltSize = 32
 	// PBKDFMinIterations is the lower bound on the PBKDF2 iteration
-	// count (Matter §3.10.3 — pbkdf2_iterations MIN).
+	// count (Matter §3.9 — pbkdf2_iterations MIN).
 	PBKDFMinIterations uint32 = 1000
 	// PBKDFMaxIterations is the upper bound on the PBKDF2 iteration
-	// count (Matter §3.10.3 — pbkdf2_iterations MAX).
+	// count (Matter §3.9 — pbkdf2_iterations MAX).
 	PBKDFMaxIterations uint32 = 100000
 )
 
@@ -542,7 +543,7 @@ func (resp PBKDFParamResponse) Marshal() []byte {
 // bridge itself only encodes responses (it never receives them).
 //
 // ResponderSessionID (tag 3) is mandatory and a UInt16
-// (PaseMessages.ts:85 at db91886c), so a response without it, or with
+// (PaseMessages.ts:85 at effbe2151), so a response without it, or with
 // one of another type or width, is [ErrWireMalformed], never session 0.
 func DecodePBKDFParamResponse(payload []byte) (PBKDFParamResponse, error) {
 	var resp PBKDFParamResponse
@@ -623,7 +624,7 @@ func DecodePBKDFParamResponse(payload []byte) (PBKDFParamResponse, error) {
 // decodePBKDFParameters consumes the nested PBKDFParameters
 // structure off dec. The opening Structure element has already been
 // consumed by the caller. Salt + iterations are validated against
-// the Matter §3.10.3 bounds; out-of-range values wrap [ErrWireMalformed].
+// the Matter §3.9 bounds; out-of-range values wrap [ErrWireMalformed].
 func decodePBKDFParameters(dec *tlv.Decoder) (PBKDFParameters, error) {
 	var p PBKDFParameters
 	for {

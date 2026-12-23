@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package softwareupdate
 
@@ -10,43 +10,43 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // ProgressTimeout is how long an update may go without a status change or
 // BDX activity before it counts as stalled — OTA_PROGRESS_TIMEOUT
-// (OtaProgress.ts:14 at db91886c, Minutes(15)), the provider's too.
+// (OtaProgress.ts:14 at effbe2151, Minutes(15)), the provider's too.
 const ProgressTimeout = 15 * time.Minute
 
-// ErrNotApplicable is a node that is not currently applicable for OTA
-// updates — matter.js's OtaUpdateError of forceUpdate
-// (SoftwareUpdateManager.ts:1486-1489 at db91886c).
-var ErrNotApplicable = errors.New("softwareupdate: node is not currently applicable for OTA updates")
+// ErrNotApplicable is a node no update can be sent to at the moment, or not
+// the one asked for — matter.js's OtaUpdateError of forceUpdate
+// (SoftwareUpdateManager.ts:1486-1489 at effbe2151).
+var ErrNotApplicable = errors.New("softwareupdate: the node takes no such update now")
 
-// ErrNoNode is a peer address no node has: [Manager.AddUpdateConsent] and
-// [Manager.ForceUpdate] change nothing for it — matter.js's OtaUpdateError
-// of #otaEndpointFor (SoftwareUpdateManager.ts:1574-1578 at db91886c), as
-// for a node removed after the caller looked it up.
-// It is an [ErrNotApplicable] too (errors.Is), as matter.js throws the one
-// OtaUpdateError for both (C-24).
+// ErrNoNode answers a call about a peer address the registry does not have
+// (any more). It wraps [ErrNotApplicable], so errors.Is finds both: matter.js
+// has the one OtaUpdateError here (#otaEndpointFor,
+// SoftwareUpdateManager.ts:1574-1578 at effbe2151; C-24).
 var ErrNoNode error = noNodeError{}
 
 type noNodeError struct{}
 
-func (noNodeError) Error() string { return "softwareupdate: no node has the peer address" }
+func (noNodeError) Error() string { return "softwareupdate: no node at this peer address" }
 func (noNodeError) Unwrap() error { return ErrNotApplicable }
 
 // ErrMismatch is a consent whose vendor or product does not match the
 // node — ImplementationError (SoftwareUpdateManager.ts:1584-1586 at
-// db91886c).
+// effbe2151).
 var ErrMismatch = errors.New("softwareupdate: node does not match the given vendorId/productId")
 
 // ErrTransferOptions is an invalid transfer option — assertTransferOptions
-// (SoftwareUpdateManager.ts:66-76 at db91886c).
+// (SoftwareUpdateManager.ts:66-76 at effbe2151).
 var ErrTransferOptions = errors.New("softwareupdate: invalid transfer options")
 
-// Target names the update a consent applies to and how to transfer it —
-// SoftwareUpdateManager.UpdateTarget (SoftwareUpdateManager.ts:2191-2208 at
-// db91886c).
+// Target is an update to consent to: the node's vendor and product, the
+// version, and the BDX options of its transfer —
+// SoftwareUpdateManager.UpdateTarget (SoftwareUpdateManager.ts:2207-2224 at
+// effbe2151).
 type Target struct {
 	VendorID              datatype.VendorID
 	ProductID             uint16
@@ -60,16 +60,16 @@ type Target struct {
 	BDXAdditionalMrpDelay *time.Duration
 }
 
-// TransferOptions are a peer's BDX options — bdxTransferOptionsFor
-// (SoftwareUpdateManager.ts:1526-1536 at db91886c): 0 and nil leave the
-// decision to the peer and its medium.
+// TransferOptions limit how BDX may move an image to one peer
+// (bdxTransferOptionsFor, SoftwareUpdateManager.ts:1526-1536 at effbe2151).
+// The zero value sets no limit.
 type TransferOptions struct {
 	MaxBlockSize       *uint16
 	AdditionalMrpDelay *time.Duration
 }
 
 // SoftwareUpdateInfo is an update found for a node — matter.js
-// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at db91886c).
+// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at effbe2151).
 type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUpdateInfo); UpdateInfo is the store's
 	VendorID              datatype.VendorID
 	ProductID             uint16
@@ -77,8 +77,7 @@ type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUp
 	SoftwareVersionString string
 	ReleaseNotesURL       string
 	SpecificationVersion  uint32
-	// Source is dcl.SourceLocal, dcl.SourceProduction or dcl.SourceTest.
-	Source string
+	Source                dcl.Source
 }
 
 // PeerUpdate is a node with an update, as [Manager.QueryUpdates] returns it.
@@ -88,7 +87,7 @@ type PeerUpdate struct {
 }
 
 // PendingStatus is a queued update's state — PendingUpdateInfo.status
-// (SoftwareUpdateManager.ts:193-216 at db91886c).
+// (SoftwareUpdateManager.ts:193-216 at effbe2151).
 type PendingStatus string
 
 // The pending statuses.
@@ -103,7 +102,7 @@ const (
 )
 
 // PendingUpdate is one entry of [Manager.QueuedUpdates] — PendingUpdateInfo
-// (SoftwareUpdateManager.ts:193-216 at db91886c).
+// (SoftwareUpdateManager.ts:193-216 at effbe2151).
 type PendingUpdate struct {
 	Peer                  exchange.PeerAddress
 	VendorID              datatype.VendorID
@@ -123,7 +122,7 @@ type PendingUpdate struct {
 
 // AvailableDetails is what [Manager.UpdateExistsFor] offers a querying
 // node — OtaUpdateAvailableDetails (SoftwareUpdateManager.ts:161-168 at
-// db91886c).
+// effbe2151).
 type AvailableDetails struct {
 	NewSoftwareVersion       uint32
 	NewSoftwareVersionString string

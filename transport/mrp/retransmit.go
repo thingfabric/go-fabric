@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mrp
 
@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// MRP backoff parameters (Matter Core Spec §4.12.6 Table 9).
+// MRP backoff parameters (Matter Core Spec §4.12.8).
 const (
 	// MRPBackoffBase is the initial retransmission interval.
 	MRPBackoffBase = 300 * time.Millisecond
@@ -20,7 +20,9 @@ const (
 	// for clock skew and processing delay on the peer.
 	MRPBackoffMargin = 1.1
 	// MRPBackoffThreshold is the multiplicative growth factor between
-	// successive retransmissions.
+	// successive retransmissions: matter.js's BACKOFF_BASE (MRP.ts:36 at
+	// effbe2151). Its BACKOFF_THRESHOLD, 1 (:45), is the offset of the
+	// exponent in [BackoffDuration].
 	MRPBackoffThreshold = 1.6
 	// MaxRetransmissions is the default cap on retries before the
 	// caller surfaces a delivery failure.
@@ -28,7 +30,7 @@ const (
 
 	// SessionIdleIntervalDefault is the SESSION_IDLE_INTERVAL fallback
 	// used when a peer never advertised its MRP parameters. Mirrors
-	// matter.js SessionIntervals.ts:45-49 defaults.
+	// matter.js SessionIntervals.ts:45-49 at effbe2151.
 	SessionIdleIntervalDefault = 500 * time.Millisecond
 	// SessionActiveIntervalDefault is the SESSION_ACTIVE_INTERVAL
 	// fallback.
@@ -47,7 +49,7 @@ const (
 //
 // rand01 supplies the jitter draw in [0, 1); pass a deterministic
 // func in tests. Mirrors matter.js MRP.ts retransmissionIntervalOf
-// (:125-146) and chip ReliableMessageMgr.cpp GetBackoff — the
+// (:162-190 at effbe2151) and chip ReliableMessageMgr.cpp GetBackoff — the
 // exponent threshold means the first retransmit still waits the
 // un-grown base interval.
 func BackoffDuration(base time.Duration, transmission int, rand01 func() float64) time.Duration {

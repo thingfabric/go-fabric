@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package otbrtest
 
 // The recorded OTBR REST responses of matter.js
-// packages/thread-br-client/test/fixtures/otbr-rest/ at 862ad75f
+// packages/thread-br-client/test/fixtures/otbr-rest/ at effbe2151
 // (Apache-2.0), as JSON: the bodies matter.js's OtbrRestClientTest.ts,
 // OtbrRestProbeTest.ts and TranslationTest.ts feed its client.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -63,14 +63,14 @@ func TestMandatoryFieldParity(t *testing.T) {
 // TestMandatoryWriteInvokeFieldParity: the mandatory fields of the Write
 // and Invoke request messages and of their AttributeDataIB and
 // CommandDataIB — TlvWriteRequest.ts:32 writeRequests and
-// TlvInvokeRequest.ts:33 invokeRequests at db91886c;
+// TlvInvokeRequest.ts:33 invokeRequests at effbe2151;
 // TlvAttributeData.ts:18 path, :19 data and TlvCommandData.ts:17
-// commandPath at db91886c. Each is a TlvField, so a message without it
+// commandPath at effbe2151. Each is a TlvField, so a message without it
 // fails validation with ValidationMandatoryFieldMissingError
-// (packages/types/src/tlv/TlvObject.ts:255-262 at db91886c), answered
+// (packages/types/src/tlv/TlvObject.ts:255-262 at effbe2151), answered
 // InvalidAction. SuppressResponse and TimedRequest of both requests are
 // TlvOptionalField (TlvWriteRequest.ts:22, :29, TlvInvokeRequest.ts:23,
-// :30 at db91886c) and may be left out: the request decodes with the flag
+// :30 at effbe2151) and may be left out: the request decodes with the flag
 // false (the controls).
 func TestMandatoryWriteInvokeFieldParity(t *testing.T) {
 	t.Parallel()

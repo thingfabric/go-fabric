@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -16,10 +16,10 @@ import (
 // event path returns the events in its Report, but neither calls
 // OnEvent nor raises the persisted event cursor — only the default
 // subscription while current and the newly-commissioned read emit.
-// Mirrors matter.js ClientStructure.ts:412 (emitEvents defaults to false),
-// :1757-1770 (#emitOccurrence), ClientNodeInteraction.ts:97-98 (a read
+// Mirrors matter.js ClientStructure.ts:426 (emitEvents defaults to false),
+// :1833-1849 (#emitOccurrence), ClientNodeInteraction.ts:97-98 (a read
 // passes the request's own emitEvents) and NetworkClient.ts:171-173,
-// :303-308 (the two interactions that set it).
+// :304-308 (the two interactions that set it).
 func TestHostReadDoesNotEmitEvents(t *testing.T) {
 	t.Parallel()
 	sr := newScriptedRegistry(t, seedCommissioned(3), nil)

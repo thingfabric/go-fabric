@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -25,7 +25,7 @@ type CommandRecord struct {
 	// milliseconds: the MRP round trip — the ack leg at the idle interval
 	// this node advertises, the receipt leg at the active interval the
 	// controller stated — plus the 2 s processing allowance (chip's
-	// formula, src/transport/Session.cpp:68-79 at 6170af84). It is the
+	// formula, src/transport/Session.cpp:68-79 at 043d5633). It is the
 	// longest wait chip's formula gives that controller; a caller's own
 	// timeout is not visible here, so a slower handler was likely a
 	// timeout at the controller. With entries of several sessions, the

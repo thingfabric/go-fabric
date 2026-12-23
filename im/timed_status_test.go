@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021 Project CHIP Authors, Apache-2.0.
 
 package im
 
@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -43,7 +42,7 @@ func TestUnmarshalTimedRequestTLV_WithIMRevision(t *testing.T) {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagTimedReqTimeout), 1000)
-	enc.PutUint(tlv.ContextTag(tagTimedReqInteractionModelRevision), 13)
+	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), 13)
 	_ = enc.EndContainer()
 	wire, _ := enc.Bytes()
 
@@ -94,7 +93,7 @@ func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 			if contract.Status(el.Uint) != contract.StatusSuccess { //nolint:gosec // contract.Status is a uint8; Matter status codes fit within the range
 				t.Errorf("status = 0x%02X, want Success", el.Uint)
 			}
-		case tagStatusResponseInteractionModelRevision:
+		case tagInteractionModelRevision:
 			revisionTag = true
 		}
 	}
@@ -103,30 +102,6 @@ func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 	}
 	if !revisionTag {
 		t.Error("tag 0xFF (IM revision) missing from StatusResponse")
-	}
-}
-
-// TestMinEventNumberFromFilters covers the helper.
-func TestMinEventNumberFromFilters(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name    string
-		filters []EventMinimumNumber
-		want    uint64
-	}{
-		{"empty", nil, 0},
-		{"single", []EventMinimumNumber{{EventMin: 7}}, 7},
-		{"multiple_first_applies", []EventMinimumNumber{{EventMin: 3}, {EventMin: 10}, {EventMin: 1}}, 3},
-		{"all_equal", []EventMinimumNumber{{EventMin: 5}, {EventMin: 5}}, 5},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got := minEventNumberFromFilters(tc.filters)
-			if got != datatype.EventNumber(tc.want) {
-				t.Errorf("minEventNumberFromFilters = %d, want %d", got, tc.want)
-			}
-		})
 	}
 }
 

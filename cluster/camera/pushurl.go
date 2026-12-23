@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package camera
 
@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// ValidPushURL is connectedhomeip's ValidateUrl
-// (PushAVStreamTransportLogic.cpp:293-356) over net/url in place of
+// ValidPushURL has the rules of connectedhomeip's ValidateUrl
+// (PushAVStreamTransportLogic.cpp:477-540) over net/url in place of
 // uriparser: a well-formed URI of the https scheme (any case) with a host,
 // a path that ends in "/", and neither a query nor a fragment. uriparser's
 // strictness is matched by refusing a character RFC 3986 does not admit, a
@@ -22,23 +22,23 @@ func ValidPushURL(raw string) bool {
 			return false
 		}
 	}
-	if strings.ContainsAny(raw, "?#") { // :344-353
+	if strings.ContainsAny(raw, "?#") {
 		return false
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Opaque != "" {
 		return false
 	}
-	if !strings.EqualFold(u.Scheme, "https") { // :330-337
+	if !strings.EqualFold(u.Scheme, "https") {
 		return false
 	}
 	if u.User != nil && strings.Contains(u.User.String(), "%40") { // RFC 3986 userinfo admits no "@"
 		return false
 	}
-	if !validHost(u.Host) { // :338-341
+	if !validHost(u.Host) {
 		return false
 	}
-	return strings.HasSuffix(u.EscapedPath(), "/") // :342-343
+	return strings.HasSuffix(u.EscapedPath(), "/")
 }
 
 // uriChar is an RFC 3986 character: unreserved, reserved or '%'.

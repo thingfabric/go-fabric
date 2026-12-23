@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package ca_test
 
@@ -13,7 +13,7 @@ import (
 
 // TestGenerateNOCValidatesTheCATList mirrors matter.js
 // CaseAuthenticatedTag.validateNocTagList (datatype/CaseAuthenticatedTag.ts:96-105
-// at db91886c: at most three tags, identifier values unique) and the
+// at effbe2151: at most three tags, identifier values unique) and the
 // constructor's version rule (:32-33: version 0 refused), which
 // kinds/DistinguishedName.ts:491 (distinguishedNameToAsn1) applies when
 // the NOC subject becomes ASN.1.

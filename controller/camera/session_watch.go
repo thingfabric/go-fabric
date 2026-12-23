@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+
+// Structure: parallel to packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts (matterjs-server) — pin lifts are followed function by function.
 
 package camera
 
@@ -14,21 +16,24 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// restartMarkTimeout is how long after a StartUp event an endpoint's first
-// CurrentSessions change still counts as the restart. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:13-18
+// restartMarkTimeout is how long a StartUp event is remembered, for a
+// CurrentSessions that comes back empty in a later report batch.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:13-18
 // at 0bd06f2.
 const restartMarkTimeout = 30 * time.Second
 
-// leftoverSweepRetryDelay: a sweep with a failed EndSession runs again at
-// the first batch end this long after the failure. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:20-21
+// leftoverSweepRetryDelay is the least time between a failed sweep and the
+// next.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:20-21
 // at 0bd06f2.
 const leftoverSweepRetryDelay = 30 * time.Second
 
-// maxFailedLeftoverSweeps bounds the EndSession traffic toward a camera
-// that keeps refusing it. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:23-27
+// maxFailedLeftoverSweeps ends the attempts on a camera that will not end its
+// sessions.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:23-27
 // at 0bd06f2.
 const maxFailedLeftoverSweeps = 3
 
@@ -42,47 +47,57 @@ type sessionPeer struct {
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:29-43
 // at 0bd06f2.
 type watchIO interface {
-	// localNodeID is the PeerNodeID a camera stores for this controller.
+	// localNodeID is the PeerNodeID to look for.
 	localNodeID() datatype.NodeID
 	providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber
 	// currentSessions is the provider's CurrentSessions from the image;
 	// ok false without the cluster.
-	currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) (sessions []sessionPeer, ok bool)
-	// requestorSessionIDs are the ids of the provider's sessions the local
-	// requestor holds, from every route of this run.
-	requestorSessionIDs(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) map[uint16]bool
-	// endSession is EndSession for a session no local record names.
-	endSession(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) error
-	// reported is one report of an endpoint: present holds the ids it lists
-	// for this controller.
-	reported(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool)
+	currentSessions(t target) (sessions []sessionPeer, ok bool)
+	// requestorSessionIDs are the ids a sweep must spare.
+	requestorSessionIDs(t target) map[uint16]bool
+	// endSession ends a leftover.
+	endSession(ctx context.Context, k sessionKey) error
+	// reported passes an endpoint's report on; present is our ids in it.
+	reported(t target, present map[uint16]bool, restarted bool)
 }
 
-type watchKey struct {
-	nodeID     datatype.NodeID
-	endpointID datatype.EndpointNumber
+// nodeWatch is what the watch knows of a camera node.
+type nodeWatch struct {
+	// restartUntil: a StartUp event marks every endpoint's first change
+	// until then as the restart; zero for no mark.
+	restartUntil time.Time
+	// swept: every provider endpoint was swept, so a batch end need not
+	// look for them.
+	swept     bool
+	endpoints map[datatype.EndpointNumber]*endpointWatch
 }
 
-type failedSweeps struct {
-	count   int
-	retryAt time.Time
+// endpointWatch is what the watch knows of one endpoint.
+type endpointWatch struct {
+	// changed: CurrentSessions changed since the last batch end.
+	changed bool
+	// restartUsed: the endpoint used the node's StartUp mark.
+	restartUsed bool
+	// establishing counts the offers in flight; the sweep waits for them.
+	establishing int
+	// swept: the sweep ran, or runs, and is not to run again.
+	swept bool
+	// failures counts the sweeps with a failed EndSession; the next one
+	// waits until retryAt.
+	failures int
+	retryAt  time.Time
 }
 
-type restartMark struct {
-	until time.Time
-	used  map[datatype.EndpointNumber]bool
-}
-
-// sessionWatch watches each camera's CurrentSessions (§11.5.5.1) and
-// reports every change at the end of the report batch, so a StartUp event
-// in the same batch marks it as a restart whatever order the batch had. At
-// the first batch end per endpoint and run it ends the sessions the camera
-// lists for this controller that the local requestor does not hold — a
-// controller that stopped without EndSession leaves them pinning streams.
-// The sweep waits while an offer to the endpoint is in flight; one whose
-// EndSession failed runs again after leftoverSweepRetryDelay, at most
-// maxFailedLeftoverSweeps times. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:45-252
+// sessionWatch follows each camera's CurrentSessions (§11.5.5.1) for two
+// purposes. It tells the registry of sessions that went away, after a whole
+// report batch, since only the batch shows whether a StartUp explains them.
+// And it cleans up after an earlier run of the controller: a session of ours
+// that no local entry knows still holds streams, so the first batch of an
+// endpoint is followed by a sweep that ends it. Failed sweeps are repeated,
+// within leftoverSweepRetryDelay and maxFailedLeftoverSweeps; an offer in
+// flight holds one off.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:46-252
 // at 0bd06f2.
 type sessionWatch struct {
 	io  watchIO
@@ -90,13 +105,8 @@ type sessionWatch struct {
 	log *slog.Logger
 	ctx context.Context //nolint:containedctx // the watch's lifetime: a sweep's EndSession outlives the batch end that started it
 
-	mu           sync.Mutex
-	changed      map[datatype.NodeID]map[datatype.EndpointNumber]bool
-	restarts     map[datatype.NodeID]*restartMark
-	swept        map[watchKey]bool
-	nodesSwept   map[datatype.NodeID]bool
-	establishing map[watchKey]int
-	failed       map[watchKey]*failedSweeps
+	mu    sync.Mutex
+	nodes map[datatype.NodeID]*nodeWatch
 	// stopped refuses new sweeps once the Service closed; work is added
 	// under mu, so every Add precedes stop's Wait.
 	stopped bool
@@ -107,185 +117,202 @@ func newSessionWatch(ctx context.Context, io watchIO, clk clock.Clock, log *slog
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &sessionWatch{
-		io: io, clk: clock.Or(clk), log: log, ctx: ctx,
-		changed: map[datatype.NodeID]map[datatype.EndpointNumber]bool{}, restarts: map[datatype.NodeID]*restartMark{},
-		swept: map[watchKey]bool{}, nodesSwept: map[datatype.NodeID]bool{},
-		establishing: map[watchKey]int{}, failed: map[watchKey]*failedSweeps{},
+	return &sessionWatch{io: io, clk: clock.Or(clk), log: log, ctx: ctx, nodes: map[datatype.NodeID]*nodeWatch{}}
+}
+
+// node is the record of a node, made when there is none; the caller holds
+// mu.
+func (w *sessionWatch) node(nodeID datatype.NodeID) *nodeWatch {
+	n := w.nodes[nodeID]
+	if n == nil {
+		n = &nodeWatch{endpoints: map[datatype.EndpointNumber]*endpointWatch{}}
+		w.nodes[nodeID] = n
 	}
+	return n
+}
+
+// endpoint is the record of an endpoint, made when there is none; the
+// caller holds mu.
+func (w *sessionWatch) endpoint(t target) *endpointWatch {
+	n := w.node(t.nodeID)
+	e := n.endpoints[t.endpointID]
+	if e == nil {
+		e = &endpointWatch{}
+		n.endpoints[t.endpointID] = e
+	}
+	return e
 }
 
 // currentSessionsChanged records a CurrentSessions change of the endpoint
 // for the batch end. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:91-98
 // at 0bd06f2.
-func (w *sessionWatch) currentSessionsChanged(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) {
+func (w *sessionWatch) currentSessionsChanged(t target) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.changed[nodeID] == nil {
-		w.changed[nodeID] = map[datatype.EndpointNumber]bool{}
-	}
-	w.changed[nodeID][endpointID] = true
+	w.endpoint(t).changed = true
 }
 
 // startedUp records the node's StartUp event. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:100-103
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-107
 // at 0bd06f2.
 func (w *sessionWatch) startedUp(nodeID datatype.NodeID) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.restarts[nodeID] = &restartMark{until: w.clk.Now().Add(restartMarkTimeout), used: map[datatype.EndpointNumber]bool{}}
+	n := w.node(nodeID)
+	n.restartUntil = w.clk.Now().Add(restartMarkTimeout)
+	for _, e := range n.endpoints {
+		e.restartUsed = false
+	}
 }
 
-// establishingDo wraps every call that can make the camera create a
-// session, until the local requestor holds it. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-116
+// establishingDo holds the sweep off while work runs, for in that time a
+// session on the camera without a local entry is a new one and no leftover.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:105-116
 // at 0bd06f2.
 func establishingDo[T any](w *sessionWatch, t target, work func() (T, error)) (T, error) {
-	k := watchKey(t)
 	w.mu.Lock()
-	w.establishing[k]++
+	// The record stays while it counts an offer, also past nodeRemoved.
+	e := w.endpoint(t)
+	e.establishing++
 	w.mu.Unlock()
 	defer func() {
 		w.mu.Lock()
-		w.establishing[k]--
-		if w.establishing[k] <= 0 {
-			delete(w.establishing, k)
-		}
+		e.establishing--
 		w.mu.Unlock()
 	}()
 	return work()
 }
 
-// reportCompleted is a report batch of the node applied: its state is
-// current. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:118-132
+// reportCompleted runs when a report batch is in the cache. It tells of the
+// endpoints that changed and, until the node is swept, of its other provider
+// endpoints too.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:123-155
 // at 0bd06f2.
 func (w *sessionWatch) reportCompleted(nodeID datatype.NodeID) {
 	w.mu.Lock()
-	changed := w.changed[nodeID]
-	delete(w.changed, nodeID)
-	sweepPending := !w.nodesSwept[nodeID]
+	n := w.node(nodeID)
+	sweepPending := !n.swept
+	var changed []datatype.EndpointNumber
+	for ep, e := range n.endpoints {
+		if e.changed {
+			e.changed = false
+			changed = append(changed, ep)
+		}
+	}
 	w.mu.Unlock()
+	slices.Sort(changed)
 	var providers []datatype.EndpointNumber
 	if sweepPending {
 		providers = w.io.providerEndpoints(nodeID)
 	}
-	endpoints := []datatype.EndpointNumber{}
-	for ep := range changed {
-		endpoints = append(endpoints, ep)
+	for _, ep := range changed {
+		w.report(target{nodeID, ep}, true)
 	}
-	slices.Sort(endpoints)
 	for _, ep := range providers {
-		if !slices.Contains(endpoints, ep) {
-			endpoints = append(endpoints, ep)
+		if !slices.Contains(changed, ep) {
+			w.report(target{nodeID, ep}, false)
 		}
-	}
-	if len(endpoints) > 0 {
-		w.report(nodeID, endpoints, changed)
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if r := w.restarts[nodeID]; r != nil && !w.clk.Now().Before(r.until) {
-		delete(w.restarts, nodeID)
+	if !w.clk.Now().Before(n.restartUntil) {
+		n.restartUntil = time.Time{}
 	}
-	if sweepPending && !slices.ContainsFunc(providers, func(ep datatype.EndpointNumber) bool { return !w.swept[watchKey{nodeID, ep}] }) {
-		w.nodesSwept[nodeID] = true
+	if sweepPending {
+		n.swept = !slices.ContainsFunc(providers, func(ep datatype.EndpointNumber) bool {
+			e := n.endpoints[ep]
+			return e == nil || !e.swept
+		})
 	}
 }
 
-// report hands each endpoint's report on and sweeps it; a failing handler
-// does not stop the others. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:134-155
-// at 0bd06f2.
-func (w *sessionWatch) report(nodeID datatype.NodeID, endpoints []datatype.EndpointNumber, changed map[datatype.EndpointNumber]bool) {
-	local := w.io.localNodeID()
-	for _, ep := range endpoints {
-		sessions, ok := w.io.currentSessions(nodeID, ep)
-		if !ok {
-			continue
-		}
-		ours := map[uint16]bool{}
-		for _, s := range sessions {
-			if s.peerNodeID == local {
-				ours[s.id] = true
-			}
-		}
-		restarted := changed[ep] && w.useRestartMark(nodeID, ep)
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					w.log.Warn("camera.watch.report_failed", slog.Uint64("node_id", uint64(nodeID)), slog.Int("endpoint", int(ep)), slog.Any("panic", r))
-				}
-			}()
-			w.io.reported(nodeID, ep, ours, restarted)
-		}()
-		w.sweep(nodeID, ep, ours)
+// report hands one endpoint's report on and sweeps the endpoint; a failing
+// handler does not stop the others.
+func (w *sessionWatch) report(t target, changed bool) {
+	sessions, ok := w.io.currentSessions(t)
+	if !ok {
+		return
 	}
+	local := w.io.localNodeID()
+	ours := map[uint16]bool{}
+	for _, s := range sessions {
+		if s.peerNodeID == local {
+			ours[s.id] = true
+		}
+	}
+	restarted := changed && w.useRestartMark(t)
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				w.log.Warn("camera.watch.report_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Any("panic", r))
+			}
+		}()
+		w.io.reported(t, ours, restarted)
+	}()
+	w.sweep(t, ours)
 }
 
 // useRestartMark consumes the node's StartUp mark for the endpoint.
-// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:157-167
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:158-167
 // at 0bd06f2.
-func (w *sessionWatch) useRestartMark(nodeID datatype.NodeID, ep datatype.EndpointNumber) bool {
+func (w *sessionWatch) useRestartMark(t target) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.restarts[nodeID]
-	if r == nil {
+	e := w.endpoint(t)
+	if e.restartUsed || !w.clk.Now().Before(w.node(t.nodeID).restartUntil) {
 		return false
 	}
-	if !w.clk.Now().Before(r.until) {
-		delete(w.restarts, nodeID)
-		return false
-	}
-	if r.used[ep] {
-		return false
-	}
-	r.used[ep] = true
+	e.restartUsed = true
 	return true
 }
 
-// endpointAdded makes a later batch end look for provider endpoints
-// again. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:169-172
+// endpointAdded has the sweep include an endpoint that was not there before.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:170-172
 // at 0bd06f2.
 func (w *sessionWatch) endpointAdded(nodeID datatype.NodeID) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	delete(w.nodesSwept, nodeID)
+	w.node(nodeID).swept = false
 }
 
-// sweepAgain makes the next batch end sweep the endpoint again, for a
-// session this controller gave up and could not end. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:174-180
+// sweepAgain resets the endpoint's sweep, failures included, after the end of
+// a given-up session failed.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:175-180
 // at 0bd06f2.
-func (w *sessionWatch) sweepAgain(nodeID datatype.NodeID, ep datatype.EndpointNumber) {
+func (w *sessionWatch) sweepAgain(t target) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	k := watchKey{nodeID, ep}
-	delete(w.swept, k)
-	delete(w.failed, k)
-	delete(w.nodesSwept, nodeID)
+	e := w.endpoint(t)
+	e.swept, e.failures, e.retryAt = false, 0, time.Time{}
+	w.node(t.nodeID).swept = false
 }
 
-// nodeRemoved forgets the node. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:182-194
+// nodeRemoved forgets the node, but for the offers in flight to it.
+// Mirrors matterjs-server
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:183-194
 // at 0bd06f2.
 func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	delete(w.changed, nodeID)
-	delete(w.restarts, nodeID)
-	delete(w.nodesSwept, nodeID)
-	for k := range w.swept {
-		if k.nodeID == nodeID {
-			delete(w.swept, k)
-		}
+	n := w.nodes[nodeID]
+	if n == nil {
+		return
 	}
-	for k := range w.failed {
-		if k.nodeID == nodeID {
-			delete(w.failed, k)
+	n.restartUntil, n.swept = time.Time{}, false
+	for ep, e := range n.endpoints {
+		if e.establishing == 0 {
+			delete(n.endpoints, ep)
+			continue
 		}
+		*e = endpointWatch{establishing: e.establishing}
+	}
+	if len(n.endpoints) == 0 {
+		delete(w.nodes, nodeID)
 	}
 }
 
@@ -294,23 +321,19 @@ func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 // order on a goroutine of the watch. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:196-222
 // at 0bd06f2.
-func (w *sessionWatch) sweep(nodeID datatype.NodeID, ep datatype.EndpointNumber, ours map[uint16]bool) {
-	k := watchKey{nodeID, ep}
+func (w *sessionWatch) sweep(t target, ours map[uint16]bool) {
 	w.mu.Lock()
-	if w.swept[k] || w.establishing[k] > 0 {
+	e := w.endpoint(t)
+	if e.swept || e.establishing > 0 || w.clk.Now().Before(e.retryAt) {
 		w.mu.Unlock()
 		return
 	}
-	if f := w.failed[k]; f != nil && w.clk.Now().Before(f.retryAt) {
-		w.mu.Unlock()
-		return
-	}
-	w.swept[k] = true
+	e.swept = true
 	w.mu.Unlock()
-	tracked := w.io.requestorSessionIDs(nodeID, ep)
+	held := w.io.requestorSessionIDs(t)
 	var leftovers []uint16
 	for id := range ours {
-		if !tracked[id] {
+		if !held[id] {
 			leftovers = append(leftovers, id)
 		}
 	}
@@ -329,13 +352,13 @@ func (w *sessionWatch) sweep(nodeID datatype.NodeID, ep datatype.EndpointNumber,
 		defer w.work.Done()
 		failed := false
 		for _, id := range leftovers {
-			if err := w.endLeftover(nodeID, ep, id); err != nil {
-				w.log.Warn("camera.sweep.end_failed", slog.Uint64("node_id", uint64(nodeID)), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
+			if err := w.endLeftover(sessionKey{t, id}); err != nil {
+				w.log.Warn("camera.sweep.end_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
 				failed = true
 			}
 		}
 		if failed {
-			w.sweepFailed(nodeID, ep)
+			w.sweepFailed(t)
 		}
 	}()
 }
@@ -344,27 +367,27 @@ func (w *sessionWatch) sweep(nodeID datatype.NodeID, ep datatype.EndpointNumber,
 // maxFailedLeftoverSweeps. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:224-240
 // at 0bd06f2.
-func (w *sessionWatch) sweepFailed(nodeID datatype.NodeID, ep datatype.EndpointNumber) {
+func (w *sessionWatch) sweepFailed(t target) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	k := watchKey{nodeID, ep}
-	// Node removal or sweepAgain reset the endpoint while the EndSession
-	// ran.
-	if !w.swept[k] {
+	n := w.nodes[t.nodeID]
+	if n == nil {
 		return
 	}
-	count := 1
-	if f := w.failed[k]; f != nil {
-		count = f.count + 1
-	}
-	if count >= maxFailedLeftoverSweeps {
-		delete(w.failed, k)
-		w.log.Warn("camera.sweep.given_up", slog.Uint64("node_id", uint64(nodeID)), slog.Int("endpoint", int(ep)), slog.Int("count", count))
+	e := n.endpoints[t.endpointID]
+	if e == nil || !e.swept {
+		// The endpoint is no longer the one the sweep began for (node removal,
+		// sweepAgain).
 		return
 	}
-	w.failed[k] = &failedSweeps{count: count, retryAt: w.clk.Now().Add(leftoverSweepRetryDelay)}
-	delete(w.swept, k)
-	delete(w.nodesSwept, nodeID)
+	e.failures++
+	if e.failures >= maxFailedLeftoverSweeps {
+		w.log.Warn("camera.sweep.given_up", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Int("count", e.failures))
+		e.failures, e.retryAt = 0, time.Time{}
+		return
+	}
+	e.retryAt = w.clk.Now().Add(leftoverSweepRetryDelay)
+	e.swept, n.swept = false, false
 }
 
 // endLeftover ends one leftover; NOT_FOUND is a session already gone. The
@@ -372,16 +395,16 @@ func (w *sessionWatch) sweepFailed(nodeID datatype.NodeID, ep datatype.EndpointN
 // never answers ends at the deadline (review II, R2-P6-conc-2210). Mirrors
 // matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:242-251
 // at 0bd06f2.
-func (w *sessionWatch) endLeftover(nodeID datatype.NodeID, ep datatype.EndpointNumber, id uint16) error {
+func (w *sessionWatch) endLeftover(k sessionKey) error {
 	ctx, cancel := clock.WithTimeout(w.ctx, w.clk, deviceCleanupBudget)
 	defer cancel()
-	if err := w.io.endSession(ctx, nodeID, ep, id); err != nil {
+	if err := w.io.endSession(ctx, k); err != nil {
 		if deviceForgotSession(err) {
 			return nil
 		}
 		return err
 	}
-	w.log.InfoContext(ctx, "camera.sweep.ended", slog.Uint64("node_id", uint64(nodeID)), slog.Int("endpoint", int(ep)), slog.Int("webrtc_session_id", int(id)))
+	w.log.InfoContext(ctx, "camera.sweep.ended", slog.Uint64("node_id", uint64(k.nodeID)), slog.Int("endpoint", int(k.endpointID)), slog.Int("webrtc_session_id", int(k.id)))
 	return nil
 }
 

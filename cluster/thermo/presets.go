@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — pin lifts are followed function by function.
 
 package thermo
 
@@ -27,13 +29,13 @@ import (
 )
 
 // The Presets feature of the Thermostat server: the port of matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts at db91886c —
-// the seed and the active-handle check of initialize (:286-311),
-// #validatePresetWriteRequest (:1842-1968), #normalizePresets (:1993-2017)
-// and #validatePresetCommit (:2024-2072), handleSetActivePresetRequest /
-// setActivePresetRequest with #applyPresetSetpoints (:515-559) and the
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts at effbe2151 —
+// the seed and the active-handle check of initialize (:284-309),
+// #validatePresetWriteRequest (:1834-1960), #normalizePresets (:1985-2009)
+// and #validatePresetCommit (:2016-2064), handleSetActivePresetRequest /
+// setActivePresetRequest with #applyPresetSetpoints (:512-556) and the
 // Presets accessor over
-// persistedPresets (:3188-3232).
+// persistedPresets (:3169-3213).
 
 // ErrPresets reports a ThermostatConfig whose presets the server refuses:
 // a NumberOfPresets or PresetTypes outside their constraints, configured
@@ -43,7 +45,7 @@ import (
 var ErrPresets = errors.New("thermo: preset configuration refused")
 
 // presetHandleLength is the length of a handle the server issues —
-// matter.js `entropy.randomBytes(16)` (ThermostatServer.ts:1526).
+// matter.js `entropy.randomBytes(16)` (ThermostatServer.ts:1996 at effbe2151).
 const presetHandleLength = 16
 
 // EncodePresets is the TLV encoding of a Presets list a [tdef.PresetStore]
@@ -94,7 +96,7 @@ func presetsValue(v any) ([]tdef.PresetStruct, error) {
 func handleKey(h []byte) string { return hex.EncodeToString(h) }
 
 // presetName is a preset's name, nil for "no name": absent and null are
-// one value (ThermostatServer.ts:1396-1398).
+// one value (ThermostatServer.ts:1859).
 func presetName(p tdef.PresetStruct) *string {
 	if p.Name == nil || p.Name.Null {
 		return nil
@@ -128,27 +130,30 @@ type presetRules struct {
 // presetRules reads the rules from the server's state; the caller holds
 // s.mu.
 func (s *ThermostatServer) presetRules() presetRules {
-	st := s.setpointState()
-	r := presetRules{heat: st.heat, cool: st.cool, numberOfPresets: int(s.numberOfPresets), types: s.presetTypes}
-	if st.heat {
-		r.heatMin, r.heatMax = st.effectiveLimits(true)
+	st := &s.setpoints
+	r := presetRules{heat: st.heat.served, cool: st.cool.served, numberOfPresets: int(s.numberOfPresets), types: s.presetTypes}
+	if r.heat {
+		r.heatMin, r.heatMax = st.heat.effectiveLimits()
 	}
-	if st.cool {
-		r.coolMin, r.coolMax = st.effectiveLimits(false)
+	if r.cool {
+		r.coolMin, r.coolMax = st.cool.effectiveLimits()
 	}
 	return r
 }
 
 // validatePresetWrite is matter.js #validatePresetWriteRequest
-// (ThermostatServer.ts:1842-1967 at db91886c): presets a client wants to
-// store, against the presets they replace (seeding — old undefined —
-// admits the handles the application states). issued are the handles this
-// write's normalisation issued. Each appended preset is checked in order:
-// its handle, scenario and name support, then the total and per-scenario
-// counts, then the duplicate name (:1905-1935 at db91886c), so an unknown
-// handle in an over-long list is NOT_FOUND and one more unnamed preset for
-// a full scenario RESOURCE_EXHAUSTED.
-func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
+// (ThermostatServer.ts:1834-1959 at effbe2151): the checks of a Presets
+// write, with old the stored presets (seeding — old undefined — admits the
+// handles the application states). It judges the list as it was
+// written, always before [normalizePresetCommit] issues a handle. matter.js
+// judges a list again in the same transaction once it issued handles, and
+// keeps those apart (#presetsIn, ThermostatServer.ts:1818-1829); no list seen
+// here carries one. Preset by preset the handle is checked first, then
+// the scenario and whether its type takes a name, then the total and
+// per-scenario counts, then the duplicate name (:1897-1919), so an unknown
+// handle in an over-long list is NOT_FOUND and one more unnamed preset for a
+// full scenario RESOURCE_EXHAUSTED.
+func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool) error {
 	oldByHandle := map[string]tdef.PresetStruct{}
 	for _, p := range old {
 		if !p.PresetHandle.Null {
@@ -175,21 +180,16 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 			switch {
 			case known:
 				if !p.BuiltIn.Null && oldPreset.BuiltIn != p.BuiltIn {
-					return spec.Errorf(contract.StatusConstraintError, "Cannot change built-in status of preset with presetHandle %s", key)
+					return spec.Errorf(contract.StatusConstraintError, "BuiltIn of preset %s is not the stored one", key)
 				}
 			case seeding:
-				// Initial seeding, where the application states the presets
-				// the device ships with.
-			case !issued[key]:
-				return spec.Errorf(contract.StatusNotFound, "Preset with presetHandle %s does not exist in old Presets, cannot add new Presets with non-null presetHandle", key)
-			case builtIn:
-				// The handle is one this write asked for, so the preset is
-				// an addition whatever it now carries.
-				return spec.Errorf(contract.StatusConstraintError, "Can not add a new built-in preset")
+				// The configuration's own handles and BuiltIn values.
+			default:
+				return spec.Errorf(contract.StatusNotFound, "no stored preset has the handle %s, and a new one is written with a null handle", key)
 			}
 			seen[key] = true
 		} else if builtIn {
-			return spec.Errorf(contract.StatusConstraintError, "Can not add a new built-in preset")
+			return spec.Errorf(contract.StatusConstraintError, "a new preset with BuiltIn true")
 		}
 
 		t, ok := types[p.PresetScenario]
@@ -197,20 +197,20 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 			return spec.Errorf(contract.StatusConstraintError, "No PresetType defined for scenario %s", scenario)
 		}
 		if name != nil && t.PresetTypeFeatures&tdef.PresetTypeFeaturesSupportsNames == 0 {
-			return spec.Errorf(contract.StatusConstraintError, "Preset names are not supported for scenario %s", scenario)
+			return spec.Errorf(contract.StatusConstraintError, "the preset type of scenario %s takes no name", scenario)
 		}
-		// Mirrors matter.js ThermostatServer.ts:1911-1924 at db91886c
+		// Mirrors matter.js ThermostatServer.ts:1904-1916 at effbe2151
 		// (#validatePresetWriteRequest): the total and the per-scenario
 		// count, for this appended preset.
 		if index+1 > r.numberOfPresets {
 			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) exceeds NumberOfPresets (%d)", len(presets), r.numberOfPresets)
 		}
 		if count := counts[p.PresetScenario]; count == int(t.NumberOfPresets) {
-			return spec.Errorf(contract.StatusResourceExhausted, "Number of presets (%d) for scenario %s exceeds allowed number (%d)", count+1, scenario, t.NumberOfPresets)
+			return spec.Errorf(contract.StatusResourceExhausted, "%d presets of scenario %s, its limit is %d", count+1, scenario, t.NumberOfPresets)
 		}
 		counts[p.PresetScenario]++
-		// The specification counts null — "no name" — as a value that may
-		// not repeat within a scenario (:1934-1943 at db91886c).
+		// Null takes part as a name: a scenario holds one unnamed preset
+		// (ThermostatServer.ts:1918-1927 at effbe2151).
 		if slices.ContainsFunc(names[p.PresetScenario], func(n *string) bool { return equalName(n, name) }) {
 			return spec.Errorf(contract.StatusConstraintError, "Duplicate preset name %s for scenario %s", nameJSON(name), scenario)
 		}
@@ -218,18 +218,18 @@ func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seedi
 
 		if r.cool {
 			if p.CoolingSetpoint == nil {
-				return spec.Errorf(contract.StatusConstraintError, "Preset for scenario %s is missing required coolingSetpoint", scenario)
+				return spec.Errorf(contract.StatusConstraintError, "a preset of scenario %s without CoolingSetpoint", scenario)
 			}
 			if c := int(*p.CoolingSetpoint); c < r.coolMin || c > r.coolMax {
-				return spec.Errorf(contract.StatusConstraintError, "Preset coolingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", c, scenario, r.coolMin, r.coolMax)
+				return spec.Errorf(contract.StatusConstraintError, "CoolingSetpoint %d of a preset of scenario %s outside [%d, %d]", c, scenario, r.coolMin, r.coolMax)
 			}
 		}
 		if r.heat {
 			if p.HeatingSetpoint == nil {
-				return spec.Errorf(contract.StatusConstraintError, "Preset for scenario %s is missing required heatingSetpoint", scenario)
+				return spec.Errorf(contract.StatusConstraintError, "a preset of scenario %s without HeatingSetpoint", scenario)
 			}
 			if h := int(*p.HeatingSetpoint); h < r.heatMin || h > r.heatMax {
-				return spec.Errorf(contract.StatusConstraintError, "Preset heatingSetpoint (%d) for scenario %s is out of bounds [%d, %d]", h, scenario, r.heatMin, r.heatMax)
+				return spec.Errorf(contract.StatusConstraintError, "HeatingSetpoint %d of a preset of scenario %s outside [%d, %d]", h, scenario, r.heatMin, r.heatMax)
 			}
 		}
 	}
@@ -252,14 +252,13 @@ func nameJSON(n *string) string {
 }
 
 // normalizePresetCommit is matter.js #normalizePresets and
-// #validatePresetCommit (ThermostatServer.ts:1516-1537, :1544-1580), which
-// the stored write runs one after the other (:1310-1311): it issues a
-// handle to every preset
-// lacking one (recorded in issued), resolves a null BuiltIn — false for a
-// seed or a new preset, the stored preset's value otherwise — and refuses
-// the removal of a built-in preset and of the active preset. presets is
-// normalised in place.
-func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool, active []byte) error {
+// #validatePresetCommit (ThermostatServer.ts:1985-2009, :2016-2064 at
+// effbe2151), which the stored write runs one after the other (:1774-1775):
+// it issues a handle to every preset lacking one,
+// resolves a null BuiltIn — false for a seed or a new preset, the stored
+// preset's value otherwise — and refuses the removal of a built-in preset
+// and of the active preset. presets is normalised in place.
+func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, active []byte) error {
 	handles := map[string]bool{}
 	for i := range presets {
 		p := &presets[i]
@@ -269,7 +268,6 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 				return fmt.Errorf("thermo: issue a preset handle: %w", err)
 			}
 			p.PresetHandle = spec.ValueOf(h)
-			issued[handleKey(h)] = true
 		}
 		handles[handleKey(p.PresetHandle.Value)] = true
 		if !p.BuiltIn.Null {
@@ -294,15 +292,14 @@ func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issue
 	}
 	for _, o := range old {
 		if !o.BuiltIn.Null && o.BuiltIn.Value && !o.PresetHandle.Null && !newBuiltIn[handleKey(o.PresetHandle.Value)] {
-			return spec.Errorf(contract.StatusConstraintError, "Cannot remove built-in preset with presetHandle %s", handleKey(o.PresetHandle.Value))
+			return spec.Errorf(contract.StatusConstraintError, "the built-in preset %s is missing from the write", handleKey(o.PresetHandle.Value))
 		}
 	}
-	// The specification refuses the removal of the active preset, not a
-	// handle that named no preset to begin with (:1567-1579).
+	// active counts only when old has it (ThermostatServer.ts:2051-2063).
 	if active != nil && !handles[handleKey(active)] && slices.ContainsFunc(old, func(o tdef.PresetStruct) bool {
 		return !o.PresetHandle.Null && bytes.Equal(o.PresetHandle.Value, active)
 	}) {
-		return spec.Errorf(contract.StatusInvalidInState, "Cannot remove preset %s while it is the active preset", handleKey(active))
+		return spec.Errorf(contract.StatusInvalidInState, "the active preset %s is missing from the write", handleKey(active))
 	}
 	return nil
 }
@@ -331,12 +328,12 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 
 // applyPresets validates, normalises, persists and stores presets — the
 // stored write of matter.js (persistedPresets$Changing,
-// #handlePersistedPresetsChanging, ThermostatServer.ts:1766-1795 at db91886c, then the
+// #handlePersistedPresetsChanging, ThermostatServer.ts:1758-1787 at effbe2151, then the
 // commit). The caller holds s.op; presets are the caller's and are
 // normalised in place. local is a local write: with MSCH, a preset a
 // stored schedule names cannot be removed (#validatePresetCommit,
-// ThermostatServer.ts:2024-2072; its schedules half :2040-2057 at db91886c); an atomic commit checked
-// that against its own unit's schedules before (atomicChanged).
+// ThermostatServer.ts:2016-2064; its schedules half :2032-2049 at effbe2151); an atomic commit checked
+// that against its own unit's schedules before ([atomicPresets].changed).
 func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct, local bool) error {
 	s.lockPersist()
 	defer s.unlockPersist()
@@ -349,11 +346,10 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 		inUse = s.presetsInUseBySchedules(old, presets, s.schedules)
 	}
 	s.mu.RUnlock()
-	issued := map[string]bool{}
-	if err := rules.validatePresetWrite(presets, old, false, issued); err != nil {
+	if err := rules.validatePresetWrite(presets, old, false); err != nil {
 		return err
 	}
-	if err := normalizePresetCommit(presets, old, false, issued, active); err != nil {
+	if err := normalizePresetCommit(presets, old, false, active); err != nil {
 		return err
 	}
 	if inUse != nil {
@@ -363,28 +359,33 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 		return err
 	}
 	s.mu.Lock()
+	changed := !presetsTLVEqual(s.presets, presets)
 	s.presets = presets
 	s.mu.Unlock()
+	if !changed {
+		return nil
+	}
 	// Presets is computed from persistedPresets, whose change announces it
-	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1508-1510).
+	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1975-1977 at
+	// effbe2151).
 	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
 	return nil
 }
 
 // commitPresets applies the presets an atomic write staged, as matter.js's
 // commit does: its checks before the transaction commits ($AtomicChanging,
-// ThermostatServer.ts:1289-1291, $AtomicChanged, :1500-1502) are
-// precommitAtomic's; the stored write then validates, normalises and
-// checks them (:1300-1320) — the commit assigns the staged value, which
-// the Presets setter stores for a command (:1687-1690,
-// AtomicWriteHandler.ts:299). The caller holds s.op.
+// ThermostatServer.ts:1744-1746, $AtomicChanged, :1967-1969) are
+// [atomicPresets].staged's; the stored write then validates, normalises and
+// checks them (:1758-1787) — the commit assigns the staged value, which
+// the Presets setter stores for a command (:3197-3200,
+// AtomicWriteHandler.ts:307), all at effbe2151. The caller holds s.op.
 func (s *ThermostatServer) commitPresets(ctx context.Context, staged []tdef.PresetStruct) error {
 	return s.applyPresets(ctx, nil, deepcopy.Each(staged), false)
 }
 
 // SetPresets is a local write of the Presets attribute — matter.js
 // `state.presets = …` with a local actor, which stores at once
-// (ThermostatServer.ts:1687-1690, hasLocalActor): the presets are
+// (ThermostatServer.ts:3197-3200, hasLocalActor): the presets are
 // validated as a controller's would be against the stored ones (a handle
 // the device has not issued is NOT_FOUND, counts per type, names only with
 // SupportsNames, the setpoints within the limits), new presets get a
@@ -468,10 +469,10 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // [Sink] before they are stored, so the Sink must not call back into the
 // server. A handle that leaves the current thermostat suggestion's preset
 // overrides it. [ThermostatServer.SetActivePresetHandle] sets the handle
-// alone. Mirrors matter.js ThermostatServer.ts:543-545 at db91886c
-// (setActivePresetRequest: handleSetActivePresetRequest, :515-530, then
-// #applyPresetSetpoints, :548-559); the preset staying active is the
-// method's documented contract (:497-513).
+// alone. Mirrors matter.js ThermostatServer.ts:540-542 at effbe2151
+// (setActivePresetRequest: handleSetActivePresetRequest, :512-527, then
+// #applyPresetSetpoints, :545-556); the preset staying active is the
+// method's documented contract (:494-510).
 //
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it; the [Sink] and the [tdef.PresetStore] get the entered context.
@@ -525,8 +526,8 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx
 
 // clearActivePresetOnDirectWrite clears the active preset after a direct
 // (not a command's) setpoint change of the setpoints in effect — matter.js
-// #assert(Un)occupied*SetpointChanging (ThermostatServer.ts:1142-1158,
-// :1195-1212 at db91886c) through #leavePresetOnSetpointWrite (:756-781):
+// #assert(Un)occupied*SetpointChanging (ThermostatServer.ts:1134-1150,
+// :1188-1204 at effbe2151) through #leavePresetOnSetpointWrite (:748-773):
 // a setpoint someone set by hand is no longer the preset's. It takes persist and s.mu, never s.op, so the inbound setters
 // may call it while a write waits on the Sink (issue #63); persist keeps
 // its save from overtaking a preset write's (R2-P6-store-1501). It
@@ -591,7 +592,7 @@ func presetRequest(fields any) (tdef.SetActivePresetRequestRequest, error) {
 }
 
 // handleSetActivePresetRequest is matter.js setActivePresetRequest
-// (ThermostatServer.ts:543-545 with :515-530 and :548-559 at db91886c): a
+// (ThermostatServer.ts:540-542 with :512-527 and :545-556 at effbe2151): a
 // handle that names no stored preset is
 // INVALID_COMMAND; otherwise the handle becomes the active one (null
 // clears it) and — beyond the specification, as matter.js does — the
@@ -632,7 +633,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 			}
 		}
 	}
-	st := s.setpointState()
+	st := s.setpoints
 	unoccupied := !s.occupiedLocked()
 	s.mu.RUnlock()
 	if handle != nil && preset == nil {
@@ -642,22 +643,19 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 
 	if preset != nil {
 		next := st
-		var moved []string
 		var set []datatype.AttributeID
-		if st.heat && preset.HeatingSetpoint != nil {
-			lo, hi := st.effectiveLimits(true)
-			next.setSetpoint(true, unoccupied, min(max(int(*preset.HeatingSetpoint), lo), hi))
-			moved = append(moved, setpointKey(true, unoccupied))
-			set = append(set, setpointAttr(true, unoccupied))
+		assign := func(heat bool, v *int16) {
+			if m := next.mode(heat); m.served && v != nil {
+				lo, hi := m.effectiveLimits()
+				id := setpointAttr(heat, unoccupied)
+				*next.at(id) = min(max(int(*v), lo), hi)
+				set = append(set, id)
+			}
 		}
-		if st.cool && preset.CoolingSetpoint != nil {
-			lo, hi := st.effectiveLimits(false)
-			next.setSetpoint(false, unoccupied, min(max(int(*preset.CoolingSetpoint), lo), hi))
-			moved = append(moved, setpointKey(false, unoccupied))
-			set = append(set, setpointAttr(false, unoccupied))
-		}
-		for _, key := range moved {
-			if err := next.reconcile(key); err != nil {
+		assign(true, preset.HeatingSetpoint)
+		assign(false, preset.CoolingSetpoint)
+		for _, id := range set {
+			if err := next.reconcile(id); err != nil {
 				return err
 			}
 		}
@@ -667,7 +665,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	}
 	// storeActiveHandle emits ActivePresetChange when the handle changed,
 	// none for the handle that stays (ThermostatEventsTest.ts:474-483 at
-	// db91886c, "generates no event when the handle stays").
+	// effbe2151, "generates no event when the handle stays").
 	reevaluate, err := s.storeActiveHandle(ctx, nil, handle)
 	if err != nil {
 		return err
@@ -678,11 +676,10 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	return nil
 }
 
-// limitCoveringStored is the value for a limit attribute that the stored
-// list does not exceed: a configuration that lowers a limit below what
-// clients already stored raises it, with a notice, and the stored entries
-// stay. Mirrors matter.js ThermostatServer.ts:385-391 at db91886c
-// (#limitCoveringStored), applied to NumberOfPresets at :291-296.
+// limitCoveringStored returns limit, or required when that is more, and logs
+// the change; NumberOfPresets and MaxThermostatSuggestions are read through
+// it. Mirrors matter.js ThermostatServer.ts:383-389 at effbe2151
+// (#limitCoveringStored), applied to NumberOfPresets at :289-294.
 func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, required int, found string) uint8 {
 	if required <= int(limit) {
 		return limit
@@ -695,8 +692,8 @@ func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, require
 }
 
 // seedPresets is matter.js initialize's preset part
-// (ThermostatServer.ts:286-311 at db91886c) with the validation its commit
-// runs (persistedPresets$Changing with no old value, :1766-1783): the
+// (ThermostatServer.ts:284-309 at effbe2151) with the validation its commit
+// runs (persistedPresets$Changing with no old value, :1758-1775): the
 // stored presets when the PresetStore has them — NumberOfPresets raised to
 // cover them — else the configured ones — validated as a seed and
 // normalised — saved; then an ActivePresetHandle that matches no preset is
@@ -735,11 +732,10 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 		if presets == nil {
 			presets = []tdef.PresetStruct{}
 		}
-		issued := map[string]bool{}
-		if err := s.presetRules().validatePresetWrite(presets, nil, true, issued); err != nil {
+		if err := s.presetRules().validatePresetWrite(presets, nil, true); err != nil {
 			return fmt.Errorf("%w: %w", ErrPresets, err)
 		}
-		if err := normalizePresetCommit(presets, nil, true, issued, active); err != nil {
+		if err := normalizePresetCommit(presets, nil, true, active); err != nil {
 			return fmt.Errorf("%w: %w", ErrPresets, err)
 		}
 	}
@@ -749,9 +745,9 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, active)
 	}) {
 		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_cleared",
-			slog.String("active_preset_handle", handleKey(active)), slog.String("reason", "matches no preset, reporting no active preset"))
+			slog.String("active_preset_handle", handleKey(active)), slog.String("reason", "no preset has this handle"))
 		// The clear is a change of the handle at the start: its event goes
-		// out with the start's (ThermostatEventsTest.ts:485-505 at db91886c).
+		// out with the start's (ThermostatEventsTest.ts:485-505 at effbe2151).
 		s.queueStartupEventLocked(tdef.EventActivePresetChange, activePresetChange(active, nil))
 		active, cleared = nil, true
 	}

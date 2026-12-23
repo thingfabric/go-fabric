@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -19,7 +19,7 @@ import (
 
 // probeMaxRetransmissions caps a liveness probe's transmissions — matter.js
 // PROBE_MAX_RETRANSMISSIONS (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27
-// at db91886c).
+// at effbe2151).
 const probeMaxRetransmissions = 2
 
 // probeMaxReportChunks is how many reports the probe's read takes before
@@ -40,15 +40,15 @@ const (
 )
 
 // probe checks that s still reaches the peer with an empty read — matter.js
-// ClientInteraction.probe (action/client/ClientInteraction.ts:378-431 at
-// db91886c): an IM exchange on the existing session, never a new
+// ClientInteraction.probe (action/client/ClientInteraction.ts:378-430 at
+// effbe2151): an IM exchange on the existing session, never a new
 // connection (requireExistingSession, :391), to override instead of the
 // session's address when it is set (addressOverride, :390); a
 // ReadRequest without paths and not fabric-filtered
 // (Read({fabricFilter: false}), :401) sent with suppressed peer loss and
 // at most probeMaxRetransmissions transmissions (:402-404); then the
 // reports as InteractionMessenger.readDataReports reads them
-// (interaction/InteractionMessenger.ts:1025-1062) — a StatusResponse
+// (interaction/InteractionMessenger.ts:1038-1075) — a StatusResponse
 // Success after a chunk with more to come, and after the last one unless
 // it suppresses the response, the last one not awaited. It reports true
 // on the final report and false on any error or the end of ctx
@@ -56,15 +56,15 @@ const (
 // (:426-429).
 //
 // matter.js's probe drains readDataReports without a count
-// (ClientInteraction.ts:406; InteractionMessenger.ts:1025-1062 at
-// db91886c: while (true), left only on the last chunk); the probe here
+// (ClientInteraction.ts:406; InteractionMessenger.ts:1038-1075 at
+// effbe2151: while (true), left only on the last chunk); the probe here
 // fails at the probeMaxReportChunks-th report with more to come.
 //
 // With a network profile the probe takes a slot of it, released when the
 // exchange closes, and pads the exchange with margin — the probe network
-// PeerAddressMonitor passes (PeerAddressMonitor.ts:202-211 at db91886c)
+// PeerAddressMonitor passes (PeerAddressMonitor.ts:202-211 at effbe2151)
 // and the medium margin PeerExchangeProvider.initiateExchange applies
-// (PeerExchangeProvider.ts:85-90, :131-136 at db91886c).
+// (PeerExchangeProvider.ts:85-90, :131-136 at effbe2151).
 //
 // Its log record matter.controller.peer.probe names the probed address in
 // target — override, else the session's — beside the caller's address, so
@@ -145,7 +145,7 @@ func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 			return nil
 		}
 		// The final StatusResponse is tracked, not awaited
-		// (InteractionMessenger.ts:1043-1056 at db91886c).
+		// (InteractionMessenger.ts:1056-1069 at effbe2151).
 		go func() {
 			_ = x.Send(context.WithoutCancel(ctx), im.OpcodeStatusResponse, success, exchange.SendOptions{})
 			x.Close()

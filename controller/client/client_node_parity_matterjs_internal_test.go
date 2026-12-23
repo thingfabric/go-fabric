@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientNodeTest.ts at 862ad75f,
 // the cases that feed the client structure a report directly
@@ -24,7 +24,7 @@ import (
 )
 
 // peerImage is the image of a commissioned peer: the root and, on
-// endpoint 1, an OnOffLight whose server list is ClientNodeTest.ts:4241
+// endpoint 1, an OnOffLight whose server list is ClientNodeTest.ts:4422
 // EP1_SERVER_LIST (identify, groups, onOff, scenesManagement, descriptor).
 func peerImage(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
@@ -66,8 +66,8 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 			descriptor.AttrClientList:     listNode(),
 			descriptor.AttrPartsList:      listNode(),
 		})
-		// Time Synchronization with an empty AttributeList and without
-		// UTCTime, its changes-omitted attribute (ClientNodeTest.ts:3234-3246).
+		// Neither the AttributeList nor UTCTime (quality C) has a value here
+		// (ClientNodeTest.ts:3413-3430).
 		b.attr(0, timeSync, spec.AttrClusterRevision, uintNode(2), 7)
 		b.attr(0, timeSync, spec.AttrFeatureMap, uintNode(0), 7)
 		b.attr(0, timeSync, spec.AttrAttributeList, listNode(), 7)
@@ -84,7 +84,7 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 	})
 }
 
-// levelControlList is the AttributeList of ClientNodeTest.ts:3612-3621
+// levelControlList is the AttributeList of ClientNodeTest.ts:3793-3797
 // WithOnOffTransition's LevelControl: the globals, CurrentLevel, OnLevel and
 // the three transition times.
 func levelControlList(without ...uint32) []uint64 {
@@ -106,7 +106,7 @@ const lightingFeature = 0x2
 
 // levelControlImage is peerImage with a LevelControl on the light:
 // OnOffTransitionTime 5 (when withOnOffTransition), OnTransitionTime 10,
-// OffTransitionTime 20 (ClientNodeTest.ts:3612-3621).
+// OffTransitionTime 20 (ClientNodeTest.ts:3793-3797).
 func levelControlImage(t *testing.T, st Store, withOnOffTransition bool) (*Node, *recorder) {
 	t.Helper()
 	n, rec, _ := testNode(t, st)
@@ -148,7 +148,7 @@ func levelValue(n *Node, attr datatype.AttributeID) (uint64, bool) {
 	return v.El.Uint, ok
 }
 
-// reportLevelControl is ClientNodeTest.ts:3783-3808 reportLevelControl: one
+// reportLevelControl is ClientNodeTest.ts:3964-3989 reportLevelControl: one
 // report of the light's LevelControl AttributeList and values, version
 // 0x1234.
 func reportLevelControl(n *Node, list []uint64, values map[datatype.AttributeID]uint64) {
@@ -160,7 +160,7 @@ func reportLevelControl(n *Node, list []uint64, values map[datatype.AttributeID]
 	n.apply(wildcard, &b.r, true)
 }
 
-// expectNoOnOffTransition is ClientNodeTest.ts:3675-3680.
+// expectNoOnOffTransition is ClientNodeTest.ts:3856-3861.
 func expectNoOnOffTransition(t *testing.T, n *Node) {
 	t.Helper()
 	c := n.Endpoint(1).Cluster(levelcontrol.ClusterID)
@@ -238,13 +238,13 @@ func TestClientNodeDropsOptionalAttributeParity(t *testing.T) {
 	})
 }
 
-// neo is ClientNodeTest.ts:4236 NEO, a manufacturer cluster the peer serves
+// neo is ClientNodeTest.ts:4417 NEO, a manufacturer cluster the peer serves
 // data for while its descriptor's server list omits it.
 const neo uint32 = 0x125dfc11
 
-// neoReports is ClientNodeTest.ts:4253-4274 neoReports, with the
+// neoReports is ClientNodeTest.ts:4434-4455 neoReports, with the
 // revision, extra attributes and accepted commands of its variants
-// (:4285-4341).
+// (:4466-4522).
 func neoReports(b *report, version uint32, revision uint64, extraAttr bool, accepted ...uint64) *report {
 	list := []uint64{0, uint64(spec.AttrGeneratedCommandList), uint64(spec.AttrAcceptedCommandList), uint64(spec.AttrAttributeList), uint64(spec.AttrFeatureMap), uint64(spec.AttrClusterRevision)}
 	if extraAttr {
@@ -263,7 +263,7 @@ func neoReports(b *report, version uint32, revision uint64, extraAttr bool, acce
 }
 
 // serverList is the descriptor server list report of endpoint 1, with NEO
-// when withNeo (ClientNodeTest.ts:4276-4282).
+// when withNeo (ClientNodeTest.ts:4457-4463).
 func serverList(b *report, version uint32, withNeo bool) *report {
 	ids := make([]uint64, 0, len(ep1ServerList)+1)
 	for _, c := range ep1ServerList {

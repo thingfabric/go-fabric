@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -15,10 +15,9 @@ import (
 // that fires while a subscription is priming, before its priming report
 // read the log, is in the priming report; once the report names the last
 // event it carried, the first report after the priming does not carry it
-// again — only what fired after it. matter.js corrects the outstanding
-// number past the latest seeded event at activation, or clears it ("We
-// already sent out the latest event number"), ServerSubscription.ts:435-441
-// at effbe2151.
+// again — only what fired after it. matter.js corrects the outstanding number
+// past the latest seeded event at activation, or clears it
+// (ServerSubscription.ts:435-441 at effbe2151).
 func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteEventPath{HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: 0x003B, Event: 0x01}
@@ -37,7 +36,7 @@ func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 		return m, log, sub
 	}
 	emit := func(m *Manager, log *im.EventLog) datatype.EventNumber {
-		n := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01}).Number
+		n := appended(log, im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01}).Number
 		m.OnEventFired(EventFiring{Path: path, Number: n, Priority: im.EventPriorityInfo})
 		return n
 	}

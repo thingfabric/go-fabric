@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -14,12 +14,10 @@ import (
 	"strings"
 )
 
-// The onboarding payloads the DD cases hand the DUT, built field by field
-// as matter.js's harness builds them (support/chip-testing/test/cert/
-// tc-dd-support.ts at b25ed960): the negative cases need values the
-// module's own encoders refuse to write — a reserved version, a trivial
-// passcode, a product id of 0 — so the bits and digits are laid out here,
-// not encoded through secure/setup, and read back without judging them.
+// The onboarding payloads the DD cases hand the DUT. The negative cases need
+// some that secure/setup refuses to encode, so this file packs the bits and
+// digits itself and checks nothing. matter.js's harness has the same
+// (support/chip-testing/test/cert/tc-dd-support.ts at effbe2151).
 
 // base38Alphabet is § 5.1.3's Base-38 alphabet.
 const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
@@ -168,8 +166,8 @@ func checkGeneratedPayload(payload string, stated map[string]string, unchangedFr
 // in (tc-dd-support.ts:1913-1940 ManualPairingCodeDigits).
 var manualDigitsOrder = []string{"length", "futureFormat", "vidPidPresent", "shortDiscriminator", "passcode", "vendorId", "productId", "checkDigit", "checkDigitCorrect"}
 
-// manualParts are the parts § 5.1.4.1 Table 62 packs into a manual code
-// (tc-dd-support.ts:1851-1873 ManualPairingCodeParts).
+// manualParts are the fields of a manual code (§ 5.1.4.1, Table 62;
+// tc-dd-support.ts:1851-1873 ManualPairingCodeParts).
 type manualParts struct {
 	futureFormat, vidPidPresent bool
 	discriminator               int
@@ -196,7 +194,7 @@ func manualPairingCode(p manualParts) (string, error) {
 		chunk1 |= 1 << 2
 	}
 	if p.futureFormat {
-		chunk1 = 8 // FUTURE_FORMAT_DIGIT (:1836)
+		chunk1 = 8 // FUTURE_FORMAT_DIGIT (tc-dd-support.ts:1845)
 	}
 	digits := fmt.Sprintf("%d%05d%04d", chunk1, (p.discriminator&0x300)<<6|p.passcode&0x3fff, p.passcode>>14)
 	if p.vendorID != nil {

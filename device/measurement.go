@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -44,7 +44,7 @@ import (
 // typed server; this is the form for a host whose sensors are classified
 // data. It is the Go form of a matter.js host setting a measurement
 // behavior's state from its own reading, which the behavior's Datasource
-// then reports (packages/node/src/behavior/state/managed/Datasource.ts:268-270,
+// then reports (packages/node/src/behavior/state/managed/Datasource.ts:369-371,
 // the Options.onChange callback invoked when properties change).
 func Measurement(src contract.MeasurementSource) Declaration {
 	return deviceOption(func(s *settings) {
@@ -94,19 +94,9 @@ func resolveMeasurements(t *Type, s *settings) (measured, error) {
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(m.ids)) {
-		if declaredAt(s, id) {
+		if s.at(id).states() {
 			return measured{}, fmt.Errorf("%w: %s: cluster 0x%04X is served from the measurement source (Measurement)", ErrConfiguration, t.Name, id)
 		}
 	}
 	return m, nil
-}
-
-// declaredAt reports whether any declaration states something about id.
-func declaredAt(s *settings, id datatype.ClusterID) bool {
-	_, host := s.servers[id]
-	_, initial := s.initial[id]
-	_, elements := s.elements[id]
-	_, features := s.features[id]
-	_, attach := s.attach[id]
-	return host || initial || elements || features || attach || s.optional[id] || s.typed[id]
 }

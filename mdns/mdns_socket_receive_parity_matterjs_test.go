@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -244,7 +244,7 @@ func TestMdnsSocketCloseParityMatterJS(t *testing.T) {
 					t.Fatalf("handed on %+v", m)
 				}
 				// A send after the close reaches nothing and fails nothing.
-				if rc, err := ss.s.multicast([]byte{0}, link{index: 7, has4: true, has6: true}); rc != reachNone || err != nil {
+				if rc, err := ss.s.multicast([]byte{0}, link{index: 7, has4: true, has6: true}); rc != ReachNone || err != nil {
 					t.Fatalf("multicast after close = %v, %v; want none", rc, err)
 				}
 			})
@@ -254,7 +254,7 @@ func TestMdnsSocketCloseParityMatterJS(t *testing.T) {
 
 // sendOn runs sendLocked for msgs on interface 1 of r, by multicast or to
 // dst.
-func sendOn(r *Responder, w *fakeWire, msgs []*dns.Msg, dst *net.UDPAddr) reach {
+func sendOn(r *Responder, w *fakeWire, msgs []*dns.Msg, dst *net.UDPAddr) Reach {
 	r.mu.Lock()
 	defer r.unlock()
 	return r.sendLocked(msgs, w.link(1), dst, nil)
@@ -280,14 +280,14 @@ func spilled(t *testing.T) []*dns.Msg {
 }
 
 // failing returns a fail rule giving the n-th datagram (from 0) rc.
-func failing(n int, rc reach) func(*dns.Msg) reach {
+func failing(n int, rc Reach) func(*dns.Msg) Reach {
 	i := -1
-	return func(*dns.Msg) reach {
+	return func(*dns.Msg) Reach {
 		i++
 		if i == n {
 			return rc
 		}
-		return reachAll
+		return ReachAll
 	}
 }
 
@@ -301,7 +301,7 @@ func TestMdnsSocketSendingParityMatterJS(t *testing.T) {
 		r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv4, serverIPv6}})
 		m := newResponse(0)
 		m.Answer = []dns.RR{fooPTR(), fooSRV()}
-		if rc := sendOn(r, w, []*dns.Msg{m}, nil); rc != reachAll {
+		if rc := sendOn(r, w, []*dns.Msg{m}, nil); rc != ReachAll {
 			t.Fatalf("reach %v, want all", rc)
 		}
 		got := w.take()
@@ -356,7 +356,7 @@ func TestMdnsSocketReachParityMatterJS(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv4, serverIPv6}})
 		msgs := spilled(t)
-		if rc := sendOn(r, w, msgs, nil); rc != reachAll {
+		if rc := sendOn(r, w, msgs, nil); rc != ReachAll {
 			t.Fatalf("reach %v, want all", rc)
 		}
 		if got := len(w.take()); got != len(msgs) {
@@ -367,8 +367,8 @@ func TestMdnsSocketReachParityMatterJS(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv4, serverIPv6}})
 		msgs := spilled(t)
-		w.setFail(failing(0, reachFailed))
-		if rc := sendOn(r, w, msgs, nil); rc != reachSome {
+		w.setFail(failing(0, ReachFailed))
+		if rc := sendOn(r, w, msgs, nil); rc != ReachSome {
 			t.Fatalf("reach %v, want some", rc)
 		}
 		if got := len(w.take()); got != len(msgs)-1 {
@@ -383,8 +383,8 @@ func TestMdnsSocketReachParityMatterJS(t *testing.T) {
 			t.Parallel()
 			r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv4, serverIPv6}})
 			msgs := spilled(t)
-			w.setFail(failing(c.n, reachSome))
-			if rc := sendOn(r, w, msgs, nil); rc != reachSome {
+			w.setFail(failing(c.n, ReachSome))
+			if rc := sendOn(r, w, msgs, nil); rc != ReachSome {
 				t.Fatalf("reach %v, want some", rc)
 			}
 			if got := len(w.take()); got != len(msgs) {
@@ -396,8 +396,8 @@ func TestMdnsSocketReachParityMatterJS(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv4, serverIPv6}})
 		msgs := spilled(t)
-		w.setFail(failing(len(msgs)-1, reachFailed))
-		if rc := sendOn(r, w, msgs, nil); rc != reachSome {
+		w.setFail(failing(len(msgs)-1, ReachFailed))
+		if rc := sendOn(r, w, msgs, nil); rc != ReachSome {
 			t.Fatalf("reach %v, want some", rc)
 		}
 		if got := len(w.take()); got != len(msgs)-1 {
@@ -410,7 +410,7 @@ func TestMdnsSocketReachParityMatterJS(t *testing.T) {
 		// only: nothing is tried.
 		s := &sockets{log: slog.New(slog.DiscardHandler), clk: new(clockvar.Var)}
 		rc, err := s.multicast([]byte{0}, link{index: 1, name: "fake0", has4: true})
-		if rc != reachNone || err != nil {
+		if rc != ReachNone || err != nil {
 			t.Fatalf("multicast = %v, %v; want none and no error", rc, err)
 		}
 	})

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
-// The rules of the TLS servers no chip case reaches, each against the
-// connectedhomeip line it checks (TLSCertificateManagementCluster.cpp,
-// TLSClientManagementCluster.cpp and the example delegates at 6170af84).
+// The rules of the TLS servers no chip case reaches, each against
+// connectedhomeip's TLSCertificateManagementCluster.cpp,
+// TLSClientManagementCluster.cpp or the example delegates.
 package tls_test
 
 import (
@@ -51,11 +51,14 @@ func (s *mapStore) SetSetting(_ context.Context, key store.SettingKey, value str
 	return nil
 }
 
+// TestConfigRefusals holds the bounds chip's constructors check
+// (TLSCertificateManagementCluster.cpp:67-79,
+// TLSClientManagementCluster.cpp:58-67 at 043d5633).
 func TestConfigRefusals(t *testing.T) {
 	keys := &mockKeys{}
 	for _, cfg := range []tls.CertificateManagementConfig{
-		{MaxRootCertificates: 4, MaxClientCertificates: 5, Port: keys}, // :70
-		{MaxRootCertificates: 5, MaxClientCertificates: 4, Port: keys}, // :71
+		{MaxRootCertificates: 4, MaxClientCertificates: 5, Port: keys},
+		{MaxRootCertificates: 5, MaxClientCertificates: 4, Port: keys},
 	} {
 		if _, err := tls.NewCertificateManagement(context.Background(), cfg); !errors.Is(err, tls.ErrCertificateConfig) {
 			t.Fatalf("%+v: %v", cfg, err)
@@ -64,32 +67,34 @@ func TestConfigRefusals(t *testing.T) {
 	if _, err := tls.NewCertificateManagement(context.Background(), tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5}); !errors.Is(err, tls.ErrNoCertificatePort) {
 		t.Fatal(err)
 	}
-	for _, n := range []uint8{4, 255} { // :59-60
+	for _, n := range []uint8{4, 255} {
 		if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: n}); !errors.Is(err, tls.ErrClientConfig) {
 			t.Fatalf("MaxProvisioned %d: %v", n, err)
 		}
 	}
 }
 
+// TestProvisionRootRules holds chip's HandleProvisionRootCertificate
+// (TLSCertificateManagementCluster.cpp:237-288 at 043d5633).
 func TestProvisionRootRules(t *testing.T) {
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxRootCertificates = 5 })
 	ctx := peer(datatype.FabricIndex(testFabric))
 	req := func(cert []byte, caid spec.Nullable[uint16]) tcmdef.ProvisionRootCertificateRequest {
 		return tcmdef.ProvisionRootCertificateRequest{Certificate: cert, Caid: caid}
 	}
-	_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(make([]byte, 3001), spec.NullOf[uint16]())) // :236
+	_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(make([]byte, 3001), spec.NullOf[uint16]()))
 	wantStatus(t, "oversized", err, contract.StatusConstraintError)
 	cert := testCertificate(t, 1)
 	caid := provisionRoot(t, c, cert)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]())) // :245
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]()))
 	wantStatus(t, "duplicate", err, contract.StatusAlreadyExists)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 2), spec.ValueOf[uint16](65535))) // :256
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 2), spec.ValueOf[uint16](65535)))
 	wantStatus(t, "CAID 65535", err, contract.StatusConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 2), spec.ValueOf[uint16](77))) // :257
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 2), spec.ValueOf[uint16](77)))
 	wantStatus(t, "unknown CAID", err, contract.StatusNotFound)
 	bad := testCertificate(t, 3)
 	keys.invalid[string(bad)] = true
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(bad, spec.NullOf[uint16]())) // :263
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(bad, spec.NullOf[uint16]()))
 	wantStatus(t, "invalid", err, contract.StatusDynamicConstraintError)
 	// An update replaces the entry under its CAID.
 	next := testCertificate(t, 4)
@@ -101,7 +106,7 @@ func TestProvisionRootRules(t *testing.T) {
 	for i := int64(10); i < 14; i++ {
 		provisionRoot(t, c, testCertificate(t, i))
 	}
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 20), spec.NullOf[uint16]())) // :251
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 20), spec.NullOf[uint16]()))
 	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 	// The capacity is per fabric; the ids are the node's.
 	resp, err = invoke[tcmdef.ProvisionRootCertificateResponse](peer(datatype.FabricIndex(otherFabric)), t, c, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]()))
@@ -111,6 +116,8 @@ func TestProvisionRootRules(t *testing.T) {
 	}
 }
 
+// TestLookupAndFindRules holds chip's lookups, finds and removals
+// (TLSCertificateManagementCluster.cpp:291-382, :470-559 at 043d5633).
 func TestLookupAndFindRules(t *testing.T) {
 	c, _ := newCerts(t)
 	ctx := peer(datatype.FabricIndex(testFabric))
@@ -122,9 +129,9 @@ func TestLookupAndFindRules(t *testing.T) {
 	if resp.Caid != caid {
 		t.Fatalf("lookup CAID %d", resp.Caid)
 	}
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 65)}) // :337
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 65)})
 	wantStatus(t, "long fingerprint", err, contract.StatusConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 32)}) // :350
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 32)})
 	wantStatus(t, "unknown fingerprint", err, contract.StatusNotFound)
 	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: sum[:]})
 	wantStatus(t, "other fabric's lookup", err, contract.StatusNotFound)
@@ -133,24 +140,26 @@ func TestLookupAndFindRules(t *testing.T) {
 	if len(all.CertificateDetails) != 1 {
 		t.Fatalf("find all %+v", all)
 	}
-	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()}) // :291-294
+	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()})
 	wantStatus(t, "find none", err, contract.StatusNotFound)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf[uint16](65535)}) // :308
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf[uint16](65535)})
 	wantStatus(t, "find CAID 65535", err, contract.StatusConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: 65535}) // :363
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: 65535})
 	wantStatus(t, "remove CAID 65535", err, contract.StatusConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindClientCertificate, tcmdef.FindClientCertificateRequest{Ccdid: spec.ValueOf[uint16](65535)}) // :484
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindClientCertificate, tcmdef.FindClientCertificateRequest{Ccdid: spec.ValueOf[uint16](65535)})
 	wantStatus(t, "find CCDID 65535", err, contract.StatusConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: 65535}) // :540
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: 65535})
 	wantStatus(t, "remove CCDID 65535", err, contract.StatusConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupClientCertificate, tcmdef.LookupClientCertificateRequest{Fingerprint: make([]byte, 65)}) // :513
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupClientCertificate, tcmdef.LookupClientCertificateRequest{Fingerprint: make([]byte, 65)})
 	wantStatus(t, "client long fingerprint", err, contract.StatusConstraintError)
 }
 
+// TestClientCSRRules holds chip's HandleGenerateClientCsr
+// (TLSCertificateManagementCluster.cpp:385-417 at 043d5633).
 func TestClientCSRRules(t *testing.T) {
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxClientCertificates = 5 })
 	ctx := peer(datatype.FabricIndex(testFabric))
-	_, err := c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 31), Ccdid: spec.NullOf[uint16]()}) // :383
+	_, err := c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 31), Ccdid: spec.NullOf[uint16]()})
 	wantStatus(t, "short nonce", err, contract.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.ValueOf[uint16](9)}) // CertificateTableImpl.cpp:475
 	wantStatus(t, "unknown CCDID", err, contract.StatusFailure)
@@ -174,7 +183,7 @@ func TestClientCSRRules(t *testing.T) {
 	for range 3 {
 		clientCSR(t, c)
 	}
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.NullOf[uint16]()}) // :392
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.NullOf[uint16]()})
 	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 }
 
@@ -184,6 +193,8 @@ func (mismatchedKeys) ClientKeyMatches(context.Context, datatype.FabricIndex, ui
 	return false
 }
 
+// TestProvisionClientRules holds chip's HandleProvisionClientCertificate
+// (TLSCertificateManagementCluster.cpp:420-467 at 043d5633).
 func TestProvisionClientRules(t *testing.T) {
 	c, keys := newCerts(t)
 	ctx := peer(datatype.FabricIndex(testFabric))
@@ -196,11 +207,11 @@ func TestProvisionClientRules(t *testing.T) {
 		req  tcmdef.ProvisionClientCertificateRequest
 		want contract.Status
 	}{
-		{"CCDID 65535", tcmdef.ProvisionClientCertificateRequest{Ccdid: 65535, ClientCertificate: []byte{1}}, contract.StatusConstraintError},     // :419
-		{"oversized", req(make([]byte, 3001), nil), contract.StatusConstraintError},                                                               // :420
-		{"eleven intermediates", req(testCertificate(t, 2), make([][]byte, 11)), contract.StatusConstraintError},                                  // :431
-		{"oversized intermediate", req(testCertificate(t, 2), [][]byte{make([]byte, 3001)}), contract.StatusConstraintError},                      // :437
-		{"unknown CCDID", tcmdef.ProvisionClientCertificateRequest{Ccdid: 50, ClientCertificate: testCertificate(t, 3)}, contract.StatusNotFound}, // :451
+		{"CCDID 65535", tcmdef.ProvisionClientCertificateRequest{Ccdid: 65535, ClientCertificate: []byte{1}}, contract.StatusConstraintError},
+		{"oversized", req(make([]byte, 3001), nil), contract.StatusConstraintError},
+		{"eleven intermediates", req(testCertificate(t, 2), make([][]byte, 11)), contract.StatusConstraintError},
+		{"oversized intermediate", req(testCertificate(t, 2), [][]byte{make([]byte, 3001)}), contract.StatusConstraintError},
+		{"unknown CCDID", tcmdef.ProvisionClientCertificateRequest{Ccdid: 50, ClientCertificate: testCertificate(t, 3)}, contract.StatusNotFound},
 	}
 	for _, tc := range cases {
 		_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, tc.req)
@@ -208,14 +219,14 @@ func TestProvisionClientRules(t *testing.T) {
 	}
 	bad := testCertificate(t, 4)
 	keys.invalid[string(bad)] = true
-	_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(bad, nil)) // :425
+	_, err := c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(bad, nil))
 	wantStatus(t, "invalid", err, contract.StatusDynamicConstraintError)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(testCertificate(t, 5), [][]byte{bad})) // :438
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(testCertificate(t, 5), [][]byte{bad}))
 	wantStatus(t, "invalid intermediate", err, contract.StatusDynamicConstraintError)
 	cert := testCertificate(t, 6)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(cert, [][]byte{testCertificate(t, 7)}))
 	wantStatus(t, "provision", err, contract.StatusSuccess)
-	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(cert, nil)) // :450
+	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionClientCertificate, req(cert, nil))
 	wantStatus(t, "duplicate", err, contract.StatusAlreadyExists)
 	sum := sha256.Sum256(cert)
 	resp, err := invoke[tcmdef.LookupClientCertificateResponse](ctx, t, c, tcmdef.CmdLookupClientCertificate, tcmdef.LookupClientCertificateRequest{Fingerprint: sum[:]})
@@ -239,9 +250,9 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	req := provisionRequest(roots[0])
 	req.Ccdid = spec.ValueOf(ccdid)
 	provisionEndpoint(t, m, req)
-	_, err := certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[0]}) // :366
+	_, err := certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[0]})
 	wantStatus(t, "root in use", err, contract.StatusInvalidInState)
-	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: ccdid}) // :543
+	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: ccdid})
 	wantStatus(t, "client in use", err, contract.StatusInvalidInState)
 	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[1]})
 	wantStatus(t, "root unused", err, contract.StatusSuccess)
@@ -259,10 +270,10 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	if got := certs.MatterHeldFabrics(); len(got) != 1 || got[0] != datatype.FabricIndex(testFabric) {
 		t.Fatalf("certificates held %v, want [%d]", got, testFabric)
 	}
-	if err := m.MatterDropFabric(context.Background(), datatype.FabricIndex(testFabric)); err != nil { // TLSClientManagementCluster.cpp:272-275
+	if err := m.MatterDropFabric(context.Background(), datatype.FabricIndex(testFabric)); err != nil { // TLSClientManagementCluster.cpp:298-301
 		t.Fatalf("MatterDropFabric: %v", err)
 	}
-	if err := certs.MatterDropFabric(context.Background(), datatype.FabricIndex(testFabric)); err != nil { // TLSCertificateManagementCluster.cpp:571-575
+	if err := certs.MatterDropFabric(context.Background(), datatype.FabricIndex(testFabric)); err != nil { // TLSCertificateManagementCluster.cpp:583-587
 		t.Fatalf("MatterDropFabric: %v", err)
 	}
 	if len(m.MatterHeldFabrics()) != 0 || len(certs.MatterHeldFabrics()) != 0 {
@@ -275,53 +286,56 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	}
 }
 
+// TestProvisionEndpointRules holds chip's HandleProvisionEndpoint
+// (TLSClientManagementCluster.cpp:201-240 at 043d5633).
 func TestProvisionEndpointRules(t *testing.T) {
 	m, _, roots := newClient(t)
 	ctx := peer(datatype.FabricIndex(testFabric))
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
-	_, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(roots[1])) // instance :280-288
+	_, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(roots[1]))
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointAlreadyInstalled) {
 		t.Fatalf("same host and port: %v", err)
 	}
 	long := provisionRequest(roots[0])
 	long.Hostname = make([]byte, 254)
-	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, long) // :182-185
+	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, long)
 	wantStatus(t, "long hostname", err, contract.StatusConstraintError)
 	big := provisionRequest(65535)
-	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, big) // :187-190
+	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, big)
 	wantStatus(t, "CAID 65535", err, contract.StatusConstraintError)
 	upd := provisionRequest(roots[1])
 	upd.Port = 8443
 	upd.EndpointId = spec.ValueOf[uint16](42)
-	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd) // instance :309-311
+	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "unknown endpoint", err, contract.StatusNotFound)
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, owner decision: EndpointInUse
-	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointInUse) {
-		t.Fatalf("in use: %v", err)
-	}
-	// An update keeps the id and resets the count (instance :315-321).
+	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // Core §14.5.7.5
+	wantStatus(t, "in use", err, contract.StatusInvalidInState)
+	// An update keeps the id and the count, so the endpoint stays in use
+	// (tls-client-management-instance.cpp:310-326 at 043d5633).
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "update", err, contract.StatusSuccess)
-	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 0 || e.Port != 8443 {
+	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 2 || e.Port != 8443 {
 		t.Fatalf("update %+v", e)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
+	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	wantStatus(t, "in use after the update", err, contract.StatusInvalidInState)
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, -5); err != nil { // the count stops at 0
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // a count above 255
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
 		t.Fatal(err)
 	}
 	for i := range 9 {
@@ -331,7 +345,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	}
 	r := provisionRequest(roots[0])
 	r.Port = 2000
-	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, r) // instance :296-297
+	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, r)
 	wantStatus(t, "capacity", err, contract.StatusResourceExhausted)
 }
 
@@ -360,6 +374,9 @@ func TestPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := provisionEndpoint(t, m, provisionRequest(caid))
+	if err := m.MutateEndpointReferenceCount(context.Background(), "cam", datatype.FabricIndex(testFabric), id, 3); err != nil {
+		t.Fatal(err)
+	}
 	c2, err := tls.NewCertificateManagement(context.Background(), ccfg)
 	if err != nil {
 		t.Fatal(err)
@@ -374,8 +391,8 @@ func TestPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok {
-		t.Fatal("the endpoint was not restored")
+	if e, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok || e.ReferenceCount != 3 {
+		t.Fatalf("the restored endpoint %+v, %v: want it in use as it was saved", e, ok)
 	}
 	// A failed save keeps the table as it was and answers FAILURE.
 	st.failSet = true
@@ -450,3 +467,70 @@ func TestClientManagementInstallsItsChecker(t *testing.T) {
 		t.Fatalf("over a configured Checker: %v, want ErrDependencyChecker", err)
 	}
 }
+
+// TestEndpointSharesAreKeptByHolder: a restarted server refuses to remove an
+// endpoint before its holder is back; the holder then replaces its own share
+// and leaves the others'; a refused save and a count past 255 change nothing.
+func TestEndpointSharesAreKeptByHolder(t *testing.T) {
+	ctx, fabric := context.Background(), datatype.FabricIndex(testFabric)
+	st := &mapStore{}
+	certs, err := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{MaxRootCertificates: 5, MaxClientCertificates: 5, Port: &mockKeys{invalid: map[string]bool{}}, Store: st, Key: "root"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	caid := provisionRoot(t, certs, testCertificate(t, 1))
+	open := func() *tls.ClientManagement {
+		t.Helper()
+		m, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: lookupOnly{certs}, Store: st, Key: "root"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := open()
+	id := provisionEndpoint(t, m, provisionRequest(caid))
+	count := func(m *tls.ClientManagement) uint8 {
+		t.Helper()
+		e, ok := m.ProvisionedEndpoint(fabric, id)
+		if !ok {
+			t.Fatal("the endpoint is gone")
+		}
+		return e.ReferenceCount
+	}
+	hold := func(m *tls.ClientManagement, holder string, n uint8) error {
+		return m.HoldEndpoints(ctx, holder, []tcldef.EndpointUse{{FabricIndex: fabric, EndpointID: id, Count: n}, {FabricIndex: fabric, EndpointID: id + 1, Count: 1}})
+	}
+	if err := errors.Join(hold(m, "one", 2), hold(m, "two", 3)); err != nil || count(m) != 5 {
+		t.Fatalf("two holders: %v, count %d", err, count(m))
+	}
+	m = open()
+	_, err = m.MatterInvoke(peer(fabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	wantStatus(t, "RemoveEndpoint after a restart", err, contract.StatusInvalidInState)
+	if err := hold(m, "one", 1); err != nil || count(m) != 4 {
+		t.Errorf("one is back with one use: %v, count %d", err, count(m))
+	}
+	if err := m.MutateEndpointReferenceCount(ctx, "one", fabric, id, -5); err != nil || count(m) != 3 {
+		t.Errorf("one takes more than it has: %v, count %d; want two's share", err, count(m))
+	}
+	if err := hold(m, "one", 253); !errors.Is(err, tls.ErrReferenceCount) || count(m) != 3 {
+		t.Errorf("past 255: %v, count %d", err, count(m))
+	}
+	st.failSet = true
+	if err := m.HoldEndpoints(ctx, "two", nil); err == nil || count(m) != 3 {
+		t.Errorf("a refused save: %v, count %d", err, count(m))
+	}
+	if err := hold(m, "two", 3); err != nil {
+		t.Errorf("an unchanged share was saved: %v", err)
+	}
+	st.failSet = false
+	if err := m.HoldEndpoints(ctx, "two", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err = m.MatterInvoke(peer(fabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	wantStatus(t, "RemoveEndpoint once nobody holds it", err, contract.StatusSuccess)
+}
+
+// lookupOnly takes the checker of every server built on it.
+type lookupOnly struct{ *tls.CertificateManagement }
+
+func (lookupOnly) SetDependencyChecker(tcmdef.DependencyChecker) error { return nil }

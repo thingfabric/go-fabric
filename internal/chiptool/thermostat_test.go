@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -17,7 +17,7 @@ const clusterThermostat = 0x0201
 // attributes the reference thermostat serves (issue #273, brief CO):
 // chip-tool reads the hold, its duration and ThermostatRunningState —
 // the duration null, as matter.js sets temperatureSetpointHoldDuration
-// (ThermostatServer.ts:859-863 at db91886c) —
+// (ThermostatServer.ts:851-855 at effbe2151) —
 // writes the hold on and reads it back, and writes it off again so the
 // legs after this one see the daemon as it started.
 func testThermostatHold(t *testing.T, f *fixture) {

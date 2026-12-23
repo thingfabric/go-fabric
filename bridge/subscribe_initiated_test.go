@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -74,17 +74,10 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 			}
 			return nil, false
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
 		const peerExchangeID datatype.ExchangeID = 7
-		target := subTarget{
-			src:                 peerAddr,
-			hasPeerSourceNodeID: true,
-			peerSourceNodeID:    peerNodeID,
-			exchangeID:          peerExchangeID,
-			sessionID:           sessionID,
-			peerInitiator:       true,
-		}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: peerExchangeID}
 
 		report := im.ReportData{
 			HasSubscription: true,
@@ -130,7 +123,7 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 		}
 
 		body := got[hdrLen:]
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), body)
+		plain, _, err := peerSess.Decrypt(&hdr, body)
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}
@@ -199,14 +192,9 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 			}
 			return nil, false
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
-		target := subTarget{
-			src:           peerAddr,
-			exchangeID:    42,
-			sessionID:     sessionID,
-			peerInitiator: true,
-		}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), sessionID: sessionID}, exchangeID: 42}
 
 		payload := im.ReportData{HasSubscription: true, SubscriptionID: 1}
 

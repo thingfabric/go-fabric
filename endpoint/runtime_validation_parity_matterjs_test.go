@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js
 // packages/node/test/endpoint/validation/RuntimeValidationTest.ts at
-// 862ad75f: device-type validation after construction — a child destroyed,
+// effbe2151: device-type validation after construction — a child destroyed,
 // a device type list changed, siblings made or unmade duplicates, a
 // condition asserted on the node endpoint, a refused addition, a later
 // addition in strict mode, off mode.
@@ -62,7 +62,7 @@ const (
 
 var brokenFridge = []string{"instanceCount device:TemperatureControlledCabinet", "instanceCount condition:Cooler"}
 
-// singleComponentModel: Composer allows at most one OnOffLight component
+// singleComponentModel is a Composer with room for one light
 // (RuntimeValidationTest.ts:68-87).
 func singleComponentModel() *dtLookups {
 	return syntheticModel(
@@ -75,10 +75,9 @@ func singleComponentModel() *dtLookups {
 	)
 }
 
-// guardedRootModel: RootNode requires a Widget carrying ColorControl under
-// its condition Guarded; Asserter asserts Guarded on the node endpoint,
-// DuplicateAsserter while it is a duplicate; Declarer declares ColorControl
-// a singleton (RuntimeValidationTest.ts:99-141).
+// guardedRootModel is for conditions that change while the node runs: what
+// RootNode needs depends on Guarded, and Guarded on which asserters are in the
+// tree (RuntimeValidationTest.ts:99-141).
 func guardedRootModel() *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"Duplicate"}},
@@ -323,7 +322,6 @@ func testDeviceTypeListChanges(t *testing.T) {
 		s, f, root := standardNode(t, DeviceTypeValidationWarn)
 		fridge, cabinets := fridgeOf(f, root, "fridge", 1)
 		s.mustPass()
-		// A node endpoint leaves the composition of the endpoints above it.
 		cabinets[0].deviceTypes = append(cabinets[0].deviceTypes, dtRootNode)
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(fridge), brokenFridge...)

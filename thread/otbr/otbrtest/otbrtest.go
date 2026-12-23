@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package otbrtest is an OpenThread Border Router's REST surface in
 // process, for the tests of thread/otbr and of the Thread Border Router
 // servers on it: an httptest server that answers the endpoints
 // thread/otbr reads and writes, after the recorded responses of matter.js
-// packages/thread-br-client/test/fixtures/otbr-rest/ at 862ad75f
+// packages/thread-br-client/test/fixtures/otbr-rest/ at effbe2151
 // (fixtures.go) and the routing mock of OtbrRestClientTest.ts
 // (MockOtbrServer, :51-94), with the behaviour of an ot-br-posix agent the
 // writes need: a Thread interface that attaches after an enable, a 409 for

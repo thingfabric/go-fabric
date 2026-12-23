@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -23,7 +23,7 @@ func TestSessionMissBurst_FiresAtThreshold(t *testing.T) {
 	now := time.Now()
 
 	// First seven misses must not emit — that's a normal MRP retransmit
-	// clutch (capped at four retries per Matter §4.11.2.1) plus a
+	// clutch (capped at four retries per Matter §4.12.8) plus a
 	// little headroom for cross-stack overlap.
 	for i := range sessionMissBurstThreshold - 1 {
 		if b.record(42, now.Add(time.Duration(i)*time.Millisecond)) {

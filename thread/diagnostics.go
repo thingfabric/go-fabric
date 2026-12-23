@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
 // The diagnostics of a Thread node, after matter.js
 // packages/thread-br-client/src/diagnostic/DiagnosticResponse.ts and the
-// record types of packages/thread-br-client/src/tlv/diag/ at 862ad75f.
+// record types of packages/thread-br-client/src/tlv/diag/ at effbe2151.
 // Only the records a border router's REST surface carries and the
 // ThreadNetworkDiagnostics server reads are here; their MeshCoP TLV codecs
 // (the decode/encode functions of tlv/diag/) are not, since MeshCoP stays
@@ -15,7 +15,7 @@ package thread
 // surface answers on /node/state and in /node (OtbrRestClient.ts:275-282,
 // "router", "leader", "child", "disabled"). It is the otDeviceRole that
 // connectedhomeip maps to the RoutingRole attribute
-// (DirectThreadNetworkDiagnosticsProvider.cpp:104-145 at 6170af84).
+// (DirectThreadNetworkDiagnosticsProvider.cpp:104-145 at 043d5633).
 type DeviceRole string
 
 // The roles of otDeviceRole.
@@ -29,8 +29,8 @@ const (
 
 // Attached reports whether the role is one of an attached node: neither
 // disabled nor detached — the completion an activation waits for (ADR
-// 0027 decision 4; GenericThreadBorderRouterDelegate.cpp:145-157 at
-// 6170af84 completes on kConnectivity_Established).
+// 0027 decision 4; GenericThreadBorderRouterDelegate.cpp:151-163 at
+// 043d5633 completes on kConnectivity_Established).
 func (r DeviceRole) Attached() bool {
 	switch r {
 	case RoleChild, RoleRouter, RoleLeader:

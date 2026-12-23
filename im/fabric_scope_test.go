@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -237,8 +237,7 @@ func copyElement(enc *tlv.Encoder, el tlv.Element, dec *tlv.Decoder) error {
 	return put(tlv.AnonymousTag(), el)
 }
 
-// sensitiveEvent is a record of a fabric-sensitive event: the IM layer
-// reads its FabricIndex field by name.
+// sensitiveEvent is the payload of a fabric-sensitive event.
 type sensitiveEvent struct{ FabricIndex datatype.FabricIndex }
 
 // indexlessEvent is a record without a FabricIndex (AccountLogin
@@ -248,7 +247,7 @@ type indexlessEvent struct{ Node datatype.NodeID }
 // TestEveryFabricSensitiveEventOfTheModelIsGated holds the event gate to
 // the generated table for every event of parity/schema.json whose access
 // is fabric-sensitive ("S"): a record of another fabric, and a record
-// without a FabricIndex, is not delivered; the reader's own is. An event
+// without a fabric, is not delivered; the reader's own is. An event
 // without the flag is delivered whatever its payload.
 func TestEveryFabricSensitiveEventOfTheModelIsGated(t *testing.T) {
 	t.Parallel()
@@ -276,7 +275,11 @@ func TestEveryFabricSensitiveEventOfTheModelIsGated(t *testing.T) {
 		for _, e := range c.Events {
 			path := ConcreteEventPath{Endpoint: 1, Cluster: datatype.ClusterID(c.ID), Event: datatype.EventID(e.ID), HasEndpoint: true, HasCluster: true, HasEvent: true}
 			report := func(payload any) EventReport {
-				return EventReport{Path: path, Number: 1, Priority: EventPriorityInfo, Data: AttributeValue{Value: payload}}
+				r := EventReport{Path: path, Number: 1, Priority: EventPriorityInfo, Data: AttributeValue{Value: payload}}
+				if e, ok := payload.(sensitiveEvent); ok {
+					r.Fabric, r.HasFabric = e.FabricIndex, true
+				}
+				return r
 			}
 			got := AuthorizeEventReports(context.Background(), auth, []EventReport{
 				report(sensitiveEvent{1}), report(indexlessEvent{}), report(sensitiveEvent{2}),

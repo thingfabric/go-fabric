@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
@@ -15,8 +15,8 @@ import (
 // TestDecodeRefusesADNThatIsNotAList re-encodes a certificate's Issuer
 // and then its Subject as a TLV structure instead of the list a Matter
 // DN is, as TC-JFADMIN-1.2 step 16 does to an ICAC
-// (`TC_JFADMIN_1_2.py:318-323` at 6170af84), and expects ErrMalformed:
-// chip's ChipDN::DecodeFromTLV requires kTLVType_List (CHIPCert.cpp:782),
+// (`TC_JFADMIN_1_2.py:319-323` at 043d5633), and expects ErrMalformed:
+// chip's ChipDN::DecodeFromTLV requires kTLVType_List (CHIPCert.cpp:784),
 // matter.js's DN schema is a list (TlvObject.ts:205-207 refuses another
 // type). The decoder accepted the structure, so an ICAC with such a
 // Subject reached the public-key check instead of InvalidICAC.

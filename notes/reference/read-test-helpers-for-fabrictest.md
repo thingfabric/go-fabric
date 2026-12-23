@@ -188,7 +188,7 @@ Bridge-only (no controller, no network): `bridgetest.EstablishSubscriptionTarget
 | Symbol | line | Note |
 |---|---|---|
 | `beforeEach` / `afterEach` / `after` hooks tracking `nodesOfCurrentTest`, fail run on leaked open nodes | 50 / 55 / 89 | module-level leak guard |
-| `class MockServerNode<T> extends ServerNode<T>` | 102 (doc 96-101: mock time, mock crypto, in-memory storage, simulated network host) | |
+| `class MockServerNode<T> extends ServerNode<T>` | 102 (doc 96-101: time and crypto mocked, storage in memory, the network simulated) | |
 | constructor overloads / impl | 111, 112, 113 | initializes MockTime, `MockCrypto(config.index)` :131, `NetworkSimulator` :140, default index 0x80 :123 |
 | `get matter()` | 159 | |
 | `get simulator()` | 166 | |
@@ -239,7 +239,7 @@ Also listed by `git grep -l MockTime`: packages/testing/src/{global-declarations
 | `export const MockTime = {` | 324 |
 | `activeImplementation` get | 327 |
 | `disable()` | 334 |
-| `enable()` ("Reverts to disabled for each test file") | 342 |
+| `enable()` (off again with the next test file) | 342 |
 | `reset(time = epoch)` (sets time, enables) | 350 |
 | `init()` (enable + reset if not enabled) | 363 |
 | `forceMacrotasks` get/set (default microtasks) | 375 / 379 |

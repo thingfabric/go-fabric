@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package testquality guards two habits that let a test pass without
 // testing anything (review II, phase 5a, unit tassert, guards G1 and G2).
@@ -78,11 +78,10 @@ var cannotFailLeft = map[string]string{}
 // that excuses no Test G1 counts fails, as a stale row of the other lists
 // does.
 var cannotFailAllowed = map[string]string{
-	"cluster/core/binding_test.go:TestBinding_ConcurrentReadWrite":                                                "race-only",
-	"cluster/core/network_commissioning_test.go:TestNetcomm_Concurrent_Race":                                      "race-only",
-	"controller/client/cache_internal_test.go:TestMemoryStoreConcurrent":                                          "race-only",
-	"endpoint/dispatcher_acl_test.go:TestTopologyDispatcher_ImplementsACLChecker":                                 "compile-time interface assertion",
-	"cluster/measurement/measurement_test.go:TestTemperatureServerDataVersion_ImplementsMatterClusterDataVersion": "compile-time interface assertion",
+	"cluster/core/binding_test.go:TestBinding_ConcurrentReadWrite":                "race-only",
+	"cluster/core/network_commissioning_test.go:TestNetcomm_Concurrent_Race":      "race-only",
+	"controller/client/cache_internal_test.go:TestMemoryStoreConcurrent":          "race-only",
+	"endpoint/dispatcher_acl_test.go:TestTopologyDispatcher_ImplementsACLChecker": "compile-time interface assertion",
 }
 
 // skipInRangeLeft are the G2a sites left, as "<file>:<func>" with the
@@ -161,16 +160,19 @@ var environmentSkips = map[string]int{
 
 	// A checkout or tool that is not there: matter.js, connectedhomeip,
 	// chip-tool, git, node, and MATTERJS_DIR for the ahead-of register.
-	"conformance/chiptool_smoke_test.go:TestChipToolPairingOnNetworkLong":      1,
-	"internal/chipdm/crosscheck_test.go:chipModel":                             1,
-	"internal/chipdm/levels_test.go:TestChipDataModelLevels":                   1,
-	"internal/chiptool/chipcoverage_test.go:TestChipPythonCasesCovered":        1,
-	"internal/chiptool/controller_test.go:resolveChipTool":                     1,
-	"internal/chiptool/matterjs_test.go:startMatterJSController":               2,
-	"schema/staleness_test.go:TestMatterJSSchemaStalenessAgainstLiveCheckout":  2,
-	"schema/timed_test.go:TestTimedInvokeParity":                               1,
-	"script/aheadcheck/aheadcheck_test.go:TestAheadcheckRegisterHoldsAtThePin": 2,
-	"script/aheadcheck/aheadcheck_test.go:newFixtureRepo":                      1,
+	"conformance/chiptool_smoke_test.go:TestChipToolPairingOnNetworkLong":                                          1,
+	"controller/attestation/pqcannexhcertificates_parity_matterjs_test.go:TestPqcAnnexHCertificatesParityMatterJS": 1, // the three fail in make pinned-examples-check
+	"secure/mattercert/certificates_pinned_parity_matterjs_test.go:TestCertificatesPinnedSetParityMatterJS":        1,
+	"secure/setup/qr_tlv_pinned_parity_matterjs_test.go:TestQrCodeTlvDataPinnedParityMatterJS":                     1,
+	"internal/chipdm/crosscheck_test.go:chipModel":                                                                 1,
+	"internal/chipdm/levels_test.go:TestChipDataModelLevels":                                                       1,
+	"internal/chiptool/chipcoverage_test.go:TestChipPythonCasesCovered":                                            1,
+	"internal/chiptool/controller_test.go:resolveChipTool":                                                         1,
+	"internal/chiptool/matterjs_test.go:startMatterJSController":                                                   2,
+	"schema/staleness_test.go:TestMatterJSSchemaStalenessAgainstLiveCheckout":                                      2,
+	"schema/timed_test.go:TestTimedInvokeParity":                                                                   1,
+	"script/aheadcheck/aheadcheck_test.go:TestAheadcheckRegisterHoldsAtThePin":                                     2,
+	"script/aheadcheck/aheadcheck_test.go:newFixtureRepo":                                                          1,
 
 	// The CHIP harness: a leg that runs only on request (docker, its image,
 	// the radio), a case the harness classes itself (manual, excluded,

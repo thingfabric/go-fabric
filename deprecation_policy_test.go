@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabric_test
 
@@ -279,8 +279,7 @@ func walkGoFiles(t *testing.T, root string, fn func(path string, src []byte)) {
 // hiddenBelow reports whether the directory path, named name, is a hidden
 // one below the walk's root: .git, .github, and .claude, whose worktrees
 // are other checkouts of the repository — read as this module's files they
-// answer for a branch that is not the one under test. The repository's
-// nested modules (ble/bluez and its siblings) are its own source and are
+// answer for another branch. The repository's
 // walked.
 func hiddenBelow(root, path, name string) bool {
 	return filepath.Clean(path) != filepath.Clean(root) && strings.HasPrefix(name, ".")

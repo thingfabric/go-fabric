@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFailSafeEndsWhenThePeerClosesThePASESession: a fail-safe armed over
@@ -16,7 +19,7 @@ import (
 // the fail-safe context on the arming session's closedByPeer
 // (packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151) and
 // connectedhomeip on the PASE session's release
-// (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84). The
+// (src/app/server/CommissioningWindowManager.cpp:676-690 at 043d5633). The
 // CASE case is connectedhomeip's: a fail-safe armed over CASE is left
 // alone, where matter.js would end it too (by_design BD-chip-FailSafeEndsOnPASECloseOnly).
 func TestFailSafeEndsWhenThePeerClosesThePASESession(t *testing.T) {
@@ -54,6 +57,43 @@ func TestFailSafeEndsWhenThePeerClosesThePASESession(t *testing.T) {
 			}
 			if !tc.expires {
 				gc.Ctl().ExpireFailSafe(context.Background())
+			}
+		})
+	}
+}
+
+// TestFailSafeOfAPASESession: the fail-safe belongs to the PASE session
+// whose arm started it, by the arm at the session's establishment or by its
+// ArmFailSafe; another session's extending it does not move it.
+func TestFailSafeOfAPASESession(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	overPASE := core.WithInvokeSessionID(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE}), 9)
+	for name, arm := range map[string]func(*core.GeneralCommissioning) error{
+		"armed at its establishment": func(gc *core.GeneralCommissioning) error { return gc.Ctl().ArmOnPaseSession(ctx, 9) },
+		"armed by its command": func(gc *core.GeneralCommissioning) error {
+			_, err := gc.MatterInvoke(overPASE, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			gc := newGencomm(t, core.GeneralCommissioningConfig{})
+			if err := arm(gc); err != nil {
+				t.Fatal(err)
+			}
+			if err := gc.Ctl().ArmOnPaseSession(ctx, 10); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []datatype.SessionID{0, 10} {
+				gc.Ctl().ExpireFailSafeOfPASESession(ctx, id)
+				if !gc.FailSafeArmed() {
+					t.Fatalf("the end of session %d ended the fail-safe session 9 armed", id)
+				}
+			}
+			gc.Ctl().ExpireFailSafeOfPASESession(ctx, 9)
+			if gc.FailSafeArmed() {
+				t.Error("armed after the end of the session that armed it")
 			}
 		})
 	}

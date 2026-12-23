@@ -9,5 +9,5 @@ at least 300 s; matter.js's own port treats the step as not applicable
 (`support/chip-testing/test/cert/TC-SU-2.7.test.ts:440-453`).
 
 - **Verdict:** not established; the deciding specification section is not available.
-- **Source spots:** `notes/handover.md:178-180`; `notes/parity/by_design.md` `BD-Matter-OTA-MirroredQuirks`.
+- **Source spots:** `notes/handover.md:178-180`; `notes/parity/by_design.md` `BD-Spec-OTARequestor-BDXIdleTimeOut`.
 - **Status:** parked until the specification section is read.

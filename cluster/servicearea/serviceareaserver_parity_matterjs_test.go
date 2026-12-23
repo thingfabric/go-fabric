@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/service-area/ServiceAreaServerTest.ts
 // at effbe2151: a robotic vacuum cleaner whose ServiceArea starts with or
@@ -132,8 +132,8 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		// matter.js's case puts area 2 on map 3, which supportedMaps does
 		// not list, and accepts it: #assertSupportedAreas does not check
 		// map membership (ServiceAreaServer.ts:94-147). This module
-		// follows connectedhomeip there and refuses it ("mapID SHALL be
-		// the ID of an entry from the SupportedMaps attribute",
+		// follows connectedhomeip there and refuses it: a MapID SHALL name
+		// a SupportedMaps entry (Application Cluster §1.17.5.4.2;
 		// ServiceAreaCluster.cpp:506-512 at 043d5633; R2-P6-fsm-1593, a
 		// divergence): the case runs with area 2 on map 1, and the
 		// map-3 form is refused.
@@ -168,7 +168,7 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 				locatedArea(4, 2, "Bedroom", 1, tagBedroom),
 			},
 		})
-		if !errors.Is(err, servicearea.ErrInvalidState) || !strings.Contains(err.Error(), "unique AreaInfo") {
+		if !errors.Is(err, servicearea.ErrInvalidState) || !strings.Contains(err.Error(), "same AreaInfo") {
 			t.Fatalf("createNode: %v, want ErrInvalidState for the equal AreaInfo", err)
 		}
 	})

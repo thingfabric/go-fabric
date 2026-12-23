@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im_test
 
@@ -14,9 +14,11 @@ import (
 
 // TestParityMatterJS_FabricFilterContextThreading verifies the
 // WithFabricFilter / FabricFilterFromContext roundtrip.
-// Mirrors matter.js InteractionServer.ts:startReadInteraction →
-// OnlineContext.forFabricFilteredRead + fabricIndex — the context must
-// carry the flag through the call stack unchanged.
+// Mirrors matter.js
+// packages/node/src/node/server/InteractionServer.ts:326 at effbe2151
+// (#executeReadInteraction builds the read's context with the request's
+// isFabricFiltered) — the context must carry the flag through the call
+// stack unchanged.
 func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 	t.Parallel()
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package logtrace implements the node's tracing port ([contract.Tracer],
 // node.Config.Tracer) on the standard library's log/slog: each span ends

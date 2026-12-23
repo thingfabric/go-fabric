@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -42,13 +42,8 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		var reportExch uint16
 		settle(t, "the ongoing report waiting for its StatusResponse", func() bool {
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					reportExch, found = uint16(ek.ExchangeID), true
-				}
-				return !found
-			})
+			key, found := r.dev.br.routing.reportWait(r.reportSID)
+			reportExch = uint16(key.ExchangeID)
 			return found
 		})
 
@@ -75,23 +70,22 @@ func TestFlushAfterAnAbortedOngoingReportSends(t *testing.T) {
 				return true
 			default:
 			}
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator && ek.ExchangeID != datatype.ExchangeID(reportExch) {
-					flushExch, found = uint16(ek.ExchangeID), true
+			for key := range onSession(&r.dev.br.routing.statusResponseWaits, r.reportSID) {
+				if key.Initiator && key.ExchangeID != datatype.ExchangeID(reportExch) {
+					flushExch = uint16(key.ExchangeID)
+					return true
 				}
-				return !found
-			})
-			return found
+			}
+			return false
 		})
 		if flushExch == 0 {
 			t.Fatal("the flush that waited for an aborted report sent nothing, as after a failed update")
 		}
-		if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(flushExch), true, contract.StatusSuccess) {
+		if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: r.reportSID, ExchangeID: datatype.ExchangeID(flushExch), Initiator: true}, contract.StatusSuccess) {
 			t.Fatal("the StatusResponse found no waiting flush report")
 		}
 		<-flushed
-		if _, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID); counted {
+		if _, counted := r.dev.br.failedUpdatesOf(r.sub.ID); counted {
 			t.Error("the aborted report was counted as a failed update")
 		}
 	})

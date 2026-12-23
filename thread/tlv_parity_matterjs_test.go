@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
 // A port of matter.js packages/protocol/test/thread/BasicTlvCodecTest.ts at
-// 862ad75f: walking and encoding the MeshCoP TLV stream, extended length
+// effbe2151: walking and encoding the MeshCoP TLV stream, extended length
 // included.
 
 import (
@@ -27,7 +27,7 @@ func mustHex(t *testing.T, s string) []byte {
 
 func wantTruncated(t *testing.T, err error) {
 	t.Helper()
-	if !errors.Is(err, ErrThreadTLV) || !strings.Contains(strings.ToLower(err.Error()), "truncated") {
+	if !errors.Is(err, ErrThreadTLV) || !strings.Contains(strings.ToLower(err.Error()), "cut off") && !strings.Contains(err.Error(), "truncated") {
 		t.Fatalf("err = %v, want a truncated ErrThreadTLV", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestBasicTlvCodecEncode(t *testing.T) {
 
 	t.Run("rejects a value larger than 0xFFFF bytes", func(t *testing.T) {
 		_, err := EncodeTLVs([]TLV{{Type: 0x05, Value: make([]byte, 0x10000)}})
-		if !errors.Is(err, ErrInvalidTLV) || !strings.Contains(strings.ToLower(err.Error()), "length") {
+		if !errors.Is(err, ErrInvalidTLV) || !strings.Contains(strings.ToLower(err.Error()), "0xffff") {
 			t.Fatalf("err = %v, want an ErrInvalidTLV naming the length", err)
 		}
 	})

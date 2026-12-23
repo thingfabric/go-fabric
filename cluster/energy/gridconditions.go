@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package energy
 
@@ -62,7 +62,7 @@ var (
 // ForecastConditions empty, as chip's instance starts
 // (electrical-grid-conditions-server.h:90-92). CurrentConditionsChanged
 // is emitted: chip generates it on every CurrentConditions change
-// (electrical-grid-conditions-server.cpp:142-143).
+// (electrical-grid-conditions-server.cpp:156-157).
 func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServer, error) {
 	initial := map[datatype.AttributeID]any{
 		egc.AttrLocalGenerationAvailable: nil,
@@ -81,7 +81,7 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 }
 
 // SetLocalGenerationAvailable records LocalGenerationAvailable; nil is
-// null (electrical-grid-conditions-server.cpp:93-115).
+// null (electrical-grid-conditions-server.cpp:107-129).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
@@ -102,7 +102,7 @@ func (s *GridConditionsServer) setLocalGenerationAvailable(ctx context.Context, 
 
 // validGridConditions holds a conditions entry to chip's checks: both
 // carbon levels in the enum, PeriodStart not after a non-null PeriodEnd
-// (electrical-grid-conditions-server.cpp:119-136).
+// (electrical-grid-conditions-server.cpp:133-150).
 func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 	if c.GridCarbonLevel > egc.ThreeLevelHigh || c.LocalCarbonLevel > egc.ThreeLevelHigh {
 		return spec.Errorf(contract.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum")
@@ -115,7 +115,7 @@ func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 
 // SetCurrentConditions records CurrentConditions — nil is null — and
 // emits CurrentConditionsChanged carrying them
-// (electrical-grid-conditions-server.cpp:117-163). Conditions chip's
+// (electrical-grid-conditions-server.cpp:131-177). Conditions chip's
 // checks refuse leave the attribute as it was.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
@@ -158,7 +158,7 @@ func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *spe
 }
 
 // SetForecastConditions records ForecastConditions, FORE only
-// (electrical-grid-conditions-server.cpp:165-174; the read refuses the
+// (electrical-grid-conditions-server.cpp:179-188; the read refuses the
 // attribute without the feature, :68-73). chip stores the list as given;
 // the generated server holds it to the definition's constraints — the
 // carbon levels' enum and at most 56 entries — but not to

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 //
 // A matter.js controller (../matter.js, CommissioningController) driven over
 // stdin/stdout, one JSON object per line each way: the second, independent

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingManagerTest.ts
-// at 862ad75f: the cases that run on the manager alone. The cases that need
+// at effbe2151: the cases that run on the manager alone. The cases that need
 // a commissioned node — the register queue before the node is online, two
 // Binding servers sharing one group session, the server check against a
 // client-only cluster, the fabric replacement — are in
@@ -197,7 +197,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		return deviceClients(t, dtOnOffLightSwitch)
 	}
 
-	// :179-209.
+	// BindingManagerTest.ts:179-209.
 	t.Run("resolves kind=client for remote nodeId — no emission until peer lifecycle.online fires", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
@@ -212,7 +212,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :292-325. `node instanceof ClientGroup` is the group sender of the
+	// BindingManagerTest.ts:292-325. `node instanceof ClientGroup` is the group sender of the
 	// entry's fabric and group.
 	t.Run("resolves kind=group for groupId set", func(t *testing.T) {
 		t.Parallel()
@@ -229,7 +229,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :477-497. The warning is ignoredEntryReason's (BindingManager.ts:707-720).
+	// BindingManagerTest.ts:477-497. The warning is ignoredEntryReason's (BindingManager.ts:707-720).
 	t.Run("rejects entry whose cluster filter is not in source's declared clientClusters", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
@@ -238,13 +238,13 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
 		}
-		want := []string{"Ignoring binding entry for cluster 0x1234: endpoint 1 has no client for this cluster declared"}
+		want := []string{"Binding entry ignored: no 0x1234 client on endpoint 1"}
 		if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, want) {
 			t.Errorf("warnings %q, want %q", got, want)
 		}
 	})
 
-	// :499-521. The switch declares OnOffClient but serves no OnOff.
+	// BindingManagerTest.ts:499-521. The switch declares OnOffClient but serves no OnOff.
 	t.Run("kind=server rejects when target endpoint lacks the cluster server", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
@@ -253,13 +253,13 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
 		}
-		want := []string{"Self-binding references cluster not installed as server on target endpoint"}
+		want := []string{"Binding entry names a cluster its endpoint of this node does not serve"}
 		if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, want) {
 			t.Errorf("warnings %q, want %q", got, want)
 		}
 	})
 
-	// :523-552. `sourceEp.behaviors.require(OnOffServer)` after the node
+	// BindingManagerTest.ts:523-552. `sourceEp.behaviors.require(OnOffServer)` after the node
 	// is up: the manager asks the topology at resolution time.
 	t.Run("kind=server accepts a cluster server added to the endpoint at runtime via behaviors.require", func(t *testing.T) {
 		t.Parallel()
@@ -275,7 +275,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :690-703. provisionGroupKey, then the group remapped to key set
+	// BindingManagerTest.ts:690-703. provisionGroupKey, then the group remapped to key set
 	// 0x1a2, which the fabric does not hold, and back.
 	t.Run("kind=group establishes once when several key changes arrive together", func(t *testing.T) {
 		t.Parallel()
@@ -292,7 +292,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :705-717. disposeServer is Detach.
+	// BindingManagerTest.ts:705-717. disposeServer is Detach.
 	t.Run("kind=group does not resolve a waiting entry after its server was disposed", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
@@ -307,7 +307,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :733-756. The key goes away while the group peer is registered —
+	// BindingManagerTest.ts:733-756. The key goes away while the group peer is registered —
 	// here inside the group sender's lookup.
 	t.Run("kind=group does not resolve when the key is withdrawn while the group is being registered", func(t *testing.T) {
 		t.Parallel()
@@ -322,7 +322,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :758-790. The unregister of group 48 arrives while its group peer is
+	// BindingManagerTest.ts:758-790. The unregister of group 48 arrives while its group peer is
 	// registered — here while the group sender's lookup runs; the entry of
 	// group 49 keeps the source endpoint's record alive.
 	t.Run("kind=group does not resolve an entry unregistered while its group is being registered", func(t *testing.T) {
@@ -357,7 +357,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :854-884. The client behaviors matter.js installs on the
+	// BindingManagerTest.ts:854-884. The client behaviors matter.js installs on the
 	// materialised endpoint are the resolution's Clients.
 	t.Run("kind=client installs declared client behaviors on the materialized endpoint", func(t *testing.T) {
 		t.Parallel()
@@ -383,12 +383,12 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 // (BindingManager.ts:547-567, binding/resolve.go selectClientClusters).
 func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 	t.Parallel()
-	// switchWithMoreClients (:887-891).
+	// switchWithMoreClients (BindingManagerTest.ts:887-891).
 	moreClients := func(t *testing.T) []datatype.ClusterID {
 		t.Helper()
 		return deviceClients(t, dtOnOffLightSwitch, clGroups, clOTAProvider, clWebRTCProvider)
 	}
-	// resolveClientEntry (:893-913): a remote entry on endpoint 1, the peer
+	// resolveClientEntry (BindingManagerTest.ts:893-913): a remote entry on endpoint 1, the peer
 	// online.
 	resolveClientEntry := func(t *testing.T, clients []datatype.ClusterID, cluster datatype.ClusterID, hasCluster bool) *harness {
 		t.Helper()
@@ -404,7 +404,7 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 		h.flush()
 		return h
 	}
-	// warningsFor (:966-993): the warnings of a remote entry on endpoint 1.
+	// warningsFor (BindingManagerTest.ts:966-993): the warnings of a remote entry on endpoint 1.
 	warningsFor := func(t *testing.T, clients []datatype.ClusterID, cluster datatype.ClusterID, hasCluster bool) []string {
 		t.Helper()
 		h := resolveClientEntry(t, clients, cluster, hasCluster)
@@ -452,37 +452,37 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 	t.Run("rejects an entry filtered to a client whose cluster chooses its peer, saying so", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, moreClients(t), clOTAProvider, true),
-			"Ignoring binding entry for cluster OtaSoftwareUpdateProvider: we never use this client through a binding")
+			"Binding entry ignored: a binding does not direct the OtaSoftwareUpdateProvider client")
 	})
 
 	t.Run("names both clusters when an entry matches only several clients a binding never directs", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, deviceClients(t, dtOnOffLight, clOTAProvider, clWebRTCProvider), 0, false),
-			"Ignoring binding entry for clusters OtaSoftwareUpdateProvider, WebRtcTransportProvider: we never use these clients through a binding")
+			"Binding entry ignored: the clients OtaSoftwareUpdateProvider, WebRtcTransportProvider choose their peers without one")
 	})
 
 	t.Run("says so when an entry without a cluster reaches an endpoint without client clusters", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, deviceClients(t, dtOnOffLight), 0, false),
-			"Ignoring binding entry: endpoint 1 has no client cluster declared")
+			"Binding entry ignored: endpoint 1 declares no client")
 	})
 
 	t.Run("names a cluster the model does not define by its ID", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, deviceClients(t, dtOnOffLight), 0xfff1fc01, true),
-			"Ignoring binding entry for cluster 0xfff1fc01: endpoint 1 has no client for this cluster declared")
+			"Binding entry ignored: no 0xfff1fc01 client on endpoint 1")
 	})
 
 	t.Run("rejects an entry for a cluster the endpoint has no client for, naming the cluster", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, moreClients(t), clLevelControl, true),
-			"Ignoring binding entry for cluster LevelControl: endpoint 1 has no client for this cluster declared")
+			"Binding entry ignored: no LevelControl client on endpoint 1")
 	})
 
 	t.Run("rejects an entry of an endpoint whose only clients choose their peer, saying so", func(t *testing.T) {
 		t.Parallel()
 		expectWarnings(t, warningsFor(t, deviceClients(t, dtCameraController), 0, false),
-			"Ignoring binding entry for cluster WebRtcTransportProvider: we never use this client through a binding")
+			"Binding entry ignored: a binding does not direct the WebRtcTransportProvider client")
 	})
 
 	t.Run("leaves a client whose cluster chooses its peer off a bound group", func(t *testing.T) {
@@ -516,7 +516,7 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		return deviceClients(t, dtOnOffLightSwitch)
 	}
 
-	// :1154-1178. `node.peers.get(groupAddress)` is the group sender's
+	// BindingManagerTest.ts:1154-1178. `node.peers.get(groupAddress)` is the group sender's
 	// lookup.
 	t.Run("registers no group until something observes", func(t *testing.T) {
 		t.Parallel()
@@ -610,7 +610,7 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1315-1331. After Close the worker is gone; OnEstablished queues no
+	// BindingManagerTest.ts:1315-1331. After Close the worker is gone; OnEstablished queues no
 	// wake.
 	t.Run("resolves no dormant entry after the manager closed", func(t *testing.T) {
 		t.Parallel()
@@ -629,12 +629,12 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		h := switchHarness(t, switchClients(t), false, nil)
 		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(9))
 		h.flush()
-		if got, want := h.log.reasons(slog.LevelWarn), []string{"Self-binding to non-existent endpoint"}; !slices.Equal(got, want) {
+		if got, want := h.log.reasons(slog.LevelWarn), []string{"Binding entry names no endpoint of this node"}; !slices.Equal(got, want) {
 			t.Fatalf("warnings %q, want %q", got, want)
 		}
 		h.m.Register(datatype.EndpointNumber(paritySwitchEP), bindingdef.TargetStruct{FabricIndex: 1, Node: new(parityNode + 1)})
 		h.flush()
-		want := []string{"Self-binding to non-existent endpoint", "Client binding entry missing endpoint"}
+		want := []string{"Binding entry names no endpoint of this node", "Client binding entry missing endpoint"}
 		if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, want) {
 			t.Fatalf("warnings %q, want %q", got, want)
 		}

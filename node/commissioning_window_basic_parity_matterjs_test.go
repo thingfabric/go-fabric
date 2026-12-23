@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -33,8 +33,7 @@ func (r openBasicWindowRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 var openBasicCommissioningWindowPath = im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x01}
 
 // TestCommissioningWindowLifetime_AdministratorBasicWindow ports
-// CommissioningWindowLifetimeTest.ts "replaces a window the node opened
-// itself with an administrator's basic window" (:157-176 at effbe2151): on a
+// CommissioningWindowLifetimeTest.ts:157-176 at effbe2151: on a
 // node with the Basic feature (BasicCapableRootEndpoint there,
 // node.Commissioning.BasicCommissioning here) the administrator's
 // OpenBasicCommissioningWindow replaces the node's own window, the window
@@ -61,7 +60,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if cluster.Status != admdef.CommissioningWindowStatusBasicWindowOpen || cluster.AdminFabricIsNull {
+	if cluster.Status != admdef.CommissioningWindowStatusBasicWindowOpen || cluster.AdminFabricIndex == 0 {
 		t.Errorf("cluster window %+v, want BasicWindowOpen by the administrator's fabric", cluster)
 	}
 	// The facade names it so, not WindowEnhanced (issue 539).

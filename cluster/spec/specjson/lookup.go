@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specjson
 
@@ -92,7 +92,7 @@ func lookup(cluster datatype.ClusterID) (*spec.Cluster, error) {
 // for any cluster, a registered one or not, to its cluster-independent
 // type — the order spec.DecodeAttribute takes. matter.js resolves a
 // global by its cluster-independent schema on an unknown cluster
-// (packages/protocol/src/action/client/InputChunk.ts:106-109 at db91886c)
+// (packages/protocol/src/action/client/InputChunk.ts:106-109 at effbe2151)
 // and seeds a known cluster's attributes with the same schemas (:99)
 // except FeatureMap, which it resolves per cluster with that cluster's bit
 // names (:76-79); here FeatureMap takes the cluster-independent bitmap

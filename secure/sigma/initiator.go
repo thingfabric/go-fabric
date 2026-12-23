@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -32,14 +32,15 @@ var ErrUnexpectedSigma2Resume = errors.New("sigma: unexpected Sigma2_Resume")
 //
 // [NewPeerInitiator] builds it to reach a peer on its own fabric: it
 // derives the destination id from the Sigma1 random as Matter
-// §4.13.2.4.2 requires, offers resumption when it holds a record, and
+// §4.14.2.4 requires, offers resumption when it holds a record, and
 // binds the responder's NOC to the node and fabric it meant to reach.
 // There is no initiator without that binding (review wave B, #74).
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:pair.
 type Initiator struct {
-	// mu guards the handshake state below: the ephemeral key, the session
-	// id and what Sigma1–Sigma3 accumulate.
+	// mu guards the state and what the steps leave in it. What Sigma1 was made
+	// of, the ephemeral private key aside, stays as it is once
+	// GenerateSigma1 returned, and a later step reads it without mu.
 	mu sync.Mutex
 
 	identity    *Identity
@@ -76,6 +77,9 @@ type initiatorState uint8
 const (
 	initiatorStateInit initiatorState = iota
 	initiatorStateSigma1Sent
+	// initiatorStateSigma2Step: a Sigma2 is being judged, without i.mu
+	// ([Initiator.ProcessSigma2Bytes]).
+	initiatorStateSigma2Step
 	initiatorStateFinished
 	initiatorStateFailed
 )
@@ -94,7 +98,7 @@ type InitiatorConfig struct {
 	// PeerNodeID is the operational node id of the responder.
 	PeerNodeID datatype.NodeID
 	// RootPublicKey is the 65-byte uncompressed fabric root key; it is an
-	// input of the destination id (Matter §4.13.2.4.2).
+	// input of the destination id (Matter §4.14.2.4).
 	RootPublicKey []byte
 	// Resumption, when non-nil, makes Sigma1 offer session resumption with
 	// the record's id and shared secret. matter.js looks the record up by
@@ -201,110 +205,152 @@ func (i *Initiator) GenerateSigma1() ([]byte, error) {
 }
 
 // resumeSalt concatenates the initiator random and a resumption id, the
-// salt of every resumption KDF (Matter §4.13.2.4).
+// salt of every resumption KDF (Matter §4.14.2.6).
 func resumeSalt(random [RandomSize]byte, resumptionID []byte) []byte {
 	out := make([]byte, 0, RandomSize+len(resumptionID))
 	out = append(out, random[:]...)
 	return append(out, resumptionID...)
 }
 
-// ProcessSigma2Bytes decodes the responder's Sigma2 wire payload and
-// produces the Sigma3 bytes. The Sigma3 key salt hashes the Sigma2 as
-// received, so the wire bytes are the input, never a re-encoded struct.
-// A call before [Initiator.GenerateSigma1] is [ErrSessionState]; a payload
-// that does not decode is refused without changing the handshake state.
+// ProcessSigma2Bytes takes the responder's Sigma2 as it came over the wire —
+// the later keys hash it — and returns the Sigma3 that answers it. Whatever it
+// refuses, one that does not decode included, ends the handshake. Before
+// [Initiator.GenerateSigma1], and for a second Sigma2, also one that comes while
+// the first is judged, it is [ErrSessionState] and changes nothing.
+//
+// The Sigma2 is judged without the initiator's lock: the verifier and the
+// signer are the host's.
 func (i *Initiator) ProcessSigma2Bytes(raw []byte) ([]byte, error) {
-	return i.processSigma2(raw)
+	i.mu.Lock()
+	if i.state != initiatorStateSigma1Sent {
+		i.mu.Unlock()
+		return nil, fmt.Errorf("%w: no Sigma2 is awaited", ErrSessionState)
+	}
+	// The ephemeral private key serves this step and no other; dropping the
+	// reference is all Go allows.
+	ephPriv := i.ephPriv
+	i.ephPriv = nil
+	i.state = initiatorStateSigma2Step
+	i.mu.Unlock()
+
+	var out *sigma2Outcome
+	// A step that does not come to its end, a panic of the host's included,
+	// ends the handshake.
+	defer func() {
+		i.mu.Lock()
+		defer i.mu.Unlock()
+		if out == nil {
+			i.state = initiatorStateFailed
+			return
+		}
+		i.sigma3Bytes, i.keys = out.sigma3, out.keys
+		i.peerSessionID, i.peerSessionParams = out.peerSessionID, out.peerSessionParams
+		i.peerCATs, i.peerNOC = out.peerCATs, out.peerNOC
+		i.shared, i.resumptionID, i.resumed = out.shared, out.resumptionID, false
+		i.state = initiatorStateFinished
+	}()
+	accepted, err := i.judgeSigma2(raw, ephPriv)
+	if err != nil {
+		return nil, err
+	}
+	out = accepted
+	return out.sigma3, nil
 }
 
-// processSigma2 mirrors matter.js CaseClient.ts:#doPair (full handshake
-// branch): derive S2K, decrypt TBE2, verify the responder's NOC and its
-// transcript signature, bind the NOC to the expected node and fabric,
-// then build Sigma3 and the session keys.
-func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.state != initiatorStateSigma1Sent {
-		return nil, fmt.Errorf("%w: GenerateSigma1 must run first", ErrSessionState)
-	}
+// sigma2Outcome is the session an accepted Sigma2 leads to, and the Sigma3 that
+// says so.
+type sigma2Outcome struct {
+	sigma3            []byte
+	keys              SessionKeys
+	peerSessionID     datatype.SessionID
+	peerSessionParams *sessionparams.Parameters
+	peerCATs          []uint32
+	peerNOC           []byte
+	shared            []byte
+	resumptionID      []byte
+}
+
+// judgeSigma2 decrypts and verifies the responder's Sigma2, makes the Sigma3
+// and derives the session keys. It changes nothing of the initiator. The
+// certificate chain is verified first, so nothing else of the certificate is
+// used before the fabric vouches for it; matter.js makes the same checks with
+// the chain last
+// (packages/protocol/src/session/case/CaseClient.ts:290-314 at effbe2151).
+func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (out *sigma2Outcome, err error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
+	// S2K, S3K, the salts that carry the IPK and the session-key material
+	// end with this step on every way out; one without an outcome, a panic of
+	// the host's verifier or signer included, takes the shared secret with it
+	// ([zero]).
+	var sc scrub
+	defer sc.wipe()
+	var shared []byte
+	defer func() {
+		if out == nil {
+			secretHook("sharedSecret", shared)
+			zero(shared)
+		}
+	}()
 	sigma2, err := UnmarshalSigma2(sigma2Bytes)
 	if err != nil {
 		return nil, err
 	}
-	// S2K, S3K, the salts that carry the IPK and the session-key material
-	// end with this step on every way out; a failure takes the shared
-	// secret with it ([zero]).
-	var sc scrub
-	defer sc.wipe()
-	var shared []byte
-	fail := func(err error) ([]byte, error) {
-		secretHook("sharedSecret", shared)
-		zero(shared)
-		i.ephPriv = nil
-		i.state = initiatorStateFailed
-		return nil, err
-	}
 	if err := validatePoint(sigma2.ResponderEphPubKey); err != nil {
-		return fail(err)
+		return nil, err
 	}
 
 	respECDH, err := ecdh.P256().NewPublicKey(sigma2.ResponderEphPubKey)
 	if err != nil {
-		return fail(fmt.Errorf("%w: %v", ErrInvalidPoint, err)) //nolint:errorlint // intentional double-wrap
+		return nil, fmt.Errorf("%w: %v", ErrInvalidPoint, err) //nolint:errorlint // intentional double-wrap
 	}
-	shared, err = ecdhSharedSecret(i.ephPriv, respECDH)
+	shared, err = ecdhSharedSecret(ephPriv, respECDH)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
-	// The ephemeral private key has served; dropping the reference is
-	// all Go allows.
-	i.ephPriv = nil
-
 	// S2K per Matter §4.14.2.3:
 	// salt = IPK || responderRandom || responderEphPubKey || SHA256(sigma1)
 	salt2 := sc.add("sigma2.salt", sigma2Salt(i.identity.IPK[:], sigma2.ResponderRandom[:], sigma2.ResponderEphPubKey, i.sigma1Bytes))
 	s2k, err := hkdfDerive(shared, salt2, HKDFInfoSigma2, SessionKeySize)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sc.add("sigma2.s2k", s2k)
 	// AES-CCM AAD is empty for Sigma2/Sigma3; the transcript binding rides
 	// in the salt (matter.js `crypto.decrypt(key, data, nonce)`).
 	cipher, err := aesccm.New(s2k)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	plain, err := cipher.Open(nil, nonceTBE2, sigma2.Encrypted2, nil)
 	if err != nil {
-		return fail(fmt.Errorf("%w: %w", ErrUnauthenticated, err))
+		return nil, fmt.Errorf("%w: %w", ErrUnauthenticated, err)
 	}
 	tbe2, err := unmarshalTBE2(plain)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 
 	peer, err := i.verifier.Verify(tbe2.ResponderNOC, tbe2.ResponderICAC)
 	if err != nil {
-		return fail(fmt.Errorf("%w: %w", ErrSignatureInvalid, err))
+		return nil, fmt.Errorf("%w: %w", ErrSignatureInvalid, err)
 	}
 	if err := verifyTranscript(peer.PublicKey, tbe2.Signature, tbe2.ResponderNOC, tbe2.ResponderICAC, sigma2.ResponderEphPubKey, i.ephPubBytes); err != nil {
-		return fail(err)
+		return nil, err
 	}
 
 	// matter.js CaseClient.ts:#doPair checks the NOC subject's node id
 	// and fabric id against the peer it set out to reach, after the
 	// signature and before Sigma3.
 	if peer.NodeID != i.peerNodeID {
-		return fail(fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID))
+		return nil, fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID)
 	}
 	if peer.FabricID != i.identity.FabricID {
-		return fail(fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID))
+		return nil, fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID)
 	}
 	// The responder's CATs, lifted from its now-authenticated NOC, are
 	// the subject CATs of requests it sends over this session
 	// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
 	// the same way, and matter.js does since #4884:
-	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at db91886c).
+	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at effbe2151).
 	var peerCATs []uint32
 	if len(peer.CATs) > 0 {
 		peerCATs = append([]uint32(nil), peer.CATs...)
@@ -314,7 +360,7 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 	// respEph) per Matter §4.14.2.3.
 	mySig, err := signTranscript(i.identity.Signer, i.identity.NOC, i.identity.ICAC, i.ephPubBytes, sigma2.ResponderEphPubKey)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	tbe3Bytes := marshalTBE3(TBE3Plaintext{
 		InitiatorNOC:  i.identity.NOC,
@@ -326,42 +372,42 @@ func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint
 	salt3 := sc.add("sigma3.salt", sigma3Salt(i.identity.IPK[:], i.sigma1Bytes, sigma2Bytes))
 	s3k, err := hkdfDerive(shared, salt3, HKDFInfoSigma3, SessionKeySize)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sc.add("sigma3.s3k", s3k)
 	enc, err := aesccm.New(s3k)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	enc3, err := enc.Seal(nil, nonceTBE3, tbe3Bytes, nil)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
-	i.sigma3Bytes = Sigma3{Encrypted3: enc3}.Marshal()
+	sigma3Bytes := Sigma3{Encrypted3: enc3}.Marshal()
 
 	// Secure-session salt = IPK || SHA256(sigma1 || sigma2 || sigma3).
-	finalSalt := sc.add("sessionKeys.salt", sessionKeysSalt(i.identity.IPK[:], i.sigma1Bytes, sigma2Bytes, i.sigma3Bytes))
+	finalSalt := sc.add("sessionKeys.salt", sessionKeysSalt(i.identity.IPK[:], i.sigma1Bytes, sigma2Bytes, sigma3Bytes))
 	final, err := hkdfDerive(shared, finalSalt, HKDFInfoSessionKeys, FinalKeyMaterialSize)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	sc.add("sessionKeyMaterial", final)
-	copy(i.keys.I2RKey[:], final[0:SessionKeySize])
-	copy(i.keys.R2IKey[:], final[SessionKeySize:2*SessionKeySize])
-	copy(i.keys.AttestationChallenge[:], final[2*SessionKeySize:3*SessionKeySize])
-
-	i.peerSessionID = sigma2.ResponderSessionID
-	if sigma2.SessionParams != nil {
-		sp := *sigma2.SessionParams
-		i.peerSessionParams = &sp
+	out = &sigma2Outcome{
+		sigma3: sigma3Bytes, peerSessionID: sigma2.ResponderSessionID, peerSessionParams: sigma2.SessionParams,
+		peerCATs: peerCATs, peerNOC: tbe2.ResponderNOC, shared: shared, resumptionID: tbe2.ResumptionID,
 	}
-	i.peerCATs = peerCATs
-	i.peerNOC = append([]byte(nil), tbe2.ResponderNOC...)
-	i.shared = shared
-	i.resumptionID = append([]byte(nil), tbe2.ResumptionID...)
-	i.resumed = false
-	i.state = initiatorStateFinished
-	return i.sigma3Bytes, nil
+	copy(out.keys.I2RKey[:], final[0:SessionKeySize])
+	copy(out.keys.R2IKey[:], final[SessionKeySize:2*SessionKeySize])
+	copy(out.keys.AttestationChallenge[:], final[2*SessionKeySize:3*SessionKeySize])
+	return out, nil
+}
+
+// failLocked ends the handshake with err: a step that failed is the last one,
+// and the ephemeral private key goes with it. Caller holds i.mu.
+func (i *Initiator) failLocked(err error) error {
+	i.ephPriv = nil
+	i.state = initiatorStateFailed
+	return err
 }
 
 // ProcessSigma2Resume consumes the responder's Sigma2_Resume wire payload.
@@ -379,13 +425,11 @@ func (i *Initiator) ProcessSigma2Resume(raw []byte) error {
 		return fmt.Errorf("%w: GenerateSigma1 must run first", ErrSessionState)
 	}
 	if i.resumption == nil {
-		i.state = initiatorStateFailed
-		return ErrUnexpectedSigma2Resume
+		return i.failLocked(ErrUnexpectedSigma2Resume)
 	}
 	s2r, err := UnmarshalSigma2Resume(raw)
 	if err != nil {
-		i.state = initiatorStateFailed
-		return err
+		return i.failLocked(err)
 	}
 	rec := i.resumption
 	// The resumption key and the session-key material end here on every
@@ -395,18 +439,15 @@ func (i *Initiator) ProcessSigma2Resume(raw []byte) error {
 	i.ephPriv = nil
 	resumeKey, err := hkdfDerive(rec.SharedSecret, resumeSalt(i.random, s2r.ResumptionID), HKDFInfoSigma2Resume, SessionKeySize)
 	if err != nil {
-		i.state = initiatorStateFailed
-		return fmt.Errorf("sigma resume: KDFSR2: %w", err)
+		return i.failLocked(fmt.Errorf("sigma resume: KDFSR2: %w", err))
 	}
 	sc.add("resume.s2rk", resumeKey)
 	if !verifyResumeMIC(resumeKey, s2r.Sigma2ResumeMIC, nonceResume2MIC) {
-		i.state = initiatorStateFailed
-		return fmt.Errorf("%w: sigma2ResumeMIC", ErrUnauthenticated)
+		return i.failLocked(fmt.Errorf("%w: sigma2ResumeMIC", ErrUnauthenticated))
 	}
 	final, err := hkdfDerive(rec.SharedSecret, resumeSalt(i.random, rec.ResumptionID), HKDFInfoSessionResumptionKeys, FinalKeyMaterialSize)
 	if err != nil {
-		i.state = initiatorStateFailed
-		return fmt.Errorf("sigma resume: session keys: %w", err)
+		return i.failLocked(fmt.Errorf("sigma resume: session keys: %w", err))
 	}
 	sc.add("resume.sessionKeyMaterial", final)
 	copy(i.keys.I2RKey[:], final[0:SessionKeySize])
@@ -504,120 +545,35 @@ func (i *Initiator) Result() (InitiatorResult, bool) {
 	return res, true
 }
 
-// UnmarshalSigma2 decodes a Matter TLV Sigma2 (Matter §4.14.2.3). Unknown
-// optional tags are skipped. Mirrors matter.js
-// packages/protocol/src/session/case/CaseMessages.ts:TlvCaseSigma2.
+// UnmarshalSigma2 decodes a Sigma2; a refusal is [ErrSessionState]. The members
+// are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:41-47 at effbe2151).
 func UnmarshalSigma2(b []byte) (Sigma2, error) {
 	var s Sigma2
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return s, fmt.Errorf("%w: sigma2 open struct: %w", ErrSessionState, err)
-	}
-	seen := 0
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return s, fmt.Errorf("%w: sigma2 next: %w", ErrSessionState, err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			if len(val.octets) != RandomSize {
-				return s, fmt.Errorf("%w: sigma2 random length=%d", ErrSessionState, len(val.octets))
-			}
-			copy(s.ResponderRandom[:], val.octets)
-			seen |= 1
-		case 2:
-			id, err := sessionIDOf(val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2 responderSessionId: %w", ErrSessionState, err)
-			}
-			s.ResponderSessionID = id
-			seen |= 2
-		case 3:
-			if len(val.octets) != EphPubKeySize {
-				return s, fmt.Errorf("%w: sigma2 ephPub length=%d", ErrSessionState, len(val.octets))
-			}
-			s.ResponderEphPubKey = append([]byte(nil), val.octets...)
-			seen |= 4
-		case 4:
-			s.Encrypted2 = append([]byte(nil), val.octets...)
-			seen |= 8
-		case 5:
-			sp, err := sessionParamsOf(dec, val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2 sessionParams: %w", ErrSessionState, err)
-			}
-			s.SessionParams = &sp
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return s, fmt.Errorf("%w: sigma2 skip tag=%d: %w", ErrSessionState, tag, err)
-				}
-			}
-		}
-	}
-	if seen != 15 {
-		return s, fmt.Errorf("%w: sigma2 missing mandatory field (mask=%04b)", ErrSessionState, seen)
+	if err := decodeStruct(b,
+		octets32(1, "responderRandom", &s.ResponderRandom),
+		sessionID(2, "responderSessionId", &s.ResponderSessionID),
+		octetsN(3, "responderEphPubKey", EphPubKeySize, &s.ResponderEphPubKey),
+		octets(4, "encrypted2", &s.Encrypted2),
+		sessionParams(5, &s.SessionParams),
+	); err != nil {
+		return s, fmt.Errorf("%w: sigma2: %w", ErrSessionState, err)
 	}
 	return s, nil
 }
 
-// UnmarshalSigma2Resume decodes a Matter TLV Sigma2_Resume (Matter
-// §4.14.2.3). Mirrors matter.js CaseMessages.ts:TlvCaseSigma2Resume.
+// UnmarshalSigma2Resume decodes a Sigma2_Resume; a refusal is
+// [ErrSessionState]. The members are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:51-56 at effbe2151).
 func UnmarshalSigma2Resume(b []byte) (Sigma2Resume, error) {
 	var s Sigma2Resume
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return s, fmt.Errorf("%w: sigma2resume open struct: %w", ErrSessionState, err)
-	}
-	seen := 0
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return s, fmt.Errorf("%w: sigma2resume next: %w", ErrSessionState, err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			if len(val.octets) != ResumptionIDSize {
-				return s, fmt.Errorf("%w: sigma2resume resumptionId length=%d", ErrSessionState, len(val.octets))
-			}
-			s.ResumptionID = append([]byte(nil), val.octets...)
-			seen |= 1
-		case 2:
-			if len(val.octets) != aesccm.TagSize {
-				return s, fmt.Errorf("%w: sigma2resume mic length=%d", ErrSessionState, len(val.octets))
-			}
-			s.Sigma2ResumeMIC = append([]byte(nil), val.octets...)
-			seen |= 2
-		case 3:
-			id, err := sessionIDOf(val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2resume responderSessionId: %w", ErrSessionState, err)
-			}
-			s.ResponderSessionID = id
-			seen |= 4
-		case 4:
-			sp, err := sessionParamsOf(dec, val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2resume sessionParams: %w", ErrSessionState, err)
-			}
-			s.SessionParams = &sp
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return s, fmt.Errorf("%w: sigma2resume skip tag=%d: %w", ErrSessionState, tag, err)
-				}
-			}
-		}
-	}
-	if seen != 7 {
-		return s, fmt.Errorf("%w: sigma2resume missing mandatory field (mask=%03b)", ErrSessionState, seen)
+	if err := decodeStruct(b,
+		octetsN(1, "resumptionId", ResumptionIDSize, &s.ResumptionID),
+		octetsN(2, "sigma2ResumeMic", aesccm.TagSize, &s.Sigma2ResumeMIC),
+		sessionID(3, "responderSessionId", &s.ResponderSessionID),
+		sessionParams(4, &s.SessionParams),
+	); err != nil {
+		return s, fmt.Errorf("%w: sigma2resume: %w", ErrSessionState, err)
 	}
 	return s, nil
 }

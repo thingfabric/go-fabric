@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 // The WiFiNetworkDiagnostics test event triggers, connectedhomeip's values
-// (src/app/clusters/wifi-network-diagnostics-server/WiFiDiagnosticsTestEventTriggerHandler.h:47-55 at 6170af84; handler :67-75).
+// (src/app/clusters/wifi-network-diagnostics-server/WiFiDiagnosticsTestEventTriggerHandler.h:47-55 at 043d5633; handler WiFiDiagnosticsTestEventTriggerHandler.h:67-75).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -15,7 +15,7 @@ const (
 )
 
 // The IcdManagement test event triggers, connectedhomeip's values
-// (src/app/icd/server/ICDManager.cpp:34-42 at 6170af84; handler :985-1022).
+// (src/app/icd/server/ICDManager.cpp:34-42 at 043d5633; handler ICDManager.cpp:990-1027).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.

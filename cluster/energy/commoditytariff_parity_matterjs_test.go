@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/commodity-tariff/CommodityTariffServerTest.ts
-// at 862ad75f.
+// at effbe2151.
 //
 // matter.js's CommodityTariffServer is the generated behavior
 // (CommodityTariffServer.ts:17) on a MockServerNode whose every attribute
-// starts null (NullState, :11-29); the cases write state with setStateOf
-// and read it back, which exercises the managed state's struct defaults
-// (matter.js #4386: a struct write fills in only a default the cluster
-// supports). The Go server's write is UpdateTariff, chip's tariff update
-// (BD-chip-Commodity-ServerChoices): it carries a whole tariff — TariffInfo,
-// DayEntries, TariffComponents and TariffPeriods are required
-// (ErrTariffMissing) — so the day entry the case writes arrives in the
-// smallest tariff chip accepts, and the read is MatterRead of DayEntries.
-// The two cases where chip's update validation refuses what matter.js's
-// state fills in are missing (the register names why).
+// starts null (NullState, CommodityTariffServerTest.ts:11-29); the cases
+// write state with setStateOf and read it back, which exercises the managed
+// state's struct defaults (matter.js #4386: a struct write fills in only a
+// default the cluster supports). The Go server's write is UpdateTariff,
+// chip's tariff update (BD-chip-Commodity-ServerChoices): it carries a whole
+// tariff — TariffInfo, DayEntries, TariffComponents and TariffPeriods are
+// required (ErrTariffMissing) — so the day entry the case writes arrives in
+// the smallest tariff chip accepts, and the read is MatterRead of DayEntries.
+// The two cases where chip's update validation refuses what matter.js's state
+// fills in are missing (the register names why).
 package energy_test
 
 import (
@@ -56,7 +56,7 @@ func smallestTariff(entries ...ct.DayEntryStruct) energy.Tariff {
 func TestCommodityTariffServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :36-48.
+	// CommodityTariffServerTest.ts:36-48.
 	t.Run("stores a day entry that omits the randomization fields", func(t *testing.T) {
 		t.Parallel()
 		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: ct.FeaturePricing})

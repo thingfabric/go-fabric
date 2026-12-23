@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -15,7 +15,8 @@ import (
 // TestSubscribeResponse_MarshalTLV_FieldPresence verifies that
 // SubscribeResponse encodes SubscriptionID (tag 0), MaxInterval (tag 2),
 // and IM-revision (tag 0xFF) per matter.js
-// packages/types/src/protocol/types/TlvSubscribeResponse.ts.
+// packages/types/src/protocol/messages/TlvSubscribeResponse.ts:13-21 at
+// effbe2151.
 func TestSubscribeResponse_MarshalTLV_FieldPresence(t *testing.T) {
 	t.Parallel()
 	sr := SubscribeResponse{

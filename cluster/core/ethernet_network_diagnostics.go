@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -18,8 +18,8 @@ import (
 // cannot tell: PHYRate, FullDuplex and CarrierDetect then read as null,
 // TimeSinceReset as 0 — what connectedhomeip encodes when its provider
 // fails (src/app/clusters/ethernet-network-diagnostics-server/
-// EthernetDiagnosticsCluster.cpp ReadAttribute :69-118 for the nullable
-// three, EncodeU64Value :38-49 and :119-121 for TimeSinceReset, at the
+// EthernetDiagnosticsCluster.cpp ReadAttribute EthernetDiagnosticsCluster.cpp:69-118 for the nullable
+// three, EncodeU64Value EthernetDiagnosticsCluster.cpp:38-49 and EthernetDiagnosticsCluster.cpp:119-121 for TimeSinceReset, at the
 // harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -13,7 +13,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -23,78 +22,66 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-var _ = basicinformation.ClusterID
-
-// avsmCommands are the AVSM command ids of the manager's command names.
-var avsmCommands = map[string]datatype.CommandID{
-	cmdVideoStreamAllocate:      csdef.CmdVideoStreamAllocate,
-	cmdVideoStreamDeallocate:    csdef.CmdVideoStreamDeallocate,
-	cmdAudioStreamAllocate:      csdef.CmdAudioStreamAllocate,
-	cmdAudioStreamDeallocate:    csdef.CmdAudioStreamDeallocate,
-	cmdSnapshotStreamAllocate:   csdef.CmdSnapshotStreamAllocate,
-	cmdSnapshotStreamDeallocate: csdef.CmdSnapshotStreamDeallocate,
-	cmdCaptureSnapshot:          csdef.CmdCaptureSnapshot,
+// nodeLink reaches a camera's node over the wire.
+type nodeLink interface {
+	invoke(ctx context.Context, t target, req spec.RequestPayload, opts client.InvokeOptions) (client.Result, error)
+	// readAVSM reads an attribute of the AVSM cluster; the client node's
+	// image takes the value.
+	readAVSM(ctx context.Context, t target, attr datatype.AttributeID) error
 }
 
-// providerCommands are the WebRtcTransportProvider command ids.
-var providerCommands = map[string]datatype.CommandID{
-	callSolicitOffer:         wpdef.CmdSolicitOffer,
-	callProvideOffer:         wpdef.CmdProvideOffer,
-	callProvideAnswer:        wpdef.CmdProvideAnswer,
-	callProvideIceCandidates: wpdef.CmdProvideIceCandidates,
-	callEndSession:           wpdef.CmdEndSession,
-}
-
-// streamListOf is the attribute an allocate or deallocate changes, read
-// again after the command: the camera answers before it reports the
-// changed list. Mirrors matterjs-server
-// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:39-46 at
-// 0bd06f2.
-var streamListOf = map[string]datatype.AttributeID{
-	cmdVideoStreamAllocate:      csdef.AttrAllocatedVideoStreams,
-	cmdVideoStreamDeallocate:    csdef.AttrAllocatedVideoStreams,
-	cmdAudioStreamAllocate:      csdef.AttrAllocatedAudioStreams,
-	cmdAudioStreamDeallocate:    csdef.AttrAllocatedAudioStreams,
-	cmdSnapshotStreamAllocate:   csdef.AttrAllocatedSnapshotStreams,
-	cmdSnapshotStreamDeallocate: csdef.AttrAllocatedSnapshotStreams,
-}
-
-// clientIO is the manager's deviceIO, the session layer's providerNodes
-// and the watch's watchIO over a controller's client nodes. Mirrors
-// matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:152-283
-// at 0bd06f2.
-type clientIO struct {
-	ctrl     *controller.Controller
-	svc      *Service
-	syncTime func(context.Context, *client.Node) error
-	clk      clock.Clock
-	log      *slog.Logger
-	// send and reread reach the camera; nil is the client node's Invoke
-	// and Read. A test of the routing replaces them.
-	send   func(ctx context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error)
-	reread func(ctx context.Context, t target, attr datatype.AttributeID) error
-}
-
-// call invokes one command on the camera and decodes the response.
-func (io *clientIO) call(ctx context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
-	if io.send != nil {
-		return io.send(ctx, t, cluster, command, fields)
-	}
-	n := io.node(t.nodeID)
-	if n == nil {
-		return nil, stackError("node 0x%016X is not in the registry", t.nodeID)
-	}
-	return invokeDecoded(ctx, n, t.endpointID, cluster, command, fields)
-}
+// cameraNodes are the client nodes of a controller's registry.
+type cameraNodes struct{ ctrl *controller.Controller }
 
 // node is the client node of a camera, nil when the registry holds none
 // or the controller's Close has begun (its registry is then nil).
-func (io *clientIO) node(nodeID datatype.NodeID) *client.Node {
-	reg := io.ctrl.Registry()
+func (c cameraNodes) node(nodeID datatype.NodeID) *client.Node {
+	reg := c.ctrl.Registry()
 	if reg == nil {
 		return nil
 	}
-	return reg.GetByAddress(client.PeerAddress{FabricIndex: io.ctrl.Fabric().FabricIndex, NodeID: nodeID})
+	return reg.GetByAddress(client.PeerAddress{FabricIndex: c.ctrl.Fabric().FabricIndex, NodeID: nodeID})
+}
+
+func (c cameraNodes) invoke(ctx context.Context, t target, req spec.RequestPayload, opts client.InvokeOptions) (client.Result, error) {
+	n := c.node(t.nodeID)
+	if n == nil {
+		return client.Result{}, unknownNode(t.nodeID)
+	}
+	return n.Invoke(ctx, t.endpointID, req, opts)
+}
+
+func (c cameraNodes) readAVSM(ctx context.Context, t target, attr datatype.AttributeID) error {
+	n := c.node(t.nodeID)
+	if n == nil {
+		return unknownNode(t.nodeID)
+	}
+	var req client.ReadRequest
+	req.Attributes = []im.ConcreteAttributePath{client.AttributeAt(t.endpointID, csdef.ClusterID, attr)}
+	_, err := n.Read(ctx, req)
+	return err
+}
+
+func unknownNode(nodeID datatype.NodeID) error {
+	return stackError("node 0x%016X is not in the registry", nodeID)
+}
+
+// clientIO is the manager's deviceIO, the session layer's providerNodes
+// and the watch's image over a controller's client nodes. Mirrors
+// matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:152-283
+// at 0bd06f2.
+type clientIO struct {
+	cameraNodes
+	link nodeLink
+	// pushTime is the host's time push (Config.SyncTime), nil for none.
+	pushTime func(context.Context, *client.Node) error
+	clk      clock.Clock
+	log      *slog.Logger
+}
+
+func newClientIO(ctrl *controller.Controller, pushTime func(context.Context, *client.Node) error, log *slog.Logger) *clientIO {
+	nodes := cameraNodes{ctrl}
+	return &clientIO{cameraNodes: nodes, link: nodes, pushTime: pushTime, clk: ctrl.Clock(), log: log}
 }
 
 // cluster is a cluster of the camera's image, nil when absent.
@@ -130,10 +117,11 @@ func (io *clientIO) missingCameraClusters(_ context.Context, t target) []datatyp
 	return missing
 }
 
-// readWebRTCSessions takes the stream ids from the revision-2 lists and
-// the deprecated revision-1 fields (§11.4.5.5). Mirrors matterjs-server
-// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:179-194 at
-// 0bd06f2.
+// readWebRTCSessions accepts both forms a provider may list streams in,
+// revision 1's single id and the lists since (§11.4.5.5).
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:179-194
+// at 0bd06f2.
 func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSession, bool) {
 	c := io.cluster(t, wpdef.ClusterID)
 	if c == nil {
@@ -143,8 +131,8 @@ func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSes
 	local := io.ctrl.Fabric().RootNodeID
 	out := []DeviceSession{}
 	for _, s := range st.CurrentSessions {
-		video := resolveWebRTCSessionStreams(s.VideoStreams, s.VideoStreamId, nil)
-		audio := resolveWebRTCSessionStreams(s.AudioStreams, s.AudioStreamId, nil)
+		video := offeredStreams{s.VideoStreams, s.VideoStreamId}.resolve(nil)
+		audio := offeredStreams{s.AudioStreams, s.AudioStreamId}.resolve(nil)
 		if video == nil {
 			video = []uint16{}
 		}
@@ -156,40 +144,90 @@ func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSes
 	return out, true
 }
 
-// invoke sends an AVSM command and reads the changed stream list, or a
-// provider command: an offer through the session layer, an EndSession
-// dropping the local records. Mirrors matterjs-server
-// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:219-278 at
+func (io *clientIO) allocateVideo(ctx context.Context, t target, req csdef.VideoStreamAllocateRequest) (uint16, error) {
+	r, err := allocate[csdef.VideoStreamAllocateResponse](ctx, io, t, req, allocation{"VideoStream", csdef.CmdVideoStreamAllocateResponse, csdef.AttrAllocatedVideoStreams})
+	return r.VideoStreamId, err
+}
+
+func (io *clientIO) allocateAudio(ctx context.Context, t target, req csdef.AudioStreamAllocateRequest) (uint16, error) {
+	r, err := allocate[csdef.AudioStreamAllocateResponse](ctx, io, t, req, allocation{"AudioStream", csdef.CmdAudioStreamAllocateResponse, csdef.AttrAllocatedAudioStreams})
+	return r.AudioStreamId, err
+}
+
+func (io *clientIO) allocateSnapshot(ctx context.Context, t target, req csdef.SnapshotStreamAllocateRequest) (uint16, error) {
+	r, err := allocate[csdef.SnapshotStreamAllocateResponse](ctx, io, t, req, allocation{"SnapshotStream", csdef.CmdSnapshotStreamAllocateResponse, csdef.AttrAllocatedSnapshotStreams})
+	return r.SnapshotStreamId, err
+}
+
+// allocation is what differs between the three allocate commands: the
+// stream's name in the command and its id, the response and the list the
+// command changes.
+type allocation struct {
+	stream   string
+	response datatype.CommandID
+	list     datatype.AttributeID
+}
+
+// allocate sends an allocation and reads the stream list it changed: the
+// camera answers before it reports the changed list. Mirrors
+// matterjs-server
+// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:24-31, :240-249
+// at 0bd06f2.
+func allocate[R any, P decoder[R]](ctx context.Context, io *clientIO, t target, req spec.RequestPayload, a allocation) (R, error) {
+	var none R
+	res, err := io.link.invoke(ctx, t, req, client.InvokeOptions{})
+	if err != nil {
+		return none, err
+	}
+	r, err := responseOf[R, P](res, a.response)
+	if err != nil {
+		return none, err
+	}
+	io.refreshStreamList(ctx, t, a.list)
+	if r == nil {
+		return none, unanswered("%sAllocate returned no %sID", a.stream, a.stream)
+	}
+	return *r, nil
+}
+
+// deallocate frees one stream and reads its kind's list, as allocate does.
+// Mirrors matterjs-server
+// packages/ws-controller/src/camera/CameraStreamManager.ts:425-434 at
 // 0bd06f2.
-func (io *clientIO) invoke(ctx context.Context, call deviceCall) (any, error) {
-	if call.cluster == clusterAVSM {
-		resp, err := io.call(ctx, call.target, csdef.ClusterID, avsmCommands[call.command], call.fields)
-		if err != nil {
-			return nil, err
-		}
-		if attr, ok := streamListOf[call.command]; ok {
-			io.refreshStreamList(ctx, call.target, attr)
-		}
-		return resp, nil
-	}
-	switch call.command {
-	case callProvideOffer, callSolicitOffer:
-		// The local requestor must hold the session: it answers NotFound
-		// to the Answer and ICECandidates of a session it never stored.
-		return io.svc.ps.establishOwned(ctx, call.target, call.fields, call.establishing)
-	case callEndSession:
-		req, _ := call.fields.(wpdef.EndSessionRequest)
-		id := req.WebRtcSessionId
-		var resp any
-		err := invokeEndSession(ctx, func(ctx context.Context) error {
-			var err error
-			resp, err = io.invokeProvider(ctx, call.target, call.command, call.fields)
-			return err
-		}, func(bool) { io.svc.ps.removeTracked(call.target, id) }) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-		return resp, err
+func (io *clientIO) deallocate(ctx context.Context, t target, kind StreamKind, id uint16) error {
+	var req spec.RequestPayload
+	var list datatype.AttributeID
+	switch kind {
+	case StreamVideo:
+		req, list = csdef.VideoStreamDeallocateRequest{VideoStreamId: id}, csdef.AttrAllocatedVideoStreams
+	case StreamAudio:
+		req, list = csdef.AudioStreamDeallocateRequest{AudioStreamId: id}, csdef.AttrAllocatedAudioStreams
 	default:
-		return io.invokeProvider(ctx, call.target, call.command, call.fields)
+		req, list = csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: id}, csdef.AttrAllocatedSnapshotStreams
 	}
+	if err := io.command(ctx, t, req); err != nil {
+		return err
+	}
+	io.refreshStreamList(ctx, t, list)
+	return nil
+}
+
+func (io *clientIO) captureSnapshot(ctx context.Context, t target, req csdef.CaptureSnapshotRequest) (csdef.CaptureSnapshotResponse, error) {
+	res, err := io.link.invoke(ctx, t, req, client.InvokeOptions{})
+	if err != nil {
+		return csdef.CaptureSnapshotResponse{}, err
+	}
+	r, err := responseOf[csdef.CaptureSnapshotResponse](res, csdef.CmdCaptureSnapshotResponse)
+	if r == nil {
+		return csdef.CaptureSnapshotResponse{}, err
+	}
+	return *r, nil
+}
+
+// command sends a command whose answer is a status.
+func (io *clientIO) command(ctx context.Context, t target, req spec.RequestPayload) error {
+	_, err := io.link.invoke(ctx, t, req, client.InvokeOptions{})
+	return err
 }
 
 // refreshStreamList reads a stream list now, fabric-filtered like the
@@ -197,27 +235,9 @@ func (io *clientIO) invoke(ctx context.Context, call deviceCall) (any, error) {
 // matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:196-214
 // at 0bd06f2.
 func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr datatype.AttributeID) {
-	read := io.reread
-	if read == nil {
-		read = func(ctx context.Context, t target, attr datatype.AttributeID) error {
-			n := io.node(t.nodeID)
-			if n == nil {
-				return stackError("node 0x%016X is not in the registry", t.nodeID)
-			}
-			var req client.ReadRequest
-			req.Attributes = []im.ConcreteAttributePath{client.AttributeAt(t.endpointID, csdef.ClusterID, attr)}
-			_, err := n.Read(ctx, req)
-			return err
-		}
-	}
-	if err := read(ctx, t, attr); err != nil {
+	if err := io.link.readAVSM(ctx, t, attr); err != nil {
 		io.log.WarnContext(ctx, "camera.read.stream_list_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Any("err", err))
 	}
-}
-
-func (io *clientIO) abandonSession(_ context.Context, t target, id uint16) error {
-	io.svc.ps.abandon(t, id) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-	return nil
 }
 
 // providerRevision is the provider's ClusterRevision; an endpoint without
@@ -233,95 +253,76 @@ func (io *clientIO) providerRevision(t target) (revision uint16, known bool, err
 	return c.Revision(), true, nil
 }
 
-func (io *clientIO) invokeProvider(ctx context.Context, t target, command string, fields spec.Encodable) (any, error) {
-	return io.call(ctx, t, wpdef.ClusterID, providerCommands[command], fields)
+// sendOffer hands arrived each InvokeResponse's answer at its arrival
+// (client.InvokeOptions.ResponseArrived), decoded as the call's result is.
+func (io *clientIO) sendOffer(ctx context.Context, t target, o offer, arrived func(offerAnswer)) (*offerAnswer, error) {
+	var opts client.InvokeOptions
+	if arrived != nil {
+		opts.ResponseArrived = func(_ context.Context, r client.Result) {
+			if a, err := offerAnswerOf(r); err == nil && a != nil {
+				arrived(*a)
+			}
+		}
+	}
+	res, err := io.link.invoke(ctx, t, o.request(), opts)
+	if err != nil {
+		return nil, err
+	}
+	return offerAnswerOf(res)
 }
 
-// invokeEstablishing hands arrived each InvokeResponse's establishing
-// response at its arrival (client.InvokeOptions.ResponseArrived), decoded
-// as the call's result is.
-func (io *clientIO) invokeEstablishing(ctx context.Context, t target, command string, fields spec.Encodable, arrived func(any)) (any, error) {
-	if io.send != nil || arrived == nil {
-		return io.invokeProvider(ctx, t, command, fields)
-	}
-	n := io.node(t.nodeID)
-	if n == nil {
-		return io.invokeProvider(ctx, t, command, fields)
-	}
-	opts := client.InvokeOptions{ResponseArrived: func(_ context.Context, r client.Result) {
-		if !r.HasFields {
-			return
-		}
-		if v, err := decodeResponse(wpdef.ClusterID, r.Command, r.Fields); err == nil && v != nil {
-			arrived(v)
-		}
-	}}
-	return invokeDecodedWith(ctx, n, t.endpointID, wpdef.ClusterID, providerCommands[command], fields, opts)
+func (io *clientIO) sendEndSession(ctx context.Context, k sessionKey, reason uint8) error {
+	return io.command(ctx, k.target, wpdef.EndSessionRequest{WebRtcSessionId: k.id, Reason: reason})
 }
 
 // syncTime pushes this controller's time to the node: the host's push
 // when Config.SyncTime is set, else SetUTCTime on the root endpoint.
-func (io *clientIO) syncTimeOf(ctx context.Context, nodeID datatype.NodeID) error {
-	if io.syncTime != nil {
+func (io *clientIO) syncTime(ctx context.Context, nodeID datatype.NodeID) error {
+	if io.pushTime != nil {
 		n := io.node(nodeID)
 		if n == nil {
-			return stackError("node 0x%016X is not in the registry", nodeID)
+			return unknownNode(nodeID)
 		}
-		return io.syncTime(ctx, n)
+		return io.pushTime(ctx, n)
 	}
 	us := uint64(io.clk.Now().Sub(matterEpoch).Microseconds()) //nolint:gosec // G115: a clock after 2000
-	_, err := io.call(ctx, target{nodeID: nodeID}, tsdef.ClusterID, tsdef.CmdSetUtcTime,
-		tsdef.SetUtcTimeRequest{UtcTime: us, Granularity: tsdef.GranularityMillisecondsGranularity})
-	return err
+	return io.command(ctx, target{nodeID: nodeID}, tsdef.SetUtcTimeRequest{UtcTime: us, Granularity: tsdef.GranularityMillisecondsGranularity})
 }
 
-// invokeDecoded invokes one command and decodes its response by the
-// command's generated response type.
-func invokeDecoded(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
-	return invokeDecodedWith(ctx, n, endpoint, cluster, command, fields, client.InvokeOptions{})
+// decoder is a pointer to a generated response.
+type decoder[R any] interface {
+	*R
+	DecodeTLV(spec.Node) error
 }
 
-func invokeDecodedWith(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, opts client.InvokeOptions) (any, error) {
-	res, err := n.Invoke(ctx, endpoint, spec.CustomRequest{Cluster: cluster, Command: command, Fields: fields}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if !res.HasFields {
+// responseOf decodes the response command want; nil when the camera
+// answered with a status or another command.
+func responseOf[R any, P decoder[R]](res client.Result, want datatype.CommandID) (*R, error) {
+	if !res.HasFields || res.Command != want {
 		return nil, nil
 	}
-	return decodeResponse(cluster, res.Command, res.Fields)
-}
-
-// decodeResponse decodes a response command's fields by its generated
-// type; nil for a response this layer does not read.
-func decodeResponse(cluster datatype.ClusterID, response datatype.CommandID, fields spec.Node) (any, error) {
-	switch {
-	case cluster == csdef.ClusterID && response == csdef.CmdVideoStreamAllocateResponse:
-		return decodeAs[csdef.VideoStreamAllocateResponse](fields)
-	case cluster == csdef.ClusterID && response == csdef.CmdAudioStreamAllocateResponse:
-		return decodeAs[csdef.AudioStreamAllocateResponse](fields)
-	case cluster == csdef.ClusterID && response == csdef.CmdSnapshotStreamAllocateResponse:
-		return decodeAs[csdef.SnapshotStreamAllocateResponse](fields)
-	case cluster == csdef.ClusterID && response == csdef.CmdCaptureSnapshotResponse:
-		return decodeAs[csdef.CaptureSnapshotResponse](fields)
-	case cluster == wpdef.ClusterID && response == wpdef.CmdProvideOfferResponse:
-		return decodeAs[wpdef.ProvideOfferResponse](fields)
-	case cluster == wpdef.ClusterID && response == wpdef.CmdSolicitOfferResponse:
-		return decodeAs[wpdef.SolicitOfferResponse](fields)
-	}
-	return nil, nil
-}
-
-// decodeAs decodes a response's fields as T.
-func decodeAs[T any, P interface {
-	*T
-	DecodeTLV(spec.Node) error
-}](n spec.Node) (any, error) {
-	var v T
-	if err := P(&v).DecodeTLV(n); err != nil {
+	r := new(R)
+	if err := P(r).DecodeTLV(res.Fields); err != nil {
 		return nil, err
 	}
-	return v, nil
+	return r, nil
+}
+
+// offerAnswerOf is the answer to either offer command, nil when the camera
+// named no session.
+func offerAnswerOf(res client.Result) (*offerAnswer, error) {
+	if res.Command == wpdef.CmdSolicitOfferResponse {
+		r, err := responseOf[wpdef.SolicitOfferResponse](res, wpdef.CmdSolicitOfferResponse)
+		if r == nil {
+			return nil, err
+		}
+		return &offerAnswer{sessionID: r.WebRtcSessionId, videoID: r.VideoStreamId, audioID: r.AudioStreamId, deferred: r.DeferredOffer}, nil
+	}
+	r, err := responseOf[wpdef.ProvideOfferResponse](res, wpdef.CmdProvideOfferResponse)
+	if r == nil {
+		return nil, err
+	}
+	return &offerAnswer{sessionID: r.WebRtcSessionId, videoID: r.VideoStreamId, audioID: r.AudioStreamId}, nil
 }
 
 // requestor is the requestorTable over the controller's requestor.
@@ -353,8 +354,8 @@ func (io *clientIO) providerEndpoints(nodeID datatype.NodeID) []datatype.Endpoin
 	return out
 }
 
-func (io *clientIO) currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool) {
-	c := io.cluster(target{nodeID, endpointID}, wpdef.ClusterID)
+func (io *clientIO) currentSessions(t target) ([]sessionPeer, bool) {
+	c := io.cluster(t, wpdef.ClusterID)
 	if c == nil {
 		return nil, false
 	}
@@ -364,12 +365,4 @@ func (io *clientIO) currentSessions(nodeID datatype.NodeID, endpointID datatype.
 		out[i] = sessionPeer{id: s.Id, peerNodeID: s.PeerNodeId}
 	}
 	return out, true
-}
-
-// providerNodes adapter: syncTime is named syncTimeOf on clientIO, so the
-// interface is met by this wrapper.
-type clientProviderNodes struct{ *clientIO }
-
-func (n clientProviderNodes) syncTime(ctx context.Context, nodeID datatype.NodeID) error {
-	return n.syncTimeOf(ctx, nodeID)
 }

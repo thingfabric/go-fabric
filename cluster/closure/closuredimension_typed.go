@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package closure
 
@@ -12,7 +12,6 @@ import (
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -37,7 +36,7 @@ var (
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	values := patch.AttributeValues()
 	var apply []func(*changetx.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -57,9 +56,9 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 				}
 			}
 			if id == cd.AttrCurrentState {
-				apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentState(ctx, tx, st) })
+				apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentState(ctx, origin, tx, st) })
 			} else {
-				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(ctx, tx, st) })
+				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(ctx, origin, tx, st) })
 			}
 		case cd.AttrUnitRange:
 			r, ok := optionalStruct[cd.UnitRangeStruct](v)
@@ -69,7 +68,7 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 			if err := s.checkUnitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(ctx, tx, r) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(ctx, origin, tx, r) })
 		case cd.AttrLimitRange:
 			r, ok := structValue[cd.RangePercent100thsStruct](v)
 			if !ok {
@@ -78,7 +77,7 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 			if err := s.checkLimitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setLimitRange(ctx, tx, r) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setLimitRange(ctx, origin, tx, r) })
 		default:
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}

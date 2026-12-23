@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package valuejson
 
@@ -115,8 +115,12 @@ func hasMember(m map[string]any, f *spec.Field) bool {
 // enum, whose fallback is manufacturer-specific.
 func mandatoryFallback(f *spec.Field) (any, bool) {
 	switch d := f.Default.(type) {
-	case float64, bool, string:
-		return d, true
+	case spec.NumberDefault:
+		return float64(d), true
+	case spec.BoolDefault:
+		return bool(d), true
+	case spec.StringDefault:
+		return string(d), true
 	case spec.NullDefault:
 		return nil, true
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -62,7 +62,7 @@ func TestResponderResetForNewSigma1_ClearsPeerCATs(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	ver := &catsVerifier{cats: []uint32{0xABCD0001}}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: ver, SessionID: 0x2001})
 
 	runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA)
 	if got := responder.peerCATsForTest(); len(got) != 1 || got[0] != 0xABCD0001 {
@@ -82,7 +82,7 @@ func TestResponderResetForNewSigma1_ClearsPeerCATs(t *testing.T) {
 // the wired renewer. Reusing the id would make the second handshake
 // register its session in the slot the first peer's session already
 // occupies. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:266, which calls
+// packages/protocol/src/session/case/CaseServer.ts:274, which calls
 // getNextAvailableSessionId inside each Sigma1 handling rather than
 // once per exchange.
 func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
@@ -90,10 +90,12 @@ func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	var renewCalls int
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
-		renewCalls++
-		return previous + 0x10, true
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(previous datatype.SessionID) (datatype.SessionID, bool) {
+			renewCalls++
+			return previous + 0x10, true
+		},
 	})
 
 	first := runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA)
@@ -108,7 +110,7 @@ func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
 	if second.ResponderSessionID != 0x2011 {
 		t.Fatalf("second Sigma2.ResponderSessionID = %#x, want 0x2011 — the id was not renewed", second.ResponderSessionID)
 	}
-	if got := responder.SessionID(); got != 0x2011 {
+	if got := responder.sessionIDForTest(); got != 0x2011 {
 		t.Fatalf("SessionID() = %#x, want 0x2011", got)
 	}
 	if renewCalls != 1 {
@@ -125,10 +127,12 @@ func TestResponderSigma1Replay_KeepsSessionID(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	var renewCalls int
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
-		renewCalls++
-		return previous + 0x10, true
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(previous datatype.SessionID) (datatype.SessionID, bool) {
+			renewCalls++
+			return previous + 0x10, true
+		},
 	})
 
 	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
@@ -159,6 +163,12 @@ func (missingFabric) ResolveSigma1Destination([32]byte, [RandomSize]byte) (*Iden
 	return nil, nil, false
 }
 
+func (missingFabric) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
+	return nil, nil, false
+}
+
+func (missingFabric) CommitResolution() {}
+
 // TestResponderTakesItsSessionIDForAnAcceptedSigma1Only: a responder built
 // without a session id takes one from its renewer once a Sigma1 is
 // accepted, and a Sigma1 that is not — it does not parse, or addresses no
@@ -174,9 +184,11 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 		return datatype.SessionID(0x3000 + uint16(len(renewed))), true
 	}
 
-	refusing := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)
-	refusing.SetSessionIDRenewer(renewer)
-	refusing.SetIdentityResolver(missingFabric{})
+	refusing := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{},
+		RenewSessionID: renewer,
+		Resolver:       missingFabric{},
+	})
 	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
 	sigma1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -186,13 +198,15 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 		t.Fatalf("a Sigma1 addressing no fabric of the node: %v, want ErrNoSharedTrustRoots", err)
 	}
 
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)
-	responder.SetSessionIDRenewer(renewer)
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), Verifier: testVerifier{},
+		RenewSessionID: renewer,
+	})
 	if _, err := sigma2Of(responder.ProcessSigma1([]byte{0x15, 0x18})); err == nil {
 		t.Fatal("a Sigma1 that does not parse was accepted")
 	}
-	if len(renewed) != 0 || responder.SessionID() != 0 {
-		t.Fatalf("after Sigma1s that start no handshake: renewer called with %v, SessionID %#x; want no call and no id", renewed, responder.SessionID())
+	if len(renewed) != 0 || responder.sessionIDForTest() != 0 {
+		t.Fatalf("after Sigma1s that start no handshake: renewer called with %v, SessionID %#x; want no call and no id", renewed, responder.sessionIDForTest())
 	}
 
 	if s2 := runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA); s2.ResponderSessionID != 0x3001 {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cover_test
 
@@ -109,7 +109,7 @@ func TestTilt_ConfigStatusAndAttributes(t *testing.T) {
 }
 
 // TestTilt_CommandsMoveBothAxes: UpOrOpen and DownOrClose set both targets
-// (WindowCoveringServer.ts:521-535, :545-559 at db91886c) and reach the
+// (WindowCoveringServer.ts:521-535, :545-559 at effbe2151) and reach the
 // Mover as one GoTo with both; GoToTiltPercentage moves tilt alone
 // (:598-606); StopMotion snaps both targets to the positions (:491-496).
 func TestTilt_CommandsMoveBothAxes(t *testing.T) {
@@ -173,7 +173,7 @@ func TestTilt_OnlyServerRefusesLiftCommand(t *testing.T) {
 		}
 	}
 	if _, err := tilt.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 12000}); err == nil {
-		t.Error("tilt 12000 accepted, want CONSTRAINT_ERROR (element :76 max 10000)")
+		t.Error("tilt 12000 accepted, want CONSTRAINT_ERROR, above the maximum of 10000")
 	}
 }
 

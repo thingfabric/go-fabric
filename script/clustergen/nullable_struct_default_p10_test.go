@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -39,7 +39,7 @@ func TestNullableStructAttributeGetsNoStructDefaultP10(t *testing.T) {
 		}
 		return strings.Join(strings.Fields(src[i:i+j]), " ") // gofmt's column alignment aside
 	}
-	if got := attr("Plain"); !strings.Contains(got, "Default: Pt{X: 0},") {
+	if got := attr("Plain"); !strings.Contains(got, "Default: spec.StructDefault{Value: Pt{X: 0}},") {
 		t.Errorf("Plain: no struct default: %s", got)
 	}
 	if got := attr("Nul"); strings.Contains(got, "Default:") {

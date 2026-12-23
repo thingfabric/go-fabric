@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -40,13 +40,13 @@ import (
 // session alive for the whole run, and answers each command with structured
 // JSON instead of log lines.
 //
-// The protocol, read at the pinned commit (examples/chip-tool/commands/
+// The protocol, read at 043d5633 (examples/chip-tool/commands/
 // interactive/InteractiveCommands.cpp, InteractiveServerCommand and
 // InteractiveServerResult; examples/common/websocket-server/
 // WebSocketServer.cpp):
 //
 //   - the client sends one text frame holding a command line, tokenised like
-//     a shell with single quotes only (Commands.cpp,
+//     a shell with single quotes only (examples/chip-tool/commands/common/Commands.cpp:673,
 //     DecodeArgumentsFromStringStream: std::quoted(arg, '\''));
 //   - the server runs it to completion on its own thread and answers with
 //     one text frame: {"results": [...], "logs": [...]}. Each result is one

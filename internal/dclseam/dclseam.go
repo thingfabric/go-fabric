@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package dclseam carries the one-way seam through which the commissioner's
 // ledger machinery in controller/dcl reaches the internals of the ledger

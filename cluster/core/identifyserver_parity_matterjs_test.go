@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/identify/IdentifyServerTest.ts
-// at 862ad75f: TriggerEffect support on an endpoint, following its device
+// at 862ad75f, its lines here at effbe2151: TriggerEffect support on an endpoint, following its device
 // type's requirement, its withdrawal and its explicit enablement.
 //
 // matter.js adds the device to a MockServerNode and invokes over a mocked
@@ -41,7 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// identifyEffect is IdentifyServerTest.ts:30-33 EFFECT.
+// identifyEffect is IdentifyServerTest.ts:31-34 EFFECT.
 var identifyEffect = identifydef.TriggerEffectRequest{
 	EffectIdentifier: identifydef.EffectIdentifierBlink,
 	EffectVariant:    identifydef.EffectVariantDefault,
@@ -76,7 +76,7 @@ func identifyCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// acceptedCommands is IdentifyServerTest.ts:165-167, read over the wire.
+// acceptedCommands is IdentifyServerTest.ts:481-483, read over the wire.
 func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 	t.Helper()
 	got, err := fabrictest.Read(identifyCtx(t), n.pair, im.ConcreteAttributePath{
@@ -93,7 +93,7 @@ func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 	return ids
 }
 
-// invokeStatus is IdentifyServerTest.ts:169-187: TriggerEffect with EFFECT,
+// invokeStatus is IdentifyServerTest.ts:485-503: TriggerEffect with EFFECT,
 // the status of the invoke response.
 func (n *identifyNode) invokeStatus(t *testing.T) contract.Status {
 	t.Helper()

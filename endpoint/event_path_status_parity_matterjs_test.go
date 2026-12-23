@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -28,7 +28,7 @@ func (s *eventListingServer) MatterDescribe() contract.ClusterDescription {
 // the cluster has an event a wildcard event path selects. matter.js
 // registers a wildcard event path per event of the cluster type
 // (packages/protocol/src/action/server/EventReadResponse.ts:277-284 at
-// db91886c, `for (const event of cluster.type.events)` at :279), so a
+// effbe2151, `for (const event of cluster.type.events)` at :279), so a
 // cluster without events registers nothing and counts as no existent path
 // (:104-110). A server without an event lister lists no event
 // ([contract.ClusterDescription]): neither shape of path exists on it, as a

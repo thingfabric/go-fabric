@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spake2_test
 
@@ -15,7 +15,7 @@ import (
 
 // TestPBKDFParamResponseCarriesFullSessionParameters: PBKDFParamResponse
 // tag 5 is the whole SessionParameters structure (matter.js
-// PaseServer.ts:151 sends the node's session parameters), and a decoder
+// PaseServer.ts:158 sends the node's session parameters), and a decoder
 // sees the whole structure.
 func TestPBKDFParamResponseCarriesFullSessionParameters(t *testing.T) {
 	t.Parallel()
@@ -112,7 +112,7 @@ func TestPBKDFParamRequestRefusesMalformedSessionParameters(t *testing.T) {
 	if _, err := spake2.DecodePBKDFParamRequest(request(func(e *tlv.Encoder) { e.PutUint32(tlv.ContextTag(3), 0x10000) })); !errors.Is(err, spake2.ErrWireMalformed) {
 		t.Fatalf("SessionActiveThreshold above 16 bits: err = %v, want ErrWireMalformed", err)
 	}
-	req, err := spake2.DecodePBKDFParamRequest(request(func(e *tlv.Encoder) { e.PutUint64(tlv.ContextTag(1), 500) }))
+	req, err := spake2.DecodePBKDFParamRequest(request(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(1), 500) }))
 	if err != nil {
 		t.Fatal(err)
 	}

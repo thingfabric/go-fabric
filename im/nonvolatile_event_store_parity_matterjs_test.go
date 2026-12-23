@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
 // A port of matter.js packages/protocol/test/events/NonvolatileEventStoreTest.ts
-// at 862ad75f: an event store that persists its events. The Go EventLog
+// at effbe2151: an event store that persists its events. The Go EventLog
 // persists only its numbering (the ceiling), so the cases about persisted
 // events stay missing; a case whose assertion is the numbering runs on
 // the log as VolatileEventStoreTest's port does (esStart).
@@ -21,8 +21,8 @@ func TestNonvolatileEventStoreClear(t *testing.T) {
 		l := esStart(s, 0)
 		l.AppendRecord(esOccurrence())
 		l.DropBuffered()
-		last := l.AppendRecord(esOccurrence()).Number
-		if n := esStart(s, 0).AppendRecord(esOccurrence()).Number; n <= last {
+		last := appended(l, esOccurrence()).Number
+		if n := appended(esStart(s, 0), esOccurrence()).Number; n <= last {
 			t.Fatalf("after a restart %d, want > %d", n, last)
 		}
 	})

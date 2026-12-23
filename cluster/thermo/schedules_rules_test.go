@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The Schedules write rules no case of matter.js's three Schedules suites
 // names, each against the rule it holds the Go server to:
 // #validateScheduleWriteRequest and #validateScheduleTransitions in
 // matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts at
-// db91886c (:2685-2799, :2817-2994), the presets getter a peer reads
-// (:3188-3214), and AtomicWriteHandler.ts:433-458 (another peer's staged
+// effbe2151 (:2666-2780, :2798-2975), the presets getter a peer reads
+// (:3169-3195), and AtomicWriteHandler.ts:433-458 (another peer's staged
 // value is never seen). The fixtures are schedule-helpers' (the port in
 // schedule_helpers_parity_matterjs_test.go).
 package thermo_test
@@ -108,11 +108,11 @@ func TestScheduleWriteRules(t *testing.T) {
 
 // TestScheduleStagedAsWritten holds the staged Schedules to the value as
 // written: matter.js keeps a written value pending unchanged
-// (AtomicWriteHandler.ts:272 at db91886c), checks it "not normalized"
-// (ThermostatServer.ts:2996-2999) and resolves a null BuiltIn only when
-// it stores the value (#normalizeSchedules, :3033-3039); the holder's
+// (AtomicWriteHandler.ts:272 at effbe2151), checks it "not normalized"
+// (ThermostatServer.ts:2977-2980) and resolves a null BuiltIn only when
+// it stores the value (#normalizeSchedules, :3014-3020); the holder's
 // read of its pending list returns the staged value (the schedules
-// getter, :3241-3253).
+// getter, :3222-3234).
 func TestScheduleStagedAsWritten(t *testing.T) {
 	builtIn := []byte{1}
 	nullBuiltIn := func(sc *tdef.ScheduleStruct) { sc.BuiltIn = spec.NullOf[bool]() }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -38,7 +38,7 @@ func (v signedValue) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
 // bytes is decoded and fails as the NOCSR check AttestationSignatureInvalid,
 // a commissioning error — not as a decode error of the response (review
 // II, R2-P6-doc-1857 (b), owner decision 216; NocsrValidator.ts:100-109 at
-// db91886c).
+// effbe2151).
 func TestCSRSignatureOfAnyLength(t *testing.T) {
 	t.Parallel()
 	dev := func(req imRequest) (uint8, []byte, bool) {

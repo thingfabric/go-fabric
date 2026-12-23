@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
 // A port of matter.js packages/protocol/test/thread/OperationalDatasetTest.ts
-// at 862ad75f: decoding a Thread operational dataset, re-encoding it
+// at effbe2151: decoding a Thread operational dataset, re-encoding it
 // byte-identically (non-canonical forms and unknown TLVs included), hex
 // input and redaction.
 

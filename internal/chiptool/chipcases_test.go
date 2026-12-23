@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
 package chiptool
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/hex"
@@ -90,7 +89,7 @@ type chipCase struct {
 	// commissions the DUT itself in setup_class (commission_device or
 	// CommissionOnNetwork naming dut_node_id): it runs against a
 	// factory-fresh daemon and is handed the setup code only (matter.js
-	// support/chip/support/generate-test-descriptor:222-250, :421-422 and
+	// support/chip/support/generate-test-descriptor, commissions_dut_itself, and
 	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151).
 	StartUncommissioned bool
 }
@@ -255,14 +254,14 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 
 // unnumberedRuns is the case of a multi-run suite none of whose runs is
 // named run<N>, which firstRun cannot pick from: the runs carry the names
-// of the case header's test-runner-runs keys (TC_DA_1_10.py:19-20, :42 at
+// of the case header's test-runner-runs keys (TC_DA_1_10.py:19-20, TC_DA_1_10.py:42 at
 // chip 043d5633: ml-dsa-44, ml-dsa-65), and the header names no run the
 // first. The case keeps the suite's name and path and no run's arguments
 // (UnchosenRuns). The generator writes every run of a case from one test
 // method's properties and changes only name, app and config per run
-// (matter.js support/chip/support/generate-test-descriptor:393-462 at
-// effbe2151: the properties of the method at :393-438, a member per run
-// at :448-462), so the runs share the case's subpath, PICS and steps; the
+// (matter.js support/chip/support/generate-test-descriptor, lines
+// 393-462 at effbe2151: the properties of the method up to line 438, then a
+// member per run), so the runs share the case's subpath, PICS and steps; the
 // case takes them only where they agree, and a case whose runs disagree
 // keeps no PICS and so is applicable, which fails it rather than skipping
 // it on one run's expression.
@@ -350,53 +349,39 @@ func descriptorArgs(v any) []string {
 }
 
 // harnessAppPaths are the TH apps a case starts itself, named as CHIP's CI
-// names them (.github/workflows/tests.yaml:1192-1199 at 6170af84, the
-// test_env.yaml entries; the Joint Fabric and Push AV entries are at
-// :1314-1315 and :1321 at 043d5633), and where the harness image carries
-// them. The Joint Fabric apps and the Push AV server are in go-fabric's own
-// image (internal/chiptool/image), not in matter.js's.
+// names them (.github/workflows/tests.yaml:1298-1328 at 043d5633, the
+// test_env.yaml entries, those of Joint Fabric and Push AV among them), and where the harness image carries
+// them. The Joint Fabric apps, the Push AV server, all-devices-app and the
+// fabric-synchronization apps are in go-fabric's own image
+// (internal/chiptool/image), not in matter.js's; the last two groups from the
+// first image built after 2026-12-22 on.
 var harnessAppPaths = map[string]string{
 	"${PUSH_AV_SERVER}":                "/src/tools/push_av_server/src/server.py",
 	"${JF_ADMIN_APP}":                  "/bin/jfa-app",
 	"${JF_CONTROL_APP}":                "/bin/jfc-app",
 	"${ALL_CLUSTERS_APP}":              "/bin/chip-all-clusters-app",
 	"${ALL_CLUSTERS_NO_GROUPCAST_APP}": "/bin/chip-all-clusters-app-nogroupcast",
-}
-
-// harnessAppsNotCarried are TH apps CHIP's CI names that no image of the
-// harness carries, with why: a case that starts one fails naming it instead
-// of passing the CI variable on as a path, and is classified (c) harness by
-// an exclude row once a run shows it.
-var harnessAppsNotCarried = map[string]string{
-	// Since chip 043d5633 CHIP's CI starts all-devices-app as the TH
-	// server of TC_CCTRL_2_2/2_3, TC_ECOINFO_2_1/2_2 and
-	// TC_MCORE_FS_1_1/1_2/1_5 (th_server_app_path:${ALL_DEVICES_APP},
-	// ${ALL_CLUSTERS_APP} at 6170af84); none runs here today (ECOINFO is
-	// excluded, CCTRL and MCORE have no family row). matter.js's base image
-	// builds no all-devices-app at effbe2151, and go-fabric's image adds
-	// none: a fifth CHIP build against chip-image.yml's limit was left out
-	// on purpose (decision D4 of the 043d5633 image lift).
-	"${ALL_DEVICES_APP}": "chip's all-devices-app, which neither matter.js's base image nor go-fabric's own image builds (decision D4 of the chip 043d5633 image lift)",
+	"${ALL_DEVICES_APP}":               "/bin/all-devices-app",
+	"${FABRIC_ADMIN_APP}":              "/bin/fabric-admin",
+	"${FABRIC_BRIDGE_APP}":             "/bin/fabric-bridge-app",
+	"${LIGHTING_APP_NO_UNIQUE_ID}":     "/bin/chip-lighting-data-model-no-unique-id-app",
+	// Named by its path in the CHIP tree (TC_MCORE_FS_1_4.py's run1).
+	"examples/fabric-admin/scripts/fabric-sync-app.py": "/examples/fabric-admin/scripts/fabric-sync-app.py",
 }
 
 // expandAppPaths replaces the TH app names of a case's arguments by the
 // image's paths, and fails the case naming the image that carries an app
-// this one lacks, or the app no image carries (harnessAppsNotCarried).
+// this one lacks.
 func expandAppPaths(ctx context.Context, t *testing.T, h *harness, id string, args []string) []string {
 	t.Helper()
 	out := slices.Clone(args)
 	for i, a := range out {
-		for name, why := range harnessAppsNotCarried {
-			if strings.Contains(a, name) {
-				t.Fatalf("%s starts %s as a TH app (%q): %s — classify the case (c) harness with an exclude row", id, name, a, why)
-			}
-		}
 		for name, path := range harnessAppPaths {
 			if !strings.Contains(a, name) {
 				continue
 			}
 			if res, err := h.exec(ctx, "test", "-e", path); err != nil {
-				t.Fatalf("%s starts %s (%s), which the harness image does not carry: run it in go-fabric's own image "+
+				t.Fatalf("%s starts %s (%s), which the harness image does not carry: run it in an image built from its present Dockerfile "+
 					"(internal/chiptool/image, %s=<its tag or digest>): %v %s", id, name, path, chipImageEnv, err, res)
 			}
 			out[i] = strings.ReplaceAll(out[i], name, path)
@@ -466,8 +451,11 @@ var (
 	goldenUpdates = map[string]caseCounts{}
 	familyUpdates = map[string][]string{}
 	naUpdates     = map[string]string{}
-	envUpdates    = map[string]string{}
-	failUpdates   = map[string]caseCounts{}
+	// uncommissionedUpdates are the cases of the families run that the
+	// descriptor marks startUncommissioned.
+	uncommissionedUpdates []string
+	envUpdates            = map[string]string{}
+	failUpdates           = map[string]caseCounts{}
 	// reachedCounts is what each Python case of the run reached, passed or
 	// not.
 	reachedCounts = map[string]caseCounts{}
@@ -528,7 +516,7 @@ func writeGolden(t *testing.T, h *harness) {
 	defer goldenMu.Unlock()
 	g.recordFamilyRun(familyRun{
 		image: h.image, families: familyUpdates, passed: goldenUpdates, failed: failUpdates,
-		notApplicable: naUpdates, hostSkipped: envUpdates,
+		notApplicable: naUpdates, hostSkipped: envUpdates, startUncommissioned: uncommissionedUpdates,
 	})
 	saveGolden(t, g)
 }
@@ -548,30 +536,6 @@ func saveGolden(t *testing.T, g *goldenFile) {
 	if err := os.WriteFile(filepath.Join("testdata", chipCasesGoldenFile), buf.Bytes(), 0o644); err != nil { //nolint:gosec // a committed fixture
 		t.Fatal(err)
 	}
-}
-
-// --- PICS --------------------------------------------------------------------
-
-func readPICS(file string) (map[string]string, error) {
-	f, err := os.Open(file) //nolint:gosec // a fixed testdata path
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-	out := map[string]string{}
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		k, v, ok := strings.Cut(line, "=")
-		if !ok {
-			return nil, fmt.Errorf("%s: malformed line %q", file, line)
-		}
-		out[strings.TrimSpace(k)] = strings.TrimSpace(v)
-	}
-	return out, sc.Err()
 }
 
 // --- the DUT -----------------------------------------------------------------
@@ -750,7 +714,7 @@ func commissionedSnapshot(ctx context.Context, t *testing.T, h *harness, bin str
 // configures and connects it during commissioning (the cases' usage,
 // TC_CNET_4_1.py:37-40), the snapshot's controller commissioned over IP,
 // where chip configures no network (src/controller/AutoCommissioner.cpp:
-// 780-797 at 6170af84: network setup only over BLE, NFC, Wi-Fi PAF or a
+// 791-807 at 043d5633: network setup only over BLE, NFC, Wi-Fi PAF or a
 // proxy). So the same steps follow on CASE: ArmFailSafe,
 // AddOrUpdateWiFiNetwork, ConnectNetwork, CommissioningComplete.
 func provisionWiFiNetwork(ctx context.Context, t *testing.T, h *harness, br *bridgeProcess, dir, kind string) {
@@ -935,12 +899,10 @@ func tail(s string, n int) string {
 }
 
 // tcRevision and tcAcknowledgements are the terms the --tc-required daemon
-// requires, the values connectedhomeip's CI starts its
-// terms-and-conditions app with for the CGEN cases
-// (--tc-min-required-version 1 --tc-required-acknowledgements 1,
-// TC_CGEN_2_5.py's CI arguments at 6170af84). A commissioning of that
-// daemon acknowledges them (tcCommissioningArgs), or CommissioningComplete
-// answers TCAcknowledgementsNotReceived.
+// requires: revision 1 and acknowledgement bit 0, as in connectedhomeip's CI
+// for the CGEN cases (TC_CGEN_2_5.py's CI arguments at 043d5633). A
+// commissioning of that daemon acknowledges them (tcCommissioningArgs), or
+// CommissioningComplete answers TCAcknowledgementsNotReceived.
 const (
 	tcRevision         = "1"
 	tcAcknowledgements = "1"
@@ -949,13 +911,11 @@ const (
 // tcCommissioningArgs are the arguments a commissioning by the runner adds
 // against the --tc-required daemon (variantTC): the terms acknowledged
 // during commissioning, as a TC-aware commissioner sends
-// SetTCAcknowledgements before CommissioningComplete. kind "py" is the
-// Python TH's (--tc-version-to-simulate / --tc-user-response-to-simulate,
-// matter/testing/runner.py:1075-1077 at 6170af84, which TC_CGEN_2_10.py's
-// CI arguments use too), "yaml" chip-tool's pairing
-// (--tc-acknowledgements / --tc-acknowledgements-version,
-// examples/chip-tool/commands/pairing/PairingCommand.h:274-278 at
-// 6170af84). Empty for every other variant.
+// SetTCAcknowledgements before CommissioningComplete. kind "py" is for the
+// Python TH (matter/testing/runner.py:1079-1081 at 043d5633), "yaml" for
+// chip-tool's pairing
+// (examples/chip-tool/commands/pairing/PairingCommand.h:278-282 at 043d5633).
+// Empty for every other variant.
 func tcCommissioningArgs(kind string) []string {
 	if daemonVariant != variantTC {
 		return nil

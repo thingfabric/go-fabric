@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/ThreadNetworkNameResolutionTest.ts at
-// 862ad75f: resolving the Thread network name from the supplied name and the
+// effbe2151: resolving the Thread network name from the supplied name and the
 // operational dataset.
 
 import (
@@ -28,8 +28,8 @@ func TestThreadNetworkNameResolution(t *testing.T) {
 	}
 	var (
 		datasetMyNet     = ds("03054d794e6574") // ThreadNetworkNameResolutionTest.ts:10
-		datasetNoName    = ds("01021234")       // :12
-		datasetMalformed = ds("0305")           // :14
+		datasetNoName    = ds("01021234")       // ThreadNetworkNameResolutionTest.ts:12
+		datasetMalformed = ds("0305")           // ThreadNetworkNameResolutionTest.ts:14
 	)
 	resolve := func(name string, dataset []byte) (string, error) {
 		return resolveThreadNetworkName(&ThreadNetwork{NetworkName: name, OperationalDataset: dataset}, discard())

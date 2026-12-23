@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -63,7 +63,7 @@ func TestFlushAfterAFailedReportInFlightSendsNothing(t *testing.T) {
 			if failed {
 				sub.RequeueAttributes([]im.ConcreteAttributePath{path})
 			} else {
-				sub.markDirty(path)
+				sub.markDirty([]im.ConcreteAttributePath{path})
 			}
 			sub.endReport()
 			<-done
@@ -117,7 +117,7 @@ func TestFlushAfterAnAbortedReportInFlightSends(t *testing.T) {
 			if aborted && (len(flushedPaths) != 1 || flushedPaths[0] != path) {
 				t.Errorf("the flush after the aborted report carried %+v, want %+v", flushedPaths, path)
 			}
-			if got, want := sub.failedUpdateCount(), map[bool]uint64{true: 0, false: 2}[aborted]; got != want {
+			if got, want := sub.failedRequeueCount(), map[bool]uint64{true: 0, false: 2}[aborted]; got != want {
 				t.Errorf("aborted=%v: %d failed updates counted, want %d", aborted, got, want)
 			}
 		}

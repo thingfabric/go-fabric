@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -19,7 +19,7 @@ type IdentityRecord struct {
 	// FabricIndex links this identity to matter_fabrics.fabric_index.
 	FabricIndex datatype.FabricIndex
 	// NOC is the Node Operational Certificate bytes (Matter-cert TLV
-	// per §11.18.5.2).
+	// per §11.18.4.4).
 	NOC []byte
 	// ICAC is the optional Intermediate CA certificate. nil means
 	// the NOC is signed directly by the fabric root.

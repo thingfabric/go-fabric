@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -31,7 +31,7 @@ import (
 // endpoint a new DataVersion and announces every readable attribute to the
 // running subscriptions, as matter.js does for a re-added endpoint (a new
 // Datasource per behaviour, Datasource.ts:763; addCluster emits every
-// readable attribute, ProtocolService.ts:290-296, at db91886c). The
+// readable attribute, ProtocolService.ts:290-296, at effbe2151). The
 // key-scoped state a controller wrote stays with the key.
 
 // announcePlug builds the plug of the issue's reproduction under key.

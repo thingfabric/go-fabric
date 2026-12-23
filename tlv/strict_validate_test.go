@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tlv
 
@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestValidate_ContextTagAtTopLevel pins the chip TLVReader.cpp:865-867
+// TestValidate_ContextTagAtTopLevel pins the chip TLVReader.cpp:857-859 (at 043d5633)
 // invariant: a context tag emitted outside any container fails the
 // strict check.
 func TestValidate_ContextTagAtTopLevel(t *testing.T) {
@@ -21,7 +21,7 @@ func TestValidate_ContextTagAtTopLevel(t *testing.T) {
 	}
 }
 
-// TestValidate_AnonymousTagInStructure pins chip TLVReader.cpp:869-871:
+// TestValidate_AnonymousTagInStructure pins chip TLVReader.cpp:861-863 (at 043d5633):
 // anonymous tags inside a Structure are rejected (except the implicit
 // EndOfContainer).
 func TestValidate_AnonymousTagInStructure(t *testing.T) {
@@ -38,7 +38,7 @@ func TestValidate_AnonymousTagInStructure(t *testing.T) {
 	}
 }
 
-// TestValidate_NonAnonymousTagInArray pins chip TLVReader.cpp:873-875:
+// TestValidate_NonAnonymousTagInArray pins chip TLVReader.cpp:865-867 (at 043d5633):
 // non-anonymous tags inside an Array are rejected.
 func TestValidate_NonAnonymousTagInArray(t *testing.T) {
 	t.Parallel()

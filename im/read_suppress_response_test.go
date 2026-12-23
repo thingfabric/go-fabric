@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -14,7 +14,7 @@ import (
 // SuppressResponse contract: a non-subscribe Read's ReportData carries
 // SuppressResponse=true, so the controller answers the terminal chunk with
 // only a Standalone MRP-Ack rather than an IM StatusResponse. Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:358-363, :383-389 at db91886c
+// packages/node/src/node/server/InteractionServer.ts:358-363, :383-389 at effbe2151
 // (handleReadRequest returns `dataReport: { suppressResponse: true }`) and chip
 // src/app/ReadHandler.cpp:333 at 043d5633 (`responseExpected = IsType(Subscribe) ||
 // aMoreChunks` → false on a read's final chunk). Subscribe priming builds its

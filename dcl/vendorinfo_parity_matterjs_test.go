@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
 // Ports of matter.js packages/protocol/test/dcl/DclVendorInfoServiceTest.ts
-// and DclVendorInfoServiceSeedTest.ts at 862ad75f, by meaning, on the mock
+// and DclVendorInfoServiceSeedTest.ts at effbe2151, by meaning, on the mock
 // ledger of the client's parity tests (dclClientMockFetch) and a fake
 // clock for the periodic refresh.
 
@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -127,7 +128,7 @@ func TestDclVendorInfoServiceParity(t *testing.T) {
 	t.Run("normalizes DCL field names to camelCase", func(t *testing.T) {
 		t.Parallel()
 		// By meaning: a record without the optional preferred name and
-		// landing page has them "" (#normalizeDclVendor, :394-403).
+		// landing page has them "" (#normalizeDclVendor, DclVendorInfoService.ts:394-403).
 		r := newVendorRig()
 		r.mock.addResponse(vendorsPath, vendorsPage(map[string]any{"vendorID": 4447, "vendorName": "Acme", "companyLegalName": "Acme Inc.", "creator": "c", "schemaVersion": 0}))
 		v, _ := r.open(t, nil).InfoFor(4447)
@@ -534,5 +535,24 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("condition not met")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// TestVendorInfoObserversInOrder: the observers learn a refresh in the order
+// they were added.
+func TestVendorInfoObserversInOrder(t *testing.T) {
+	t.Parallel()
+	r := newVendorRig()
+	r.mock.addResponse(vendorsPath, vendorsPage())
+	s := r.open(t, func(o *VendorInfoOptions) { o.UpdateInterval = -1 })
+	var got []int
+	for i := range 12 {
+		s.Observe(func(context.Context, VendorUpdate) { got = append(got, i) })
+	}
+	if err := s.Update(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.IsSorted(got) || len(got) != 12 {
+		t.Errorf("observers ran in the order %v", got)
 	}
 }

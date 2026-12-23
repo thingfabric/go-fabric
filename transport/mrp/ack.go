@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mrp
 
@@ -10,8 +10,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Secure Channel protocol constants per Matter Core Spec §4.10
-// Table 16 (Secure Channel Protocol Opcodes) + §4.12.7 (Standalone
+// Secure Channel protocol constants per Matter Core Spec §4.11.1
+// Table 16 (Secure Channel Protocol Opcodes) + §4.12.7.1 (Standalone
 // ACK timing). These opcodes and the protocol id ride under
 // ProtocolHeader.ProtocolID == [SecureChannelProtocolID]; the bridge's
 // receive pipeline uses them to fan out to PASE / CASE / MRP-ack
@@ -19,7 +19,7 @@ import (
 const (
 	// SecureChannelProtocolID is the Matter "Secure Channel" protocol
 	// identifier under which standalone ACKs, PASE, CASE and status
-	// reports travel (Spec §4.4.1.4 Table 4 — Protocol IDs).
+	// reports travel (Spec §4.4.3.4 — Protocol IDs).
 	SecureChannelProtocolID uint16 = 0x0000
 
 	// SCOpcodeMsgCounterSyncReq / Rsp — counter-sync (group-only;
@@ -31,36 +31,36 @@ const (
 	// nothing but an acknowledgement.
 	StandaloneAckOpcode SCOpcode = 0x10
 
-	// PBKDF param + PASE Spake2+ exchange opcodes (Spec §4.13).
+	// PBKDF param + PASE Spake2+ exchange opcodes (Spec §4.14.1).
 	SCOpcodePBKDFParamRequest  SCOpcode = 0x20
 	SCOpcodePBKDFParamResponse SCOpcode = 0x21
 	SCOpcodePake1              SCOpcode = 0x22
 	SCOpcodePake2              SCOpcode = 0x23
 	SCOpcodePake3              SCOpcode = 0x24
 
-	// CASE Sigma exchange opcodes (Spec §4.14).
+	// CASE Sigma exchange opcodes (Spec §4.14.2.3).
 	SCOpcodeSigma1       SCOpcode = 0x30
 	SCOpcodeSigma2       SCOpcode = 0x31
 	SCOpcodeSigma3       SCOpcode = 0x32
 	SCOpcodeSigma2Resume SCOpcode = 0x33
 
 	// StatusReport carries protocol-level errors / warnings outside
-	// the IM status surface (Spec §4.10.4).
+	// the IM status surface (Spec §4.11.1.2).
 	SCOpcodeStatusReport SCOpcode = 0x40
 
 	// SCOpcodeIcdCheckIn is the ICD Check-In message an intermittently
 	// connected device sends unsecured and unreliably to a registered
-	// client (Spec §4.22.3; matter.js SecureMessageType.IcdCheckInMessage,
+	// client (Spec §4.22; matter.js SecureMessageType.IcdCheckInMessage,
 	// IcdCheckInSender.ts:64).
 	SCOpcodeIcdCheckIn SCOpcode = 0x50
 
 	// DefaultStandaloneAckDelay is the typical piggyback grace window
-	// before a sender must emit a standalone ACK. Matter §4.12.7 leaves
+	// before a sender must emit a standalone ACK. Matter §4.12.8 leaves
 	// the exact delay implementation-defined but recommends ~200 ms so
 	// short interactive command bursts can ride a single packet. Drop
 	// to 0 in tests for deterministic timing. It is matter.js's
 	// STANDALONE_ACK_TIMEOUT (packages/protocol/src/protocol/MRP.ts:48,
-	// 200 ms, at db91886c) and the one name of that delay: client/exchange
+	// 200 ms, at effbe2151) and the one name of that delay: client/exchange
 	// waits it for a piggyback too (#722).
 	DefaultStandaloneAckDelay = 200 * time.Millisecond
 )
@@ -106,13 +106,13 @@ type AckObligation struct {
 // local side's role on it. Exchange IDs are picked independently by
 // every peer, so two concurrent controllers (or an old and a new CASE
 // session of the same controller) can carry the same 16-bit exchange ID
-// — matter.js treats an exchange whose session no longer matches as a
-// different exchange (ExchangeManager.ts:340 invalidates the lookup when
-// `exchange.session.id !== session.id`).
+// — matter.js keeps one exchange map per session and looks an exchange up
+// inside the map of its message's session (ExchangeManager.ts:397-400 at
+// effbe2151).
 //
 // Initiator is the same distinction matter.js encodes by ORing 0x10000
-// into its exchange-index key (ExchangeManager.ts:138: "the exchangeID
-// can be the same" for an exchange we initiated and one we received).
+// into its exchange-index key (ExchangeManager.ts:171, :397-399 at
+// effbe2151): an exchange we initiated and one we received can share an id.
 // Both kinds are live at once here: an ongoing subscription report runs
 // on a bridge-opened exchange while the controller drives its own
 // requests on peer-opened ones, and without the role in the key the two
@@ -163,12 +163,12 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // kept with its DueAt, so a duplicate does not slide the deadline. One
 // pending for a different counter is not covered by the new ack — an MRP
 // ack names a single counter (chip ReliableMessageMgr.cpp:339-342
-// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at db91886c
+// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at effbe2151
 // compares `ackedMessageId !== sentMessageIdToAck`) — so it is made due at
 // once for the next [AckTracker.Due] to emit as a standalone ack, and the
 // new counter becomes the pending one. Mirrors chip
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
-// matter.js MessageExchange.ts:568-572 at db91886c, which send the
+// matter.js MessageExchange.ts:568-572 at effbe2151, which send the
 // pending ack standalone before taking the new one.
 func (t *AckTracker) Owe(key ExchangeKey, ackCounter datatype.MessageCounter, now time.Time) {
 	t.mu.Lock()
@@ -225,7 +225,7 @@ func (t *AckTracker) Discharge(key ExchangeKey) (datatype.MessageCounter, bool) 
 // duplicates: the peer is retransmitting precisely because it never
 // saw an ack, so delaying the fresh ack by the grace window invites
 // further retransmits. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:514-523 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:514-523 at effbe2151
 // (duplicate + requiresAck → sendStandaloneAckForMessage without delay,
 // :520, unless #kickRetransmissionForLiveness re-sent the pending
 // message, :519 — the caller's part, Bridge.kickForLiveness in bridge).
@@ -258,6 +258,22 @@ func (t *AckTracker) Pending() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return len(t.pending) + len(t.displaced)
+}
+
+// NextDue is when [AckTracker.Due] has an obligation to hand out: the zero
+// time for one due at once; false when none is owed.
+func (t *AckTracker) NextDue() (at time.Time, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.displaced) > 0 {
+		return time.Time{}, true
+	}
+	for _, obl := range t.pending {
+		if !ok || obl.DueAt.Before(at) {
+			at, ok = obl.DueAt, true
+		}
+	}
+	return at, ok
 }
 
 // Due returns every obligation whose DueAt has elapsed and removes

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package checkin is the Check-In Protocol message codec and its counter
 // validation (Matter Core §4.22.3), the payload an intermittently connected
@@ -7,17 +7,15 @@
 // client decrypts with the key it registered.
 //
 // It mirrors matter.js packages/protocol/src/icd/CheckInMessage.ts at
-// db91886c, the class CheckInMessage (:30-143) and its namespace types
+// effbe2151, the class CheckInMessage (:30-143) and its namespace types
 // (:145-180): the static methods become package functions, the crypto
 // port is crypto/hmac + crypto/sha256 for the nonce and the module's
 // AES-CCM-128 (secure/aesccm) for the AEAD, and matter.js's
 // UnexpectedDataError is ErrMalformed.
 //
-// Wire layout of a payload (CheckInMessage.ts:25):
-//
-//	nonce(13) ‖ AES-128-CCM(counter LE32 ‖ applicationData) ‖ MIC(16)
-//
-// with nonce = the first 13 bytes of HMAC-SHA256(key, counter LE32).
+// A payload is three parts in a row (CheckInMessage.ts:25): the [Nonce], the
+// AES-128-CCM ciphertext of the counter (little endian, 4 bytes) and the
+// application data, and the 16-byte MIC.
 package checkin
 
 import (
@@ -56,8 +54,8 @@ const KeyRefreshOffset uint32 = 0x80000000
 // "not this key" and nothing else.
 var ErrMalformed = errors.New("checkin: malformed Check-In payload")
 
-// Nonce derives the 13-byte nonce of counter under key: the first 13 bytes
-// of HMAC-SHA256(key, counter LE32) (Core §4.22.3.1).
+// Nonce derives counter's nonce under key, a truncated HMAC-SHA256 (Core
+// §4.22.3.1), so sender and receiver need not agree on one.
 //
 // Mirrors matter.js CheckInMessage.ts:36-40 (generateNonce).
 func Nonce(key []byte, counter uint32) []byte {
@@ -66,9 +64,8 @@ func Nonce(key []byte, counter uint32) []byte {
 	return mac.Sum(nil)[:NonceLength]
 }
 
-// Encode builds a Check-In payload: the nonce of counter followed by
-// AES-128-CCM(counter LE32 ‖ applicationData) under key, the tag last. The
-// key must be 16 bytes (aesccm.ErrKeySize otherwise).
+// Encode builds the payload [Decode] opens. The key must be 16 bytes
+// (aesccm.ErrKeySize otherwise).
 //
 // Mirrors matter.js CheckInMessage.ts:45-50 (encode).
 func Encode(key []byte, counter uint32, applicationData []byte) ([]byte, error) {
@@ -115,18 +112,16 @@ func Decode(key, payload []byte) (counter uint32, applicationData []byte, err er
 	return counter, plaintext[CounterLength:], nil
 }
 
-// EncodeICD builds the ICD Check-In payload, whose application data is the
-// device's ActiveModeThreshold in milliseconds as uint16 LE (Core
-// §9.15.1.3.3).
+// EncodeICD is [Encode] with the one value a device's Check-In reports, its
+// ActiveModeThreshold in milliseconds (Core §9.15.1.3.3).
 //
 // Mirrors matter.js CheckInMessage.ts:92-96 (encodeIcd).
 func EncodeICD(key []byte, counter uint32, activeModeThreshold uint16) ([]byte, error) {
 	return Encode(key, counter, binary.LittleEndian.AppendUint16(nil, activeModeThreshold))
 }
 
-// DecodeICD decodes an ICD Check-In payload into its counter and the
-// ActiveModeThreshold it carries; application data shorter than two bytes
-// returns ErrMalformed.
+// DecodeICD is [Decode] for a device's Check-In. It is ErrMalformed too if
+// there is no room for an ActiveModeThreshold.
 //
 // Mirrors matter.js CheckInMessage.ts:105-115 (decodeIcd).
 func DecodeICD(key, payload []byte) (counter uint32, activeModeThreshold uint16, err error) {
@@ -166,8 +161,8 @@ func ValidateCounter(counter, counterStart, lastOffset uint32) Validation {
 	return Validation{Valid: offset > lastOffset, Offset: offset, RefreshNeeded: RefreshNeededAt(offset)}
 }
 
-// RefreshNeededAt reports whether an offset from a key's starting counter
-// requires a key refresh: at 2^31 and above.
+// RefreshNeededAt tells whether a key is worn out: half of the counter's range
+// is used, and beyond it old and new counters could be confused.
 //
 // Mirrors matter.js CheckInMessage.ts:134-136 (refreshNeededAt).
 func RefreshNeededAt(offset uint32) bool {

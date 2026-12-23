@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tlv
 
 import "errors"
 
 // ElementType identifies the lower 5 bits of a TLV control byte.
-// Values match Matter Core Spec §A.7.2 Table 73 verbatim.
+// Values match Matter Core Spec §A.7.1 verbatim.
 type ElementType uint8
 
 // ElementType values.
@@ -39,7 +39,7 @@ const (
 )
 
 // TagKind identifies a TLV tag class (control-byte bits 5..7) per
-// Matter Core Spec §A.7.3 Table 74.
+// Matter Core Spec §A.7.2.
 type TagKind uint8
 
 // TagKind values.
@@ -106,7 +106,7 @@ func FullyQualifiedTag(vendor, profile uint16, number uint32) Tag {
 // used instead of the generic [Encoder.PutUTF8].
 //
 // Example: BasicInformation returns BoundedString{Value: nodeLabel, MaxBytes: 32}
-// for attribute 0x0005 (NodeLabel) per Matter §11.1.5.7.
+// for attribute 0x0005 (NodeLabel) per Matter §11.1.5.6.
 type BoundedString struct {
 	// Value is the UTF-8 string payload.
 	Value string
@@ -163,7 +163,7 @@ var (
 	ErrInvalidTagKind = errors.New("tlv: invalid tag kind")
 
 	// ErrStrictTagViolation is returned by [Validate] when a TLV
-	// stream violates one of the chip TLVReader.cpp:850-878 (VerifyElement, at 6170af84) strictness
+	// stream violates one of the chip TLVReader.cpp:842-870 (VerifyElement, at 043d5633) strictness
 	// rules — context tag at top level, anonymous tag inside Structure
 	// (except EndOfContainer), or non-anonymous tag inside Array.
 	// Apple's verifier drops the whole IM message on these patterns,
@@ -188,41 +188,41 @@ var (
 	ErrUnbalancedContainer = errors.New("tlv: unbalanced container")
 
 	// ErrInt8NullableSentinel is returned by [Encoder.PutInt8Bounded]
-	// when the caller passes −128, the Matter §6.6.4.5 Table 26
+	// when the caller passes −128, the Matter §7.19.1.4
 	// nullable-int8 sentinel. Encode null via [Encoder.PutNull] instead.
 	ErrInt8NullableSentinel = errors.New("tlv: int8 nullable sentinel value")
 
 	// ErrInt16NullableSentinel is returned by [Encoder.PutInt16Bounded]
-	// when the caller passes −32768, the Matter §6.6.4.5 Table 26
+	// when the caller passes −32768, the Matter §7.19.1.4
 	// nullable-int16 sentinel.
 	ErrInt16NullableSentinel = errors.New("tlv: int16 nullable sentinel value")
 
 	// ErrInt32NullableSentinel is returned by [Encoder.PutInt32Bounded]
-	// when the caller passes −2147483648, the Matter §6.6.4.5 Table 26
+	// when the caller passes −2147483648, the Matter §7.19.1.4
 	// nullable-int32 sentinel.
 	ErrInt32NullableSentinel = errors.New("tlv: int32 nullable sentinel value")
 
 	// ErrUint8NullableSentinel is returned by [Encoder.PutUint8Bounded]
-	// when the caller passes 0xFF, the Matter §6.6.4.5 Table 26
+	// when the caller passes 0xFF, the Matter §7.19.1.3
 	// nullable-uint8 sentinel. Encode null via [Encoder.PutNull] instead.
 	//
 	// Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
-	// db91886c — NullableSchema shrinks the max of UInt8 from 0xFF to
+	// effbe2151 — NullableSchema shrinks the max of UInt8 from 0xFF to
 	// 0xFE so that 0xFF is reserved as the null-sentinel wire value.
 	ErrUint8NullableSentinel = errors.New("tlv: uint8 nullable sentinel value")
 
 	// ErrUint16NullableSentinel is returned by [Encoder.PutUint16Bounded]
-	// when the caller passes 0xFFFF, the Matter §6.6.4.5 Table 26
+	// when the caller passes 0xFFFF, the Matter §7.19.1.3
 	// nullable-uint16 sentinel.
 	ErrUint16NullableSentinel = errors.New("tlv: uint16 nullable sentinel value")
 
 	// ErrUint32NullableSentinel is returned by [Encoder.PutUint32Bounded]
-	// when the caller passes 0xFFFFFFFF, the Matter §6.6.4.5 Table 26
+	// when the caller passes 0xFFFFFFFF, the Matter §7.19.1.3
 	// nullable-uint32 sentinel.
 	ErrUint32NullableSentinel = errors.New("tlv: uint32 nullable sentinel value")
 
 	// ErrUint64NullableSentinel is returned by [Encoder.PutUint64Bounded]
-	// when the caller passes 0xFFFFFFFFFFFFFFFF, the Matter §6.6.4.5
-	// Table 26 nullable-uint64 sentinel.
+	// when the caller passes 0xFFFFFFFFFFFFFFFF, the Matter §7.19.1.3
+	// nullable-uint64 sentinel.
 	ErrUint64NullableSentinel = errors.New("tlv: uint64 nullable sentinel value")
 )

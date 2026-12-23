@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package cluster_test — consolidated negative-write / negative-invoke
 // parity suite.
@@ -296,7 +296,7 @@ func TestNegativeWriteParity(t *testing.T) {
 	cases := []negativeWriteCase{
 		{
 			// Mirrors matter.js packages/model/src/aspects/Constraint.ts:969-1096
-			// (evaluate) at db91886c: "max supportedSensitivityLevels - 1"
+			// (evaluate) at effbe2151: "max supportedSensitivityLevels - 1"
 			// is computed against the served SupportedSensitivityLevels (3)
 			// by the generated checks (W3-clugen-01), as chip's
 			// BooleanStateConfiguration .cpp:324 refuses it.
@@ -311,7 +311,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:890
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1326
 			// #assertSetpointWithinLimits — rejects values above MaxHeatSetpointLimit.
 			name: "Thermostat/OccupiedHeatingSetpoint above maxHeat → ConstraintError",
 			build: func() interface {
@@ -324,7 +324,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:890
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1326
 			// #assertSetpointWithinLimits — rejects values below MinHeatSetpointLimit.
 			name: "Thermostat/OccupiedHeatingSetpoint below minHeat → ConstraintError",
 			build: func() interface {
@@ -337,7 +337,7 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1103-1111
 			// #assertSystemModeChanging — CoolingOnly sequence forbids SystemMode=Heat(4).
 			name: "Thermostat/SystemMode=Heat(4) on CoolingOnly server → ConstraintError",
 			build: func() interface {
@@ -350,8 +350,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1083
-			// (db91886c): a host refusing in occupiedHeatingSetpoint$Changing
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068
+			// (effbe2151): a host refusing in occupiedHeatingSetpoint$Changing
 			// fails the write; thermo.Sink is its Go form, a plain error → Failure.
 			name: "Thermostat/OccupiedHeatingSetpoint refused by the host Sink → Failure",
 			build: func() interface {
@@ -364,8 +364,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusFailure,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1096
-			// (db91886c): a host refusing in systemMode$Changing fails the write.
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088
+			// (effbe2151): a host refusing in systemMode$Changing fails the write.
 			name: "Thermostat/SystemMode refused by the host Sink → Failure",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -377,8 +377,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusFailure,
 		},
 		{
-			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:70-73
-			// liftPercent100thsValue constraint "max 10000".
+			// Mirrors matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:95
+			// liftPercent100thsValue, a percent100ths ("max 10000", percent100ths.element.ts:12).
 			name: "WindowCovering/GoToLiftPercentage liftPercent100ths > 10000 → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -408,7 +408,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:172-175
-			// (db91886c): #handleModeChanging refuses CalibrationMode without
+			// (effbe2151): #handleModeChanging refuses CalibrationMode without
 			// supportsCalibration (default false, :620).
 			name: "WindowCovering/Mode CalibrationMode without calibration → ConstraintError",
 			build: func() interface {
@@ -499,9 +499,9 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// matter.js pump-configuration-and-control.element.ts:146 —
-			// OperationModeEnum Minimum is conformance "SPD"; the
-			// resource (:252-254) answers an unsupported mode with
-			// CONSTRAINT_ERROR.
+			// OperationModeEnum Minimum is conformance "SPD"; the resource
+			// (pump-configuration-and-control.resource.ts:250-274) answers an
+			// unsupported mode with CONSTRAINT_ERROR.
 			name: "PumpConfigurationAndControl/OperationMode=Minimum without SPD → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -514,7 +514,8 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// pump-configuration-and-control.element.ts:156 — ControlMode
-			// ConstantFlow is conformance "FLW" (resource :264-266).
+			// ConstantFlow is conformance "FLW"
+			// (pump-configuration-and-control.resource.ts:278-289).
 			name: "PumpConfigurationAndControl/ControlMode=ConstantFlow without FLW → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -526,9 +527,10 @@ func TestNegativeWriteParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// pump-configuration-and-control.element.ts:95 —
-			// LifetimeRunningHours is a nullable uint24: 0xFFFFFF is the
-			// null sentinel, outside the value range (resource :217).
+			// pump-configuration-and-control.element.ts:94-97 —
+			// LifetimeRunningHours is a nullable uint24: 0xFFFFFF is the null
+			// sentinel, outside the value range
+			// (pump-configuration-and-control.resource.ts:221).
 			name: "PumpConfigurationAndControl/LifetimeRunningHours=0xFFFFFF → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -679,10 +681,10 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusConstraintError,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:406-411
 			// setpointRaiseLower — mode=Heat without HEAT feature → InvalidCommand.
 			// Heat is 0x0 per SetpointRaiseLowerModeEnum
-			// (thermostat-cluster.element.ts:511).
+			// (thermostat-cluster.element.ts:519).
 			name: "Thermostat/SetpointRaiseLower mode=Heat without HEAT feature → InvalidCommand",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -694,9 +696,9 @@ func TestNegativeInvokeParity(t *testing.T) {
 			wantStatus: contract.StatusInvalidCommand,
 		},
 		{
-			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:409-441
-			// (db91886c): setpointRaiseLower assigns the setpoints, which pass
-			// occupied*Setpoint$Changing (:1076-1083) where a host refuses.
+			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:406-438
+			// (effbe2151): setpointRaiseLower assigns the setpoints, which pass
+			// occupied*Setpoint$Changing (:1068-1075) where a host refuses.
 			name: "Thermostat/SetpointRaiseLower refused by the host Sink → Failure",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -722,7 +724,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:289-292
-			// (db91886c): #assertMotionLockStatus answers Busy in MaintenanceMode.
+			// (effbe2151): #assertMotionLockStatus answers Busy in MaintenanceMode.
 			name: "WindowCovering/DownOrClose in MaintenanceMode → Busy",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -739,7 +741,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338
-			// (db91886c): a host's handleMovement that throws fails the command;
+			// (effbe2151): a host's handleMovement that throws fails the command;
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",
 			build: func() interface {
@@ -957,7 +959,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 }
 
 // TestEnumManufacturerRangeParity holds the manufacturer ranges the
-// snapshot carries as enum range members (matter.js db91886c:
+// snapshot carries as enum range members (matter.js effbe2151:
 // mode-base.element.ts ModeChangeStatus MfgCodes 128..191 and ModeTag
 // MfgTags 32768..49151, operational-state.element.ts OperationalStateEnum
 // ManufacturerStates and ErrorStateEnum ManufacturerError 128..191,

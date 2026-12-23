@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -81,7 +81,7 @@ func classifyComposition(r *Report, b *Composition, note func(string, ...any)) C
 // number first, then a changed UniqueID. matter.js gives a returning
 // endpoint its stored number again and a new one the next free number
 // after the last assigned (packages/node/src/storage/server/ServerEndpointStores.ts:117-123,
-// :96-102 at db91886c), and persists a UniqueID once set
+// :96-102 at effbe2151), and persists a UniqueID once set
 // (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:93-95);
 // either fault is the host's (fact note §A.2, §A.5).
 func compIdentity(c *CompChange, note func(string, ...any)) Code {
@@ -190,7 +190,7 @@ func usedBy(b *Composition, c *CompChange, fabric uint8) bool {
 // the application's (src/app/clusters/bridged-device-basic-information-server/BridgedDeviceBasicInformationCluster.cpp:264-274
 // at 043d5633), and matter.js's stored values overlay the application's
 // defaults (packages/node/src/behavior/state/managed/Datasource.ts:746-749
-// at db91886c; fact note §A.5).
+// at effbe2151; fact note §A.5).
 func compNames(b *Composition, note func(string, ...any)) Code {
 	var code Code
 	for i := range b.Events {

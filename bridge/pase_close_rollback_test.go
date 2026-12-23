@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -75,7 +75,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	r.gc = gc
 	r.fs = gcRole.Control()
 	// The host's hook runs before the bridge's session closer
-	// (failSafeExpiryHooksLocked): what it defers past the response runs
+	// (trackRollbackLocked): what it defers past the response runs
 	// before a close the closer defers.
 	gcRole.OnExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
 		if r.afterRollbackHook != nil {
@@ -84,7 +84,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	})
 	mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
-	mgr := operational.NewManager(nil)
+	mgr := operational.NewManager()
 	mgr.SetClock(clk)
 	b.AttachSessionRegistry(mgr)
 	r.mgr = mgr
@@ -98,7 +98,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 			return entryDescriptor(e), true
 		}
 		return SessionDescriptor{}, false
-	}, SessionResolvers{}))
+	}))
 
 	secret := []byte("pase-shared-secret")
 	paseStake, err := mgr.AllocateStake()
@@ -106,7 +106,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		t.Fatal(err)
 	}
 	r.paseSession = uint16(paseStake.ID)
-	if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret, nil); err != nil {
+	if _, err := mgr.OpenFromPase(paseStake, operational.PASESession{LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID + 1, PeerSessionID: datatype.SessionID(r.pasePeerSession), SharedSecret: secret}); err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if adopt {
@@ -166,7 +166,7 @@ func (r *rollbackRig) sendOver(t *testing.T, pase bool, payload []byte) error {
 	}
 	return r.b.dispatch(context.Background(), encryptIMFromPeer(t, peer, datatype.SessionID(session), message.ProtocolHeader{
 		Opcode: im.OpcodeInvokeRequest, ExchangeID: r.exchange, Initiator: true, NeedsAck: true,
-	}, payload), r.peerAddr)
+	}, payload), routeOf(r.peerAddr))
 }
 
 // invokeResponsesOn counts the InvokeResponses among got that went out on
@@ -195,10 +195,10 @@ type paseProbe struct {
 // matter.js hands the command's exchange down
 // (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:90-95,
 // packages/protocol/src/common/FailsafeTimer.ts:61-65,
-// packages/protocol/src/common/FailsafeContext.ts:283 at db91886c) and
+// packages/protocol/src/common/FailsafeContext.ts:283 at effbe2151) and
 // the force close defers only for an exchange of the PASE session itself
 // (packages/protocol/src/session/Session.ts:336-339, :315-317 at
-// db91886c): over CASE the PASE session is closed inside the handler,
+// effbe2151): over CASE the PASE session is closed inside the handler,
 // before the response; over the PASE session it closes once the response
 // is out. The bridge deferred the close past the response for every
 // interaction (F-b25ed960-54).

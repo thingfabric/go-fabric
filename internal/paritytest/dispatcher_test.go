@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package paritytest_test
 
@@ -37,6 +37,9 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	}
 	if _, ok := d.CurrentDataVersion(ctx, 1, 6); ok {
 		t.Error("a DataVersion is known")
+	}
+	if d.DiagnosticsCluster(0x0033) || d.AttributeFixed(6, 0) {
+		t.Error("a cluster is marked diagnostics, or an attribute fixed")
 	}
 	if d.Read(ctx, peer, path) != nil || d.Write(ctx, peer, path, im.AttributeValue{}) != nil {
 		t.Error("read or wrote something")

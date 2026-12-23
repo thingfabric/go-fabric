@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package bletest is an in-memory BLE stack for tests: a [Central] that
 // implements ble.Central and the [Peripheral]s it reaches, each a GATT
@@ -11,15 +11,14 @@
 // server (bridge.Config.GATT), its production path.
 //
 // The peripheral's GATT behaviour follows matter.js's BLE server
-// (packages/nodejs-ble/src/BlenoBleServer.ts at db91886c): the handshake
+// (packages/nodejs-ble/src/BlenoBleServer.ts at effbe2151): the handshake
 // request arrives on C1, and the session — with its handshake response —
 // starts when the central subscribes to C2. A C2 subscribe before the
 // handshake request starts nothing, as that server throws on it
-// (BlenoBleServer.ts:288-291 at db91886c: "Subscription request received
-// before handshake Request"); this peripheral then stores the request
-// written after such a subscribe and does not answer it. A peripheral can
-// also play the stalled peer matter.js's channel tests model
-// (packages/nodejs-ble/test/NobleBleChannelTest.ts:208-346 at db91886c,
+// (BlenoBleServer.ts:302-304 at effbe2151, a BtpFlowError); this peripheral
+// then stores the request written after such a subscribe and does not answer
+// it. A peripheral can also play the stalled peer matter.js's channel tests
+// model (packages/nodejs-ble/test/NobleBleChannelTest.ts:211-349 at effbe2151,
 // handshakeOnlyMatterService): it completes the handshake at the offered
 // segment size and then answers no BTP packet — see [Peripheral.Stall]
 // and [Faults].
@@ -34,6 +33,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -42,11 +42,10 @@ var ErrUnknownPeripheral = errors.New("bletest: unknown peripheral")
 
 // Central is an in-memory ble.Central.
 type Central struct {
-	// mu guards callback, order, peripherals, scanning, starts and stops.
+	// mu guards callback, peripherals, scanning, starts and stops.
 	mu          sync.Mutex
 	callback    func(ble.Peripheral, []byte)
-	peripherals map[string]*Peripheral
-	order       []string
+	peripherals ordered.Map[string, *Peripheral] // by address, as added
 	scanning    bool
 	starts      int
 	stops       int
@@ -56,7 +55,7 @@ var _ ble.Central = (*Central)(nil)
 
 // NewCentral returns a central reaching the peripherals.
 func NewCentral(ps ...*Peripheral) *Central {
-	c := &Central{peripherals: map[string]*Peripheral{}}
+	c := &Central{}
 	for _, p := range ps {
 		c.Add(p)
 	}
@@ -66,10 +65,7 @@ func NewCentral(ps ...*Peripheral) *Central {
 // Add makes p reachable; it advertises while the central scans.
 func (c *Central) Add(p *Peripheral) {
 	c.mu.Lock()
-	if _, ok := c.peripherals[p.Address]; !ok {
-		c.order = append(c.order, p.Address)
-	}
-	c.peripherals[p.Address] = p
+	c.peripherals.Set(p.Address, p)
 	scanning := c.scanning
 	c.mu.Unlock()
 	p.mu.Lock()
@@ -94,9 +90,9 @@ func (c *Central) StartScanning(context.Context) error {
 	c.mu.Lock()
 	c.scanning = true
 	c.starts++
-	order := append([]string(nil), c.order...)
+	addresses := slices.Collect(c.peripherals.Keys())
 	c.mu.Unlock()
-	for _, a := range order {
+	for _, a := range addresses {
 		c.Advertise(a)
 	}
 	return nil
@@ -124,7 +120,7 @@ func (c *Central) Scanning() (scanning bool, starts, stops int) {
 // the node does.
 func (c *Central) Advertise(address string) {
 	c.mu.Lock()
-	p := c.peripherals[address]
+	p, _ := c.peripherals.Get(address)
 	cb := c.callback
 	c.mu.Unlock()
 	if p == nil || cb == nil {
@@ -147,7 +143,7 @@ func (c *Central) isScanning() bool {
 // Connect implements ble.Central.
 func (c *Central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	c.mu.Lock()
-	per := c.peripherals[p.Address]
+	per, _ := c.peripherals.Get(p.Address)
 	c.mu.Unlock()
 	if per == nil {
 		return nil, ErrUnknownPeripheral
@@ -186,7 +182,7 @@ type Peripheral struct {
 	// then answer no BTP packet of that session, each one handed to the
 	// receiver instead, the connection kept — the stalled peripherals
 	// matter.js's renegotiation workaround targets
-	// (packages/nodejs-ble/test/NobleBleChannelTest.ts:208-212 at db91886c).
+	// (packages/nodejs-ble/test/NobleBleChannelTest.ts:211-215 at effbe2151).
 	Stall func(offeredSegmentSize int) (withhold func(packet []byte))
 	// Faults are the GATT failures every connection shows.
 	Faults Faults
@@ -206,7 +202,7 @@ type Peripheral struct {
 
 // Faults are GATT failures a peripheral or its platform shows, after the
 // fakes of matter.js's channel tests
-// (packages/nodejs-ble/test/NobleBleChannelTest.ts:212-346 at db91886c).
+// (packages/nodejs-ble/test/NobleBleChannelTest.ts:215-349 at effbe2151).
 // Writes are counted per connection, from 1.
 type Faults struct {
 	// UnsubscribeC2 is the error every UnsubscribeC2 returns, the
@@ -522,7 +518,7 @@ func (c *connection) ATTMTUExchanged() <-chan struct{} {
 
 // isHandshakeRequest tells a handshake request from a BTP data packet by
 // its decoding, as the fake service of NobleBleChannelTest.ts does by the
-// header bytes (:238 at db91886c).
+// header bytes (:241 at effbe2151).
 func isHandshakeRequest(data []byte) bool {
 	_, err := btp.DecodeHandshakeRequest(data)
 	return err == nil
@@ -584,8 +580,8 @@ func (c *connection) SubscribeC2(_ context.Context, on func([]byte)) error {
 
 // UnsubscribeC2 implements ble.Connection: the peripheral's BTP session
 // ends (§4.19.4.10) and the GATT server takes a new handshake, as
-// matter.js's server closes on the unsubscribe (BlenoBleServer.ts:81-84 at
-// db91886c). A served session's end drops the connection, as that server's
+// matter.js's server closes on the unsubscribe (BlenoBleServer.ts:93-96 at
+// effbe2151). A served session's end drops the connection, as that server's
 // close does; a stalled session's end leaves it, as the fake peer of
 // NobleBleChannelTest.ts does.
 func (c *connection) UnsubscribeC2(ctx context.Context) error {

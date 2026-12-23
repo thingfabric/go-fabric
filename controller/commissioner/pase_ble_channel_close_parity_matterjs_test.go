@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
 // A port of matter.js packages/node/test/node/PaseBleChannelCloseTest.ts at
-// db91886c (#4908, #4922): a PASE session over a commissioning channel
-// ends with the channel — at once while PASE runs, when the channel closed
-// while the session was created, and during the commissioning flow.
-// matter.js's SilentBleChannel is losingChannel; its ForwardingBleChannel,
-// a TCP channel to a mock device presented as BLE, is forwardingChannel, a
-// UDP manager to a node on loopback presented as a [Channel].
+// effbe2151 (#4908, #4922): no PASE session outlives its commissioning
+// channel, whether the channel goes during PASE, while the session is being
+// made, or in the commissioning flow. SilentBleChannel there is losingChannel
+// here, and ForwardingBleChannel, whose device is behind TCP, is
+// forwardingChannel, whose device is a node behind UDP on loopback.
 
 import (
 	"context"
@@ -23,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
@@ -36,8 +36,8 @@ import (
 // (matter.js BleChannelClosedError) it wraps btp.ErrDisconnected.
 var errBLEGone = fmt.Errorf("test: BLE channel closed: %w", btp.ErrDisconnected)
 
-// losingChannel takes the first PASE message, never answers and loses the
-// link as it sends it — matter.js's SilentBleChannel (:31-61).
+// losingChannel is a BLE link that is gone with the first message sent on it
+// (SilentBleChannel, PaseBleChannelCloseTest.ts:31-61).
 type losingChannel struct {
 	mgr       *exchange.Manager
 	closed    chan struct{}
@@ -67,9 +67,9 @@ func (c *losingChannel) Close(context.Context) error {
 	return nil
 }
 
-// forwardingChannel is a [Channel] whose manager speaks UDP to a node: a
-// complete PASE runs over a channel the test can declare lost —
-// matter.js's ForwardingBleChannel (:63-112).
+// forwardingChannel is a [Channel] to a real node, by UDP, so PASE succeeds;
+// the test says when the link is lost (ForwardingBleChannel,
+// PaseBleChannelCloseTest.ts:64-112).
 type forwardingChannel struct {
 	mgr       *exchange.Manager
 	peer      *net.UDPAddr
@@ -147,7 +147,7 @@ func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = udpMgr.Close(context.Background()) })
-	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
+	return &Commissioner{cfg: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
 }
 
 // commissionOverForwarding commissions a node on loopback over a
@@ -192,10 +192,11 @@ func TestPaseBleChannelClose(t *testing.T) {
 		// PASE that waits for the device fails on it instead.
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, err = c.Commission(ctx, Options{Fabric: fabric, Passcode: 20202021, Channel: ch, Timeout: 90 * time.Second})
+		_, err = c.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: 20202021, Channel: ch, Timeout: 90 * time.Second})
 		if !errors.Is(err, errBLEGone) {
 			t.Fatalf("Commission: %v, want the channel's close as the cause", err)
 		}
+		wantUnreached(t, err)
 		if lost, closedAt := ch.lostAt.Load(), ch.closedAt.Load(); closedAt == 0 || time.Duration(closedAt-lost) >= 5*time.Second {
 			t.Fatalf("the channel was released %v after its loss", time.Duration(closedAt-lost))
 		}
@@ -208,12 +209,13 @@ func TestPaseBleChannelClose(t *testing.T) {
 		t.Parallel()
 		// The link goes once PASE returned the session and the watch during
 		// PASE ended (Commissioner.afterPASE) — matter.js loses it in
-		// sessions.added (:229-233), as deterministic: the check after PASE
+		// sessions.added (PaseBleChannelCloseTest.ts:229-233), as deterministic: the check after PASE
 		// must refuse the session.
 		phase, err := commissionOverForwarding(t, nil, (*forwardingChannel).loseLink)
 		if !errors.Is(err, errBLEGone) {
 			t.Fatalf("Commission: %v, want the channel's close as the cause", err)
 		}
+		wantUnreached(t, err)
 		if phase != StepFailed {
 			t.Fatalf("PASE step %v, want failed: the commissioner used a session whose channel had closed", phase)
 		}
@@ -238,6 +240,66 @@ func TestPaseBleChannelClose(t *testing.T) {
 		}
 		if !errors.Is(err, errBLEGone) {
 			t.Fatalf("Commission: %v, want the channel's close as the cause", err)
+		}
+	})
+}
+
+// wantUnreached fails unless err says that the device was not reached: an
+// address that failed for good, a BLE one included, is the last retryable
+// error of the connection (CommissioningConnection.ts:180-183, :238-243 at
+// effbe2151), and a commission reports that as a PeerCommunicationError
+// (ControllerCommissioner.ts:420-425).
+func wantUnreached(t *testing.T, err error) {
+	t.Helper()
+	var pe *PeerCommunicationError
+	var pr *PairRetransmissionLimitReachedError
+	if !errors.As(err, &pe) || !errors.As(err, &pr) {
+		t.Fatalf("Commission: %v, want a PeerCommunicationError around a PairRetransmissionLimitReachedError", err)
+	}
+}
+
+// TestPaseOverChannelFailureClass: over a channel PASE fails with the classes
+// it fails with over an address. Only the caller's cancel and a wrong passcode
+// are reported as they are.
+func TestPaseOverChannelFailureClass(t *testing.T) {
+	t.Parallel()
+	silent := func(t *testing.T) Channel {
+		t.Helper()
+		ch := &losingChannel{closed: make(chan struct{})}
+		ch.loseOnce.Do(func() {}) // the link stays; nothing answers
+		mgr, err := exchange.NewManager(ch, exchange.Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = mgr.Close(context.Background()) })
+		ch.mgr = mgr
+		return ch
+	}
+	t.Run("the PASE budget ran out", func(t *testing.T) {
+		t.Parallel()
+		c, fabric := channelCommissioner(t)
+		_, err := c.Commission(t.Context(), Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: 20202021, Channel: silent(t), Timeout: 50 * time.Millisecond})
+		wantUnreached(t, err)
+	})
+	t.Run("the caller canceled", func(t *testing.T) {
+		t.Parallel()
+		c, fabric := channelCommissioner(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		_, err := c.Commission(ctx, Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: 20202021, Channel: silent(t), Timeout: 90 * time.Second})
+		var pe *PeerCommunicationError
+		if !errors.Is(err, context.DeadlineExceeded) || errors.As(err, &pe) {
+			t.Fatalf("Commission: %v, want the caller's own reason", err)
+		}
+	})
+	t.Run("a wrong passcode", func(t *testing.T) {
+		t.Parallel()
+		_, addr := startNode(t, nil, "127.0.0.1:0")
+		c, fabric := channelCommissioner(t)
+		_, err := c.Commission(t.Context(), Options{OnAttestationFailure: unjudged, Fabric: fabric, Passcode: nodePasscode + 1, Channel: newForwardingChannel(t, addr, nil), Timeout: 20 * time.Second})
+		var pe *PeerCommunicationError
+		if !errors.Is(err, handshake.ErrPasscodeMismatch) || errors.As(err, &pe) {
+			t.Fatalf("Commission: %v, want ErrPasscodeMismatch as it is", err)
 		}
 	})
 }

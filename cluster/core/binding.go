@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Binding implements the Matter Binding cluster (0x001E) per Matter
@@ -40,7 +41,8 @@ type Binding struct {
 	// saves land in the order the changes commit; mu guards the list for
 	// readers, which a save never blocks.
 	writeMu sync.Mutex
-	// mu guards bindings.
+	// mu guards bindings. A change holds writeMu too, so the holder of
+	// writeMu reads the list without mu.
 	mu       sync.RWMutex
 	bindings []bindingdef.TargetStruct
 	save     func(context.Context, []bindingdef.TargetStruct) error
@@ -56,9 +58,8 @@ type Binding struct {
 	// without writeMu (fabricSourceBox).
 	fabrics atomic.Pointer[fabricSourceBox]
 
-	// obsMu guards observers.
-	obsMu     sync.Mutex
-	observers []*bindingObserver
+	// observers are the [Binding.OnChange] registrations.
+	observers observe.ContextListeners[bindingDiff]
 
 	host   specserver.HostHandlers
 	events specserver.Events
@@ -68,16 +69,10 @@ type Binding struct {
 	changes cluster.AttributeChanges
 }
 
-// bindingObserver is one [Binding.OnChange] registration; its address
-// identifies it for the stop function.
-type bindingObserver struct {
-	fn func(ctx context.Context, fabricIndex datatype.FabricIndex, added, removed []bindingdef.TargetStruct)
-}
-
 // BindingKey is the entry's stable identity: fabric index, node, group,
 // endpoint and cluster joined by "/", an absent field empty. Mirrors matter.js
 // BindingManager.entryKey (packages/node/src/behaviors/binding/
-// BindingManager.ts:697-701 at db91886c), the key BindingServer diffs the list by and
+// BindingManager.ts:697-701 at effbe2151), the key BindingServer diffs the list by and
 // the manager tracks entries under.
 func BindingKey(t bindingdef.TargetStruct) string {
 	return strings.Join([]string{
@@ -98,9 +93,38 @@ func optionalKey[T ~uint16 | ~uint32 | ~uint64](v *T) string {
 	return strconv.FormatUint(uint64(*v), 10)
 }
 
-// sameTarget reports whether a and b are the same entry, field for field
-// ([BindingKey] names every field).
-func sameTarget(a, b bindingdef.TargetStruct) bool { return BindingKey(a) == BindingKey(b) }
+// bindingEntry is an entry by value: two entries are the same one when
+// their bindingEntry are equal. [BindingKey] writes the same fields.
+type bindingEntry struct {
+	fabric   datatype.FabricIndex
+	node     optional[datatype.NodeID]
+	group    optional[datatype.GroupID]
+	endpoint optional[datatype.EndpointNumber]
+	cluster  optional[datatype.ClusterID]
+}
+
+// optional is what an optional field holds, by value.
+type optional[T comparable] struct {
+	value   T
+	present bool
+}
+
+func optionalOf[T comparable](p *T) optional[T] {
+	if p == nil {
+		return optional[T]{}
+	}
+	return optional[T]{*p, true}
+}
+
+func bindingEntryOf(t bindingdef.TargetStruct) bindingEntry {
+	return bindingEntry{t.FabricIndex, optionalOf(t.Node), optionalOf(t.Group), optionalOf(t.Endpoint), optionalOf(t.Cluster)}
+}
+
+// sameTargets reports whether a and b are the same entries in the same
+// order.
+func sameTargets(a, b []bindingdef.TargetStruct) bool {
+	return slices.EqualFunc(a, b, func(x, y bindingdef.TargetStruct) bool { return bindingEntryOf(x) == bindingEntryOf(y) })
+}
 
 // cloneTargets copies l with its optional fields, so a holder of the copy
 // cannot reach the server's entries through a pointer; nil for nil.
@@ -130,18 +154,18 @@ const (
 // entries together: connectedhomeip's table size
 // Binding::Table::kMaxBindingEntries, CHIP_CONFIG_MAX_BINDING_ENTRIES_PER_FABRIC
 // (4) times CHIP_CONFIG_MAX_FABRICS (16)
-// (src/app/clusters/bindings/binding-table.h:134-135,
-// src/lib/core/CHIPConfig.h:1149 and :799 at 6170af84). connectedhomeip's
+// (src/app/clusters/bindings/binding-table.h:135-136,
+// src/lib/core/CHIPConfig.h:1149 and CHIPConfig.h:799 at 043d5633). connectedhomeip's
 // table is the node's; this bound is each endpoint's server's. The
 // definition gives the list no maximum (constraint "desc", matter.js
-// packages/model/src/standard/elements/binding.element.ts:23 at db91886c).
+// packages/model/src/standard/elements/binding.element.ts:23 at effbe2151).
 const bindingMaxEntries = 4 * 16
 
 // bindingMaxEntriesPerFabric bounds one fabric's share of the list, beside
 // the total: a fabric's Manage subject that filled the whole table would
 // leave every other fabric's write ResourceExhausted. Neither reference
 // bounds a fabric's share — connectedhomeip checks the table's total
-// alone (BindingCluster.cpp:79-80), matter.js has no bound — so this is
+// alone (BindingCluster.cpp:101-102), matter.js has no bound — so this is
 // ahead of both (owner decision 134; review II, R2-P6-bound-1008). A
 // quarter of the table: four fabrics at their full share fill it.
 const bindingMaxEntriesPerFabric = bindingMaxEntries / 4
@@ -222,14 +246,12 @@ func (b *Binding) Persist(ctx context.Context, cfg BindingConfig) error {
 	if cfg.Fabrics != nil {
 		b.fabrics.Store(&fabricSourceBox{cfg.Fabrics})
 	}
-	b.mu.Lock()
 	before := b.bindings
 	if stored != nil {
-		b.bindings = cloneTargets(stored)
+		b.setLocked(cloneTargets(stored))
 		b.saveOwed = false // memory is the store's list again
 	}
 	after := b.bindings
-	b.mu.Unlock()
 	b.writeMu.Unlock()
 	b.notify(ctx, contract.OriginHostSet, before, after)
 	return nil
@@ -306,15 +328,7 @@ func (b *Binding) readScoped(ctx context.Context, attrID datatype.AttributeID) (
 	if attrID != bindingAttrBinding || !request || !filtered {
 		return b.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	out := []bindingdef.TargetStruct{}
-	for _, t := range b.bindings {
-		if t.FabricIndex == fabric {
-			out = append(out, t)
-		}
-	}
-	return cloneTargets(out), true
+	return bindingWriter{fabric: fabric, request: true}.own(b.entries()), true
 }
 
 // MatterRead implements [contract.ClusterServer]: the read of
@@ -348,7 +362,7 @@ func (b *Binding) entries() []bindingdef.TargetStruct {
 // a local writer) — then nothing is committed or told, as matter.js
 // commits and stores nothing for an equal value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
-// :1695 at db91886c); only a save a fabric's drop still owes is made
+// :1695 at effbe2151); only a save a fabric's drop still owes is made
 // (R4-store-4001).
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
@@ -361,27 +375,20 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 	if request && fabric == 0 {
 		return false, spec.Errorf(contract.StatusUnsupportedAccess, "core: Binding is fabric-scoped; the session has no fabric")
 	}
-	list, err := bindingWriteList(value, fabric, request)
+	w := bindingWriter{fabric: fabric, request: request}
+	list, err := w.decode(value)
 	if err != nil {
 		return false, err
 	}
-	if request {
-		for i := range list {
-			list[i].FabricIndex = fabric
-		}
-	}
 	// The entries held already, written again, change nothing and reach no
 	// veto: the host's veto hears a change only ([specserver.WriteVeto.Check]).
-	// The comparison is the one replace makes below.
-	held := b.entries()
-	if request {
-		held = slices.DeleteFunc(held, func(t bindingdef.TargetStruct) bool { return t.FabricIndex != fabric })
-	}
-	if slices.EqualFunc(held, list, sameTarget) {
+	if sameTargets(w.own(b.entries()), list) {
 		// Nothing to commit, but a save a drop owes is made now, as in
 		// replace's own equal branch: the saveOwed promise holds for every
 		// write, the controller's unchanged one included (R4-store-4001).
-		b.settleOwed(ctx)
+		b.writeMu.Lock()
+		defer b.writeMu.Unlock()
+		_ = b.settleOwedLocked(ctx) // stays owed, and is not this write's
 		return false, nil
 	}
 	// The veto sees the written entries as they would be stored, the
@@ -399,39 +406,78 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 				return nil, err
 			}
 		}
-		after := list
-		if request {
-			held := slices.DeleteFunc(slices.Clone(before), func(t bindingdef.TargetStruct) bool { return t.FabricIndex != fabric })
-			if slices.EqualFunc(held, list, sameTarget) {
-				return before, nil // the fabric's entries as they are
-			}
-			after = append(slices.DeleteFunc(slices.Clone(before), func(t bindingdef.TargetStruct) bool { return t.FabricIndex == fabric }), list...)
-		}
-		// The table's bound, checked as connectedhomeip checks a write: the
-		// list less the accessing fabric's entries plus the written ones
-		// (src/app/clusters/bindings/BindingCluster.cpp:79-80 at 6170af84;
-		// a list ADD arrives here as the whole list). A write that does not
-		// grow the list is taken, so a list the host set past the bound
-		// still shrinks. Before, the list took any number of entries
-		// (review II, R2-P3-admin-04).
-		if len(after) > bindingMaxEntries && len(after) > len(before) {
-			return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries)
-		}
-		// A request's write is held to its fabric's share as well, when it
-		// grows that share (bindingMaxEntriesPerFabric).
-		if request && len(list) > bindingMaxEntriesPerFabric {
-			held := 0
-			for _, t := range before {
-				if t.FabricIndex == fabric {
-					held++
-				}
-			}
-			if len(list) > held {
-				return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed a fabric's %d", len(list), bindingMaxEntriesPerFabric)
-			}
-		}
-		return after, nil
+		return w.apply(before, list)
 	})
+}
+
+// bindingWriter is who writes the list: a request of fabric, whose entries
+// alone it reads and replaces, or, without a request, the node itself,
+// whose list is the whole one.
+type bindingWriter struct {
+	fabric  datatype.FabricIndex
+	request bool
+}
+
+// owns reports whether t is one of the entries the writer replaces.
+func (w bindingWriter) owns(t bindingdef.TargetStruct) bool {
+	return !w.request || t.FabricIndex == w.fabric
+}
+
+// own is the writer's part of l, a new list.
+func (w bindingWriter) own(l []bindingdef.TargetStruct) []bindingdef.TargetStruct {
+	return slices.DeleteFunc(slices.Clone(l), func(t bindingdef.TargetStruct) bool { return !w.owns(t) })
+}
+
+// apply is before with the writer's entries replaced by list, behind the
+// others; before itself when the writer holds exactly list.
+func (w bindingWriter) apply(before, list []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+	own := w.own(before)
+	if sameTargets(own, list) {
+		return before, nil
+	}
+	after := append(slices.DeleteFunc(slices.Clone(before), w.owns), list...)
+	// The table's bound, checked as connectedhomeip checks a write: the
+	// list less the accessing fabric's entries plus the written ones
+	// (src/app/clusters/bindings/BindingCluster.cpp:101-102 at 043d5633;
+	// a list ADD arrives here as the whole list). A write that does not
+	// grow the list is taken, so a list the host set past the bound
+	// still shrinks. Before, the list took any number of entries
+	// (review II, R2-P3-admin-04).
+	if len(after) > bindingMaxEntries && len(after) > len(before) {
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries)
+	}
+	// A request's write is held to its fabric's share as well, when it
+	// grows that share (bindingMaxEntriesPerFabric).
+	if w.request && len(list) > bindingMaxEntriesPerFabric && len(list) > len(own) {
+		return nil, spec.Errorf(contract.StatusResourceExhausted, "core: Binding: %d entries exceed a fabric's %d", len(list), bindingMaxEntriesPerFabric)
+	}
+	return after, nil
+}
+
+// decode is a written value as the server's entries, each of the writer's
+// fabric, checked against the definition.
+func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
+	// The generated decoder hands the list as spec.List (decodeAttrBinding).
+	if l, ok := value.(spec.List[bindingdef.TargetStruct]); ok {
+		value = []bindingdef.TargetStruct(l)
+	}
+	list, ok := value.([]bindingdef.TargetStruct)
+	if !ok {
+		_, err := bindingInst.ValidateWrite(bindingAttrBinding, value, nil)
+		return nil, refusedWrite(fmt.Errorf("core: Binding write expected []bindingdef.TargetStruct, got %T", value), err)
+	}
+	list = cloneTargets(list)
+	if w.request {
+		// The accessing fabric is the entries' fabric before the
+		// definition judges them (AttributeWriteResponse.ts:461-467).
+		for i := range list {
+			list[i].FabricIndex = w.fabric
+		}
+	}
+	if _, err := bindingInst.ValidateWrite(bindingAttrBinding, list, nil); err != nil {
+		return nil, refusedWrite(errBindingWriteRefused, err)
+	}
+	return list, nil
 }
 
 // MatterWrite replaces the bindings list. The value is the generated
@@ -470,42 +516,69 @@ func (b *Binding) MatterWrite(ctx context.Context, attrID datatype.AttributeID, 
 // current one, entry for entry, which is neither saved nor stored.
 // changed reports whether the list was replaced.
 func (b *Binding) replace(ctx context.Context, origin contract.Origin, build func(before []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error)) (changed bool, err error) {
-	b.writeMu.Lock()
-	b.mu.RLock()
-	before := b.bindings
-	b.mu.RUnlock()
-	after, err := build(before)
-	if err != nil {
-		b.writeMu.Unlock()
+	before, after, err := b.store(ctx, build)
+	if err != nil || after == nil {
 		return false, err
+	}
+	b.notify(ctx, origin, before, after)
+	return true, nil
+}
+
+// store is replace's save and store; after is nil when nothing changed.
+func (b *Binding) store(ctx context.Context, build func(before []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error)) (before, after []bindingdef.TargetStruct, err error) {
+	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
+	before = b.bindings
+	if after, err = build(before); err != nil {
+		return nil, nil, err
 	}
 	if after == nil {
 		after = []bindingdef.TargetStruct{}
 	}
-	if slices.EqualFunc(before, after, sameTarget) {
+	if sameTargets(before, after) {
 		// Nothing to commit; a save a drop owes is made now. Its failure
 		// keeps it owed and is not this write's: the write changed
 		// nothing (R3-store-3052).
-		_ = b.settleOwedLocked(ctx, before)
-		b.writeMu.Unlock()
-		return false, nil
+		_ = b.settleOwedLocked(ctx)
+		return nil, nil, nil
 	}
 	// The change is stored before it commits: a write the store refuses
 	// changes nothing, as a matter.js transaction whose persistence fails
 	// rolls back.
-	if b.save != nil {
-		if err := b.save(context.WithoutCancel(ctx), slices.Clone(after)); err != nil {
-			b.writeMu.Unlock()
-			return false, fmt.Errorf("core: Binding persist: %w", err)
-		}
-		b.saveOwed = false
+	if err := b.saveLocked(ctx, after); err != nil {
+		return nil, nil, fmt.Errorf("core: Binding persist: %w", err)
 	}
+	b.setLocked(after)
+	return before, after, nil
+}
+
+// setLocked makes l the list. The caller holds writeMu.
+func (b *Binding) setLocked(l []bindingdef.TargetStruct) {
 	b.mu.Lock()
-	b.bindings = after
+	b.bindings = l
 	b.mu.Unlock()
-	b.writeMu.Unlock()
-	b.notify(ctx, origin, before, after)
-	return true, nil
+}
+
+// saveLocked saves l, when the server saves at all; then no save is owed.
+// The caller holds writeMu.
+func (b *Binding) saveLocked(ctx context.Context, l []bindingdef.TargetStruct) error {
+	if b.save == nil {
+		return nil
+	}
+	if err := b.save(context.WithoutCancel(ctx), slices.Clone(l)); err != nil {
+		return err
+	}
+	b.saveOwed = false
+	return nil
+}
+
+// settleOwedLocked saves the list in memory when a drop owes its save. The
+// caller holds writeMu.
+func (b *Binding) settleOwedLocked(ctx context.Context) error {
+	if !b.saveOwed {
+		return nil
+	}
+	return b.saveLocked(ctx, b.bindings)
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -534,7 +607,7 @@ func (b *Binding) SetAttributes(ctx context.Context, patch specserver.Patch) err
 			}
 			return fmt.Errorf("%w: matter: Binding attribute 0x%04X", specserver.ErrNotHeld, id)
 		}
-		l, err := bindingWriteList(values[id], 0, false)
+		l, err := bindingWriter{}.decode(values[id])
 		if err != nil {
 			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
@@ -584,61 +657,32 @@ func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.At
 // list (R3-store-3052). The error is that save's. It is the one way a
 // fabric's entries leave the server.
 func (b *Binding) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	b.writeMu.Lock()
-	b.mu.Lock()
-	before := b.bindings
-	after := slices.DeleteFunc(slices.Clone(before), func(t bindingdef.TargetStruct) bool { return t.FabricIndex == fabricIndex })
-	if len(after) == len(before) {
-		b.mu.Unlock()
-		// Nothing of the index in memory; a save an earlier drop owes is
-		// made now — the node drops an index again when a fabric is
-		// installed at it (R3-store-3052).
-		err := b.settleOwedLocked(ctx, before)
-		b.writeMu.Unlock()
-		if err != nil {
-			return fmt.Errorf("core: Binding: owed save at dropping fabric %d: %w", fabricIndex, err)
-		}
-		return nil
-	}
-	b.bindings = after
-	b.mu.Unlock()
-	var err error
-	if b.save != nil {
-		if serr := b.save(context.WithoutCancel(ctx), slices.Clone(after)); serr != nil {
-			err = fmt.Errorf("core: Binding: save after dropping fabric %d: %w", fabricIndex, serr)
-			b.saveOwed = true
-		} else {
-			b.saveOwed = false
-		}
-	}
-	b.writeMu.Unlock()
+	before, after, err := b.drop(ctx, fabricIndex)
 	b.notify(ctx, contract.OriginUnknown, before, after)
 	return err
 }
 
-// settleOwed is settleOwedLocked for a caller that does not hold writeMu,
-// against the list held now. Its failure keeps the save owed and is not the
-// caller's: the write it runs for changed nothing.
-func (b *Binding) settleOwed(ctx context.Context) {
+// drop is MatterDropFabric's change of the list and its save.
+func (b *Binding) drop(ctx context.Context, fabricIndex datatype.FabricIndex) (before, after []bindingdef.TargetStruct, err error) {
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
-	b.mu.RLock()
-	list := b.bindings
-	b.mu.RUnlock()
-	_ = b.settleOwedLocked(ctx, list)
-}
-
-// settleOwedLocked stores list, the list in memory, when a drop owes its
-// save, and clears the mark when the store took it. Caller holds writeMu.
-func (b *Binding) settleOwedLocked(ctx context.Context, list []bindingdef.TargetStruct) error {
-	if !b.saveOwed || b.save == nil {
-		return nil
+	before = b.bindings
+	after = slices.DeleteFunc(slices.Clone(before), bindingWriter{fabric: fabricIndex, request: true}.owns)
+	if len(after) == len(before) {
+		// Nothing of the index in memory; a save an earlier drop owes is
+		// made now — the node drops an index again when a fabric is
+		// installed at it (R3-store-3052).
+		if err := b.settleOwedLocked(ctx); err != nil {
+			return nil, nil, fmt.Errorf("core: Binding: owed save at dropping fabric %d: %w", fabricIndex, err)
+		}
+		return nil, nil, nil
 	}
-	if err := b.save(context.WithoutCancel(ctx), slices.Clone(list)); err != nil {
-		return err
+	b.setLocked(after)
+	b.saveOwed = b.save != nil
+	if err := b.saveLocked(ctx, after); err != nil {
+		return before, after, fmt.Errorf("core: Binding: save after dropping fabric %d: %w", fabricIndex, err)
 	}
-	b.saveOwed = false
-	return nil
+	return before, after, nil
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
@@ -647,33 +691,6 @@ func (b *Binding) MatterHeldFabrics() []datatype.FabricIndex {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	return fabricsOf(b.bindings, func(t bindingdef.TargetStruct) datatype.FabricIndex { return t.FabricIndex })
-}
-
-// bindingWriteList converts a written value into the server's entries.
-func bindingWriteList(value any, fabric datatype.FabricIndex, request bool) ([]bindingdef.TargetStruct, error) {
-	// The generated decoder hands the list as spec.List (decodeAttrBinding);
-	// the bridge's write path delivers it that way.
-	if l, ok := value.(spec.List[bindingdef.TargetStruct]); ok {
-		value = []bindingdef.TargetStruct(l)
-	}
-	switch v := value.(type) {
-	case []bindingdef.TargetStruct:
-		v = cloneTargets(v)
-		if request {
-			// The accessing fabric is the entries' fabric before the
-			// definition judges them (AttributeWriteResponse.ts:461-467).
-			for i := range v {
-				v[i].FabricIndex = fabric
-			}
-		}
-		if _, err := bindingInst.ValidateWrite(bindingAttrBinding, v, nil); err != nil {
-			return nil, refusedWrite(errBindingWriteRefused, err)
-		}
-		return v, nil
-	default:
-		_, err := bindingInst.ValidateWrite(bindingAttrBinding, value, nil)
-		return nil, refusedWrite(fmt.Errorf("core: Binding write expected []bindingdef.TargetStruct, got %T", value), err)
-	}
 }
 
 // errBindingWriteRefused is the sentinel of a written value the definition
@@ -718,33 +735,21 @@ func (b *Binding) OnChange(fn func(ctx context.Context, fabricIndex datatype.Fab
 	if fn == nil {
 		return func() {}
 	}
-	o := &bindingObserver{fn: fn}
-	b.obsMu.Lock()
-	b.observers = append(b.observers, o)
-	b.obsMu.Unlock()
-	return func() {
-		b.obsMu.Lock()
-		defer b.obsMu.Unlock()
-		b.observers = slices.DeleteFunc(b.observers, func(x *bindingObserver) bool { return x == o })
-	}
+	return b.observers.Add(func(ctx context.Context, d bindingDiff) {
+		fn(ctx, d.fabric, cloneTargets(d.added), cloneTargets(d.removed))
+	})
 }
 
 // notify diffs before and after by key per fabric and tells the
 // observers, then the attribute listeners of a list that changed, from
 // origin.
 func (b *Binding) notify(ctx context.Context, origin contract.Origin, before, after []bindingdef.TargetStruct) {
-	ctx = committed(ctx)
-	b.obsMu.Lock()
-	obs := slices.Clone(b.observers)
-	b.obsMu.Unlock()
 	diffs := diffBindings(before, after)
 	for _, d := range diffs {
-		for _, o := range obs {
-			o.fn(ctx, d.fabric, cloneTargets(d.added), cloneTargets(d.removed))
-		}
+		b.observers.Emit(ctx, nil, observerPanic, "binding_changed", d)
 	}
 	if len(diffs) > 0 {
-		b.changes.NotifyFrom(ctx, origin, bindingAttrBinding)
+		b.changes.NotifyFrom(committed(ctx), origin, bindingAttrBinding)
 	}
 }
 
@@ -755,48 +760,42 @@ type bindingDiff struct {
 }
 
 // diffBindings returns, per fabric in ascending order, the entries of
-// after whose key before lacks and the entries of before whose key after
-// lacks — BindingServer.ts:132-148.
+// after that before lacks and the entries of before that after lacks —
+// BindingServer.ts:132-148.
 func diffBindings(before, after []bindingdef.TargetStruct) []bindingDiff {
-	keys := func(l []bindingdef.TargetStruct) map[string]bool {
-		m := make(map[string]bool, len(l))
-		for _, t := range l {
-			m[BindingKey(t)] = true
+	diffs := map[datatype.FabricIndex]bindingDiff{}
+	for _, t := range onlyIn(after, before) {
+		d := diffs[t.FabricIndex]
+		d.added = append(d.added, t)
+		diffs[t.FabricIndex] = d
+	}
+	for _, t := range onlyIn(before, after) {
+		d := diffs[t.FabricIndex]
+		d.removed = append(d.removed, t)
+		diffs[t.FabricIndex] = d
+	}
+	out := make([]bindingDiff, 0, len(diffs))
+	for _, fabric := range slices.Sorted(maps.Keys(diffs)) {
+		d := diffs[fabric]
+		d.fabric = fabric
+		out = append(out, d)
+	}
+	return out
+}
+
+// onlyIn is the entries of l that other lacks, each once, in l's order.
+func onlyIn(l, other []bindingdef.TargetStruct) []bindingdef.TargetStruct {
+	seen := make(map[bindingEntry]bool, len(l)+len(other))
+	for _, t := range other {
+		seen[bindingEntryOf(t)] = true
+	}
+	var out []bindingdef.TargetStruct
+	for _, t := range l {
+		if e := bindingEntryOf(t); !seen[e] {
+			seen[e] = true
+			out = append(out, t)
 		}
-		return m
 	}
-	oldKeys, newKeys := keys(before), keys(after)
-	byFabric := map[datatype.FabricIndex]*bindingDiff{}
-	at := func(f datatype.FabricIndex) *bindingDiff {
-		d := byFabric[f]
-		if d == nil {
-			d = &bindingDiff{fabric: f}
-			byFabric[f] = d
-		}
-		return d
-	}
-	seen := map[string]bool{}
-	for _, t := range after {
-		k := BindingKey(t)
-		if !oldKeys[k] && !seen[k] {
-			seen[k] = true
-			d := at(t.FabricIndex)
-			d.added = append(d.added, t)
-		}
-	}
-	for _, t := range before {
-		k := BindingKey(t)
-		if !newKeys[k] && !seen[k] {
-			seen[k] = true
-			d := at(t.FabricIndex)
-			d.removed = append(d.removed, t)
-		}
-	}
-	out := make([]bindingDiff, 0, len(byFabric))
-	for _, d := range byFabric {
-		out = append(out, *d)
-	}
-	slices.SortFunc(out, func(a, b bindingDiff) int { return int(a.fabric) - int(b.fabric) })
 	return out
 }
 

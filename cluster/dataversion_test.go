@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cluster_test
 
@@ -11,8 +11,8 @@ import (
 )
 
 // TestDataVersionTracker_StartNonZero verifies that a freshly-initialised
-// DataVersionTracker returns a non-zero value (Matter §10.6.5 reserves 0
-// as "absent or invalid") and that two fresh trackers carry *distinct*
+// DataVersionTracker returns a non-zero value (Matter §7.10.3 has the
+// first version random; the module keeps 0 out of it) and that two fresh trackers carry *distinct*
 // initial values — mirroring matter.js's random per-cluster init that
 // Apple Home's MTRDevice cache treats as a legitimate version signal.
 func TestDataVersionTracker_StartNonZero(t *testing.T) {
@@ -21,7 +21,7 @@ func TestDataVersionTracker_StartNonZero(t *testing.T) {
 	var dv contract.DataVersionTracker
 	got := dv.Current()
 	if got == 0 {
-		t.Errorf("DataVersionTracker.Current: initial = 0, want non-zero (Matter §10.6.5)")
+		t.Errorf("DataVersionTracker.Current: initial = 0, want the module's non-zero seed")
 	}
 }
 

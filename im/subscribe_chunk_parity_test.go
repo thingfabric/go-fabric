@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -17,7 +17,7 @@ import (
 // at an internal chunk boundary in the array (missing paths would
 // produce an incomplete initial report and cause the subscription to
 // re-establish immediately). Mirrors matter.js
-// packages/types/src/protocol/types/TlvSubscribeRequest.ts round-trip
+// packages/types/src/protocol/messages/TlvSubscribeRequest.ts round-trip
 // behaviour for multi-path subscribes.
 func TestParity_Subscribe_InitialDecode_ChunkBoundary(t *testing.T) {
 	t.Parallel()
@@ -36,7 +36,7 @@ func TestParity_Subscribe_InitialDecode_ChunkBoundary(t *testing.T) {
 	enc.StartArray(tlv.ContextTag(tagSubReqAttributeRequests))
 	for _, clusterID := range []uint32{0x0006, 0x0008, 0x0201} {
 		// AttributePathIB is encoded as a List (0x17), not a Struct,
-		// per Matter Core Spec §10.5.4 and chip src/lib/core/TLVUtilities.cpp.
+		// per Matter Core Spec §10.6.2 and chip src/lib/core/TLVUtilities.cpp.
 		enc.StartList(tlv.AnonymousTag())
 		enc.PutUint(tlv.ContextTag(2), 1)                 // EndpointID
 		enc.PutUint(tlv.ContextTag(3), uint64(clusterID)) // ClusterID

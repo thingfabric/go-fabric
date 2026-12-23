@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -70,8 +70,8 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // — UDP, TCP or BLE all enter Bridge.receive — and the lockout a failure on
 // one transport engages refuses PASE on the others (matter.js counts every
 // failed pairing of its one PaseServer against the open window,
-// PaseServer.ts:100-118 and DeviceCommissioner.ts:181-198, :251 at
-// db91886c, whatever channel the exchange came over; docs/security.md
+// PaseServer.ts:102-120 and DeviceCommissioner.ts:181-198, :251 at
+// effbe2151, whatever channel the exchange came over; docs/security.md
 // states the shared budget;
 // review II, docA-22).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
@@ -127,7 +127,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	paseFailureSettled(t, b, 3, "after BLE")
 
 	// The last failure of the budget arrives over UDP and engages the
-	// lockout, which starts the counter over (engagePaseLockout).
+	// lockout, which starts the counter over (attemptCounter.fail).
 	for b.gate.attempts() < paseMaxErrors-1 {
 		b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 	}

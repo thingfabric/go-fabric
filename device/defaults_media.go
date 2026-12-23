@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -38,24 +38,21 @@ import (
 // the port to have it served. A command the conformance makes optional is
 // accepted when the port implements it, as cluster/media accepts it.
 
-func init() {
-	for id, f := range map[datatype.ClusterID]serverFactory{
-		mpdef.ClusterID:       newMediaPlaybackServer,
-		keypaddef.ClusterID:   newKeypadInputServer,
-		launchdef.ClusterID:   newContentLauncherServer,
-		launcherdef.ClusterID: newApplicationLauncherServer,
-		inputdef.ClusterID:    newMediaInputServer,
-		outputdef.ClusterID:   newAudioOutputServer,
-		channeldef.ClusterID:  newChannelServer,
-		targetdef.ClusterID:   newTargetNavigatorServer,
-		lowpowerdef.ClusterID: newLowPowerServer,
-		logindef.ClusterID:    newAccountLoginServer,
-		woldef.ClusterID:      newWakeOnLanServer,
-		basicdef.ClusterID:    newApplicationBasicServer,
-		ccdef.ClusterID:       newContentControlServer,
-	} {
-		selfHeldDefaults[id] = f
-	}
+// mediaDefaults are the media servers ([selfHeldDefaults]).
+var mediaDefaults = map[datatype.ClusterID]serverFactory{
+	mpdef.ClusterID:       newMediaPlaybackServer,
+	keypaddef.ClusterID:   newKeypadInputServer,
+	launchdef.ClusterID:   newContentLauncherServer,
+	launcherdef.ClusterID: newApplicationLauncherServer,
+	inputdef.ClusterID:    newMediaInputServer,
+	outputdef.ClusterID:   newAudioOutputServer,
+	channeldef.ClusterID:  newChannelServer,
+	targetdef.ClusterID:   newTargetNavigatorServer,
+	lowpowerdef.ClusterID: newLowPowerServer,
+	logindef.ClusterID:    newAccountLoginServer,
+	woldef.ClusterID:      newWakeOnLanServer,
+	basicdef.ClusterID:    newApplicationBasicServer,
+	ccdef.ClusterID:       newContentControlServer,
 }
 
 // newMediaPlaybackServer is the module's MediaPlayback server

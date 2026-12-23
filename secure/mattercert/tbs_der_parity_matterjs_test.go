@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
@@ -27,7 +27,7 @@ import (
 //
 // Both roots carry their extensions in the TLV order basic-constraints,
 // subject-key-id, key-usage, authority-key-id — not the tag order — and
-// matter.js's extensionsToAsn1 (Certificate.ts:208) emits them in that
+// matter.js's extensionsToAsn1 (Certificate.ts:199) emits them in that
 // arrival order because TlvObject.decodeTlvInternalValue
 // (packages/types/src/tlv/TlvObject.ts:205-230) assigns the fields as
 // the wire delivers them. Both ICACs carry basic-constraints path-len 0
@@ -73,7 +73,7 @@ func mustHex(t *testing.T, s string) []byte {
 // TestTBSToDER_MatchesMatterJSCommissionerFixtures locks TBSToDER to
 // the TBSCertificate bytes matter.js produces for the Amazon and
 // SmartThings roots (and the Amazon NOC): the extension order of the
-// rebuilt DER is the TLV arrival order, as in Certificate.ts:208
+// rebuilt DER is the TLV arrival order, as in Certificate.ts:199
 // extensionsToAsn1.
 func TestTBSToDER_MatchesMatterJSCommissionerFixtures(t *testing.T) {
 	t.Parallel()

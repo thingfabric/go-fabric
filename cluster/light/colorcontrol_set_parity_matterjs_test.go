@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package light_test
 
@@ -58,7 +58,7 @@ func (w *hookWriter) calls() int {
 // TestSetStoresAndReportsWithoutTheWriter: the device's colour in the
 // current mode is stored, read back and reported; the writers are not
 // called; an unchanged colour reports nothing (matter.js
-// Datasource.ts:759-761).
+// Datasource.ts:1692-1711).
 func TestSetStoresAndReportsWithoutTheWriter(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, false)
@@ -104,7 +104,7 @@ func TestSetStoresAndReportsWithoutTheWriter(t *testing.T) {
 
 // TestSetSwitchesTheModeAsACommandDoes: a Set in another mode leaves the
 // state a command of that mode leaves for the same colour — the mode
-// switch's conversion (switchColorMode, matter.js ColorControlServer.ts:1454-1540)
+// switch's conversion (switchColorMode, matter.js ColorControlServer.ts:1560-1648)
 // followed by the new mode's own fields — and reports the colour modes.
 // The expectation comes from a second server that runs the command.
 func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {

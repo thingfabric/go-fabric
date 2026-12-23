@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner_test
 
@@ -25,7 +25,7 @@ import (
 // matter.js's FabricChangedError, exported from @matter/protocol — and
 // not as transient, as matter.js's class extends PeerCommunicationError
 // (packages/protocol/src/peer/PeerCommunicationError.ts:105-112 at
-// db91886c). The read is held pending by dropping the device's datagrams
+// effbe2151). The read is held pending by dropping the device's datagrams
 // from its request on until the disconnect has run.
 func TestCertificateUpdateForceCloseCauseIsErrFabricChanged(t *testing.T) {
 	p := newOCUPair(t, ocuOptions{})

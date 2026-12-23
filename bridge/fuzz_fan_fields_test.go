@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -58,7 +60,7 @@ func FuzzFanStepFieldsReader(f *testing.F) {
 		}
 		generic := tlv.NewDecoder(payload)
 		_, _ = generic.Next()
-		fields, err := decodeGenericTagMap(generic)
+		fields, err := wire.DecodeGenericTagMap(generic)
 		if err != nil {
 			return // the generic salvage is stricter about nesting; nothing to compare
 		}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package tlv — codec parity tests ported from matter.js at 862ad75f.
+// Package tlv — codec parity tests ported from matter.js at effbe2151.
 //
 // These tests lock the TLV wire-byte output for every primitive type and
 // tag combination against the matter.js reference encoder. Each test
@@ -14,7 +14,7 @@
 //   - packages/types/test/tlv/TlvNullableTest.ts
 //   - packages/types/test/tlv/TlvAnyTest.ts
 //
-// Line citations are at 862ad75f.
+// Line citations are at effbe2151.
 
 package tlv
 
@@ -214,7 +214,7 @@ func TestCodecParity_UTF8String_UTF8Encoded(t *testing.T) {
 }
 
 // TestCodecParity_UTF8String_Decode_ASCII locks decoding of 0c0474657374 → "test".
-// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:42 (decode "test")
+// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:68 (decode "test")
 func TestCodecParity_UTF8String_Decode_ASCII(t *testing.T) {
 	t.Parallel()
 	dec := NewDecoder(hexBytes(t, "0c0474657374"))
@@ -228,7 +228,7 @@ func TestCodecParity_UTF8String_Decode_ASCII(t *testing.T) {
 }
 
 // TestCodecParity_UTF8String_Decode_UTF8 locks decoding of the multi-byte rune "è".
-// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:48 (decode "testè")
+// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:74 (decode "testè")
 func TestCodecParity_UTF8String_Decode_UTF8(t *testing.T) {
 	t.Parallel()
 	dec := NewDecoder(hexBytes(t, "0c0674657374c3a8"))
@@ -242,7 +242,7 @@ func TestCodecParity_UTF8String_Decode_UTF8(t *testing.T) {
 }
 
 // TestCodecParity_OctetString locks encoding of 0x0001 → 10 02 0001.
-// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:104 (TlvByteString encode)
+// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:150 (TlvByteString encode)
 func TestCodecParity_OctetString(t *testing.T) {
 	t.Parallel()
 	got := encodeOnly(t, func(e *Encoder) { e.PutOctets(AnonymousTag(), []byte{0x00, 0x01}) })
@@ -250,7 +250,7 @@ func TestCodecParity_OctetString(t *testing.T) {
 }
 
 // TestCodecParity_OctetString_Decode locks decoding of 10 02 0001 → {0x00, 0x01}.
-// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:112 (TlvByteString decode)
+// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:158-162 (TlvByteString decode)
 func TestCodecParity_OctetString_Decode(t *testing.T) {
 	t.Parallel()
 	dec := NewDecoder(hexBytes(t, "10020001"))

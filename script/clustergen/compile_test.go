@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
 // fixtureClusters are the generated packages of the clusters
@@ -25,9 +27,7 @@ var fixtureClusters = []string{
 // generated codecs: the fixture's bytes decode with the definition's
 // decoder for the element, and the decoded value encodes back to the same
 // bytes.
-const fixtureTest = `// SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
-
+const fixtureTest = fileheader.Own + `
 package fixtures_test
 
 import (

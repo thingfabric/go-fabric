@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -43,7 +43,7 @@ func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p
 // with the access check's status, ahead of the values, and counts for no
 // existent attribute; a wildcard path leaves the denied endpoint out. A
 // re-established subscription reports no status. Mirrors matter.js at
-// db91886c: AttributeReadResponse #addConcrete answers a denied concrete
+// effbe2151: AttributeReadResponse #addConcrete answers a denied concrete
 // path with a status at its View pass and at its read-level pass
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,
 // :272-274, #authorize :463-485) and does not count it as existent
@@ -98,7 +98,7 @@ func (d *countingReads) Read(ctx context.Context, subject contract.Subject, p im
 }
 
 // TestPrimingMatchesStopsAtTheFirstMatch: whether a Subscribe matches
-// anything (matter.js ServerSubscription.ts:727-731 at db91886c, "no
+// anything (matter.js ServerSubscription.ts:727-731 at effbe2151, "no
 // attributes or events are matching the query") is decided by reading the
 // request's paths in turn up to the first readable attribute; the order the
 // priming report gives its statuses plays no part in it.

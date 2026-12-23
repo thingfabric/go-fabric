@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -34,10 +34,8 @@ func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ da
 
 var _ ACLChecker = fakeEventACL{}
 
-// fakeACEvent stands in for cluster/core.AccessControlEntryChangedEvent — the
-// im package cannot import the cluster packages (import cycle), so the
-// fabric-index extraction is duck-typed against any struct that carries a
-// FabricIndex field.
+// fakeACEvent stands in for cluster/spec/accesscontrol.AccessControlEntryChangedEvent: the
+// im package cannot import the cluster packages (import cycle).
 type fakeACEvent struct {
 	FabricIndex datatype.FabricIndex
 }
@@ -58,6 +56,7 @@ func acEventReport(recordFabric uint8) EventReport {
 		Number:   7,
 		Priority: EventPriorityInfo,
 		Data:     AttributeValue{Value: fakeACEvent{FabricIndex: datatype.FabricIndex(recordFabric)}},
+		Fabric:   datatype.FabricIndex(recordFabric), HasFabric: true,
 	}
 }
 
@@ -92,7 +91,7 @@ func TestAuthorizeEventReports_FabricSensitiveOwningFabricKept(t *testing.T) {
 // TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped verifies that a
 // DIFFERENT fabric — even one holding Administer — never receives another
 // fabric's fabric-sensitive AccessControl event (Matter §8.4.3.2 /
-// §9.10.7.1). Reproduces the cross-fabric leak the fix closes.
+// §9.10.9.1). Reproduces the cross-fabric leak the fix closes.
 func TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
@@ -174,51 +173,23 @@ func TestAuthorizeEventReports_NilCheckerDenies(t *testing.T) {
 	}
 }
 
-// TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed verifies
-// that a fabric-sensitive event whose payload exposes no FabricIndex is dropped
-// (fail closed) — the record's fabric cannot be positively matched.
+// TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed: a
+// fabric-sensitive event without an owner is nobody's, whatever its payload
+// says: not the fabric's its payload names, and not a PASE session's on
+// fabric 0 — also when its owner reads as fabric 0.
 func TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed(t *testing.T) {
 	t.Parallel()
-	ev := acEventReport(1)
-	ev.Data = AttributeValue{Value: "no-fabric-index-here"} // payload lacks FabricIndex
-	auth := EventReadAuthorizer{
-		Checker: fakeEventACL{allowFabric: 1, maxPriv: 5},
-		Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1},
-	}
-	got := AuthorizeEventReports(context.Background(), auth, []EventReport{ev})
-	if len(got) != 0 {
-		t.Fatalf("fabric-sensitive event with undeterminable fabric must fail closed: got %d", len(got))
-	}
-}
-
-// TestEventPayloadFabricIndex covers the duck-typed FabricIndex extraction.
-func TestEventPayloadFabricIndex(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name    string
-		payload any
-		want    uint8
-		ok      bool
-	}{
-		{"struct value", fakeACEvent{FabricIndex: 3}, 3, true},
-		{"struct pointer", &fakeACEvent{FabricIndex: 4}, 4, true},
-		{"nil", nil, 0, false},
-		{"nil pointer", (*fakeACEvent)(nil), 0, false},
-		{"no field", struct{ X int }{X: 5}, 0, false},
-		{"non-struct", "str", 0, false},
-		// A FabricIndex no fabric can have is none, never its low byte
-		// (review II, R2-P6-sec-0511).
-		{"wider than a fabric index", struct{ FabricIndex uint16 }{FabricIndex: 0x101}, 0, false},
-		{"wide field, a fabric's value", struct{ FabricIndex uint16 }{FabricIndex: 7}, 7, true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got, ok := eventPayloadFabricIndex(tc.payload)
-			if ok != tc.ok || got != datatype.FabricIndex(tc.want) {
-				t.Fatalf("eventPayloadFabricIndex(%v) = (%d,%v), want (%d,%v)", tc.payload, got, ok, tc.want, tc.ok)
-			}
-		})
+	unowned, zero := acEventReport(1), acEventReport(0)
+	unowned.Fabric, unowned.HasFabric = 0, false
+	for _, subject := range []contract.Subject{
+		{AuthMode: datatype.AuthModeCASE, Fabric: 1},
+		{AuthMode: datatype.AuthModePASE, Fabric: 1},
+		{AuthMode: datatype.AuthModePASE},
+	} {
+		auth := EventReadAuthorizer{Checker: fakeEventACL{allowFabric: 1, maxPriv: 5}, Subject: subject}
+		if got := AuthorizeEventReports(context.Background(), auth, []EventReport{unowned, zero}); len(got) != 0 {
+			t.Errorf("%v on fabric %d reads %d events that belong to no fabric", subject.AuthMode, subject.Fabric, len(got))
+		}
 	}
 }
 
@@ -229,7 +200,7 @@ func TestEventPayloadFabricIndex(t *testing.T) {
 // and the plain event are disclosed although the ACL grants nothing on
 // fabric 2. The AccessControl event of fabric 1 is not: the fabric-sensitive
 // filter compares with the adopted fabric (matter.js EventReadResponse.ts:79,
-// :344-352; review II, R2-P4-imread-01). The CASE negative control (same
+// :344-352 at effbe2151; review II, R2-P4-imread-01). The CASE negative control (same
 // fabric, no PASE marker) is denied.
 func TestAuthorizeEventReports_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	t.Parallel()

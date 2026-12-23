@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/btp"
@@ -31,7 +32,7 @@ import (
 
 // The BLE advertisement's schedule — matter.js BleAdvertisement.run
 // (packages/protocol/src/advertisement/ble/BleAdvertisement.ts:13-20,
-// :43-71 at db91886c) with BleAdvertiser.Configuration's defaults
+// :43-71 at effbe2151) with BleAdvertiser.Configuration's defaults
 // (BleAdvertiser.ts:100-108): the same payload at the early interval for
 // 30 s, at the late interval until 15 minutes, then the extended
 // announcement at the extended interval, until the advertisement's
@@ -81,9 +82,11 @@ type bleRuntime struct {
 	advCancel context.CancelFunc
 	advDone   chan struct{}
 	adv       bleAdvert
-	// central is the one connected central, nil without one; centralConn
-	// is its BTP connection once the BTP handshake opened one.
+	// central is the one connected central, nil without one, and
+	// centralGone its Disconnected; centralConn is its BTP connection once
+	// the BTP handshake opened one.
 	central     contract.BLEConnection
+	centralGone <-chan struct{}
 	centralConn transport.Conn
 	// receivers holds the receiver of every BTP connection until its
 	// handlers returned, so [Bridge.Stop] waits for them
@@ -310,13 +313,13 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 
 // WithdrawBLE ends the BLE advertisement and leaves the GATT service and a
 // commissioning central alone — matter.js's end of a commissioning window,
-// which stops the BLE advertisement (BleAdvertisement.ts:69-71) while the
-// BLE transport stays until the node is commissioned
+// which stops the BLE advertisement (BleAdvertisement.ts:69-71 at effbe2151)
+// while the BLE transport stays until the node is commissioned
 // (ServerNetworkRuntime.ts:294-308). A connected central with no secure
 // session bound to its connection — one that never completed PASE — is
-// disconnected, as connectedhomeip closes every BLE connection when the
-// window closes while it still listens for PASE
-// (src/app/server/CommissioningWindowManager.cpp:431-438 at 6170af84):
+// disconnected, as connectedhomeip closes every BLE connection when the window
+// closes while it still listens for PASE
+// (src/app/server/CommissioningWindowManager.cpp:475-481 at 043d5633):
 // nothing else would end its hold on the one BLE slot (review II,
 // R2-P3-ble-05). It waits for the advertisement to stop until ctx ends;
 // without one it does nothing more.
@@ -558,24 +561,40 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 	return fmt.Errorf("bridge: BLE handlers: %w", ctx.Err())
 }
 
+// centralHeldLocked reports whether a connected central holds the BLE
+// place. One that disconnected holds it no longer, whether or not
+// acceptBLE's watch has noticed. b.ble.mu is held.
+func (r *bleRuntime) centralHeldLocked() bool {
+	if r.central == nil {
+		return false
+	}
+	select {
+	case <-r.centralGone:
+		return false
+	default:
+		return true
+	}
+}
+
 // acceptBLE is the GATT service's accept: one central at a time, its BTP
 // session served through the receive path.
 func (b *Bridge) acceptBLE(c contract.BLEConnection) {
+	gone := c.Disconnected()
 	b.ble.mu.Lock()
-	if b.ble.central != nil {
+	if b.ble.centralHeldLocked() {
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_refused", slog.String("peer", c.Remote()))
 		_ = c.Disconnect(b.runValues())
 		return
 	}
-	b.ble.central = c
+	b.ble.central, b.ble.centralGone, b.ble.centralConn = c, gone, nil
 	b.ble.mu.Unlock()
 	b.logger.Info("matter.ble.central_connected", slog.String("peer", c.Remote()))
 	go func() {
-		<-c.Disconnected()
+		<-gone
 		b.ble.mu.Lock()
 		if b.ble.central == c {
-			b.ble.central, b.ble.centralConn = nil, nil
+			b.ble.central, b.ble.centralGone, b.ble.centralConn = nil, nil, nil
 		}
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_disconnected", slog.String("peer", c.Remote()))
@@ -673,8 +692,13 @@ func (r *connReceiver) deliver(msg []byte) {
 	r.wg.Add(1)
 	r.mu.Unlock()
 	msg = append([]byte(nil), msg...)
+	// Counted from the delivery on: a test site's clock does not run to the
+	// peer's timeout while the handler — a PASE step, say — still computes.
+	work := inflight.Of(r.b.clk())
+	work.Enter(inflight.ConnMessages)
 	go func() {
 		defer r.wg.Done()
+		defer work.Leave(inflight.ConnMessages)
 		defer func() { <-r.inFlight }()
 		var once sync.Once
 		release := func() { once.Do(func() { close(turn) }) }

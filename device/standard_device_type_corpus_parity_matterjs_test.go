@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js
 // packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts at
-// db91886c (every line below at that pin): every standard device type
+// effbe2151 (every line below at that pin): every standard device type
 // built with the state its server needs and judged, carrying only the
 // violations the corpus pins.
 //
-// matter.js adds each generated endpoint type to a node's root (a
-// BridgedNode under an Aggregator, RootNode as the node's own root) with
-// the per-type state of its fixtures table (the shared state :52-169, the
-// table :171-273); here each committed kit type is built with
+// matter.js adds each generated endpoint type to a node's root, a bridged
+// node under an Aggregator, the root type as the node's own root. The
+// per-type state comes from its fixtures table
+// (StandardDeviceTypeCorpusTest.ts:171-273, over the shared state
+// StandardDeviceTypeCorpusTest.ts:52-169). Here each committed kit type is built with
 // the host's statements of the device package's fixtures
 // (conformance_test.go, and the required values of initial_values_test.go,
 // each cited to its line of that table) but without
@@ -65,7 +66,7 @@ var standardDeviceTypeNames = []string{
 }
 
 // pinnedViolations is the corpus's pinnedViolations
-// (StandardDeviceTypeCorpusTest.ts, the table ending :360), as "<kind> <deviceType>
+// (StandardDeviceTypeCorpusTest.ts:314-360), as "<kind> <deviceType>
 // <requirement>": the components a developer adds.
 var pinnedViolations = map[string][]string{
 	"BatteryStorage":   {"instanceCount BatteryStorage device:ElectricalSensor", "instanceCount BatteryStorage device:PowerSource", "instanceCount BatteryStorage device:DeviceEnergyManagement"},

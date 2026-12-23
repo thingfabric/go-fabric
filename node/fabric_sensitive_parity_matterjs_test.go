@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -50,7 +50,7 @@ import (
 // of the model on a request) unfiltered as fabric 2 and as a session
 // without a fabric, and holds the wire bytes — the bridge's writer with
 // the read's scope applied (im.MaskFabricScoped) — to what matter.js
-// serves at db021da0 (spectest.CheckWithheld): an entry of another fabric
+// serves at effbe2151 (spectest.CheckWithheld): an entry of another fabric
 // carries its other fields and FabricIndex, and none of its
 // fabric-sensitive fields; a fabric-sensitive list carries the reader's
 // entries alone. The attributes it cannot give an entry of fabric 1 are

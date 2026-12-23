@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -9,7 +9,7 @@ package exchange
 // adopts. The subject is the controller's Manager; matter.js's session
 // subscriptions have no Go counterpart, so "conveys the failing exchange" is
 // held as the session sparing that exchange and closing once it ends. At
-// db91886c the peer loss an exchange reports spares the sessions registered
+// effbe2151 the peer loss an exchange reports spares the sessions registered
 // after the exchange started.
 
 import (
@@ -24,7 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// emFailingPeer is failingPeer (ExchangeManagerTest.ts:94-142): a fabric
+// emFailingPeer is failingPeer (ExchangeManagerTest.ts:110-155): a fabric
 // session whose every send fails, created a second before the exchange.
 func emFailingPeer(t *testing.T, suppress bool) (*Manager, *Session, *lossRecorder, *fakeClock) {
 	t.Helper()
@@ -69,7 +69,7 @@ func TestExchangeManagerPeerLoss(t *testing.T) {
 	t.Run("keeps a session of the peer registered after the failing exchange started", func(t *testing.T) {
 		t.Parallel()
 		// The cutoff is the registration count the exchange took at its
-		// creation (ExchangeManager.ts:623, :650 at db91886c), not a time.
+		// creation (ExchangeManager.ts:623, :650 at effbe2151), not a time.
 		m, s, _, _ := emFailingPeer(t, false)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		newer, err := m.NewSecureSession(SecureSessionConfig{
@@ -120,7 +120,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 		t.Parallel()
 		m, _, clock := newTestManager(t, Config{})
 		s, peer := newSecurePair(t, m, 0x0410, false)
-		// An unsolicited standalone ack (ExchangeManagerTest.ts:460-470).
+		// An unsolicited standalone ack (ExchangeManagerTest.ts:1165-1175).
 		ack := peer.send(t, s.ID(), message.ProtocolHeader{
 			Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID,
 			HasAck: true, AckCounter: 0x5678,
@@ -134,7 +134,8 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 	})
 }
 
-// emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:566-589).
+// emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:1270-1299
+// at effbe2151).
 func emUnsecured(src uint64, counter datatype.MessageCounter, opcode mrp.SCOpcode, requiresAck bool) []byte {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: uint8(opcode), ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}
@@ -153,7 +154,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 		t.Parallel()
 		// The controller hands an unsecured session's Sigma1 to the Secure
 		// Channel handler; it answers nothing and closes the exchange, as
-		// silentHandler does (ExchangeManagerTest.ts:555-564).
+		// silentHandler does (ExchangeManagerTest.ts:1259-1268).
 		m, _, clock := newTestManager(t, Config{})
 		handled := make(chan struct{}, 4)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, _ *Message) {

@@ -62,33 +62,44 @@ missing key set is `NOT_FOUND`. A full table, a missing administrator and
 an operation without a `DatastoreSync` answer `FAILURE`, which is chip's
 answer for a plain `CHIP_ERROR`.
 
+An operation that is refused changes nothing.
+
 `DatastoreSync` is chip's delegate. `Sync…` writes an entry, or a node's
 whole binding or ACL list, to the member node. `Fetch…` reads a node's
-lists. A command answers once its change is in the registry. The push
-runs after the answer, and its entry is committed when the push returns,
-found again by its key. A push that fails leaves the entry `Pending`, and
-the next `RefreshNode` pushes it again. `RefreshNode` reconciles one node
-completely: endpoints, groups, bindings, key sets and ACLs, then the node
-goes `Committed`. A fetch that fails ends the refresh with the node still
-`Pending`. The host methods of the same names, such as
-`Datastore.AddACLToNode`, push before they return. `Datastore.Wait` waits
-for the pushes that commands started.
+lists. A command answers once its change is in the registry; the sync runs
+after the answer. The host methods of the same names, such as
+`Datastore.AddACLToNode`, return when their syncs ended. `Datastore.Wait`
+waits for the syncs that commands started.
 
-A binding's add or removal reaches the node through
-`DatastoreSync.SyncEndpointBindings` — chip's endpoint-scoped delegate
-overload `SyncNode(nodeId, endpointId, bindingEntries)` — as the
-endpoint's whole list: the datastore fetches the endpoint's current
-bindings (`FetchEndpointBindingList`), appends the entry or removes the
-entries whose target matches the one removed (the node's entries carry
-no list id), and writes the list, an empty list included. That is the
-merge chip's jf-admin-app delegate does with the one entry chip's
-datastore hands it — chip's datastore itself never calls the overload —
-moved into the module, so every host writes one Binding list and reads
-one (owner decision 2026-11-06: a required method, not an optional
-interface); chip's single-entry delegate overload has no counterpart in
-the port. A fetch that fails is the push's error and leaves the entry `Pending` for
-the next `RefreshNode`, where chip's example would write the one entry
-over an empty list.
+**One node, one sync at a time.** The datastore calls the port for a node in
+the order the entries changed, one call after the other; calls for different
+nodes run side by side. Up to 64 syncs wait for one node
+(`jointfabric.MaxQueuedNodeSyncs`); an operation that would queue more
+answers `BUSY`, and the administrator repeats it. A port must not change the
+same node's entries through the datastore from within a call.
+
+**What an error means.** A sync that returns nil commits the entry, or
+erases it when it was a removal. One that fails records `CommitFailed` with
+the status the error names: return `contract.StatusError` with the node's
+answer. An error without a status is `FAILURE`, a deadline `TIMEOUT`. The
+next `RefreshNode` sends the entry again, a removal as a removal. An entry
+that failed with `CONSTRAINT_ERROR` or `RESOURCE_EXHAUSTED` is dropped
+instead: the node would refuse it again.
+
+**Lists.** A node's bindings and ACL entries carry no list id, so one entry
+reaches the node as a list: the datastore fetches the endpoint's bindings or
+the node's ACL, edits the entry in or out by its value, and writes the list
+back with `SyncEndpointBindings` or `SyncACLs`, an empty list included. An
+ACL entry whose value changed replaces the value the node had before. The
+port has no write of a single binding or ACL entry.
+
+`RefreshNode` reconciles one node completely: endpoints, groups, bindings,
+key sets and ACL, then the node goes `Committed`. What the administrator did
+not put on the node is taken over, what the node lacks is sent. A list the
+node refuses does not stop the later steps; the node then stays `Pending`
+and the error names what failed. A fetch that fails ends the refresh, except
+of an endpoint's groups or bindings. A node with a sync under way answers
+`BUSY`.
 
 The tables persist as one settings record under the device's StableKey
 when the declaration carries a `DatastoreStore`. The node's store is one.
@@ -102,7 +113,7 @@ reported. chip reports only NodeList.
   fabric whose NOC carries the administrator and anchor CATs completes
   commissioning. That fabric then becomes the datastore's anchor, as chip's
   administrator application records it
-  (`examples/jf-admin-app/linux/JFAManager.cpp:95-157` at `6170af84`). The application's
+  (`examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp:380-403` at `043d5633`). The application's
   other setup stays the host's: the default groups, the key set and the
   admin entry.
 - **OpenJointCommissioningWindow** opens the node's enhanced window as a
@@ -114,14 +125,20 @@ reported. chip reports only NodeList.
   TrustedRootCertificates and NOCs through `CommissionerReach`, verifies
   the vendor id of its administrator fabric, and checks that fabric
   against the accessing one. On success the accessing fabric's VID is
-  verified. A fail-safe expiry ends a verification in progress.
+  verified. One fabric at a time: while its verification runs or its
+  fail-safe is armed, another fabric's announcement answers `BUSY`. The
+  expiry of that fail-safe discards what the announcement recorded; the
+  expiry of another fabric's does not. After a joint commissioning
+  completed, announcements answer `INVALID_IN_STATE` until the joined
+  fabric is removed or the node restarts.
 - **ICACCSRRequest** returns the `AdministratorPort`'s CSR. It works only
   over CASE, under the fail-safe and after the VID verification.
   **AddICAC** checks an ICAC against the accessing fabric's root and the
-  CSR's key, once per fail-safe. As in chip, it keeps nothing; installing
-  the ICAC is the host's job.
-- **TransferAnchorRequest** and **TransferAnchorComplete** answer
-  `SUCCESS` without effect. chip's handlers are empty.
+  CSR's key, once per fail-safe. It keeps nothing, and the port does not
+  hand the ICAC to the host yet.
+- **TransferAnchorRequest** refuses the transfer with `NoUserConsent`,
+  **TransferAnchorComplete** answers `SUCCESS` without effect. chip's
+  handlers are empty.
 
 The global trust anchors of a vendor come from the DCL.
 `AdministratorConfig.TrustAnchors` and `JointFabricOptions.TrustAnchors`
@@ -160,9 +177,11 @@ verifies the administrator's endpoint, fabric and administrator CAT, and
 verifies the vendor id: the device signs `SignVIDVerificationRequest`
 over the session's attestation challenge. Last, it asks `Consent`, which
 may take as long as the user needs: the flow keeps the fail-safe armed
-while it waits (up to the device's cumulative fail-safe limit), and when
-`ctx` ends the step fails at once; an error of `Consent` fails the step. The
-step fails with `ErrJointFabric` and a `jcm.Failure` that names the stage
+while it waits (up to the device's cumulative fail-safe limit). `Consent`
+must return when its `ctx` ends: with the commissioning's context, and when
+the fail-safe can be kept no longer. The step then fails at once; an answer
+that comes later is dropped and logged. An error of
+`Consent` fails the step. The step fails with `ErrJointFabric` and a `jcm.Failure` that names the stage
 and chip's result, for example `USER_DENIED_CONSENT`. A device whose
 administrator fabric has no ICAC, or that carries a VID Verification
 Statement, is refused. `JointFabricOptions.Progress` reports each stage.

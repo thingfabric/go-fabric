@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package light_test
 
@@ -18,8 +18,8 @@ import (
 
 // TestStartUpColorTemperatureMiredsIsApplied holds the construction to
 // matter.js packages/node/src/behaviors/color-control/ColorControlServer.ts
-// :376-393 at db91886c (initializeColorTemperature, run with the CT
-// feature, :364-366): unless the boot reason is SoftwareUpdateCompleted or
+// :425-443 at effbe2151 (initializeColorTemperature, run with the CT
+// feature, :413-415): unless the boot reason is SoftwareUpdateCompleted or
 // an Aggregator owns the endpoint, a non-null StartUpColorTemperatureMireds,
 // cropped to the physical range, that differs from the cropped current
 // value sets ColorMode and EnhancedColorMode to ColorTemperatureMireds and
@@ -80,10 +80,10 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 // ColorTemperatureMireds is cropped to the range the server works in, where
 // an unset (0) physical maximum is 0xFEFF and an unset minimum 0. Mirrors
 // matter.js packages/node/src/behaviors/color-control/ColorControlServer.ts
-// :1790-1796 at db91886c (#cropColorTemperature over
+// :1930-1936 at effbe2151 (#cropColorTemperature over
 // minimumColorTemperatureMireds and maximumColorTemperatureMireds,
-// :239-253, MIN_TEMPERATURE_VALUE 0 and MAX_TEMPERATURE_VALUE 0xfeff,
-// :54-55).
+// :288-302, MIN_TEMPERATURE_VALUE 0 and MAX_TEMPERATURE_VALUE 0xfeff,
+// :58-59).
 func TestInitialMiredsCropsToTheEffectiveRange(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

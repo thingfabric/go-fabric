@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -41,7 +41,7 @@ func newBLEHarness(t *testing.T, clk clock.Clock) (*tcpHarness, *bletest.Periphe
 // bleCentral is a central's BTP session to the harness's radio, driven by
 // hand: the handshake request on C1, the response as the first C2
 // indication (BtpSessionHandler.createAsCentral's side of
-// BlenoBleServer.ts:288-323).
+// BlenoBleServer.ts:301-347).
 type bleCentral struct {
 	conn    ble.Connection
 	s       *btp.Session
@@ -211,6 +211,31 @@ func TestBLEOneCentralAtATime(t *testing.T) {
 			t.Fatal(err)
 		}
 		if proto := h.open(bleReply(t, first.replies)); proto.ExchangeID != 0x312 {
+			t.Fatalf("reply on exchange 0x%X", proto.ExchangeID)
+		}
+	})
+}
+
+// goneCentral is a central that disconnected.
+type goneCentral struct{ contract.BLEConnection }
+
+// TestBLECentralAfterOneThatLeft: a central that connects right after the
+// one before it disconnected is served, also before the bridge's watch of
+// that one has run.
+func TestBLECentralAfterOneThatLeft(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		h, p := newBLEHarness(t, nil)
+		gone := make(chan struct{})
+		close(gone)
+		h.bridge.ble.mu.Lock()
+		h.bridge.ble.central, h.bridge.ble.centralGone = goneCentral{}, gone
+		h.bridge.ble.mu.Unlock()
+		c := dialRadio(t, p)
+		if err := c.s.Send(h.sealedInvoke(0x312)); err != nil {
+			t.Fatal(err)
+		}
+		if proto := h.open(bleReply(t, c.replies)); proto.ExchangeID != 0x312 {
 			t.Fatalf("reply on exchange 0x%X", proto.ExchangeID)
 		}
 	})
@@ -571,8 +596,8 @@ func TestStopBLEWithIndicationPending(t *testing.T) {
 // connection — one that never completed PASE — so it does not hold the
 // bridge's one BLE slot into the next window. connectedhomeip closes
 // every BLE connection when the window closes while it still listens for
-// PASE (src/app/server/CommissioningWindowManager.cpp:431-438 at
-// 6170af84) (review II, R2-P3-ble-05).
+// PASE (src/app/server/CommissioningWindowManager.cpp:475-481 at 043d5633)
+// (review II, R2-P3-ble-05).
 func TestWithdrawBLEDisconnectsCentralWithoutSecureSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

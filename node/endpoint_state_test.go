@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -12,7 +12,6 @@ import (
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -45,9 +44,11 @@ func sceneStatus(r im.InvokeResult) contract.Status {
 		return r.Status
 	}
 	switch resp := r.Response.(type) {
-	case core.SceneStatusResponse:
+	case scenesdef.AddSceneResponse:
 		return resp.Status
-	case core.ViewSceneResponse:
+	case scenesdef.StoreSceneResponse:
+		return resp.Status
+	case scenesdef.ViewSceneResponse:
 		return resp.Status
 	}
 	return r.Status

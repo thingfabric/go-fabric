@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 // Package boolcfg contains the server for the Matter
 // BooleanStateConfiguration cluster (0x0080), the optional companion of
@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -86,9 +87,11 @@ var ErrInvalidConfig = errors.New("boolcfg: configuration outside the cluster's 
 // Reads, the data version, the change notifications, the command dispatch
 // and the event priority are the generated server's; what stays here is
 // chip's state machine over AlarmsActive, AlarmsSuppressed and
-// AlarmsEnabled, which the server keeps whether or not the optional
-// attributes are served (chip keeps mAlarmsEnabled the same way,
-// BooleanStateConfigurationCluster.h:128-132).
+// AlarmsEnabled.
+//
+// The state is the generated server's store. A change of it is judged and
+// stored in one hold of mu and told once mu is released, by the outbox, in
+// the order the changes were stored.
 type Server struct {
 	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
@@ -100,40 +103,27 @@ type Server struct {
 	supported uint8 // SupportedSensitivityLevels after the clamp
 	alarmsSup def.AlarmModeBitmap
 
-	// publishing, when set, runs as a publish of values begins: a test
-	// seam that holds one publish while another path stores and publishes.
-	publishing func(values map[datatype.AttributeID]any)
-
-	// sinkSet, when set, runs once the Sink of a controller's
-	// CurrentSensitivityLevel write set the field, before the generated
-	// server stores the write: a test seam that holds the write there.
-	sinkSet func()
-
 	// cmd serialises EnableDisableAlarm and SuppressAlarm from their read
 	// of the state across the Delegate's calls to the store, so the
 	// alarm attributes end at what the Delegate heard last (R4-conc-4252);
 	// a one-slot channel, so a waiter can leave with its request context.
-	// The changes are published after cmd is released, and the host
-	// setters do not take it.
+	// The host setters do not take it. Nothing is told while a command
+	// holds it, so a change listener that invokes a command on the
+	// goroutine that tells it does not wait for cmd (R5-conc-5501).
 	cmd chan struct{}
 
-	// held is true while a command holds cmd; later collects, in the order
-	// they were stored, the publishes of that command and those of the
-	// device-side setters that ran meanwhile, with their events, and the
-	// command runs them once cmd is released — so a change listener that
-	// invokes a command on the goroutine that tells it does not wait for
-	// cmd (R5-conc-5501). Both are guarded by mu.
-	held  bool
-	later []func()
+	told outbox.Queue
 
-	// mu guards active, current, enabled, endpoint, fault and suppressed.
-	mu         sync.Mutex
-	endpoint   datatype.EndpointNumber
-	current    uint8
-	active     def.AlarmModeBitmap
-	suppressed def.AlarmModeBitmap
-	enabled    def.AlarmModeBitmap
-	fault      def.SensorFaultBitmap
+	// mu orders the changes of the alarms and the sensor fault: it is held
+	// from the read a change is judged on to its store and its place in
+	// told. It guards enabled and fault.
+	mu sync.Mutex
+	// enabled and fault are AlarmsEnabled and SensorFault, kept here because
+	// the rules need them where the optional attributes are not served
+	// (chip keeps mAlarmsEnabled the same way,
+	// BooleanStateConfigurationCluster.h:128-132).
+	enabled def.AlarmModeBitmap
+	fault   def.SensorFaultBitmap
 }
 
 // Compile-time assertions.
@@ -168,12 +158,9 @@ func New(cfg Config) (*Server, error) {
 	s := &Server{delegate: cfg.Delegate, alarmsSup: cfg.AlarmsSupported, enabled: cfg.AlarmsEnabled, cmd: make(chan struct{}, 1)}
 	s.supported = min(max(cfg.SupportedSensitivityLevels, MinSupportedSensitivityLevels), MaxSupportedSensitivityLevels)
 	defaultLevel := min(cfg.DefaultSensitivityLevel, s.supported-1)
-	s.current = defaultLevel
+	level := defaultLevel
 	if cfg.CurrentSensitivityLevel != nil {
-		s.current = *cfg.CurrentSensitivityLevel
-	}
-	if s.current >= s.supported {
-		s.current = s.supported - 1
+		level = min(*cfg.CurrentSensitivityLevel, s.supported-1)
 	}
 	// AlarmModeBitmap's Visual bit has conformance "VIS" and Audible "AUD"
 	// (the generated AlarmModeBitmapDef): a mode is supported only with
@@ -198,84 +185,61 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("boolcfg: %w", err)
 	}
 	s.srv, s.Elements, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	initial := s.served(map[datatype.AttributeID]any{
-		def.AttrCurrentSensitivityLevel:    s.current,
-		def.AttrSupportedSensitivityLevels: s.supported,
-		def.AttrDefaultSensitivityLevel:    defaultLevel,
-		def.AttrAlarmsActive:               def.AlarmModeBitmap(0),
-		def.AttrAlarmsSuppressed:           def.AlarmModeBitmap(0),
-		def.AttrAlarmsEnabled:              s.enabled,
-		def.AttrAlarmsSupported:            s.alarmsSup,
-		def.AttrSensorFault:                def.SensorFaultBitmap(0),
-	})
+	none, noFault := def.AlarmModeBitmap(0), def.SensorFaultBitmap(0)
 	// no request: the constructor's initial store, before any observer.
-	if err := srv.SetAttributes(context.Background(), specbase.Values(initial)); err != nil {
+	if err := srv.SetAttributes(context.Background(), s.served(def.Patch{
+		CurrentSensitivityLevel:    &level,
+		SupportedSensitivityLevels: &s.supported,
+		DefaultSensitivityLevel:    &defaultLevel,
+		AlarmsActive:               &none,
+		AlarmsSuppressed:           &none,
+		AlarmsEnabled:              &s.enabled,
+		AlarmsSupported:            &s.alarmsSup,
+		SensorFault:                &noFault,
+	})); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	return s, nil
 }
 
-// served keeps the values of the attributes the instance serves.
-func (s *Server) served(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
-	out := make(map[datatype.AttributeID]any, len(values))
-	for id, v := range values {
-		if s.Serves(id) {
-			out[id] = v
-		}
-	}
-	return out
+// served is patch without the attributes the instance does not serve.
+func (s *Server) served(patch def.Patch) specserver.Patch {
+	values := patch.AttributeValues()
+	maps.DeleteFunc(values, func(id datatype.AttributeID, _ any) bool { return !s.Serves(id) })
+	return specbase.Values(values)
 }
 
-// publish stores the served attributes among values; the generated server
-// reports the ones that changed. Every value is one the model admits, so
-// it cannot fail.
-//
-// The state is kept twice — in the fields under s.mu, which the commands
-// judge, and in the generated store, which reads and reports serve — and
-// two paths may publish in the other order than they stored. So publish
-// stores the fields' values as they are now, not the ones its caller
-// stored, and stores again while they move under it: the last publish
-// leaves the store at the fields (R2-C2-conc-1551). A value of values
-// that is not one of the fields is stored as given. tx is the host set
-// the store is a part of, nil outside one; the store runs under ctx.
-func (s *Server) publish(ctx context.Context, tx *specserver.Tx, origin contract.Origin, values map[datatype.AttributeID]any) {
-	if s.publishing != nil {
-		s.publishing(values)
-	}
-	for {
-		s.mu.Lock()
-		now := s.fieldsLocked(values)
-		s.mu.Unlock()
-		_ = setIn(ctx, s.srv, tx, origin, attrs(s.served(now)))
-		s.mu.Lock()
-		again := s.fieldsLocked(values)
-		s.mu.Unlock()
-		if maps.Equal(now, again) {
-			return
-		}
-	}
+// change runs f, which judges and stores a change, under mu and then tells
+// what is told. ctx is the caller's.
+func (s *Server) change(ctx context.Context, f func() error) error {
+	s.mu.Lock()
+	err := f()
+	s.mu.Unlock()
+	s.told.Deliver(contract.SubjectOf(ctx).IsPeer())
+	return err
 }
 
-// fieldsLocked is values with every attribute the server keeps in a field
-// replaced by the field's value; the caller holds s.mu.
-func (s *Server) fieldsLocked(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
-	out := make(map[datatype.AttributeID]any, len(values))
-	for id, v := range values {
-		switch id {
-		case def.AttrCurrentSensitivityLevel:
-			v = s.current
-		case def.AttrAlarmsEnabled:
-			v = s.enabled
-		case def.AttrAlarmsActive:
-			v = s.active
-		case def.AttrAlarmsSuppressed:
-			v = s.suppressed
-		case def.AttrSensorFault:
-			v = s.fault
-		}
-		out[id] = v
+// storeLocked stores patch as one change, told under ctx when the returned
+// function is called. Every value is one the model admits, so the store
+// cannot refuse it. The caller holds mu.
+func (s *Server) storeLocked(ctx context.Context, origin contract.Origin, patch def.Patch) (tell func()) {
+	if patch.AlarmsEnabled != nil {
+		s.enabled = *patch.AlarmsEnabled
 	}
-	return out
+	if patch.SensorFault != nil {
+		s.fault = *patch.SensorFault
+	}
+	tx := s.srv.Begin(ctx)
+	_ = tx.SetAttributes(origin, s.served(patch))
+	return tx.Commit
+}
+
+// stateLocked is the state as it is stored. The caller holds mu.
+func (s *Server) stateLocked() def.State {
+	var st def.State
+	st.FromAttributeValues(s.srv.Value)
+	st.AlarmsEnabled, st.SensorFault = s.enabled, s.fault
+	return st
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -296,19 +260,8 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 // attribute; the definition answers every other write.
 //
 // It names the attributes the generated server's write changed.
-//
-// A write's Sink sets the field and the generated server stores the
-// written level after it, so a host's SetCurrentSensitivityLevel between
-// the two leaves the field at the host's level and the store at the
-// written one. After every accepted CurrentSensitivityLevel write, the
-// field is published again, so the store ends at the field as after every
-// publish (R3-conc-3203); the publish stores nothing when they agree.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	changed, err := s.srv.MatterWrite(ctx, attrID, value)
-	if err == nil && attrID == def.AttrCurrentSensitivityLevel {
-		s.publish(ctx, nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrCurrentSensitivityLevel: nil})
-	}
-	return changed, err
+	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; the generated server
@@ -326,12 +279,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
-	s.mu.Lock()
-	s.endpoint = endpoint
-	s.mu.Unlock()
-	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
-}
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) { s.srv.SetEndpoint(endpoint) }
 
 // State is a snapshot of the changing state.
 type State struct {
@@ -346,12 +294,13 @@ type State struct {
 func (s *Server) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	st := s.stateLocked()
 	return State{
-		CurrentSensitivityLevel: s.current,
-		AlarmsActive:            s.active,
-		AlarmsSuppressed:        s.suppressed,
-		AlarmsEnabled:           s.enabled,
-		SensorFault:             s.fault,
+		CurrentSensitivityLevel: st.CurrentSensitivityLevel,
+		AlarmsActive:            st.AlarmsActive,
+		AlarmsSuppressed:        st.AlarmsSuppressed,
+		AlarmsEnabled:           st.AlarmsEnabled,
+		SensorFault:             st.SensorFault,
 	}
 }
 
@@ -381,29 +330,18 @@ func (s *Server) hasAlarms() bool {
 // 1" (chip .cpp:324) is computed by the generated checks against the
 // served SupportedSensitivityLevels (cluster/specserver/bound_expr.go, matter.js
 // Constraint.ts:969-1096 at effbe2151) and answers CONSTRAINT_ERROR before
-// the sink runs.
+// the sink runs, and a write of the held level, a success without a
+// delegate call (.cpp:325), does not reach it.
 type sensitivitySink struct{ s *Server }
 
 // MatterWriteAttribute implements [specserver.Sink].
 func (k sensitivitySink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, value any) error {
 	level, _ := value.(uint8)
-	s := k.s
-	s.mu.Lock()
-	same := s.current == level
-	s.mu.Unlock()
-	if same { // .cpp:325: no change is a success without a delegate call
+	if k.s.delegate == nil {
 		return nil
 	}
-	if s.delegate != nil { // .cpp:327-330
-		if err := s.delegate.CurrentSensitivityLevelChanged(ctx, level); err != nil {
-			return delegateError("CurrentSensitivityLevel", err)
-		}
-	}
-	s.mu.Lock()
-	s.current = level
-	s.mu.Unlock()
-	if s.sinkSet != nil {
-		s.sinkSet()
+	if err := k.s.delegate.CurrentSensitivityLevelChanged(ctx, level); err != nil { // .cpp:327-330
+		return delegateError("CurrentSensitivityLevel", err)
 	}
 	return nil
 }
@@ -421,13 +359,10 @@ func (s *Server) SetCurrentSensitivityLevel(ctx context.Context, level uint8) er
 	if level >= s.supported {
 		return fmt.Errorf("%w: CurrentSensitivityLevel %d ≥ %d", ErrInvalidConfig, level, s.supported)
 	}
-	notify := func() {
-		s.publish(ctx, nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrCurrentSensitivityLevel: level})
-	}
-	s.mu.Lock()
-	s.current = level
-	s.notifyUnlock(notify)
-	return nil
+	return s.change(ctx, func() error {
+		s.told.Add(s.storeLocked(ctx, contract.OriginHostSet, def.Patch{CurrentSensitivityLevel: &level}))
+		return nil
+	})
 }
 
 // enableDisableAlarm carries out EnableDisableAlarm (.cpp:148-218): the
@@ -447,71 +382,61 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 	if err := s.lockCommand(ctx, "EnableDisableAlarm"); err != nil {
 		return nil, err
 	}
-	// What the command stored is published once cmd is released — also
-	// when a later Delegate call refuses, as before — so a change listener
-	// that invokes a command on this goroutine does not wait for this one.
-	// AlarmsStateChanged follows only a command that ran to its end
+	// What the command stored is told also when a later Delegate call
+	// refuses; AlarmsStateChanged follows only a command that ran to its end
 	// (.cpp:213-216).
-	event, finished := false, false
-	defer func() {
-		for _, f := range s.unlockCommand() {
-			f()
-		}
-		if event && finished {
-			s.alarmsStateChanged(ctx)
-		}
-	}()
+	defer s.unlockCommand(ctx)
 
 	s.mu.Lock()
-	enabled, active, suppressed := s.enabled, s.active, s.suppressed
+	before := s.stateLocked()
 	s.mu.Unlock()
 
-	if enabled != alarms { // .cpp:156-173
+	if before.AlarmsEnabled != alarms { // .cpp:156-173
 		if s.delegate != nil {
 			if err := s.delegate.AlarmsEnabledChanged(ctx, alarms); err != nil {
 				return nil, delegateError("AlarmsEnabled", err)
 			}
 		}
 		s.mu.Lock()
-		s.enabled = alarms
-		s.storeLocked(ctx, map[datatype.AttributeID]any{def.AttrAlarmsEnabled: alarms})
+		s.told.Add(s.storeLocked(ctx, contract.OriginCommand, def.Patch{AlarmsEnabled: &alarms}))
 		s.mu.Unlock()
 	}
 
 	disable := ^alarms & allKnownAlarmModes // .cpp:182-185
+	cleared := false
 
-	if active&disable != 0 { // .cpp:188-199
-		next := active &^ disable
+	// Each store below reads the state again: an alarm the host raised or
+	// cleared while the delegate ran stays; the command clears the disabled
+	// modes (R2-P6-conc-1510).
+	if before.AlarmsActive&disable != 0 { // .cpp:188-199
 		if s.delegate != nil {
-			if err := s.delegate.AlarmsActiveChanged(ctx, next); err != nil {
+			if err := s.delegate.AlarmsActiveChanged(ctx, before.AlarmsActive&^disable); err != nil {
 				return nil, delegateError("AlarmsActive", err)
 			}
 		}
-		// Re-read under the lock: an alarm the host raised or cleared while
-		// the delegate ran stays; the command clears the disabled modes
-		// (R2-P6-conc-1510).
 		s.mu.Lock()
-		next = s.active &^ disable
-		s.active = next
-		s.storeLocked(ctx, map[datatype.AttributeID]any{def.AttrAlarmsActive: next})
+		next := s.stateLocked().AlarmsActive &^ disable
+		s.told.Add(s.storeLocked(ctx, contract.OriginCommand, def.Patch{AlarmsActive: &next}))
 		s.mu.Unlock()
-		event = true
+		cleared = true
 	}
-	if suppressed&disable != 0 { // .cpp:200-211
-		next := suppressed &^ disable
+	if before.AlarmsSuppressed&disable != 0 { // .cpp:200-211
 		if s.delegate != nil {
-			if err := s.delegate.AlarmsSuppressedChanged(ctx, next); err != nil {
+			if err := s.delegate.AlarmsSuppressedChanged(ctx, before.AlarmsSuppressed&^disable); err != nil {
 				return nil, delegateError("AlarmsSuppressed", err)
 			}
 		}
 		s.mu.Lock()
-		next = s.suppressed &^ disable // re-read, as AlarmsActive
-		s.suppressed = next
-		s.storeLocked(ctx, map[datatype.AttributeID]any{def.AttrAlarmsSuppressed: next})
+		next := s.stateLocked().AlarmsSuppressed &^ disable
+		s.told.Add(s.storeLocked(ctx, contract.OriginCommand, def.Patch{AlarmsSuppressed: &next}))
 		s.mu.Unlock()
-		event = true
+		cleared = true
 	}
-	finished = true
+	if cleared {
+		s.mu.Lock()
+		s.told.Add(s.alarmsStateChangedLocked(ctx))
+		s.mu.Unlock()
+	}
 	return nil, nil
 }
 
@@ -532,76 +457,15 @@ func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
 	if err := s.lockCommand(ctx, "SuppressAlarm"); err != nil {
 		return nil, err
 	}
-	next, err := s.suppressLocked(ctx, alarms)
-	// What the device-side setters changed meanwhile, before this
-	// command's store.
-	for _, f := range s.unlockCommand() {
-		f()
-	}
-	if err != nil || next == nil {
-		return nil, err
-	}
-	// Published once cmd is released, as EnableDisableAlarm's changes.
-	s.publish(ctx, nil, contract.OriginCommand, map[datatype.AttributeID]any{def.AttrAlarmsSuppressed: *next})
-	s.alarmsStateChanged(ctx)
-	return nil, nil
-}
+	defer s.unlockCommand(ctx)
 
-// lockCommand takes cmd, or returns when ctx ends first (R4-conc-4252).
-func (s *Server) lockCommand(ctx context.Context, what string) error {
-	select {
-	case s.cmd <- struct{}{}:
-		s.mu.Lock()
-		s.held = true
-		s.mu.Unlock()
-		return nil
-	case <-ctx.Done():
-		return fmt.Errorf("boolcfg: %s: %w", what, ctx.Err())
-	}
-}
-
-// unlockCommand releases cmd and returns what was handed to later while
-// the command held it, for the caller to run in order (R5-conc-5501).
-func (s *Server) unlockCommand() []func() {
 	s.mu.Lock()
-	later := s.later
-	s.held, s.later = false, nil
-	s.mu.Unlock()
-	<-s.cmd
-	return later
-}
-
-// storeLocked hands the publish of what the command holding cmd stored
-// to later, under the command's ctx; the caller holds s.mu.
-func (s *Server) storeLocked(ctx context.Context, values map[datatype.AttributeID]any) {
-	s.later = append(s.later, func() { s.publish(ctx, nil, contract.OriginCommand, values) })
-}
-
-// notifyUnlock releases s.mu, which the caller holds after storing a
-// device-side change, and runs notify — the change's publish and events —
-// now, or, while a command holds cmd, hands it to that command, which runs
-// it once cmd is released (R5-conc-5501).
-func (s *Server) notifyUnlock(notify func()) {
-	if s.held {
-		s.later = append(s.later, notify)
-		s.mu.Unlock()
-		return
-	}
-	s.mu.Unlock()
-	notify()
-}
-
-// suppressLocked is SuppressAlarm's state check, Delegate call and store;
-// the caller holds cmd and has checked the modes against AlarmsSupported. It returns the stored AlarmsSuppressed, nil when the
-// command changes nothing.
-func (s *Server) suppressLocked(ctx context.Context, alarms def.AlarmModeBitmap) (*def.AlarmModeBitmap, error) {
-	s.mu.Lock()
-	active, suppressed := s.active, s.suppressed
+	st := s.stateLocked()
 	s.mu.Unlock()
 	switch {
-	case alarms&^active != 0: // .cpp:411
-		return nil, statusErr(contract.StatusInvalidInState, "SuppressAlarm 0x%02X is not active (0x%02X)", alarms, active)
-	case suppressed&alarms == alarms: // .cpp:414
+	case alarms&^st.AlarmsActive != 0: // .cpp:411
+		return nil, statusErr(contract.StatusInvalidInState, "SuppressAlarm 0x%02X is not active (0x%02X)", alarms, st.AlarmsActive)
+	case st.AlarmsSuppressed&alarms == alarms: // .cpp:414
 		return nil, nil
 	}
 	if s.delegate != nil { // .cpp:418-424
@@ -609,19 +473,38 @@ func (s *Server) suppressLocked(ctx context.Context, alarms def.AlarmModeBitmap)
 			return nil, delegateError("AlarmsSuppressed", err)
 		}
 	}
-	// Re-check under the lock: an alarm the host cleared while the
-	// delegate ran is not suppressed, and a suppression the host recorded
-	// meanwhile stays (R2-P6-conc-1510).
+	// Judged again: an alarm the host cleared while the delegate ran is not
+	// suppressed, and a suppression the host recorded meanwhile stays
+	// (R2-P6-conc-1510).
 	s.mu.Lock()
-	if alarms&^s.active != 0 {
-		active := s.active
-		s.mu.Unlock()
-		return nil, statusErr(contract.StatusInvalidInState, "SuppressAlarm 0x%02X is no longer active (0x%02X)", alarms, active)
+	defer s.mu.Unlock()
+	st = s.stateLocked()
+	if alarms&^st.AlarmsActive != 0 {
+		return nil, statusErr(contract.StatusInvalidInState, "SuppressAlarm 0x%02X is no longer active (0x%02X)", alarms, st.AlarmsActive)
 	}
-	next := s.suppressed | alarms
-	s.suppressed = next
-	s.mu.Unlock()
-	return &next, nil
+	next := st.AlarmsSuppressed | alarms
+	s.told.Add(s.storeLocked(ctx, contract.OriginCommand, def.Patch{AlarmsSuppressed: &next}))
+	s.told.Add(s.alarmsStateChangedLocked(ctx))
+	return nil, nil
+}
+
+// lockCommand takes cmd, or returns when ctx ends first (R4-conc-4252).
+func (s *Server) lockCommand(ctx context.Context, what string) error {
+	select {
+	case s.cmd <- struct{}{}:
+		s.told.Hold()
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("boolcfg: %s: %w", what, ctx.Err())
+	}
+}
+
+// unlockCommand releases cmd and tells what the command and the
+// device-side setters that ran meanwhile stored.
+func (s *Server) unlockCommand(ctx context.Context) {
+	s.told.Release()
+	<-s.cmd
+	s.told.Deliver(contract.SubjectOf(ctx).IsPeer())
 }
 
 // Device-side errors of the setters.
@@ -641,21 +524,17 @@ func (s *Server) SetAlarmsActive(ctx context.Context, alarms def.AlarmModeBitmap
 	if !s.hasAlarms() { // .cpp:341
 		return ErrNoAlarms
 	}
-	s.mu.Lock()
-	if alarms&^s.enabled != 0 { // .cpp:342
-		s.mu.Unlock()
-		return fmt.Errorf("%w: 0x%02X (enabled 0x%02X)", ErrNotEnabled, alarms, s.enabled)
-	}
-	if s.active == alarms { // .cpp:345
-		s.mu.Unlock()
+	return s.change(ctx, func() error {
+		if alarms&^s.enabled != 0 { // .cpp:342
+			return fmt.Errorf("%w: 0x%02X (enabled 0x%02X)", ErrNotEnabled, alarms, s.enabled)
+		}
+		if s.stateLocked().AlarmsActive == alarms { // .cpp:345
+			return nil
+		}
+		s.told.Add(s.storeLocked(ctx, contract.OriginHostSet, def.Patch{AlarmsActive: &alarms}))
+		s.told.Add(s.alarmsStateChangedLocked(ctx))
 		return nil
-	}
-	s.active = alarms
-	s.notifyUnlock(func() {
-		s.publish(ctx, nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrAlarmsActive: alarms})
-		s.alarmsStateChanged(ctx)
 	})
-	return nil
 }
 
 // SetAllEnabledAlarmsActive raises every enabled alarm (chip
@@ -674,15 +553,14 @@ func (s *Server) SetAllEnabledAlarmsActive(ctx context.Context) error {
 // [Server.SetCurrentSensitivityLevel] enters it.
 func (s *Server) ClearAllAlarms(ctx context.Context) {
 	ctx = hostcall.Enter(ctx)
-	s.mu.Lock()
-	if s.active == 0 && s.suppressed == 0 { // .cpp:379
-		s.mu.Unlock()
-		return
-	}
-	s.active, s.suppressed = 0, 0
-	s.notifyUnlock(func() {
-		s.publish(ctx, nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrAlarmsActive: def.AlarmModeBitmap(0), def.AttrAlarmsSuppressed: def.AlarmModeBitmap(0)})
-		s.alarmsStateChanged(ctx)
+	_ = s.change(ctx, func() error {
+		if st := s.stateLocked(); st.AlarmsActive == 0 && st.AlarmsSuppressed == 0 { // .cpp:379
+			return nil
+		}
+		var none def.AlarmModeBitmap
+		s.told.Add(s.storeLocked(ctx, contract.OriginHostSet, def.Patch{AlarmsActive: &none, AlarmsSuppressed: &none}))
+		s.told.Add(s.alarmsStateChangedLocked(ctx))
+		return nil
 	})
 }
 
@@ -692,35 +570,36 @@ func (s *Server) ClearAllAlarms(ctx context.Context) {
 // changes with it. ctx is the host's, entered as
 // [Server.SetCurrentSensitivityLevel] enters it.
 func (s *Server) SetSensorFault(ctx context.Context, fault def.SensorFaultBitmap) {
-	s.setSensorFault(hostcall.Enter(ctx), nil, fault)
-}
-
-// setSensorFault is [Server.SetSensorFault] as a part of the host set tx
-// collects; nil outside one. The event and the store run under ctx.
-func (s *Server) setSensorFault(ctx context.Context, tx *specserver.Tx, fault def.SensorFaultBitmap) {
-	s.mu.Lock()
-	s.fault = fault
-	s.notifyUnlock(func() {
-		if s.Emits(def.EventSensorFault) {
-			_ = s.srv.EmitEvent(ctx, def.EventSensorFault, def.SensorFaultEvent{SensorFault: fault})
-		}
-		s.publish(ctx, tx, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrSensorFault: fault})
+	ctx = hostcall.Enter(ctx)
+	_ = s.change(ctx, func() error {
+		tell := s.storeLocked(ctx, contract.OriginHostSet, def.Patch{SensorFault: &fault})
+		s.told.Add(s.sensorFaultEvent(ctx, fault))
+		s.told.Add(tell)
+		return nil
 	})
 }
 
-// alarmsStateChanged emits AlarmsStateChanged with the current state
-// (chip GenerateAlarmsStateChangedEvent, .cpp:287-300): AlarmsSuppressed
-// is carried only with SPRS. The event is in the EventList with VIS or
-// AUD, the only case anything calls this in. It is emitted under ctx.
-func (s *Server) alarmsStateChanged(ctx context.Context) {
-	s.mu.Lock()
-	ev := def.AlarmsStateChangedEvent{AlarmsActive: s.active}
-	if s.HasFeature(def.FeatureAlarmSuppress) {
-		suppressed := s.suppressed
-		ev.AlarmsSuppressed = &suppressed
+// sensorFaultEvent emits SensorFault, which not every selection has.
+func (s *Server) sensorFaultEvent(ctx context.Context, fault def.SensorFaultBitmap) func() {
+	return func() {
+		if s.Emits(def.EventSensorFault) {
+			_ = s.srv.EmitEvent(ctx, def.EventSensorFault, def.SensorFaultEvent{SensorFault: fault})
+		}
 	}
-	s.mu.Unlock()
-	_ = s.srv.EmitEvent(ctx, def.EventAlarmsStateChanged, ev)
+}
+
+// alarmsStateChangedLocked emits AlarmsStateChanged with the state as it is
+// now (chip GenerateAlarmsStateChangedEvent, .cpp:287-300):
+// AlarmsSuppressed is carried only with SPRS. The event is in the EventList
+// with VIS or AUD, the only case anything calls this in. The caller holds
+// mu; the event is emitted under ctx when the returned function is called.
+func (s *Server) alarmsStateChangedLocked(ctx context.Context) (emit func()) {
+	st := s.stateLocked()
+	ev := def.AlarmsStateChangedEvent{AlarmsActive: st.AlarmsActive}
+	if s.HasFeature(def.FeatureAlarmSuppress) {
+		ev.AlarmsSuppressed = &st.AlarmsSuppressed
+	}
+	return func() { _ = s.srv.EmitEvent(ctx, def.EventAlarmsStateChanged, ev) }
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

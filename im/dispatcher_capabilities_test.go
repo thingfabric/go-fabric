@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -59,6 +59,12 @@ func (testCapabilities) CommandPathStatus(ConcreteCommandPath) contract.Status {
 func (testCapabilities) CurrentDataVersion(context.Context, datatype.EndpointNumber, datatype.ClusterID) (datatype.DataVersion, bool) {
 	return 0, false
 }
+
+// DiagnosticsCluster marks no cluster.
+func (testCapabilities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
+
+// AttributeFixed marks no attribute.
+func (testCapabilities) AttributeFixed(datatype.ClusterID, datatype.AttributeID) bool { return false }
 
 const (
 	privilegeView    = datatype.PrivilegeView

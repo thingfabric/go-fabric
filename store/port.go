@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -55,12 +55,12 @@ import (
 // StorageDriver get/set/values (StorageDriver.ts:26-42), and the server
 // node receives it through its environment (packages/node/src/node/server/
 // ServerEnvironment.ts:158, :171-174). Each fabric's state lives in a
-// context of its own (createContext("fabric-<index>"), FabricManager.ts:251)
-// whose clearAll runs when the fabric is deleted (FabricManager.ts:262-271);
+// context of its own (createContext("fabric-<index>"), FabricManager.ts:280)
+// whose clearAll runs when the fabric is deleted (FabricManager.ts:291-300);
 // the cascade above is that clearAll. Go types the port by area instead of by key-value
 // context, so a backend stores records, not opaque values.
 
-// Fabrics is the fabric table (Matter §11.18.5, FabricDescriptorStruct).
+// Fabrics is the fabric table (Matter §11.18.4.5, FabricDescriptorStruct).
 // Each row carries its own commit state ([FabricPending]): an AddNOC or
 // UpdateNOC writes its fabric at once and marks the row, CommissioningComplete
 // commits it, a fail-safe expiry or a start-up rolls it back — so the state
@@ -77,7 +77,12 @@ type Fabrics interface {
 	// [FabricCommitted], or [FabricPendingAdd] for an AddNOC that
 	// CommissioningComplete has not committed; [FabricPendingUpdate] or an
 	// unknown state is refused and nothing is inserted.
-	AddFabric(ctx context.Context, rec FabricRecord) (datatype.FabricIndex, error)
+	//
+	// held are indexes the allocation skips as if they were taken, though no
+	// row has them: the caller still runs what the removal of their fabric
+	// entails. With every index taken or held it is [ErrFabricExhausted]. An
+	// index rec carries is taken as given.
+	AddFabric(ctx context.Context, rec FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error)
 	// GetFabric returns [ErrFabricNotFound] for an index the table does
 	// not hold.
 	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricRecord, error)
@@ -227,7 +232,9 @@ type Resumption interface {
 	// [ErrResumptionNotFound] on a miss.
 	GetResumptionByID(ctx context.Context, resumptionID []byte) (ResumptionRecord, error)
 	GetResumptionByPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (ResumptionRecord, error)
-	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error
+	// RemoveResumption removes the peer's record and reports whether there
+	// was one, in one step: of two removals of a record one reports it.
+	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (removed bool, err error)
 	RemoveResumptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 }
 
@@ -331,6 +338,9 @@ type ICD interface {
 	ReplaceICDRegistrations(ctx context.Context, fabricIndex datatype.FabricIndex, regs []ICDRegistration) error
 	// LoadICDCounter returns ok false before the first SaveICDCounter.
 	LoadICDCounter(ctx context.Context) (counter uint32, ok bool, err error)
+	// SaveICDCounter keeps counter for the next start, which goes on 1000 past
+	// it. A write that fails does not stop the device: it goes on up to that
+	// value, and then sends no Check-In until a write succeeds.
 	SaveICDCounter(ctx context.Context, counter uint32) error
 }
 
@@ -338,10 +348,10 @@ type ICD interface {
 // controller.Controller.Erase). Every row of every area goes; the store is
 // then what a freshly applied schema holds, the next fabric index back at
 // 1. Mirrors matter.js ServerNode.resetStorage
-// (packages/node/src/node/ServerNode.ts:242-256), which clears the fabrics,
+// (packages/node/src/node/ServerNode.ts:243-258), which clears the fabrics,
 // the sessions, the occurrences and the credentials and erases the node's
-// store: Matter requires a factory reset to remove "all security- and
-// privacy-related data and key material" (Core §13.4). The SQLite [Store]
+// store; the specification asks no less of a factory reset (Core §13.4). The
+// SQLite [Store]
 // also scrubs the file, so the erased bytes are not left in its free pages
 // or its write-ahead log ([Store.Erase]).
 // fabric:reachable:reason="the method set store.Port embeds; node and controller call Erase through Port, so no call edge names the interface itself"

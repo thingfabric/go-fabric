@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Ports of it cases of matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts at
@@ -150,6 +150,23 @@ func TestParityMatterJS_LevelControlTransitionTimes(t *testing.T) {
 			}
 			if at, ok := ev.endedAt(); !ok || at != 4*time.Second {
 				t.Errorf("the transition ended after %v (%v), want 4s", at, ok)
+			}
+		})
+	})
+	t.Run("takes the OnOffTransitionTime where the command gives no transition time", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(1), ManageTransitions: true,
+				OnOff: &notifyingOnOff{on: true}, OnOffTransitionTime: u16(20),
+			}))
+			ev := record(srv)
+			wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 128, TransitionTime: nullable[uint16](nil)})
+			sleep(5 * time.Second)
+			if l := level(t, srv); l != 128 {
+				t.Errorf("CurrentLevel %d, want 128", l)
+			}
+			if at, ok := ev.endedAt(); !ok || at != 2*time.Second {
+				t.Errorf("the transition ended after %v (%v), want 2s", at, ok)
 			}
 		})
 	})
@@ -535,7 +552,7 @@ func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 			if st, ok := statusOf(err); !ok || st != contract.StatusFailure {
 				t.Errorf("%s: %v, want FAILURE", cmd.name, err)
 			}
-			if err == nil || !strings.Contains(err.Error(), "cannot execute "+cmd.name+":") || !strings.Contains(err.Error(), "CurrentLevel is null") {
+			if err == nil || !strings.Contains(err.Error(), "levelcontrol: "+cmd.name+" starts from CurrentLevel") || !strings.Contains(err.Error(), "which is null") {
 				t.Errorf("%s: the error %v does not name the command and the null CurrentLevel", cmd.name, err)
 			}
 			if !isNull(t, srv) {
@@ -573,6 +590,15 @@ func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 			wantInvoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(50))})
 			if l := level(t, srv); l != 200 || !o.OnOff() || remaining(t, srv) != 0 {
 				t.Errorf("CurrentLevel %d OnOff %v RemainingTime %d, want 200, on, 0", l, o.OnOff(), remaining(t, srv))
+			}
+		})
+	})
+	t.Run("sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: both, ManageTransitions: true, OnOff: &notifyingOnOff{on: true}, OnOffTransitionTime: u16(50)}))
+			wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable[uint16](nil)})
+			if l := level(t, srv); l != 100 || remaining(t, srv) != 0 {
+				t.Errorf("CurrentLevel %d RemainingTime %d, want 100 and 0", l, remaining(t, srv))
 			}
 		})
 	})

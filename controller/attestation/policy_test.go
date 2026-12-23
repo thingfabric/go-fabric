@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation_test
 
@@ -12,7 +12,7 @@ import (
 )
 
 // TestPolicyTable: matter.js #resolveAttestationFindings
-// (ControllerCommissioningFlow.ts:1341-1368).
+// (ControllerCommissioningFlow.ts:1461-1488 at effbe2151).
 func TestPolicyTable(t *testing.T) {
 	t.Parallel()
 	findings := []attestation.Finding{{Level: attestation.LevelWarning, Check: attestation.CertificationTypeProvisional, Message: "m"}}
@@ -24,14 +24,15 @@ func TestPolicyTable(t *testing.T) {
 		reason  string
 		err     error
 	}{
-		{"undefined accepts (backward compatible)", attestation.Policy{}, true, "", nil},
-		{"true accepts", attestation.Accept(), true, "", nil},
-		{"false rejects", attestation.Reject(), false, "", nil},
+		{"zero rejects", attestation.Policy{}, false, "", nil},
+		{"undefined accepts (backward compatible)", attestation.Policy{On: attestation.AcceptUnjudged}, true, "", nil},
+		{"true accepts", attestation.Policy{On: attestation.Accept}, true, "", nil},
+		{"false rejects", attestation.Policy{On: attestation.Reject}, false, "", nil},
 		{"function true", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
 		{"function false", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, "", nil }}, false, "", nil},
 		{"function string", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, "no", nil }}, false, "no", nil},
 		{"function throws", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, "", boom }}, false, "", boom},
-		{"function decides over the boolean", attestation.Policy{OnFailure: attestation.Reject().OnFailure, Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
+		{"function decides over the boolean", attestation.Policy{On: attestation.Reject, Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
 	}
 	for _, r := range rows {
 		proceed, reason, err := r.policy.Resolve(context.Background(), findings, nil)

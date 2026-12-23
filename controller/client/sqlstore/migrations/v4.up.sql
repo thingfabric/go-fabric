@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v4: the node's own entries leave the image's key space
 -- (issue 36). Until v3 a client node kept its settings, its commissioning

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -19,7 +19,13 @@ import (
 
 func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
 	t.Helper()
-	s, err := OpenCertificateStore(context.Background(), opts)
+	return openStoreChecking(t, opts, attestation.VerifyCDSignerCertificate)
+}
+
+// openStoreChecking is [openStore] with the check of the CD signers.
+func openStoreChecking(t *testing.T, opts CertificateOptions, verify cdSignerCheck) *CertificateStore {
+	t.Helper()
+	s, err := openCertificateStore(context.Background(), opts, verify)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,9 +33,9 @@ func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
 	return s
 }
 
-// TestCertificateStoreRoundTrip: the production roots are fetched and
-// stored, persisted through the Store and found by an offline store over
-// the same Store; FetchedAt survives (:1340-1343).
+// TestCertificateStoreRoundTrip: the production roots are fetched and stored,
+// persisted through the Store and found by an offline store over the same
+// Store; FetchedAt survives (DclCertificateService.ts:1454-1457 at effbe2151).
 func TestCertificateStoreRoundTrip(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -61,7 +67,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	if _, ok := off.CDSigner(context.Background(), pki.pai.skid()); ok {
 		t.Fatal("an offline store fetched a CD signer")
 	}
-	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, ""); revoked || err != nil {
+	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, nil); revoked || err != nil {
 		t.Fatal("an offline store checked revocation")
 	}
 	if off.Update(context.Background(), true) != nil {
@@ -70,8 +76,8 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 }
 
 // TestCertificateStoreDailyRefresh: the periodic update runs a day later
-// (Days.one, :345-351) and stores a root added meanwhile; a negative
-// interval schedules none; Close stops it.
+// (Days.one, DclCertificateService.ts:353-359 at effbe2151) and stores a root
+// added meanwhile; a negative interval schedules none; Close stops it.
 func TestCertificateStoreDailyRefresh(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -109,8 +115,10 @@ func TestCertificateStoreDailyRefresh(t *testing.T) {
 
 // TestCertificateStoreTestNet: test-net roots are fetched with
 // FetchTestCertificates, stored as test, accepted by default then
-// (acceptsTestCertificates :418-420), upgraded when the production ledger
-// lists them too (:1075-1082) and never downgraded (:1334-1338).
+// (acceptsTestCertificates, DclCertificateService.ts:433-435 at effbe2151),
+// upgraded when the production ledger lists them too
+// (DclCertificateService.ts:1183-1200) and never downgraded
+// (DclCertificateService.ts:1448-1452).
 func TestCertificateStoreTestNet(t *testing.T) {
 	t.Parallel()
 	prod := newFakeDCL(t)
@@ -128,9 +136,8 @@ func TestCertificateStoreTestNet(t *testing.T) {
 	if !s.AcceptsTestCertificates() {
 		t.Fatal("FetchTestCertificates does not accept test certificates")
 	}
-	no := false
-	if (&CertificateStore{opts: CertificateOptions{FetchTestCertificates: true, AcceptTestCertificates: &no}}).AcceptsTestCertificates() {
-		t.Fatal("AcceptTestCertificates false ignored")
+	if (&CertificateStore{opts: CertificateOptions{FetchTestCertificates: true, TestCertificates: TestCertificatesRefused}}).AcceptsTestCertificates() {
+		t.Fatal("TestCertificatesRefused ignored")
 	}
 
 	// The same root in the production ledger: upgraded.
@@ -169,9 +176,9 @@ func storeOf(t *testing.T, s *CertificateStore) (copied dcl.Store) {
 	return m
 }
 
-// TestCertificateStoreRejectsBadRoots: a root whose DER carries another
-// key identifier than the ledger states (:505-512), one that is not PEM
-// and one that does not parse are skipped.
+// TestCertificateStoreRejectsBadRoots: a root whose DER carries another key
+// identifier than the ledger states (DclCertificateService.ts:521-528 at
+// effbe2151), one that is not PEM and one that does not parse are skipped.
 func TestCertificateStoreRejectsBadRoots(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -202,7 +209,7 @@ func TestCertificateStoreRejectsBadRoots(t *testing.T) {
 // TestCertificateStoreCDSigner: a CSA-issued CD signer absent locally is
 // fetched by key identifier from the production ledger and stored as a
 // production CD signer (lookupCdSigner, DclCertificateService.ts:901-970 at
-// db91886c); the next lookup is local. A PAA is not a CD signer; a key
+// effbe2151); the next lookup is local. A PAA is not a CD signer; a key
 // identifier the ledger lacks is none.
 func TestCertificateStoreCDSigner(t *testing.T) {
 	t.Parallel()
@@ -211,8 +218,7 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 	signer := csaFutureSigner(t)
 	f.addRoot(pki.paa)
 	f.addBySKID(signer)
-	s := openStore(t, CertificateOptions{Client: f.client(), Clock: newManualClock()})
-	standInCSA(s, signer)
+	s := openStoreChecking(t, CertificateOptions{Client: f.client(), Clock: newManualClock()}, standInCSA(signer))
 	key, ok := s.CDSigner(context.Background(), signer.skid())
 	if !ok || !key.Equal(signer.cert.PublicKey) {
 		t.Fatal("CD signer not fetched")
@@ -245,7 +251,7 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 		t.Fatal("garbage added")
 	}
 	// The PAA lookup returns a CD signer too, as getCertificate does
-	// (DeviceAttestationValidator.ts:235): the validator's parse then
+	// (DeviceAttestationValidator.ts:370): the validator's parse then
 	// rejects it.
 	if p, ok := s.PAA(context.Background(), signer.skid()); !ok || !p.Production {
 		t.Fatal("PAA lookup of a CD signer")
@@ -254,7 +260,8 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 }
 
 // TestCertificateStoreSelfHeal: a stored root that no longer parses is
-// re-fetched once (getCertificateAsDer :442-473).
+// re-fetched once (getCertificateAsDer, DclCertificateService.ts:457-488 at
+// effbe2151).
 func TestCertificateStoreSelfHeal(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -291,11 +298,12 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 	s3.Close()
 }
 
-// TestCertificateStoreGitHub: the development-certificate fallback is off
-// by default — GitHub is never asked — and, turned on with
-// FetchTestCertificates, stores the PAAs (but the dcld_mirror_ files)
-// and CD signers of the repository as test certificates (:1177-1323); a
-// rate-limited GitHub skips the rest of the update (:1165-1172).
+// TestCertificateStoreGitHub: the development-certificate fallback is off by
+// default — GitHub is never asked — and, turned on with FetchTestCertificates,
+// stores the PAAs (but the dcld_mirror_ files) and CD signers of the
+// repository as test certificates (DclCertificateService.ts:1287-1437 at
+// effbe2151); a rate-limited GitHub skips the rest of the update
+// (DclCertificateService.ts:1275-1282).
 func TestCertificateStoreGitHub(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -441,11 +449,11 @@ func TestCertificateStorePeriodicCarriesOpenValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if v, _ := s.periodic.Value(periodicKey{}).(string); v != "daemon" || s.periodic.Err() != nil {
-		t.Fatalf("periodic: value %q, err %v; want %q, live", v, s.periodic.Err(), "daemon")
+	if v, _ := s.life.Value(periodicKey{}).(string); v != "daemon" || s.life.Err() != nil {
+		t.Fatalf("life: value %q, err %v; want %q, live", v, s.life.Err(), "daemon")
 	}
 	s.Close()
-	if s.periodic.Err() == nil {
+	if s.life.Err() == nil {
 		t.Fatal("Close left the periodic update running")
 	}
 }

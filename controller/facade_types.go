@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -187,8 +187,8 @@ type (
 	// OTAConsentState is the answer of a consent request
 	// ([mattercore.OTAConsentState]).
 	OTAConsentState = mattercore.OTAConsentState
-	// OTATarget names the update a consent applies to and how to transfer
-	// it ([softwareupdate.Target]).
+	// OTATarget is an update to consent to: the node's vendor and product, the
+	// version, and the BDX options of its transfer ([softwareupdate.Target]).
 	OTATarget = softwareupdate.Target
 	// OTAPeerUpdate is a node with an update
 	// ([softwareupdate.PeerUpdate]).

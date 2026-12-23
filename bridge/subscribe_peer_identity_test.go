@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -19,6 +19,8 @@ import (
 
 // identityTestLookup resolves CASE sessions with a fabric and a subject.
 type identityTestLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sess    map[datatype.SessionID]*channel.Session
 	fabric  map[datatype.SessionID]uint8
 	subject map[datatype.SessionID]uint64
@@ -59,8 +61,8 @@ func identityTestPair(t *testing.T, bridgeNode, peerNode uint64, k1, k2 byte) (b
 // session A whose message header claims session B's peer as its source
 // node id tears down A's subscriptions only. The header's source node id
 // is chosen by the sender and not bound to the session; matter.js matches
-// on the session's peer address (InteractionServer.ts:652, :656 at
-// db91886c).
+// on the session's peer address (InteractionServer.ts:657, :661 at
+// effbe2151).
 func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -69,7 +71,6 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			sessA, sessB             uint16 = 10, 11
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		bA, pA := identityTestPair(t, bridgeNode, nodeA, 0x10, 0x20)
 		bB, _ := identityTestPair(t, bridgeNode, nodeB, 0x30, 0x40)
 		b.AttachSessionLookup(identityTestLookup{
@@ -99,11 +100,11 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 		}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 		hdr := message.Header{SessionID: datatype.SessionID(sessA), HasSourceNodeID: true, SourceNodeID: nodeB}
-		sealed, err := pA.Encrypt(&hdr, securityFlagsByte(&hdr), append(headerBytes(proto), payload...))
+		sealed, err := pA.Encrypt(&hdr, append(headerBytes(proto), payload...))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := conn.WriteToUDP(append(headerBytes(hdr), sealed.Ciphertext...), bridgeAddr); err != nil {
+		if _, err := conn.WriteToUDP(append(headerBytes(hdr), sealed...), bridgeAddr); err != nil {
 			t.Fatal(err)
 		}
 		// The teardown runs before the priming report: the attacker's first

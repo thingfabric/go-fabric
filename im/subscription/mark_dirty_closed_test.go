@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -27,7 +27,7 @@ func TestMarkDirtyAfterCloseIsIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 	sub.close()
-	sub.markDirty(path)
+	sub.markDirty([]im.ConcreteAttributePath{path})
 	sub.mu.Lock()
 	defer sub.mu.Unlock()
 	if len(sub.pendingDirty) != 0 {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package esphome
 
@@ -18,11 +18,11 @@ import (
 	"thingfabric.dev/go-fabric/ble/esphome/internal/wire"
 )
 
-// ServiceType is the DNS-SD service type of an ESPHome device's native
-// API: the firmware's mdns component registers `_esphomelib._tcp` on the
-// API port (esphome/components/mdns/mdns_component.cpp:140, :146-150), and
-// aioesphomeapi browses `_esphomelib._tcp.local.` (host_resolver.py:29,
-// discover.py:92-94).
+// ServiceType is the DNS-SD service type of an ESPHome device's native API:
+// the firmware's mdns component registers `_esphomelib._tcp` on the API port
+// (esphome/components/mdns/mdns_component.cpp:140 and
+// mdns_component.cpp:146-150), and aioesphomeapi browses
+// `_esphomelib._tcp.local.` (host_resolver.py:29, discover.py:92-94).
 const ServiceType = "_esphomelib._tcp.local"
 
 // The discovery defaults.
@@ -34,10 +34,10 @@ const (
 	DefaultBrowseTimeout = 3 * time.Second
 )
 
-// The TXT keys discovery reads (mdns_component.cpp:133-144, :238-242). The
-// record does not say whether a device is a Bluetooth proxy: that is the
-// feature flags of DeviceInfoResponse / DeviceCapabilitiesResponse, read
-// by connecting.
+// The TXT keys discovery reads (mdns_component.cpp:133-144 and
+// mdns_component.cpp:238-242). The record does not say whether a device is a
+// Bluetooth proxy: that is the feature flags of DeviceInfoResponse /
+// DeviceCapabilitiesResponse, read by connecting.
 const (
 	txtMAC           = "mac"
 	txtConfigHash    = "config_hash"

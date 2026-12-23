@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spake2_test
 
@@ -380,7 +380,7 @@ func TestPBKDFParamResponseWrongResponderRandomLength(t *testing.T) {
 // TestPBKDFParamResponseDefensiveSaltCopy — mutating the source payload
 // after decode must not affect the decoded Salt slice (octetMember
 // copies on every read). Use a 16-byte salt (smallest spec-valid
-// length per Matter §3.10.3) so the decoder accepts it.
+// length per Matter §3.9) so the decoder accepts it.
 func TestPBKDFParamResponseDefensiveSaltCopy(t *testing.T) {
 	t.Parallel()
 	initRand := random32()
@@ -603,7 +603,7 @@ func TestDecodePBKDFParameters_TruncatedPayload(t *testing.T) {
 
 // TestPBKDFParameters_ValidateBounds — Validate accepts the spec
 // boundaries and rejects out-of-range values. Decoder rejects via
-// ErrWireMalformed when peer-supplied params exceed Matter §3.10.3.
+// ErrWireMalformed when peer-supplied params exceed Matter §3.9.
 func TestPBKDFParameters_ValidateBounds(t *testing.T) {
 	t.Parallel()
 	good := bytes.Repeat([]byte{0x55}, spake2.PBKDFMinSaltSize)

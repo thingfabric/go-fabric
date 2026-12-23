@@ -27,13 +27,13 @@ cite at 862ad75f (`../matter.js`).
 cannot be read wildcard, `:242-245`). The DUT is the controller; the TH is
 a bridge the test app simulates after chip's `bridge-app` layout
 (`:63-77`: lights 3, 9–12; temperature sensors 4, 5 and the composed
-device 6 with its own sensors 7, 8 as parts; nothing at 13 until step 3c
-adds the second light). Constants `:93-111`: `LIGHT_1_ENDPOINT` 3,
+device 6 with its own sensors 7, 8 as parts; 13 is free, the second
+light comes there with step 3c). Constants `:93-111`: `LIGHT_1_ENDPOINT` 3,
 `ADDED_LIGHT_ENDPOINT` 13, `RENAMED_LABEL` "Light 1b", `ONE_DEGREE` 100,
-`NOTICE_WAIT_MS` 20 000, `POLL_MS` 100. "A change reaches the DUT as a
-report on the subscription it holds for the whole node" (`:104-109`); a
-held value is taken **before** any read, because a read feeds the
-controller's own copy (`:215-219`). The TH's changes are the backchannel
+`NOTICE_WAIT_MS` 20 000, `POLL_MS` 100. The DUT learns of a change from
+its node-wide subscription (`:104-109`); a
+held value is taken **before** any read, as a read would change
+what the controller holds (`:215-219`). The TH's changes are the backchannel
 commands `toggleBridgedLights` `:454`, `warmBridgedTemperatureSensors`
 `:520`, `renameBridgedLights` `:696`, `addBridgedLight` `:756`,
 `removeBridgedLight` `:859`; finalizer `decommissionAll` `:927-929`.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -29,7 +29,7 @@ func TestSessionMigratedClosesThePeersSubscriptions(t *testing.T) {
 	defer cancel()
 	var b *client.Node
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		b, err = c.Pair(ctx, manualCode(t, devB), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		b, err = c.Pair(ctx, manualCode(t, devB), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)

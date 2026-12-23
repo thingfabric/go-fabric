@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -190,7 +190,7 @@ func (a *e2eApplier) ApplyUpdate(_ context.Context, version uint32, file string)
 // QueryImage → the BDX download on a second exchange of the same session →
 // ApplyUpdateRequest → the host's ApplyUpdate with the bytes the provider
 // served. Mirrors the flow of matter.js OtaSoftwareUpdateRequestorServer.ts
-// #queryForUpdate (:584-642) through #applyPreparedUpdate (:1262-1285).
+// #queryForUpdate (:593-651) through #applyPreparedUpdate (:1306-1329).
 func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -212,13 +212,13 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		applier := &e2eApplier{applied: make(chan []byte, 1)}
 		quick := 10 * time.Millisecond
 		r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-			NodeInformation: func() core.OtaNodeInformation {
-				return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
+			NodeInformation: func() core.OTANodeInformation {
+				return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 			},
 			Connector:                 initiatorOtaConnector{dev.br},
 			Applier:                   applier,
 			DownloadDir:               t.TempDir(),
-			AnnouncedUpdateQueryDelay: &quick,
+			AnnouncedUpdateQueryDelay: quick,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -256,7 +256,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 }
 
 // peerListingRegistry adds the peer's session list to the fake registry,
-// so ConnectOtaProvider finds the harness's session as the provider's.
+// so ConnectOTAProvider finds the harness's session as the provider's.
 type peerListingRegistry struct {
 	*fakeSessionRegistry
 	ids []datatype.SessionID
@@ -268,8 +268,9 @@ func (r *peerListingRegistry) SessionIDsForPeer(datatype.FabricIndex, datatype.N
 
 // TestOtaRequestor_EndToEnd_TCPBlockSize: over a session bound to a TCP
 // connection, the requestor reuses that session for the provider (matter.js
-// Peer.ts:439-459 newestSession of any channel) and asks for 8192-byte BDX
-// blocks (OtaSoftwareUpdateRequestorServer.ts:54, :975-976); the provider's
+// Peer.ts:429-451 at effbe2151: newestSession, of any channel when no
+// transport is asked for) and asks for 8192-byte BDX blocks
+// (OtaSoftwareUpdateRequestorServer.ts:56, :986-989); the provider's
 // accept of that size carries the download in 8192-byte blocks, without
 // MRP on the exchange the bridge opened.
 func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
@@ -326,13 +327,13 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	applier := &e2eApplier{applied: make(chan []byte, 1)}
 	quick := 10 * time.Millisecond
 	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-		NodeInformation: func() core.OtaNodeInformation {
-			return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
+		NodeInformation: func() core.OTANodeInformation {
+			return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 		},
 		Connector:                 initiatorOtaConnector{h.bridge},
 		Applier:                   applier,
 		DownloadDir:               t.TempDir(),
-		AnnouncedUpdateQueryDelay: &quick,
+		AnnouncedUpdateQueryDelay: quick,
 	})
 	if err != nil {
 		t.Fatal(err)

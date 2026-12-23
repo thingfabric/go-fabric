@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -38,7 +38,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 		t.Parallel()
 		f := newPeerFixture(t)
 		initiator := f.initiator(t, 0x1111, nil)
-		responder := NewResponder(impostorKey(t, f.controller), f.verifier, 0x2222)
+		responder := NewResponder(ResponderConfig{Identity: impostorKey(t, f.controller), Verifier: f.verifier, SessionID: 0x2222})
 		s1, err := initiator.GenerateSigma1()
 		if err != nil {
 			t.Fatal(err)
@@ -68,7 +68,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 		initID := newTestIdentity(t, 0xAAAA, 1, ipk)
 		respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 		initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
-		responder := NewResponder(impostorKey(t, respID), testVerifier{}, 0x2001)
+		responder := NewResponder(ResponderConfig{Identity: impostorKey(t, respID), Verifier: testVerifier{}, SessionID: 0x2001})
 		s1, err := initiator.GenerateSigma1()
 		if err != nil {
 			t.Fatal(err)
@@ -102,7 +102,7 @@ func TestInitiatorSigma2ResumeOutOfOrder(t *testing.T) {
 
 	// A full handshake yields the resumption record both sides hold.
 	first := f.initiator(t, 0x1111, nil)
-	resp1 := f.responder(0x2222)
+	resp1 := f.responder(0x2222, nil)
 	s1, err := first.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -146,8 +146,7 @@ func TestInitiatorSigma2ResumeOutOfOrder(t *testing.T) {
 	t.Run("after completion", func(t *testing.T) {
 		t.Parallel()
 		second := f.initiator(t, 0x1112, record)
-		resp2 := f.responder(0x2223)
-		resp2.SetResumptionStore(store)
+		resp2 := f.responder(0x2223, store)
 		s1b, err := second.GenerateSigma1()
 		if err != nil {
 			t.Fatal(err)

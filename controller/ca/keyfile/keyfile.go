@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package keyfile keeps a P-256 key in a passphrase-encrypted file and
 // signs with it as a crypto.Signer — the alternative to the SQLite record

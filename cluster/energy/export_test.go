@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy
 
@@ -10,5 +10,5 @@ import "context"
 func HeldTimerContexts(s *DeviceEnergyManagementServer) (powerAdjust, pause context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.powerAdjustCtx, s.pauseCtx
+	return s.powerAdjustTimer.ctx, s.pauseTimer.ctx
 }

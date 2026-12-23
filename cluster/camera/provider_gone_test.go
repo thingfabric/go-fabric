@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera_test
 
@@ -450,8 +450,9 @@ func TestProviderEndLostPeerCountsOnlyRemoved(t *testing.T) {
 		t.Parallel()
 		p, _ := newProvider(t, nil)
 		goneSessions(t, p)
-		camera.SetProviderCommitRefusalW2B6(p, func() error { return errors.New("refused") })
+		mend := camera.SpoilProvider(p)
 		ended, ran, err := p.EndLostPeer(context.Background(), 1, 7, unknownReason, nil)
+		mend()
 		if !ran || err == nil {
 			t.Fatalf("EndLostPeer = %v, %v; want ran with the table's error", ran, err)
 		}

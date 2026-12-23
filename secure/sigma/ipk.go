@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -12,15 +12,14 @@ import (
 // GroupSecurityInfo is the HKDF info string every Matter group-key
 // derivation runs under, the fabric IPK included.
 //
-// Verbatim from matter.js
-// packages/protocol/src/groups/FabricGroups.ts:15
-// (`export const GROUP_SECURITY_INFO = Bytes.fromString("GroupKey v1.0")`).
+// The value is matter.js's GROUP_SECURITY_INFO
+// (packages/protocol/src/groups/FabricGroups.ts:14 at effbe2151).
 const GroupSecurityInfo = "GroupKey v1.0"
 
 // OperationalIPKSize is the length of a derived operational IPK in bytes.
 //
 // It is matter.js's `CRYPTO_SYMMETRIC_KEY_LENGTH`
-// (packages/general/src/crypto/Crypto.ts:31 = 16), which is the default
+// (packages/general/src/crypto/Crypto.ts:38 = 16), which is the default
 // output length of `createHkdfKey`
 // (packages/general/src/crypto/StandardCrypto.ts:176-180) — and
 // `Fabric.create` takes that default rather than passing a length
@@ -39,11 +38,11 @@ const OperationalIPKSize = 16
 //	    L    = 16,
 //	)
 //
-// Every input is taken from matter.js HEAD (f07365a8d), not from the
+// Every input is taken from matter.js at effbe2151, not from the
 // specification prose:
 //
 //   - the algorithm, ikm and salt from `Fabric.create`
-//     (packages/protocol/src/fabric/Fabric.ts:140-144), which calls
+//     (packages/protocol/src/fabric/Fabric.ts:139-146), which calls
 //     `crypto.createHkdfKey(config.identityProtectionKey,
 //     Bytes.fromBigInt(globalId, 8), GROUP_SECURITY_INFO)`. `globalId` is
 //     the compressed fabric id and `Bytes.fromBigInt(_, 8)` renders it
@@ -51,10 +50,10 @@ const OperationalIPKSize = 16
 //     stores it in;
 //   - the info string from [GroupSecurityInfo];
 //   - SHA-256 and the 16-byte length from
-//     packages/general/src/crypto/StandardCrypto.ts:156-172, see
+//     packages/general/src/crypto/StandardCrypto.ts:176-193, see
 //     [OperationalIPKSize].
 //
-// Deriving it is not optional and not cosmetic. Matter Core §4.13.2.5 makes
+// Deriving it is not optional and not cosmetic. Matter Core §4.14.2.6 makes
 // the IPK the leading prefix of every CASE Sigma HKDF salt, so feeding the
 // raw AddNOC value straight into the handshake produces a different S2K than
 // the initiator computed, and a commissioner rejects Sigma2 with

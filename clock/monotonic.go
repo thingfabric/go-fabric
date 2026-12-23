@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package clock
 
@@ -13,13 +13,13 @@ import "time"
 // exposure, the way matter.js keeps its timestamps on Time.nowUs (the
 // monotonic reading, packages/general/src/time/Time.ts:53-64 at effbe2151)
 // and reports them through the current wall-clock offset
-// (packages/protocol/src/session/Session.ts:155-163).
+// (packages/protocol/src/session/Session.ts:158-165).
 func MonotonicOf(c Clock) time.Duration { return Or(c).Monotonic() }
 
 // WallOf converts a [Clock.Monotonic] reading taken from c into the wall-clock
-// time c reads now for it — matter.js Session.ts:154-162 (wallClockActivity:
-// `timestamp + (Time.nowMs - Time.nowUs)`). Whether a reading was taken
-// at all is the caller's to know.
+// time c reads now for it — matter.js Session.ts:158-165 at
+// effbe2151 (wallClockActivity: `timestamp + (Time.nowMs - Time.nowUs)`).
+// Whether a reading was taken at all is the caller's to know.
 func WallOf(c Clock, mono time.Duration) time.Time {
 	c = Or(c)
 	return c.Now().Add(mono - MonotonicOf(c))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -66,9 +66,9 @@ func vaCompatible(r csdef.VideoStreamAllocateRequest) []vaProfile {
 }
 
 // vaCamera is fixedProfileCamera (CameraVideoAllocateTest.ts:99-122,
-// matterjs-server at 0bd06f2): outside every profile is
-// DynamicConstraintError, then a taken encoder or no free profile is
-// ResourceExhausted.
+// matterjs-server at 0bd06f2): profiles first (DynamicConstraintError), then
+// the one encoder and the free profiles (ResourceExhausted), the reference
+// app's order.
 func vaCamera(allocated ...uint16) func(*recordedInvoke) (any, error) {
 	held := map[uint16]bool{}
 	for _, id := range allocated {
@@ -175,10 +175,9 @@ func vaWantSummaries(t *testing.T, got []string, want ...string) {
 	}
 }
 
-// TestVideoAllocateFakeCameraParityMatterjsServer is describe("the fake
-// camera") (CameraVideoAllocateTest.ts:198-266, matterjs-server at
-// 0bd06f2): the fake gives the answers the raw probes against the real
-// camera gave.
+// TestVideoAllocateFakeCameraParityMatterjsServer checks vaCamera itself
+// against what was measured on a real camera: describe("the fake camera")
+// (CameraVideoAllocateTest.ts:198-266, matterjs-server at 0bd06f2).
 func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 	base := csdef.VideoStreamAllocateRequest{
 		StreamUsage: liveView, VideoCodec: vaH264, MinFrameRate: 30, MaxFrameRate: 120,
@@ -525,8 +524,6 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		if !errors.As(err, &inc) {
 			t.Fatalf("err = %v", err)
 		}
-		// Four bit rate steps and two frame rate steps at each of the three
-		// sizes.
 		if n := len(vaAllocates(rs)); n != 13 {
 			t.Errorf("%d sent", n)
 		}

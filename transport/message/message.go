@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package message
 
@@ -88,7 +88,7 @@ type Header struct {
 	HasExtension bool
 
 	// MessageExtension carries the Message Extensions block (Core Spec
-	// §4.4.1.8) when HasExtension is set. The block is reserved in Matter
+	// §4.4.1.7) when HasExtension is set. The block is reserved in Matter
 	// 1.x, but it is part of the message header and therefore part of the
 	// AEAD additional authenticated data ([Header.AAD] feeds the AAD in
 	// channel.Session.Decrypt), so it MUST round-trip through encode/decode
@@ -98,8 +98,8 @@ type Header struct {
 	// Raw holds the exact on-the-wire header bytes UnmarshalHeader
 	// consumed. It is the AEAD additional authenticated data: matter.js
 	// authenticates the raw received header, not a re-encoded copy
-	// (packages/protocol/src/protocol/ExchangeManager.ts:196-197 —
-	// aad = bytes.slice(0, len - applicationPayload.length)), so a
+	// (packages/protocol/src/protocol/ExchangeManager.ts:295-296 at
+	// effbe2151: the datagram less the application payload), so a
 	// reserved wire bit that does not round-trip through the encoder cannot
 	// break authentication. Nil for headers built in memory; [Header.AAD]
 	// falls back to the encoder of [Header.MarshalPacket] in that case.
@@ -132,31 +132,27 @@ var (
 
 	// ErrUnicastGroupDestination is returned for a unicast session type
 	// whose DSIZ names a destination group id. Mirrors matter.js
-	// packages/protocol/src/codec/MessageCodec.ts:233-235 at db91886c
+	// packages/protocol/src/codec/MessageCodec.ts:233-235 at effbe2151
 	// ("Unicast session cannot have destination group
-	// id.") and chip src/transport/raw/MessageHeader.cpp:209-212
-	// (kDestinationGroupIdPresent outside a group session).
+	// id.") and chip src/transport/raw/MessageHeader.cpp:212-217
+	// at 043d5633 (kDestinationGroupIdPresent outside a group session).
 	ErrUnicastGroupDestination = errors.New("message: unicast session cannot have a destination group id")
 
 	// ErrGroupSessionHeader is returned for a group session type without
 	// a destination group id — none, or a destination node id, which is
 	// MCSP — or without a source node id. Mirrors matter.js
-	// MessageCodec.ts:242-249 at db91886c ("Group session must have
-	// destination group id." — "A group session message to a destination
-	// node is MCSP, which the CHIP SDK does not process either" — /
-	// "Group session must have source node id."); chip's SessionManager
-	// leaves an MCSP message unprocessed (src/transport/SessionManager.cpp:1262-1270
-	// at 6170af84). Until the db021da0 pin lift a destination node id was
+	// MessageCodec.ts:242-250 at effbe2151, whose comment names MCSP as
+	// what the CHIP SDK leaves out too; chip's SessionManager
+	// leaves an MCSP message unprocessed (src/transport/SessionManager.cpp:1289-1297
+	// at 043d5633). Until the db021da0 pin lift a destination node id was
 	// accepted here.
-	ErrGroupSessionHeader = errors.New("message: group session must have a destination group id and a source node id")
+	ErrGroupSessionHeader = errors.New("message: a group header names a group and its sender")
 	// ErrUnsecuredNodeIDs is returned for an unsecured unicast message
-	// (session type unicast, session id 0) with both or neither of the
-	// source and the destination node id: only the initiator has a source
-	// node id, only the responder a destination. Mirrors matter.js
-	// MessageCodec.ts:236-241 at db91886c ("Unsecured message must have
-	// either a source or a destination node id."; "The CHIP SDK drops these
-	// too").
-	ErrUnsecuredNodeIDs = errors.New("message: unsecured message must have either a source or a destination node id")
+	// (session type unicast, session id 0) with both node ids or with none. A
+	// source node id says it is from the initiator, a destination node id that
+	// it is from the responder. Mirrors matter.js MessageCodec.ts:236-241 at
+	// effbe2151; chip discards such a message as well.
+	ErrUnsecuredNodeIDs = errors.New("message: an unsecured header carries exactly one node id")
 
 	// ErrExtensionLength is returned when an extension block's uint16
 	// length prefix claims more bytes than remain in the buffer. Mirrors
@@ -232,12 +228,9 @@ func (h Header) marshal() []byte {
 // SecurityFlags returns the Security Flags byte (Core Spec §4.4.1.3) this
 // header encodes to — the same byte [Header.MarshalPacket] writes at offset 3.
 //
-// It is exported because the byte is an input every caller of
-// channel.Session.Encrypt / Decrypt has to supply alongside the header: the
-// AEAD nonce is built from it, so a caller outside this package would
-// otherwise have to re-derive the bit layout from the typed fields and any
-// drift between the two derivations shows up as an authentication failure
-// rather than as a compile error.
+// channel.Session.Encrypt and Decrypt take the byte from the header
+// themselves; a caller that builds a nonce of its own (groups) reads it here
+// or from [Header.NonceSecurityFlags].
 //
 // The byte is reconstructed from the typed fields, so the reserved bits 4-2
 // read back as zero even when the received frame set them: UnmarshalHeader
@@ -259,16 +252,15 @@ func (h Header) SecurityFlags() uint8 {
 }
 
 // NonceSecurityFlags returns the Security Flags byte that feeds the AEAD
-// nonce (Core Spec §4.7.1.1: nonce[0] is the Security Flags byte as
+// nonce (Core Spec §4.8.1.1: nonce[0] is the Security Flags byte as
 // received). For a header decoded off the wire that is the exact byte
 // the peer sent, reserved bits included — the peer built its nonce from
 // that byte, and re-deriving it from the typed fields would zero bits
-// 4-2 and fail the tag for any frame that set one. matter.js keeps the
-// raw byte for the same reason (packages/protocol/src/codec/
-// MessageCodec.ts:45 "The SecurityFlags as pure data field to be used
-// as nonce"; NodeSession.ts:203). A header built in memory has no wire
-// byte and encodes to [Header.SecurityFlags], which is what
-// MarshalPacket writes, so the two stay consistent for outbound frames.
+// 4-2 and fail the tag for any frame that set one. matter.js keeps the raw
+// byte for the same reason (packages/protocol/src/codec/MessageCodec.ts:54;
+// NodeSession.ts:293). A header built in memory has no wire byte and encodes
+// to [Header.SecurityFlags], which is what MarshalPacket writes, so the two
+// stay consistent for outbound frames.
 func (h Header) NonceSecurityFlags() uint8 {
 	if len(h.Raw) > 3 {
 		return h.Raw[3]
@@ -283,7 +275,7 @@ func (h Header) NonceSecurityFlags() uint8 {
 // [Header.MarshalPacket]. Mirrors matter.js
 // authenticating the raw received header bytes — the AAD is the received
 // datagram up to its application payload
-// (packages/protocol/src/protocol/ExchangeManager.ts:296 at db91886c),
+// (packages/protocol/src/protocol/ExchangeManager.ts:296 at effbe2151),
 // handed to session.decode (:344) and decrypted with
 // (packages/protocol/src/session/NodeSession.ts:296) — while still letting
 // the outbound path bind against a freshly-marshaled header.
@@ -302,7 +294,7 @@ func (h Header) AAD() []byte {
 // handshake's initiator — its destination node id when it has one (a
 // response carries the initiator's ephemeral id there), else its source node
 // id — which is the unit of matter.js's unsecured session
-// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at db91886c,
+// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151,
 // `packet.header.destNodeId ?? packet.header.sourceNodeId`), so the
 // unsecured counter window of one initiator ([mrp.Window], keyed by the
 // same peer) sees its counters in arrival order, as in both references
@@ -360,18 +352,16 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 	return src, hasSrc
 }
 
-// CheckFixedHeader applies the rules of a message header that its first
-// four bytes — Message Flags, Session ID, Security Flags — decide: version
-// 0, a Unicast or Group session type, no control message, and the
-// cross-field rules (a unicast message names no destination group; an
-// unsecured one carries exactly one of source and destination node id; a
-// group message carries a destination group id and a source node id).
-// These bytes are never under the privacy mask, so a receiver can apply
-// the rules before any key; [UnmarshalHeader] applies them first.
+// CheckFixedHeader refuses a header by its first four bytes — Message Flags,
+// Session ID, Security Flags. They are in the clear even behind privacy, so a
+// receiver can do this before it looks for a key; [UnmarshalHeader] does it
+// first of all. Version 0, a session of type Unicast or Group and a data
+// message are required, and node and group ids as [ErrGroupSessionHeader],
+// [ErrUnsecuredNodeIDs] and [ErrUnicastGroupDestination] have it.
 // Mirrors matter.js MessageCodec.decodeFixedHeader
 // (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151), all
 // but one of its rules: a unicast message with the privacy flag, which
-// matter.js refuses there (:251-254), is refused by the callers before
+// matter.js refuses there (:252-255), is refused by the callers before
 // the header is read — the device's receive path
 // (bridge/receive.go:142-144, refuseUnicastPrivacy) and the client's
 // (client/exchange/manager.go:960).
@@ -483,7 +473,7 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	return h, pos, nil
 }
 
-// Exchange Flags bit layout (Core Spec §4.4.2.1).
+// Exchange Flags bit layout (Core Spec §4.4.3.1).
 //
 //	Bit 7-5: reserved
 //	Bit 4:   V — Vendor (VID present)
@@ -513,7 +503,7 @@ type ProtocolHeader struct {
 	AckCounter    datatype.MessageCounter // valid when HasAck
 
 	// SecuredExtension carries the Secured Extensions block (Core Spec
-	// §4.4.2.1) when HasSecuredExt is set. Reserved in Matter 1.x; it sits
+	// §4.4.3.7) when HasSecuredExt is set. Reserved in Matter 1.x; it sits
 	// inside the encrypted payload between the protocol header and the
 	// application payload, so it must be consumed to locate the payload.
 	SecuredExtension []byte

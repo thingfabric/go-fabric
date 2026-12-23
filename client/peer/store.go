@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -14,7 +14,7 @@ import (
 
 // Store keeps peer descriptors across restarts. A peer saves its
 // descriptor whenever it changes — matter.js emits Peer.updated
-// (Peer.ts:99-106, :566-570 at db91886c) for the node layer to persist;
+// (Peer.ts:99-106, :566-570 at effbe2151) for the node layer to persist;
 // here the peer calls the store itself. A store error is logged, never fatal, as
 // matter.js logs a rejected save worker (general/src/util/Multiplex.ts:41-47).
 //

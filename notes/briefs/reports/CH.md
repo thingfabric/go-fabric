@@ -208,7 +208,7 @@ the fake clock, paced by `Site.Step`, `Settle` and `Eventually`:
 3. The device runs three idle cycles: the host calls `EnterIdleMode`, the
    clock advances 30 s, the host calls `RequestActiveMode`. The same
    subscription ID survives all three.
-4. Re-registered under a subject the subscription does not cover, a read
+4. Registered again, now for a subject outside the subscription, a read
    to the sleeping peer parks and completes on the Check-In.
 5. `Unregister` clears the registration on both sides, and a read then
    passes at once.

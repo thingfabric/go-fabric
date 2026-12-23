@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -199,10 +199,10 @@ type bridgeOptions struct {
 	// as a host does by default (issue #273).
 	thermostatSchedules bool
 	// unitTesting serves CHIP's UnitTesting cluster on the Aggregator
-	// (--unit-testing, examples/reference-bridge/unit_testing.go): the
-	// Go-TH leg's DUT only (gocert_test.go newGoTH; owner decisions 337,
-	// 354), for the data-type steps of TC-IDM-3.1 and TC-IDM-4.1 and the
-	// manufacturer-specific cluster TC-IDM-2.1 step 21 reads. Every other
+	// (--unit-testing, examples/reference-bridge/unit_testing.go): the Go-TH
+	// leg's DUT only (gocert_test.go newGoTH; owner decisions 337, 354).
+	// TC-IDM-3.1 and 4.1 have an attribute of each data type there,
+	// TC-IDM-2.1 step 21 its manufacturer-specific cluster. Every other
 	// daemon leaves it off: chip's TC-IDM-13.1 fails a device that serves
 	// UnitTesting, and the suite's data-model leg holds every served
 	// cluster to the matter.js schema. The PICS slices are generated from
@@ -214,17 +214,6 @@ type bridgeOptions struct {
 	extraArgs []string
 }
 
-// harnessExtensions are the "Ahead of matter.js" register rows
-// (notes/parity/by_design.md) every daemon the harness starts enables, off
-// in the daemon by default: BD-chip-ClosureControl-RulesInServer MotionLatching,
-// Speed and Calibration on the garage (TC-CLCTRL-3.1, 4.2: CLCTRL.S.F06,
-// F01); BD-chip-Valve-RulesInServer Level and TimeSync on the garden tap
-// (TC-VALCC-3.2, 3.3: VALCC.S.F01, A0006).
-var harnessExtensions = []string{
-	"BD-chip-ClosureControl-RulesInServer",
-	"BD-chip-Valve-RulesInServer",
-}
-
 // chipTestEnableKey is the test enable key CHIP's apps and certification
 // cases use by default (PIXIT.DGGEN.TEST_EVENT_TRIGGER_KEY,
 // 000102030405060708090a0b0c0d0e0f).
@@ -234,7 +223,7 @@ const chipTestEnableKey = "000102030405060708090a0b0c0d0e0f"
 // throwaway database, waits for its pairing banner, and registers the
 // shutdown.
 //
-// --listen :0 rather than the default :5540 so two runs (or a runner with
+// --listen on port 0 rather than on the default 5540 so two runs (or a runner with
 // something already on 5540) cannot collide; the daemon reports the port it
 // actually bound in the banner, which is why an ephemeral port is usable at
 // all. mDNS advertising is left at its default (on): chip-tool commissions
@@ -278,13 +267,11 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	// MCORE.SC.S.TCP=1 (testdata/reference-bridge.pics) and TC-SC-4.3
 	// checks the operational T key against it (chip 043d5633
 	// src/python_testing/mdns_discovery/utils/network.py:78-92
-	// is_dut_tcp_supported: "T key present and not 0"). --ota-harness
-	// applies a downloaded OTA image in place so TC-SU cases that read the
-	// new SoftwareVersion see it (brief N).
-	args := []string{"--db", opts.dbPath, "--listen", opts.listen, "--ota-harness"}
+	// is_dut_tcp_supported: "T key present and not 0").
+	args := []string{"--db", opts.dbPath, "--listen", opts.listen}
 	if flags["log-level"] {
-		// The daemon-side view of a failed handshake is the only thing that
-		// says which stage stopped; chip-tool's output alone cannot.
+		// chip-tool says that a handshake failed; at which stage it did, the
+		// daemon's log has to tell.
 		args = append(args, "--log-level", "debug")
 	}
 	if opts.appPipe != "" {
@@ -296,43 +283,11 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	if opts.thermostatSchedules {
 		args = append(args, "--thermostat-schedules")
 	}
-	// --extensions enables the "Ahead of matter.js" register rows of
-	// harnessExtensions on every daemon, for the reason --wifi below is on
-	// every one: the PICS slices are generated once from one daemon.
-	if flags["extensions"] && len(harnessExtensions) > 0 {
-		args = append(args, "--extensions", strings.Join(harnessExtensions, ","))
-	}
-	// --wifi serves WiFiNetworkDiagnostics on the root from the daemon's
-	// simulated Wi-Fi link (examples/reference-bridge/wifi.go, brief AM),
-	// for the DGWIFI family. Every daemon of the suite carries it, not only
-	// the family's: the PICS slices are generated once from one daemon
-	// (devicePICS) and TC-IDM-10.4 holds them against every run, so the
-	// device has to be the same device in every case.
-	if flags["wifi"] {
-		args = append(args, "--wifi")
-	}
 	// --unit-testing on the Go-TH leg's DUT alone (bridgeOptions.unitTesting).
 	if opts.unitTesting {
 		args = append(args, "--unit-testing")
 	}
-	// --media adds the video player and content app the media families run
-	// against (examples/reference-bridge/media.go, ADR 0022); every daemon
-	// carries it for the same reason it carries --wifi. --media-messages
-	// adds Messages to the player, as chip's tv-app serves it (the MESS
-	// family): chip's TC-IDM-10.5 at 043d5633 judges the player's
-	// `[Rev >= v2]` term against its declared revision
-	// (matter/testing/conformance.py:329-336,
-	// device_conformance_tests.py:421-424; notes/reads/2026-12-21-cert-
-	// wave-fact.md §d), so the cluster no longer needs a variant of its own.
-	if flags["media"] {
-		args = append(args, "--media")
-		if flags["media-messages"] {
-			args = append(args, "--media-messages")
-		}
-	}
-	// A family row's variant composition (familyrun_test.go
-	// daemonVariants: --wifi-sim for CNETWIFI).
-	args = append(args, daemonVariants[daemonVariant]...)
+	args = append(args, compositionArgs(func(f string) bool { return flags[f] }, daemonVariant)...)
 	args = append(args, opts.extraArgs...)
 	// On a host whose LAN interfaces have no IPv6, the MAC-derived SRV
 	// target carries only IPv4 address records, and the image's chip-tool
@@ -622,12 +577,20 @@ var reTopologyLine = regexp.MustCompile(`(?m)^\s*endpoint\s+(\d+)\s+device types
 // (examples/reference-bridge/control.go).
 func (b *bridgeProcess) pipe(t *testing.T, command map[string]any) {
 	t.Helper()
+	if _, err := b.apply(command, 10*time.Second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// apply is pipe for a caller with a time limit and an error path of its own;
+// it returns what the daemon logged from the command to its end.
+func (b *bridgeProcess) apply(command map[string]any, limit time.Duration) (string, error) {
 	if b.opts.appPipe == "" {
-		t.Fatalf("app-pipe command %v: the daemon was started without --app-pipe", command)
+		return "", fmt.Errorf("app-pipe command %v: the daemon was started without --app-pipe", command)
 	}
 	line, err := json.Marshal(command)
 	if err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	name, _ := command["Name"].(string)
 	b.controlMu.Lock()
@@ -635,28 +598,28 @@ func (b *bridgeProcess) pipe(t *testing.T, command map[string]any) {
 	offset := len(b.snapshotStderr())
 	w, err := os.OpenFile(b.opts.appPipe, os.O_WRONLY, 0) //nolint:gosec // the daemon's own FIFO
 	if err != nil {
-		t.Fatalf("open the daemon's app pipe: %v", err)
+		return "", fmt.Errorf("open the daemon's app pipe: %w", err)
 	}
 	_, err = w.Write(append(line, '\n'))
 	_ = w.Close()
 	if err != nil {
-		t.Fatalf("write to the daemon's app pipe: %v", err)
+		return "", fmt.Errorf("write to the daemon's app pipe: %w", err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(limit)
 	for time.Now().Before(deadline) {
 		logs := b.snapshotStderr()
 		if offset <= len(logs) {
 			tail := logs[offset:]
-			if strings.Contains(tail, "msg=apppipe.applied name="+name) {
-				return
+			if i := strings.Index(tail, "msg=apppipe.applied name="+name); i >= 0 {
+				return tail[:i], nil
 			}
 			if i := strings.Index(tail, "msg=apppipe.error"); i >= 0 {
-				t.Fatalf("app-pipe command %s refused: %s", line, strings.SplitN(tail[i:], "\n", 2)[0])
+				return "", fmt.Errorf("app-pipe command %s refused: %s", line, strings.SplitN(tail[i:], "\n", 2)[0])
 			}
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("app-pipe command %s: the daemon logged no apppipe.applied within 10s", line)
+	return "", fmt.Errorf("app-pipe command %s: the daemon logged no apppipe.applied within %v", line, limit)
 }
 
 // drain copies one of the daemon's streams into a buffer line by line, so a

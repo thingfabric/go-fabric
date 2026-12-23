@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package lock_test
 
@@ -59,11 +59,11 @@ func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 }
 
 // TestRefusedRequestOfTheFiveNewRefusalCommandsNeverReachesTheHostHandler:
-// at db91886c GetWeekDaySchedule, GetYearDaySchedule, GetHolidaySchedule,
+// at effbe2151 GetWeekDaySchedule, GetYearDaySchedule, GetHolidaySchedule,
 // ClearCredential and GetCredentialStatus answer a validation error with
 // INVALID_COMMAND too (DoorLockServer.ts:1509-1513), where db021da0 left
 // them unchecked: a CredentialType the enum does not define and a request
-// without fields (validated as {}, ProtocolService.ts:624-625) are refused
+// without fields (validated as {}, ProtocolService.ts:617-618) are refused
 // before the host's handler runs.
 func TestRefusedRequestOfTheFiveNewRefusalCommandsNeverReachesTheHostHandler(t *testing.T) {
 	srv, _ := newLocal(t, nil)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -29,7 +29,7 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 	b := newUnstartedBridge(t)
 	subs := subscription.NewManager(subscription.Config{Clock: clk}, nil)
 	b.AttachSubscriptionManager(subs)
-	sessions := operational.NewManager(nopResumptionStore{})
+	sessions := operational.NewManager()
 	sessions.SetClock(clk)
 	b.AttachSessionRegistry(sessions)
 

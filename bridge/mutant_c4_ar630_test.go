@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors of the repeat at 160079617 outside
 // #602's rows (#630): mutants of bridge/ that neither the bridge tests nor
@@ -33,22 +33,19 @@ import (
 )
 
 // TestSubscriptionTargetOfANilRouteIsNoneAR630: a captured target whose
-// route is nil — no address, a typed-nil UDP address, a connection route
-// without its connection — is no target. Kills C4 subscribe.go:419
+// route is nil — none, or that of a typed-nil UDP address — is no target. Kills C4 subscribe.go:419
 // (|| → &&), #630. Defensive: no caller stores such a target today.
 func TestSubscriptionTargetOfANilRouteIsNoneAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	for i, src := range []net.Addr{nil, (*net.UDPAddr)(nil), &connRoute{}} {
-		sub := &subscription.Subscription{ID: uint32(100 + i)}
-		b.reports.targetMap().Store(sub.ID, subTarget{src: src, sessionID: 7})
-		if got, ok := b.subscriptionTargetOf(sub); ok {
+	for i, src := range []peerRoute{nil, routeOf((*net.UDPAddr)(nil))} {
+		sub := b.plantTarget(uint32(100+i), subTarget{src: src, sessionID: 7})
+		if got, ok := reportStateOf(sub).current(); ok {
 			t.Errorf("route %#v: target %+v, want none", src, got)
 		}
 	}
-	live := &subscription.Subscription{ID: 200}
-	b.reports.targetMap().Store(live.ID, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
-	if _, ok := b.subscriptionTargetOf(live); !ok {
+	live := b.plantTarget(200, subTarget{src: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), sessionID: 7})
+	if _, ok := reportStateOf(live).current(); !ok {
 		t.Error("a target with a route is none")
 	}
 }
@@ -105,25 +102,6 @@ func TestReleaseHandshakeOnANilConnRouteAR630(t *testing.T) {
 	b.releaseHandshake((*connRoute)(nil), HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2})
 }
 
-// TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630: a typed-nil
-// connection route among the connections is skipped, and the hold on the
-// others still ends. Kills C4 conn.go:399 (|| → &&), #630. Defensive: no
-// caller stores a typed-nil route today.
-func TestReleaseCASEHandshakeEverywhereSkipsANilConnRouteAR630(t *testing.T) {
-	t.Parallel()
-	b := unstartedBridgeW2B2b(t)
-	key := HandshakeKey{InitiatorNodeID: 1, ExchangeID: 2}
-	held := &connRoute{handshakes: map[datatype.ExchangeID]handshakeHold{2: {initiator: 1}}}
-	b.routes.storeConn("nil", (*connRoute)(nil))
-	b.routes.storeConn("held", held)
-	b.releaseCASEHandshakeEverywhere(key)
-	b.routes.lock()
-	defer b.routes.unlock()
-	if _, ok := held.handshakes[2]; ok {
-		t.Error("the hold of the handshake was kept")
-	}
-}
-
 // readPayloadAR630 is the next message from the bridge to r's peer that is
 // not a standalone acknowledgement: its headers and payload.
 func readPayloadAR630(t *testing.T, r *unsecuredRig, what string) (message.Header, message.ProtocolHeader, []byte) {
@@ -167,9 +145,11 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 		ipk := newCaseTestIPK(t)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
-		responder := sigma.NewResponder(peerID, caseTestVerifier{}, 0x2001)
-		responder.SetIdentityResolver(oneFabricResolver{ours: peerID, rootPub: rootPub})
-		adapter := NewCaseAdapter(responder)
+		responder := sigma.ResponderConfig{
+			Identity: peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resolver: oneFabricResolver{ours: peerID, rootPub: rootPub},
+		}
+		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{},
 			SessionID: 0x1003, PeerNodeID: 0xAAAA, RootPublicKey: rootPub,
@@ -204,7 +184,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		s3Hdr, s3Proto, _ := readPayloadAR630(t, r, "the Sigma3 this node sends")
@@ -216,7 +196,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, failure), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, failure), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(StatusReport): %v", err)
 		}
 		select {
@@ -256,7 +236,7 @@ func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T
 		t.Fatalf("New: %v", err)
 	}
 	const sessionID = 5
-	b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: 1}, time.Now().Add(time.Minute))
+	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: 1}, time.Now().Add(time.Minute))
 	if active, until := b.paseSessionActive(sessionID); !active || until.IsZero() {
 		t.Fatal("the session has no open timed window: the test checks nothing")
 	}
@@ -280,7 +260,7 @@ func TestEstablishFormerSubscriptionNeedsADispatcherAR630(t *testing.T) {
 		SubscriptionID: 9, FabricIndex: 1, PeerNodeID: 0xAAAA, MaxIntervalCeiling: 60, MaxInterval: 60,
 		AttributeRequests: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 	}
-	err := b.establishFormerSubscription(t.Context(), rec, peerLink{sessionID: 7, addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}})
+	err := b.establishFormerSubscription(t.Context(), rec, peerLink{sessionID: 7, addr: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540})})
 	if err == nil || err.Error() != "bridge: no subscription manager or dispatcher" {
 		t.Errorf("establishFormerSubscription = %v, want the refusal for a missing dispatcher", err)
 	}
@@ -307,8 +287,8 @@ func TestCaseAdapterWithoutStatedParamsHasNoneAR630(t *testing.T) {
 // acknowledgement. Kills C4 outbound_reliable.go:689 (&& → ||), #630.
 func TestTrackingTheSameMessageAgainIsNoRefusalAR630(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, clock.System{})
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	tr := newTestTracker(nil, clock.System{})
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Now()
 	if err := tr.TrackOnExchange(1, 7, 0x10, false, []byte{1}, dest, now); err != nil {
 		t.Fatalf("first track: %v", err)

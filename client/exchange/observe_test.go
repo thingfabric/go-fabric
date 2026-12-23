@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -54,7 +54,7 @@ func TestMessageObserver(t *testing.T) {
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 	first := p.decode(t, conn.nextOn(t, x).bytes)
 	iv, active := s.timing()
-	clock.Advance(RetransmissionInterval(0, iv, active, 0.5))
+	clock.Advance(RetransmissionInterval(0, iv, active, 0.5, Pad{}))
 	conn.next(t)
 	p.send(t, s.ID(), message.ProtocolHeader{
 		HasAck: true, AckCounter: first.hdr.MessageCounter, NeedsAck: true,

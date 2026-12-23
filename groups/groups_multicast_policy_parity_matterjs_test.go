@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package groups
 
 // A port of matter.js packages/protocol/test/groups/GroupsMulticastPolicyTest.ts
-// at 862ad75f: the Groupcast multicast address policy of a group — per-group
+// at effbe2151: the Groupcast multicast address policy of a group — per-group
 // by default, the shared IANA address under IanaAddr, per group and
 // reversible.
 //
 // matter.js sets the policy with fabric.groups.setGroupMulticastPolicy and
-// removeGroupMulticastPolicy; the Go surface is Manager.SetGroupProperties
+// removeGroupMulticastPolicy; the Go surface is Manager.UpdateGroupProperties
 // (the policy alone) and RemoveGroupProperties. The cases share one fabric,
 // as the matter.js describe does.
 
@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -52,9 +53,9 @@ func TestGroupsMulticastPolicy(t *testing.T) {
 			t.Fatalf("group %#x on %s, want %s", gid, a, IANAGroupcastAddress)
 		}
 	}
-	setPolicy := func(t *testing.T, gid uint16, policy uint8) {
+	setPolicy := func(t *testing.T, gid uint16, policy groupcastdef.MulticastAddrPolicyEnum) {
 		t.Helper()
-		if err := m.SetGroupProperties(ctx, 1, datatype.GroupID(gid), &policy, nil); err != nil {
+		if err := m.UpdateGroupProperties(ctx, 1, datatype.GroupID(gid), func(p *GroupProperties) { p.McastAddrPolicy = policy }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,19 +71,19 @@ func TestGroupsMulticastPolicy(t *testing.T) {
 	})
 
 	t.Run("returns the shared IANA address when IanaAddr policy is set", func(t *testing.T) {
-		setPolicy(t, 0x0001, PolicyIanaAddr)
+		setPolicy(t, 0x0001, groupcastdef.MulticastAddrPolicyIanaAddr)
 		wantIANA(t, 0x0001)
 	})
 
 	t.Run("reverts to per-group derivation after policy removal", func(t *testing.T) {
-		setPolicy(t, 0x0001, PolicyIanaAddr)
+		setPolicy(t, 0x0001, groupcastdef.MulticastAddrPolicyIanaAddr)
 		removePolicy(t, 0x0001)
 		wantPerGroup(t, 0x0001)
 	})
 
 	t.Run("different groups can have different policies independently", func(t *testing.T) {
-		setPolicy(t, 0x0001, PolicyIanaAddr)
-		setPolicy(t, 0x0002, PolicyPerGroup)
+		setPolicy(t, 0x0001, groupcastdef.MulticastAddrPolicyIanaAddr)
+		setPolicy(t, 0x0002, groupcastdef.MulticastAddrPolicyPerGroup)
 		wantIANA(t, 0x0001)
 		wantPerGroup(t, 0x0002)
 		removePolicy(t, 0x0001)

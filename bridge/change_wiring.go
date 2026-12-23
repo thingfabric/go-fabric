@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"sync"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -25,10 +24,10 @@ import (
 // this file.
 //
 // mu guards measurementUnsubscribers, listenerWiring, listenerGeneration,
-// listenerManager and switchUnsubscribers. It is a leaf lock, taken alone
+// listenerManager, switchUnsubscribers and turn. It is a leaf lock, taken alone
 // or under the Bridge's mu (lock order b.mu → mu, never the reverse):
 // nothing of the Bridge and no host notifier is called under it — the
-// unsubscribers it hands out run after it is released. rewireMu
+// unsubscribers it hands out run after it is released. takeTurn
 // serialises the wirings, quietMu (a leaf) guards quietParked, and the
 // two tables lock themselves.
 type changeWiring struct {
@@ -43,12 +42,9 @@ type changeWiring struct {
 	// cleanup) or point at stale topology entries (cleanup but no
 	// re-bind).
 	measurementUnsubscribers []func()
-	// rewireMu runs the wirings of the host's value listeners one after
-	// the other ([Bridge.rewireMeasurementListeners]); rewireQueuedForTest,
-	// set by this package's tests only, is called when a wiring waits for
-	// another.
-	rewireMu            sync.Mutex
-	rewireQueuedForTest func()
+	// turn is open while a wiring of the host's value listeners runs
+	// ([changeWiring.takeTurn]), nil while none does.
+	turn chan struct{}
 	// listenerWiring is the wiring measurementUnsubscribers detach: its
 	// memory of the notifiers' last values, which a controller's write
 	// brings up to date ([Bridge.settleWrite]).
@@ -86,6 +82,29 @@ type changeWiring struct {
 	// controller's write is applied to their endpoint, so the write
 	// advances each cluster's DataVersion once ([writeHoldTable]).
 	writeHolds writeHoldTable
+}
+
+// takeTurn waits until no wiring runs and starts one: the wirings of the host's
+// value listeners run one after the other
+// ([Bridge.rewireMeasurementListeners]). done ends it.
+func (w *changeWiring) takeTurn() (done func()) {
+	for {
+		w.mu.Lock()
+		running := w.turn
+		if running == nil {
+			mine := make(chan struct{})
+			w.turn = mine
+			w.mu.Unlock()
+			return func() {
+				w.mu.Lock()
+				w.turn = nil
+				w.mu.Unlock()
+				close(mine)
+			}
+		}
+		w.mu.Unlock()
+		<-running
+	}
 }
 
 // manager returns the subscription manager the latest wiring read.
@@ -177,7 +196,7 @@ func (w *changeWiring) beginInvoke(key invokedCluster) { w.invokeCommits.begin(k
 
 // endInvoke closes the commit of a command against cluster key
 // ([invokeCommitTable.end]).
-func (w *changeWiring) endInvoke(key invokedCluster) (held []datatype.AttributeID, advance bool) {
+func (w *changeWiring) endInvoke(key invokedCluster) invokeEnd {
 	return w.invokeCommits.end(key)
 }
 

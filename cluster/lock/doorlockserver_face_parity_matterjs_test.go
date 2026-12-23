@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The face credentials (FACE) on the port of matter.js
-// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at 862ad75f.
+// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at effbe2151.
 // DoorLockServerTest.ts names no face — nor fingerprint — credential: every
 // credential case there is a PIN on DoorLockServer.with("User",
-// "PinCredential") (:62). matter.js serves FACE through its base server
+// "PinCredential") (:66). matter.js serves FACE through its base server
 // (DoorLockServer.ts:86-98, "FaceCredentials" :90), and a face credential
 // takes the default branch of the type switches a PIN does not:
 // NumberOfTotalUsersSupported bounds its index (#maxCredentialIndexForType
 // :1415-1427) and any data length is accepted (#validateCredentialDataLength
 // :1429-1445). So the SetCredential cases of describe("DoorLockServer")
-// (:359-437, :518-537) run once more with the Face type on createLock with
+// (DoorLockServerTest.ts:388-466, :547-566) run once more with the Face type on createLock with
 // FACE added, each named for it.
 
 package lock_test
@@ -24,7 +24,7 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
-// createFaceLock is createLock (DoorLockServerTest.ts:92-96) with FACE.
+// createFaceLock is createLock (DoorLockServerTest.ts:96-100) with FACE.
 func createFaceLock(t *testing.T) *lockFixture {
 	t.Helper()
 	return createLock(t, func(c *lock.Config) { c.Features |= lockdef.FeatureFaceCredentials })

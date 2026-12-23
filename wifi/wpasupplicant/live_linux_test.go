@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package wpasupplicant
 
@@ -133,10 +133,10 @@ func TestLiveWPASupplicant(t *testing.T) {
 		// The driver keeps the network current before a join until the
 		// join has ended; the failed join removes the network it added
 		// (removeAdded) and selects the kept one again (restore) — a
-		// deliberate departure from connectedhomeip, which removes the
-		// current network before it adds the new one
-		// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:861-877
-		// at 6170af84), recorded as BD-chip-WpaSupplicantDriver in
+		// deliberate departure from connectedhomeip, which removes
+		// every network before it adds the new one
+		// (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1078
+		// at 043d5633), recorded as BD-chip-WpaSupplicantDriver in
 		// notes/parity/by_design.md (review II, R2-P3-net-01). Left: the
 		// raw-PSK join's network, current again (review II,
 		// R2-P6-test-2018).

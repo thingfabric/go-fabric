@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -45,10 +45,10 @@ func (p *scenesPort) take() int {
 
 // TestCommandsInvalidateTheSceneAfterTheGate holds the engine path to
 // matter.js packages/node/src/behaviors/level-control/LevelControlServer.ts
-// at db91886c: the plain commands invalidate the current scene only past
-// the ExecuteIfOff gate (moveToLevel :269-276, move :354-359, step
-// :421-426, stop :482-487), the "with On/Off" ones always (:293, :373,
-// :442, :498); a command that fails changes nothing, its transaction
+// at effbe2151: the plain commands invalidate the current scene only past
+// the ExecuteIfOff gate (moveToLevel :299-306, move :420-425, step
+// :494-499, stop :562-567), the "with On/Off" ones always (:323, :441,
+// :520, :578); a command that fails changes nothing, its transaction
 // rolled back (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-516).
 func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 	d := newDevice(100, false)
@@ -212,7 +212,7 @@ var _ levelcontrol.ColorTemperatureCoupling = (*ctProbe)(nil)
 // MinLevel..MaxLevel is ignored; any other — the current one too — is
 // moved to through moveToLevelLogic with only ExecuteIfOff in effect — it
 // applies on a light that is off, does not couple the colour temperature
-// (:559-560), and invalidates the scene (:340), which the recall then
+// (:837-839), and invalidates the scene (:404), which the recall then
 // makes current again.
 func TestSceneRecallOfTheLevel(t *testing.T) {
 	d := newDevice(100, false)

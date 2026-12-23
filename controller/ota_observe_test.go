@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -55,12 +55,12 @@ func (u *updateEvents) has(k softwareupdate.UpdateEventKind) func() bool {
 
 // TestOTAObserveAppliedUpdate: the observer of a queued and applied
 // update — consent, announcement, the BDX download, apply, the applied
-// notification (OtaTest.ts:262 at db91886c) — sees the consent, the
+// notification (OtaTest.ts:273 at effbe2151) — sees the consent, the
 // update queued (#queueUpdate, SoftwareUpdateManager.ts:1266-1293 at
-// db91886c), its transfer started (the provider's Downloading at the
-// BDX session start, OtaSoftwareUpdateProviderServer.ts:271-279), its
-// progress (Go-only: the provider reads no value, :281), then the
-// update applying and done (SoftwareUpdateManager.ts:2047, and #dequeue
+// effbe2151), its transfer started (the provider's Downloading at the
+// BDX session start, OtaSoftwareUpdateProviderServer.ts:275-283), its
+// progress (Go-only: the provider reads no value, :285), then the
+// update applying and done (SoftwareUpdateManager.ts:2057-2064, and #dequeue
 // :529-537), each for the device's peer and the target.
 func TestOTAObserveAppliedUpdate(t *testing.T) {
 	t.Parallel()
@@ -100,8 +100,8 @@ func TestOTAObserveAppliedUpdate(t *testing.T) {
 // TestOTAObserveRemovedConsent: a forced update whose consent is removed
 // before the device fetched anything is reported as the consent added,
 // the update queued, the consent removed and the update failed as
-// cancelled (removeConsent
-// → #cancelUpdate, SoftwareUpdateManager.ts:1217-1232, :1091-1123).
+// cancelled (removeConsent, SoftwareUpdateManager.ts:1670-1723 at
+// effbe2151, its #dequeue with updateFailed at :1710).
 func TestOTAObserveRemovedConsent(t *testing.T) {
 	t.Parallel()
 	r := newOTARigWith(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")})

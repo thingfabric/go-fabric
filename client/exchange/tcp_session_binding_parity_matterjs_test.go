@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -186,7 +186,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 		t.Parallel()
 		t.Run("TCP connection is NOT closed by MessageChannel.close()", func(t *testing.T) {
 			// A session closing leaves the connection to the other session
-			// on it (ExchangeManager.ts:668-680).
+			// on it (ExchangeManager.ts:742-754).
 			m := bindingManager(t)
 			ch := newFakeChannel(5540)
 			s1, _ := sessionOn(t, m, 1, ch), sessionOn(t, m, 2, ch)

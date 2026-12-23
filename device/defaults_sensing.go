@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -10,6 +10,7 @@ import (
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's AmbientContextSensing server (cluster/sensing, brief 26-C).
@@ -25,9 +26,10 @@ import (
 // [sensing.NewAmbientContext]), the route for a cluster a type does not
 // list ([HostServer]).
 
-func init() {
-	selfHeldDefaults[acsdef.ClusterID] = newAmbientContextServer
-	selfHeldDefaults[occdef.ClusterID] = newOccupancyServer
+// sensingDefaults are the sensing servers ([selfHeldDefaults]).
+var sensingDefaults = map[datatype.ClusterID]serverFactory{
+	acsdef.ClusterID: newAmbientContextServer,
+	occdef.ClusterID: newOccupancyServer,
 }
 
 // newAmbientContextServer is the module's AmbientContextSensing server

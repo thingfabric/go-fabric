@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build chiptool
 
@@ -12,7 +12,7 @@ import (
 )
 
 // referenceBridgeBanner is the daemon's startup block, captured verbatim
-// from a real `./bin/reference-bridge --db <tmp> --listen :0` run. It is a
+// from a real `./bin/reference-bridge --db <tmp>` run, --listen with port 0. It is a
 // recording, not a reconstruction: the ephemeral port below is the one the
 // daemon actually bound, which is the property the suite depends on.
 const referenceBridgeBanner = `
@@ -135,15 +135,15 @@ func TestHelpFlagDiscovery(t *testing.T) {
 //   - the Linux logging backend writes, per line, a colour escape, then
 //     "[<secs>.<millis>] ", then "[<pid>:<tid>] ", then "[<module>] ", then
 //     the message, then the reset escape
-//     (src/platform/logging/impl/Stdio.cpp:53, :63, :72, :76, :78).
+//     (src/platform/logging/impl/Stdio.cpp:53, Stdio.cpp:63, Stdio.cpp:73, Stdio.cpp:76, Stdio.cpp:78).
 //   - the chipTool module renders as TOO, hence "[TOO] "
 //     (src/lib/support/logging/Constants.h:41, `X(chipTool, "TOO")`).
 //   - inside the message, ComputePrefix writes two spaces per indent level,
 //     the label, ":" and one space
 //     (examples/chip-tool/commands/clusters/DataModelLogger.h:268-282).
 //   - a list prints "<n> entries" then one "[i]: <value>" line per element
-//     at indent+1 (:122-131); a cluster-id list appends " (<name>)" to each
-//     element (:167-176); booleans print TRUE/FALSE (:43).
+//     at indent+1 (DataModelLogger.h:122-131); a cluster-id list appends " (<name>)" to each
+//     element (DataModelLogger.h:167-176); booleans print TRUE/FALSE (DataModelLogger.h:43).
 //
 // The colour escapes matter: that backend emits them unconditionally, with
 // no TERM or NO_COLOR check anywhere in the file, so stripANSI is the
@@ -208,8 +208,9 @@ func TestChipToolOutputParsers(t *testing.T) {
 
 // TestHandshakeStage pins the distinction the guard rests on: chip-tool's
 // PASE line is a substring of its CASE line, and neither means the
-// commissioning finished. The literals are the ones at the pinned
-// connectedhomeip commit (PairingCommand.cpp:489-539).
+// commissioning finished. The literals are chip-tool's
+// (examples/chip-tool/commands/pairing/PairingCommand.cpp:590-644 at
+// 043d5633).
 func TestHandshakeStage(t *testing.T) {
 	t.Parallel()
 

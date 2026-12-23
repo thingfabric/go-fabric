@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -32,7 +32,7 @@ type chunkWaitPeer struct {
 	id   uint16
 	conn deadlineConn
 	sess *channel.Session
-	addr *net.UDPAddr
+	addr udpRoute
 }
 
 // pasePeersLookup resolves every session it holds and marks each one
@@ -103,7 +103,6 @@ func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute) // only the bound can answer in time
 		peers := chunkWaitPeers(t, b, nw, 61, 62)
 		a, other := peers[0], peers[1]
 
@@ -148,7 +147,6 @@ func TestStopEndsPendingChunkWaits(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		a := chunkWaitPeers(t, b, nw, 63)[0]
 		for i := range 2 {
 			sendToBridge(t, b, a, wildcardRead(t, a, datatype.ExchangeID(0x3300+i)))
@@ -182,7 +180,6 @@ func TestSessionCloseEndsItsChunkWaits(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		a := chunkWaitPeers(t, b, nw, 64)[0]
 
 		done := make(chan error, 1)
@@ -211,7 +208,6 @@ func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		a := chunkWaitPeers(t, b, nw, 65)[0]
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
@@ -277,9 +273,8 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
-				b.reports.setChunkTimeoutOverride(time.Minute)
 				p := chunkWaitPeers(t, b, nw, 65)[0]
-				target := subTarget{src: p.addr, sessionID: datatype.SessionID(p.id), exchangeID: 0x3500}
+				target := reportSend{subTarget: subTarget{src: p.addr, sessionID: datatype.SessionID(p.id)}, exchangeID: 0x3500}
 				reports := make([]im.AttributeReport, 200)
 				for i := range reports {
 					reports[i] = im.AttributeReport{
@@ -386,8 +381,8 @@ func TestEndSessionChunkWaitsEndsOnlyItsOwn(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mine := b.armStatusResponseWait(1, 0x10, false)
-		theirs := b.armStatusResponseWait(2, 0x10, false)
+		mine := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 1, ExchangeID: 0x10})
+		theirs := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 2, ExchangeID: 0x10})
 		b.endSessionChunkWaits(1)
 		if _, open := <-mine; open {
 			t.Fatal("session 1's wait was not ended")

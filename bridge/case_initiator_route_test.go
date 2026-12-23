@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -38,7 +37,7 @@ func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
 		conn := dev.br.routeFor(&fakeConn{})
 		dev.br.bindSessionRoute(sid, conn)
 		raw, _ := dev.br.routes.loadPeer(sid)
-		if _, udp := raw.(*net.UDPAddr); !udp {
+		if _, udp := raw.(udpRoute); !udp {
 			t.Fatalf("the initiated session's route is %v (%T), want its UDP address", raw, raw)
 		}
 	})

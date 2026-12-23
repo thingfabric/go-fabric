@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package threadbr_test
 
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	ncdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -40,7 +41,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	defer cancel()
 	fake := otbrtest.New(otbrtest.Options{AttachPolls: 2})
 	defer fake.Close()
-	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Timeout: 2 * time.Second})
+	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 	mustT(t, err)
 	br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{Name: "wire OTBR", ThreadVersion: 5, PollInterval: 5 * time.Millisecond})
 	mustT(t, err)
@@ -96,7 +97,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	if st, _ := tbrm.StateFrom(values); st.ActiveDatasetTimestamp == nil || *st.ActiveDatasetTimestamp != 0 || !st.InterfaceEnabled || st.BorderRouterName != "wire OTBR" {
 		t.Errorf("management %+v", st)
 	}
-	// A second activation finds the dataset configured (:223-230).
+	// A second activation finds the dataset configured (ThreadBorderRouterManagementCluster.cpp:246).
 	if _, err := fabrictest.InvokeTimed(ctx, pair, ep, req); !errors.As(err, &se) || se.Status != contract.StatusInvalidInState {
 		t.Errorf("second SetActiveDatasetRequest: %v, want INVALID_IN_STATE", err)
 	}
@@ -123,7 +124,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 
 // TestThreadBorderRouterFailSafeExpiryOverTheWire: an activation that does
 // not attach before the fail-safe expires is answered TIMEOUT and the
-// border router reverted (:301-317) — the node's fail-safe reaches the
+// border router reverted (ThreadBorderRouterManagementCluster.cpp:381-403) — the node's fail-safe reaches the
 // bridged endpoint's server.
 func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	t.Parallel()
@@ -131,7 +132,7 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	defer cancel()
 	fake := otbrtest.New(otbrtest.Options{AttachPolls: 1 << 30})
 	defer fake.Close()
-	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Timeout: 2 * time.Second})
+	c, err := otbr.NewClient(otbr.Config{Host: fake.Host(), Port: fake.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 	mustT(t, err)
 	br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{Name: "wire OTBR", ThreadVersion: 5, PollInterval: 20 * time.Millisecond})
 	mustT(t, err)
@@ -149,7 +150,8 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	if !errors.As(err, &se) || se.Status != contract.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest past the fail-safe: %v, want TIMEOUT", err)
 	}
-	if fake.Active() != nil || fake.State() != "disabled" {
+	// The request is answered while the revert runs.
+	if err := site.Eventually(ctx, "the revert", func() bool { return fake.Active() == nil && fake.State() == "disabled" }); err != nil {
 		t.Errorf("not reverted: %x, %s", fake.Active(), fake.State())
 	}
 }

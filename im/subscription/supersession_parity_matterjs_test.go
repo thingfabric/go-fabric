@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -48,7 +48,7 @@ type recordingSender struct {
 	onRep func(sub *Subscription, r Report, index int)
 }
 
-func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) ReportOutcome {
+func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) {
 	s.mu.Lock()
 	index := len(s.sent)
 	s.sent = append(s.sent, sentReport{session: uint16(sub.CurrentSessionID()), report: r, at: s.clk.Now()})
@@ -57,7 +57,6 @@ func (s *recordingSender) send(_ context.Context, sub *Subscription, r Report) R
 	if on != nil {
 		on(sub, r, index)
 	}
-	return Sent
 }
 
 func (s *recordingSender) reports() []sentReport {
@@ -88,9 +87,8 @@ func subscribeOn(t *testing.T, m *Manager, sessionID datatype.SessionID, priming
 	return sub
 }
 
-// owedAgainUncounted is what the bridge's sender does with a report that
-// failed on a session the subscription has left: the data is owed again,
-// no failed update counted.
+// owedAgainUncounted plays the bridge's sender for a report whose session was
+// replaced under it.
 func owedAgainUncounted(sub *Subscription, r Report) {
 	if len(r.Events) > 0 {
 		sub.RequeueAbortedEvents(r.Events[0].Number)
@@ -106,7 +104,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, rs, _ := newSupersessionManager(t)
 		var changed []uint16
-		m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
+		m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
 		sub := subscribeOn(t, m, 1, false)
 		changed = nil
 
@@ -168,7 +166,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, _, _ := newSupersessionManager(t)
 		var changed []uint16
-		m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
+		m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { changed = append(changed, uint16(id)) })
 		sub := subscribeOn(t, m, 1, false)
 		if err := m.Close(sub.ID); err != nil {
 			t.Fatal(err)
@@ -186,8 +184,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, rs, clk := newSupersessionManager(t)
 		sub := subscribeOn(t, m, 1, false)
-		// The subscriber sets up a new session while each of the first
-		// three sends is under way, and each of them fails.
+		// Three sends in a row lose their session to a new one, and fail.
 		rs.onRep = func(sub *Subscription, r Report, index int) {
 			if index >= 3 {
 				return
@@ -217,7 +214,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		if sub.CurrentSessionID() != 4 || sub.IsClosed() {
 			t.Fatalf("subscription on %d, closed %v; want on session 4, open", sub.CurrentSessionID(), sub.IsClosed())
 		}
-		if n := sub.failedUpdateCount(); n != 0 {
+		if n := sub.failedRequeueCount(); n != 0 {
 			t.Fatalf("%d failed updates counted; want none", n)
 		}
 	})
@@ -280,7 +277,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				owedAgainUncounted(sub, r)
 			}
 		}
-		number := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
+		number := appended(log, im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
 		m.OnEventFired(EventFiring{Path: im.ConcreteEventPath{Cluster: 0x28, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: number, Priority: im.EventPriorityInfo})
 		m.OnAttributeChanged(supersessionPath)
 		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
@@ -321,7 +318,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				sub.RequeueAttributes(r.Paths)
 			}
 		}
-		number := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
+		number := appended(log, im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
 		m.OnEventFired(EventFiring{Path: im.ConcreteEventPath{Cluster: 0x28, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: number, Priority: im.EventPriorityInfo})
 		m.OnAttributeChanged(supersessionPath)
 		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -35,8 +35,8 @@ func (*aggregatorIdentify) MatterTriggerEffect(context.Context, uint8, uint8) er
 // the host states reaches every endpoint of the facade — a bridged device
 // through its identifydef.Declare's Initial, the Aggregator through
 // node.Config.AggregatorIdentify, with its handler — and an endpoint that
-// states none serves None, matter.js's default (IdentifyServer.ts:37-40 at
-// db91886c).
+// states none serves None, matter.js's default (IdentifyServer.ts:36-39 at
+// effbe2151).
 func TestIdentifyTypeThroughTheFacade(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

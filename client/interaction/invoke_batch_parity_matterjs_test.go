@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -21,7 +21,7 @@ import (
 // neither with a CommandRef, and each result comes back for its command;
 // a stray CommandDataIB for no sent command is discarded
 // (packages/protocol/test/action/client/ClientInteractionInvokeTest.ts:159-184,
-// :394-434 at db91886c; ClientInteraction.ts:528-535, :675-709).
+// :394-434 at effbe2151; ClientInteraction.ts:529-536, :676-710).
 func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

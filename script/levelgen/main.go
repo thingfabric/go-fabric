@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command levelgen generates the specification-level table (concept v11
 // §C.5, brief S3 part 2) from parity/levels/*.json: schema/levels_gen.go,

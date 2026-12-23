@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package btp
 
@@ -7,26 +7,22 @@ import "testing"
 
 // A handshake that states a receive window of 0 is refused on both roles,
 // as connectedhomeip does (src/ble/BLEEndPoint.cpp:1014 for the request,
-// :1081 for the response, at 043d5633). matter.js refuses the response
+// BLEEndPoint.cpp:1081 for the response, at 043d5633). matter.js refuses the response
 // too (packages/protocol/src/ble/BtpSessionHandler.ts:197-199 at
 // effbe2151; its test is ported in session_parity_matterjs_test.go) but
-// answers the request with window 0 (:130), so the request case has no
+// answers the request with window 0 (BtpSessionHandler.ts:130), so the request case has no
 // matter.js test to port.
 
 // TestBtpSessionRefusesZeroWindowRequest: the peripheral answers no
-// request whose client window is 0 and drops the connection.
+// request whose client window is 0; the caller drops the connection.
 func TestBtpSessionRefusesZeroWindowRequest(t *testing.T) {
-	disconnected := false
 	req := EncodeHandshakeRequest(HandshakeRequest{Versions: []int{4}, ATTMTU: 244, ClientWindowSize: 0})
 	_, err := NewPeripheral(100, req, Callbacks{
 		Write:      func([]byte) error { t.Error("a handshake response was written"); return nil },
-		Disconnect: func() error { disconnected = true; return nil },
+		Disconnect: noDisconnect(t),
 		Message:    noMessage(t),
 	}, Options{TimeSource: newFakeClock()})
 	wantProtocolError(t, err, "BTP handshake request states a window size of 0")
-	if !disconnected {
-		t.Fatal("not disconnected")
-	}
 }
 
 // TestBtpSessionRefusesZeroWindowResponse: the central takes no session
@@ -38,7 +34,7 @@ func TestBtpSessionRefusesZeroWindowResponse(t *testing.T) {
 		Disconnect: noDisconnect(t),
 		Message:    noMessage(t),
 	}, MaximumBTPMTU, Options{TimeSource: newFakeClock()})
-	wantProtocolError(t, err, "BTP handshake response has a selected window size of 0")
+	wantProtocolError(t, err, "the handshake response leaves no window")
 	if s != nil {
 		t.Fatal("a session was returned with the error")
 	}

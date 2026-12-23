@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package otbr
 
 import (
 	"encoding/json"
+	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/thread"
@@ -12,7 +15,7 @@ import (
 )
 
 // The cases of matter.js packages/thread-br-client/test/TranslationTest.ts
-// at 862ad75f that test the records [Translate] keeps — 13 of 22, ported by
+// at effbe2151 that test the records the client keeps — 13 of 22, ported by
 // meaning. Left out, as the records are not translated (translate.go):
 // the post-2024 ipv6Addresses field and the six parseIpv6 cases (IPv6
 // addresses), the empty unknown list (thread.DiagnosticResponse keeps no
@@ -20,39 +23,50 @@ import (
 // case's connectivity, network data, IPv6, channel pages and
 // maxChildTimeout assertions are left out for the same reason.
 
-func fixtureEntries(t *testing.T) []any {
+// mesh is the records a [BorderRouter] reads from a /diagnostics body.
+func mesh(t *testing.T, diagnostics string) []thread.DiagnosticResponse {
 	t.Helper()
-	v, err := decodeJSON([]byte(otbrtest.Diagnostics))
+	s := newStub().on("GET", "/node", 200, otbrtest.NodeCamel).on("GET", "/diagnostics", 200, diagnostics)
+	br, err := NewBorderRouter(s.client(t), BorderRouterConfig{Name: "br"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NormalizeKeys(v).([]any)
+	d, err := br.Diagnostics(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.Mesh
 }
 
-func entryWithRloc16(t *testing.T, rloc16 int64) any {
+func entryWithRloc16(t *testing.T, rloc16 uint16) thread.DiagnosticResponse {
 	t.Helper()
-	for _, e := range fixtureEntries(t) {
-		if n, _ := e.(map[string]any)["rloc16"].(json.Number).Int64(); n == rloc16 {
-			return e
+	for _, d := range mesh(t, otbrtest.Diagnostics) {
+		if d.Rloc16 != nil && *d.Rloc16 == rloc16 {
+			return d
 		}
 	}
 	t.Fatalf("no entry %d", rloc16)
-	return nil
+	return thread.DiagnosticResponse{}
 }
 
+// translate is the record of one /diagnostics entry.
 func translate(t *testing.T, entry any) thread.DiagnosticResponse {
 	t.Helper()
-	r, err := Translate(entry)
+	b, err := json.Marshal([]any{entry})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return r
+	m := mesh(t, string(b))
+	if len(m) != 1 {
+		t.Fatalf("%d records of one entry", len(m))
+	}
+	return m[0]
 }
 
 // thread-br-client/test/TranslationTest.ts:21-83.
 func TestTranslateRouterWithChildren(t *testing.T) {
 	t.Parallel()
-	d := translate(t, entryWithRloc16(t, 5120))
+	d := entryWithRloc16(t, 5120)
 	if d.Rloc16 == nil || *d.Rloc16 != 5120 || hexOf(d.ExtMACAddress) != "0011223344556603" {
 		t.Errorf("identity %v %x", d.Rloc16, d.ExtMACAddress)
 	}
@@ -78,7 +92,7 @@ func TestTranslateRouterWithChildren(t *testing.T) {
 // thread-br-client/test/TranslationTest.ts:85-96.
 func TestTranslateWithoutChildren(t *testing.T) {
 	t.Parallel()
-	d := translate(t, entryWithRloc16(t, 18432))
+	d := entryWithRloc16(t, 18432)
 	if d.Rloc16 == nil || *d.Rloc16 != 18432 || d.ChildTable == nil || len(d.ChildTable) != 0 {
 		t.Errorf("entry %+v", d)
 	}
@@ -101,9 +115,13 @@ func TestTranslateRloc16(t *testing.T) {
 // thread-br-client/test/TranslationTest.ts:120-126.
 func TestTranslateAllFixtureEntries(t *testing.T) {
 	t.Parallel()
-	for _, e := range fixtureEntries(t) {
-		if d := translate(t, e); d.Rloc16 == nil {
-			t.Errorf("entry %v without rloc16", e)
+	records := mesh(t, otbrtest.Diagnostics)
+	if len(records) != 5 {
+		t.Errorf("%d records, want 5", len(records))
+	}
+	for i := range records {
+		if records[i].Rloc16 == nil {
+			t.Errorf("record %d without rloc16", i)
 		}
 	}
 }
@@ -166,7 +184,7 @@ func TestTranslateModeAllZero(t *testing.T) {
 }
 
 // The skips translation.ts:26-38 makes: a malformed field goes, the node
-// stays; a record that is not an object is an error.
+// stays; an entry that is not an object is left out.
 func TestTranslateSkipsMalformedFields(t *testing.T) {
 	t.Parallel()
 	d := translate(t, map[string]any{
@@ -207,7 +225,31 @@ func TestTranslateSkipsMalformedFields(t *testing.T) {
 	if len(d.ChildTable) != 1 || d.ChildTable[0].TimeoutSeconds != 1 {
 		t.Errorf("an exponent under 4 is floored: %+v", d.ChildTable)
 	}
-	if _, err := Translate([]any{}); err == nil {
-		t.Error("a record that is not an object")
+	if m := mesh(t, `[null, 5, [], "x", {"Rloc16": 1024}]`); len(m) != 1 || m[0].Rloc16 == nil {
+		t.Errorf("records %+v, want the one of the object", m)
+	}
+}
+
+// TestTranslateReadsBothKeyCasings: a build before 2024 spells its keys in
+// Pascal case, its acronyms irregularly; every record reads alike in both
+// (CaseNormalizerTest.ts:10-82).
+func TestTranslateReadsBothKeyCasings(t *testing.T) {
+	t.Parallel()
+	camel := `[{"extAddress":"0011223344556677","rloc16":"0x0400","version":5,
+		"mode":{"rxOnWhenIdle":1,"deviceType":1,"networkData":0},
+		"route":{"idSequence":9,"routeData":[{"routeId":1,"linkQualityOut":2,"linkQualityIn":3,"routeCost":4}]},
+		"leaderData":{"partitionId":7,"weighting":64,"dataVersion":1,"stableDataVersion":2,"leaderRouterId":3},
+		"macCounters":{"ifInUnknownProtos":1,"ifInErrors":2,"ifOutErrors":3,"ifInUcastPkts":4,"ifInBroadcastPkts":5,"ifInDiscards":6,"ifOutUcastPkts":7,"ifOutBroadcastPkts":8,"ifOutDiscards":9},
+		"childTable":[{"childId":3,"timeout":12,"mode":{"rxOnWhenIdle":0,"deviceType":0,"networkData":1}}]}]`
+	pascal := regexp.MustCompile(`"([a-z])([A-Za-z0-9]*)":`).ReplaceAllStringFunc(camel, func(k string) string {
+		return `"` + strings.ToUpper(k[1:2]) + k[2:]
+	})
+	pascal = strings.ReplaceAll(pascal, "MacCounters", "MACCounters")
+	a, b := mesh(t, camel), mesh(t, pascal)
+	if len(a) != 1 || a[0].MacCounters == nil || a[0].Route64 == nil || a[0].LeaderData == nil || a[0].Mode == nil || len(a[0].ChildTable) != 1 || a[0].Version == nil {
+		t.Fatalf("camel %+v", a)
+	}
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("pascal %+v, want %+v", b, a)
 	}
 }

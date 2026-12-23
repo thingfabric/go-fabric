@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange_test
 
 // A port of matter.js
 // packages/protocol/test/securechannel/SecureChannelMessengerTest.ts at
-// 862ad75f: the status report that must not be reliable — CloseSession —
+// effbe2151: the status report that must not be reliable — CloseSession —
 // as the controller's exchange manager sends it.
 
 import (
@@ -70,7 +70,7 @@ func TestSecureChannelMessengerStatusReportsThatMustNotBeReliable(t *testing.T) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, _, err := peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), sent[0][n:])
+		plain, _, err := peer.Decrypt(&hdr, sent[0][n:])
 		if err != nil {
 			t.Fatal(err)
 		}

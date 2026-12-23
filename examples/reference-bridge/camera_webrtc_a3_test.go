@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -21,8 +21,8 @@ import (
 // counts the streams it names, as ProvideOffer's does — a stream the
 // solicited session names is refused deallocation (INVALID_IN_STATE)
 // while the session lives, and EndSession releases it (issue #596 C;
-// chip's HandleSolicitOffer, webrtc-provider-manager.cpp:176 at 6170af84,
-// acquires the session's streams at :301).
+// chip's HandleSolicitOffer, webrtc-provider-manager.cpp:194 at 043d5633,
+// acquires the session's streams at :330).
 func TestCameraSimSolicitOfferCountsStreamsA3(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{})

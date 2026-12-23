@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo_test
 
@@ -21,12 +21,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The behaviour of the Presets and Occupancy features no matter.js test
-// file covers: SetActivePresetRequest (ThermostatServer.ts:281-316), the
-// active preset a direct setpoint write ends (:682-706, :744-768), the
-// setpoints in effect while unoccupied (:327-361), the atomic writes'
-// fabric removal (AtomicWriteHandler.ts:378-388) and the refusals of the
-// request itself, the pending value the holding peer reads (:425-450), and
+// This module's own cases for the Presets and Occupancy features:
+// SetActivePresetRequest (ThermostatServer.ts:512-556 at effbe2151), the
+// active preset a direct setpoint write ends (:748-773), the setpoints in
+// effect while unoccupied (:813-847), the atomic writes' fabric removal
+// (AtomicWriteHandler.ts:386-396 at effbe2151) and the refusals of the
+// request itself, the pending value the holding peer reads (:433-458), and
 // the PresetStore. The server is called directly, a controller's request
 // being a context with its fabric, subject, access check and command path.
 
@@ -173,7 +173,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 		t.Error("a write of the occupied pair ended the preset while unoccupied")
 	}
 	_, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
-	wantStatusCode(t, err, contract.StatusConstraintError, "HeatUnoccupiedSetpoint (500) must be greater than or equal to minHeatSetpointLimit (700)")
+	wantStatusCode(t, err, contract.StatusConstraintError, "HeatUnoccupiedSetpoint 500 below minHeatSetpointLimit 700")
 	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	_, err = atomic(other, rollbackWrite, presets, nil)
 	wantStatusCode(t, err, contract.StatusInvalidInState, "")
 	_, err = atomic(peer, commitWrite, []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, nil)
-	wantStatusCode(t, err, contract.StatusInvalidInState, "do not match")
+	wantStatusCode(t, err, contract.StatusInvalidInState, "differs from the open atomic write")
 
 	// The holding peer reads what it staged, another the stored value.
 	if _, err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
@@ -340,9 +340,9 @@ func TestPresetConfigurationRefused(t *testing.T) {
 // user setpoint limit write — a controller's or the application's — whose
 // reconcile moves a setpoint in effect keeps the active preset, while the
 // application's direct write of that setpoint ends it. Mirrors matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:756-781 at
-// db91886c (#leavePresetOnSetpointWrite skips the value
-// #noteReconciledSetpoints recorded, :1439-1474); #4993 changed it.
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
+// effbe2151 (#leavePresetOnSetpointWrite skips the value
+// #noteReconciledSetpoints recorded, :1431-1466); #4993 changed it.
 func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 	t.Parallel()
 	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2200, 2700)}))

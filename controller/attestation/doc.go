@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package attestation is the commissioner's device attestation check: the
-// port of matter.js
+// Package attestation is the commissioner's device attestation check, with
+// the behaviour of matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts
 // (DeviceAttestationValidator.validate, :283-293, and the
 // validateCollecting it wraps, :295-694) at effbe2151, ADR 0020
@@ -27,7 +27,7 @@
 // attested pair: a DAC without a ProductID, a PAI ProductID that is not
 // the DAC's, and — when [Context].Clock is set, as the commissioner sets
 // it — a DAC past its notAfter. connectedhomeip refuses all three
-// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
-// :553-558, :638-641 at 6170af84); here they are findings (review II,
+// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:558-563
+// and DefaultDeviceAttestationVerifier.cpp:650-653 at 043d5633); here they are findings (review II,
 // R2-P6-par-1804, R2-P6-par-1805, owner decision 193).
 package attestation

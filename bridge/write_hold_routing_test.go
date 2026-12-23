@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -35,7 +35,7 @@ func (holdDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteComma
 }
 
 // TestWriteTransactionsShareHolds holds the bridge's side of matter.js's
-// #writingExchanges (InteractionServer.ts:180, :505-508): the write
+// #writingExchanges (InteractionServer.ts:180, :510-513): the write
 // transactions of two exchanges share one hold table, so a chunked write on
 // one exchange answers the other's write of its attribute BUSY, and a
 // chunked write abandoned past writeTxTTL releases what it held.
@@ -56,9 +56,11 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	now := time.Now()
 	holder := mrp.ExchangeKey{SessionID: 1, ExchangeID: 10}
 	other := mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}
-	if s := write(r.writeTransaction(holder, true, monoOf(now)), true); s != contract.StatusSuccess {
+	tx := r.writeTransaction(holder, true, monoOf(now))
+	if s := write(tx, true); s != contract.StatusSuccess {
 		t.Fatalf("first chunk %v", s)
 	}
+	r.endWriteChunk(holder, tx, true, monoOf(now))
 	if s := write(r.writeTransaction(other, false, monoOf(now)), false); s != contract.StatusBusy {
 		t.Fatalf("competing write %v, want BUSY", s)
 	}
@@ -90,7 +92,7 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	if s := write(tx, true); s != contract.StatusSuccess {
 		t.Fatalf("first chunk %v", s)
 	}
-	r.endWriteChunk(holder, tx, true)
+	r.endWriteChunk(holder, tx, true, monoOf(now))
 	if s := write(r.writeTransaction(mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}, false, monoOf(now)), false); s != contract.StatusBusy {
 		t.Fatalf("a competing write after the open write's chunk ended: %v, want BUSY", s)
 	}

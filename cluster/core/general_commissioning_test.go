@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -109,7 +109,7 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	t.Parallel()
 	// MaxCumulativeFailsafeSeconds < FailSafeExpiryLengthSeconds is a construction
 	// error, as chip static_asserts the pair
-	// (GeneralCommissioningCluster.cpp:186 at 6170af84); it used to be
+	// (GeneralCommissioningCluster.cpp:186 at 043d5633); it used to be
 	// raised silently. The defaults count: 1200 against the default
 	// cumulative 900 is refused too.
 	for _, cfg := range []core.GeneralCommissioningConfig{
@@ -152,7 +152,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	if !ok {
 		t.Fatal("BasicCommissioningInfo: ok=false")
 	}
-	_ = v.(core.BasicCommissioningInfoStruct)
+	_ = v.(gencommdef.BasicCommissioningInfo)
 
 	// RegulatoryConfig == LocationCapability initially.
 	v, ok = gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
@@ -280,8 +280,8 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 // TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit: an
 // ExpiryLengthSeconds above FailSafeExpiryLengthSeconds arms, as matter.js arms or
 // extends with the value as sent (GeneralCommissioningServer.ts:90-107 at
-// db91886c) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
-// at 6170af84); the cumulative limit's own timer ends the window
+// effbe2151) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
+// at 043d5633); the cumulative limit's own timer ends the window
 // (FailsafeTimer.ts:33-35, FailSafeContext.cpp:112-119). The server used to
 // answer ValueOutsideRange (W3-clusec-05).
 func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
@@ -342,7 +342,7 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		})
 
 		// Pass fabricIndex via context so handleArmFailSafe captures it as
-		// failSafeFabricIndex and the expiry hook fires with the right fabric.
+		// fail-safe's fabric and the expiry hook fires with the right fabric.
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex})
 		resp, err := gc.MatterInvoke(ctx, 0x00,
 			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1, Breadcrumb: 0})
@@ -594,7 +594,7 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 // reproduces Apple's Multi-Admin pairing: Hub#1 arms FailSafe on
 // fabric 1, AddNOC installs fabric 2 (system commissioner), and Apple
 // expects the bridge to honour CommissioningComplete on fabric 2.
-// Per Matter Core §11.18.6.16 a successful AddNOC SHALL re-arm the
+// Per Matter Core §11.18.6.8 a successful AddNOC SHALL re-arm the
 // FailSafe so the new fabric is the failsafe fabric. The daemon
 // implements this by calling [GeneralCommissioning.SetCurrentFabric]
 // from the OnFabricInstalled hook; this test verifies the contract
@@ -633,6 +633,28 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 		t.Fatalf("ErrorCode = %d (%q), want OK — Apple Multi-Admin pair "+
 			"would abort with HMMTRErrorDomain Code 9 here",
 			completion.ErrorCode, completion.DebugText)
+	}
+}
+
+// TestGencomm_CommissioningComplete_RoleThatRunsNoCompletion: a fail-safe
+// role whose commit returns without running the completion fails the
+// command; it answered success with no response and the fail-safe armed.
+func TestGencomm_CommissioningComplete_RoleThatRunsNoCompletion(t *testing.T) {
+	t.Parallel()
+	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
+		FailSafeExpiryLengthSeconds: 600,
+	})
+	gc.SetFailSafeCommitForTest(func(context.Context, func(func(context.Context) error)) {})
+	admin := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+	if _, err := gc.MatterInvoke(admin, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
+		t.Fatal(err)
+	}
+	if resp, err := gc.MatterInvoke(admin, gencommdef.CmdCommissioningComplete, nil); statusOf(err) != contract.StatusFailure || resp != nil {
+		t.Fatalf("CommissioningComplete = %v, %v; want no response and FAILURE", resp, err)
+	}
+	if fabric, armed := gc.FailSafeFabric(); !armed || fabric != 1 {
+		t.Errorf("fail-safe after the refusal: armed %t for fabric %d, want armed for 1", armed, fabric)
 	}
 }
 
@@ -984,7 +1006,7 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 // TestArmOnPaseSession_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
 // PASE session arms the fail-safe with the current Breadcrumb, fresh or
 // not, as matter.js does (GeneralCommissioningServer.ts:66 `breadcrumb:
-// this.state.breadcrumb`, written back at :118-120, at db91886c) — a value
+// this.state.breadcrumb`, written back at :118-120, at effbe2151) — a value
 // written while the fail-safe was disarmed stays, and nothing moved that
 // a subscriber would miss.
 func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
@@ -1054,76 +1076,28 @@ func TestGenComm_ArmFailSafeForArmsThenExpires(t *testing.T) {
 	}
 }
 
-// TestGencomm_ArmFailSafeFor_ZeroSecondsDisarmsWithoutFiringHook pins the
-// contract that ArmFailSafeFor(seconds=0) is a PURE disarm: it flips the
-// fail-safe off and must NOT fire OnFailSafeExpired. The only caller with
-// seconds=0 is CommissioningWindow.RevokeWindow, which disarms so the next
-// OpenCommissioningWindow is not Busy-locked. A zero-second window elapses at
-// once, so the pre-fix code armed for now+0 and spawned watchFailSafeExpiry,
-// which fired the expiry hook immediately — the seed of the RevokeWindow →
-// ArmFailSafeFor(0) → hook → RevokeWindow loop.
-func TestGencomm_ArmFailSafeFor_ZeroSecondsDisarmsWithoutFiringHook(t *testing.T) {
+// TestFailSafeExpiryFromInsideItsRollback: a rollback that asks for the end
+// of the fail-safe it rolls back — a role that revokes its window there —
+// finds nothing to end and runs once. Entered again it would not stop.
+func TestFailSafeExpiryFromInsideItsRollback(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		var fired atomic.Int32
-		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
-			FailSafeExpiryLengthSeconds: 600,
-			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, _ datatype.FabricIndex) {
-				fired.Add(1)
-			}),
-		})
-
-		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
-			t.Fatalf("ArmFailSafeFor(0): %v", err)
-		}
-		// Give any (erroneously-spawned) watcher goroutine time to fire: 50 ms
-		// of the bubble's virtual clock, then every goroutine settled.
-		time.Sleep(50 * time.Millisecond)
-		synctest.Wait()
-
-		if n := fired.Load(); n != 0 {
-			t.Fatalf("ArmFailSafeFor(0) fired OnFailSafeExpired %d time(s); a disarm must not fire it", n)
-		}
-		if gc.FailSafeArmed() {
-			t.Fatal("FailSafeArmed = true after ArmFailSafeFor(0), want false")
-		}
-	})
-}
-
-// TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop reproduces the live
-// Apple-pair failure: RevokeWindow's expiry hook itself calls ArmFailSafeFor(0)
-// (via bridge.RevokeWindow). Pre-fix, ArmFailSafeFor(0) spawned a watcher that
-// re-fired the hook, which re-entered ArmFailSafeFor(0) — an unbounded loop
-// that pegged a core and flooded the log (~10^8 lines) until the commissioner
-// aborted. The re-entry here is capped so the test fails fast instead of
-// hanging on the buggy code; with the fix the hook never fires, so the counter
-// stays at zero.
-func TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		var reentries atomic.Int32
-		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
-			FailSafeExpiryLengthSeconds: 600,
-		})
+		var runs atomic.Int32
+		gc := newGencomm(t, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 600})
 		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, _ datatype.FabricIndex) {
-			// Mirror bridge.RevokeWindow, which disarms via ArmFailSafeFor(0)
-			// from inside this very hook. Cap the re-entry so a regression fails
-			// the assertion rather than spinning forever.
-			if reentries.Add(1) < 8 {
-				_ = gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
+			// Bounded, so a loop fails the test instead of hanging it.
+			if runs.Add(1) < 8 {
+				gc.Ctl().ExpireFailSafe(ctx)
+				gc.Ctl().ExpireFailSafeArmedOverPASE(ctx)
 			}
 		})
-
-		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
-			t.Fatalf("ArmFailSafeFor(0): %v", err)
+		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 1, 0); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(80 * time.Millisecond) // the bubble's virtual clock
+		time.Sleep(time.Second)
 		synctest.Wait()
-
-		if n := reentries.Load(); n != 0 {
-			t.Fatalf("ArmFailSafeFor(0) disarm re-entered the expiry hook %d time(s); RevokeWindow→ArmFailSafeFor(0) must not loop", n)
+		if n := runs.Load(); n != 1 {
+			t.Fatalf("the rollback ran %d times, want once", n)
 		}
 	})
 }
@@ -1327,7 +1301,7 @@ func TestGeneralCommissioningReportsAWrittenBreadcrumb(t *testing.T) {
 // TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry: the fail-safe
 // timer's expiry resets Breadcrumb to 0 and reports it — chip's
 // kFailSafeTimerExpired branch calls SetBreadCrumb(0)
-// (GeneralCommissioningCluster.cpp:145-146 at 6170af84), which notifies
+// (GeneralCommissioningCluster.cpp:145-146 at 043d5633), which notifies
 // when the value moved (:377-381). A Breadcrumb already 0 at expiry
 // reports nothing. No command of this cluster runs at expiry, so the
 // bridge's invoke comparison cannot report it; the notifier must.
@@ -1376,9 +1350,9 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 // R2-P1-core-02: a Breadcrumb that changes — written, or reset by the
 // fail-safe timer's expiry — advances the cluster's DataVersion, so a
 // DataVersionFilter of the version a controller holds does not hide it.
-// Mirrors matter.js Datasource.ts:1672-1673 at db91886c (`if (changes) {
+// Mirrors matter.js Datasource.ts:1672-1673 at effbe2151 (`if (changes) {
 // this.#internals.advanceVersion();`) and chip
-// DefaultServerCluster.cpp:100-102 at 6170af84 (NotifyAttributeChanged →
+// DefaultServerCluster.cpp:100-102 at 043d5633 (NotifyAttributeChanged →
 // IncreaseDataVersion). An unchanged write
 // keeps the version.
 func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {

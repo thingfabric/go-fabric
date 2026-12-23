@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -21,17 +21,17 @@ type AttrsHook func(ctx context.Context, sub *Subscription, paths []im.ConcreteA
 type EventsHook func(ctx context.Context, sub *Subscription, events []im.EventReport)
 
 // EventsWithPathsHook takes the events of a report that carries them with
-// the attribute paths due beside them, and says what it did with them
+// the attribute paths due beside them
 // ([ReportHooks]).
-type EventsWithPathsHook func(ctx context.Context, sub *Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) ReportOutcome
+type EventsWithPathsHook func(ctx context.Context, sub *Subscription, events []im.EventReport, paths []im.ConcreteAttributePath)
 
 // FlushHook takes a flush ([ReportHooks]).
 type FlushHook func(ctx context.Context, sub *Subscription, events []im.EventReport, paths []im.ConcreteAttributePath)
 
 // ReportHooks route a manager's reports to the hook of their kind, the
 // shape a test observes them in: a [ReportSender] the test sets once per
-// manager ([HooksOf]). A report no hook takes is not sent
-// ([NothingForSubscriber]); a flush without a hook is taken and dropped.
+// manager ([HooksOf]). A report or a flush no hook takes is
+// dropped.
 type ReportHooks struct {
 	mu              sync.Mutex
 	attrs           AttrsHook
@@ -78,7 +78,7 @@ func (h *ReportHooks) SetEventsWithPaths(fn EventsWithPathsHook) {
 func (h *ReportHooks) SetFlush(fn FlushHook) { h.mu.Lock(); h.flush = fn; h.mu.Unlock() }
 
 // send is the hooks' [ReportSender].
-func (h *ReportHooks) send(ctx context.Context, sub *Subscription, r Report) ReportOutcome {
+func (h *ReportHooks) send(ctx context.Context, sub *Subscription, r Report) {
 	h.mu.Lock()
 	attrs, events, withPaths, flush := h.attrs, h.events, h.eventsWithPaths, h.flush
 	h.mu.Unlock()
@@ -87,20 +87,20 @@ func (h *ReportHooks) send(ctx context.Context, sub *Subscription, r Report) Rep
 		if flush != nil {
 			flush(ctx, sub, r.Events, r.Paths)
 		}
-		return Sent
+		return
 	case len(r.Events) > 0 && withPaths != nil:
-		return withPaths(ctx, sub, r.Events, r.Paths)
+		withPaths(ctx, sub, r.Events, r.Paths)
+		return
 	case len(r.Events) > 0 && events != nil:
 		events(ctx, sub, r.Events)
 		for _, p := range r.Paths {
-			sub.markDirty(p)
+			sub.markDirty([]im.ConcreteAttributePath{p})
 		}
-		return Sent
+		return
 	case attrs == nil || (len(r.Paths) == 0 && !r.KeepAlive):
-		return NothingForSubscriber
+		return
 	}
 	attrs(ctx, sub, r.Paths)
-	return Sent
 }
 
 // OweAgain marks paths due again on sub, as a report that leaves the
@@ -108,6 +108,6 @@ func (h *ReportHooks) send(ctx context.Context, sub *Subscription, r Report) Rep
 // of their own.
 func OweAgain(sub *Subscription, paths []im.ConcreteAttributePath) {
 	for _, p := range paths {
-		sub.markDirty(p)
+		sub.markDirty([]im.ConcreteAttributePath{p})
 	}
 }

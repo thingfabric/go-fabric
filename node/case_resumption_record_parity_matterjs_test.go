@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
 // The CASE responder's resumption record is saved for a session that
 // became established, never for one that did not (F-b25ed960-37). Ports by
 // meaning — the record half — of matter.js
-// packages/node/test/node/ServerSubscriptionSessionTest.ts at db91886c,
+// packages/node/test/node/ServerSubscriptionSessionTest.ts at effbe2151,
 // :340-383, :423-464, :466-495 and :497-532; the bridge's report of the
 // handshake's end is the caseEstablishment completion here. matter.js
 // saves after the initiator's Success on a resume and after the Success's
 // send on a full handshake, only for an established session
-// (packages/protocol/src/session/case/CaseServer.ts:204-217, :329-357 at
-// db91886c).
+// (packages/protocol/src/session/case/CaseServer.ts:213-226, :339-367 at
+// effbe2151).
 
 import (
 	"bytes"
@@ -63,7 +63,7 @@ func newRecordRig(t *testing.T) *recordRig {
 	t.Helper()
 	fx := newCaseFabricFixture(t)
 	st := &failingUpserts{Store: fabricStore(t, fx)}
-	r := &recordRig{fx: fx, st: st, sessions: operational.NewManager(st)}
+	r := &recordRig{fx: fx, st: st, sessions: operational.NewManager()}
 	fx.ids.resumptions = st
 	fx.ids.testEstablishment = func(e *caseEstablishment) {
 		r.mu.Lock()
@@ -112,7 +112,7 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 	if _, err := a.ProcessSigma3(sigma3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
-	return uint16(bridgeseam.AdapterOf(a).Responder().SessionID()), est
+	return uint16(bridgeseam.AdapterOf(a).StakedSessionID()), est
 }
 
 // resume presents rec in a Sigma1 on a new adapter. It returns the reply's
@@ -143,7 +143,7 @@ func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, 
 	if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 		return op, 0, est
 	}
-	return op, uint16(bridgeseam.AdapterOf(a).Responder().SessionID()), est
+	return op, uint16(bridgeseam.AdapterOf(a).StakedSessionID()), est
 }
 
 // record is the peer's stored resumption record; ok false without one.

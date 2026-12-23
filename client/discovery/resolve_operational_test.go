@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -61,7 +61,7 @@ func TestResolveOperational_AnswersTheSRVTargetsAddresses(t *testing.T) {
 	if want := "[fd00::20]:5540 192.168.1.20:5540"; strings.Join(got, " ") != want {
 		t.Fatalf("addresses %v, want %s", got, want)
 	}
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if len(n.solicitor.discovering) != 0 {
 			t.Errorf("discoveries left running: %d", len(n.solicitor.discovering))
 		}
@@ -144,7 +144,7 @@ func TestResolveOperational_KnownAddressesAnswerAtOnce(t *testing.T) {
 			t.Fatalf("resolution %d: addresses %v, want 192.168.1.20:5540", i+1, addrs)
 		}
 	}
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if len(n.solicitor.discovering) != 0 {
 			t.Errorf("discoveries left running: %d", len(n.solicitor.discovering))
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -384,7 +384,7 @@ func (s *Store) openSealedSetting(name, stored string) (string, error) {
 // opened.
 func (s *Store) readSetting(ctx context.Context, q sqlExecQuerier, key SettingKey) (value string, ok bool, err error) {
 	var sealed bool
-	err = q.QueryRowContext(ctx, `SELECT value, sealed FROM matter_settings WHERE key = ?`, key.Name()).Scan(&value, &sealed)
+	err = s.settingRow(ctx, q, key).Scan(&value, &sealed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -395,6 +395,26 @@ func (s *Store) readSetting(ctx context.Context, q sqlExecQuerier, key SettingKe
 		return "", false, err
 	}
 	return value, true, nil
+}
+
+// settingRow is key's row read on q, on the database by the prepared
+// statement.
+func (s *Store) settingRow(ctx context.Context, q sqlExecQuerier, key SettingKey) *sql.Row {
+	const query = `SELECT value, sealed FROM matter_settings WHERE key = ?`
+	if db, ok := q.(*sql.DB); ok && db == s.db {
+		stmt := s.readSettingStmt.Load()
+		// A read beside the one that prepares it does without, so it waits
+		// for nothing but its own context; a failure is the read's own below.
+		if stmt == nil && s.preparing.CompareAndSwap(false, true) {
+			stmt, _ = db.PrepareContext(ctx, query)
+			s.readSettingStmt.Store(stmt)
+			s.preparing.Store(stmt != nil)
+		}
+		if stmt != nil {
+			return stmt.QueryRowContext(ctx, key.Name())
+		}
+	}
+	return q.QueryRowContext(ctx, query, key.Name())
 }
 
 // sealForm is how a table keeps its secret columns.

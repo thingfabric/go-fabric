@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -15,14 +15,14 @@ import (
 // entry acknowledged after the sweep picked it is not retransmitted.
 func TestOutboundReliable_TickSendsWithoutTheLock(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 5151}
+	tr := newTestTracker(nil, nil)
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 5151}}
 	now := time.Unix(0, 0)
 	tr.Track(7, 0, 0, []byte{0xAA}, dest, now)
 	tr.Track(8, 0, 0, []byte{0xBB}, dest, now)
 
 	var sent []byte
-	send := func(_ net.Addr, payload []byte) error {
+	send := func(_ peerRoute, payload []byte) error {
 		sent = append(sent, payload[0])
 		// Tick sends with the lock released: the tracker's lock is free
 		// here. Under the lock TryLock fails — a deterministic signal,

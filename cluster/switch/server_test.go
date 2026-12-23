@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package switchserver
 
@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -238,5 +239,83 @@ func TestStaleTimerRunDoesNothing(t *testing.T) {
 	clk.Advance(time.Second)
 	if ran {
 		t.Fatal("a stale timer run went ahead")
+	}
+}
+
+// TestInputsWhileADeliveryRuns: an input on another goroutine does not wait
+// for the delivery that is running; its events follow that delivery's, in
+// the order the inputs were decided, on the goroutine that delivers.
+func TestInputsWhileADeliveryRuns(t *testing.T) {
+	d := newDevice(t, swdef.FeatureLatchingSwitch)
+	d.s.setNumberOfPositions(3)
+	events := d.catch()
+	d.during(latched(1), func() {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			d.set(2)
+			d.set(0)
+		}()
+		<-done // returned while this delivery still runs
+		d.expectState(t, "currentPosition", 0)
+	})
+	d.set(1)
+	events.expect(t, latched(1), cur(0, 1), latched(2), cur(1, 2), latched(0), cur(2, 0))
+}
+
+// TestConcurrentInputs: positions, gestures, resets and timers of many
+// goroutines leave the server with its positions agreed (the race detector
+// judges the rest).
+func TestConcurrentInputs(t *testing.T) {
+	clk := clocktest.New(time.Unix(0, 0))
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress, Clock: clk, DebounceDelay: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for g := range 4 {
+		wg.Go(func() {
+			for i := range 100 {
+				switch (g + i) % 4 {
+				case 0:
+					_ = s.SetRawPosition(t.Context(), uint8(i%2))
+				case 1:
+					_ = s.SetCurrentPosition(t.Context(), uint8(i%2))
+				case 2:
+					_ = s.FireInitialPress(t.Context(), 1)
+				default:
+					clk.Advance(time.Millisecond)
+				}
+			}
+			s.ResetState(t.Context())
+		})
+	}
+	wg.Wait()
+	s.ResetState(t.Context())
+	if v, _ := s.Value(swdef.AttrCurrentPosition); v != s.CurrentPosition() || s.RawPosition() != s.CurrentPosition() {
+		t.Fatalf("reported %v, current %d, raw %d", v, s.CurrentPosition(), s.RawPosition())
+	}
+}
+
+// TestAPanickingEmitterLeavesTheRest: the panic reaches the input's caller;
+// what the input still had to tell goes out with the next one, in order.
+func TestAPanickingEmitterLeavesTheRest(t *testing.T) {
+	t.Parallel()
+	d := newDevice(t, swdef.FeatureLatchingSwitch)
+	events := d.catch()
+	events.during, events.actor = cur(0, 1), func() { panic("listener") }
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic did not reach the caller")
+			}
+		}()
+		d.set(1)
+	}()
+	d.set(0)
+	first := slices.Clone(events.events)
+	if n := len(first); n == 0 || !slices.Contains(first, latched(1)) || !slices.Contains(first, latched(0)) ||
+		slices.Index(first, latched(1)) > slices.Index(first, latched(0)) {
+		t.Fatalf("events %q, want both latches in order", first)
 	}
 }

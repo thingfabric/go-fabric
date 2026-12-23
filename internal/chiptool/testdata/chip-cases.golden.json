@@ -1,5 +1,5 @@
 {
-  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a1299146f3de2e8142b7da98d965593cf8f8aa71d7ee8",
+  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8aca1f9247811fbae63ccc825488ffde23a157cb900b",
   "cases": {
     "ACE/1.1": {
       "steps": 38,
@@ -245,7 +245,7 @@
     "AVSM/2.5": {
       "tests": 1,
       "steps": 18,
-      "stepsSkipped": 2
+      "stepsSkipped": 0
     },
     "AVSM/2.6": {
       "tests": 1,
@@ -255,7 +255,7 @@
     "AVSM/2.7": {
       "tests": 1,
       "steps": 29,
-      "stepsSkipped": 2
+      "stepsSkipped": 0
     },
     "AVSM/2.8": {
       "tests": 1,
@@ -534,6 +534,21 @@
     },
     "CC/8.1": {
       "steps": 39,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.2": {
+      "tests": 1,
+      "steps": 27,
+      "stepsSkipped": 0
+    },
+    "CCTRL/2.3": {
+      "tests": 1,
+      "steps": 11,
       "stepsSkipped": 0
     },
     "CDOCONC/2.1": {
@@ -1025,6 +1040,16 @@
     "DT/1.1": {
       "tests": 1,
       "steps": 3,
+      "stepsSkipped": 0
+    },
+    "ECOINFO/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ECOINFO/2.2": {
+      "tests": 1,
+      "steps": 14,
       "stepsSkipped": 0
     },
     "EEM/2.1": {
@@ -1749,12 +1774,12 @@
       "stepsSkipped": 2
     },
     "LVL/2.1": {
-      "steps": 9,
-      "stepsSkipped": 13
+      "steps": 11,
+      "stepsSkipped": 11
     },
     "LVL/2.2": {
-      "steps": 7,
-      "stepsSkipped": 13
+      "steps": 14,
+      "stepsSkipped": 6
     },
     "LVL/2.3": {
       "tests": 1,
@@ -1762,20 +1787,20 @@
       "stepsSkipped": 2
     },
     "LVL/3.1": {
-      "steps": 45,
-      "stepsSkipped": 2
-    },
-    "LVL/4.1": {
-      "steps": 30,
+      "steps": 46,
       "stepsSkipped": 1
     },
+    "LVL/4.1": {
+      "steps": 31,
+      "stepsSkipped": 0
+    },
     "LVL/5.1": {
-      "steps": 21,
-      "stepsSkipped": 2
+      "steps": 22,
+      "stepsSkipped": 1
     },
     "LVL/6.1": {
-      "steps": 15,
-      "stepsSkipped": 3
+      "steps": 16,
+      "stepsSkipped": 2
     },
     "LVL/9.1": {
       "tests": 1,
@@ -1790,6 +1815,31 @@
     "LWM/2.1": {
       "steps": 9,
       "stepsSkipped": 5
+    },
+    "MCORE_FS/1.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.2": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.3": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.4": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "MCORE_FS/1.5": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 0
     },
     "MEDIAINPUT/3.10": {
       "steps": 2,
@@ -3012,7 +3062,7 @@
     "WebRTCP/2.31": {
       "tests": 1,
       "steps": 11,
-      "stepsSkipped": 0
+      "stepsSkipped": 2
     },
     "WebRTCP/2.32": {
       "tests": 1,
@@ -3264,6 +3314,11 @@
       "9.4.Simulated",
       "10.1"
     ],
+    "CCTRL": [
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
     "CDOCONC": [
       "2.1"
     ],
@@ -3426,6 +3481,7 @@
       "1.13"
     ],
     "DD": [
+      "1.5",
       "1.6",
       "1.7",
       "1.8",
@@ -3455,7 +3511,12 @@
       "3.19",
       "3.20",
       "3.21",
-      "3.22"
+      "3.22",
+      "3.23",
+      "3.24",
+      "3.25",
+      "3.26",
+      "3.27"
     ],
     "DEM": [
       "2.1",
@@ -3702,6 +3763,7 @@
       "10.4",
       "10.5",
       "10.6",
+      "10.7",
       "11.1",
       "12.1",
       "13.1",
@@ -3758,6 +3820,13 @@
     "LWM": [
       "1.2",
       "2.1"
+    ],
+    "MCORE_FS": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.4",
+      "1.5"
     ],
     "MEDIAINPUT": [
       "3.10",
@@ -4330,6 +4399,7 @@
     "DA/1.13": "MCORE.ROLE.COMMISSIONER",
     "DA/1.9": "MCORE.ROLE.COMMISSIONER",
     "DD/1.11": "MCORE.DD.CTRL_CONCATENATED_QR_CODE_1",
+    "DD/1.5": "MCORE.ROLE.COMMISSIONEE & MCORE.DD.NFC",
     "DD/3.11": "MCORE.ROLE.COMMISSIONER & MCORE.DD.QR_COMMISSIONING & MCORE.DD.STANDARD_COMM_FLOW",
     "DEM/2.11": "DEM.S.F07",
     "DEM/2.9": "DEM.S.F01 & DEM.S.F02",
@@ -4410,16 +4480,12 @@
     "CNET/4.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNET/4.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNET/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "CNET/4.21": "matter.js automates it at the snapshot's pin (TC-CNET-4.21.test.ts:9); the Go-TH leg does not run it, so the module is unmeasured here — needs a daemon composition with Thread NetworkCommissioning (`core.ThreadNetworkCommissioning`, ADR 0027), which the reference daemon does not mount",
     "CNETWIFI/4.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.20": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.21": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DA/1.3": "matter.js automates it at the snapshot's pin (TC-DA-1.3.test.ts:101); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT commissioning the daemon twice, each AttestationNonce observable: matter.js reads it from its TH's log; the daemon logs none, and the controller's nonce reaches only controller/attestation's validation input (validate.go:40-41)",
-    "DA/1.4": "matter.js automates it at the snapshot's pin (TC-DA-1.4.test.ts:458); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, a daemon started from each of chip's credentials/development/commissioner_dut vectors with the vector's product id (`--dac_provider`, `--product-id`, :279): the daemon reads one attestation chain from files (`--attestation-dir` in `examples/reference-bridge/main.go`) and serves a fixed product id (`testProductID`)",
     "DA/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DA/1.8": "matter.js automates it at the snapshot's pin (TC-DA-1.8.test.ts:200); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, a daemon started from each of chip's credentials/development/commissioner_dut vectors with the vector's product id (`--dac_provider`, `--product-id`, :105): the daemon reads one attestation chain from files (`--attestation-dir` in `examples/reference-bridge/main.go`) and serves a fixed product id (`testProductID`)",
     "DD/1.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.7": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4450,7 +4516,6 @@
     "IDM/6.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "IDM/7.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "IDM/8.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "OPCREDS/3.3": "matter.js automates it at the snapshot's pin (TC-OPCREDS-3.3.test.ts:455); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, the CSRResponse and AddNOC fields observable on the TH (steps 5b and 7b, :510, :543): matter.js reads them from its TH's log; the daemon logs the command names only (`matter.opcreds.cmd` in `cluster/core/operational_credentials.go`). The controller's UpdateNOC for a node it commissioned (step 11, :703-758) exists: `client.Registry.UpdateOperationalCertificate` over `controller/commissioner/noc_update.go`",
     "OPCREDS/3.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "PS/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "PSCFG/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4573,7 +4638,7 @@
     "CAMERA-GO/1.1": {
       "steps": 7,
       "stepsSkipped": 0,
-      "source": "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 6170af84, the SDP over TCP (gocert_camera_test.go)",
+      "source": "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 043d5633, the SDP over TCP (gocert_camera_test.go)",
       "role": "dut"
     },
     "CC/3.4": {
@@ -4632,6 +4697,11 @@
       "stepsSkipped": 0,
       "source": "TC-CNET-4.20.test.ts"
     },
+    "CNET/4.21": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-CNET-4.21.test.ts"
+    },
     "CONTENTLAUNCHER/10.4": {
       "steps": 2,
       "stepsSkipped": 0,
@@ -4641,6 +4711,31 @@
       "steps": 2,
       "stepsSkipped": 0,
       "source": "TC-CONTENTLAUNCHER-10.6.test.ts"
+    },
+    "DA/1.3": {
+      "steps": 12,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.3.test.ts",
+      "role": "dut"
+    },
+    "DA/1.4": {
+      "steps": 6,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.4.test.ts",
+      "role": "dut"
+    },
+    "DA/1.8": {
+      "steps": 1,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.8.test.ts",
+      "role": "dut"
+    },
+    "DA/1.9": {
+      "steps": 7,
+      "stepsSkipped": 0,
+      "source": "TC-DA-1.9.test.ts",
+      "prompts": 7,
+      "role": "dut"
     },
     "DD/1.8": {
       "steps": 7,
@@ -4860,10 +4955,23 @@
       "stepsSkipped": 0,
       "source": "TC-OO-3.2.test.ts"
     },
+    "OPCREDS/3.3": {
+      "steps": 19,
+      "stepsSkipped": 0,
+      "source": "TC-OPCREDS-3.3.test.ts",
+      "role": "dut"
+    },
     "S/3.1": {
       "steps": 9,
       "stepsSkipped": 0,
       "source": "TC-S-3.1.test.ts"
+    },
+    "SC/3.5": {
+      "steps": 17,
+      "stepsSkipped": 0,
+      "source": "TC-SC-3.5.test.ts",
+      "prompts": 5,
+      "role": "dut"
     },
     "SC/4.2": {
       "steps": 3,
@@ -5000,6 +5108,55 @@
       "stepsSkipped": 0,
       "source": "TC-TSTAT-3.2.test.ts"
     },
+    "WEBRTCR/2.1": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.1.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.2": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.2.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.3": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.3.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.4": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.4.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.5": {
+      "steps": 8,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.5.test.ts",
+      "prompts": 6,
+      "role": "dut"
+    },
+    "WEBRTCR/2.6": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.6.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
+    "WEBRTCR/2.7": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-WEBRTCR-2.7.test.ts",
+      "prompts": 2,
+      "role": "dut"
+    },
     "WNCV/6.1": {
       "steps": 4,
       "stepsSkipped": 0,
@@ -5010,5 +5167,12 @@
       "stepsSkipped": 1,
       "source": "TC-WNCV-7.1.test.ts"
     }
+  },
+  "startUncommissioned": {
+    "ICDB/2.1": true,
+    "ICDB/2.2": true,
+    "ICDB/2.3": true,
+    "ICDB/2.4": true,
+    "ICDB/2.5": true
   }
 }

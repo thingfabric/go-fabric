@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package channel implements the Matter Secure Channel session
-// wrapper per Matter Core Specification §4.4.3.
+// wrapper per Matter Core Specification §4.8.1.
 //
 // A Session bundles:
 //

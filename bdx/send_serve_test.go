@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -53,7 +53,7 @@ func serveFirst(ctx context.Context, end bdx.Exchange, timeout time.Duration, op
 		return bdx.Result{}, err
 	}
 	opts.InitType, opts.Init = bdx.MessageType(first.Opcode), init
-	return bdx.Serve(ctx, bdx.NewMessenger(end, timeout), opts)
+	return bdx.Serve(ctx, bdx.NewMessenger(end, nil, timeout), opts)
 }
 
 func blobOpener(b []byte) func(context.Context) (bdx.Blob, error) {
@@ -77,7 +77,7 @@ func equalTypes(a, b []bdx.MessageType) bool {
 // SendAccept, Block / BlockAck per block, BlockEof, BlockAckEof
 // (flow/DrivenSendingFlow.ts:15-42 against flow/FollowingSendingFlow.ts).
 // The SendInit carries the offered definite length
-// (bdx-session-initiator.ts:126-153).
+// (bdx-session-initiator.ts:131-158).
 func TestSend_SenderDrive_DrivenSendingFlow(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -97,7 +97,7 @@ func TestSend_SenderDrive_DrivenSendingFlow(t *testing.T) {
 	}()
 	length := uint64(len(data))
 	var progress []uint64
-	res, err := bdx.Send(ctx, bdx.NewMessenger(ra, 0), bdx.SendOptions{
+	res, err := bdx.Send(ctx, bdx.NewMessenger(ra, nil, 0), bdx.SendOptions{
 		TransferFileDesignator: bdx.FileDesignator("log/logs.txt"), Data: bytes.NewReader(data), Length: &length,
 		PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MaxBlockSize: 1024,
 		Progress: func(_ context.Context, n uint64, _ *uint64) { progress = append(progress, n) },
@@ -164,7 +164,7 @@ func TestServe_ReceiveInit_FollowingReceivingFlow(t *testing.T) {
 		done <- served{res, err}
 	}()
 	sink := &memSink{}
-	res, err := bdx.Receive(ctx, bdx.NewMessenger(ra, 0), bdx.ReceiveOptions{
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(ra, nil, 0), bdx.ReceiveOptions{
 		TransferFileDesignator: bdx.FileDesignator("ota/fff1-8001-v2.ota"), Sink: sink,
 		PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MaxBlockSize: 1024,
 	})
@@ -206,7 +206,7 @@ func TestServe_ReceiveInit_SenderDrive(t *testing.T) {
 		done <- err
 	}()
 	sink := &memSink{}
-	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{
 		TransferFileDesignator: bdx.FileDesignator("ota/f"), Sink: sink, MaxBlockSize: 1024,
 	})
 	if err != nil || <-done != nil {
@@ -239,7 +239,7 @@ func TestServe_SendInit_DrivingReceivingFlow(t *testing.T) {
 		})
 		done <- err
 	}()
-	res, err := bdx.Send(ctx, bdx.NewMessenger(a, 0), bdx.SendOptions{TransferFileDesignator: bdx.FileDesignator("log/x"), Data: bytes.NewReader(data)})
+	res, err := bdx.Send(ctx, bdx.NewMessenger(a, nil, 0), bdx.SendOptions{TransferFileDesignator: bdx.FileDesignator("log/x"), Data: bytes.NewReader(data)})
 	if err != nil || <-done != nil {
 		t.Fatalf("send %v", err)
 	}
@@ -251,7 +251,7 @@ func TestServe_SendInit_DrivingReceivingFlow(t *testing.T) {
 // TestServe_BlockQueryWithSkip: a driving receiver acknowledges a block
 // and then skips (BlockAck, BlockQueryWithSkip): the sender skips the
 // bytes and counts them as transferred (FollowingReceivingFlow.ts:25-41,
-// BdxMessenger.readBlockQuery :212-236).
+// BdxMessenger.ts:258-282, readBlockQuery).
 func TestServe_BlockQueryWithSkip(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -268,7 +268,7 @@ func TestServe_BlockQueryWithSkip(t *testing.T) {
 		})
 		done <- err
 	}()
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if _, err := m.SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 100, FileDesignator: []byte("ota/f")}); err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestServe_BlockQueryWithSkip(t *testing.T) {
 
 // TestServe_BlockSizeNegotiation: the accepted block size is the Init's,
 // capped to the transport (bdx-session-initiator.ts:20-27) and to the
-// configured maximum (:200-203).
+// configured maximum (:205-208).
 func TestServe_BlockSizeNegotiation(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -320,7 +320,7 @@ func TestServe_BlockSizeNegotiation(t *testing.T) {
 			go func() {
 				_, _ = serveFirst(ctx, b, 0, bdx.ServeOptions{TransferFileDesignator: bdx.FileDesignator("ota/f"), Open: blobOpener(testData(10)), MaxBlockSize: tc.maxBlock})
 			}()
-			acc, err := bdx.NewMessenger(a, time.Second).SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: tc.offered, FileDesignator: []byte("ota/f")})
+			acc, err := bdx.NewMessenger(a, nil, time.Second).SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: tc.offered, FileDesignator: []byte("ota/f")})
 			if err != nil || acc.MaxBlockSize != tc.want {
 				t.Fatalf("accepted %d, want %d (%v)", acc.MaxBlockSize, tc.want, err)
 			}
@@ -349,7 +349,7 @@ func expectStatus(t *testing.T, end *pipeEnd, code bdx.StatusCode) {
 }
 
 // TestServe_Refusals: what the responder refuses before it accepts, each
-// with a StatusReport (bdx-session-initiator.ts:59-98, :186-196).
+// with a StatusReport (bdx-session-initiator.ts:62-105, :191-201).
 func TestServe_Refusals(t *testing.T) {
 	t.Parallel()
 	notThere := func(context.Context) (bdx.Blob, error) { return nil, fs.ErrNotExist }
@@ -391,7 +391,7 @@ func TestServe_Refusals(t *testing.T) {
 			a, b := newPipe(1178)
 			opts := tc.opts
 			opts.InitType, opts.Init = bdx.MessageReceiveInit, tc.init
-			_, err := bdx.Serve(ctx, bdx.NewMessenger(b, 0), opts)
+			_, err := bdx.Serve(ctx, bdx.NewMessenger(b, nil, 0), opts)
 			expectBdxError(t, err, tc.code)
 			expectStatus(t, a, tc.code)
 		})
@@ -400,9 +400,9 @@ func TestServe_Refusals(t *testing.T) {
 
 // TestServe_AbortedTransfers: a BlockQuery after the BlockEof — where the
 // sender waits for BlockAckEof — is an unexpected message and ends the
-// transfer without a StatusReport (BdxMessenger.ts:95-98); a StatusReport
-// from the receiver mid-transfer ends it with the receiver's error
-// (:274-296), and both cancel the flow (Flow.ts:143-145).
+// transfer (BdxMessenger.ts:140-145); a StatusReport from the receiver
+// mid-transfer ends it with the receiver's error (:320-342), and both
+// cancel the flow (Flow.ts:144-147).
 func TestServe_AbortedTransfers(t *testing.T) {
 	t.Parallel()
 	run := func(t *testing.T, afterFirst func(ctx context.Context, m *bdx.Messenger)) (error, bool) {
@@ -419,7 +419,7 @@ func TestServe_AbortedTransfers(t *testing.T) {
 			})
 			done <- err
 		}()
-		m := bdx.NewMessenger(a, time.Second)
+		m := bdx.NewMessenger(a, nil, time.Second)
 		if _, err := m.SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/f")}); err != nil {
 			t.Fatal(err)
 		}
@@ -447,7 +447,7 @@ func TestServe_AbortedTransfers(t *testing.T) {
 
 // TestServe_IdleTimeout: the responder's messenger gives up after its
 // message timeout — the parameter the OTA provider sets to five minutes
-// (OtaSoftwareUpdateProviderServer.ts:296, BdxProtocol.ts:139-144).
+// (OtaSoftwareUpdateProviderServer.ts:262, BdxProtocol.ts:231).
 func TestServe_IdleTimeout(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -458,7 +458,7 @@ func TestServe_IdleTimeout(t *testing.T) {
 		_, err := serveFirst(ctx, b, 30*time.Millisecond, bdx.ServeOptions{TransferFileDesignator: bdx.FileDesignator("ota/f"), Open: blobOpener(testData(5000)), PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
 		done <- err
 	}()
-	if _, err := bdx.NewMessenger(a, time.Second).SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/f")}); err != nil {
+	if _, err := bdx.NewMessenger(a, nil, time.Second).SendReceiveInit(ctx, bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/f")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-done; !errors.Is(err, context.DeadlineExceeded) {
@@ -486,11 +486,11 @@ func TestStartSend_SplitsAtTheAccept(t *testing.T) {
 			return
 		}
 		gotInit, _ = bdx.DecodeInit(first.Payload)
-		_, err = bdx.Serve(ctx, bdx.NewMessenger(rb, 0), bdx.ServeOptions{InitType: bdx.MessageSendInit, Init: gotInit, TransferFileDesignator: bdx.FileDesignator("logs.txt"), Sink: sink})
+		_, err = bdx.Serve(ctx, bdx.NewMessenger(rb, nil, 0), bdx.ServeOptions{InitType: bdx.MessageSendInit, Init: gotInit, TransferFileDesignator: bdx.FileDesignator("logs.txt"), Sink: sink})
 		done <- err
 	}()
 	data := testData(1100)
-	tr, err := bdx.StartSend(ctx, bdx.NewMessenger(a, 0), bdx.SendOptions{
+	tr, err := bdx.StartSend(ctx, bdx.NewMessenger(a, nil, 0), bdx.SendOptions{
 		TransferFileDesignator: bdx.FileDesignator("logs.txt"), Data: bytes.NewReader(data),
 		PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MaxBlockSize: 1024,
 	})

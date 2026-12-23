@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package jointfabric
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -12,13 +13,24 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
+// unreachableRemovals refuses every removal of a node's key set entry.
+type unreachableRemovals struct{ *trackingSync }
+
+func (unreachableRemovals) SyncNodeKeySet(_ context.Context, _ datatype.NodeID, e dsdef.DatastoreNodeKeySetEntryStruct) error {
+	if e.StatusEntry.State == stateDeletePending {
+		return errors.New("unreachable")
+	}
+	return nil
+}
+
 // TestNodeKeySetListIsBounded (R2-C2-bound-1101): UpdateGroup with a fresh
-// GroupKeySetId adds a key set entry for every member and erases only the
-// first old one, so the list grew without a bound. It now has a capacity:
-// the UpdateGroup that would pass it is ErrNoMemory and changes nothing.
+// GroupKeySetId adds a key set entry for every member; while the members
+// cannot be reached for the removals, the replaced ones stay. The list has
+// a capacity: the UpdateGroup that would pass it is ErrNoMemory and changes
+// nothing.
 func TestNodeKeySetListIsBounded(t *testing.T) {
 	ctx := t.Context()
-	d := newStore(t, newTrackingSync())
+	d := newStore(t, unreachableRemovals{newTrackingSync()})
 	mustOK(t, d.AddGroup(ctx, addGroup(0x10, nullU16())))
 	for n := uint64(1); n <= 4; n++ {
 		d.addEndpointEntry(ctx, 1, datatype.NodeID(n), "e")
@@ -26,7 +38,7 @@ func TestNodeKeySetListIsBounded(t *testing.T) {
 	}
 	var err error
 	ks := uint16(0)
-	for ks < 2000 && err == nil {
+	for ks < 2000 && (err == nil || errors.Is(err, ErrSync)) {
 		ks++
 		err = d.UpdateGroup(ctx, dsdef.UpdateGroupRequest{
 			GroupId: 0x10, FriendlyName: spec.Nullable[string]{Null: true}, GroupKeySetId: spec.ValueOf(ks),

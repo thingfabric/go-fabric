@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"bytes"
+	"errors"
 	"sync/atomic"
 	"testing"
 
@@ -59,21 +60,21 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
 				var built atomic.Int32
-				a := NewPaseAdapterWithFactory(newVerifierFactory(t, &built))
-				a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-				a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+				a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &built)})
+				a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+				a.rand = fixedRandom{0x11}
 				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				const exchangeID = uint16(7)
-				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), request); err != nil {
+				if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0)}, request); err != nil {
 					t.Fatalf("PBKDFParamRequest: %v", err)
 				}
 				for _, s := range tc.refusal {
-					_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(s.opcode, datatype.ExchangeID(exchangeID), false, 0), s.payload)
+					_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(s.opcode, datatype.ExchangeID(exchangeID), false, 0)}, s.payload)
 				}
 				if got := b.gate.attempts(); got != 1 {
 					t.Fatalf("failedAttempts = %d after the refusal, want 1", got)
 				}
-				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), goodPake1)
+				_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0)}, goodPake1)
 				if got := built.Load(); got != tc.wantPake {
 					t.Fatalf("verifiers built = %d, want %d: the Pake1 after the refusal was computed against the ended handshake's transcript", got, tc.wantPake)
 				}
@@ -93,15 +94,12 @@ func TestPaseConfirmedPake3EndsTheTranscript(t *testing.T) {
 		t.Fatalf("PASE round-trip: %v", err)
 	}
 	a.mu.Lock()
-	req, resp, v := len(a.pbkdfReqBytes), len(a.pbkdfRespBytes), a.verifier
+	req, resp, v := len(a.request), len(a.response), a.verifier
 	a.mu.Unlock()
 	if req != 0 || resp != 0 || v != nil {
 		t.Fatalf("after a confirmed Pake3: transcript %d+%d bytes, verifier %v; want none", req, resp, v != nil)
 	}
-	a.mu.Lock()
-	_, err := a.computePaseContextLocked()
-	a.mu.Unlock()
-	if err == nil {
-		t.Fatal("a Pake1 context could still be derived after the handshake ended")
+	if _, err := a.ProcessPake1(testPake1(t)); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake1 after the pairing: %v, want errPaseStepOutOfOrder", err)
 	}
 }

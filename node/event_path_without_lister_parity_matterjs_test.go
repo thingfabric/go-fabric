@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -29,7 +29,7 @@ import (
 // wildcard event registers one path per event of the cluster type
 // (:277-284), a named event the cluster type lacks is UnsupportedEvent
 // (:216-218), only a registered path counts (:104-110), and
-// packages/node/src/node/server/ServerSubscription.ts:726-731 refuses a
+// packages/node/src/node/server/ServerSubscription.ts:727-731 refuses a
 // subscription with no existent attribute or event path.
 func TestSubscribeToEventsOfAClusterWithoutEventsIsRefused(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package valve_test
 
@@ -22,9 +22,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The Level and TimeSync rules, ported by meaning from connectedhomeip
+// The Level and TimeSync rules, by meaning a port of connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/tests/TestValveConfigurationAndControlCluster.cpp
-// at 6170af84 — the server is ahead of matter.js, whose
+// at 043d5633. The server is ahead of matter.js, whose
 // ValveConfigurationAndControlServer.ts:14 is the empty subclass
 // (notes/parity/by_design.md BD-chip-Valve-RulesInServer).
 
@@ -160,16 +160,18 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 	if !slices.Equal(h.levelSets, []uint8{40, 100}) {
 		t.Errorf("SetDefaultOpenLevel calls = %v, want [40 100]", h.levelSets)
 	}
-	// Unchanged: a no-op success, no call (chip :182).
+	// Unchanged: a no-op success, no call (chip
+	// ValveConfigurationAndControlCluster.cpp:182).
 	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, uint64(100)); err != nil || len(h.levelSets) != 2 {
 		t.Errorf("unchanged write: %v, calls %v", err, h.levelSets)
 	}
 }
 
 // TestValveOpenLevelChip ports OpenCommandFieldsValidation and the Level
-// rules of HandleOpenCommand (:312-341): an absent TargetLevel opens to
-// DefaultOpenLevel where served, else 100; a TargetLevel off the LevelStep
-// grid is CONSTRAINT_ERROR; without LVL a TargetLevel is refused.
+// rules of HandleOpenCommand
+// (ValveConfigurationAndControlCluster.cpp:312-341): an absent TargetLevel
+// opens to DefaultOpenLevel where served, else 100; a TargetLevel off the
+// LevelStep grid is CONSTRAINT_ERROR; without LVL a TargetLevel is refused.
 func TestValveOpenLevelChip(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -202,7 +204,8 @@ func TestValveOpenLevelChip(t *testing.T) {
 			t.Errorf("TargetLevel %d: %v", l, err)
 		}
 	}
-	// The wire payload's TargetLevel: "1 to 100" (element :62).
+	// The wire payload's TargetLevel: "1 to 100"
+	// (valve-configuration-and-control.element.ts:62).
 	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != contract.StatusConstraintError {
 		t.Errorf("tag-map TargetLevel 0 = %v, want CONSTRAINT_ERROR", err)
 	}
@@ -216,12 +219,12 @@ func TestValveOpenLevelChip(t *testing.T) {
 	}
 }
 
-// TestValveAutoCloseTimeChip ports SetAutoCloseTimeNoIntegerOverflow and
-// the TimeSync rules of OpenValve/CloseValve (:243-247, :350-354,
-// :391-413): an Open sets AutoCloseTime to the Matter time plus the
-// opening's duration (the request's, else DefaultOpenDuration) in
-// epoch-us, without overflow; a null duration or an unsynchronized time
-// leaves it null; a Close clears it.
+// TestValveAutoCloseTimeChip ports SetAutoCloseTimeNoIntegerOverflow and the
+// TimeSync rules of OpenValve/CloseValve
+// (ValveConfigurationAndControlCluster.cpp:243-247, :350-354, :391-413): an
+// Open sets AutoCloseTime to the Matter time plus the opening's duration (the
+// request's, else DefaultOpenDuration) in epoch-us, without overflow; a null
+// duration or an unsynchronized time leaves it null; a Close clears it.
 func TestValveAutoCloseTimeChip(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -278,8 +281,8 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 // TestValveTimeSyncTakesTheNodesTime: a TS valve without a time leaves
 // AutoCloseTime null, as connectedhomeip's SetAutoCloseTime does while
 // the node's TimeSynchronization has no time
-// (ValveConfigurationAndControlCluster.cpp:391-400, CodegenIntegration.cpp:
-// 46-58 at 6170af84); AttachMatterTime is its one input of the time, and
+// (ValveConfigurationAndControlCluster.cpp:391-400, valve-configuration-and-control-server/CodegenIntegration.cpp:
+// 46-58 at 043d5633); AttachMatterTime is its one input of the time, and
 // a nil attach changes nothing.
 func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 	t.Parallel()
@@ -321,7 +324,7 @@ func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 }
 
 // TestValveAutoCloseTimeFollowsTheMatterTime ports chip's UpdateAutoCloseTime
-// (ValveConfigurationAndControlCluster.cpp:415-423 at 6170af84), which the
+// (ValveConfigurationAndControlCluster.cpp:415-423 at 043d5633), which the
 // reference application's UTCTimeAvailabilityChanged calls
 // (examples/all-clusters-app/linux/ValveControlDelegate.cpp:70-73): when
 // the Matter time moves, AutoCloseTime becomes the new time plus

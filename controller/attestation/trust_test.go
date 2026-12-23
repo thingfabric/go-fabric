@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation_test
 
@@ -20,13 +20,13 @@ type onlineStore struct {
 	revoked bool
 }
 
-func (o *onlineStore) IsRevoked(_ context.Context, akid, _ []byte, _ string) (bool, error) {
+func (o *onlineStore) IsRevoked(_ context.Context, akid, _, _ []byte) (bool, error) {
 	o.asked = append(o.asked, akid)
 	return o.revoked, nil
 }
 
 func TestTrustModes(t *testing.T) {
-	snap := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}}
+	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	online := &onlineStore{revoked: true}
 
 	// None is the Unchecked store, whatever the snapshot and the online
@@ -60,12 +60,12 @@ func TestTrustModes(t *testing.T) {
 
 	// The snapshot holds the root, yet the revocation question goes to
 	// the online store: the snapshot never short-circuits the CRL path.
-	revoked, err := prod.IsRevoked(context.Background(), secattestation.TestPAAFFF1SKID, []byte{1}, "DN")
+	revoked, err := prod.IsRevoked(context.Background(), secattestation.TestPAAFFF1SKID, []byte{1}, []byte("DN"))
 	if err != nil || !revoked || len(online.asked) != 1 || !bytes.Equal(online.asked[0], secattestation.TestPAAFFF1SKID) {
 		t.Fatalf("revocation: %v %v %d", revoked, err, len(online.asked))
 	}
 	// Without an online store nothing is revoked (no CRL is known offline).
-	if revoked, err := mustTrust(t, attestation.Production, snap, nil).IsRevoked(context.Background(), []byte{1}, []byte{1}, ""); revoked || err != nil {
+	if revoked, err := mustTrust(t, attestation.Production, snap, nil).IsRevoked(context.Background(), []byte{1}, []byte{1}, nil); revoked || err != nil {
 		t.Fatalf("offline revocation: %v %v", revoked, err)
 	}
 
@@ -88,7 +88,7 @@ func TestTrustModes(t *testing.T) {
 // names no zero mode.
 func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
 	t.Parallel()
-	snap := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}}
+	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	var unset attestation.TrustMode
 	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99), attestation.TrustMode(-1)} {
 		if store, err := attestation.Trust(mode, snap, nil); err == nil || store != nil {
@@ -118,7 +118,7 @@ func mustTrust(t *testing.T, mode attestation.TrustMode, snapshot, online attest
 // errRevoker is a layer whose revocation lookup fails.
 type errRevoker struct{ attestation.StaticStore }
 
-func (*errRevoker) IsRevoked(_ context.Context, _, _ []byte, _ string) (bool, error) {
+func (*errRevoker) IsRevoked(_ context.Context, _, _, _ []byte) (bool, error) {
 	return false, errLookup
 }
 
@@ -148,7 +148,7 @@ func TestLayeredRevocationAsksEveryLayer(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			online := &onlineStore{revoked: true}
-			revoked, err := c.store(online).IsRevoked(context.Background(), []byte{7}, []byte{1}, "DN")
+			revoked, err := c.store(online).IsRevoked(context.Background(), []byte{7}, []byte{1}, []byte("DN"))
 			if err != nil || !revoked || len(online.asked) != 1 {
 				t.Fatalf("IsRevoked = %v, %v (online asked %d), want true, nil (asked 1)", revoked, err, len(online.asked))
 			}
@@ -160,14 +160,14 @@ func TestLayeredRevocationAsksEveryLayer(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		for _, s := range []attestation.PAAStore{snap, attestation.Layered{snap, attestation.Layered{snap}}} {
-			if revoked, err := s.IsRevoked(ctx, []byte{7}, []byte{1}, "DN"); !errors.Is(err, context.Canceled) {
+			if revoked, err := s.IsRevoked(ctx, []byte{7}, []byte{1}, []byte("DN")); !errors.Is(err, context.Canceled) {
 				t.Fatalf("%T: IsRevoked = %v, %v, want context.Canceled", s, revoked, err)
 			}
 		}
 	})
 	t.Run("error in a later layer", func(t *testing.T) {
 		l := attestation.Layered{&onlineStore{}, &errRevoker{}}
-		if revoked, err := l.IsRevoked(context.Background(), []byte{7}, []byte{1}, "DN"); !errors.Is(err, errLookup) {
+		if revoked, err := l.IsRevoked(context.Background(), []byte{7}, []byte{1}, []byte("DN")); !errors.Is(err, errLookup) {
 			t.Fatalf("IsRevoked = %v, %v, want errLookup", revoked, err)
 		}
 	})

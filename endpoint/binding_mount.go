@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -25,16 +24,16 @@ const bindingClusterID datatype.ClusterID = 0x001E
 // states Binding as "Simple & Client", and the Client condition holds for
 // a declared client application cluster a binding may direct — matter.js
 // ResolvedEndpoint.hasBindableApplicationClient
-// (packages/model/src/logic/device-types/ResolvedEndpoint.ts:120-139),
+// (packages/model/src/logic/device-types/ResolvedEndpoint.ts:129-139),
 // which ownStructuralConditionsOf turns into the condition
-// (ConditionAssertions.ts:600-602). The conditions are those the
+// (ConditionAssertions.ts:623-625). The conditions are those the
 // endpoint's own device types and client declarations decide (Node, App,
 // Simple, Dynamic, Client); Base's requirement is evaluated against them,
 // not hand-coded. A device type the schema does not define decides
 // nothing; an endpoint listing none it defines is not judged.
 func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype.ClusterID) bool {
 	l := deviceTypeLookups()
-	conds := map[string]bool{}
+	conds := nameSet{}
 	known := false
 	for _, id := range deviceTypes {
 		dt, ok := schema.DeviceTypeDefinitionOf(id)
@@ -42,34 +41,24 @@ func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype
 			continue
 		}
 		known = true
-		switch dt.Classification {
-		case schema.DeviceClassNode:
-			conds[condNode] = true
-		case schema.DeviceClassApplication:
-			conds[condApp] = true
-		case schema.DeviceClassSimple:
-			conds[condApp], conds[condSimple] = true, true
-		case schema.DeviceClassDynamic:
-			conds[condApp], conds[condDynamic] = true, true
-		default:
-		}
+		conds.add(classConditions(dt)...)
 	}
 	if !known {
 		return false
 	}
 	for _, c := range clients {
 		if l.m.classification(c) == schema.ClusterClassApplication && l.m.bindable(c) {
-			conds[condClient] = true
+			conds.add(schema.ConditionClient)
 		}
 	}
 	for _, base := range l.m.base {
-		all, _ := l.knownNames(base, 0, false)
+		known := l.known(reqScope{dt: base})
 		for i := range base.Requirements {
 			r := &base.Requirements[i]
 			if r.Element != schema.RequirementServerCluster || !r.Referent.Resolved || r.Referent.ID != uint32(bindingClusterID) {
 				continue
 			}
-			if l.requirementApplicability(r, conds, all) == spec.ApplicabilityMandatory {
+			if l.requirementApplicability(r, conds, known) == schema.ApplicabilityMandatory {
 				return true
 			}
 		}

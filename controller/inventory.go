@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -30,6 +30,10 @@ type InventoryEntry struct {
 	Node *client.Node
 	// NodeID is its node id on the fabric.
 	NodeID datatype.NodeID
+	// DecommissionUnfinished is client.Node.DecommissionUnfinished: the
+	// node's removal began and its end is not known, so [New] did not start
+	// it.
+	DecommissionUnfinished bool
 	// Label is the node's NodeLabel, the name its user gave it; "" when
 	// unset or not read yet.
 	Label string
@@ -91,7 +95,7 @@ func (c *Controller) Inventory() []InventoryEntry {
 		if !ok {
 			continue
 		}
-		e := InventoryEntry{Node: n, NodeID: addr.NodeID}
+		e := InventoryEntry{Node: n, NodeID: addr.NodeID, DecommissionUnfinished: n.DecommissionUnfinished()}
 		rec := n.Record()
 		if rec.VendorID != nil {
 			e.VendorID = *rec.VendorID

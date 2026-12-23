@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -150,7 +150,7 @@ func (d *scriptedDevice) run() {
 		if err != nil {
 			continue
 		}
-		plain, _, err := d.ch.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+		plain, _, err := d.ch.Decrypt(&hdr, b[hl:])
 		if err != nil {
 			continue
 		}
@@ -184,9 +184,9 @@ func (d *scriptedDevice) send(proto message.ProtocolHeader, payload []byte) {
 	d.counter++
 	hdr := message.Header{SessionID: datatype.SessionID(d.session), MessageCounter: 0x1000 + d.counter}
 	d.mu.Unlock()
-	sealed, err := d.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
+	sealed, err := d.ch.Encrypt(&hdr, append(headerBytes(proto), payload...))
 	if err != nil {
 		return
 	}
-	go d.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(deviceAddr))
+	go d.mgr.HandleMessage(append(headerBytes(hdr), sealed...), route.FromUDPAddr(deviceAddr))
 }

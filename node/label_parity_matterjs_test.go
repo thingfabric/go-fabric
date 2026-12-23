@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
 // The ports of matter.js's label server tests, by meaning, on fabrictest:
 // packages/node/test/behaviors/user-label/UserLabelServerTest.ts at
-// db91886c (TestUserLabelServerParity) and
+// effbe2151 (TestUserLabelServerParity) and
 // packages/node/test/behaviors/fixed-label/FixedLabelServerTest.ts at
-// db91886c (TestFixedLabelServerParity). Both drive a commissioned
+// effbe2151 (TestFixedLabelServerParity). Both drive a commissioned
 // device's OnOffLight over the wire — REPLACE_ALL, REPLACE_ALL followed by
 // ADD, hand-made TLV — so they live here and not beside the servers in
 // cluster/core: the list-append and BUSY rules are the Interaction Model's
@@ -36,7 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// userLabels is labels (UserLabelServerTest.ts:30-32 at db91886c).
+// userLabels is labels (UserLabelServerTest.ts:30-32 at effbe2151).
 func userLabels(count int) []userlabeldef.LabelStruct {
 	out := make([]userlabeldef.LabelStruct, count)
 	for i := range out {
@@ -45,7 +45,7 @@ func userLabels(count int) []userlabeldef.LabelStruct {
 	return out
 }
 
-// labelPair is labelDevice (UserLabelServerTest.ts:43-80 at db91886c): a
+// labelPair is labelDevice (UserLabelServerTest.ts:43-80 at effbe2151): a
 // commissioned device whose OnOffLight carries the cluster under test, and
 // the ways to write and read it as a controller does.
 type labelPair struct {
@@ -57,7 +57,7 @@ type labelPair struct {
 // is added on every start of the node (Topology.Prepare), so a test that
 // replaces lp.light while the device is down restarts it with a new light
 // of the same key — matter.js's site.addNode with a new
-// lightWithLabels() on the same storage (UserLabelServerTest.ts:346-353).
+// lightWithLabels() on the same storage (UserLabelServerTest.ts:356-363).
 func newLabelPair(t *testing.T, decl device.Declaration) *labelPair {
 	t.Helper()
 	site := quietSite(t)
@@ -86,7 +86,7 @@ func (lp *labelPair) newLight(t *testing.T, decl device.Declaration) *device.OnO
 }
 
 // userLabelPair is labelDevice with lightWithLabels(maxLabels)
-// (UserLabelServerTest.ts:34-40 at db91886c); maxLabels 0 is the server's
+// (UserLabelServerTest.ts:34-40 at effbe2151); maxLabels 0 is the server's
 // default.
 func userLabelPair(t *testing.T, maxLabels int) *labelPair {
 	t.Helper()
@@ -110,10 +110,10 @@ func (lp *labelPair) path(cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: lp.ep, Cluster: cluster, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-// write is labelDevice.write (:55-59): the controller's write of value,
+// write is labelDevice.write (UserLabelServerTest.ts:55-59): the controller's write of value,
 // as one REPLACE_ALL with chunking off (replaceAll, :87-89) or as an
 // empty REPLACE_ALL followed by one ADD per entry (replaceAllThenAppend,
-// :92-94); it returns the status of each write path in order.
+// :92-94); it returns the statuses as the device answered them.
 func (lp *labelPair) write(t *testing.T, cluster datatype.ClusterID, value spec.Encodable, chunkLists bool) interaction.WriteStatuses {
 	t.Helper()
 	ctx := parityCtx(t)
@@ -141,7 +141,7 @@ func (lp *labelPair) replaceAllThenAppend(t *testing.T, value []userlabeldef.Lab
 	return lp.write(t, userlabeldef.ClusterID, spec.List[userlabeldef.LabelStruct](value), true)
 }
 
-// rawWrite is rawWrite (:105-117): write paths with hand-made TLV, past
+// rawWrite is rawWrite (UserLabelServerTest.ts:107-117): write paths with hand-made TLV, past
 // the controller's own formulation; an element of writes is a REPLACE_ALL
 // of a rawLabels list or an ADD of one rawLabel.
 func (lp *labelPair) rawWrite(t *testing.T, writes ...spec.Encodable) []contract.Status {
@@ -169,12 +169,12 @@ func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes
 	return out
 }
 
-// stored is labelDevice.stored (:52): the labels the device holds.
+// stored is labelDevice.stored (UserLabelServerTest.ts:52): the labels the device holds.
 func (lp *labelPair) stored() []userlabeldef.LabelStruct {
 	return lp.light.UserLabel().Get(context.Background()).LabelList
 }
 
-// read is labelDevice.read (:62-78): LabelList over the wire.
+// read is labelDevice.read (UserLabelServerTest.ts:62-78): LabelList over the wire.
 func (lp *labelPair) read(t *testing.T) []userlabeldef.LabelStruct {
 	t.Helper()
 	values, err := fabrictest.ReadCluster(parityCtx(t), lp.pair, lp.ep, userlabeldef.ClusterID)
@@ -187,7 +187,7 @@ func (lp *labelPair) read(t *testing.T) []userlabeldef.LabelStruct {
 
 // rawLabel is one LabelStruct with neither length limit nor mandatory
 // field: UnconstrainedLabel, LabelWithoutValue and LabelWithoutLabel
-// (:97-99); a nil field is left out.
+// (UserLabelServerTest.ts:97-99); a nil field is left out.
 type rawLabel struct{ label, value *string }
 
 func (r rawLabel) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -203,7 +203,7 @@ func (r rawLabel) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 func entry(label, value string) rawLabel { return rawLabel{label: &label, value: &value} }
 
-// rawLabels is TlvArray(UnconstrainedLabel) (replaceAllWith, :119-122).
+// rawLabels is TlvArray(UnconstrainedLabel) (replaceAllWith, UserLabelServerTest.ts:119-122).
 type rawLabels []rawLabel
 
 func (r rawLabels) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -251,8 +251,8 @@ var (
 	labelOnly, valueOnly = "a", "a"
 )
 
-// TestUserLabelServerParity ports UserLabelServerTest.ts at db91886c: the
-// UserLabel server (UserLabelServer.ts at db91886c) behind a commissioned
+// TestUserLabelServerParity ports UserLabelServerTest.ts at effbe2151: the
+// UserLabel server (UserLabelServer.ts at effbe2151) behind a commissioned
 // device, written as a controller writes it.
 func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtest commissions a device on the shared test site; parallel subtests would wait for a site slot this test holds
 	t.Parallel()
@@ -297,9 +297,9 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), e)
 	})
 
-	// "list length limit" (:172-223): a LabelList longer than maxLabels is
-	// RESOURCE_EXHAUSTED (UserLabelServer.ts:24-31 at db91886c), maxLabels
-	// 255 by default (:39).
+	// "list length limit" (UserLabelServerTest.ts:175-223): a LabelList longer than maxLabels is
+	// RESOURCE_EXHAUSTED (UserLabelServer.ts:24-31 at effbe2151), maxLabels
+	// 255 by default (UserLabelServer.ts:39).
 	t.Run("accepts exactly 4 entries when maxLabels is the spec minimum", func(t *testing.T) {
 		lp := userLabelPair(t, 4)
 		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(4))), success)
@@ -335,7 +335,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		}
 	})
 
-	// "LabelStruct constraints" (:225-294): a 17-character label or value
+	// "LabelStruct constraints" (UserLabelServerTest.ts:226-304): a 17-character label or value
 	// is CONSTRAINT_ERROR in a REPLACE_ALL and in an ADD.
 	for _, c := range []struct {
 		name  string
@@ -359,7 +359,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		})
 	}
 
-	// :255-263 at b25ed960 (#4995): the bound counts UTF-8 bytes, so a
+	// UserLabelServerTest.ts:255-263 at effbe2151 (#4995): the bound counts UTF-8 bytes, so a
 	// label of nine "é" — nine characters, 18 bytes — is over it.
 	t.Run("rejects a label of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
@@ -369,7 +369,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	})
 
 	// Value is mandatory: matter.js refuses an entry without it, where chip
-	// decodes it as empty (:255-256).
+	// decodes it as empty (UserLabelServerTest.ts:265-276).
 	t.Run("rejects an entry without value in a REPLACE_ALL", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		expectStatuses(t, lp.rawWrite(t, rawLabels{{label: &labelOnly}}), []contract.Status{contract.StatusConstraintError})
@@ -392,12 +392,12 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
-	// "write rules of the interaction model" (:296-331).
+	// "write rules of the interaction model" (UserLabelServerTest.ts:306-341).
 	t.Run("answers a lone ADD to a non-empty list with BUSY and keeps the list", func(t *testing.T) {
 		// matter.js answers an ADD not preceded by a write path to the same
 		// attribute in the same interaction BUSY, as chip does
 		// (packages/node/src/node/server/InteractionServer.ts:516-536 at
-		// db91886c, previousProcessedAttributePath :461-463); im/write.go
+		// effbe2151, previousProcessedAttributePath :461-463); im/write.go
 		// keeps the same marker (issue 438, findings T3-P3-1 closed).
 		lp := userLabelPair(t, 0)
 		lp.replaceAll(t, userLabels(2))
@@ -406,7 +406,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), userLabels(2))
 	})
 
-	// LabelList is "RW VM": writing needs Manage (:309).
+	// LabelList is "RW VM": writing needs Manage (UserLabelServerTest.ts:319-340).
 	t.Run("refuses a writer with only Operate privilege with UNSUPPORTED_ACCESS", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
 		if err := lp.pair.Grant(parityCtx(t), datatype.PrivilegeOperate); err != nil {
@@ -416,7 +416,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 		expectLabels(t, "stored", lp.stored(), nil)
 	})
 
-	// "persistence" (:333-357): LabelList is nonvolatile. As matter.js
+	// "persistence" (UserLabelServerTest.ts:344-367): LabelList is nonvolatile. As matter.js
 	// does, the restarted node on the same store serves a new light of the
 	// same key, whose list must come back from the store.
 	for _, c := range []struct {
@@ -439,11 +439,11 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	}
 }
 
-// fixed is FIXED (FixedLabelServerTest.ts:18-21 at db91886c).
+// fixed is FIXED (FixedLabelServerTest.ts:18-21 at effbe2151).
 var fixed = []fixedlabeldef.LabelStruct{{Label: "room", Value: "bedroom 2"}, {Label: "orientation", Value: "up"}}
 
 // fixedLabelPair is addCommissionedPair with lightWithFixedLabels(FIXED)
-// (FixedLabelServerTest.ts:23-29 at db91886c).
+// (FixedLabelServerTest.ts:23-29 at effbe2151).
 func fixedLabelPair(t *testing.T) *labelPair {
 	t.Helper()
 	return newLabelPair(t, fixedLabelDecl(fixed))
@@ -458,9 +458,9 @@ func (lp *labelPair) fixedStored() []fixedlabeldef.LabelStruct {
 	return lp.light.FixedLabel().Get(context.Background()).LabelList
 }
 
-// TestFixedLabelServerParity ports FixedLabelServerTest.ts at db91886c: the
+// TestFixedLabelServerParity ports FixedLabelServerTest.ts at effbe2151: the
 // FixedLabel server, which has no logic of its own (FixedLabelServer.ts:14
-// at db91886c), behind a commissioned device.
+// at effbe2151), behind a commissioned device.
 func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subtest commissions a device on the shared test site; parallel subtests would wait for a site slot this test holds
 	t.Parallel()
 
@@ -477,7 +477,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 		}
 	})
 
-	// "R V" has no write privilege (:58-87): every write path is
+	// No one may write the attribute (FixedLabelServerTest.ts:58-87): every write path is
 	// UNSUPPORTED_WRITE, the REPLACE_ALL and each ADD alike.
 	for _, c := range []struct {
 		name  string
@@ -488,7 +488,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 			// matter.js answers a write to a non-writable attribute
 			// UNSUPPORTED_WRITE before it decodes the value
 			// (packages/protocol/src/action/server/AttributeWriteResponse.ts:238-240
-			// at db91886c); schema's read-only table carries LabelList, so
+			// at effbe2151); schema's read-only table carries LabelList, so
 			// the dispatcher refuses the ADD before it decodes the item.
 			lp := fixedLabelPair(t)
 			s := lp.write(t, fixedlabeldef.ClusterID, spec.List[fixedlabeldef.LabelStruct](fixed[:1]), c.chunk)
@@ -500,7 +500,7 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 	}
 
 	// The lone-ADD rule comes before the writability check
-	// (InteractionServer.ts:516-536 at db91886c, ahead of
+	// (InteractionServer.ts:516-536 at effbe2151, ahead of
 	// AttributeWriteResponse.ts:238-240): an ADD to the read-only list
 	// that follows no write of it is BUSY, not UNSUPPORTED_WRITE.
 	t.Run("answers a lone ADD to the read-only list with BUSY and keeps the labels", func(t *testing.T) {
@@ -511,8 +511,8 @@ func TestFixedLabelServerParity(t *testing.T) { //nolint:tparallel // each subte
 		}
 	})
 
-	// Nothing writes the application's labels to storage, so a changed
-	// application value wins after a restart (:89-91).
+	// The labels of the configuration are never stored, so the ones the node
+	// is started with count (FixedLabelServerTest.ts:89-91).
 	t.Run("takes the labels from the application after a restart", func(t *testing.T) {
 		lp := fixedLabelPair(t)
 		ctx := parityCtx(t)

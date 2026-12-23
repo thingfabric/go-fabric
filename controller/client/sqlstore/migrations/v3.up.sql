@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v3: the registry's seal canary (sqlstore.NewSealed). The
 -- reserved row sqlstore.seal_canary of matter_client_metadata carries a

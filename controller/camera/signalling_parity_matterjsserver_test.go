@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -24,7 +24,7 @@ import (
 // connection's candidates by client_session_key is go-fabric-server's.
 
 // sigCandidateOfBytes is a candidate whose estimated size in a send is
-// exactly bytes (StartingSessionSignallingTest.ts:26-29, matterjs-server
+// exactly bytes (StartingSessionSignallingTest.ts:27-29, matterjs-server
 // at 0bd06f2).
 func sigCandidateOfBytes(bytes int, label string) wpdef.ICECandidateStruct {
 	pad := max(bytes-iceCandidateFramingBytes-len(label), 0)
@@ -43,8 +43,8 @@ func sigLabels(sends [][]wpdef.ICECandidateStruct) [][]string {
 
 // sigService is a service that routes signals to the sessions it holds.
 func sigService() *Service {
-	s := &Service{life: context.Background(), sessions: map[sessionKey]*Session{}, m: newManager(&fakeIO{}, nil, nil)}
-	s.ps = &providerSessions{offers: map[providerKey]*sentOffer{}}
+	s := &Service{life: context.Background(), sessions: map[sessionKey]*Session{}, m: newManager(&fakeIO{}, &fakeIO{}, &heardEvents{}, nil, nil)}
+	s.ps = &providerSessions{records: map[sessionKey]sessionRecord{}}
 	return s
 }
 
@@ -55,7 +55,7 @@ func TestSignallingHoldParityMatterjsServer(t *testing.T) {
 	t.Run("holds an event of the started session only for its node, endpoint and id", func(t *testing.T) {
 		s := sigService()
 		sess := &Session{box: newMailbox(life, nil)}
-		s.sessions[sessionKey{5, 1, 7}] = sess
+		s.sessions[sessionKey{target{5, 1}, 7}] = sess
 		var elsewhere []wrdef.WebRTCSessionStruct
 		s.cfg.Observer.Signal = func(_ context.Context, sig controller.CameraSignal) { elsewhere = append(elsewhere, sig.Session) }
 		for _, other := range []wrdef.WebRTCSessionStruct{{Id: 7, PeerNodeId: 6, PeerEndpointId: 1}, {Id: 7, PeerNodeId: 5, PeerEndpointId: 2}, {Id: 8, PeerNodeId: 5, PeerEndpointId: 1}} {
@@ -74,7 +74,7 @@ func TestSignallingHoldParityMatterjsServer(t *testing.T) {
 		// in order; the queued candidates are the connection's.
 		s := sigService()
 		sess := &Session{box: newMailbox(life, nil)}
-		s.sessions[sessionKey{5, 1, 7}] = sess
+		s.sessions[sessionKey{target{5, 1}, 7}] = sess
 		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: 5, PeerEndpointId: 1}
 		s.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "event-1"})
 		s.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "event-2"})

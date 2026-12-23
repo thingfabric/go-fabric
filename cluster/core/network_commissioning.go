@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -20,12 +21,12 @@ import (
 )
 
 // NetworkCommissioning implements the Matter NetworkCommissioning
-// cluster (0x0031) per Matter Core Specification 1.5.1 §11.9.
-// Mandatory on the Root endpoint.
+// cluster (0x0031) per Matter Core Specification 1.5.1 §11.9 for a node
+// on Ethernet.
 //
-// go-fabric ships an Ethernet-only bridge — Wi-Fi and Thread are
-// outside scope. The cluster therefore advertises FeatureMap=ETH only
-// and rejects every WiFi / Thread command with UnsupportedCommand.
+// It advertises FeatureMap=ETH only and rejects every Wi-Fi and Thread
+// command with UnsupportedCommand; [WiFiNetworkCommissioning] and
+// [ThreadNetworkCommissioning] serve those features.
 //
 // Static reporting:
 //
@@ -40,22 +41,21 @@ type NetworkCommissioning struct {
 	mu sync.RWMutex
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped at construction so the initial version is a non-zero
+	// §7.10.3. Bumped at construction so the initial version is a non-zero
 	// sentinel (prevents DataVersionFilter=0 false-positive cache hits).
-	// Satisfies [contract.ClusterDataVersion]. Mirrors matter.js
-	// NetworkCommissioning behavior layer auto-tracking and chip
-	// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-	// ember dirty-marking mechanism.
+	// Satisfies [contract.ClusterDataVersion]. matter.js advances the
+	// version when a commit changed the state (Datasource.ts:1672-1673 at
+	// effbe2151), chip with NotifyAttributeChanged
+	// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:250-281
+	// at 043d5633).
 	dataVersion contract.DataVersionTracker
 	// changes reports Networks when a write of InterfaceEnabled moves its
 	// Connected ([NetworkCommissioning.OnAttributeChange]).
 	changes cluster.AttributeChanges
 
-	interfaceID         []byte
-	interfaceEnabled    bool
-	lastNetworkingStat  *uint8 // nullable
-	lastNetworkID       []byte // nullable
-	lastConnectErrorVal *int32 // nullable
+	// interfaceID is the interface's id, the one network of the node.
+	interfaceID      []byte
+	interfaceEnabled bool
 }
 
 // FeatureMap bits per Matter §11.9.4.
@@ -63,23 +63,6 @@ const (
 	NetworkCommFeatureWiFi     = uint32(netcommdef.FeatureWiFiNetworkInterface)
 	NetworkCommFeatureThread   = uint32(netcommdef.FeatureThreadNetworkInterface)
 	NetworkCommFeatureEthernet = uint32(netcommdef.FeatureEthernetNetworkInterface)
-)
-
-// NetworkCommissioningStatusEnum values per Matter §11.9.5.5.
-const (
-	NetworkingStatusSuccess                = uint8(netcommdef.NetworkCommissioningStatusSuccess)
-	NetworkingStatusOutOfRange             = uint8(netcommdef.NetworkCommissioningStatusOutOfRange)
-	NetworkingStatusBoundsExceeded         = uint8(netcommdef.NetworkCommissioningStatusBoundsExceeded)
-	NetworkingStatusNetworkIDNotFound      = uint8(netcommdef.NetworkCommissioningStatusNetworkIdNotFound)
-	NetworkingStatusDuplicateNetworkID     = uint8(netcommdef.NetworkCommissioningStatusDuplicateNetworkId)
-	NetworkingStatusNetworkNotFound        = uint8(netcommdef.NetworkCommissioningStatusNetworkNotFound)
-	NetworkingStatusRegulatoryError        = uint8(netcommdef.NetworkCommissioningStatusRegulatoryError)
-	NetworkingStatusAuthFailure            = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
-	NetworkingStatusUnsupportedSecurity    = uint8(netcommdef.NetworkCommissioningStatusUnsupportedSecurity)
-	NetworkingStatusOtherConnectionFailure = uint8(netcommdef.NetworkCommissioningStatusOtherConnectionFailure)
-	NetworkingStatusIPV6Failed             = uint8(netcommdef.NetworkCommissioningStatusIpv6Failed)
-	NetworkingStatusIPBindFailed           = uint8(netcommdef.NetworkCommissioningStatusIpBindFailed)
-	NetworkingStatusUnknownError           = uint8(netcommdef.NetworkCommissioningStatusUnknownError)
 )
 
 // Cluster ID + revision per Matter §11.9.
@@ -105,17 +88,11 @@ const (
 var netcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureEthernet})
 
 // Command IDs (Matter §11.9.7), kept inline rather than as constants:
-// go-fabric rejects every one (Ethernet-only). 0x00 ScanNetworks,
+// [NetworkCommissioning] rejects every one (Ethernet-only). 0x00 ScanNetworks,
 // 0x01 ScanNetworksResponse, 0x02 AddOrUpdateWiFiNetwork,
 // 0x03 AddOrUpdateThreadNetwork, 0x04 RemoveNetwork,
 // 0x05 NetworkConfigResponse, 0x06 ConnectNetwork,
 // 0x07 ConnectNetworkResponse, 0x08 ReorderNetwork.
-
-// NetworkInfoStruct mirrors Matter §11.9.5.4.
-type NetworkInfoStruct struct {
-	NetworkID []byte
-	Connected bool
-}
 
 // NetworkCommissioningConfig drives [NewNetworkCommissioning].
 type NetworkCommissioningConfig struct {
@@ -131,19 +108,7 @@ func NewNetworkCommissioning(cfg NetworkCommissioningConfig) (*NetworkCommission
 	if len(id) == 0 {
 		id = []byte("eth0")
 	}
-	// The node is on its Ethernet network from the start: the last
-	// networking outcome is Success on that network, and there was no
-	// connect error. TC-CNET-4.3 reads exactly that (steps 5-7); matter.js
-	// configures its bridge test node the same way
-	// (support/chip-testing/src/BridgeTestInstance.ts networkCommissioning:
-	// lastNetworkingStatus Success, lastNetworkId the network id).
-	success := NetworkingStatusSuccess
-	n := &NetworkCommissioning{
-		interfaceID:        append([]byte(nil), id...),
-		interfaceEnabled:   true,
-		lastNetworkingStat: &success,
-		lastNetworkID:      append([]byte(nil), id...),
-	}
+	n := &NetworkCommissioning{interfaceID: bytes.Clone(id), interfaceEnabled: true}
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 from
 	// controllers does not falsely suppress the initial cluster report.
 	// A write that changes InterfaceEnabled bumps it again (MatterWrite).
@@ -171,10 +136,8 @@ func (n *NetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, ch
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-// Returns the per-cluster monotonic counter seeded at construction.
-// Mirrors matter.js NetworkCommissioning behavior layer DataVersion
-// tracking and chip's ember dirty-marking mechanism
-// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp).
+// Returns the per-cluster monotonic counter seeded at construction, which
+// a write that changes InterfaceEnabled advances.
 func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
 }
@@ -187,27 +150,24 @@ func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 	case netcommAttrMaxNetworks:
 		return uint8(1), true
 	case netcommAttrNetworks:
-		return []NetworkInfoStruct{{
-			NetworkID: append([]byte(nil), n.interfaceID...),
+		return spec.List[netcommdef.NetworkInfoStruct]{{
+			NetworkId: bytes.Clone(n.interfaceID),
 			Connected: n.interfaceEnabled,
 		}}, true
 	case netcommAttrInterfaceEnabled:
 		return n.interfaceEnabled, true
+	// The node is on its Ethernet network from the start: the last
+	// networking outcome is Success on that network, and there was no
+	// connect error. TC-CNET-4.3 reads exactly that (steps 5-7); matter.js
+	// configures its bridge test node the same way
+	// (support/chip-testing/src/BridgeTestInstance.ts networkCommissioning:
+	// lastNetworkingStatus Success, lastNetworkId the network id).
 	case netcommAttrLastNetworkingStatus:
-		if n.lastNetworkingStat == nil {
-			return nil, true
-		}
-		return *n.lastNetworkingStat, true
+		return uint8(netcommdef.NetworkCommissioningStatusSuccess), true
 	case netcommAttrLastNetworkID:
-		if n.lastNetworkID == nil {
-			return nil, true
-		}
-		return append([]byte(nil), n.lastNetworkID...), true
+		return bytes.Clone(n.interfaceID), true
 	case netcommAttrLastConnectErrorValue:
-		if n.lastConnectErrorVal == nil {
-			return nil, true
-		}
-		return *n.lastConnectErrorVal, true
+		return nil, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return netcommInst.ReadGlobal(attrID)
 	}
@@ -239,12 +199,12 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 	return changed, nil
 }
 
-// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.4).
+// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.5).
 // Other attributes are read-only. A write that changes the value advances
 // the DataVersion — the server keeps its own, so the dispatcher does not —
 // and reports Networks; an unchanged one does neither. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c (a commit that changed a value calls advanceVersion).
+// effbe2151 (a commit that changed a value calls advanceVersion).
 //
 // It names the written attribute when [NetworkCommissioning.writeChanged] reports a change.
 func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -293,8 +253,8 @@ func netcommInterfaceEnabledOf(inst *specserver.Elements, values map[datatype.At
 	return enabled, set, nil
 }
 
-// MatterInvoke rejects every command — go-fabric ships Ethernet-only
-// and Ethernet has no commissioning surface.
+// MatterInvoke rejects every command: the Wi-Fi and the Thread server have
+// them, an Ethernet interface takes none.
 func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: NetworkCommissioning command 0x%02X not supported (Ethernet-only)", cmdID)
 }

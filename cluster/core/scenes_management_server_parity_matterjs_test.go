@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts
 // at effbe2151: an OnOff boolean scene value added and recalled over the
@@ -32,7 +32,7 @@ import (
 )
 
 // TestScenesManagementServerAddAndRecallOnOff ports "add and recall onoff
-// boolean scene value" (ScenesManagementServerTest.ts:20-98).
+// boolean scene value" (ScenesManagementServerTest.ts:78-156 at effbe2151).
 func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

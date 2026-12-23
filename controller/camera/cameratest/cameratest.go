@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package cameratest is a test camera for a host's in-process tests of
 // controller/camera: a [Camera] device to bridge into a fabrictest site,
@@ -96,7 +96,7 @@ func New(opts Options) (*Camera, error) {
 				MaxConcurrentEncoders: &encoders, MaxEncodedPixelRate: &pixelRate, MaxNetworkBandwidth: &bandwidth,
 				// The microphone and the viewport device.New requires
 				// (decision 17), matter.js's corpus values
-				// (StandardDeviceTypeCorpusTest.ts:132-137, :166 at db91886c).
+				// (StandardDeviceTypeCorpusTest.ts:132-137, :166 at effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -202,9 +202,9 @@ func NewPort() *Port {
 // AnswerAfterResponse makes the camera answer each ProvideOffer with sdp
 // as soon as the offer's response is on the wire, as chip's camera app
 // schedules its Answer once the response is out
-// (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:865-889
-// at 6170af84); "" stops it. AnsweredAfterResponse reports each such
-// Answer. A port without a [Camera] sends none.
+// (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:966-985,
+// :1241, :1293-1295 at 043d5633); "" stops it. AnsweredAfterResponse reports
+// each such Answer. A port without a [Camera] sends none.
 func (p *Port) AnswerAfterResponse(sdp string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

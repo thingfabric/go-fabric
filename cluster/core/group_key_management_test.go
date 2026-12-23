@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -63,7 +65,7 @@ func TestGKM_NewGroupKeyManagement_NilStore(t *testing.T) {
 func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 22
-	// (GroupKeyManagementServer.ts:614 at db91886c, override maxGroupsPerFabric = 22).
+	// (GroupKeyManagementServer.ts:789 at effbe2151, override maxGroupsPerFabric = 22).
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
@@ -80,7 +82,7 @@ func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 20
-	// (GroupKeyManagementServer.ts:531).
+	// (GroupKeyManagementServer.ts:788 at effbe2151, override maxGroupKeysPerFabric = 20).
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
@@ -138,7 +140,7 @@ func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 	if !ok {
 		t.Fatal("GroupTable: ok=false")
 	}
-	table := v.([]core.GroupInfoMapStruct)
+	table := v.([]gkmdef.GroupInfoMapStruct)
 	if len(table) != 0 {
 		t.Fatalf("GroupTable initial len=%d, want 0", len(table))
 	}
@@ -173,7 +175,7 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := context.Background()
 
-	req := keySetWrite(core.GroupKeySetStruct{
+	req := keySetWrite(keySet{
 		GroupKeySetID:          42,
 		GroupKeySecurityPolicy: 0,
 		EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
@@ -189,21 +191,21 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 		t.Fatalf("KeySetRead: %v", err)
 	}
 
-	kr := resp.(core.KeySetReadResponse)
-	if kr.GroupKeySet.GroupKeySetID != 42 {
-		t.Errorf("GroupKeySetID = %d, want 42", kr.GroupKeySet.GroupKeySetID)
+	kr := resp.(gkmdef.KeySetReadResponse)
+	if kr.GroupKeySet.GroupKeySetId != 42 {
+		t.Errorf("GroupKeySetID = %d, want 42", kr.GroupKeySet.GroupKeySetId)
 	}
 	if kr.GroupKeySet.GroupKeySecurityPolicy != 0 {
 		t.Errorf("GroupKeySecurityPolicy = %d, want 0", kr.GroupKeySet.GroupKeySecurityPolicy)
 	}
 	// Per spec, epoch keys must be nil in the response.
-	if kr.GroupKeySet.EpochKey0 != nil {
+	if !kr.GroupKeySet.EpochKey0.Null {
 		t.Errorf("EpochKey0 must be nil in response, got %v", kr.GroupKeySet.EpochKey0)
 	}
-	if kr.GroupKeySet.EpochKey1 != nil {
+	if !kr.GroupKeySet.EpochKey1.Null {
 		t.Errorf("EpochKey1 must be nil in response, got %v", kr.GroupKeySet.EpochKey1)
 	}
-	if kr.GroupKeySet.EpochKey2 != nil {
+	if !kr.GroupKeySet.EpochKey2.Null {
 		t.Errorf("EpochKey2 must be nil in response, got %v", kr.GroupKeySet.EpochKey2)
 	}
 }
@@ -212,10 +214,36 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
-	// matter.js GroupKeyManagementServer.ts:388-398 (db91886c): NotFound
+	// matter.js GroupKeyManagementServer.ts:524-538 at effbe2151: NotFound
 	// (review II, W6-test-17).
 	if got := statusOf(err); got != contract.StatusNotFound {
 		t.Fatalf("KeySetRead miss: %v (status 0x%02X), want NOT_FOUND", err, got)
+	}
+}
+
+// TestGKM_KeySetRead_IPKWithoutARow: on a store that holds no row for key
+// set 0 (a fabric added before AddNOC wrote one) the key set
+// KeySetReadAllIndices lists can be read, as matter.js answers it from the
+// fabric (GroupKeyManagementServer.ts:531-537 at effbe2151, the values of
+// FabricGroups.ts:37-52).
+func TestGKM_KeySetRead_IPKWithoutARow(t *testing.T) {
+	t.Parallel()
+	gkm := newGKM(t)
+	resp, err := gkm.MatterInvoke(fabricCtx(1), gkmdef.CmdKeySetReadAllIndices, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := resp.(gkmdef.KeySetReadAllIndicesResponse).GroupKeySetIds; !slices.Equal(ids, []uint16{0}) {
+		t.Fatalf("KeySetReadAllIndices = %v, want key set 0", ids)
+	}
+	resp, err = gkm.MatterInvoke(fabricCtx(1), gkmdef.CmdKeySetRead, gkmdef.KeySetReadRequest{GroupKeySetId: 0})
+	if err != nil {
+		t.Fatalf("KeySetRead(0): %v", err)
+	}
+	ks := resp.(gkmdef.KeySetReadResponse).GroupKeySet
+	if ks.GroupKeySetId != 0 || ks.GroupKeySecurityPolicy != 0 || ks.EpochStartTime0 != spec.ValueOf[uint64](0) ||
+		!ks.EpochKey0.Null || !ks.EpochKey1.Null || !ks.EpochKey2.Null || !ks.EpochStartTime1.Null || !ks.EpochStartTime2.Null {
+		t.Errorf("KeySetRead(0) = %+v, want the IPK's key set without a key", ks)
 	}
 }
 
@@ -225,7 +253,7 @@ func TestGKM_KeySetRemove(t *testing.T) {
 	ctx := context.Background()
 
 	// Write first.
-	_, _ = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
+	_, _ = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x00, keySetWrite(keySet{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 
 	// Remove.
 	_, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7})
@@ -292,7 +320,7 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 	ctx := context.Background()
 
 	for _, id := range []uint16{10, 20, 30} {
-		_, _ = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
+		_, _ = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x00, keySetWrite(keySet{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 	}
 
 	resp, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x04, nil)
@@ -302,14 +330,14 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 	// Key set 0 (the IPK) is always listed first, whether or not the
 	// store holds a row for it — matter.js keySetReadAllIndices
 	// (`groupKeySetIds.unshift(0)`).
-	allResp := resp.(core.KeySetReadAllIndicesResponse)
-	got := append([]uint16(nil), allResp.GroupKeySetIDs...)
+	allResp := resp.(gkmdef.KeySetReadAllIndicesResponse)
+	got := append([]uint16(nil), allResp.GroupKeySetIds...)
 	if len(got) == 0 || got[0] != 0 {
 		t.Fatalf("GroupKeySetIDs = %v, want key set 0 first", got)
 	}
 	slices.Sort(got[1:]) // the fake store does not order its rows
 	if want := []uint16{0, 10, 20, 30}; !slices.Equal(got, want) {
-		t.Fatalf("GroupKeySetIDs = %v, want %v", allResp.GroupKeySetIDs, want)
+		t.Fatalf("GroupKeySetIDs = %v, want %v", allResp.GroupKeySetIds, want)
 	}
 }
 
@@ -342,10 +370,10 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 //
 // matter.js injects the accessing fabric into every fabric-scoped struct
 // before the behaviour sees it
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483
-// "We always inject the current fabricIndex for writes", overwriting via
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483,
+// unconditionally on a write, overwriting via
 // packages/types/src/tlv/TlvObject.ts:309-313), and
-// GroupKeyManagementServer.ts:170-226 at db91886c #validateGroupKeyMap never
+// GroupKeyManagementServer.ts:344-399 at effbe2151 #validateGroupKeyMap never
 // compares an entry's fabricIndex with the session. AccessControl in this
 // package stamps the writer's fabric for the same reason
 // (access_control.go MatterWrite). A chip-derived controller omits the
@@ -409,14 +437,14 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 
 	cases := []struct {
 		name          string
-		gks           core.GroupKeySetStruct
+		gks           keySet
 		wantError     bool
 		wantSubstring string
 	}{
 		// ── Rejection cases ──────────────────────────────────────────────
 		{
 			name: "rule1_key0_empty",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              nil, // empty
 				EpochStartTime0:        100,
@@ -426,7 +454,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule1_starttime0_zero",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        0, // zero
@@ -442,7 +470,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 			// Because rule1 fires first on EpochKey0==nil, supply key0.
 			// EpochStartTime0 == 0 triggers both rule1 and rule2; rule1
 			// fires first but either way the sentinel substring matches.
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        0, // <= ipkDefaultEpochStartTime
@@ -452,7 +480,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule3_key1_set_starttime1_zero",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -464,7 +492,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule3_key1_set_starttime1_not_greater_than_starttime0",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        200,
@@ -476,7 +504,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule4_starttime1_set_key1_missing",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -488,7 +516,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule5_key2_set_key1_missing",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -502,7 +530,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule6_key2_set_starttime2_not_greater_than_starttime1",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -516,7 +544,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule7_starttime2_set_key2_missing",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -530,7 +558,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule8_security_policy_not_trust_first",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 1, // only TrustFirst (0) is accepted
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -542,7 +570,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		// ── Success cases ─────────────────────────────────────────────────
 		{
 			name: "accept_minimal_key0_only",
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        1,
@@ -554,7 +582,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 			// EpochStartTime1 == max64 disables slot 1 → treated as absent.
 			// Even though EpochKey1 is set in the request, the sentinel
 			// nulls it out before validation runs.
-			gks: core.GroupKeySetStruct{
+			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
 				EpochStartTime0:        100,
@@ -593,7 +621,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 // satisfy the mandatory-field validation so the request reaches
 // enforceKeySetBudget.
 func keySetWriteFields(id uint16) gkmdef.KeySetWriteRequest {
-	return keySetWrite(core.GroupKeySetStruct{
+	return keySetWrite(keySet{
 		GroupKeySetID:          id,
 		GroupKeySecurityPolicy: 0, // TrustFirst
 		EpochKey0:              make([]byte, 16),
@@ -687,7 +715,7 @@ func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 // TestGKM_KeySetWriteBudget_CrossFabricIsolation pins that the budget
 // is enforced per fabric: a fabric already at its cap must not block a
 // different fabric's KeySetWrite. Mirrors matter.js
-// GroupKeyManagementServer.ts:386-394, which filters
+// GroupKeyManagementServer.ts:512-519, which filters
 // state.groupKeySets by fabricIndex before counting — the same
 // per-fabric scoping [GroupStoreFacade.ListGroupKeySets] applies here.
 func TestGKM_KeySetWriteBudget_CrossFabricIsolation(t *testing.T) {
@@ -749,7 +777,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// Pre-populate a KeySet and a mapping for fabric 2.
-	ksBuf := keySetWrite(core.GroupKeySetStruct{
+	ksBuf := keySetWrite(keySet{
 		GroupKeySetID:          1,
 		GroupKeySecurityPolicy: 0, // TrustFirst
 		EpochKey0:              make([]byte, 16),
@@ -767,7 +795,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// Also write a mapping for fabric 3.
-	ksBuf3 := keySetWrite(core.GroupKeySetStruct{
+	ksBuf3 := keySetWrite(keySet{
 		GroupKeySetID:          2,
 		GroupKeySecurityPolicy: 0,
 		EpochKey0:              make([]byte, 16),
@@ -880,7 +908,7 @@ func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 }
 
 // TestGKM_WriteGroupKeyMapRemovesDroppedBindings pins the replace
-// semantics of Matter §11.2.10.4.1: writing the fabric-scoped
+// semantics of Matter §11.2.6.1: writing the fabric-scoped
 // GroupKeyMap list replaces it, so a binding the controller left out is
 // unbound. Applying only the entries present leaves the dropped binding
 // readable, and the next read then contradicts the write the bridge
@@ -925,11 +953,11 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 
 // TestGKM_StoredMappingToKeySet0_DroppedAtConstruction: a GroupKeyMap entry
 // that maps a group to key set 0 — the fabric's IPK, outside the entry's
-// "1 to 65535" (group-key-management.element.ts:109 at db91886c) — that
+// "1 to 65535" (group-key-management.element.ts:109 at effbe2151) — that
 // the store holds when the server is constructed is removed and logged:
 // it is not served, and an appended entry is judged with the fabric's
 // valid entries only. matter.js validates a behavior's state as it
-// initialises (ServerBehaviorBacking.ts:65-68 at db91886c), so it serves
+// initialises (ServerBehaviorBacking.ts:64-67 at effbe2151), so it serves
 // no such entry either.
 func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	t.Parallel()
@@ -969,5 +997,18 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	stored, _ := fs.ListGroupKeyMappings(ctx, fabric)
 	if slices.ContainsFunc(stored, func(m mstore.GroupKeyMapping) bool { return m.GroupKeySetID == 0 }) {
 		t.Errorf("the store still maps a group to key set 0: %+v", stored)
+	}
+}
+
+// TestGKMCommandTable: the server runs exactly the commands it describes.
+func TestGKMCommandTable(t *testing.T) {
+	t.Parallel()
+	gkm := newGKM(t)
+	admin := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+	for id := range datatype.CommandID(0x20) {
+		_, err := gkm.MatterInvoke(admin, id, nil)
+		if runs := !errors.Is(err, im.ErrUnsupportedCommand); runs != slices.Contains(gkm.MatterDescribe().AcceptedCommands, id) {
+			t.Errorf("command 0x%02X: runs %t, described %t", id, runs, !runs)
+		}
 	}
 }

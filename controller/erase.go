@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -38,7 +38,7 @@ import (
 // building a new controller on the same DB, which mints a new CA and
 // fabric and holds no peer (BD-Matter-FactoryResetEndsTheNode). Mirrors
 // matter.js ServerNode.resetStorage for a controller
-// (packages/node/src/node/ServerNode.ts:242-256: the peers first, then
+// (packages/node/src/node/ServerNode.ts:243-258: the peers first, then
 // ServerEnvironment.eraseCredentials, packages/node/src/node/server/
 // ServerEnvironment.ts:72-89, which erases the CertificateAuthority, and
 // the node store).

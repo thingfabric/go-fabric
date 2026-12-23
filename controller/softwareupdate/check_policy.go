@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package softwareupdate
 
@@ -10,13 +10,13 @@ import (
 
 // defaultCheckInterval is the period of the update check under the zero
 // [CheckPolicy] — State.updateCheckInterval's default
-// (SoftwareUpdateManager.ts:2146-2147 at db91886c, Hours(24)).
+// (SoftwareUpdateManager.ts:2162-2163 at effbe2151, Hours(24)).
 const defaultCheckInterval = 24 * time.Hour
 
 // CheckPolicy says when the manager checks for updates on its own. The
 // zero value checks every 24 hours, as matter.js does
-// (State.updateCheckInterval, SoftwareUpdateManager.ts:2146-2147 at
-// db91886c); [CheckEvery] sets another period and [CheckOnRequestOnly]
+// (State.updateCheckInterval, SoftwareUpdateManager.ts:2162-2163 at
+// effbe2151); [CheckEvery] sets another period and [CheckOnRequestOnly]
 // turns the periodic check off. A CheckPolicy is built by those two
 // functions only.
 type CheckPolicy struct {
@@ -33,7 +33,7 @@ type CheckPolicy struct {
 
 // CheckEvery checks for updates every d, the first check 5 to 10 minutes
 // after [Manager.Start] (#nodeOnline and #initializeUpdateCheck,
-// SoftwareUpdateManager.ts:284-293, :359-372 at db91886c). d must be
+// SoftwareUpdateManager.ts:285-293, :359-372 at effbe2151). d must be
 // positive: [New] refuses a policy built from another value.
 func CheckEvery(d time.Duration) CheckPolicy {
 	if d <= 0 {

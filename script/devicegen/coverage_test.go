@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -185,7 +185,7 @@ func TestMandatedUnderRefusesWhatItDoesNotEvaluate(t *testing.T) {
 // TestRequirementConstraintForms holds ingestElement's reading of a
 // requirement constraint to matter.js's ClusterRequirements.ingestElement
 // (support/codegen/src/endpoints/ClusterRequirements.ts:169-187 at
-// db91886c, read by Fable for R2-P6-par-2708): a number is taken, a
+// effbe2151, read by Fable for R2-P6-par-2708): a number is taken, a
 // non-numeric value states nothing and min / max are still tried; a form
 // the generator does not render is refused (wizard-6b §2 gen Q1).
 func TestRequirementConstraintForms(t *testing.T) {

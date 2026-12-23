@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -11,9 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/bdx"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
 
@@ -21,67 +18,60 @@ import (
 // it is asked to start fails.
 type quiesceCollectorP10 struct{}
 
-func (quiesceCollectorP10) GetSizeForIntent(context.Context, uint8) (uint64, error) {
+func (quiesceCollectorP10) LogSize(context.Context, diaglogsdef.IntentEnum) (uint64, error) {
 	return 2 * MatterDiagnosticLogsInlineCap, nil
 }
 
-func (quiesceCollectorP10) GetLogForIntent(context.Context, uint8, int) ([]byte, LogTimestamps, error) {
+func (quiesceCollectorP10) NewestLogs(context.Context, diaglogsdef.IntentEnum, int) ([]byte, LogTimestamps, error) {
 	return nil, LogTimestamps{}, ErrNoLogs
 }
 
-func (quiesceCollectorP10) StartLogCollection(context.Context, uint8) (LogSession, LogTimestamps, error) {
+func (quiesceCollectorP10) StartLogCollection(context.Context, diaglogsdef.IntentEnum) (LogSession, LogTimestamps, error) {
 	return nil, LogTimestamps{}, errors.New("no collection")
-}
-
-type quiesceOpenerP10 struct{}
-
-func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID) (bdx.Exchange, error) {
-	return nil, errors.New("no exchange")
 }
 
 // TestDiagLogsRequestWhileQuiescingIsBusy (review II, P10-test-6802): a
 // RetrieveLogsRequest for BDX that arrives while MatterClose waits — the
-// transfer it cancelled has ended (busy fell) but the quiesce has not
+// transfer it cancelled has ended (the slot is free) but the quiesce has not
 // returned — answers Busy and starts no transfer behind the quiesce's
 // cancel (R4-conc-4155). The transfer's end is set without its signal, so
 // the quiesce stays parked while the request is served.
 func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	t.Parallel()
-	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, Exchanges: quiesceOpenerP10{}}))
-	d.mu.Lock()
-	d.busy = true // a transfer runs
-	d.mu.Unlock()
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, BDX: true}))
+	_, end, free := d.claimTransfer(context.Background())
+	if !free {
+		t.Fatal("a new server's transfer slot is taken")
+	}
 
 	quiesced := make(chan struct{})
 	go func() {
 		defer close(quiesced)
 		_ = d.MatterClose(context.Background())
 	}()
-	// quiescing is set under mu, which MatterClose holds until idle.Wait
-	// releases it: seen true, the quiesce waits.
 	for {
 		d.mu.Lock()
-		q := d.quiescing
-		if q {
-			d.busy = false // the transfer ended; its signal is withheld
+		waits := d.closing > 0
+		if waits {
+			d.transfer = nil // the transfer ended; its signal is withheld
 		}
 		d.mu.Unlock()
-		if q {
+		if waits {
 			break
 		}
 		runtime.Gosched()
 	}
 
 	designator := "logs.txt"
-	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsCmdRetrieveLogsRequest, diaglogsdef.RetrieveLogsRequestRequest{
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsdef.CmdRetrieveLogsRequest, diaglogsdef.RetrieveLogsRequestRequest{
 		Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, ok := resp.(RetrieveLogsResponse); !ok || r.Status != LogStatusBusy {
+	if r, ok := resp.(diaglogsdef.RetrieveLogsResponse); !ok || r.Status != diaglogsdef.StatusBusy {
 		t.Errorf("request while the quiesce waits = %+v, want Busy", resp)
 	}
-	d.done()
+	end()
 	<-quiesced
 }

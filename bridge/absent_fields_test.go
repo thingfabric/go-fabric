@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -16,7 +16,7 @@ import (
 // whose CommandDataIB carries no CommandFields decodes through the
 // bridge's reader exactly as one carrying an empty structure: a command
 // with a mandatory field answers INVALID_COMMAND (a definition-decoded and
-// a hand-read cluster), a command whose fields are all optional gets its
+// a hand-read cluster), one with optional fields only gets its
 // decoded empty request, and a command without fields — by definition or
 // by hand reader — hands no payload on (matter.js TlvNoArguments decodes to
 // nothing, packages/types/src/tlv/TlvVoid.ts:20-22 at effbe2151).

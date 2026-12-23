@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // PushAvStreamTransport: a port of connectedhomeip
 // src/app/clusters/push-av-stream-transport-server/tests/
-// TestPushAVStreamTransportCluster.cpp and TestURLParsing.cpp at 6170af84,
-// by meaning. chip's TestPushAVStreamTransportDelegateImpl (:153-357) is
-// mockPush; its stream and zone answers (all success) are fakeStreams and
+// TestPushAVStreamTransportCluster.cpp and TestURLParsing.cpp, by meaning,
+// the cases it had at 6170af84. chip's TestPushAVStreamTransportDelegateImpl
+// is mockPush; its stream and zone answers (all success) are fakeStreams and
 // fakeZones holding the ids the cases name; TestTLSClientManagementDelegate
-// (:359-423) is fakeTLS. The server is built with PERZONESENS
-// (BitFlags<Feature>(1), :445). The two UpdateMotionZoneOptions cases
-// (:1761, :2069) are left out: the command is not in the matter.js model.
+// is fakeTLS. The server is built with PERZONESENS (BitFlags<Feature>(1)).
+// The two UpdateMotionZoneOptions cases are left out: the command is not in
+// the matter.js model.
 package camera_test
 
 import (
@@ -33,7 +33,7 @@ import (
 
 // mockPush is chip's TestPushAVStreamTransportDelegateImpl: every call
 // succeeds, a manual trigger makes the transport busy, the CMAF session
-// number is the id plus 2000 (:340-345).
+// number is the id plus 2000 (TestPushAVStreamTransportCluster.cpp:370-375).
 type mockPush struct {
 	mu          sync.Mutex
 	allocated   map[uint16]padef.TransportOptionsStruct
@@ -42,6 +42,7 @@ type mockPush struct {
 	statuses    map[uint16]padef.TransportStatusEnum
 	triggers    []*padef.TransportMotionTriggerTimeControlStruct
 	deallocated []uint16
+	modified    []padef.TLSCredentials
 	err         error
 }
 
@@ -68,9 +69,10 @@ func (m *mockPush) DeallocatePushTransport(_ context.Context, id uint16) error {
 	return nil
 }
 
-func (m *mockPush) ModifyPushTransport(_ context.Context, id uint16, o padef.TransportOptionsStruct) error {
+func (m *mockPush) ModifyPushTransport(_ context.Context, id uint16, o padef.TransportOptionsStruct, cred padef.TLSCredentials) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.modified = append(m.modified, cred)
 	if _, ok := m.allocated[id]; !ok {
 		return spec.Errorf(contract.StatusNotFound, "no stream")
 	}
@@ -110,9 +112,14 @@ func (m *mockPush) CMAFSessionNumber(_ context.Context, id uint16) (uint64, bool
 }
 
 // fakeTLS is chip's TestTLSClientManagementDelegate: every endpoint is
-// provisioned (:376-380); nullCCDID is
-// TestTLSClientManagementDelegateNullClientCertId (:411-423).
+// provisioned (TestPushAVStreamTransportCluster.cpp:472-476); nullCCDID is
+// TestTLSClientManagementDelegateNullClientCertId (:511-523).
 type fakeTLS struct{ nullCCDID bool }
+
+func (fakeTLS) MutateEndpointReferenceCount(context.Context, string, datatype.FabricIndex, uint16, int8) error {
+	return nil
+}
+func (fakeTLS) HoldEndpoints(context.Context, string, []tcldef.EndpointUse) error { return nil }
 
 func (f fakeTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16) (tcldef.TLSEndpointStruct, bool) {
 	ccdid := spec.ValueOf[uint16](4)
@@ -166,7 +173,7 @@ func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.P
 	m := newMockPush()
 	cfg := camera.PushTransportConfig{
 		Features: padef.FeaturePerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
-		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{},
+		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{}, TLSHolder: "cam",
 	}
 	for _, e := range edit {
 		e(&cfg)
@@ -182,9 +189,10 @@ func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.P
 func u8(v uint8) *uint8    { return &v }
 func u16(v uint16) *uint16 { return &v }
 
-// motionOptions are the cases' transport options (:810-875): Analysis,
-// the deprecated stream ids 1 and 2, a Motion trigger on zones 1 (5) and
-// 2 (10), CMAF of 1000 ms segments.
+// motionOptions are the cases' transport options
+// (TestPushAVStreamTransportCluster.cpp:1746-1810): Analysis, the deprecated
+// stream ids 1 and 2, a Motion trigger on zones 1 (5) and 2 (10), CMAF of
+// 1000 ms segments.
 func motionOptions() padef.TransportOptionsStruct {
 	track := "video"
 	zones := spec.ValueOf([]padef.TransportZoneOptionsStruct{
@@ -223,8 +231,8 @@ func pushCluster(err error) (uint8, bool) {
 }
 
 // AllocatePushTransportRejectsEndpointWithNullClientCertificateId
-// (:447-503): a TLS endpoint without a client certificate is
-// InvalidTLSEndpoint and allocates nothing.
+// (TestPushAVStreamTransportCluster.cpp:576-631): an endpoint that names no
+// client certificate is InvalidTLSEndpoint, and nothing is allocated.
 func TestPushAllocateRejectsNullClientCertificate(t *testing.T) {
 	p, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints = fakeTLS{nullCCDID: true} })
 	o := motionOptions()
@@ -238,9 +246,10 @@ func TestPushAllocateRejectsNullClientCertificate(t *testing.T) {
 	}
 }
 
-// TestTransportOptionsConstraints (:505-608): a motion trigger without
-// MotionZones is INVALID_COMMAND, without a SegmentDuration
-// CONSTRAINT_ERROR, then valid.
+// TestTransportOptionsConstraints
+// (TestPushAVStreamTransportCluster.cpp:1441-1544): a motion trigger without
+// MotionZones is INVALID_COMMAND, without a SegmentDuration CONSTRAINT_ERROR,
+// then valid.
 func TestPushTransportOptionsConstraints(t *testing.T) {
 	p, _ := newPush(t)
 	invoke := func(o padef.TransportOptionsStruct) error {
@@ -257,8 +266,9 @@ func TestPushTransportOptionsConstraints(t *testing.T) {
 	wantCode(t, "valid", statusOf(invoke(motionOptions())), contract.StatusSuccess)
 }
 
-// TestValidateIncomingTransportOptions_StreamCountConstraint (:610-771):
-// 17 video or 17 audio streams are CONSTRAINT_ERROR.
+// TestValidateIncomingTransportOptions_StreamCountConstraint
+// (TestPushAVStreamTransportCluster.cpp:1546-1705): 17 video or 17 audio
+// streams are CONSTRAINT_ERROR.
 func TestPushStreamCountConstraint(t *testing.T) {
 	p, _ := newPush(t)
 	o := motionOptions()
@@ -283,9 +293,9 @@ func TestPushStreamCountConstraint(t *testing.T) {
 }
 
 // Test_AllocateTransport_AllocateTransportResponse_ReadAttribute_DeallocateTransport
-// (:785-1118): the response and CurrentConnections carry the options as
-// sent, the transport inactive on fabric 1; DeallocatePushTransport
-// removes it.
+// (TestPushAVStreamTransportCluster.cpp:1721-2053): the response and
+// CurrentConnections carry the options as sent, the transport inactive on
+// fabric 1; DeallocatePushTransport removes it.
 func TestPushAllocateReadDeallocate(t *testing.T) {
 	p, m := newPush(t)
 	conn := allocatePush(t, p, motionOptions())
@@ -325,8 +335,9 @@ func TestPushAllocateReadDeallocate(t *testing.T) {
 	}
 }
 
-// Test_AllocateTransport_Persistence_DeallocateTransport (:1120-1333):
-// the connections the host persisted come back with a new server (chip's
+// Test_AllocateTransport_Persistence_DeallocateTransport
+// (TestPushAVStreamTransportCluster.cpp:2055-2272): the connections the host
+// persisted come back with a new server (chip's
 // SafeAttributePersistenceProvider is the host's here).
 func TestPushPersistence(t *testing.T) {
 	p, _ := newPush(t)
@@ -342,7 +353,8 @@ func TestPushPersistence(t *testing.T) {
 }
 
 // Test_AllocateTransport_ModifyTransport_FindTransport_FindTransportResponse
-// (:1335-1625): the modified options are what FindTransport answers.
+// (TestPushAVStreamTransportCluster.cpp:2274-2563): the modified options are
+// what FindTransport answers.
 func TestPushModifyFind(t *testing.T) {
 	p, _ := newPush(t)
 	conn := allocatePush(t, p, motionOptions())
@@ -370,8 +382,8 @@ func TestPushModifyFind(t *testing.T) {
 }
 
 // Test_AllocateTransport_SetTransportStatus_ManuallyTriggerTransport
-// (:1627-1759): the transport turns active and takes a manual trigger
-// with its motion time control.
+// (TestPushAVStreamTransportCluster.cpp:2565-2696): the transport turns
+// active and takes a manual trigger with its motion time control.
 func TestPushSetStatusTrigger(t *testing.T) {
 	p, m := newPush(t)
 	conn := allocatePush(t, p, motionOptions())
@@ -387,9 +399,9 @@ func TestPushSetStatusTrigger(t *testing.T) {
 	}
 }
 
-// TestURLParsing.cpp's TestValidateUrl cases (:479-660): the URL check of
-// AllocatePushTransport. The TestUriExtractionHelpers cases (:245-477)
-// test uriparser's own helpers and are left out.
+// TestURLParsing.cpp's TestValidateUrl cases (TestURLParsing.cpp:475-651):
+// the URL check of AllocatePushTransport. The TestUriExtractionHelpers cases
+// (:241-473) test uriparser's own helpers and are left out.
 func TestPushValidateURL(t *testing.T) {
 	cases := map[string][]struct {
 		url  string

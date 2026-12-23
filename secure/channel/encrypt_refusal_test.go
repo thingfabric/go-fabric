@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package channel
 
@@ -32,8 +32,35 @@ func TestEncryptRefusesHeadersMatterJSDoesNotEncode(t *testing.T) {
 		{"group without destination group", message.Header{SessionID: 0x1234, SessionType: message.SessionGroup, HasSourceNodeID: true, SourceNodeID: 1}, message.ErrGroupHeader},
 	} {
 		hdr := c.hdr
-		if out, err := s.Encrypt(&hdr, hdr.SecurityFlags(), []byte("x")); !errors.Is(err, c.want) || out != nil {
+		if out, err := s.Encrypt(&hdr, []byte("x")); !errors.Is(err, c.want) || out != nil {
 			t.Errorf("%s: %v, %v; want %v", c.name, out, err, c.want)
 		}
+	}
+}
+
+// TestFailedEncryptBurnsItsCounter: a counter taken for a message that is
+// not sealed after all is not handed out again, so no nonce can be used
+// twice under the key.
+func TestFailedEncryptBurnsItsCounter(t *testing.T) {
+	t.Parallel()
+	aCfg, _ := aliceBobConfigs()
+	alice, err := New(aCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seal := func(hdr *message.Header) error { _, err := alice.Encrypt(hdr, []byte("x")); return err }
+	var first, failed, next message.Header
+	if err := seal(&first); err != nil {
+		t.Fatal(err)
+	}
+	failed.HasExtension, failed.MessageExtension = true, []byte{1}
+	if err := seal(&failed); !errors.Is(err, message.ErrEncodeExtensions) {
+		t.Fatalf("a header with extensions: %v", err)
+	}
+	if err := seal(&next); err != nil {
+		t.Fatal(err)
+	}
+	if next.MessageCounter != first.MessageCounter+2 {
+		t.Errorf("counters %d and %d around a failed Encrypt, want one left out", first.MessageCounter, next.MessageCounter)
 	}
 }

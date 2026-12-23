@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -126,7 +126,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 		Cluster: 0x001F, Attribute: 0x0001,
 	}
 	// Vendor-opaque octet string. Must itself decode as a well-formed TLV
-	// List (matter.js AccessControlServer.ts:424-441
+	// List (matter.js AccessControlServer.ts:414-431
 	// extensionEntryValidator) — a minimal empty List (0x17 open, 0x18
 	// EndOfContainer) satisfies that while still exercising the same
 	// decode-then-write seam this test targets.
@@ -171,6 +171,10 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 // MatterWrite to accept the decoded value, not to persist it.
 type fakeGroupStore struct{}
 
+func (fakeGroupStore) ListFabrics(context.Context) ([]matterstore.FabricRecord, error) {
+	return []matterstore.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 func (fakeGroupStore) UpsertGroupKeySet(context.Context, matterstore.GroupKeySet) error { return nil }
 
 func (fakeGroupStore) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (matterstore.GroupKeySet, error) {
@@ -197,12 +201,16 @@ func (fakeGroupStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIn
 	return nil
 }
 
+func (fakeGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]matterstore.GroupTableEntry, error) {
+	return nil, nil
+}
+
 func (fakeGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]matterstore.GroupKeyMapping, error) {
 	return nil, nil
 }
 
 // fakeACLStore is a no-op ACLStoreFacade.
-type fakeACLStore struct{}
+type fakeACLStore struct{ noACLExtensions }
 
 func (fakeACLStore) ListACL(context.Context, datatype.FabricIndex) ([]matterstore.ACLEntry, error) {
 	return nil, nil
@@ -210,4 +218,9 @@ func (fakeACLStore) ListACL(context.Context, datatype.FabricIndex) ([]matterstor
 
 func (fakeACLStore) ReplaceACL(context.Context, datatype.FabricIndex, []matterstore.ACLEntry) error {
 	return nil
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (fakeACLStore) ListFabrics(context.Context) ([]matterstore.FabricRecord, error) {
+	return []matterstore.FabricRecord{{FabricIndex: 1}, {FabricIndex: 2}}, nil
 }

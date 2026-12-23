@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command reference-bridge is a runnable Matter bridge assembled from
 // go-fabric's public API.
@@ -91,7 +91,7 @@ func main() {
 // flags are the daemon's command line.
 type flags struct {
 	dbPath, listen, tcp, label, salt, logLevel     string
-	appPipe, enableKey, otaDir, dcl                string
+	appPipe, enableKey, otaDir, dcl, thObserve     string
 	attestationDir, metricsExpvar                  string
 	wifiSimSSIDs                                   string
 	otbr, sealKey                                  string
@@ -102,6 +102,7 @@ type flags struct {
 	otaProvider, media, mediaMessages, lightSwitch bool
 	icdLIT, bridgeSim                              bool
 	tlsSim, cameraSim, jointFabricSim              bool
+	fabricSyncSim                                  bool
 	camera                                         cameraOptions
 	icdIdleSeconds, icdActiveMillis                uint
 	thermostatSchedules, metricsAnyAddress         bool
@@ -131,6 +132,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.advertise, "advertise", true, "publish the commissionable mDNS record (false = no discovery, direct address only)")
 	flag.StringVar(&f.logLevel, "log-level", "info", "debug, info, warn or error")
 	flag.StringVar(&f.appPipe, "app-pipe", "", "TESTING ONLY: named pipe of CHIP-style JSON test commands (button presses, sensor values, …); see control.go")
+	flag.StringVar(&f.thObserve, "th-observe", "", "TESTING ONLY: append the commands served by GeneralCommissioning and OperationalCredentials with their fields to this file, one JSON object per line, for the certification cases that prove a controller by what this daemon received; the fields include a fabric's identity protection key; see observe.go")
 	flag.StringVar(&f.enableKey, "enable-key", "", "TESTING ONLY: 16-byte hex test enable key that arms GeneralDiagnostics TestEventTrigger, or @file holding it; see control.go")
 	flag.BoolVar(&f.osHostName, "mdns-os-hostname", false, "TESTING ONLY: advertise the OS host name as SRV target instead of the MAC-derived one, for a test host whose LAN interface has no IPv6")
 	flag.StringVar(&f.otaDir, "ota-dir", "", "directory OTA images are downloaded to (default: an \"ota\" directory beside --db)")
@@ -147,7 +149,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.thermostatSchedules, "thermostat-schedules", false, "serve MatterScheduleConfiguration (week programs) on the demo thermostat; off by default until a live ecosystem pairing is verified (issue #273); see fleet_climate.go")
 	flag.BoolVar(&f.tcRequired, "tc-required", false, "TESTING ONLY: serve GeneralCommissioning's TermsAndConditions feature with version 1 and acknowledgement bit 1 required — what the CSA's CGEN cases expect as PIXIT.CGEN.TCRevision / RequiredTCAcknowledgements — and enable the extension "+termsAndConditionsRow+"; a commissioner then has to send SetTCAcknowledgements before CommissioningComplete (chip-tool pairing --tc-acknowledgements 1 --tc-acknowledgements-version 1); see surface.go")
 	flag.BoolVar(&f.timeSyncFull, "timesync-full", false, "serve the root TimeSynchronization with the TimeZone, NTPClient and TimeSyncClient features (node.TimeSynchronizationFeatures) and enable the extension "+timeSyncRow+", for the TIMESYNC certification cases; the node's UTC stays the host clock, offset by SetUTCTime — no time source is simulated and no NTP server runs, so NTPServer is not declared; see timesync.go")
-	flag.BoolVar(&f.unitTesting, "unit-testing", false, "TESTING ONLY: serve CHIP's UnitTesting cluster (0xFFF1FC05; floatSingle, octetString, structAttr, listLongOctetString) on the Aggregator, endpoint 1, as matter.js's all-clusters test app serves it, for the data-type steps of TC-IDM-3.1 and TC-IDM-4.1 and the manufacturer-specific cluster TC-IDM-2.1 looks for; see unit_testing.go")
+	flag.BoolVar(&f.unitTesting, "unit-testing", false, "TESTING ONLY: serve CHIP's UnitTesting cluster (0xFFF1FC05; floatSingle, octetString, structAttr, listLongOctetString) on the Aggregator, endpoint 1, as matter.js's all-clusters test app serves it, for TC-IDM-3.1 and TC-IDM-4.1, whose steps write one attribute per data type, and for TC-IDM-2.1, which looks for a manufacturer-specific cluster; see unit_testing.go")
 	flag.StringVar(&f.extensions, "extensions", "", "comma-separated \"Ahead of matter.js\" register IDs to enable (surface.Policies.Extensions, notes/parity/by_design.md), on the node and every device; an unknown ID stops the daemon with the list of known ones; see surface.go")
 	flag.StringVar(&f.otbr, "otbr", "", "add a ThreadBorderRouter endpoint over the OpenThread Border Router's REST API at this URL (\"http://[fd00::1]:8081\"); off when empty; see otbr.go")
 	flag.BoolVar(&f.media, "media", false, "TESTING ONLY: add a simulated video player (CastingVideoPlayer) and content app (ContentApp) after chip's tv-app, for the media certification families; see media.go")
@@ -165,6 +167,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.camera.testVideoSource, "camera-test-videosrc", false, "TESTING ONLY, with --camera-sim: capture snapshots from a test pattern, as chip's camera-app does with the same switch (without it the simulated camera has no video device); see camera.go")
 	flag.BoolVar(&f.camera.testAudioSource, "camera-test-audiosrc", false, "TESTING ONLY, with --camera-sim: chip's camera-app switch to a test audio source; accepted, nothing observable changes (no audio is captured); see camera.go")
 	flag.BoolVar(&f.jointFabricSim, "jointfabric-sim", false, "TESTING ONLY: add a JointFabricAdministrator endpoint (Joint Fabric Datastore and Administrator) whose member-node synchronisation is simulated, and turn on the node's client stack for its commissioner reach, for the Joint Fabric certification families; see jointfabric.go")
+	flag.BoolVar(&f.fabricSyncSim, "fabric-sync-sim", false, "TESTING ONLY: act as a fabric-synchronizing administrator — CommissionerControl on the Aggregator, and a controller in this process whose nodes are bridged — driven by the app-pipe commands FabricSyncApprove, FabricSyncPairDevice, FabricSyncAddBridge, FabricSyncSyncFrom and FabricSyncRemoveDevice, for the CCTRL, ECOINFO and MCORE_FS certification cases; its fabric lives in memory; see fabric_sync.go")
 	flag.BoolVar(&f.dumpSurface, "dump-surface", false, "print the node's served surface — the assembled effective surface of the root, the Aggregator and every endpoint, the clusters the endpoint assembler mounts included, the surface policies' digest, the selected profiles, the effective level and its origin (explicit, profile <name> or pin) and every decision (package surface) — as JSON on stdout and exit, composed as the other flags say on an in-memory store and assembled by starting the node on a loopback UDP port the system assigns, then stopping it: no mDNS record is published and the --db store is not opened; see surface.go")
 	flag.Parse()
 	if err := passcodeFromEnv(flag.CommandLine); err != nil {
@@ -208,7 +211,7 @@ func checkFlags(f flags) (passcode uint32, discriminator uint16, err error) {
 		return 0, 0, errors.New("--icd-idle-mode-duration and --icd-active-mode-duration-ms need --icd-lit")
 	}
 	// IdleModeDuration is 1 s to 18 h, ActiveModeDuration at most the idle
-	// duration (node.ICDConfig, Core § 9.17.6).
+	// duration (node.ICDConfig, Core § 9.16.6.1, § 9.16.6.2).
 	if f.icdLIT && (f.icdIdleSeconds < 1 || f.icdIdleSeconds > 64800 || f.icdActiveMillis > f.icdIdleSeconds*1000) {
 		return 0, 0, fmt.Errorf("--icd-idle-mode-duration %d s must be 1 to 64800 and --icd-active-mode-duration-ms %d at most it", f.icdIdleSeconds, f.icdActiveMillis)
 	}
@@ -253,6 +256,15 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 
 	if err := serveMetrics(ctx, f.metricsExpvar, f.metricsAnyAddress, logger); err != nil {
 		return fmt.Errorf("--metrics-expvar: %w", err)
+	}
+	if devices.fabricSync != nil {
+		// The simulated administrator's own controller, beside the node.
+		ctrl, stopController, err := openFabricSyncController(ctx, logger)
+		if err != nil {
+			return fmt.Errorf("--fabric-sync-sim: %w", err)
+		}
+		defer stopController()
+		devices.fabricSync.use(ctrl)
 	}
 	if err := n.Start(ctx); err != nil {
 		return err
@@ -374,6 +386,9 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 			}
 		}
 	}
+	if err := applyObserver(&cfg, f, dump, logger); err != nil {
+		return nil, nil, err
+	}
 	if f.media {
 		// The video player and content app (media.go), TESTING ONLY.
 		if devices.media, err = newDemoMedia(ctx, policies, logger, f.mediaMessages); err != nil {
@@ -417,6 +432,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		devices.jointFabric = newDemoJointFabric(policies, logger)
 		applyJointFabric(&cfg)
 	}
+	applyFabricSync(&cfg, f, devices, logger)
 	if f.tlsSim {
 		// The root's TLS clusters over a software key store (tls.go),
 		// TESTING ONLY.
@@ -506,6 +522,9 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	}
 	if devices.jointFabric != nil {
 		devices.jointFabric.attach(n.Store())
+	}
+	if devices.fabricSync != nil {
+		devices.fabricSync.attach(n)
 	}
 	devices.thermostat.attachStore(store.NewThermostatPresetStore(n.Store(), thermostatStoreKey), n.Store())
 
@@ -604,14 +623,14 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 // consents and applies an image in place (ota.go), so the requestor
 // declares CanConsent, and it waits 250 ms after an announcement instead
 // of matter.js's random 1-600 s — the matter.js cert requestor's wait
-// (OtaRequestorTestInstance.ts:65, :327-335) and its canConsent: true
-// (:337-340).
+// (OtaRequestorTestInstance.ts:65, :330-335) and its canConsent: true
+// (:337-340), at effbe2151.
 func otaConfig(applier *otaApplier) *node.OTAConfig {
 	ota := &node.OTAConfig{Dir: applier.dir, Applier: applier}
 	if applier.harness {
 		quick := 250 * time.Millisecond
 		ota.CanConsent = true
-		ota.AnnouncedUpdateQueryDelay = &quick
+		ota.AnnouncedUpdateQueryDelay = quick
 	}
 	return ota
 }

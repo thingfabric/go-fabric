@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -212,7 +212,7 @@ func TestLiterals(t *testing.T) {
 		t.Error("intOf fraction")
 	}
 	for in, want := range map[string]string{
-		"null": "spec.NullDefault{}", "true": "true", "3": "float64(3)", `"x"`: `"x"`, "": "",
+		"null": "spec.NullDefault{}", "true": "spec.BoolDefault(true)", "3": "spec.NumberDefault(3)", `"x"`: `spec.StringDefault("x")`, "": "",
 	} {
 		if got := defaultLiteral(raw(in), "uint8", "integer"); got != want {
 			t.Errorf("defaultLiteral(%s) = %q, want %q", in, got, want)
@@ -239,24 +239,24 @@ func TestLiterals(t *testing.T) {
 		}()
 	}
 	// A unit stated with the default is restated in the type's encoding
-	// units (EncodedValue.ts at 862ad75f).
+	// units (EncodedValue.ts at effbe2151).
 	for _, c := range []struct{ in, typ, want string }{
-		{`{"type":"celsius","value":26}`, "temperature", "float64(2600)"},
-		{`{"type":"celsius","value":25.5}`, "UnsignedTemperature", "float64(255)"},
-		{`{"type":"percent","value":0.07}`, "percent100ths", "float64(7)"},
-		{`{"type":"percent","value":50}`, "percent", "float64(50)"},
+		{`{"type":"celsius","value":26}`, "temperature", "spec.NumberDefault(2600)"},
+		{`{"type":"celsius","value":25.5}`, "UnsignedTemperature", "spec.NumberDefault(255)"},
+		{`{"type":"percent","value":0.07}`, "percent100ths", "spec.NumberDefault(7)"},
+		{`{"type":"percent","value":50}`, "percent", "spec.NumberDefault(50)"},
 		// A field value the runtime does not resolve keeps a marker
 		// (W3-clugen-07).
-		{`{"type":"bytes","value":"00"}`, "octstr", `spec.UnresolvedDefault{Kind: "bytes"}`},
-		{`{"type":"reference","name":"AbsMinHeatSetpointLimit"}`, "temperature", `spec.UnresolvedDefault{Kind: "reference", Name: "AbsMinHeatSetpointLimit"}`},
+		{`{"type":"bytes","value":"00"}`, "octstr", "spec.UnresolvedDefault{Kind: spec.KindBytes}"},
+		{`{"type":"reference","name":"AbsMinHeatSetpointLimit"}`, "temperature", `spec.ReferenceDefault{Name: "AbsMinHeatSetpointLimit"}`},
 		{`[]`, "list", "spec.EmptyListDefault{}"},
-		{`[1]`, "list", `spec.UnresolvedDefault{Kind: "list"}`},
+		{`[1]`, "list", "spec.UnresolvedDefault{Kind: spec.KindList}"},
 	} {
 		if got := defaultLiteral(raw(c.in), c.typ, "integer"); got != c.want {
 			t.Errorf("defaultLiteral(%s, %s) = %q, want %q", c.in, c.typ, got, c.want)
 		}
 	}
-	if got := boundLiteral(raw(`{"type":"-","lhs":{"type":"reference","name":"x"},"rhs":1}`), "", ""); !strings.Contains(got, "Expr") {
+	if got := boundLiteral(raw(`{"type":"-","lhs":{"type":"reference","name":"x"},"rhs":1}`), "", ""); got != `&spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "x"}, {Op: spec.BoundNumber, Num: 1}}}}` {
 		t.Errorf("boundLiteral expression %q", got)
 	}
 	// A bound the runtime could not compute fails the generation: as an
@@ -266,7 +266,7 @@ func TestLiterals(t *testing.T) {
 		`{"type":"+","lhs":{"type":"bogus"},"rhs":1}`, `{"type":"maxOf","args":[]}`, `{"type":"minOf","args":[1,{"type":"bogus"}]}`,
 		`{"type":"reference"}`, `{"type":".","lhs":{"type":"reference","name":"a"},"rhs":1}`,
 		`{"type":"+","lhs":{"type":"celsius","value":1},"rhs":1}`, `{"type":"fahrenheit","value":70}`, `{"type":"celsius"}`,
-		`"text"`, `true`, `[1]`, `{`,
+		`"text"`, `true`, `[1]`, `{`, `null`,
 	} {
 		func() {
 			defer func() {
@@ -279,15 +279,15 @@ func TestLiterals(t *testing.T) {
 	}
 	// Every shape the generator accepts is rendered.
 	for in, want := range map[string]string{
-		`12.5`:                           `&spec.Bound{Expr: "12.5"}`,
-		`{"type":"^","lhs":-2,"rhs":62}`: "Expr",
-		`{"type":"/","lhs":{"type":"reference","name":"a"},"rhs":2}`:                               "Expr",
-		`{"type":"*","lhs":-1,"rhs":{"type":"+","lhs":1,"rhs":2}}`:                                 "Expr",
-		`{"type":"maxOf","args":[{"type":"reference","name":"a"},10]}`:                             "Expr",
-		`{"type":"minOf","args":[1]}`:                                                              "Expr",
-		`{"type":".","lhs":{"type":"reference","name":"a"},"rhs":{"type":"reference","name":"b"}}`: "Expr",
+		`12.5`:                           `{Op: spec.BoundNumber, Num: 12.5}}`,
+		`{"type":"^","lhs":-2,"rhs":62}`: `{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}`,
+		`{"type":"/","lhs":{"type":"reference","name":"a"},"rhs":2}`:                               `{Op: spec.BoundDiv, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "a"}, {Op: spec.BoundNumber, Num: 2}}}}`,
+		`{"type":"*","lhs":-1,"rhs":{"type":"+","lhs":1,"rhs":2}}`:                                 `{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 1}, {Op: spec.BoundNumber, Num: 2}}}}}}`,
+		`{"type":"maxOf","args":[{"type":"reference","name":"a"},10]}`:                             `{Op: spec.BoundMax, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "a"}, {Op: spec.BoundNumber, Num: 10}}}}`,
+		`{"type":"minOf","args":[1]}`:                                                              `{Op: spec.BoundMin, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 1}}}}`,
+		`{"type":".","lhs":{"type":"reference","name":"a"},"rhs":{"type":"reference","name":"b"}}`: `&spec.Bound{Ref: "a.b"}`,
 	} {
-		if got := boundLiteral(raw(in), "uint8", "integer"); !strings.Contains(got, want) {
+		if got := boundLiteral(raw(in), "uint8", "integer"); !strings.HasSuffix(got, want) {
 			t.Errorf("boundLiteral(%s) = %s, want %s", in, got, want)
 		}
 	}
@@ -297,12 +297,12 @@ func TestLiterals(t *testing.T) {
 	// A unit bound is restated in the carrying type's encoding units
 	// (EncodedConstraint.ts:252-258 at effbe2151): "0 to 12.7°C" of a
 	// SignedTemperature is 127, "0.01%" of a percent100ths 1; a type
-	// that scales no unit leaves the expression (W3-clugen-01).
+	// that scales no unit leaves a bound without a number (W3-clugen-01).
 	for _, c := range []struct{ in, typ, meta, want string }{
 		{`{"type":"celsius","value":12.7}`, "SignedTemperature", "integer", "&spec.Bound{Int: 127}"},
 		{`{"type":"percent","value":0.01}`, "percent100ths", "integer", "&spec.Bound{Int: 1}"},
 		{`{"type":"percent","value":100}`, "percent100ths", "integer", "&spec.Bound{Int: 10000}"},
-		{`{"type":"celsius","value":12.7}`, "uint8", "integer", `&spec.Bound{Expr: "{\"type\":\"celsius\",\"value\":12.7}"}`},
+		{`{"type":"celsius","value":12.7}`, "uint8", "integer", `&spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundUnresolved}}`},
 	} {
 		if got := boundLiteral(raw(c.in), c.typ, c.meta); got != c.want {
 			t.Errorf("boundLiteral(%s, %s) = %s, want %s", c.in, c.typ, got, c.want)
@@ -327,7 +327,7 @@ func TestLiterals(t *testing.T) {
 	if got := accessLiteral(&access{Fabric: "S", Timed: true}); got != "spec.Access{Fabric: spec.FabricSensitive, Timed: true}" {
 		t.Errorf("accessLiteral %q", got)
 	}
-	if confLiteral(nil) != "spec.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {
+	if confLiteral(nil) != "schema.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {
 		t.Error("empty conformance")
 	}
 	// An unknown node fails the generation, not a silent "desc"
@@ -439,5 +439,47 @@ func TestDefinitionEnumsAreDeclared(t *testing.T) {
 	}
 	if refs == 0 {
 		t.Error("no package references an enum or bitmap of a definition: the check reached nothing")
+	}
+}
+
+// TestConformanceLogicTakesConditionsOnly: "&", "|", "^" and "!" take a
+// name, a comparison or another such expression; an operand that states a
+// demand of its own fails the generation on either side.
+func TestConformanceLogicTakesConditionsOnly(t *testing.T) {
+	t.Parallel()
+	const name = `{"type":"name","param":"A"}`
+	expressions := func(operand string) []string {
+		out := append(make([]string, 0, 7), `{"type":"!","param":`+operand+`}`)
+		for _, op := range []string{"&", "|", "^"} {
+			out = append(out,
+				`{"type":"`+op+`","param":{"lhs":`+operand+`,"rhs":`+name+`}}`,
+				`{"type":"`+op+`","param":{"lhs":`+name+`,"rhs":`+operand+`}}`)
+		}
+		return out
+	}
+	for _, operand := range []string{
+		`{"type":"M"}`, `{"type":"O"}`, `{"type":"X"}`, `{"type":"P"}`, `{"type":"D"}`, `{"type":"desc"}`, `{"type":"empty"}`,
+		`{"type":"optionalIf","param":` + name + `}`,
+		`{"type":"otherwise","param":[` + name + `,` + name + `]}`,
+		`{"type":"choice","param":{"name":"a","num":1,"expr":` + name + `}}`,
+	} {
+		for _, e := range expressions(operand) {
+			if lit, err := astLiteral([]byte(e)); err == nil || !strings.Contains(err.Error(), "is no condition") {
+				t.Errorf("%s: %q, %v, want a refusal", e, lit, err)
+			}
+		}
+	}
+	for _, operand := range []string{
+		name, `{"type":"value","param":1}`, `{"type":"revision","param":2}`, `{"type":"!","param":` + name + `}`,
+		`{"type":"==","param":{"lhs":` + name + `,"rhs":` + name + `}}`, `{"type":".","param":{"lhs":` + name + `,"rhs":` + name + `}}`,
+	} {
+		for _, e := range expressions(operand) {
+			if _, err := astLiteral([]byte(e)); err != nil {
+				t.Errorf("%s: %v", e, err)
+			}
+		}
+	}
+	if _, err := astLiteral([]byte(`{"type":"optionalIf","param":` + name + `}`)); err != nil {
+		t.Error(err)
 	}
 }

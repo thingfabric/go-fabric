@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
 import (
 	"context"
 	"errors"
+	"iter"
 	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // outcome is a result that arrives once: the Go form of the promises
@@ -58,10 +61,10 @@ func deviceForgotSession(err error) bool {
 	return errors.As(err, &se) && se.Status == contract.StatusNotFound
 }
 
-// endedOnDevice is true when the device ended the session, false when it
-// answered NotFound; any other failure is returned. Mirrors matterjs-server
-// packages/ws-controller/src/controller/webRtcSessionTracking.ts:43-52 at
-// 0bd06f2.
+// endedOnDevice reads the answer to an EndSession as stop returns it.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:43-52
+// at 0bd06f2.
 func endedOnDevice(err error) (bool, error) {
 	switch {
 	case err == nil:
@@ -73,12 +76,13 @@ func endedOnDevice(err error) (bool, error) {
 	}
 }
 
-// invokeEndSession sends an EndSession and drops the local records on
-// success (deviceHeldSession true) and on deviceForgotSession (false); any
-// other failure keeps them, so a later stop, disconnect or shutdown still
-// ends the session. Mirrors matterjs-server
-// packages/ws-controller/src/controller/webRtcSessionTracking.ts:54-72 at
-// 0bd06f2.
+// invokeEndSession sends an EndSession and clears the local records if the
+// camera has no session afterwards. The bool given to dropRecords is false
+// when it had none before either. Records survive any other error, for a later
+// attempt.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:54-72
+// at 0bd06f2.
 func invokeEndSession(ctx context.Context, send func(context.Context) error, dropRecords func(deviceHeldSession bool)) error {
 	err := send(ctx)
 	switch {
@@ -90,147 +94,179 @@ func invokeEndSession(ctx context.Context, send func(context.Context) error, dro
 	return err
 }
 
-// sessionScope names a session's node, endpoint, owner connection and the
-// owner's key for it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:11-16 at 0bd06f2.
-type sessionScope struct {
-	nodeID           datatype.NodeID
-	endpointID       datatype.EndpointNumber
-	connectionID     string
-	clientSessionKey string
+// sessionKey is how the wire addresses a session: the id is the node's
+// (§11.4.5.1), a route has the endpoint too. It is not unique over time.
+type sessionKey struct {
+	target
+	id uint16
 }
 
-// scope is a managed session's scope.
-func (s *managedSession) scope() sessionScope {
-	return sessionScope{nodeID: s.nodeID, endpointID: s.endpointID, connectionID: s.connectionID, clientSessionKey: s.clientSessionKey}
-}
-
-// sessionOwner is who receives a session's signalling, and the name that
-// connection gave the session ("" for none). Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:18-22, :499-504 at
-// 0bd06f2.
+// sessionOwner is where signals and events of a session go; clientSessionKey,
+// if not empty, is what that client calls it.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:18-22,
+// :499-504 at 0bd06f2.
 type sessionOwner struct {
 	connectionID     string
 	clientSessionKey string
 }
 
-// pendingSession is a session being established, identified by its
-// pointer, so a release path that runs before finish can see it. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:27-28
-// at 0bd06f2.
-type pendingSession struct {
-	scope sessionScope
+// sessionScope names a session's node, endpoint, owner connection and the
+// owner's key for it. Mirrors matterjs-server
+// packages/ws-controller/src/camera/sessionRegistry.ts:11-16 at 0bd06f2.
+type sessionScope struct {
+	target
+	sessionOwner
 }
 
-// keyedSession is a connection's session found by its clientSessionKey:
-// tracked (session set), or still being established (pending set). Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:24-25
-// at 0bd06f2.
-type keyedSession struct {
-	session *managedSession
-	pending *pendingSession
-}
+// phase is where a session stands.
+type phase uint8
 
-// cameraEnd is an end the camera told of: a CurrentSessions report no
-// longer listing the session, or the peer's End. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:30-31 at 0bd06f2.
-type cameraEnd = sessionEnd
-
-// lifecycle is everything learned about one session, from begin until it
-// ends; the tracked entry is the registration's own lifecycle, so what was
-// learned while establishing still counts. A registration stays pending
-// until finish, also after track and after it ended. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:33-61
-// at 0bd06f2.
-type lifecycle struct {
-	nodeID     datatype.NodeID
-	endpointID datatype.EndpointNumber
-	// sessionID is the camera's id, once hasID.
-	sessionID uint16
-	hasID     bool
-	session   *managedSession
-	// listed: a report listed the id; only then can a report without it
-	// end the session.
-	listed bool
-	// cameraEnded is acted on once no EndSession for the session is in
-	// flight; the first evidence wins.
-	cameraEnded  *cameraEnd
-	endsInFlight int
-	// stopping is the one EndSession that stops and releases of this
-	// session share.
-	stopping *outcome[bool]
-	over     bool
-}
-
-// claimState is who took a registration: a release path (closing
-// connection, shutdown) or its owner's stop.
-type claimState uint8
-
-// The claims of a registration.
 const (
-	unclaimed claimState = iota
-	claimReleased
-	claimStopped
+	// phaseStarting: the call that establishes it has not had it accepted.
+	phaseStarting phase = iota
+	// phaseOpen: the start was accepted; the end is announced to its owner.
+	phaseOpen
+	// phaseOver: it ended, and nothing more is told of it.
+	phaseOver
 )
 
-// pendingRecord is a registration's state. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:63-73 at 0bd06f2.
-type pendingRecord struct {
-	claimed claimState
+// lifecycle is one session, from the start of the call that establishes it
+// until it ended, and its identity: a callback delivered late acts on the
+// session it names, not on the id, which may name a newer one by then
+// (review II, R2-P1-cam-b-02).
+//
+// The scope never changes, and the id not once it is known; the other
+// fields are the registry's, guarded by its lock.
+type lifecycle struct {
+	scope sessionScope
+	// id is the camera's, once hasID.
+	id    uint16
+	hasID bool
+
+	phase phase
+	// refusal is why a start may not have its session, trackAccepted while
+	// nothing speaks against it ([lifecycle.refuse]).
+	refusal trackRefusal
+	// settled closes when the establishing call ended, which may be after the
+	// session was opened, or is over.
 	settled chan struct{}
-	// superseded: the camera gave the id to another session, so this
-	// registration neither receives its signalling nor ends it.
-	superseded bool
-	life       *lifecycle
-	// ending is the EndSession the establishing call sent for the session
-	// it gave up.
+	// ending is the outcome of the EndSession of a start that gave its
+	// session up.
 	ending *outcome[bool]
+
+	// listed: a report had the id, so a later one without it means something.
+	listed bool
+	// cameraEnded is what the camera said of the end, its first word;
+	// endsInFlight counts the EndSessions whose answer it waits for.
+	cameraEnded  *sessionEnd
+	endsInFlight int
+	// stopping is the EndSession a stop or a release sent; whoever comes
+	// second waits for it as well.
+	stopping *outcome[bool]
 }
 
-// trackRefusal is why track refused a registration. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:75-79 at 0bd06f2.
+// key is the session's name on the wire, once the camera gave the id.
+func (s *lifecycle) key() sessionKey { return sessionKey{s.scope.target, s.id} }
+
+// has reports whether the camera gave the session the id of k.
+func (s *lifecycle) has(k sessionKey) bool { return s.hasID && s.key() == k }
+
+// trackRefusal is why track refused a start, the stronger reason the greater
+// value. The caller then ends the session on the camera. Not so for
+// superseded, where the id stands for somebody else's session.
 type trackRefusal uint8
 
-// The refusals: claimed (a release path is waiting for it), stopped (its
-// owner cancelled it), alreadyEnded (it ended between the offer response and
-// track) — the caller must end the session — and superseded: the id names
-// another session now, so the caller must not end it or drop its local
-// tracking.
 const (
 	trackAccepted trackRefusal = iota
-	refusalClaimed
+	// refusalStopped: its owner stopped it.
 	refusalStopped
-	refusalAlreadyEnded
+	// refusalClaimed: a release took it over, or its call is finished.
+	refusalClaimed
+	// refusalSuperseded: the camera gave its id to a newer session.
 	refusalSuperseded
+	// refusalAlreadyEnded is track's answer for one that is over, and no
+	// reason a start has beforehand.
+	refusalAlreadyEnded
 )
 
-// claimedSessions is what claim took over: tracked sessions, each to be
-// stopped with stop, and the starts in flight, whose channels close once
-// the establishing call, which ends the session itself, has finished.
-// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:81-87
-// at 0bd06f2.
+// refuse gives the start a reason not to have its session; a weaker one than
+// it has changes nothing.
+func (s *lifecycle) refuse(why trackRefusal) { s.refusal = max(s.refusal, why) }
+
+// happening is what a session is told by [lifecycle.next].
+type happening uint8
+
+const (
+	// ends: the controller ends the session here, whatever the camera has.
+	ends happening = iota
+	// cameraEnds: the camera's End, or its report without the session.
+	cameraEnds
+	// endSent: an EndSession goes out. One of the next three follows it.
+	endSent
+	// endDone: the camera ended the session.
+	endDone
+	// endUnknown: the camera had no such session.
+	endUnknown
+	// endFailed: no answer to rely on.
+	endFailed
+)
+
+// next takes in what happened, with the end it means, and returns the end to
+// announce, nil for none. It is the one place a session becomes over.
+//
+// The camera's own word waits while an EndSession is under way, whose answer
+// says who ended the session: the one who asked, unless the camera had no such
+// session any more, which makes its word the truer one. Of a session that was
+// never open the end is told only when the camera had it and the controller did
+// not release it itself; its start fails and tells its owner.
+func (s *lifecycle) next(h happening, end sessionEnd) *sessionEnd {
+	switch h {
+	case endSent:
+		s.endsInFlight++
+	case endDone, endUnknown, endFailed:
+		s.endsInFlight--
+	case cameraEnds:
+		if s.cameraEnded == nil {
+			s.cameraEnded = &end
+		}
+	case ends:
+	}
+	open := s.phase == phaseOpen
+	switch {
+	case s.phase == phaseOver:
+		return nil
+	case h == ends, h == endDone, h == endUnknown:
+		s.phase = phaseOver
+		switch {
+		case !open && (h != endDone || end.cause == endReleased):
+			return nil
+		case open && h == endUnknown && s.cameraEnded != nil:
+			return s.cameraEnded
+		}
+		return &end
+	case open && s.cameraEnded != nil && s.endsInFlight == 0:
+		s.phase = phaseOver
+		return s.cameraEnded
+	}
+	return nil
+}
+
+// claimedSessions is claim's result: what to stop, and what to wait for.
 type claimedSessions struct {
-	tracked  []managedSession
+	tracked  []*lifecycle
 	starting []<-chan struct{}
 }
 
-// sessionKey keys a tracked session: WebRTCSessionID is unique per node
-// (§11.4.5.1), and every route names a session by all three. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:116-118
-// at 0bd06f2.
-type sessionKey struct {
-	nodeID     datatype.NodeID
-	endpointID datatype.EndpointNumber
-	sessionID  uint16
-}
-
-// sessionRegistry ends and announces every session at most once, whatever
-// order reports, stops, releases, peer Ends, reissued ids and node removal
-// arrive in. Ends the camera tells of are recorded and applied by settle
-// once no EndSession is in flight, so a finished EndSession names who asked
-// for it, and a failed one leaves the recorded end to apply. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:89-497
-// at 0bd06f2.
+// sessionRegistry is the controller's one account of its camera sessions.
+// Several sources tell of an end, in any order: hosts, the camera's reports
+// and End commands, a reboot that reuses ids, a removed node. Each session
+// makes one event of them ([lifecycle.next]), with the cause a user would give:
+// who asked, when somebody asked and the camera obeyed, else what the camera
+// reported. The registry finds the sessions and delivers the events.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:89-497
+// at 0bd06f2 in its outcomes and their order.
 //
 // It is safe for concurrent use. announce and vanished run outside the
 // registry's lock, in the order the registry decided them, on the
@@ -238,110 +274,141 @@ type sessionKey struct {
 // same time; they may call into the registry.
 type sessionRegistry struct {
 	announce func(cameraSessionEnded)
-	// vanished is called for a tracked session a report no longer lists,
-	// after it was announced: the local requestor still holds it, since no
-	// EndSession or End went through it.
-	vanished func(managedSession, sessionEndCause)
+	// vanished lets the local requestor drop a session that ended by a report.
+	// In all other cases it saw an EndSession or an End.
+	vanished func(*lifecycle, sessionEndCause)
 
 	mu sync.Mutex
-	// tracked and trackedOrder are matterjs-server's #tracked Map, in
-	// insertion order.
-	tracked      map[sessionKey]*lifecycle
-	trackedOrder []sessionKey
-	// pending and pendingOrder are its #pending Map, in insertion order.
-	pending      map[*pendingSession]*pendingRecord
-	pendingOrder []*pendingSession
-	queue        []func()
-	delivering   bool
+	// tracked are the open sessions, in the order they opened; starts are the
+	// ones an establishing call runs for, in the order they began. A session
+	// can be in both.
+	tracked ordered.Map[sessionKey, *lifecycle]
+	starts  []*lifecycle
+	outbox  outbox.Queue
 	// closed: the Service's Close claimed every session; a start that
 	// registers later is refused (review II, R2-P1-cam-b-04).
 	closed bool
 }
 
 // newSessionRegistry is a registry calling announce for every end and
-// vanished for a tracked session a report dropped. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:104-114 at 0bd06f2.
-func newSessionRegistry(announce func(cameraSessionEnded), vanished func(managedSession, sessionEndCause)) *sessionRegistry {
-	return &sessionRegistry{
-		announce: announce,
-		vanished: vanished,
-		tracked:  map[sessionKey]*lifecycle{},
-		pending:  map[*pendingSession]*pendingRecord{},
-	}
+// vanished for an open session a report dropped.
+func newSessionRegistry(announce func(cameraSessionEnded), vanished func(*lifecycle, sessionEndCause)) *sessionRegistry {
+	return &sessionRegistry{announce: announce, vanished: vanished}
 }
 
 // unlock releases the lock and delivers the queued callbacks, unless a
 // call already delivers, which then delivers these too.
 func (r *sessionRegistry) unlock() {
-	if r.delivering {
-		r.mu.Unlock()
+	r.mu.Unlock()
+	r.outbox.Deliver(false)
+}
+
+// The functions from here to begin run with mu held.
+
+// tell passes on what happened to s and queues the end it makes. A session
+// that was not open is announced without an owner, for the other listeners.
+func (r *sessionRegistry) tell(s *lifecycle, h happening, end sessionEnd) {
+	open := s.phase == phaseOpen
+	told := s.next(h, end)
+	if told == nil {
 		return
 	}
-	r.delivering = true
-	for len(r.queue) > 0 {
-		calls := r.queue
-		r.queue = nil
-		r.mu.Unlock()
-		for _, call := range calls {
-			call()
-		}
-		r.mu.Lock()
-	}
-	r.delivering = false
-	r.mu.Unlock()
-}
-
-// trackedSessions is the tracked sessions in insertion order. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:120-122
-// at 0bd06f2.
-func (r *sessionRegistry) trackedSessions() []*managedSession {
-	var out []*managedSession
-	for _, k := range r.trackedOrder {
-		if life := r.tracked[k]; life.session != nil {
-			out = append(out, life.session)
+	e := cameraSessionEnded{sessionEnd: *told, sessionKey: s.key(), life: s}
+	if open {
+		e.sessionOwner = s.scope.sessionOwner
+		if held, _ := r.tracked.Get(s.key()); held == s {
+			r.tracked.Delete(s.key())
 		}
 	}
-	return out
-}
-
-func (r *sessionRegistry) setTracked(k sessionKey, life *lifecycle) {
-	if _, ok := r.tracked[k]; !ok {
-		r.trackedOrder = append(r.trackedOrder, k)
+	r.announceEnd(e)
+	// The local requestor saw an End and an EndSession, not a report.
+	if (h == cameraEnds || h == endFailed) && told.cause != endPeer {
+		r.outbox.Add(func() { r.vanished(s, e.cause) })
 	}
-	r.tracked[k] = life
 }
 
-func (r *sessionRegistry) deleteTracked(k sessionKey) {
-	delete(r.tracked, k)
-	r.trackedOrder = slices.DeleteFunc(r.trackedOrder, func(o sessionKey) bool { return o == k })
+// announceEnd queues the announcement of an end; one without an owner is
+// for every connection that follows cameras.
+func (r *sessionRegistry) announceEnd(e cameraSessionEnded) {
+	r.outbox.Add(func() { r.announce(e) })
 }
 
-// begin registers a session being established. Every exit of the
-// establishing call must finish the returned registration; the caller makes
-// sure clientSessionKey is not clientSessionKeyInUse, or calls beginKeyed.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:124-146 at 0bd06f2.
-func (r *sessionRegistry) begin(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) *pendingSession {
-	r.mu.Lock()
-	defer r.unlock()
-	return r.beginLocked(nodeID, endpointID, connectionID, clientSessionKey)
+// sessions are the open sessions, then the starts, each with the table it
+// comes from; one that is both comes twice.
+func (r *sessionRegistry) sessions() iter.Seq2[*lifecycle, phase] {
+	return func(yield func(*lifecycle, phase) bool) {
+		for s := range r.tracked.Values() {
+			if !yield(s, phaseOpen) {
+				return
+			}
+		}
+		for _, s := range r.starts {
+			if !yield(s, phaseStarting) {
+				return
+			}
+		}
+	}
 }
 
-// beginKeyed is the key check and begin as one step under the lock, so two
-// concurrent starts of a connection cannot both register one key
-// (review II, R2-P1-cam-a-01, R2-P1-cam-b-03). It refuses a key
-// (non-empty) that already names a session of the connection, and every
-// start once the registry is closed.
-func (r *sessionRegistry) beginKeyed(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) (*pendingSession, error) {
+// starting reports whether the call that establishes s runs.
+func (r *sessionRegistry) starting(s *lifecycle) bool { return slices.Contains(r.starts, s) }
+
+// named is the session the id names now, an open one or a start.
+func (r *sessionRegistry) named(k sessionKey) *lifecycle {
+	if s, ok := r.tracked.Get(k); ok {
+		return s
+	}
+	for _, s := range r.starts {
+		if s.has(k) && s.refusal != refusalSuperseded {
+			return s
+		}
+	}
+	return nil
+}
+
+// keyInUse reports whether a session of the owner has its key.
+func (r *sessionRegistry) keyInUse(owner sessionOwner) bool {
+	for s := range r.sessions() {
+		if s.scope.sessionOwner == owner {
+			return true
+		}
+	}
+	return false
+}
+
+// free takes the id k from the sessions that have it, but from to: the camera
+// gave it out anew. An open one ends as camera_restarted, a start is
+// superseded.
+func (r *sessionRegistry) free(k sessionKey, to *lifecycle) {
+	if lost, ok := r.tracked.Get(k); ok {
+		r.tell(lost, ends, sessionEnd{cause: endCameraRestarted})
+	}
+	for _, s := range r.starts {
+		if s != to && s.has(k) {
+			s.refuse(refusalSuperseded)
+		}
+	}
+}
+
+// begin registers a session being established; the caller finishes it, however
+// its call ends. The key check and the registration are one step under the
+// lock, so two concurrent starts of a connection cannot both register one key
+// (review II, R2-P1-cam-a-01, R2-P1-cam-b-03). It refuses a key (non-empty)
+// that already names a session of the connection, whatever node that is on —
+// commands and events carry the key without the node —, and every start once
+// the registry is closed.
+func (r *sessionRegistry) begin(scope sessionScope) (*lifecycle, error) {
 	r.mu.Lock()
 	defer r.unlock()
 	if r.closed {
 		return nil, ErrClosed
 	}
-	if clientSessionKey != "" && r.clientSessionKeyInUseLocked(connectionID, clientSessionKey) {
-		return nil, invalidArguments("Key %q already names a session of this owner that is starting or open", clientSessionKey)
+	if scope.clientSessionKey != "" && r.keyInUse(scope.sessionOwner) {
+		return nil, invalidArguments("Key %q is taken: the owner has a session of that name, starting or open", scope.clientSessionKey)
 	}
-	return r.beginLocked(nodeID, endpointID, connectionID, clientSessionKey), nil
+	s := &lifecycle{scope: scope, settled: make(chan struct{})}
+	r.starts = append(r.starts, s)
+	return s, nil
 }
 
 // closeStarts refuses every start from now on; the claim that follows sees
@@ -352,560 +419,317 @@ func (r *sessionRegistry) closeStarts() {
 	r.unlock()
 }
 
-// beginLocked is begin; the caller holds mu.
-func (r *sessionRegistry) beginLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) *pendingSession {
-	p := &pendingSession{scope: sessionScope{nodeID: nodeID, endpointID: endpointID, connectionID: connectionID, clientSessionKey: clientSessionKey}}
-	r.pending[p] = &pendingRecord{
-		settled: make(chan struct{}),
-		life:    &lifecycle{nodeID: nodeID, endpointID: endpointID},
-	}
-	r.pendingOrder = append(r.pendingOrder, p)
-	return p
-}
-
-// clientSessionKeyInUse reports whether the connection names a session by
-// the key, on any node: a key names one session of its connection, so
-// events and commands are unambiguous. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:148-155 at 0bd06f2.
-func (r *sessionRegistry) clientSessionKeyInUse(connectionID, clientSessionKey string) bool {
+// claimRefusal lets a start find out early, before the camera has work with
+// it, that somebody claimed it and track would refuse.
+func (r *sessionRegistry) claimRefusal(s *lifecycle) trackRefusal {
 	r.mu.Lock()
 	defer r.unlock()
-	return r.clientSessionKeyInUseLocked(connectionID, clientSessionKey)
+	if !r.starting(s) {
+		return refusalClaimed
+	}
+	return s.refusal
 }
 
-// clientSessionKeyInUseLocked is clientSessionKeyInUse; the caller holds mu.
-func (r *sessionRegistry) clientSessionKeyInUseLocked(connectionID, clientSessionKey string) bool {
-	owns := func(s sessionScope) bool {
-		return s.connectionID == connectionID && s.clientSessionKey == clientSessionKey
-	}
-	for _, s := range r.trackedSessions() {
-		if owns(s.scope()) {
-			return true
-		}
-	}
-	for _, p := range r.pendingOrder {
-		if owns(p.scope) {
-			return true
-		}
-	}
-	return false
-}
-
-// byClientKey finds the connection's session of the key on the node and
-// endpoint. A tracked entry wins over its own registration, which stays
-// until finish; never another connection's session: keys are scoped to the
-// connection. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:157-175 at 0bd06f2.
-func (r *sessionRegistry) byClientKey(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) (keyedSession, bool) {
+// established records the camera's id for the start, and must run before the
+// requestor accepts signals for it. As with issued, older holders of the id
+// are cleared: a rebooted camera counts from 0 again.
+func (r *sessionRegistry) established(s *lifecycle, id uint16) {
 	r.mu.Lock()
 	defer r.unlock()
-	want := sessionScope{nodeID: nodeID, endpointID: endpointID, connectionID: connectionID, clientSessionKey: clientSessionKey}
-	for _, s := range r.trackedSessions() {
-		if s.scope() == want {
-			session := *s
-			return keyedSession{session: &session}, true
-		}
+	r.free(sessionKey{s.scope.target, id}, s)
+	if r.starting(s) {
+		s.id, s.hasID = id, true
 	}
-	for _, p := range r.pendingOrder {
-		if p.scope == want {
-			return keyedSession{pending: p}, true
-		}
-	}
-	return keyedSession{}, false
 }
 
-// cancel is the owner stopping a session it is still establishing: track
-// refuses it with refusalStopped, so the establishing call ends it. The
-// returned wait answers once that call finished, with the outcome of its
-// EndSession (see ending), or false when it ended nothing: it gave up
-// before the camera opened a session, or the session's id names another
-// session now. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:177-188 at 0bd06f2.
-func (r *sessionRegistry) cancel(p *pendingSession) func(context.Context) (bool, error) {
+// issued is called for a session of the raw provider route. That its id is
+// free on the camera proves the registry wrong about any session it still has
+// under it.
+func (r *sessionRegistry) issued(k sessionKey) {
 	r.mu.Lock()
 	defer r.unlock()
-	record, ok := r.pending[p]
-	if !ok {
-		return func(context.Context) (bool, error) { return false, nil }
-	}
-	if record.claimed == unclaimed {
-		record.claimed = claimStopped
-	}
-	return func(ctx context.Context) (bool, error) {
-		select {
-		case <-record.settled:
-		case <-ctx.Done():
-			return false, ctx.Err()
-		}
-		// record.ending is written under the lock before finish closes
-		// settled, and never after.
-		if record.ending == nil {
-			return false, nil
-		}
-		return record.ending.wait(ctx)
-	}
+	r.free(k, nil)
 }
 
-// ending records the EndSession the establishing call sent for the session
-// track refused; a cancel answers with it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:190-194 at 0bd06f2.
-func (r *sessionRegistry) ending(p *pendingSession, ending *outcome[bool]) {
+// track is the end of a successful start: the session is open. On a refusal
+// the caller has to clean up as [trackRefusal] says.
+func (r *sessionRegistry) track(s *lifecycle) trackRefusal {
 	r.mu.Lock()
 	defer r.unlock()
-	if record, ok := r.pending[p]; ok {
-		record.ending = ending
-	}
-}
-
-// claimRefusal is what track would refuse for a claim, asked before the
-// offer so a claimed start sends none; trackAccepted for none. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:196-201
-// at 0bd06f2.
-func (r *sessionRegistry) claimRefusal(p *pendingSession) trackRefusal {
-	r.mu.Lock()
-	defer r.unlock()
-	return r.claimRefusalLocked(p)
-}
-
-func (r *sessionRegistry) claimRefusalLocked(p *pendingSession) trackRefusal {
-	record, ok := r.pending[p]
 	switch {
-	case !ok || record.claimed == claimReleased:
+	case !r.starting(s):
 		return refusalClaimed
-	case record.claimed == claimStopped:
-		return refusalStopped
-	default:
-		return trackAccepted
-	}
-}
-
-// establishing gives a registration the camera's id; it must be called
-// before the local requestor is given the session, so a later End can be
-// attributed. Any other record still holding the id is a session the
-// camera lost (it numbers sessions from 0 again after a reboot), handled as
-// issued does. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:203-212 at 0bd06f2.
-func (r *sessionRegistry) establishing(p *pendingSession, sessionID uint16) *lifecycle {
-	r.mu.Lock()
-	defer r.unlock()
-	r.issuedLocked(p.scope.nodeID, p.scope.endpointID, sessionID, p)
-	if record, ok := r.pending[p]; ok {
-		record.life.sessionID, record.life.hasID = sessionID, true
-		return record.life
-	}
-	return nil
-}
-
-// issued records that the camera handed the id to a session another route
-// established: a session still recorded under it is one the camera lost,
-// so an established entry is dropped and announced as camera_restarted,
-// and a registration waiting for it is marked superseded. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:214-229
-// at 0bd06f2.
-func (r *sessionRegistry) issued(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) {
-	r.mu.Lock()
-	defer r.unlock()
-	r.issuedLocked(nodeID, endpointID, sessionID, nil)
-}
-
-func (r *sessionRegistry) issuedLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, to *pendingSession) {
-	if lost, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok {
-		r.close(lost, sessionEnd{cause: endCameraRestarted})
-	}
-	for _, p := range r.holding(nodeID, endpointID, sessionID) {
-		if p != to {
-			r.pending[p].superseded = true
-		}
-	}
-}
-
-// holding is the registrations on the endpoint the camera gave the id, in
-// insertion order. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:231-245 at 0bd06f2.
-func (r *sessionRegistry) holding(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) []*pendingSession {
-	var out []*pendingSession
-	for _, p := range r.pendingOrder {
-		life := r.pending[p].life
-		if p.scope.nodeID == nodeID && p.scope.endpointID == endpointID && life.hasID && life.sessionID == sessionID {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// named is the lifecycle of the live session known under the id: tracked,
-// or still being established. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:247-255 at 0bd06f2.
-func (r *sessionRegistry) named(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) *lifecycle {
-	if life, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok {
-		return life
-	}
-	for _, p := range r.holding(nodeID, endpointID, sessionID) {
-		if record := r.pending[p]; !record.superseded {
-			return record.life
-		}
-	}
-	return nil
-}
-
-// knows reports whether the id names a session of the registry: tracked,
-// or still being established.
-func (r *sessionRegistry) knows(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) bool {
-	r.mu.Lock()
-	defer r.unlock()
-	return r.named(nodeID, endpointID, sessionID) != nil
-}
-
-// names reports whether the id names life: the session it tracks or the
-// registration holding it.
-func (r *sessionRegistry) names(life *lifecycle, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) bool {
-	r.mu.Lock()
-	defer r.unlock()
-	return life != nil && r.named(nodeID, endpointID, sessionID) == life
-}
-
-// track turns a registration into a tracked session, or says why not:
-// superseded wins over a claim, because ending the id would end another
-// session. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:257-275 at 0bd06f2.
-func (r *sessionRegistry) track(p *pendingSession, session managedSession) trackRefusal {
-	r.mu.Lock()
-	defer r.unlock()
-	record, ok := r.pending[p]
-	if !ok {
-		return refusalClaimed
-	}
-	if record.superseded {
-		return refusalSuperseded
-	}
-	if refusal := r.claimRefusalLocked(p); refusal != trackAccepted {
-		return refusal
-	}
-	life := record.life
-	if life.over || life.cameraEnded != nil {
+	case s.refusal != trackAccepted:
+		return s.refusal
+	case s.phase == phaseOver || s.cameraEnded != nil:
 		return refusalAlreadyEnded
 	}
-	life.sessionID, life.hasID = session.webRTCSessionID, true
-	session.life = life
-	life.session = &session
-	r.setTracked(sessionKey{session.nodeID, session.endpointID, session.webRTCSessionID}, life)
+	s.phase = phaseOpen
+	r.tracked.Set(s.key(), s)
 	return trackAccepted
 }
 
-// finish ends a registration once the establishing call has dealt with the
-// session, even by ending it: a claiming release waits for this. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:277-282
-// at 0bd06f2.
-func (r *sessionRegistry) finish(p *pendingSession) {
+// finish ends the start's call and wakes who waits for it, a release or
+// givenUp. Call it last: they take the session for dealt with.
+func (r *sessionRegistry) finish(s *lifecycle) {
 	r.mu.Lock()
 	defer r.unlock()
-	record, ok := r.pending[p]
-	if !ok {
-		return
+	if r.starting(s) {
+		r.starts = slices.DeleteFunc(r.starts, func(o *lifecycle) bool { return o == s })
+		close(s.settled)
 	}
-	delete(r.pending, p)
-	r.pendingOrder = slices.DeleteFunc(r.pendingOrder, func(o *pendingSession) bool { return o == p })
-	close(record.settled)
 }
 
-// signallingOwner is who receives the session's signalling, ok false when
-// no entry names the session (raw provider route, or already dropped). A
-// registration counts once establishing gave it the id: the local requestor
-// accepts the camera's signalling from then on, before track runs. A
-// superseded registration does not. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:284-296 at 0bd06f2.
-func (r *sessionRegistry) signallingOwner(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) (sessionOwner, bool) {
+// find looks a session up by the caller's own key, not by id. While a session
+// is both starting and open it is found as open, as it can be stopped
+// directly; the bool tells which it is.
+func (r *sessionRegistry) find(scope sessionScope) (s *lifecycle, tracked bool) {
 	r.mu.Lock()
 	defer r.unlock()
-	if life, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok && life.session != nil {
-		return sessionOwner{connectionID: life.session.connectionID, clientSessionKey: life.session.clientSessionKey}, true
-	}
-	for _, p := range r.holding(nodeID, endpointID, sessionID) {
-		if !r.pending[p].superseded {
-			return sessionOwner{connectionID: p.scope.connectionID, clientSessionKey: p.scope.clientSessionKey}, true
+	for s, as := range r.sessions() {
+		if s.scope == scope {
+			return s, as == phaseOpen
 		}
+	}
+	return nil, false
+}
+
+// knows reports whether the id names a session of the registry (named).
+func (r *sessionRegistry) knows(k sessionKey) bool {
+	r.mu.Lock()
+	defer r.unlock()
+	return r.named(k) != nil
+}
+
+// names reports whether the session's id still names it.
+func (r *sessionRegistry) names(s *lifecycle) bool {
+	r.mu.Lock()
+	defer r.unlock()
+	return s != nil && r.named(s.key()) == s
+}
+
+// signallingOwner routes the camera's signals to a connection, from the moment
+// established was called; before that, for an id used through the raw provider
+// route, and after the end there is nobody.
+func (r *sessionRegistry) signallingOwner(k sessionKey) (sessionOwner, bool) {
+	r.mu.Lock()
+	defer r.unlock()
+	if s := r.named(k); s != nil {
+		return s.scope.sessionOwner, true
 	}
 	return sessionOwner{}, false
 }
 
-// get is the tracked session of the id. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:298-300 at 0bd06f2.
-func (r *sessionRegistry) get(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) (managedSession, bool) {
+// cancel is the owner stopping a session it is still establishing: track
+// refuses it with refusalStopped, so the establishing call ends it, and
+// givenUp waits for that. false when the call already finished.
+func (r *sessionRegistry) cancel(s *lifecycle) bool {
 	r.mu.Lock()
 	defer r.unlock()
-	if life, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok && life.session != nil {
-		return *life.session, true
+	if !r.starting(s) {
+		return false
 	}
-	return managedSession{}, false
+	s.refuse(refusalStopped)
+	return true
 }
 
-// stop sends EndSession for a stop or a release (stopping a stream, a
-// closing owner, shutdown). Concurrent calls for one session share one
-// EndSession and its answer: true when the camera ended the session, false
-// on NotFound; any other failure is returned and leaves the session to a
-// later attempt. An id nothing names is sent all the same: the camera's
-// CurrentSessions is the record of what exists. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:302-324 at 0bd06f2.
-func (r *sessionRegistry) stop(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) (bool, error) {
+// gaveUp records how the EndSession of a refused start went; givenUp
+// answers with it.
+func (r *sessionRegistry) gaveUp(s *lifecycle, ending *outcome[bool]) {
 	r.mu.Lock()
-	life := r.named(nodeID, endpointID, sessionID)
-	if life == nil {
-		r.unlock()
-		return endedOnDevice(r.end(ctx, nil, sessionKey{nodeID, endpointID, sessionID}, end, send))
+	defer r.unlock()
+	if r.starting(s) {
+		s.ending = ending
 	}
-	return r.stopLocked(ctx, life, nodeID, endpointID, sessionID, end, send)
 }
 
-// stopOf is stop for the session life is, by identity: when the id no
-// longer names life — the camera ended it and handed the id to a newer
-// session — it sends nothing and reports named false, so the newer
-// session is not ended in its place (review II, R2-P1-dr-rest-05).
-func (r *sessionRegistry) stopOf(ctx context.Context, life *lifecycle, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) (named, ended bool, err error) {
-	r.mu.Lock()
-	if life == nil || r.named(nodeID, endpointID, sessionID) != life {
-		r.unlock()
+// givenUp is for the stop of a session still starting: it waits for finish and
+// hands on the answer of the EndSession the start sent. No EndSession (gaveUp
+// was not called) is false.
+func (s *lifecycle) givenUp(ctx context.Context) (bool, error) {
+	select {
+	case <-s.settled:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	// ending is written under the lock before finish closes settled, and
+	// never after.
+	if s.ending == nil {
+		return false, nil
+	}
+	return s.ending.wait(ctx)
+}
+
+// stop is every way to end a session on purpose, a host's as well as a
+// release. Callers that come while one is under way wait for its answer. The
+// session stays in the registry when the camera's answer is neither success
+// nor NotFound, so the caller can repeat. An id the registry does not know is
+// sent too, since the camera may know it.
+func (r *sessionRegistry) stop(ctx context.Context, k sessionKey, end sessionEnd, send func(context.Context) error) (bool, error) {
+	if join := r.joinStop(func() *lifecycle { return r.named(k) }); join != nil {
+		return join(ctx, end, send)
+	}
+	return endedOnDevice(r.sendEnd(ctx, nil, k, end, send))
+}
+
+// stopOf is stop for this session: when its id no longer names it — the
+// camera ended it and handed the id to a newer session — it sends nothing
+// and reports named false, so the newer session is not ended in its place
+// (review II, R2-P1-dr-rest-05).
+func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionEnd, send func(context.Context) error) (named, ended bool, err error) {
+	if s == nil {
 		return false, false, nil
 	}
-	ended, err = r.stopLocked(ctx, life, nodeID, endpointID, sessionID, end, send)
+	join := r.joinStop(func() *lifecycle {
+		if r.named(s.key()) != s {
+			return nil
+		}
+		return s
+	})
+	if join == nil {
+		return false, false, nil
+	}
+	ended, err = join(ctx, end, send)
 	return true, ended, err
 }
 
-// stopLocked is stop's shared EndSession for life, which sessionID names;
-// it is called with r.mu held and releases it.
-func (r *sessionRegistry) stopLocked(ctx context.Context, life *lifecycle, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) (bool, error) {
-	if shared := life.stopping; shared != nil {
-		r.unlock()
-		return shared.wait(ctx)
+// stopFunc stops a session with its first caller's EndSession, or waits for
+// the one under way.
+type stopFunc func(ctx context.Context, end sessionEnd, send func(context.Context) error) (bool, error)
+
+// joinStop is the stop of the session find returns, nil for none. find runs with
+// the lock held. The caller has to run the stop.
+func (r *sessionRegistry) joinStop(find func() *lifecycle) stopFunc {
+	r.mu.Lock()
+	defer r.unlock()
+	s := find()
+	if s == nil {
+		return nil
+	}
+	if shared := s.stopping; shared != nil {
+		return func(ctx context.Context, _ sessionEnd, _ func(context.Context) error) (bool, error) {
+			return shared.wait(ctx)
+		}
 	}
 	stopping := newOutcome[bool]()
-	life.stopping = stopping
-	r.unlock()
-
-	ended, err := endedOnDevice(r.end(ctx, life, sessionKey{nodeID, endpointID, sessionID}, end, send))
-	r.mu.Lock()
-	if life.stopping == stopping {
-		life.stopping = nil
-	}
-	r.unlock()
-	stopping.resolve(ended, err)
-	return ended, err
-}
-
-// endSession is a client's own EndSession (a raw provider command): its own
-// invoke, whose error is passed on, ending the session as stop does.
-// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:326-345
-// at 0bd06f2.
-func (r *sessionRegistry) endSession(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) error {
-	r.mu.Lock()
-	life := r.named(nodeID, endpointID, sessionID)
-	r.unlock()
-	return r.end(ctx, life, sessionKey{nodeID, endpointID, sessionID}, end, send)
-}
-
-// end sends the EndSession, counted on life from before send runs until it
-// settled, so settle waits for it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:347-370 at 0bd06f2.
-func (r *sessionRegistry) end(ctx context.Context, life *lifecycle, k sessionKey, end sessionEnd, send func(context.Context) error) error {
-	if life == nil {
-		return invokeEndSession(ctx, send, func(deviceHeldSession bool) {
-			if deviceHeldSession {
-				r.mu.Lock()
-				r.announceEnd(k, end, nil, nil)
-				r.unlock()
-			}
-		})
-	}
-	r.mu.Lock()
-	life.endsInFlight++
-	r.unlock()
-	err := invokeEndSession(ctx, send, func(deviceHeldSession bool) {
+	s.stopping = stopping
+	return func(ctx context.Context, end sessionEnd, send func(context.Context) error) (bool, error) {
+		ended, err := endedOnDevice(r.sendEnd(ctx, s, s.key(), end, send))
 		r.mu.Lock()
-		r.endSessionAnswered(life, k, end, deviceHeldSession)
+		s.stopping = nil
 		r.unlock()
-	})
+		stopping.resolve(ended, err)
+		return ended, err
+	}
+}
+
+// endSession is a host's own EndSession, a raw provider command: it is sent
+// also while a stop is in flight, and its error is the caller's. What it
+// does to the session is what stop does.
+func (r *sessionRegistry) endSession(ctx context.Context, k sessionKey, end sessionEnd, send func(context.Context) error) error {
 	r.mu.Lock()
-	life.endsInFlight--
-	r.settle(life)
+	s := r.named(k)
 	r.unlock()
+	return r.sendEnd(ctx, s, k, end, send)
+}
+
+// sendEnd is the one place an EndSession is sent from; end is what its success
+// means. s is nil for an id the registry does not know, whose end is announced
+// when the camera had it.
+func (r *sessionRegistry) sendEnd(ctx context.Context, s *lifecycle, k sessionKey, end sessionEnd, send func(context.Context) error) error {
+	if s != nil {
+		r.mu.Lock()
+		r.tell(s, endSent, end)
+		r.unlock()
+	}
+	err := send(ctx)
+	answer := endFailed
+	if held, failed := endedOnDevice(err); held {
+		answer = endDone
+	} else if failed == nil {
+		answer = endUnknown
+	}
+	r.mu.Lock()
+	defer r.unlock()
+	switch {
+	case s != nil:
+		r.tell(s, answer, end)
+	case answer == endDone:
+		r.announceEnd(cameraSessionEnded{sessionEnd: end, sessionKey: k})
+	}
 	return err
 }
 
-// endSessionAnswered applies an answered EndSession: a tracked session is
-// announced with the EndSession's requester, on NotFound with the end the
-// camera reported, if any. A session still being established is not
-// announced to its owner (its start fails instead); everyone else is told,
-// as for an id nothing names, unless the controller gave the session up.
-// Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:372-394
-// at 0bd06f2.
-func (r *sessionRegistry) endSessionAnswered(life *lifecycle, k sessionKey, end sessionEnd, deviceHeldSession bool) {
-	if life.over {
-		return
-	}
-	if life.session != nil {
-		if !deviceHeldSession && life.cameraEnded != nil {
-			end = *life.cameraEnded
-		}
-		r.close(life, end)
-		return
-	}
-	life.over = true
-	if deviceHeldSession && end.cause != endReleased {
-		r.announceEnd(k, end, nil, life)
-	}
-}
-
-// peerEnded records that the peer ended the session and reports whether a
-// tracked session had the id. With an EndSession in flight the end is
-// announced once that finished, with the EndSession's requester if it
-// succeeded. hasReason says whether the camera stated reason. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:396-407
-// at 0bd06f2.
-func (r *sessionRegistry) peerEnded(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, reason uint8, hasReason bool) bool {
+// peerEnded takes in the camera's End command and tells the caller whether it
+// hit an open session. The end is announced here or, with an EndSession in
+// flight, by its answer.
+func (r *sessionRegistry) peerEnded(k sessionKey, reason uint8, hasReason bool) bool {
 	r.mu.Lock()
 	defer r.unlock()
-	life := r.named(nodeID, endpointID, sessionID)
-	if life == nil {
+	s := r.named(k)
+	if s == nil {
 		return false
 	}
-	if life.cameraEnded == nil {
-		life.cameraEnded = &cameraEnd{cause: endPeer, reason: reason, hasReason: hasReason}
-	}
-	tracked := life.session != nil
-	r.settle(life)
-	return tracked
+	open := s.phase == phaseOpen
+	r.tell(s, cameraEnds, sessionEnd{cause: endPeer, reason: reason, hasReason: hasReason})
+	return open
 }
 
-// reconcile applies one CurrentSessions report of an endpoint (present: the
-// ids it lists for this controller), to tracked sessions and to
-// registrations the camera gave an id. A session ends by a report only
-// after an earlier report listed it: a report built before a new session's
-// offer does not list it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:409-432 at 0bd06f2.
-func (r *sessionRegistry) reconcile(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, cause sessionEndCause) {
+// reconcile takes in a report of CurrentSessions. present has the ids of this
+// controller only. A session missing from it counts as ended only when listed,
+// for the first reports after a start may predate it.
+func (r *sessionRegistry) reconcile(t target, present map[uint16]bool, cause sessionEndCause) {
 	r.mu.Lock()
 	defer r.unlock()
-	onEndpoint := func(life *lifecycle) bool {
-		return life.nodeID == nodeID && life.endpointID == endpointID && life.hasID
-	}
-	var reported []*lifecycle
-	add := func(life *lifecycle) {
-		if onEndpoint(life) && !slices.Contains(reported, life) {
-			reported = append(reported, life)
-		}
-	}
-	for _, k := range r.trackedOrder {
-		add(r.tracked[k])
-	}
-	for _, p := range r.pendingOrder {
-		add(r.pending[p].life)
-	}
-	for _, life := range reported {
+	for s := range r.sessions() {
 		switch {
-		case present[life.sessionID]:
-			life.listed = true
-		case life.listed && life.cameraEnded == nil:
-			life.cameraEnded = &cameraEnd{cause: cause}
+		case s.scope.target != t || !s.hasID:
+		case present[s.id]:
+			s.listed = true
+		case s.listed:
+			r.tell(s, cameraEnds, sessionEnd{cause: cause})
 		}
-	}
-	for _, life := range reported {
-		r.settle(life)
 	}
 }
 
-// forgetNode drops every entry of a removed node, announced as
-// node_removed; its registrations are marked ended. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:434-442 at 0bd06f2.
+// forgetNode ends every session with a node that left the fabric, with the
+// cause node_removed; its starts will be refused.
 func (r *sessionRegistry) forgetNode(nodeID datatype.NodeID) {
 	r.mu.Lock()
 	defer r.unlock()
-	for _, k := range slices.Clone(r.trackedOrder) {
-		if life := r.tracked[k]; life.nodeID == nodeID {
-			r.close(life, sessionEnd{cause: endNodeRemoved})
-		}
-	}
-	for _, p := range r.pendingOrder {
-		if p.scope.nodeID == nodeID {
-			r.pending[p].life.over = true
+	for s := range r.sessions() {
+		if s.scope.nodeID == nodeID {
+			r.tell(s, ends, sessionEnd{cause: endNodeRemoved})
 		}
 	}
 }
 
-// abandon ends a session here whose EndSession failed: a tracked one is
-// closed and announced with end, one still being established is marked
-// ended, so its start gives it up. A session that already ended stays as
-// it is (review II, R2-P1-cam-b-06).
-func (r *sessionRegistry) abandon(life *lifecycle, end sessionEnd) {
+// abandon ends a session here whose EndSession failed: an open one is
+// announced with end, one still being established is over, so its start gives
+// it up. A session that already ended stays as it is (review II,
+// R2-P1-cam-b-06).
+func (r *sessionRegistry) abandon(s *lifecycle, end sessionEnd) {
 	r.mu.Lock()
 	defer r.unlock()
-	if life.session != nil {
-		r.close(life, end)
-		return
-	}
-	life.over = true
+	r.tell(s, ends, end)
 }
 
-// claim takes responsibility for every session in scope, established or
-// being established; a claimed registration ends itself instead of being
-// tracked. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:444-460 at 0bd06f2.
+// claim hands every session of scope to a release. The open ones it has to
+// stop itself; a start cannot be stopped from outside, so it gets the mark
+// that makes track refuse it.
 func (r *sessionRegistry) claim(matches func(sessionScope) bool) claimedSessions {
 	r.mu.Lock()
 	defer r.unlock()
 	var out claimedSessions
-	for _, s := range r.trackedSessions() {
-		if matches(s.scope()) {
-			out.tracked = append(out.tracked, *s)
+	for s, as := range r.sessions() {
+		switch {
+		case !matches(s.scope):
+		case as == phaseOpen:
+			out.tracked = append(out.tracked, s)
+		default:
+			s.refuse(refusalClaimed)
+			out.starting = append(out.starting, s.settled)
 		}
-	}
-	for _, p := range r.pendingOrder {
-		if !matches(p.scope) {
-			continue
-		}
-		record := r.pending[p]
-		record.claimed = claimReleased
-		out.starting = append(out.starting, record.settled)
 	}
 	return out
-}
-
-// settle is the one decision point for an end the camera reported, applied
-// once no EndSession is in flight. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:462-468 at 0bd06f2.
-func (r *sessionRegistry) settle(life *lifecycle) {
-	session, ended := life.session, life.cameraEnded
-	if life.over || life.endsInFlight > 0 || session == nil || ended == nil {
-		return
-	}
-	r.close(life, *ended)
-	if ended.cause != endPeer {
-		vanished, cause := *session, ended.cause
-		r.queue = append(r.queue, func() { r.vanished(vanished, cause) })
-	}
-}
-
-// close is the one place a tracked session ends and is announced. Mirrors
-// matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:470-478
-// at 0bd06f2.
-func (r *sessionRegistry) close(life *lifecycle, end sessionEnd) {
-	session := life.session
-	if life.over || session == nil {
-		return
-	}
-	life.over = true
-	k := sessionKey{session.nodeID, session.endpointID, session.webRTCSessionID}
-	if r.tracked[k] == life {
-		r.deleteTracked(k)
-	}
-	r.announceEnd(k, end, session, life)
-}
-
-// announceEnd queues the announcement of an end; without an owner the
-// route tells every camera-aware connection. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:480-496 at 0bd06f2.
-func (r *sessionRegistry) announceEnd(k sessionKey, end sessionEnd, owner *managedSession, life *lifecycle) {
-	ended := cameraSessionEnded{sessionEnd: end, life: life, nodeID: k.nodeID, endpointID: k.endpointID, webRTCSessionID: k.sessionID}
-	if owner != nil {
-		ended.ownerID, ended.clientSessionKey = owner.connectionID, owner.clientSessionKey
-	}
-	r.queue = append(r.queue, func() { r.announce(ended) })
 }

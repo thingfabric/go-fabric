@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package ca
 
@@ -98,7 +98,7 @@ type Settings interface {
 // SettingStore is a [Store] and a [FabricStore] under keys of a [Settings]
 // store: the CA as JSON under Key, the fabric record under Key+".fabric".
 // The JSON field names are matter.js's (CertificateAuthority.Configuration,
-// CertificateAuthority.ts:448-474; Fabric.Config, Fabric.ts:666-685), byte
+// CertificateAuthority.ts:448-474; Fabric.Config, Fabric.ts:732-751), byte
 // strings in base64.
 type SettingStore struct {
 	Settings Settings

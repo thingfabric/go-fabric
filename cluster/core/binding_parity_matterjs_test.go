@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingServerTest.ts
-// at 862ad75f: the case the register lists open. The replay of stored
+// at effbe2151: the case the register lists open. The replay of stored
 // entries, the write diff, the close and the entry written while nothing
 // observes are binding:TestAttachDetachClose, binding:TestDormantThenWoken
 // and TestBindingPersist.
@@ -74,7 +74,7 @@ func (d dormantLog) WithGroup(string) slog.Handler      { return d }
 func TestBindingServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :191-206.
+	// BindingServerTest.ts:191-206.
 	t.Run("resolves a stored entry for a behavior that observes established after the entries registered", func(t *testing.T) {
 		t.Parallel()
 		def, ok := schema.DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch

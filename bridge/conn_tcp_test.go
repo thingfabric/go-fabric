@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -159,11 +159,11 @@ func (h *tcpHarness) sealedInvoke(xid datatype.ExchangeID) []byte {
 	}
 	plain := append(headerBytes(proto), body...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return append(headerBytes(hdr), sealed.Ciphertext...)
+	return append(headerBytes(hdr), sealed...)
 }
 
 // open decrypts one message the bridge sent under the session.
@@ -173,7 +173,7 @@ func (h *tcpHarness) open(msg []byte) message.ProtocolHeader {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	body, _, err := h.peer.Decrypt(&hdr, securityFlagsByte(&hdr), append([]byte(nil), msg[n:]...))
+	body, _, err := h.peer.Decrypt(&hdr, append([]byte(nil), msg[n:]...))
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func serverConnOpen(t *testing.T, r *connRoute) bool {
 // TCP connection is answered on it, and MRP is off there — the reply
 // neither requests nor piggybacks an acknowledgement, and no standalone
 // acknowledgement is owed for the request's R flag (matter.js
-// MessageExchange.ts:448-452, :660, :680-686; Session.ts:355-356).
+// MessageExchange.ts:492-496, :706, :726-732; Session.ts:368-370).
 func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()
@@ -255,7 +255,7 @@ func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 
 // TestTCPConnectionDropEvictsBoundSessions: when the connection closes,
 // every session bound to it is closed without a farewell, as matter.js
-// ExchangeManager.ts:724-740 #onConnectionDisconnect does (at db91886c).
+// ExchangeManager.ts:724-740 #onConnectionDisconnect does (at effbe2151).
 func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()
@@ -269,9 +269,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	if _, ok := h.bridge.routes.loadPeer(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
-	n := 0
-	h.bridge.routes.rangeConns(func(_, _ any) bool { n++; return true })
-	if n != 0 {
+	if n := h.bridge.routes.connCount(); n != 0 {
 		t.Fatalf("%d connection routes left after the drop", n)
 	}
 }
@@ -280,7 +278,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 // closed the other way round — here through the registry's close hook,
 // as the reaper or a fabric removal closes them — is closed when its
 // last session goes, and not before (matter.js ExchangeManager.ts:748-755
-// #closeTcpChannelIfLastSession, scheduled from :770-788 at db91886c).
+// #closeTcpChannelIfLastSession, scheduled from :770-788 at effbe2151).
 func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()
@@ -323,9 +321,7 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	}
 	recvWall(t, conn.Closed(), "the peer's side of the connection closing")
 	pollWall(t, "no connection route after the close", func() bool {
-		n := 0
-		h.bridge.routes.rangeConns(func(_, _ any) bool { n++; return true })
-		return n == 0
+		return h.bridge.routes.connCount() == 0
 	})
 }
 
@@ -346,11 +342,11 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	}
 	plain := append(headerBytes(proto), secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.Send(append(headerBytes(hdr), sealed.Ciphertext...)); err != nil {
+	if err := conn.Send(append(headerBytes(hdr), sealed...)); err != nil {
 		t.Fatal(err)
 	}
 	recvWall(t, conn.Closed(), "connection still open after the peer closed its only session")
@@ -365,7 +361,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 // TestTCPListenerSharesUDPPortAndAdvertisesT: the TCP listener binds
 // the UDP socket's port (ServerNetworkRuntime.ts:211-218, listeningPort
 // :216) and the operational record carries T=6 for client+server
-// (Advertiser.h:63-64 bits, ServerNetworkRuntime.ts:345 at db91886c).
+// (Advertiser.h:63-64 bits, ServerNetworkRuntime.ts:345 at effbe2151).
 func TestTCPListenerSharesUDPPortAndAdvertisesT(t *testing.T) {
 	h := newTCPHarness(t)
 	h.bridge.mu.RLock()
@@ -438,7 +434,7 @@ func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 
 // TestBindSessionRouteNeverSwitchesTransport: matter.js replaces a
 // session's channel only UDP-for-UDP (MessageChannel.ts:155-164 at
-// db91886c); a
+// effbe2151); a
 // reused session id binds afresh.
 func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
@@ -450,17 +446,17 @@ func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 		lookup := &harnessLookup{session: sess}
 		b.AttachSessionLookup(lookup)
 		sid := harnessLocalSessionID
-		udpA := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1}
-		udpB := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 2}
+		udpA := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1}}
+		udpB := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 2}}
 		route := b.routeFor(&fakeConn{})
 
 		b.bindSessionRoute(sid, udpA)
 		b.bindSessionRoute(sid, udpB)
-		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpB) {
+		if got, _ := b.routes.loadPeer(sid); got != udpB {
 			t.Fatalf("UDP rebinding lost: %v", got)
 		}
 		b.bindSessionRoute(sid, route)
-		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpB) {
+		if got, _ := b.routes.loadPeer(sid); got != udpB {
 			t.Fatalf("UDP session moved to TCP: %v", got)
 		}
 
@@ -488,15 +484,13 @@ func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 
 // TestUnsolicitedReportOverTCPHasNoMRP: an ongoing report routed to a
 // TCP-bound session is sent on the connection without the R flag and is
-// not tracked for retransmission (MessageExchange.ts:665, :757).
+// not tracked for retransmission (MessageExchange.ts:706, :799).
 func TestUnsolicitedReportOverTCPHasNoMRP(t *testing.T) {
 	h := newTCPHarness(t)
 	c := &fakeConn{}
 	route := h.bridge.routeFor(c)
 	h.bridge.bindSessionRoute(harnessLocalSessionID, route)
-	counters, err := h.bridge.sendReportChunks(subTarget{
-		src: route, sessionID: harnessLocalSessionID, exchangeID: 0x400, hasAck: true, ackCounter: 9,
-	}, im.ReportData{SubscriptionID: 7, HasSubscription: true, SuppressResponse: true})
+	counters, err := h.bridge.sendReportChunks(reportSend{subTarget: subTarget{src: route, sessionID: harnessLocalSessionID}, exchangeID: 0x400, hasAck: true, ackCounter: 9}, im.ReportData{SubscriptionID: 7, HasSubscription: true, SuppressResponse: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -518,32 +512,26 @@ func TestRouteHelpers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
 		var nilUDP *net.UDPAddr
-		if !isNilRoute(nil) || !isNilRoute(nilUDP) || !isNilRoute((*connRoute)(nil)) || isNilRoute(&net.TCPAddr{}) {
-			t.Fatal("isNilRoute")
+		if routeOf(nil) != nil || routeOf(nilUDP) != nil || routeOf(&net.TCPAddr{}) != nil {
+			t.Fatal("a route without a UDP peer address")
 		}
 		if b.routeFor(nil) != nil || b.routeFor(b.udpConn(nil)) != nil {
 			t.Fatal("routeFor on nil connection")
 		}
-		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
-		if got := b.routeFor(b.udpConn(src)); got != net.Addr(src) {
+		src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}}
+		if got := b.routeFor(b.udpConn(src.UDPAddr)); got != src {
 			t.Fatalf("UDP adapter route = %v", got)
 		}
 		c := &fakeConn{}
 		r := b.routeFor(c)
-		if b.routeFor(c) != r || r.Network() != "tcp" || r.String() == "" || routeUsesMRP(r) || !routeUsesMRP(src) {
+		if b.routeFor(c) != r || r.Network() != "tcp" || r.String() == "" || usesMRP(r) || !usesMRP(src) {
 			t.Fatal("connection route identity / reliability")
 		}
 		if err := sendVia(nil, src, []byte{1}); !errors.Is(err, errNoRoute) {
 			t.Fatalf("UDP without listener: %v", err)
 		}
-		if err := sendVia(nil, nilUDP, []byte{1}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("nil UDP: %v", err)
-		}
-		if err := sendVia(nil, (*connRoute)(nil), []byte{1}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("nil conn route: %v", err)
-		}
-		if err := sendVia(nil, &net.TCPAddr{}, []byte{1}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("foreign addr: %v", err)
+		if err := sendVia(nil, nil, []byte{1}); !errors.Is(err, errNoRoute) {
+			t.Fatalf("no route: %v", err)
 		}
 		if b.evictConn(&fakeConn{}) != nil {
 			t.Fatal("evicting a connection that never carried a message")
@@ -606,13 +594,11 @@ func TestHandshakeHoldNeedsAConnection(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		r := &connRoute{}
-		b.holdHandshake(r, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}, false)
-		b.holdHandshake((*connRoute)(nil), HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}, false) // a nil route: nothing to hold, no panic
-		b.routes.lock()
-		defer b.routes.unlock()
-		if len(r.handshakes) != 0 {
-			t.Fatalf("a route without a connection holds %d handshakes", len(r.handshakes))
+		key := HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}
+		for _, src := range []peerRoute{nil, loopbackSrc()} {
+			b.holdHandshake(src, key, false)
+			b.releaseHandshake(src, key)
 		}
+		b.releaseCASEHandshakeEverywhere(key) // nothing held, and nothing to look at
 	})
 }

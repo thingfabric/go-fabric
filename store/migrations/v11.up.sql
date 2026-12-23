@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- Migration v11 (review II, decisions 148 and 134): the GroupKeyMap keeps
 -- the order it was written in, and a resumption record its write sequence.

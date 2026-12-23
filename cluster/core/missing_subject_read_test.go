@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
 import (
 	"context"
 	"testing"
+
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
@@ -94,17 +96,17 @@ func TestOpcredsReadWithoutSubjectShowsNoEntry(t *testing.T) {
 	local := contract.WithSubject(context.Background(), contract.InternalSubject())
 	oc := newOpcreds(t)
 	commissionTestFabric(local, t, oc)
-	if v, ok := oc.MatterRead(local, 0x0001); !ok || len(v.([]core.FabricDescriptorStruct)) == 0 {
+	if v, ok := oc.MatterRead(local, 0x0001); !ok || len(v.([]opcredsdef.FabricDescriptorStruct)) == 0 {
 		t.Fatalf("local Fabrics read = %v (%v), want the commissioned fabric", v, ok)
 	}
-	if v, ok := oc.MatterRead(local, 0x0000); !ok || len(v.([]core.NOCStruct)) == 0 {
+	if v, ok := oc.MatterRead(local, 0x0000); !ok || len(v.([]opcredsdef.NOCStruct)) == 0 {
 		t.Fatalf("local NOCs read = %v (%v), want the commissioned NOC", v, ok)
 	}
 	bare := context.Background()
-	if v, ok := oc.MatterRead(bare, 0x0001); !ok || len(v.([]core.FabricDescriptorStruct)) != 0 {
+	if v, ok := oc.MatterRead(bare, 0x0001); !ok || len(v.([]opcredsdef.FabricDescriptorStruct)) != 0 {
 		t.Fatalf("Fabrics read without a subject = %v (%v), want no entry", v, ok)
 	}
-	if v, ok := oc.MatterRead(bare, 0x0000); !ok || len(v.([]core.NOCStruct)) != 0 {
+	if v, ok := oc.MatterRead(bare, 0x0000); !ok || len(v.([]opcredsdef.NOCStruct)) != 0 {
 		t.Fatalf("NOCs read without a subject = %v (%v), want no entry", v, ok)
 	}
 	if v, ok := oc.MatterRead(bare, 0x0005); !ok || v != datatype.FabricIndex(0) {

@@ -73,7 +73,7 @@ it (`Environment.IPv6`, `diagreport/report.go:200-202`). `ipv6-link-local-only` 
 | Reference | Fact | Outcome |
 | --- | --- | --- |
 | matter.js | `addMembership` catches every error per interface and warns "Error adding membership for address …" (`NUS:189-205`); warns when no interface qualifies ("No IPv6 multicast interface found", `NJN:92-98`; IPv4 `:72-74`). The caller never learns of it. | **logged** |
-| chip (operational/groups) | Per-interface join failures are logged and ignored — "we expect some of these interfaces to not work"; one interface found is success (`UEP:876-894`). Group rejoin at boot stops at the first failing group and returns, start continues (`Srv:847-856`, called at `:659`). | **logged** |
+| chip (operational/groups) | Per-interface join failures are logged and ignored, as expected of some interfaces; one interface found is success (`UEP:876-894`). Group rejoin at boot stops at the first failing group and returns, start continues (`Srv:847-856`, called at `:659`). | **logged** |
 | chip (mDNS) | Join failure per interface/family is "non-fatal … we reply to unicast queries only" and that endpoint is released (`MM:219-231`). Bind failure of the listening endpoint aborts the mDNS start (`MM:213-217`). | join: **logged**; bind: mDNS start fails, node start continues (§1.5) |
 
 **Verdict:** a failed multicast join is silent degradation in both references. A diagnosis for it is
@@ -101,7 +101,7 @@ question for the parity register, not for this note.
 
 | Reference | Fact | Outcome |
 | --- | --- | --- |
-| matter.js | **No probing, no conflict resolution**: "We claim these names without probing for a conflict first (RFC 6762 §8.1) … for not implementing §9 conflict resolution" (`MAd:180-181`). A failed socket creation withdraws the service and rethrows (`MSvc:74-87`); the worker is registered so that "a failed mDNS start does not crash the runtime" (`MSvc:66-67`). Host name is MAC-derived (reachability §5). | start failure: error to whoever awaits it; conflict: **none** |
+| matter.js | **No probing, no conflict resolution** (RFC 6762 §8.1, §9), as its own comment says (`MAd:180-181`). A failed socket creation withdraws the service and rethrows (`MSvc:74-87`); the worker is registered so that the runtime outlives a start that fails (`MSvc:66-67`). Host name is MAC-derived (reachability §5). | start failure: error to whoever awaits it; conflict: **none** |
 | chip minimal mDNS | No probing or conflict handling in `src/lib/dnssd/minimal_mdns` or `Adv` (grep for conflict/probe: one unrelated comment, `MM:235`). Advertiser init failure: "Failed to initialize advertiser", return, **node start continues** (`Dns:486-495`); the resolver's init result is ignored (`Srv:491`). MAC lookup failure → random host name, logged (`Dns:198`). Broadcast failures per interface are logged at detail, total failure at progress (`MM:397`, `:412`, `:416`). | **logged** |
 | chip Avahi | Collision → forced re-registration, see reachability §7.5 (`platform/Linux/DnssdImpl.cpp:385-394`, `:413-420`). | logged, self-healing |
 
@@ -127,7 +127,7 @@ reports the powered state was not read.
 
 | Reference | Fact | Outcome |
 | --- | --- | --- |
-| matter.js | No start check, no Last Known Good Time: "TODO: implement real checks when we add 'Last known Good UTC time'" (`OpB:99-106`); details in reachability §7.3. | none |
+| matter.js | No start check, no Last Known Good Time, a TODO in its place (`OpB:99-106`); details in reachability §7.3. | none |
 | chip | `LastKnownGoodTime::Init`: initial value is the firmware build time; a stored value older than the build time is replaced by it and written back; the value is logged (`LKGT:88-121`). **Init failure is non-fatal by design** (`FT:1099-1103`, `LKGT:122-125`). No wall-clock plausibility check at start in the files read; the use in CASE is reachability §7.3. | logged |
 
 **Verdict:** no reference checks the wall clock at start. A start probe is **ours alone**; chip supplies

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/door-lock/DoorLockServer.ts (matter.js) — pin lifts are followed function by function.
 
 package lock
 
@@ -26,9 +28,8 @@ const (
 	clearAllSchedules uint8  = 0xFE
 )
 
-// maxExpiryDelay is the longest single wait of an expiry timer; the
-// deadline is wall-clock time, so a longer wait re-arms and picks up clock
-// corrections (DoorLockServer.ts:48-49).
+// maxExpiryDelay is the longest a server waits before it compares
+// ExpiringUserExpiresAt with its clock again (DoorLockServer.ts:48-49).
 const maxExpiryDelay = 24 * time.Hour
 
 // requestAs reads a command's decoded fields as T.
@@ -128,7 +129,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 
 // modifyUserLocked is the Modify branch of setUserLocked: mirrors matter.js
 // packages/node/src/behaviors/door-lock/DoorLockServer.ts:293-335 at
-// db91886c (setUser, DataOperationType.Modify).
+// effbe2151 (setUser, DataOperationType.Modify).
 func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex datatype.FabricIndex) error {
 	userIndex := req.UserIndex
 	if existing == nil {
@@ -152,8 +153,8 @@ func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUs
 	if !req.CredentialRule.Null {
 		candidate.CredentialRule = uint8(req.CredentialRule.Value)
 	}
-	// Checked before the expiry timer or the record changes. matter.js
-	// stops the timer first (:312-315) and refuses in replaceUser
+	// Checked before the expiry timer or the record changes. matter.js stops
+	// the timer first (DoorLockServer.ts:311-315) and refuses in replaceUser
 	// (:317-326), so a refused Modify leaves its timer stopped until the
 	// PIN's next use or a restart; here a refused command changes nothing
 	// (by_design BD-Matter-DoorLock-RefusedModifyKeepsExpiryTimer). commit
@@ -161,8 +162,9 @@ func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUs
 	if err := s.checkUserRecord(&candidate); err != nil {
 		return err
 	}
-	// A status or type change starts a new ExpiringUser cycle; the
-	// timeout arms again on the next first use (:311-315).
+	// ExpiringUserExpiresAt belongs to the old status and type;
+	// [DoorLockServer.armExpiringUserOnFirstUseLocked] sets the next one
+	// (DoorLockServer.ts:311-315).
 	restartsExpiry := status != existing.UserStatus || userType != existing.UserType
 	if restartsExpiry {
 		s.stopExpiryTimerLocked(userIndex)
@@ -242,7 +244,7 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 // the creation, and the last modifier only when the last modification,
 // came through Matter IM
 // (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
-// :967-974 at 6170af84).
+// CodegenIntegration.cpp:975-982 at 043d5633).
 func fabricThroughMatter(throughMatter bool, fabricIndex datatype.FabricIndex) spec.Nullable[datatype.FabricIndex] {
 	if !throughMatter {
 		return spec.NullOf[datatype.FabricIndex]()
@@ -282,7 +284,8 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 		return spec.Errorf(contract.StatusInvalidCommand, "lock: invalid user index %d", userIndex)
 	}
 	if s.findUser(userIndex) == nil {
-		// CHIP clears a user that does not exist silently (:404-407).
+		// CHIP clears a user that does not exist silently
+		// (DoorLockServer.ts:403-407).
 		return nil
 	}
 	s.clearCredentialsForUserLocked(userIndex)
@@ -295,11 +298,11 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 
 // ── ExpiringUser timeout (§ 5.2.6.18.8) ─────────────────────────────────
 //
-// The persisted deadline is the source of truth; the timer only triggers a
-// re-check against it. The deadline is wall-clock time because it has to
-// survive a reboot (DoorLockServer.ts:1203-1206).
+// ExpiringUserExpiresAt is stored with the user record; the expiry timer and
+// every operation of the user compare it with the clock
+// (DoorLockServer.ts:1203-1206).
 
-// hasExpired mirrors matter.js DoorLockServer.ts:1595-1598.
+// hasExpired mirrors matter.js DoorLockServer.ts:1600-1603.
 func (s *DoorLockServer) hasExpired(user *store.DoorLockUser) bool {
 	return lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeExpiringUser &&
 		user.ExpiringUserExpiresAt != nil && *user.ExpiringUserExpiresAt <= s.clock.Now().UnixMilli()
@@ -332,7 +335,7 @@ func (s *DoorLockServer) armExpiryTimer(ctx context.Context, userIndex uint16, e
 	delay := min(max(remaining, 0), maxExpiryDelay)
 	t := &serverTimer{ctx: timerContext(ctx)}
 	// The action takes op: it runs in a goroutine of its own, as matter.js's
-	// callback waits for the lock (:166, `{ lock: true }`).
+	// callback waits for the lock (DoorLockServer.ts:166, `{ lock: true }`).
 	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) }) //nolint:contextcheck // the action runs under t.ctx, the arming call's values (timerContext), never cancelled
 	s.expiryTimers[userIndex] = t
 }
@@ -391,7 +394,7 @@ func (s *DoorLockServer) disableUserLocked(userIndex uint16) {
 
 // ── The user and credential store (LockAuth.Store, LockAuth.ts:129-278) ──
 
-// findUser is LockAuth.Store.findUser (:140-142): the live record.
+// findUser is LockAuth.Store.findUser (LockAuth.ts:140-142): the live record.
 func (s *DoorLockServer) findUser(userIndex uint16) *store.DoorLockUser {
 	for i := range s.data.Users {
 		if s.data.Users[i].UserIndex == userIndex {
@@ -401,7 +404,7 @@ func (s *DoorLockServer) findUser(userIndex uint16) *store.DoorLockUser {
 	return nil
 }
 
-// findNextOccupiedUserIndex is LockAuth.Store :144-152.
+// findNextOccupiedUserIndex is LockAuth.Store's (LockAuth.ts:144-152).
 func (s *DoorLockServer) findNextOccupiedUserIndex(after uint16) *uint16 {
 	var next *uint16
 	for _, u := range s.data.Users {
@@ -413,7 +416,7 @@ func (s *DoorLockServer) findNextOccupiedUserIndex(after uint16) *uint16 {
 	return next
 }
 
-// findAvailableUserIndex is LockAuth.Store :154-160.
+// findAvailableUserIndex is LockAuth.Store's (LockAuth.ts:154-160).
 func (s *DoorLockServer) findAvailableUserIndex(maxUsers uint16) (uint16, bool) {
 	for i := uint16(1); i <= maxUsers && i != 0; i++ {
 		if s.findUser(i) == nil {
@@ -423,7 +426,7 @@ func (s *DoorLockServer) findAvailableUserIndex(maxUsers uint16) (uint16, bool) 
 	return 0, false
 }
 
-// findUserIndexForCredential is LockAuth.Store :162-169.
+// findUserIndexForCredential is LockAuth.Store's (LockAuth.ts:162-169).
 func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16) (uint16, bool) {
 	for _, u := range s.data.Users {
 		for _, c := range u.Credentials {
@@ -450,35 +453,35 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/StructManager.ts:278-297
-// at db91886c (a managed property set is validated; a throw undoes the
+// at effbe2151 (a managed property set is validated; a throw undoes the
 // set and reaches the caller) and
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
-// at db91886c (createEnumValidator: UnknownEnumValueError, status
+// at effbe2151 (createEnumValidator: UnknownEnumValueError, status
 // CONSTRAINT_ERROR). The state lists are
 // packages/node/src/behaviors/door-lock/DoorLockServer.ts:1547-1554 at
-// db91886c (State.users, State.credentials). A credential reference's
+// effbe2151 (State.users, State.credentials). A credential reference's
 // type is
-// packages/node/src/behaviors/door-lock/LockAuth.ts:34-35 at db91886c
+// packages/node/src/behaviors/door-lock/LockAuth.ts:34-35 at effbe2151
 // (CredentialRef). The user's enum fields are
-// packages/node/src/behaviors/door-lock/LockAuth.ts:55-62 at db91886c
+// packages/node/src/behaviors/door-lock/LockAuth.ts:55-62 at effbe2151
 // (userStatus, userType, credentialRule). A stored credential's type is
-// packages/node/src/behaviors/door-lock/LockAuth.ts:88-89 at db91886c
+// packages/node/src/behaviors/door-lock/LockAuth.ts:88-89 at effbe2151
 // (Credential). Users are stored by
-// packages/node/src/behaviors/door-lock/LockAuth.ts:173-179 at db91886c
+// packages/node/src/behaviors/door-lock/LockAuth.ts:173-179 at effbe2151
 // (addUser, replaceUser). Credentials are stored by
-// packages/node/src/behaviors/door-lock/LockAuth.ts:229-238 at db91886c
+// packages/node/src/behaviors/door-lock/LockAuth.ts:229-238 at effbe2151
 // (addCredential).
 //
 // matter.js refuses inside the assignment and leaves the rest of the
 // transaction to its caller: an error that leaves the act rolls back the
 // credential setCredential added before the user
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:60-65
-// at db91886c, act: a thrown actor rejects the transaction;
-// packages/general/src/transaction/Tx.ts:377-392 at db91886c, reject:
+// at effbe2151, act: a thrown actor rejects the transaction;
+// packages/general/src/transaction/Tx.ts:399-451 at effbe2151, reject:
 // rollback), one a local caller catches inside the act is committed with
 // the act
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:84 at
-// db91886c, resolve). Here every invoke is one
+// effbe2151, resolve). Here every invoke is one
 // commit, so a refused user always takes the credential added before it
 // with it — this module's transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
@@ -508,18 +511,18 @@ func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
-// at db91886c (createEnumValidator: definesValues, the valid ids and the
+// at effbe2151 (createEnumValidator: definesValues, the valid ids and the
 // range members; the message's stem). The member conformance follows
 // packages/node/src/behavior/state/validation/ValueValidator.ts:137 at
-// db91886c (every validator wrapped by the conformance validator) and
+// effbe2151 (every validator wrapped by the conformance validator) and
 // packages/node/src/behavior/state/validation/conformance-compiler.ts:215-217
-// at db91886c (an enum's members get member validation), and
+// at effbe2151 (an enum's members get member validation), and
 // packages/node/src/behavior/state/validation/conformance-compiler.ts:762-862
-// at db91886c (addEnumMemberValidation: a Nonconformant or Disallowed
+// at effbe2151 (addEnumMemberValidation: a Nonconformant or Disallowed
 // member is refused), with the message of
 // packages/node/src/behavior/state/validation/conformance-compiler.ts:734-746
-// at db91886c (disallowEnumValue) and the status of
-// packages/protocol/src/action/errors.ts:108-123 at db91886c
+// at effbe2151 (disallowEnumValue) and the status of
+// packages/protocol/src/action/errors.ts:108-123 at effbe2151
 // (EnumValueConformanceError: CONSTRAINT_ERROR).
 func (s *DoorLockServer) checkEnumValue(field string, e *spec.Enum, v uint8) error {
 	if len(e.Values) == 0 && len(e.Ranges) == 0 {
@@ -539,10 +542,10 @@ func (s *DoorLockServer) checkEnumValue(field string, e *spec.Enum, v uint8) err
 		}
 	}
 	if !found {
-		return spec.Errorf(contract.StatusConstraintError, "lock: %s: Matter does not define the enum value %d for %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s: %d is no value of %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
 	}
 	if !s.EnumSupported(e, n) {
-		return spec.Errorf(contract.StatusConstraintError, "lock: %s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", field, text, name, what, specserver.ErrEnumValueConformance)
+		return spec.Errorf(contract.StatusConstraintError, "lock: %s: conformance %q rules out %s (%s): %w", field, text, name, what, specserver.ErrEnumValueConformance)
 	}
 	return nil
 }

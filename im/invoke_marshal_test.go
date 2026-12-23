@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -40,8 +40,10 @@ func TestInvokeResponse_MarshalTLV_Empty(t *testing.T) {
 // TestInvokeResponse_MarshalTLV_StatusEntry verifies the CommandStatus
 // branch (IsStatus=true) produces context tag 1 inside the InvokeResponseIB.
 //
-// Mirrors matter.js packages/types/src/protocol/types/TlvInvokeResponse.ts
-// and chip src/app/CommandResponseSender.cpp:SendCommandResponse.
+// Mirrors matter.js
+// packages/types/src/protocol/types/TlvInvokeResponseData.ts:17 at
+// effbe2151 and chip src/app/CommandHandlerImpl.cpp:894-918 at 043d5633
+// (PrepareStatus).
 func TestInvokeResponse_MarshalTLV_StatusEntry(t *testing.T) {
 	t.Parallel()
 	ir := InvokeResponse{

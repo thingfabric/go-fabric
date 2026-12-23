@@ -72,7 +72,7 @@ its own.
 
 | Section | Content |
 | --- | --- |
-| `commissionee.window` | basic or enhanced, opened and closed, **why it closed** (`timeout`, `commissioned`, `failed-attempts`, `revoked`, `replaced`, `host-closed`, `blocked`, `open-failed`, `shutdown`), the timeout, the transports (IP, BLE), the administrator that opened it, the failed attempts it counted; an enhanced window's discriminator — never its verifier, salt or iterations |
+| `commissionee.window` | basic or enhanced, opened and closed, **why it closed** (`timeout`, `commissioned`, `failed-attempts`, `revoked`, `replaced`, `host-closed`, `blocked`, `shutdown`), the timeout, the transports (IP, BLE), the administrator that opened it, the failed attempts it counted; an enhanced window's discriminator — never its verifier, salt or iterations |
 | `commissionee.advertisement` | the commissionable record (instance, CM, discriminator, VID/PID) and whether the window was on BLE; the public variant drops the discriminator |
 | `commissionee.attempts` | each PASE attempt: transport, peer, the last message each way, the result and its sub-signal (`peer-rejected-confirmation`, `confirmation-mismatch`, `peer-cancelled`, `timer`, `malformed`, `no-request`, a refusal's reason), the peer's StatusReport, and how a fail-safe it armed ended |
 | `commissionee.fail_safe` | every arm and extension (on PASE or by ArmFailSafe, the seconds) and the end **with its cause**: `timer-expired`, `max-cumulative`, `disarmed` (ArmFailSafe 0), `revoked`, `session-closed` (the peer closed the PASE session), `shutdown`, `restart`, `fabric-removed`, `commissioned`; at an end that was not a timer's, both timers' rest |
@@ -541,7 +541,7 @@ c.AddDiagnosticSection(diagreport.KindCamera, func(_ context.Context, r *diagrep
 | `camera-stream-unsupported` | the camera cannot serve the codec, bounds, feature or offer |
 | `camera-out-of-resources` | no capacity: exhausted, RESOURCE_EXHAUSTED, or an end with reason OutOfResources |
 | `camera-signalling-timeout` | the offer or answer did not come within 5 s |
-| `camera-signal-refused` | this controller refused a signal for a session it does not hold |
+| `camera-signal-refused` | this controller refused a signal, its session being unknown here |
 | `camera-ice-failed` | the camera ended with reason IceFailed or IceTimeout, or the host reports ICE failed |
 | `camera-no-media` | the host reports the connection up and no media |
 | `camera-session-dropped` | the session left the camera's CurrentSessions without an end |

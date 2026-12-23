@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -30,16 +30,33 @@ import (
 	"thingfabric.dev/go-fabric/surface"
 )
 
+// Parts of this file are ported from connectedhomeip:
+//   - examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/application-launcher/ApplicationLauncherManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/audio-output/AudioOutputManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/channel/ChannelManager.cpp: the channels, the lineup and the channel commands;
+//   - examples/tv-app/tv-common/clusters/content-launcher/ContentLauncherManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/content-launcher/ContentLauncherManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/low-power/LowPowerManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/media-input/MediaInputManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.h: the data and answers cited below;
+//   - examples/tv-app/tv-common/clusters/wake-on-lan/WakeOnLanManager.cpp: the data and answers cited below;
+//   - examples/tv-app/tv-common/src/AppTv.cpp: the content app, as cited below.
+
 // --media (TESTING ONLY): two endpoints for the certification harness's
 // media families (ADR 0022) — a video player and a content app — whose
 // devices are simulations of connectedhomeip's tv-app at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20 (examples/tv-app/tv-common/,
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9 (examples/tv-app/tv-common/,
 // the managers the YAML cases were written against). Nothing plays: every
 // port answers the way the tv-app's manager answers and moves the state
 // the attributes report as it moves its own.
 //
 //   - "player" is a CastingVideoPlayer (tv-app endpoint 1, device type
-//     ma_casting_videoplayer, tv-app.matter:4384-4385) stating
+//     ma_casting_videoplayer, tv-app.matter:4417-4418) stating
 //     ContentAppPlatform and PhysicalInputs: OnOff, MediaPlayback (AS, VS, TT, AT, AA),
 //     KeypadInput (NV, LK, NK), ContentLauncher (CS, UP), ApplicationLauncher
 //     (AP), MediaInput (NU), AudioOutput (NU), Channel (CL, LI),
@@ -61,20 +78,20 @@ import (
 // The player's ApplicationLauncher is the content app platform: LaunchApp,
 // StopApp and HideApp of the app move its ApplicationBasic.Status, as
 // chip's application-launcher-server does through the platform
-// (application-launcher-server.cpp:256-275, :350-371 at 6170af84).
+// (application-launcher-server/CodegenIntegration.cpp:256-275, :350-371 at 043d5633).
 //
 // The app pipe moves the transport: {"Name":"MediaPlaybackState",
 // "Operation":"Playing"|"Paused"|"NotPlaying"|"Buffering"} (a command of
 // this daemon; the tv-app has no app pipe).
 
-// The test suite's content app (AppTv.cpp:548-551, :667-669). Its setup
+// The test suite's content app (AppTv.cpp:568-571, :687-689 at 043d5633). Its setup
 // PIN is the one matter.js's test device returns and accepts,
 // CHIP_TV_SETUP_PIN (support/chip-testing/src/cluster/
 // TestAccountLoginServer.ts:12 at effbe2151), the default of chip's
 // AccountLoginManager (examples/tv-app/tv-common/clusters/account-login/
-// AccountLoginManager.h:35 at 6170af84): TC-ALOGIN-12.2 logs in with it
+// AccountLoginManager.h:35 at 043d5633): TC-ALOGIN-12.2 logs in with it
 // (TC-ALOGIN-12.2.test.ts:51). chip's own dynamically installed content
-// app carries another, "34567890" (AppTv.cpp:667), which chip's cases
+// app carries another, "34567890" (AppTv.cpp:687), which chip's cases
 // never state — they send back what GetSetupPIN returned.
 const (
 	mediaCatalogVendorID uint16            = 123
@@ -111,12 +128,12 @@ func newDemoMedia(ctx context.Context, policies surface.Policies, logger *slog.L
 
 //nolint:funlen // one declaration per cluster of the player
 func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, error) {
-	// MediaPlaybackManager.h:74-123: Playing at speed 0 (the CI cases'
+	// MediaPlaybackManager.h:81-130: Playing at speed 0 (the CI cases'
 	// expectation, the header says), position 0, duration 80000.
 	duration, start, speed := uint64(80000), uint64(0), float32(0)
 	playing := mpdef.PlaybackStatePlaying
 	audio, text := tvAudioTracks(), tvTextTracks()
-	// ContentLauncherManager.h:47: accept header {"example","example"},
+	// ContentLauncherManager.h:50: accept header {"example","example"},
 	// no streaming protocol.
 	header, protocols := []string{"example", "example"}, launchdef.SupportedProtocolsBitmap(0)
 	// ApplicationLauncherManager.cpp:27: catalogs 123 and 456.
@@ -132,14 +149,14 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 		{Index: 2, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"},
 		{Index: 3, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"},
 	}, uint8(1)
-	// ChannelManager.cpp:30-65 and HandleGetLineup :120-129; the first
+	// ChannelManager.cpp:31-66 and HandleGetLineup, ChannelManager.cpp:125-134; the first
 	// three of its channels, 6.0 current.
 	list := tvChannels()
 	lineup := &channeldef.LineupInfoStruct{
 		OperatorName: "Comcast", LineupName: ptr("Comcast King County"), PostalCode: ptr("98052"),
 		LineupInfoType: channeldef.LineupInfoTypeMso,
 	}
-	// TargetNavigatorManager.h:35, :46: two targets, none current (0).
+	// TargetNavigatorManager.h:35, TargetNavigatorManager.h:46: two targets, none current (0).
 	targets, currentTarget := []targetdef.TargetInfoStruct{
 		{Identifier: 1, Name: "exampleName"}, {Identifier: 2, Name: "exampleName"},
 	}, uint8(0)
@@ -158,7 +175,7 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 	decls := []device.Declaration{
 		mpdef.Declare{
 			Playback: playerTransport{},
-			// tv-app.matter:4475 (featureMap 0x001F: AS, VS, TT, AT, AA).
+			// tv-app.matter:4508 at 043d5633 (featureMap 0x001F: AS, VS, TT, AT, AA).
 			Features: mpdef.FeatureAdvancedSeek | mpdef.FeatureVariableSpeed | mpdef.FeatureTextTracks |
 				mpdef.FeatureAudioTracks | mpdef.FeatureAudioAdvance,
 			Initial: mpdef.Patch{
@@ -207,15 +224,13 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 		woldef.Declare{Initial: woldef.Patch{MacAddress: &mac}},
 	}
 	if m.messages {
-		// tv-app.matter:4407-4424 (Messages, featureMap 0): the module's
+		// tv-app.matter:4440-4457 (Messages, featureMap 0): the module's
 		// server over the tv-app's MessagesManager (messages.go). Only with
-		// --media-messages: at 6170af84 chip's TC-IDM-10.5 evaluates
-		// the Casting Video Player's `[Rev >= v2]` term for Messages against
-		// EmptyClusterGlobalAttributes, whose revision is 1
-		// (matter/testing/conformance.py:139-147, :277-294;
-		// device_conformance_tests.py:404-414 at 6170af84), so it reports
-		// the cluster disallowed on a revision-2 player — the tv-app's own
-		// composition would fail it the same way.
+		// --media-messages, an option of the composition. TC-IDM-10.5
+		// allows the cluster: chip evaluates the Casting Video Player's
+		// `[Rev >= v2]` term for Messages against the revision the endpoint
+		// declares (matter/testing/conformance.py:329-337, :640-647;
+		// device_conformance_tests.py:423-434 at 043d5633).
 		decls = append(decls, msgdef.Declare{HostServer: messages})
 	}
 	return device.NewCastingVideoPlayer(ctx, opts, decls...)
@@ -280,12 +295,12 @@ func (m *demoMedia) setPlaybackState(ctx context.Context, state string) error {
 // --- the tv-app managers -------------------------------------------------
 
 // tvResponse is the PlaybackResponse every tv-app transport command
-// answers on success (MediaPlaybackManager.cpp:130-132).
+// answers on success (MediaPlaybackManager.cpp:149-151).
 func tvResponse(status mpdef.StatusEnum) mpdef.PlaybackResponse {
 	return mpdef.PlaybackResponse{Status: status, Data: ptr("data response")}
 }
 
-// The tv-app's speed limits (MediaPlaybackManager.h:125-126).
+// The tv-app's speed limits (MediaPlaybackManager.h:132-133).
 const (
 	tvMaxForwardSpeed float32 = 10
 	tvMaxRewindSpeed  float32 = -10
@@ -305,43 +320,43 @@ func positionOf(st *mpdef.State) uint64 {
 	return st.SampledPosition.Position.Value
 }
 
-// Play is HandlePlay (:124-134).
+// Play is HandlePlay (MediaPlaybackManager.cpp:143-153).
 func (playerTransport) Play(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed = mpdef.PlaybackStatePlaying, 1
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Pause is HandlePause (:136-146).
+// Pause is HandlePause (MediaPlaybackManager.cpp:155-165).
 func (playerTransport) Pause(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed = mpdef.PlaybackStatePaused, 0
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Stop is HandleStop (:148-159).
+// Stop is HandleStop (MediaPlaybackManager.cpp:167-178).
 func (playerTransport) Stop(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStateNotPlaying, 0, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// StartOver is HandleStartOver (:294-303).
+// StartOver is HandleStartOver (MediaPlaybackManager.cpp:313-322).
 func (playerTransport) StartOver(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.SampledPosition = position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Previous is HandlePrevious (:189-200).
+// Previous is HandlePrevious (MediaPlaybackManager.cpp:208-219).
 func (playerTransport) Previous(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStatePlaying, 1, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Next is HandleNext (:281-292).
+// Next is HandleNext (MediaPlaybackManager.cpp:300-311).
 func (playerTransport) Next(_ context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	st.CurrentState, st.PlaybackSpeed, st.SampledPosition = mpdef.PlaybackStatePlaying, 1, position(0)
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// FastForward is HandleFastForward (:161-187).
+// FastForward is HandleFastForward (MediaPlaybackManager.cpp:180-206).
 func (playerTransport) FastForward(_ context.Context, st *mpdef.State, _ mpdef.FastForwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.PlaybackSpeed == tvMaxForwardSpeed {
 		return tvResponse(mpdef.StatusSpeedOutOfRange), nil
@@ -355,7 +370,7 @@ func (playerTransport) FastForward(_ context.Context, st *mpdef.State, _ mpdef.F
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Rewind is HandleRewind (:202-228).
+// Rewind is HandleRewind (MediaPlaybackManager.cpp:221-247).
 func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.RewindRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.PlaybackSpeed == tvMaxRewindSpeed {
 		return tvResponse(mpdef.StatusSpeedOutOfRange), nil
@@ -369,8 +384,8 @@ func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.Rewind
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// SkipForward is HandleSkipForward (:245-257): up to the duration. Unlike
-// that handler, whose uint64 add wraps (:249-250), the add saturates: a
+// SkipForward is HandleSkipForward (MediaPlaybackManager.cpp:264-276): up to the duration. Unlike
+// that handler, whose uint64 add wraps (MediaPlaybackManager.cpp:268-269), the add saturates: a
 // delta that would overflow moves the position to the duration — or,
 // without one, to the largest position — never backward
 // (R2-P6-wire-2654).
@@ -391,7 +406,7 @@ func saturatingAdd(a, b uint64) uint64 {
 	return a + b
 }
 
-// SkipBackward is HandleSkipBackward (:230-243): down to 0.
+// SkipBackward is HandleSkipBackward (MediaPlaybackManager.cpp:249-262): down to 0.
 func (playerTransport) SkipBackward(_ context.Context, st *mpdef.State, req mpdef.SkipBackwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	cur := positionOf(st)
 	next := uint64(0)
@@ -402,7 +417,7 @@ func (playerTransport) SkipBackward(_ context.Context, st *mpdef.State, req mpde
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// Seek is HandleSeek (:259-279): SeekOutOfRange past the duration.
+// Seek is HandleSeek (MediaPlaybackManager.cpp:278-298): SeekOutOfRange past the duration.
 func (playerTransport) Seek(_ context.Context, st *mpdef.State, req mpdef.SeekRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	if st.Duration != nil && req.Position > *st.Duration {
 		return tvResponse(mpdef.StatusSeekOutOfRange), nil
@@ -411,7 +426,7 @@ func (playerTransport) Seek(_ context.Context, st *mpdef.State, req mpdef.SeekRe
 	return tvResponse(mpdef.StatusSuccess), nil
 }
 
-// tvTrack is one track of MediaPlaybackManager.h:77-118: its id, a
+// tvTrack is one track of MediaPlaybackManager.h:84-125: its id, a
 // language code and a display name.
 func tvTrack(id, language, name string) mpdef.TrackStruct {
 	return mpdef.TrackStruct{Id: id, TrackAttributes: mpdef.TrackAttributesStruct{
@@ -419,8 +434,8 @@ func tvTrack(id, language, name string) mpdef.TrackStruct {
 	}}
 }
 
-// tvAudioTracks are the tv-app's two audio tracks (MediaPlaybackManager.h:
-// 86-101); the first is active (:77-85).
+// tvAudioTracks are the tv-app's two audio tracks (MediaPlaybackManager.h:93-108);
+// the first is active (MediaPlaybackManager.h:84-92).
 func tvAudioTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
 		tvTrack("activeAudioTrackId_0", "languageCode1", "displayName1"),
@@ -428,8 +443,8 @@ func tvAudioTracks() []mpdef.TrackStruct {
 	}
 }
 
-// tvTextTracks are the tv-app's two text tracks (:103-118); none is active
-// (:102).
+// tvTextTracks are the tv-app's two text tracks (MediaPlaybackManager.h:110-125); none is active
+// (MediaPlaybackManager.h:109).
 func tvTextTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
 		tvTrack("activeTextTrackId_0", "languageCode1", "displayName1"),
@@ -447,10 +462,10 @@ func tracks(p *[]mpdef.TrackStruct) []mpdef.TrackStruct {
 
 // errNoTrack refuses a track id the player does not offer:
 // HandleActivateAudioTrack and HandleActivateTextTrack answer false
-// (MediaPlaybackManager.cpp:305-333), which the server sends as FAILURE.
+// (MediaPlaybackManager.cpp:324-352), which the server sends as FAILURE.
 var errNoTrack = errors.New("no such track")
 
-// ActivateAudioTrack is HandleActivateAudioTrack (:305-318); the audio
+// ActivateAudioTrack is HandleActivateAudioTrack (MediaPlaybackManager.cpp:324-337); the audio
 // output index is not used.
 func (playerTransport) ActivateAudioTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateAudioTrackRequest) error {
 	for _, tr := range tracks(st.AvailableAudioTracks) {
@@ -462,7 +477,7 @@ func (playerTransport) ActivateAudioTrack(_ context.Context, st *mpdef.State, re
 	return errNoTrack
 }
 
-// ActivateTextTrack is HandleActivateTextTrack (:320-333).
+// ActivateTextTrack is HandleActivateTextTrack (MediaPlaybackManager.cpp:339-352).
 func (playerTransport) ActivateTextTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateTextTrackRequest) error {
 	for _, tr := range tracks(st.AvailableTextTracks) {
 		if tr.Id == req.TrackId {
@@ -473,7 +488,7 @@ func (playerTransport) ActivateTextTrack(_ context.Context, st *mpdef.State, req
 	return errNoTrack
 }
 
-// DeactivateTextTrack is HandleDeactivateTextTrack (:335-343).
+// DeactivateTextTrack is HandleDeactivateTextTrack (MediaPlaybackManager.cpp:354-362).
 func (playerTransport) DeactivateTextTrack(_ context.Context, st *mpdef.State) error { //nolint:unparam // the mediaplayback port signature
 	st.ActiveTextTrack = nil
 	return nil
@@ -502,9 +517,9 @@ var tvSupportedKeys = map[keypaddef.CecKeyCodeEnum]bool{
 }
 
 // tvLauncher is ContentLauncherManager.cpp: LaunchContent answers Success
-// with "exampleData" whatever it matched (:111-114), LaunchURL
+// with "exampleData" whatever it matched (ContentLauncherManager.cpp:153-162), LaunchURL
 // URLNotAvailable for https://badurl, AuthFailed for
-// https://csa-iot.org/badauth, else Success (:126-138).
+// https://csa-iot.org/badauth, else Success (ContentLauncherManager.cpp:179-193 at 043d5633).
 type tvLauncher struct{}
 
 func (tvLauncher) LaunchContent(context.Context, *launchdef.State, launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
@@ -523,11 +538,12 @@ func (tvLauncher) LaunchURL(_ context.Context, _ *launchdef.State, req launchdef
 }
 
 // tvPlatform is the player's ApplicationLauncher on the content app
-// platform: application-launcher-server.cpp at 6170af84 with
-// CHIP_DEVICE_CONFIG_APP_PLATFORM_ENABLED — the test app or
-// AppNotAvailable (:256-267, :350-361), the app's status moved
-// (ActiveVisibleFocus on launch through the platform's current app, Stopped
-// on stop :366, ActiveHidden on hide), the launcher manager's response
+// platform: application-launcher-server/CodegenIntegration.cpp at 043d5633
+// with CHIP_DEVICE_CONFIG_APP_PLATFORM_ENABLED — the test app or
+// AppNotAvailable (:256-267, :350-361, :439-450), the app's status moved
+// (ActiveVisibleFocus on launch through the platform's current app :269,
+// Stopped on stop :366, ActiveHidden on hide :452 — in chip only while it
+// is the current app), the launcher manager's response
 // with data "data" (ApplicationLauncherManager.cpp:37-74).
 type tvPlatform struct{ media *demoMedia }
 
@@ -564,7 +580,7 @@ func (p *tvPlatform) HideApp(ctx context.Context, _ *launcherdef.State, req laun
 
 // tvApp is the content app's own ApplicationLauncher: without the platform
 // feature the server sets the app's status and calls the launcher manager
-// (application-launcher-server.cpp:277-306, :373-395 at 6170af84), which answers
+// (application-launcher-server/CodegenIntegration.cpp:277-306, :373-395 at 043d5633), which answers
 // Success with "data".
 type tvApp struct{ media *demoMedia }
 
@@ -581,7 +597,8 @@ func (a *tvApp) HideApp(ctx context.Context, _ *launcherdef.State, _ launcherdef
 }
 
 // tvInputs is MediaInputManager.cpp: select and rename a listed input
-// (:57-71, :93-114), the status display logged (:73-91).
+// (MediaInputManager.cpp:57-71, MediaInputManager.cpp:93-114), the status
+// display logged (MediaInputManager.cpp:73-91).
 type tvInputs struct{}
 
 func (tvInputs) SelectInput(_ context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
@@ -609,7 +626,7 @@ func (tvInputs) RenameInput(_ context.Context, st *inputdef.State, req inputdef.
 }
 
 // tvOutputs is AudioOutputManager.cpp: select and rename a listed output
-// (:59-96).
+// (AudioOutputManager.cpp:59-96).
 type tvOutputs struct{}
 
 func (tvOutputs) SelectOutput(_ context.Context, st *outputdef.State, req outputdef.SelectOutputRequest) error {
@@ -632,7 +649,7 @@ func (tvOutputs) RenameOutput(_ context.Context, st *outputdef.State, req output
 	return fmt.Errorf("no output %d", req.Index)
 }
 
-// tvChannels are ChannelManager.cpp:32-54's first three channels.
+// tvChannels are ChannelManager.cpp:33-55's first three channels.
 func tvChannels() []channeldef.ChannelInfoStruct {
 	return []channeldef.ChannelInfoStruct{
 		{MajorNumber: 6, MinorNumber: 0, Name: ptr("ABC"), CallSign: ptr("KAAL-TV"), AffiliateCallSign: ptr("KAAL")},
@@ -642,9 +659,10 @@ func tvChannels() []channeldef.ChannelInfoStruct {
 }
 
 // tvTuner is ChannelManager.cpp: ChangeChannel by name, call sign or
-// "major.minor" (:136-192), ChangeChannelByNumber to a listed channel
-// (:194-214; FAILURE otherwise, channel-server.cpp:259-262 at 6170af84), SkipChannel
-// wrapping around the list (:216-232).
+// "major.minor" (ChannelManager.cpp:141-197), ChangeChannelByNumber to a listed channel
+// (ChannelManager.cpp:199-219; FAILURE otherwise,
+// channel-server/ChannelCluster.cpp:45-48, ChannelCluster.cpp:97-101), SkipChannel wrapping around the list (ChannelManager.cpp:221-237
+// at 043d5633).
 type tvTuner struct{}
 
 func (tvTuner) ChangeChannel(_ context.Context, st *channeldef.State, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
@@ -699,7 +717,7 @@ func (tvTuner) SkipChannel(_ context.Context, st *channeldef.State, req channeld
 	return nil
 }
 
-// tvTargets is TargetNavigatorManager.cpp:58-74: TargetNotFound with data
+// tvTargets is TargetNavigatorManager.cpp:57-81: TargetNotFound with data
 // "error" for 0 or past the list, else the target current.
 type tvTargets struct{}
 
@@ -721,7 +739,7 @@ func (s tvSleep) Sleep(context.Context) error {
 	return nil
 }
 
-// tvLogin is AccountLoginManager.cpp with the test app's PIN: GetSetupPIN
+// tvLogin is clusters/account-login/AccountLoginManager.cpp with the test app's PIN: GetSetupPIN
 // answers it (:56-66), Login succeeds with it (:31-47), Logout always
 // (:49-54).
 type tvLogin struct{}

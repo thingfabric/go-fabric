@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -48,11 +48,11 @@ func (l *reportLog) reports() []*exchange.Session {
 	return slices.Clone(l.sessions)
 }
 
-// TestOTAReportAnnouncesItsSessionParity ports OtaTest.ts:1064-1124: each
+// TestOTAReportAnnouncesItsSessionParity ports OtaTest.ts:1075-1135: each
 // report the device pushes over the sustained subscription announces to
 // the armer the session it arrived over — the peer's one live session
 // (ClientSubscriptions.reportStarted, which the armer observes at
-// RebootResubscribeArmer.ts:77 at db91886c; the Go controller's
+// RebootResubscribeArmer.ts:77 at effbe2151; the Go controller's
 // reportStarted).
 func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 	t.Parallel()
@@ -85,5 +85,25 @@ func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 		if s != live[0] {
 			t.Fatalf("report %d announced session %v, want the live %v", i, s, live[0])
 		}
+	}
+}
+
+// TestOTASessionActivityIsThePeersLastMessage: the update manager is given
+// when a node last sent on a session, for its admission of a query
+// (SoftwareUpdateManager.ts:1845, :1863 at effbe2151); a session the stack
+// does not hold has none.
+func TestOTASessionActivityIsThePeersLastMessage(t *testing.T) {
+	t.Parallel()
+	r := newOTARigWith(t, nil, nil)
+	live := controller.PeerSessions(r.c, r.peer(t))
+	if len(live) == 0 {
+		t.Fatal("no session with the device")
+	}
+	at, ok := controller.SessionActivity(r.c, live[0].ID())
+	if !ok || !at.Equal(live[0].ActiveTimestamp()) {
+		t.Fatalf("activity %v, %v; want %v", at, ok, live[0].ActiveTimestamp())
+	}
+	if _, ok := controller.SessionActivity(r.c, 0); ok {
+		t.Fatal("an activity for a session the stack does not hold")
 	}
 }

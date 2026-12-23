@@ -1,52 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// ErrSemaphoreClosed is a slot request of a closed or cleared
-// [Semaphore] — matter.js's ClosedError("Queue is closed") and ("Queue
-// cleared") (packages/general/src/util/Semaphore.ts:73, :227, :252 at
-// db91886c).
+// ErrSemaphoreClosed is a slot request of a closed [Semaphore].
 var ErrSemaphoreClosed = errors.New("peer: semaphore closed")
 
-// Semaphore limits concurrent work by slots: a caller obtains a [Slot],
-// works, and closes it. A delay is a cooldown between consecutive grants;
-// a timeout releases a slot its holder forgot. It is matter.js's
-// Semaphore (packages/general/src/util/Semaphore.ts:38-256 at db91886c),
-// the throttle of a network profile. It is safe for concurrent use.
+// Semaphore is the throttle of a network profile: it bounds how many
+// exchanges run at once, and how soon one may begin after another. Whoever
+// wants to begin obtains a [Slot] and closes it when done. It is safe for
+// concurrent use.
+//
+// The delay between two grants also holds back a slot that becomes free while
+// somebody waits: that request waits a whole delay from then on, however long
+// ago the last grant was. This, the order of arrival and the timeout of a
+// forgotten slot are the behaviour of matter.js's Semaphore
+// (packages/general/src/util/Semaphore.ts:70-219 at effbe2151).
 type Semaphore struct {
-	clock       clock.Clock
-	scope       string
-	concurrency int
-	delay       time.Duration
-	timeout     time.Duration
+	clock   clock.Clock
+	slots   int
+	delay   time.Duration
+	timeout time.Duration
 
-	mu      sync.Mutex
-	queue   []*slotWaiter
+	mu sync.Mutex
+	// waiting are the requests in the order of arrival. Each receives its
+	// slot, or is closed with the semaphore. While one waits and a slot is
+	// free, a pause runs.
+	waiting []chan *Slot
 	running int
 	granted uint64
-	// cooling is the delay timer: a grant starts it,
-	// and while it runs no further grant is made (Semaphore.ts:55). coolingGen tells a
-	// stopped timer's late callback from the current one's.
-	cooling    clock.Timer
-	coolingGen uint64
-	closed     bool
-}
-
-// slotWaiter is one queued request: grant receives its slot, failed is
-// closed when Clear or Close drops it.
-type slotWaiter struct {
-	grant  chan *Slot
-	failed chan struct{}
+	// pause is the delay that runs; nil when the next grant may follow.
+	pause  clock.Timer
+	closed bool
 }
 
 // Slot is a grant of a [Semaphore]; Close releases it. It is idempotent.
@@ -56,132 +51,85 @@ type Slot struct {
 	timeout clock.Timer
 }
 
-// NewSemaphore returns a semaphore of concurrency slots (below 1 is 1, as
-// matter.js's default concurrency; [UnlimitedExchanges] for no limit), delay
-// between grants (0 for none) and timeout auto-releasing a slot (0 for
-// none), on clk (nil is the system clock) — Semaphore.ts:51-57.
-func NewSemaphore(clk clock.Clock, scope string, concurrency int, delay, timeout time.Duration) *Semaphore {
-	if concurrency < 1 {
-		concurrency = 1
-	}
-	return &Semaphore{clock: clock.Or(clk), scope: scope, concurrency: concurrency, delay: delay, timeout: timeout}
+// NewSemaphore returns a semaphore of slots (at least one;
+// [UnlimitedExchanges] for no limit). After a grant the next one waits for
+// delay, and a slot nobody closed is released after timeout; 0 is none of
+// either. A nil clk is the system clock.
+func NewSemaphore(clk clock.Clock, slots int, delay, timeout time.Duration) *Semaphore {
+	return &Semaphore{clock: clock.Or(clk), slots: max(slots, 1), delay: delay, timeout: timeout}
 }
 
-// Obtain waits for a slot: at once when one is free, nobody waits and no
-// cooldown runs, else in arrival order. ctx ends the wait (its error);
-// a closed semaphore is [ErrSemaphoreClosed] (Semaphore.ts:70-126).
+// Obtain waits for a slot. The end of ctx ends the wait with its error, and
+// so does Close with [ErrSemaphoreClosed].
 func (s *Semaphore) Obtain(ctx context.Context) (*Slot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	granted := make(chan *Slot, 1)
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		return nil, ErrSemaphoreClosed
 	}
-	if s.running < s.concurrency && len(s.queue) == 0 && (s.delay == 0 || s.cooling == nil) {
-		slot := s.grantLocked()
-		s.mu.Unlock()
-		return slot, nil
-	}
-	w := &slotWaiter{grant: make(chan *Slot, 1), failed: make(chan struct{})}
-	s.queue = append(s.queue, w)
-	s.scheduleLocked()
+	s.waiting = append(s.waiting, granted)
+	s.grantLocked()
 	s.mu.Unlock()
 	select {
-	case slot := <-w.grant:
-		return slot, nil
-	case <-w.failed:
-		return nil, ErrSemaphoreClosed
-	case <-ctx.Done():
-		if !s.withdraw(w) {
-			// Granted (or dropped) while we gave up: hand a grant back.
-			select {
-			case slot := <-w.grant:
-				slot.Close()
-			default:
-			}
+	case slot := <-granted:
+		if slot == nil {
+			return nil, ErrSemaphoreClosed
 		}
+		return slot, nil
+	case <-ctx.Done():
+		s.withdraw(granted)
 		return nil, ctx.Err()
 	}
 }
 
-// withdraw drops w from the queue; false when it was granted already.
-func (s *Semaphore) withdraw(w *slotWaiter) bool {
+// withdraw takes back a request; a slot it was granted meanwhile is released.
+func (s *Semaphore) withdraw(request chan *Slot) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i, q := range s.queue {
-		if q == w {
-			s.queue = append(s.queue[:i], s.queue[i+1:]...)
-			return true
+	i := slices.Index(s.waiting, request)
+	if i >= 0 {
+		s.waiting = slices.Delete(s.waiting, i, i+1)
+	}
+	s.mu.Unlock()
+	if i < 0 {
+		(<-request).Close()
+	}
+}
+
+// grantLocked hands out slots until none is free, nobody waits or a pause
+// runs.
+func (s *Semaphore) grantLocked() {
+	for len(s.waiting) > 0 && s.running < s.slots && s.pause == nil {
+		request := s.waiting[0]
+		s.waiting = s.waiting[1:]
+		s.running++
+		s.granted++
+		s.pauseLocked()
+		slot := &Slot{s: s}
+		if s.timeout > 0 {
+			slot.timeout = s.clock.AfterFunc(s.timeout, slot.Close)
 		}
+		request <- slot
 	}
-	return false
 }
 
-// scheduleLocked grants the next waiter now, or starts the cooldown that
-// will (Semaphore.ts:131-144).
-func (s *Semaphore) scheduleLocked() {
-	if s.cooling != nil || len(s.queue) == 0 || s.running >= s.concurrency {
+// pauseLocked begins the delay before the next grant, unless one runs.
+func (s *Semaphore) pauseLocked() {
+	if s.delay <= 0 || s.pause != nil {
 		return
 	}
-	if s.delay == 0 {
-		s.processNextLocked()
-		return
-	}
-	s.startCoolingLocked()
-}
-
-func (s *Semaphore) startCoolingLocked() {
-	s.coolingGen++
-	gen := s.coolingGen
-	s.cooling = s.clock.AfterFunc(s.delay, func() {
+	s.pause = s.clock.AfterFunc(s.delay, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.cooling == nil || s.coolingGen != gen {
-			return
-		}
-		s.cooling = nil
-		s.processNextLocked()
+		s.pause = nil
+		s.grantLocked()
 	})
 }
 
-func (s *Semaphore) stopCoolingLocked() {
-	if s.cooling != nil {
-		s.cooling.Stop()
-		s.cooling = nil
-	}
-}
-
-// processNextLocked grants the next waiter a slot (Semaphore.ts:201-219).
-func (s *Semaphore) processNextLocked() {
-	if len(s.queue) == 0 || s.running >= s.concurrency {
-		return
-	}
-	w := s.queue[0]
-	s.queue = s.queue[1:]
-	w.grant <- s.grantLocked()
-	s.scheduleLocked()
-}
-
-// grantLocked counts a running slot, starts the cooldown and the slot's
-// timeout (Semaphore.ts:149-188).
-func (s *Semaphore) grantLocked() *Slot {
-	s.running++
-	s.granted++
-	if s.delay > 0 {
-		s.stopCoolingLocked()
-		s.startCoolingLocked()
-	}
-	slot := &Slot{s: s}
-	if s.timeout > 0 {
-		slot.timeout = s.clock.AfterFunc(s.timeout, slot.Close)
-	}
-	return slot
-}
-
-// Close releases the slot: the next waiter may be granted
-// (Semaphore.ts:160-168, :193-196).
+// Close releases the slot.
 func (sl *Slot) Close() {
 	if sl == nil {
 		return
@@ -197,53 +145,47 @@ func (sl *Slot) Close() {
 			sl.timeout.Stop()
 		}
 		s.running--
-		s.scheduleLocked()
+		if len(s.waiting) > 0 {
+			s.pauseLocked()
+			s.grantLocked()
+		}
 	})
 }
 
-// Running is the number of granted slots (Semaphore.ts:243-245).
+// Running is the number of slots in use.
 func (s *Semaphore) Running() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.running
 }
 
-// Granted is the number of slots granted since the semaphore was made —
-// a diagnostic of which profile an interaction went through (matter.js
-// tests record NetworkProfiles.select for it, ClientNodeInteractionIcdTest.ts:78-106).
+// Granted is the number of slots granted since the semaphore was made: it
+// tells which profile an interaction went through.
 func (s *Semaphore) Granted() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.granted
 }
 
-// Count is the number of waiting requests (Semaphore.ts:236-238).
+// Count is the number of waiting requests.
 func (s *Semaphore) Count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.queue)
+	return len(s.waiting)
 }
 
-// Clear fails every waiting request with [ErrSemaphoreClosed]; the
-// semaphore stays usable (Semaphore.ts:224-231).
-func (s *Semaphore) Clear() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.clearLocked()
-}
-
-func (s *Semaphore) clearLocked() {
-	for _, w := range s.queue {
-		close(w.failed)
-	}
-	s.queue = nil
-}
-
-// Close fails every waiting and every later request (Semaphore.ts:250-255).
+// Close fails every waiting and every later request. A slot in use stays its
+// holder's to close.
 func (s *Semaphore) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
-	s.clearLocked()
-	s.stopCoolingLocked()
+	for _, request := range s.waiting {
+		close(request)
+	}
+	s.waiting = nil
+	if s.pause != nil {
+		s.pause.Stop()
+		s.pause = nil
+	}
 }

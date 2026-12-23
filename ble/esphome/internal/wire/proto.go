@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from aioesphomeapi, Copyright 2018 Otto Winter, MIT.
 
 // Package wire is the ESPHome native API as far as a Bluetooth proxy client
 // needs it: the protobuf messages, hand-written, the plaintext framing and
@@ -7,10 +7,10 @@
 // the fake proxy of esphometest — so the two cannot drift apart; the tests
 // pin the bytes against values derived from the sources by hand.
 //
-// Every message cites its definition in aioesphomeapi's api.proto
+// The messages are those of aioesphomeapi's api.proto, each cited
 // (https://github.com/esphome/aioesphomeapi, aioesphomeapi/api.proto at
-// 3b2a4a2d, MIT): the message id and the field numbers and types are taken
-// from there. Encoding follows protobuf's proto3 rules: a field at its
+// 3b2a4a2d, MIT): the message id and the field numbers and types are
+// that file's. Encoding follows protobuf's proto3 rules: a field at its
 // default value is not written, unknown fields are skipped, and a repeated
 // scalar is read packed or unpacked.
 package wire
@@ -24,44 +24,44 @@ import (
 // The message ids, the `option (id)` of each message (api.proto at the
 // line given).
 const (
-	TypeHelloRequest                                uint16 = 1   // :110-111
-	TypeHelloResponse                               uint16 = 2   // :131-132
-	TypeDisconnectRequest                           uint16 = 5   // :186-187
-	TypeDisconnectResponse                          uint16 = 6   // :198-199
-	TypePingRequest                                 uint16 = 7   // :207-208
-	TypePingResponse                                uint16 = 8   // :213-214
-	TypeDeviceInfoRequest                           uint16 = 9   // :219-220
-	TypeDeviceInfoResponse                          uint16 = 10  // :273-274
-	TypeSubscribeBluetoothLEAdvertisementsRequest   uint16 = 66  // :1862-1863
-	TypeBluetoothLEAdvertisementResponse            uint16 = 67  // :1879-1881
-	TypeBluetoothDeviceRequest                      uint16 = 68  // :1926-1927
-	TypeBluetoothDeviceConnectionResponse           uint16 = 69  // :1937-1938
-	TypeBluetoothGATTGetServicesRequest             uint16 = 70  // :1948-1949
-	TypeBluetoothGATTGetServicesResponse            uint16 = 71  // :1992-1993
-	TypeBluetoothGATTGetServicesDoneResponse        uint16 = 72  // :2001-2002
-	TypeBluetoothGATTReadRequest                    uint16 = 73  // :2009-2010
-	TypeBluetoothGATTReadResponse                   uint16 = 74  // :2018-2019
-	TypeBluetoothGATTWriteRequest                   uint16 = 75  // :2030-2031
-	TypeBluetoothGATTWriteDescriptorRequest         uint16 = 77  // :2051-2052
-	TypeBluetoothGATTNotifyRequest                  uint16 = 78  // :2062-2063
-	TypeBluetoothGATTNotifyDataResponse             uint16 = 79  // :2072-2073
-	TypeSubscribeBluetoothConnectionsFreeRequest    uint16 = 80  // :2083-2084
-	TypeBluetoothConnectionsFreeResponse            uint16 = 81  // :2089-2090
-	TypeBluetoothGATTErrorResponse                  uint16 = 82  // :2102-2103
-	TypeBluetoothGATTWriteResponse                  uint16 = 83  // :2112-2113
-	TypeBluetoothGATTNotifyResponse                 uint16 = 84  // :2121-2122
-	TypeUnsubscribeBluetoothLEAdvertisementsRequest uint16 = 87  // :2150-2151
-	TypeBluetoothLERawAdvertisementsResponse        uint16 = 93  // :1906-1907
-	TypeDeviceCapabilitiesRequest                   uint16 = 149 // :373-374
-	TypeDeviceCapabilitiesResponse                  uint16 = 150 // :423-424
+	TypeHelloRequest                                uint16 = 1   // api.proto:110-111
+	TypeHelloResponse                               uint16 = 2   // api.proto:131-132
+	TypeDisconnectRequest                           uint16 = 5   // api.proto:186-187
+	TypeDisconnectResponse                          uint16 = 6   // api.proto:198-199
+	TypePingRequest                                 uint16 = 7   // api.proto:207-208
+	TypePingResponse                                uint16 = 8   // api.proto:213-214
+	TypeDeviceInfoRequest                           uint16 = 9   // api.proto:219-220
+	TypeDeviceInfoResponse                          uint16 = 10  // api.proto:273-274
+	TypeSubscribeBluetoothLEAdvertisementsRequest   uint16 = 66  // api.proto:1862-1863
+	TypeBluetoothLEAdvertisementResponse            uint16 = 67  // api.proto:1879-1881
+	TypeBluetoothDeviceRequest                      uint16 = 68  // api.proto:1926-1927
+	TypeBluetoothDeviceConnectionResponse           uint16 = 69  // api.proto:1937-1938
+	TypeBluetoothGATTGetServicesRequest             uint16 = 70  // api.proto:1948-1949
+	TypeBluetoothGATTGetServicesResponse            uint16 = 71  // api.proto:1992-1993
+	TypeBluetoothGATTGetServicesDoneResponse        uint16 = 72  // api.proto:2001-2002
+	TypeBluetoothGATTReadRequest                    uint16 = 73  // api.proto:2009-2010
+	TypeBluetoothGATTReadResponse                   uint16 = 74  // api.proto:2018-2019
+	TypeBluetoothGATTWriteRequest                   uint16 = 75  // api.proto:2030-2031
+	TypeBluetoothGATTWriteDescriptorRequest         uint16 = 77  // api.proto:2051-2052
+	TypeBluetoothGATTNotifyRequest                  uint16 = 78  // api.proto:2062-2063
+	TypeBluetoothGATTNotifyDataResponse             uint16 = 79  // api.proto:2072-2073
+	TypeSubscribeBluetoothConnectionsFreeRequest    uint16 = 80  // api.proto:2083-2084
+	TypeBluetoothConnectionsFreeResponse            uint16 = 81  // api.proto:2089-2090
+	TypeBluetoothGATTErrorResponse                  uint16 = 82  // api.proto:2102-2103
+	TypeBluetoothGATTWriteResponse                  uint16 = 83  // api.proto:2112-2113
+	TypeBluetoothGATTNotifyResponse                 uint16 = 84  // api.proto:2121-2122
+	TypeUnsubscribeBluetoothLEAdvertisementsRequest uint16 = 87  // api.proto:2150-2151
+	TypeBluetoothLERawAdvertisementsResponse        uint16 = 93  // api.proto:1906-1907
+	TypeDeviceCapabilitiesRequest                   uint16 = 149 // api.proto:373-374
+	TypeDeviceCapabilitiesResponse                  uint16 = 150 // api.proto:423-424
 )
 
 // BluetoothDeviceRequestType values (api.proto:1916-1924) and the
 // subscription flag of SubscribeBluetoothLEAdvertisementsRequest.
 const (
-	DeviceRequestDisconnect            uint32 = 1 // :1918
-	DeviceRequestConnectV3WithCache    uint32 = 4 // :1921
-	DeviceRequestConnectV3WithoutCache uint32 = 5 // :1922
+	DeviceRequestDisconnect            uint32 = 1 // api.proto:1918
+	DeviceRequestConnectV3WithCache    uint32 = 4 // api.proto:1921
+	DeviceRequestConnectV3WithoutCache uint32 = 5 // api.proto:1922
 	// SubscriptionFlagRawAdvertisements asks for
 	// BluetoothLERawAdvertisementsResponse (aioesphomeapi/model.py:158-159).
 	SubscriptionFlagRawAdvertisements uint32 = 1
@@ -356,10 +356,10 @@ func (m *HelloResponse) Unmarshal(b []byte) error {
 }
 
 // Empty is a message without fields: PingRequest (api.proto:207-211),
-// PingResponse (:213-217), DeviceInfoRequest (:219-223),
-// DisconnectResponse (:198-205), SubscribeBluetoothConnectionsFreeRequest
-// (:2083-2087), UnsubscribeBluetoothLEAdvertisementsRequest (:2150-2154),
-// DeviceCapabilitiesRequest (:373-377).
+// PingResponse (api.proto:213-217), DeviceInfoRequest (api.proto:219-223),
+// DisconnectResponse (api.proto:198-205), SubscribeBluetoothConnectionsFreeRequest
+// (api.proto:2083-2087), UnsubscribeBluetoothLEAdvertisementsRequest (api.proto:2150-2154),
+// DeviceCapabilitiesRequest (api.proto:373-377).
 type Empty uint16
 
 // Type implements Message.
@@ -381,10 +381,10 @@ func (m *DisconnectRequest) Marshal() []byte { return appendUint(nil, 1, uint64(
 
 // DeviceInfoResponse is the part of api.proto:273-330 a proxy client reads.
 type DeviceInfoResponse struct {
-	Name                       string // 2 (:282)
-	MACAddress                 string // 3 (:285)
-	BluetoothProxyFeatureFlags uint32 // 15 (:312)
-	BluetoothMACAddress        string // 18 (:328)
+	Name                       string // 2 (api.proto:282)
+	MACAddress                 string // 3 (api.proto:285)
+	BluetoothProxyFeatureFlags uint32 // 15 (api.proto:312)
+	BluetoothMACAddress        string // 18 (api.proto:328)
 }
 
 // Type implements Message.
@@ -417,7 +417,7 @@ func (m *DeviceInfoResponse) Unmarshal(b []byte) error {
 }
 
 // DeviceCapabilitiesResponse is the bluetooth_proxy part of
-// api.proto:423-435: BluetoothProxyCapabilities (:387-392) in field 1.
+// api.proto:423-435: BluetoothProxyCapabilities (api.proto:387-392) in field 1.
 type DeviceCapabilitiesResponse struct {
 	BluetoothProxyFeatureFlags uint32 // 1.1
 	BluetoothMACAddress        string // 1.2
@@ -496,7 +496,7 @@ func (*BluetoothLERawAdvertisementsResponse) Type() uint16 {
 }
 
 // Marshal implements Message. The address, the RSSI and the data are
-// written even at zero ((force) = true, :1899-1903).
+// written even at zero ((force) = true, api.proto:1899-1903).
 func (m *BluetoothLERawAdvertisementsResponse) Marshal() []byte {
 	var b []byte
 	for _, a := range m.Advertisements {
@@ -684,7 +684,7 @@ type BluetoothConnectionsFreeResponse struct {
 func (*BluetoothConnectionsFreeResponse) Type() uint16 { return TypeBluetoothConnectionsFreeResponse }
 
 // Marshal implements Message: the allocated addresses one by one, zero
-// skipped ((fixed_array_skip_zero) = true, :2096-2099).
+// skipped ((fixed_array_skip_zero) = true, api.proto:2096-2099).
 func (m *BluetoothConnectionsFreeResponse) Marshal() []byte {
 	b := appendUint(nil, 1, uint64(m.Free))
 	b = appendUint(b, 2, uint64(m.Limit))
@@ -886,15 +886,15 @@ func (m *BluetoothGATTGetServicesResponse) Unmarshal(b []byte) error {
 
 // AddressHandle is a message of an address and a handle, and of an
 // optional third field: BluetoothGATTGetServicesRequest (api.proto:1948-1954,
-// address only), BluetoothGATTGetServicesDoneResponse (:2001-2007, address
-// only), BluetoothGATTReadRequest (:2009-2016), BluetoothGATTWriteResponse
-// (:2112-2119), BluetoothGATTNotifyResponse (:2121-2128),
-// BluetoothGATTReadResponse (:2018-2028, data 3),
-// BluetoothGATTWriteDescriptorRequest (:2051-2060, data 3),
-// BluetoothGATTNotifyDataResponse (:2072-2081, data 3),
-// BluetoothGATTNotifyRequest (:2062-2070, enable 3),
-// BluetoothGATTErrorResponse (:2102-2110, int32 error 3) and
-// BluetoothGATTWriteRequest (:2030-2040, bool response 3, data 4).
+// address only), BluetoothGATTGetServicesDoneResponse (api.proto:2001-2007, address
+// only), BluetoothGATTReadRequest (api.proto:2009-2016), BluetoothGATTWriteResponse
+// (api.proto:2112-2119), BluetoothGATTNotifyResponse (api.proto:2121-2128),
+// BluetoothGATTReadResponse (api.proto:2018-2028, data 3),
+// BluetoothGATTWriteDescriptorRequest (api.proto:2051-2060, data 3),
+// BluetoothGATTNotifyDataResponse (api.proto:2072-2081, data 3),
+// BluetoothGATTNotifyRequest (api.proto:2062-2070, enable 3),
+// BluetoothGATTErrorResponse (api.proto:2102-2110, int32 error 3) and
+// BluetoothGATTWriteRequest (api.proto:2030-2040, bool response 3, data 4).
 type AddressHandle struct {
 	MessageType uint16
 	Address     uint64 // 1

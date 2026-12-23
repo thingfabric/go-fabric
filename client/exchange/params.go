@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -25,9 +25,11 @@ const (
 // Our own revisions, the ones matter.js SessionParameters.defaults
 // (SessionParameters.ts:193-199) takes from packages/model/src/common/Specification.ts.
 const (
-	// localDataModelRevision is Specification.ts:115 DATA_MODEL_REVISION.
+	// localDataModelRevision is Specification.ts:118 DATA_MODEL_REVISION
+	// (at effbe2151).
 	localDataModelRevision uint16 = 21
-	// localSpecificationVersion is Specification.ts:110 SPECIFICATION_VERSION.
+	// localSpecificationVersion is Specification.ts:113 SPECIFICATION_VERSION
+	// (at effbe2151).
 	localSpecificationVersion uint32 = 0x01060100
 )
 

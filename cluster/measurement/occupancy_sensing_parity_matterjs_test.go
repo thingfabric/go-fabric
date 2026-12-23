@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/occupancy-sensing/OccupancySensingServerTest.ts
-// at 862ad75f on the server the measurement class materialises; the emission of
+// at effbe2151 on the server the measurement class materialises; the emission of
 // OccupancyChanged is bridge:TestOccupancyChangedEvent here and
 // cluster/sensing:TestOccupancySensingServerParityMatterJS on the device
 // kit's server.
@@ -35,9 +35,9 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	src := radarOccupancy{fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}}
 
-	// :19-23. The endpoint constructs with sensor type Pir (the type a
-	// Radar selection leaves at its default); nothing is asserted beyond
-	// it.
+	// OccupancySensingServerTest.ts:19-23. The endpoint constructs with
+	// sensor type Pir (the type a Radar selection leaves at its default);
+	// nothing is asserted beyond it.
 	t.Run("instantiates", func(t *testing.T) {
 		t.Parallel()
 		s := mustServer(measurement.SourcedOccupancy(src))
@@ -46,7 +46,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :25-31.
+	// OccupancySensingServerTest.ts:25-31.
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		t.Parallel()
 		s := mustServer(measurement.SourcedOccupancy(src))
@@ -58,9 +58,10 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :33-54: the default selection is PassiveInfrared with OccupancyEvent,
-	// so the server advertises the feature and lists the event it emits
-	// on each change (TestSourcedServersEmitOncePerChange).
+	// OccupancySensingServerTest.ts:33-54: the default selection is
+	// PassiveInfrared with OccupancyEvent, so the server advertises the
+	// feature and lists the event it emits on each change
+	// (TestSourcedServersEmitOncePerChange).
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
 		t.Parallel()
 		s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -39,11 +39,11 @@ func TestClientRoots(t *testing.T) {
 	if blk, _ := pem.Decode([]byte(certs[0].PEMCert)); blk == nil || !bytes.Equal(blk.Bytes, pki.paa.der) {
 		t.Fatalf("PEM %q", certs[0].PEMCert)
 	}
-	// Another subject's answer is not the root asked for (:157-167).
+	// Another subject's answer is not the root asked for (DclClient.ts:157-167).
 	if _, err := c.RootCertificateBySubject(ctx, SubjectReference{Subject: refs[0].Subject, SubjectKeyID: "00:11"}); err == nil {
 		t.Fatal("an unknown root was found")
 	}
-	// By key identifier, colons or not, either case (:141-143).
+	// By key identifier, colons or not, either case (DclClient.ts:141-143).
 	for _, id := range []string{pki.pai.skidHex(), strings.ToLower(colonHex(pki.pai.skid()))} {
 		got, err := c.CertificatesBySubjectKeyID(ctx, id)
 		if err != nil || len(got) != 1 || got[0].SubjectKeyID != colonHex(pki.pai.skid()) {
@@ -67,7 +67,7 @@ func TestClientSchemaVersions(t *testing.T) {
 	c := f.client()
 	ctx := context.Background()
 	f.json("/dcl/pki/root-certificates", 200, map[string]any{"approvedRootCertificates": map[string]any{"certs": []any{}, "schemaVersion": 1}})
-	if _, err := c.RootCertificates(ctx); err == nil || err.Error() != "Unsupported DCL Root Certificate schema version: 1" {
+	if _, err := c.RootCertificates(ctx); err == nil || err.Error() != "root certificate list of an unknown schema version: 1" {
 		t.Fatalf("schema 1: %v", err)
 	}
 	f.json("/dcl/pki/root-certificates", 200, map[string]any{})
@@ -107,7 +107,7 @@ func TestClientModels(t *testing.T) {
 		t.Fatalf("absent model: %v", err)
 	}
 	f.json("/dcl/model/models/65521/1", 200, map[string]any{"model": map[string]any{"vid": 65521, "pid": 2, "schemaVersion": 0}})
-	if _, err := c.Model(ctx, 0xFFF1, 1); err == nil || err.Error() != "Model not found for VID: 65521, PID: 1" {
+	if _, err := c.Model(ctx, 0xFFF1, 1); err == nil || err.Error() != "no model of vendor 65521, product 1" {
 		t.Fatalf("other pid: %v", err)
 	}
 
@@ -133,7 +133,7 @@ func TestClientModels(t *testing.T) {
 		t.Fatalf("non-decimal size %+v (%v)", v, err)
 	}
 	f.json("/dcl/model/versions/65521/32768/4", 200, map[string]any{"modelVersion": versionRecord(5, "", "0", "", 0)})
-	if _, err := c.ModelVersion(ctx, 0xFFF1, 0x8000, 4); err == nil || err.Error() != "Model version not found for VID: 65521, PID: 32768, Software Version: 4" {
+	if _, err := c.ModelVersion(ctx, 0xFFF1, 0x8000, 4); err == nil || err.Error() != "no record for vendor 65521, product 32768, software version 4" {
 		t.Fatalf("other version: %v", err)
 	}
 }
@@ -190,7 +190,7 @@ func TestClientRevocationPointsPaginated(t *testing.T) {
 
 // TestClientFailures: a request slower than the timeout, an error body
 // that is not JSON and a body that does not decode are ResponseErrors of
-// code 500 carrying the cause (:109-119); an unreachable ledger too.
+// code 500 carrying the cause (DclClient.ts:109-119); an unreachable ledger too.
 func TestClientFailures(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

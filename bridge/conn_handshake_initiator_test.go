@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -40,7 +40,7 @@ func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 			proto := message.ProtocolHeader{
 				Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: datatype.ExchangeID(exchange), ProtocolID: mrp.SecureChannelProtocolID,
 			}
-			if err := b.dispatchSecureChannel(route, hdr, proto, distinctSigma1(i)); err != nil { // a Sigma1 is held once across keys
+			if err := b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: proto}, distinctSigma1(i)); err != nil { // a Sigma1 is held once across keys
 				t.Fatalf("Sigma1 of %#x: %v", peers[i].nodeID, err)
 			}
 		}

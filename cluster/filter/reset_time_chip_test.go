@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package filter_test
 
@@ -17,10 +17,10 @@ import (
 )
 
 // TestResetConditionStampsLastChangedTime: ResetCondition sets a served
-// LastChangedTime to the time of the reset, in seconds since the Matter
-// epoch, as connectedhomeip's OnResetCondition does
-// (ResourceMonitoringCluster.cpp:375-385 at 6170af84; W3-club2-03); a
-// server without the attribute keeps none.
+// LastChangedTime to the time of the reset, as connectedhomeip's
+// OnResetCondition does (ResourceMonitoringCluster.cpp:372-382 at 043d5633;
+// W3-club2-03) — in seconds since the Matter epoch, where chip stores Unix
+// seconds; a server without the attribute keeps none.
 func TestResetConditionStampsLastChangedTime(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))

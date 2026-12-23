@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -23,7 +23,8 @@ const extendedColorFeatures = colorcontroldef.FeatureXy | colorcontroldef.Featur
 	colorcontroldef.FeatureHueSaturation | colorcontroldef.FeatureEnhancedHue | colorcontroldef.FeatureColorLoop
 
 // lightingLevelMin is MinLevel under the Lighting feature — the only value
-// LT allows (matter.js LevelControlServer.ts:89-90, :205-220).
+// LT allows (matter.js LevelControlServer.ts:90-92, :209-214 at
+// effbe2151).
 const lightingLevelMin uint8 = 1
 
 // The light's colour-temperature range: the physical limits and the
@@ -34,6 +35,12 @@ const (
 	lightMaxMireds     uint16 = 500
 	lightInitialMireds uint16 = 370
 )
+
+// lightDefaultMoveRate is the colour-temperature light's DefaultMoveRate, in
+// levels a second. The light alone serves the two optional LevelControl
+// attributes, on the endpoint the TC-LVL cases run against: TC-LVL-2.1 reads both,
+// 2.2 writes them, 3.1 sets OnOffTransitionTime.
+const lightDefaultMoveRate uint8 = 50
 
 // The extended colour light's two primaries, the sRGB red (0.64, 0.33)
 // and green (0.30, 0.60) in the attributes' unit (the coordinate × 65536);
@@ -118,7 +125,13 @@ func (s *dimmer) lightingDeclarations() []device.Declaration {
 		color.Initial.Primary1X, color.Initial.Primary1Y, color.Initial.Primary1Intensity = &rx, &ry, new(spec.ValueOf(ri))
 		color.Initial.Primary2X, color.Initial.Primary2Y = &gx, &gy
 	}
-	return []device.Declaration{levelcontroldef.Declare{LevelSource: s, Transitions: true}, color}
+	level := levelcontroldef.Declare{LevelSource: s, Transitions: true}
+	if !s.lighting.extended {
+		level.Initial = levelcontroldef.Patch{
+			OnOffTransitionTime: new(uint16), DefaultMoveRate: new(spec.ValueOf(lightDefaultMoveRate)),
+		}
+	}
+	return []device.Declaration{level, color}
 }
 
 // ceilingColorWriter is where a real host would push the colour

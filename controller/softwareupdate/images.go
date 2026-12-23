@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package softwareupdate
 
@@ -14,7 +14,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"math"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,93 +26,20 @@ import (
 )
 
 // The image store: the storage half of matter.js's DclOtaUpdateService
-// (packages/protocol/src/dcl/DclOtaUpdateService.ts at db91886c) over the
+// (packages/protocol/src/dcl/DclOtaUpdateService.ts at effbe2151) over the
 // ledger lookups of package dcl (dcl.OTAVersions) — stored images by
 // vendor, product, mode and version, the update check over stored images
 // and the ledgers, and the download of a ledger's image into the store.
 
-// Mode is the storage mode of an image — OtaStorageMode
-// (DclOtaUpdateService.ts:41 at db91886c): "prod" and "test" images came
-// from the production and test-net ledgers, "local" ones from the host.
-type Mode string
-
-// The modes.
-const (
-	ModeProd  Mode = "prod"
-	ModeTest  Mode = "test"
-	ModeLocal Mode = "local"
-)
-
-// ModeSet is a set of storage modes: the stored images
-// [Images.CheckForUpdate] considers ([CheckOptions].StoredModes). A set
-// built by [StoredModes] always holds [ModeProd]; the zero value holds no
-// mode and stands for no choice — CheckForUpdate then selects the stored
-// modes by [CheckOptions].IsProduction. A ModeSet is comparable.
-type ModeSet uint8
-
-// The bits of a ModeSet.
-const (
-	modeSetProd ModeSet = 1 << iota
-	modeSetTest
-	modeSetLocal
-)
-
-// StoredModes is the set of prod and the given modes; a value other than
-// the three modes adds nothing.
-func StoredModes(modes ...Mode) ModeSet {
-	s := modeSetProd
-	for _, m := range modes {
-		s |= modeBit(m)
-	}
-	return s
-}
-
-// modeBit is the bit of m in a ModeSet, 0 for no mode.
-func modeBit(m Mode) ModeSet {
-	switch m {
-	case ModeProd:
-		return modeSetProd
-	case ModeTest:
-		return modeSetTest
-	case ModeLocal:
-		return modeSetLocal
-	}
-	return 0
-}
-
-// Has reports whether the set holds m; the zero value holds none.
-func (s ModeSet) Has(m Mode) bool { return modeBit(m) != 0 && s&modeBit(m) != 0 }
-
-// Modes are the modes of the set, in the order prod, test, local; none
-// for the zero value.
-func (s ModeSet) Modes() []Mode {
-	var out []Mode
-	for _, m := range []Mode{ModeProd, ModeTest, ModeLocal} {
-		if s.Has(m) {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-// String names the modes of the set, "{}" for the zero value.
-func (s ModeSet) String() string {
-	names := make([]string, 0, 3)
-	for _, m := range s.Modes() {
-		names = append(names, string(m))
-	}
-	return "{" + strings.Join(names, ",") + "}"
-}
-
 // ErrOTA is an update check, store or download that failed — matter.js
-// OtaUpdateError (DclOtaUpdateService.ts:33-37 at db91886c).
+// OtaUpdateError (DclOtaUpdateService.ts:33-37 at effbe2151).
 var ErrOTA = errors.New("softwareupdate: OTA update failed")
 
 // StoredImage is a stored image's entry — DclOtaUpdateService.OtaUpdateListEntry
-// (DclOtaUpdateService.ts:1319-1331 at db91886c).
+// (DclOtaUpdateService.ts:1319-1331 at effbe2151).
 type StoredImage struct {
 	// Filename is "<vendor hex>.<product hex>.<mode>.<version>"
-	// (DclOtaUpdateService.ts:555-557 at db91886c).
+	// (DclOtaUpdateService.ts:555-557 at effbe2151).
 	Filename              string
 	VendorID              datatype.VendorID
 	ProductID             uint16
@@ -129,48 +55,75 @@ type StoredImage struct {
 	SpecificationVersion uint32
 }
 
-// FindOptions filter [Images.Find] — DclOtaUpdateService.FindOptions
-// (DclOtaUpdateService.ts:1333-1339 at db91886c). A nil field matches
-// anything.
+// AppliesTo reports whether a node at version current is inside the
+// image's applicable range (#checkEntry, DclOtaUpdateService.ts:1147-1163
+// at effbe2151); a bound the header left out holds every version.
+func (s StoredImage) AppliesTo(current uint32) bool {
+	return (s.MinApplicable == nil || current >= *s.MinApplicable) && (s.MaxApplicable == nil || current <= *s.MaxApplicable)
+}
+
+// FindOptions select what [Images.Find] lists; the zero value selects
+// every stored image. DclOtaUpdateService.FindOptions
+// (DclOtaUpdateService.ts:1333-1339 at effbe2151) says the same with
+// optional fields; its currentVersion is [StoredImage.AppliesTo].
 type FindOptions struct {
-	VendorID  *datatype.VendorID
-	ProductID *uint16
-	// IsProduction, without Mode, keeps prod images (true) or the others
-	// (false) (DclOtaUpdateService.ts:1113-1116 at db91886c).
-	IsProduction *bool
-	Mode         Mode
-	// CurrentVersion keeps the images whose applicable range holds it
-	// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at db91886c).
-	CurrentVersion *uint32
+	Products Products
+	// Modes are the storage modes; the zero value is every mode.
+	Modes ModeSet
 }
 
 // UpdateInfo is an applicable update — matter.js
 // DeviceSoftwareVersionModelDclSchemaWithSource (DclOtaUpdateService.ts:43-45
-// at db91886c): a ledger record or a stored image, with the source it came
+// at effbe2151): a ledger record or a stored image, with the source it came
 // from.
 type UpdateInfo struct {
-	VendorID, ProductID          uint16
+	VendorID                     datatype.VendorID
+	ProductID                    uint16
 	SoftwareVersion              uint32
 	SoftwareVersionString        string
 	MinApplicable, MaxApplicable uint32
 	ReleaseNotesURL              string
 	SpecificationVersion         uint32
-	// Source is dcl.SourceLocal, dcl.SourceProduction or dcl.SourceTest.
-	Source string
-	// ledger is the record of a ledger update, nil for a stored one.
-	ledger *dcl.SoftwareVersion
-	// hostURL marks the record UpdateInfoFromURL builds for a URL the host
-	// named: the one record that is not the ledger's.
-	hostURL bool
+	Source                       dcl.Source
+	// origin is where the image comes from. The rules it is under follow
+	// from it alone; Source, which a host may change, names the ledger or
+	// the mode.
+	origin origin
+	// record is what the image is downloaded by: the ledger's, or for
+	// originHostURL the one [Images.UpdateInfoFromURL] made. The others have
+	// none.
+	record dcl.SoftwareVersion
 }
 
-// hostSupplied reports whether info is an image the host supplied
-// itself: of [dcl.SourceLocal], with no record ([UpdateInfoFromImage], a
-// stored local image) or the record of a URL the host named
-// ([Images.UpdateInfoFromURL]). Every other update — any other Source,
-// an unknown one included — is the ledger's and takes the ledger's rules.
-func hostSupplied(info UpdateInfo) bool {
-	return info.Source == dcl.SourceLocal && (info.ledger == nil || info.hostURL)
+// origin is where the image of an update comes from.
+type origin uint8
+
+const (
+	// originStore: the store has it, for a ledger; or the host put the
+	// UpdateInfo together itself.
+	originStore origin = iota
+	// originHost: the host supplied it, and holds it or the store does.
+	originHost
+	// originHostURL: at a URL the host named.
+	originHostURL
+	// originLedger and originTestLedger: at the URL of the ledger's record.
+	originLedger
+	originTestLedger
+)
+
+// hostSupplied reports whether the host supplied the image itself. Every other
+// one, one of an unknown origin included, takes the ledger's rules.
+func (o origin) hostSupplied() bool { return o == originHost || o == originHostURL }
+
+// byLedger reports whether a ledger's record names the image.
+func (o origin) byLedger() bool { return o == originLedger || o == originTestLedger }
+
+// downloadable reports whether the update has a record to download by.
+func (o origin) downloadable() bool { return o == originHostURL || o.byLedger() }
+
+// imageName is the name the update's image is stored under.
+func (u *UpdateInfo) imageName() imageName {
+	return imageName{vendor: uint64(u.VendorID), product: uint64(u.ProductID), mode: modeOf(u.Source), version: uint64(u.SoftwareVersion)}
 }
 
 // Blobs keeps the image files. [MemoryBlobs] is the default.
@@ -272,12 +225,8 @@ func (m *MemoryBlobs) List(context.Context) ([]string, error) {
 	return out, nil
 }
 
-// filenamePattern is OTA_FILENAME_REGEX (DclOtaUpdateService.ts:61 at db91886c),
-// case-insensitive as its `i` flag makes it (W4-ctlint-08).
-var filenamePattern = regexp.MustCompile(`(?i)^[0-9a-f]+[./][0-9a-f]+[./](?:prod|test|local)[./]\d+$`)
-
 // metaSuffix names an image's recorded specification version (the
-// "meta" context of DclOtaUpdateService.ts:63-67 at db91886c).
+// "meta" context of DclOtaUpdateService.ts:63-67 at effbe2151).
 const metaSuffix = ".meta"
 
 // originSuffix names a stored image's provenance record, written when the
@@ -294,15 +243,15 @@ const originSuffix = ".origin"
 // Images is the image store over Blobs and the ledgers. Safe for
 // concurrent use.
 type Images struct {
-	blobs   Blobs
-	ledger  *dcl.OTAVersions
-	offline bool
-	log     *slog.Logger
+	blobs Blobs
+	// ledger is nil on an offline store.
+	ledger *dcl.OTAVersions
+	log    *slog.Logger
 	// allowUnverified is ImagesConfig.AllowUnverifiedLedgerImages.
 	allowUnverified bool
-	// download fetches a ledger image into w; nil is the ledger's
-	// Download. A test seam.
-	download func(ctx context.Context, v dcl.SoftwareVersion, w io.Writer) error
+	// fetch downloads the image of an update with a record into w
+	// (fetchFrom).
+	fetch func(ctx context.Context, info UpdateInfo, w io.Writer) error
 
 	// hiddenMu guards hidden: the names a streamed download has committed
 	// and not yet verified, which Find and Open do not offer meanwhile.
@@ -321,9 +270,6 @@ type Images struct {
 type nameLocks struct {
 	mu    sync.Mutex
 	locks map[string]*nameLock
-	// waited, when set, is called when a caller finds its name locked and
-	// is about to wait. A test seam.
-	waited func(name string)
 }
 
 type nameLock struct {
@@ -345,7 +291,6 @@ func (n *nameLocks) lock(ctx context.Context, name string) (func(), error) {
 		n.locks[name] = l
 	}
 	l.users++
-	waited := n.waited
 	n.mu.Unlock()
 	leave := func() {
 		n.mu.Lock()
@@ -356,11 +301,8 @@ func (n *nameLocks) lock(ctx context.Context, name string) (func(), error) {
 		n.mu.Unlock()
 	}
 	select {
-	case l.held <- struct{}{}:
+	case l.held <- struct{}{}: // free, whatever ctx says
 	default:
-		if waited != nil {
-			waited(name)
-		}
 		select {
 		case l.held <- struct{}{}:
 		case <-ctx.Done():
@@ -381,7 +323,7 @@ type ImagesConfig struct {
 	Blobs Blobs
 	// Ledger asks the production and test-net ledgers; nil asks none, as
 	// the service's offline option (DclOtaUpdateService.ts:1305-1316 at
-	// db91886c): only stored images are found, and nothing is downloaded. Its MaxImageSize bounds every
+	// effbe2151): only stored images are found, and nothing is downloaded. Its MaxImageSize bounds every
 	// download of the store ([Images.DownloadUpdate],
 	// [Images.UpdateInfoFromURL]) at [dcl.DefaultMaxImageSize] when it
 	// sets none. DownloadUpdate holds the image in memory until it is
@@ -420,10 +362,13 @@ func NewImages(cfg ImagesConfig) *Images {
 		log = slog.Default()
 	}
 	return &Images{
-		blobs: b, ledger: cfg.Ledger, offline: cfg.Ledger == nil, log: log, allowUnverified: cfg.AllowUnverifiedLedgerImages,
-		hidden: map[string]int{},
+		blobs: b, ledger: cfg.Ledger, log: log, allowUnverified: cfg.AllowUnverifiedLedgerImages,
+		fetch: fetchFrom(cfg.Ledger), hidden: map[string]int{},
 	}
 }
+
+// offline: the store asks no ledger and downloads nothing.
+func (i *Images) offline() bool { return i.ledger == nil }
 
 // openBlob opens the stored file name: in place through the backend's
 // [BlobStreamer], else its whole bytes. A missing file wraps
@@ -471,39 +416,39 @@ func (i *Images) isHidden(name string) bool {
 	return i.hidden[name] > 0
 }
 
-// fetch downloads the image of info, which carries its record, into w:
-// an image the host named by URL ([Images.UpdateInfoFromURL]) through
+// fetchFrom downloads the image of an update by its record: one the host
+// named by URL ([Images.UpdateInfoFromURL]) through
 // [dcl.OTAVersions.DownloadHostURL], which admits http and any address;
 // every other through [dcl.OTAVersions.Download], whose URL must be https
 // and, without a host client, public — a test-net update with the
 // ledger's TestClient as its client, so that the test-net client's
 // HTTPClient and AllowPrivateDestinations apply, every other with Client.
-func (i *Images) fetch(ctx context.Context, info UpdateInfo, w io.Writer) error {
-	if i.download != nil {
-		return i.download(ctx, *info.ledger, w)
+func fetchFrom(ledger *dcl.OTAVersions) func(ctx context.Context, info UpdateInfo, w io.Writer) error {
+	return func(ctx context.Context, info UpdateInfo, w io.Writer) error {
+		from := ledger
+		switch info.origin {
+		case originHostURL:
+			return ledger.DownloadHostURL(ctx, info.record, w)
+		case originTestLedger:
+			test := *ledger
+			test.Client = ledger.TestClient
+			from = &test
+		case originStore, originHost, originLedger:
+		}
+		return from.Download(ctx, info.record, w)
 	}
-	if info.hostURL && hostSupplied(info) {
-		return i.ledger.DownloadHostURL(ctx, *info.ledger, w)
-	}
-	ledger := i.ledger
-	if info.Source == dcl.SourceTest {
-		test := *i.ledger
-		test.Client = i.ledger.TestClient
-		ledger = &test
-	}
-	return ledger.Download(ctx, *info.ledger, w)
 }
 
-// originOf is the provenance record of an image stored for info
+// provenance is the provenance record of an image stored for info
 // (originSuffix).
-func originOf(info *UpdateInfo) string {
+func provenance(info *UpdateInfo) string {
 	switch {
-	case info == nil || info.ledger == nil || hostSupplied(*info):
+	case info == nil || !info.origin.byLedger():
 		return "host"
-	case info.ledger.OTAChecksum == "":
+	case info.record.OTAChecksum == "":
 		return "ledger"
 	}
-	return "ledger " + strconv.FormatUint(uint64(info.ledger.OTAChecksumType), 10) + " " + info.ledger.OTAChecksum
+	return "ledger " + strconv.FormatUint(uint64(info.record.OTAChecksumType), 10) + " " + info.record.OTAChecksum
 }
 
 // recordOrigin records the provenance of the stored image name, stored
@@ -515,7 +460,7 @@ func originOf(info *UpdateInfo) string {
 // write fails as well — a store failure, logged — or the files are
 // changed outside the store.
 func (i *Images) recordOrigin(ctx context.Context, name string, info *UpdateInfo) {
-	if err := i.blobs.Put(ctx, name+originSuffix, []byte(originOf(info))); err != nil {
+	if err := i.blobs.Put(ctx, name+originSuffix, []byte(provenance(info))); err != nil {
 		i.log.WarnContext(ctx, "ota.images.origin_not_recorded", slog.String("file", name), slog.Any("err", err))
 		_ = i.forgetOrigin(ctx, name) // logged; the record is gone or the store is failing
 	}
@@ -535,8 +480,7 @@ func (i *Images) forgetOrigin(ctx context.Context, name string) error {
 // local image, or one whose provenance record names the host or a ledger
 // checksum the image was checked against.
 func (i *Images) vouched(ctx context.Context, name string) bool {
-	parts := strings.Split(name, ".")
-	if len(parts) == 4 && Mode(strings.ToLower(parts[2])) == ModeLocal {
+	if n, ok := parseImageName(name); ok && n.mode == ModeLocal {
 		return true
 	}
 	rec, err := i.blobs.Get(ctx, name+originSuffix)
@@ -561,13 +505,8 @@ func (i *Images) servable(ctx context.Context, name string) bool {
 	return i.allowUnverified || i.vouched(ctx, name)
 }
 
-// fileName is #fileName (DclOtaUpdateService.ts:555-557 at db91886c).
-func fileName(vid datatype.VendorID, pid uint16, mode Mode, version uint32) string {
-	return strconv.FormatUint(uint64(vid), 16) + "." + strconv.FormatUint(uint64(pid), 16) + "." + string(mode) + "." + strconv.FormatUint(uint64(version), 10)
-}
-
 // Store stores an image — DclOtaUpdateService.store
-// (DclOtaUpdateService.ts:562-616 at db91886c): it is written under its vendor, product, mode and version, read back and
+// (DclOtaUpdateService.ts:562-616 at effbe2151): it is written under its vendor, product, mode and version, read back and
 // checked against its header (and against info's vendor, product and
 // version when given), the specification version recorded; a failed check
 // removes it. Store and [Images.DownloadUpdate] of one file name run one
@@ -580,7 +519,7 @@ func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *Updat
 	if err != nil {
 		return StoredImage{}, err
 	}
-	name := fileName(h.VendorID, h.ProductID, mode, h.SoftwareVersion)
+	name := nameOf(h, mode).String()
 	unlock, err := i.names.lock(ctx, name)
 	if err != nil {
 		return StoredImage{}, err
@@ -604,7 +543,7 @@ func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *Updat
 // and calls Store.
 //
 // matter.js stores from a stream too (store(stream, updateInfo, mode),
-// DclOtaUpdateService.ts:562-567 at db91886c), writes the file first and
+// DclOtaUpdateService.ts:562-567 at effbe2151), writes the file first and
 // checks it read back (:590-614); here, as in Store, the check comes
 // before the file is visible (BD-Matter-OtaImageDigestAtStore).
 func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *UpdateInfo) (StoredImage, error) {
@@ -621,7 +560,7 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	if err != nil {
 		return StoredImage{}, err
 	}
-	name := fileName(h.VendorID, h.ProductID, mode, h.SoftwareVersion)
+	name := nameOf(h, mode).String()
 	unlock, err := i.names.lock(ctx, name)
 	if err != nil {
 		return StoredImage{}, err
@@ -655,6 +594,12 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	committed = true
+	return i.written(ctx, name, info), nil
+}
+
+// written records what belongs to an image just written under name, stored
+// for info: its specification version and its provenance.
+func (i *Images) written(ctx context.Context, name string, info *UpdateInfo) StoredImage {
 	var spec uint32
 	if info != nil {
 		spec = info.SpecificationVersion
@@ -663,7 +608,19 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	i.recordOrigin(ctx, name, info)
 	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
 	st, _ := i.entry(ctx, name)
-	return st, nil
+	return st
+}
+
+// discard removes the image name with its records. What cannot be removed
+// stays and fails nothing: the image is checked before it is used again.
+func (i *Images) discard(ctx context.Context, name string) {
+	_ = i.blobs.Delete(ctx, name)
+	i.discardRecords(ctx, name)
+}
+
+func (i *Images) discardRecords(ctx context.Context, name string) {
+	_ = i.blobs.Delete(ctx, name+metaSuffix)
+	_ = i.blobs.Delete(ctx, name+originSuffix)
 }
 
 // ctxReader reads from r while ctx has not ended, so a long stream ends
@@ -727,36 +684,28 @@ func (i *Images) store(ctx context.Context, name string, image []byte, info *Upd
 	if err := i.blobs.Put(ctx, name, image); err != nil {
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
-	var spec uint32
-	if info != nil {
-		spec = info.SpecificationVersion
-	}
-	i.recordMeta(ctx, name, spec)
-	i.recordOrigin(ctx, name, info)
-	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
-	st, _ := i.entry(ctx, name)
-	return st, nil
+	return i.written(ctx, name, info), nil
 }
 
 // storeValidation is how Store verifies the whole file before it is kept:
 // the ledger's checksum and file size when the record carries them, as
 // matter.js #verifyUpdate passes them to OtaImageReader.file
-// (#verifyUpdate, DclOtaUpdateService.ts:409-429 at db91886c, called
-// from store at DclOtaUpdateService.ts:594-595 at db91886c;
-// OtaImageReader.file, OtaImageReader.ts:65-110 at db91886c); otherwise
-// the payload size (OtaImageReader.ts:246-260 at db91886c) and, ahead of
+// (#verifyUpdate, DclOtaUpdateService.ts:409-429 at effbe2151, called
+// from store at DclOtaUpdateService.ts:594-595 at effbe2151;
+// OtaImageReader.file, OtaImageReader.ts:65-110 at effbe2151); otherwise
+// the payload size (OtaImageReader.ts:246-260 at effbe2151) and, ahead of
 // matter.js, the header's payload digest, which matter.js's store check
-// leaves to the extraction (OtaImageReader.ts:246-249 at db91886c;
-// extractPayload, OtaImageReader.ts:116-127 at db91886c, checks it in
-// #extractAndValidatePayload, OtaImageReader.ts:282-332 at db91886c),
+// leaves to the extraction (OtaImageReader.ts:246-249 at effbe2151;
+// extractPayload, OtaImageReader.ts:116-127 at effbe2151, checks it in
+// #extractAndValidatePayload, OtaImageReader.ts:282-332 at effbe2151),
 // so a truncated or corrupted local image is refused before it is offered
 // over BDX (W4-ctlint-03, BD-Matter-OtaImageDigestAtStore).
 func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 	opts := otaimage.FileOptions{SkipFullChecksum: true}
-	if info == nil || info.ledger == nil {
+	if info == nil {
 		return opts
 	}
-	l := info.ledger
+	l := &info.record // empty without one
 	if l.OTAFileSize > 0 {
 		size := l.OTAFileSize
 		opts.ExpectedTotalSize = &size
@@ -769,12 +718,11 @@ func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 	return opts
 }
 
-// recordMeta records the specification version of the stored image name;
-// 0 removes the record. The record is optional, so a failure is logged and
-// fails nothing. Mirrors matter.js #recordMetadata
-// (DclOtaUpdateService.ts:489-512 at db91886c); an unset value is 0 here,
-// the one invalid value a uint32 can carry
-// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at db91886c).
+// recordMeta writes the record beside the stored image name, or removes it for
+// the version 0, which stands for matter.js's unset value
+// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at effbe2151). It
+// returns no error: the callers have a usable image either way. Mirrors
+// matter.js #recordMetadata (DclOtaUpdateService.ts:489-512 at effbe2151).
 func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 	var err error
 	if spec == 0 {
@@ -790,7 +738,7 @@ func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 // readMeta is the recorded specification version of the stored image
 // name, 0 when none is recorded. A record that cannot be read or holds no
 // valid version is removed, so it is reported once. Mirrors matter.js
-// #readMetadata (DclOtaUpdateService.ts:514-545 at db91886c).
+// #readMetadata (DclOtaUpdateService.ts:514-545 at effbe2151).
 func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 	m, err := i.blobs.Get(ctx, name+metaSuffix)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -812,24 +760,24 @@ func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 }
 
 // verifyHeader is #verifyUpdate's header check (DclOtaUpdateService.ts:409-445
-// at db91886c).
+// at effbe2151).
 func verifyHeader(h otaimage.Header, info UpdateInfo) error {
 	switch {
-	case h.VendorID != datatype.VendorID(info.VendorID):
-		return fmt.Errorf("%w: OTA image vendor ID mismatch: expected %d, got %d", ErrOTA, info.VendorID, h.VendorID)
+	case h.VendorID != info.VendorID:
+		return fmt.Errorf("%w: the update is of vendor %d, its image of vendor %d", ErrOTA, info.VendorID, h.VendorID)
 	case h.ProductID != info.ProductID:
-		return fmt.Errorf("%w: OTA image product ID mismatch: expected %d, got %d", ErrOTA, info.ProductID, h.ProductID)
+		return fmt.Errorf("%w: the update is for product %d, its image for product %d", ErrOTA, info.ProductID, h.ProductID)
 	case h.SoftwareVersion != info.SoftwareVersion:
-		return fmt.Errorf("%w: OTA image software version mismatch: expected %d, got %d", ErrOTA, info.SoftwareVersion, h.SoftwareVersion)
+		return fmt.Errorf("%w: the update is to software version %d, its image has version %d", ErrOTA, info.SoftwareVersion, h.SoftwareVersion)
 	}
 	return nil
 }
 
 // entry reads a stored image's entry from its header
-// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at db91886c).
+// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at effbe2151).
 func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
-	parts := strings.Split(name, ".")
-	if len(parts) != 4 {
+	n, ok := parseImageName(name)
+	if !ok {
 		return StoredImage{}, false
 	}
 	b, err := i.openBlob(ctx, name)
@@ -845,45 +793,29 @@ func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
 	st := StoredImage{
 		Filename: name, VendorID: h.VendorID, ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
 		SoftwareVersionString: h.SoftwareVersionString, MinApplicable: h.MinApplicableSoftwareVersion,
-		// A host-chosen "FFF1.8000.PROD.3" is the prod image: the pattern
-		// admits any case (DclOtaUpdateService.ts:61 at db91886c), the Mode
-		// constants are lower case.
-		MaxApplicable: h.MaxApplicableSoftwareVersion, Mode: Mode(strings.ToLower(parts[2])), Size: int(b.Size()), //nolint:gosec // a stored file's size
-
+		MaxApplicable: h.MaxApplicableSoftwareVersion, Mode: n.mode, Size: int(b.Size()), //nolint:gosec // a stored file's size
 	}
 	st.SpecificationVersion = i.readMeta(ctx, name)
 	return st, true
 }
 
-// Find lists the stored images opts selects, by mode (prod, test, local),
-// vendor, product and version — DclOtaUpdateService.find
-// (DclOtaUpdateService.ts:1017-1174 at db91886c).
+// Find lists the stored images opts selects, ordered by mode (prod, test,
+// local), vendor, product and version — DclOtaUpdateService.find
+// (DclOtaUpdateService.ts:1017-1174 at effbe2151). The products are the
+// ones the images' headers state.
 func (i *Images) Find(ctx context.Context, opts FindOptions) []StoredImage {
-	names, err := i.blobs.List(ctx)
+	files, err := i.blobs.List(ctx)
 	if err != nil {
 		return nil
 	}
 	var out []StoredImage
-	for _, name := range names {
-		if strings.HasSuffix(name, metaSuffix) || !filenamePattern.MatchString(name) || i.isHidden(name) {
+	for _, file := range files {
+		if i.isHidden(file) {
 			continue
 		}
-		st, ok := i.entry(ctx, name)
-		if !ok {
+		st, ok := i.entry(ctx, file)
+		if !ok || (opts.Modes != 0 && !opts.Modes.Has(st.Mode)) || !opts.Products.has(imageName{vendor: uint64(st.VendorID), product: uint64(st.ProductID)}) {
 			continue
-		}
-		switch {
-		case opts.VendorID != nil && st.VendorID != *opts.VendorID,
-			opts.ProductID != nil && st.ProductID != *opts.ProductID,
-			opts.Mode != "" && st.Mode != opts.Mode,
-			opts.Mode == "" && opts.IsProduction != nil && *opts.IsProduction && st.Mode != ModeProd,
-			opts.Mode == "" && opts.IsProduction != nil && !*opts.IsProduction && st.Mode == ModeProd:
-			continue
-		}
-		if c := opts.CurrentVersion; c != nil {
-			if (st.MinApplicable != nil && *c < *st.MinApplicable) || (st.MaxApplicable != nil && *c > *st.MaxApplicable) {
-				continue
-			}
 		}
 		out = append(out, st)
 	}
@@ -896,42 +828,32 @@ func (i *Images) Find(ctx context.Context, opts FindOptions) []StoredImage {
 }
 
 // DeleteOptions select the stored images [Images.Delete] removes —
-// delete's options (DclOtaUpdateService.ts:1208-1215 at db91886c).
+// delete's options (DclOtaUpdateService.ts:1208-1215 at effbe2151).
 type DeleteOptions struct {
 	// Filename names one stored image ("fff1.8000.prod.3"); the other
 	// fields are then not read.
 	Filename string
-	// VendorID selects the vendor's images; required without Filename.
-	VendorID *datatype.VendorID
-	// ProductID narrows them to one product.
-	ProductID *uint16
-	// Mode narrows them to one storage mode; empty is every mode.
-	Mode Mode
-	// IsProduction, without Mode, is ModeProd (true) or ModeTest (false),
-	// matter.js's deprecated isProduction (DclOtaUpdateService.ts:1224-1227
-	// at db91886c).
-	IsProduction *bool
+	// Products selects the images of a vendor or a product by their file
+	// names; required without Filename: [Images.Delete] refuses to remove
+	// every product's.
+	Products Products
+	// Modes narrows them to these storage modes; the zero value is every
+	// mode.
+	Modes ModeSet
 }
 
 // Delete removes the stored images opts selects, each with its recorded
 // specification version, and returns how many it removed — matter.js
 // DclOtaUpdateService.delete (DclOtaUpdateService.ts:1208-1295 at
-// db91886c). A filename that is not an OTA filename is refused; one that
+// effbe2151). A filename that is not an OTA filename is refused; one that
 // names no stored image removes nothing and is no error
-// (DclOtaUpdateService.ts:1229-1242 at db91886c). Without a filename the
-// vendor is required (DclOtaUpdateService.ts:1266-1268 at db91886c). A ProductID narrows the selection with or without
+// (DclOtaUpdateService.ts:1229-1242 at effbe2151). Without a filename the
+// vendor is required (DclOtaUpdateService.ts:1266-1268 at effbe2151). A product narrows the selection with or without
 // a mode, where matter.js narrows by product only together with a mode
 // (BD-Matter-OtaImages-DeleteProductWithoutMode).
 func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
-	mode := opts.Mode
-	if mode == "" && opts.IsProduction != nil {
-		mode = ModeTest
-		if *opts.IsProduction {
-			mode = ModeProd
-		}
-	}
-	if opts.Filename == "" && opts.VendorID == nil {
-		return 0, fmt.Errorf("%w: either filename or vendor ID must be provided to delete files", ErrOTA)
+	if opts.Filename == "" && opts.Products.scope == everyProduct {
+		return 0, fmt.Errorf("%w: delete options name neither a file nor products", ErrOTA)
 	}
 	if opts.Filename != "" && !filenamePattern.MatchString(opts.Filename) {
 		return 0, fmt.Errorf("%w: invalid OTA filename format: %s", ErrOTA, opts.Filename)
@@ -942,18 +864,14 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 	}
 	deleted := 0
 	for _, name := range names {
-		if strings.HasSuffix(name, metaSuffix) || strings.HasSuffix(name, originSuffix) || !filenamePattern.MatchString(name) {
-			continue
-		}
 		if opts.Filename != "" {
 			if name != opts.Filename {
 				continue
 			}
-		} else if !deleteSelects(name, opts.VendorID, opts.ProductID, mode) {
+		} else if n, ok := parseImageName(name); !ok || !opts.Products.has(n) || (opts.Modes != 0 && !opts.Modes.Has(n.mode)) {
 			continue
 		}
-		_ = i.blobs.Delete(ctx, name+metaSuffix)
-		_ = i.blobs.Delete(ctx, name+originSuffix)
+		i.discardRecords(ctx, name)
 		if err := i.blobs.Delete(ctx, name); err != nil {
 			return deleted, fmt.Errorf("%w: delete %s: %w", ErrOTA, name, err)
 		}
@@ -965,27 +883,8 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 	return deleted, nil
 }
 
-// deleteSelects reports whether the stored image name ("<vid>.<pid>.<mode>.
-// <version>", hex ids in any case) is of vid and, when given, pid and mode.
-func deleteSelects(name string, vid *datatype.VendorID, pid *uint16, mode Mode) bool {
-	parts := strings.Split(name, ".")
-	if len(parts) != 4 {
-		return false
-	}
-	v, err := strconv.ParseUint(parts[0], 16, 16)
-	if err != nil || v != uint64(*vid) {
-		return false
-	}
-	if pid != nil {
-		if p, err := strconv.ParseUint(parts[1], 16, 16); err != nil || p != uint64(*pid) {
-			return false
-		}
-	}
-	return mode == "" || Mode(strings.ToLower(parts[2])) == mode
-}
-
 // Open opens the stored image named filename for a BDX transfer
-// (fileDesignatorForUpdate, DclOtaUpdateService.ts:1177-1192 at db91886c).
+// (fileDesignatorForUpdate, DclOtaUpdateService.ts:1177-1192 at effbe2151).
 // A name that is not an OTA filename is refused as matter.js refuses it and, as no stored image has
 // it, wraps fs.ErrNotExist; a missing image wraps the Blobs error.
 func (i *Images) Open(ctx context.Context, filename string) (bdx.Blob, error) {
@@ -1008,113 +907,108 @@ func (i *Images) Open(ctx context.Context, filename string) (bdx.Blob, error) {
 	return b, nil
 }
 
-// CheckOptions configure [Images.CheckForUpdate].
+// CheckOptions configure [Images.CheckForUpdate]; the zero value asks both
+// ledgers and no stored image.
 type CheckOptions struct {
-	// IncludeStored considers the stored images beside the ledgers.
-	IncludeStored bool
-	// IsProduction, when set, asks the production ledger only (true) or
-	// the test-net one only (false); nil asks both. With the zero
-	// StoredModes, true also restricts the stored images to production ones, a stored
-	// test or local image is then not considered, and false and nil
-	// consider every stored image — matter.js's
-	// includeNonProductionImages (DclOtaUpdateService.ts:318-324 at
-	// db91886c).
-	IsProduction *bool
-	// StoredModes, when not the zero value, are the modes of the stored
-	// images considered whatever IsProduction says; prod is always one of
-	// them ([StoredModes]). The [Manager]'s check sets them from
+	// Stored are the modes of the stored images considered beside the
+	// ledgers; the zero value considers none, every other set the prod
+	// images too ([StoredModes]). The [Manager]'s check sets it from
 	// [Config].AllowTestImages and [Config].AllowLocalImages, as its
 	// QueryImage answer selects.
-	StoredModes ModeSet
-	// Target, when set, considers that version only.
-	Target *uint32
+	Stored ModeSet
+	// Ledgers are the ledgers asked. They do not choose the stored images:
+	// matter.js's one isProduction does both, and leaves test and local
+	// images out when it is true (DclOtaUpdateService.ts:318-324 at
+	// effbe2151).
+	Ledgers Ledgers
 }
 
 // CheckForUpdate is the applicable update of vid/pid over current: the
-// stored images (production ones only when IsProduction is true), then the
-// production and test-net ledgers; the highest version wins, on equal
-// versions a stored image before a ledger one, or the target version
-// alone. Nothing found is [dcl.ErrNotFound] ([dcl.ErrNoApplicableVersion]
-// when a ledger lists versions of which none applies); a ledger lookup that failed
-// is returned when nothing else was found, and is no error beside a
-// stored image found.
+// stored images opts names, then the ledgers; the highest version wins, on
+// equal versions a stored image before a ledger one. Nothing found is
+// [dcl.ErrNotFound] ([dcl.ErrNoApplicableVersion] when a ledger lists
+// versions of which none applies); a ledger lookup that failed is returned
+// when nothing else was found, and is no error beside a stored image
+// found.
 //
-// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:299-383 at db91886c
+// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:299-383 at effbe2151
 // (checkForUpdate); the stored images are selected as
 // [Images.applicable] selects them, called as at
-// DclOtaUpdateService.ts:318-324 at db91886c.
+// DclOtaUpdateService.ts:318-324 at effbe2151.
 func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, error) {
-	var found []UpdateInfo
-	var failed error
-	none := dcl.ErrNotFound
-	if opts.IncludeStored {
-		modes := opts.StoredModes
-		if modes == 0 {
-			modes = StoredModes()
-			if opts.IsProduction == nil || !*opts.IsProduction {
-				modes = StoredModes(ModeTest, ModeLocal)
-			}
-		}
-		for _, e := range i.applicable(ctx, vid, pid, current, modes) {
-			u := UpdateInfo{
-				VendorID: uint16(vid), ProductID: pid, SoftwareVersion: e.SoftwareVersion, SoftwareVersionString: e.SoftwareVersionString,
-				MaxApplicable: e.SoftwareVersion - 1, SpecificationVersion: e.SpecificationVersion, Source: sourceOf(e.Mode),
-			}
-			if e.MinApplicable != nil {
-				u.MinApplicable = *e.MinApplicable
-			}
-			if e.MaxApplicable != nil {
-				u.MaxApplicable = *e.MaxApplicable
-			}
-			if opts.Target != nil && u.SoftwareVersion == *opts.Target {
-				return u, nil
-			}
-			found = append(found, u)
+	// The highest version first.
+	stored := i.applicable(ctx, vid, pid, current, opts.Stored)
+	u, err := i.askLedgers(opts.Ledgers, func(l *dcl.OTAVersions) (dcl.OTAUpdate, error) { return l.CheckForUpdate(ctx, vid, pid, current) })
+	if len(stored) > 0 && (err != nil || stored[0].SoftwareVersion >= u.SoftwareVersion) {
+		return storedUpdate(stored[0]), nil //nolint:nilerr // a stored image stands whatever a ledger answered
+	}
+	return u, err
+}
+
+// CheckForVersion is CheckForUpdate for one software version, whatever
+// else is stored or listed: the stored image of it when there is one, and
+// then no ledger is asked.
+func (i *Images) CheckForVersion(ctx context.Context, vid datatype.VendorID, pid uint16, current, version uint32, opts CheckOptions) (UpdateInfo, error) {
+	for _, st := range i.applicable(ctx, vid, pid, current, opts.Stored) {
+		if st.SoftwareVersion == version {
+			return storedUpdate(st), nil
 		}
 	}
-	if i.ledger != nil {
-		ledger := *i.ledger
-		if opts.IsProduction != nil {
-			if *opts.IsProduction {
-				ledger.TestClient = nil
-			} else {
-				ledger.Client = nil
-			}
-		}
-		u, err := ledger.CheckForUpdate(ctx, vid, pid, current, opts.Target)
-		if err != nil && !errors.Is(err, dcl.ErrNotFound) {
-			failed = err
-		}
-		if errors.Is(err, dcl.ErrNoApplicableVersion) {
-			none = err
-		}
-		if err == nil {
-			v := u.SoftwareVersion
-			info := UpdateInfo{
-				VendorID: uint16(v.VID), ProductID: v.PID, SoftwareVersion: v.SoftwareVersion, SoftwareVersionString: v.SoftwareVersionString,
-				MinApplicable: v.MinApplicableSoftwareVersion, MaxApplicable: v.MaxApplicableSoftwareVersion,
-				ReleaseNotesURL: v.ReleaseNotesURL, SpecificationVersion: v.SpecificationVersion, Source: u.Source, ledger: &v,
-			}
-			if opts.Target != nil {
-				return info, nil
-			}
-			found = append(found, info)
-		}
+	return i.askLedgers(opts.Ledgers, func(l *dcl.OTAVersions) (dcl.OTAUpdate, error) {
+		return l.CheckForVersion(ctx, vid, pid, current, version)
+	})
+}
+
+// askLedgers asks the ledgers named; an offline store finds nothing.
+func (i *Images) askLedgers(which Ledgers, ask func(*dcl.OTAVersions) (dcl.OTAUpdate, error)) (UpdateInfo, error) {
+	if i.offline() {
+		return UpdateInfo{}, dcl.ErrNotFound
 	}
-	if opts.Target != nil || len(found) == 0 {
-		if failed != nil {
-			return UpdateInfo{}, failed
-		}
-		return UpdateInfo{}, none
+	asked := *i.ledger
+	switch which {
+	case ProductionLedger:
+		asked.TestClient = nil
+	case TestLedger:
+		asked.Client = nil
+	case BothLedgers:
 	}
-	slices.SortStableFunc(found, func(a, b UpdateInfo) int { return cmp.Compare(b.SoftwareVersion, a.SoftwareVersion) })
-	return found[0], nil
+	u, err := ask(&asked)
+	if err != nil {
+		return UpdateInfo{}, err
+	}
+	v, from := u.SoftwareVersion, originLedger
+	if u.Source == dcl.SourceTest {
+		from = originTestLedger
+	}
+	return UpdateInfo{
+		VendorID: v.VID, ProductID: v.PID, SoftwareVersion: v.SoftwareVersion, SoftwareVersionString: v.SoftwareVersionString,
+		MinApplicable: v.MinApplicableSoftwareVersion, MaxApplicable: v.MaxApplicableSoftwareVersion,
+		ReleaseNotesURL: v.ReleaseNotesURL, SpecificationVersion: v.SpecificationVersion, Source: u.Source, origin: from, record: v,
+	}, nil
+}
+
+// storedUpdate is a stored image as an update.
+func storedUpdate(st StoredImage) UpdateInfo {
+	u := UpdateInfo{
+		VendorID: st.VendorID, ProductID: st.ProductID, SoftwareVersion: st.SoftwareVersion, SoftwareVersionString: st.SoftwareVersionString,
+		MaxApplicable: st.SoftwareVersion - 1, SpecificationVersion: st.SpecificationVersion, Source: sourceOf(st.Mode),
+	}
+	if st.Mode == ModeLocal {
+		u.origin = originHost
+	}
+	if st.MinApplicable != nil {
+		u.MinApplicable = *st.MinApplicable
+	}
+	if st.MaxApplicable != nil {
+		u.MaxApplicable = *st.MaxApplicable
+	}
+	return u
 }
 
 // applicable are the stored images of vid/pid a node at current can
 // update to and the store serves: newer than current, current inside the
 // image's applicable range, prod images and those of the other modes
-// that modes names; highest version first and, on equal versions,
+// that modes names, none for the zero value; highest version first and, on equal versions,
 // local before test before prod. The update check
 // ([Images.CheckForUpdate]) and the QueryImage answer
 // (the update manager's UpdateExistsFor) both select through it, so the version a
@@ -1122,13 +1016,16 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 // the image (ImagesConfig.AllowUnverifiedLedgerImages) is Go's own
 // condition.
 //
-// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at db91886c
+// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at effbe2151
 // (findApplicable; STORED_MODE_PRECEDENCE at
-// DclOtaUpdateService.ts:59 at db91886c).
+// DclOtaUpdateService.ts:59 at effbe2151).
 func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, modes ModeSet) []StoredImage {
+	if modes == 0 {
+		return nil
+	}
 	var out []StoredImage
-	for _, st := range i.Find(ctx, FindOptions{VendorID: &vid, ProductID: &pid, CurrentVersion: &current}) {
-		if st.SoftwareVersion <= current || (st.Mode != ModeProd && !modes.Has(st.Mode)) {
+	for _, st := range i.Find(ctx, FindOptions{Products: OneProduct(vid, pid), Modes: modes | modeSetProd}) {
+		if st.SoftwareVersion <= current || !st.AppliesTo(current) {
 			continue
 		}
 		if !i.servable(ctx, st.Filename) {
@@ -1145,7 +1042,7 @@ func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint
 }
 
 // storedModePrecedence is STORED_MODE_PRECEDENCE: local 0, test 1, prod 2
-// (DclOtaUpdateService.ts:59 at db91886c).
+// (DclOtaUpdateService.ts:59 at effbe2151).
 func storedModePrecedence(mode Mode) int {
 	switch mode {
 	case ModeLocal:
@@ -1157,7 +1054,7 @@ func storedModePrecedence(mode Mode) int {
 	}
 }
 
-func sourceOf(m Mode) string {
+func sourceOf(m Mode) dcl.Source {
 	switch m {
 	case ModeProd:
 		return dcl.SourceProduction
@@ -1168,56 +1065,70 @@ func sourceOf(m Mode) string {
 	return dcl.SourceLocal
 }
 
-func modeOf(source string) Mode {
+func modeOf(source dcl.Source) Mode {
 	switch source {
 	case dcl.SourceProduction:
 		return ModeProd
 	case dcl.SourceTest:
 		return ModeTest
+	case dcl.SourceLocal:
 	}
 	return ModeLocal
 }
 
 // storedCheck is what the check of a stored image found —
-// #checkStoredImage's verdict (DclOtaUpdateService.ts:450-472 at db91886c).
+// #checkStoredImage's verdict (DclOtaUpdateService.ts:450-472 at effbe2151).
 type storedCheck int
 
 const (
-	storedUnchecked storedCheck = iota
+	// storedMissing: no image is stored under the name.
+	storedMissing storedCheck = iota
+	// storedUnchecked: one is stored, and the caller wants it replaced.
+	storedUnchecked
 	storedValid
 	storedInvalid
-	// storedUnreadable is a stored image that cannot be read: a storage or
-	// I/O error says nothing about the image content.
+	// storedUnreadable is a stored image the store fails to read: the error is
+	// the storage's and says nothing about the image content.
 	storedUnreadable
 )
 
-// checkStored validates the stored image b (opened with getErr) against info
-// as Store validates a new one — #checkStoredImage over #verifyUpdate
-// (DclOtaUpdateService.ts:409-472 at db91886c): the ledger's whole-file checksum and size when info carries
-// them, the header's ids and version.
-func (i *Images) checkStored(name string, b bdx.Blob, getErr error, info UpdateInfo) storedCheck {
-	if getErr != nil {
-		i.log.Info("ota.images.stored_unreadable", slog.String("file", name), slog.Any("err", getErr))
-		return storedUnreadable
+// checkStored validates the stored image name against info as Store
+// validates a new one — #checkStoredImage over #verifyUpdate
+// (DclOtaUpdateService.ts:409-472 at effbe2151): the ledger's whole-file
+// checksum and size when info carries them, the header's ids and version.
+// With replace it only looks whether there is one. The error is why the
+// image cannot be read.
+func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, replace bool) (storedCheck, error) {
+	b, err := i.openBlob(ctx, name)
+	if err == nil {
+		defer closeBlob(b)
+	}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return storedMissing, nil
+	case replace:
+		return storedUnchecked, nil
+	case err != nil:
+		i.log.InfoContext(ctx, "ota.images.stored_unreadable", slog.String("file", name), slog.Any("err", err))
+		return storedUnreadable, err
 	}
 	h, err := otaimage.ValidateFile(blobReader(b), storeValidation(&info))
 	if err == nil {
 		err = verifyHeader(h, info)
 	}
 	if err != nil {
-		i.log.Info("ota.images.stored_invalid", slog.String("file", name), slog.Any("err", err))
-		return storedInvalid
+		i.log.InfoContext(ctx, "ota.images.stored_invalid", slog.String("file", name), slog.Any("err", err))
+		return storedInvalid, nil
 	}
-	return storedValid
+	return storedValid, nil
 }
 
-// DownloadUpdate makes info's image available in the store and returns
-// its filename — downloadUpdate (DclOtaUpdateService.ts:636-731 at
-// db91886c). A stored image that validates is used, unless force asks for
-// a new download, and the specification version info carries is recorded
-// for it; a stored image that fails validation is removed. Online a
-// stored image that cannot be read, or one force replaces, is removed
-// too and the ledger's image is downloaded, verified and stored.
+// DownloadUpdate returns the store's filename of a checked image for info, so
+// the caller can serve it: the image already stored if it validates, else, and
+// always with force, one fetched from info's URL (downloadUpdate,
+// DclOtaUpdateService.ts:636-731 at effbe2151). The stored image it cannot use
+// gives way to the fetched one. The specification version in info is recorded
+// beside the image.
 //
 // Offline (no ledger) nothing is downloaded and the call fails with
 // [ErrOTA] unless a stored image validates: after removing one that failed
@@ -1236,81 +1147,76 @@ func (i *Images) checkStored(name string, b bdx.Blob, getErr error, info UpdateI
 // second call waits for the first and then finds the image the first
 // stored (review II, R2-P6-conc-1901).
 func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool) (string, error) {
-	name := fileName(datatype.VendorID(info.VendorID), info.ProductID, modeOf(info.Source), info.SoftwareVersion)
+	name := info.imageName().String()
 	unlock, err := i.names.lock(ctx, name)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
-	var unverified bool
-	var why string
-	switch {
-	case hostSupplied(info):
-	case info.ledger != nil:
-		unverified, why = info.ledger.OTAChecksum == "", "the ledger record states no checksum (otaChecksum)"
-	default:
-		unverified, why = !i.vouched(ctx, name), "the stored image is not bound to a ledger checksum"
-	}
+	why := i.unboundReason(ctx, name, info)
+	unverified := why != ""
 	if unverified && !i.allowUnverified {
-		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", name), slog.String("source", info.Source),
+		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", name), slog.String("source", string(info.Source)),
 			slog.String("message", fmt.Sprintf("OTA image %s (%s): %s; not downloaded or served", name, info.SoftwareVersionString, why)))
 		return "", fmt.Errorf("%w: OTA image %s (%s): %s, so the image is not downloaded or served; ImagesConfig.AllowUnverifiedLedgerImages admits it",
 			ErrOTA, name, info.SoftwareVersionString, why)
 	}
-	got, err := i.downloadUpdate(ctx, info, force)
+	got, err := i.downloadUpdate(ctx, name, info, force)
 	if err == nil && unverified {
-		i.log.WarnContext(ctx, "dcl.ota.no_checksum_admitted", slog.String("file", name), slog.String("source", info.Source),
+		i.log.WarnContext(ctx, "dcl.ota.no_checksum_admitted", slog.String("file", name), slog.String("source", string(info.Source)),
 			slog.String("message", fmt.Sprintf("OTA image %s (%s): %s; admitted by AllowUnverifiedLedgerImages", got, info.SoftwareVersionString, why)))
 	}
 	return got, err
 }
 
+// unboundReason says why the update's image is not bound to a ledger
+// checksum; "" when it is, or when the host supplied the image, which
+// needs none.
+func (i *Images) unboundReason(ctx context.Context, name string, info UpdateInfo) string {
+	switch {
+	case info.origin.hostSupplied():
+		return ""
+	case info.origin.byLedger() && info.record.OTAChecksum == "":
+		return "the ledger record states no checksum (otaChecksum)"
+	case info.origin == originStore && !i.vouched(ctx, name):
+		return "the stored image is not bound to a ledger checksum"
+	}
+	return ""
+}
+
 // downloadUpdate is DownloadUpdate past the checksum rule.
-func (i *Images) downloadUpdate(ctx context.Context, info UpdateInfo, force bool) (string, error) {
-	mode := modeOf(info.Source)
-	name := fileName(datatype.VendorID(info.VendorID), info.ProductID, mode, info.SoftwareVersion)
-	b, getErr := i.openBlob(ctx, name)
-	exists := !errors.Is(getErr, fs.ErrNotExist)
-	check := storedUnchecked
-	if exists && !force {
-		check = i.checkStored(name, b, getErr, info)
-	}
-	if getErr == nil {
-		closeBlob(b)
-	}
+func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInfo, force bool) (string, error) {
+	check, readErr := i.checkStored(ctx, name, info, force)
 	if check == storedValid {
 		i.log.InfoContext(ctx, "ota.images.reused", slog.String("file", name))
 		if info.SpecificationVersion != 0 {
 			i.recordMeta(ctx, name, info.SpecificationVersion)
 		}
 		// Validated against info's ledger checksum, when it states one.
-		if info.ledger != nil && !hostSupplied(info) && info.ledger.OTAChecksum != "" {
+		if info.origin.byLedger() && info.record.OTAChecksum != "" {
 			i.recordOrigin(ctx, name, &info)
 		}
 		return name, nil
 	}
-	// Offline nothing can replace the image, so only one shown to be
-	// invalid is removed (DclOtaUpdateService.ts:667-672 at db91886c).
-	keep := exists && i.offline && check != storedInvalid
-	if exists && !keep {
-		_ = i.blobs.Delete(ctx, name)
-		_ = i.blobs.Delete(ctx, name+metaSuffix)
-		_ = i.blobs.Delete(ctx, name+originSuffix)
+	// Offline: see DclOtaUpdateService.ts:667-672 at effbe2151.
+	keep := i.offline() && (check == storedUnchecked || check == storedUnreadable)
+	if check != storedMissing && !keep {
+		i.discard(ctx, name)
 	}
-	if i.offline {
+	if i.offline() {
 		switch {
 		case check == storedUnreadable:
-			return "", fmt.Errorf("%w: cannot read stored OTA image %s (%s) to validate it and the service is offline; the stored image is kept: %w",
-				ErrOTA, name, info.SoftwareVersionString, getErr)
+			return "", fmt.Errorf("%w: offline, and stored image %s (%s) is unreadable, it stays stored: %w",
+				ErrOTA, name, info.SoftwareVersionString, readErr)
 		case keep:
-			return "", fmt.Errorf("%w: cannot force a download of OTA image %s (%s) while the service is offline; the stored image is kept",
+			return "", fmt.Errorf("%w: offline, so image %s (%s) cannot be downloaded anew, the stored one stays",
 				ErrOTA, name, info.SoftwareVersionString)
 		}
-		return "", fmt.Errorf("%w: no valid OTA image %s (%s) is stored and the service is offline, so none is downloaded",
+		return "", fmt.Errorf("%w: offline, and the store has no valid image %s (%s)",
 			ErrOTA, name, info.SoftwareVersionString)
 	}
-	if info.ledger == nil {
-		return "", fmt.Errorf("%w: no OTA URL provided in update info for %s (%s)", ErrOTA, name, info.SoftwareVersionString)
+	if !info.origin.downloadable() {
+		return "", fmt.Errorf("%w: the update to %s (%s) has no download URL", ErrOTA, name, info.SoftwareVersionString)
 	}
 	if s, ok := i.blobs.(BlobStreamer); ok {
 		if err := i.downloadInto(ctx, s, name, info); err != nil {
@@ -1319,11 +1225,11 @@ func (i *Images) downloadUpdate(ctx context.Context, info UpdateInfo, force bool
 		return name, nil
 	}
 	var buf bytes.Buffer
-	i.sizeDownloadBuffer(&buf, *info.ledger)
+	i.sizeDownloadBuffer(&buf, info.record)
 	if err := i.fetch(ctx, info, &buf); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrOTA, err)
 	}
-	if _, err := dcl.VerifyImage(bytes.NewReader(buf.Bytes()), *info.ledger, i.log); err != nil {
+	if _, err := dcl.VerifyImage(bytes.NewReader(buf.Bytes()), info.record, i.log); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	// Store's checks, under the lock DownloadUpdate holds for name: the
@@ -1382,14 +1288,10 @@ func (i *Images) downloadInto(ctx context.Context, s BlobStreamer, name string, 
 		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	if err := i.verifyStored(ctx, s, name, info); err != nil {
-		_ = i.blobs.Delete(ctx, name)
-		_ = i.blobs.Delete(ctx, name+metaSuffix)
-		_ = i.blobs.Delete(ctx, name+originSuffix)
+		i.discard(ctx, name)
 		return err
 	}
-	i.recordMeta(ctx, name, info.SpecificationVersion)
-	i.recordOrigin(ctx, name, &info)
-	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
+	i.written(ctx, name, &info)
 	return nil
 }
 
@@ -1401,7 +1303,7 @@ func (i *Images) verifyStored(ctx context.Context, s BlobStreamer, name string, 
 		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	defer closeBlob(b)
-	if _, err := dcl.VerifyImage(blobReader(b), *info.ledger, i.log); err != nil {
+	if _, err := dcl.VerifyImage(blobReader(b), info.record, i.log); err != nil {
 		return fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	h, err := otaimage.ValidateFile(blobReader(b), storeValidation(&info))
@@ -1447,15 +1349,25 @@ func (h *headerWriter) Write(p []byte) (int, error) {
 	return take, nil
 }
 
+// VersionBound is the highest software version an image applies to, made by
+// [UpTo]; the zero value names none.
+type VersionBound struct {
+	version uint32
+	named   bool
+}
+
+// UpTo is the bound of the versions up to and including version.
+func UpTo(version uint32) VersionBound { return VersionBound{version: version, named: true} }
+
 // LocalImageOptions are the fields of a local image's [UpdateInfo] its
 // header may not carry — updateInfoFromStream's options
-// (DclOtaUpdateService.ts:862-884 at db91886c).
+// (DclOtaUpdateService.ts:862-884 at effbe2151).
 type LocalImageOptions struct {
-	// MinApplicable is used when the header states none; nil is 0.
-	MinApplicable *uint32
-	// MaxApplicable is used when the header states none; nil is the
-	// image's version minus one.
-	MaxApplicable *uint32
+	// MinApplicable is used when the header states none.
+	MinApplicable uint32
+	// MaxApplicable is used when the header states none; the zero value is
+	// the image's version minus one.
+	MaxApplicable VersionBound
 	// SpecificationVersion is the Matter specification version the image
 	// implements, recorded with it when it is stored; 0 is unknown.
 	SpecificationVersion uint32
@@ -1463,7 +1375,7 @@ type LocalImageOptions struct {
 
 // UpdateInfoFromImage reads the header of the OTA image r and returns its
 // update, of [dcl.SourceLocal], for [Images.Store] with [ModeLocal] — matter.js
-// updateInfoFromStream (DclOtaUpdateService.ts:862-922 at db91886c): the
+// updateInfoFromStream (DclOtaUpdateService.ts:862-922 at effbe2151): the
 // header's ids, version and applicable range, opts where the header states
 // none.
 func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error) {
@@ -1472,21 +1384,18 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 		return UpdateInfo{}, fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	u := UpdateInfo{
-		VendorID: uint16(h.VendorID), ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
-		SoftwareVersionString: h.SoftwareVersionString, MaxApplicable: h.SoftwareVersion - 1,
-		SpecificationVersion: opts.SpecificationVersion, Source: dcl.SourceLocal,
+		VendorID: h.VendorID, ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
+		SoftwareVersionString: h.SoftwareVersionString, MinApplicable: opts.MinApplicable, MaxApplicable: h.SoftwareVersion - 1,
+		SpecificationVersion: opts.SpecificationVersion, Source: dcl.SourceLocal, origin: originHost,
 	}
-	switch {
-	case h.MinApplicableSoftwareVersion != nil:
+	if h.MinApplicableSoftwareVersion != nil {
 		u.MinApplicable = *h.MinApplicableSoftwareVersion
-	case opts.MinApplicable != nil:
-		u.MinApplicable = *opts.MinApplicable
 	}
 	switch {
 	case h.MaxApplicableSoftwareVersion != nil:
 		u.MaxApplicable = *h.MaxApplicableSoftwareVersion
-	case opts.MaxApplicable != nil:
-		u.MaxApplicable = *opts.MaxApplicable
+	case opts.MaxApplicable.named:
+		u.MaxApplicable = opts.MaxApplicable.version
 	}
 	if h.ReleaseNotesURL != nil {
 		u.ReleaseNotesURL = *h.ReleaseNotesURL
@@ -1497,7 +1406,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 // UpdateInfoFromURL reads the header of the OTA image at the HTTP(S) URL
 // fileURL and returns its update, of [dcl.SourceLocal]; [Images.DownloadUpdate]
 // then downloads it from that URL into [ModeLocal] — matter.js
-// createUpdateInfoFromFile (DclOtaUpdateService.ts:945-1002 at db91886c).
+// createUpdateInfoFromFile (DclOtaUpdateService.ts:945-1002 at effbe2151).
 // The download ends once the header's bytes are in (at most
 // [otaimage.MaxHeaderSize] and the 16-byte prefix); the rest of the image
 // is not fetched.
@@ -1509,26 +1418,25 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 func (i *Images) UpdateInfoFromURL(ctx context.Context, fileURL string, opts LocalImageOptions) (UpdateInfo, error) {
 	scheme, _, _ := strings.Cut(fileURL, ":")
 	if scheme = strings.ToLower(scheme); scheme != "https" && scheme != "http" {
-		return UpdateInfo{}, fmt.Errorf("%w: only HTTP(S) URLs are supported; for a local file use UpdateInfoFromImage", ErrOTA)
+		return UpdateInfo{}, fmt.Errorf("%w: the URL is neither http nor https; UpdateInfoFromImage reads a local file", ErrOTA)
 	}
-	if i.offline {
-		return UpdateInfo{}, fmt.Errorf("%w: cannot read OTA image from %s: the service is offline, use UpdateInfoFromImage instead", ErrOTA, fileURL)
+	if i.offline() {
+		return UpdateInfo{}, fmt.Errorf("%w: offline, so %s is not fetched; UpdateInfoFromImage reads an image without the network", ErrOTA, fileURL)
 	}
 	// Only the header is read: the download ends once its bytes are in
 	// (review II, R2-P6-bound-1903).
 	var head headerWriter
 	if err := i.ledger.DownloadHostURL(ctx, dcl.SoftwareVersion{OTAURL: fileURL}, &head); err != nil && !errors.Is(err, errHeaderRead) {
-		return UpdateInfo{}, fmt.Errorf("%w: failed to read OTA image from %s: %w", ErrOTA, fileURL, err)
+		return UpdateInfo{}, fmt.Errorf("%w: image at %s: %w", ErrOTA, fileURL, err)
 	}
 	u, err := UpdateInfoFromImage(bytes.NewReader(head.buf), opts)
 	if err != nil {
-		return UpdateInfo{}, fmt.Errorf("failed to read OTA image from %s: %w", fileURL, err)
+		return UpdateInfo{}, fmt.Errorf("image at %s: %w", fileURL, err)
 	}
-	u.ledger = &dcl.SoftwareVersion{
-		VID: datatype.VendorID(u.VendorID), PID: u.ProductID, SoftwareVersion: u.SoftwareVersion, SoftwareVersionString: u.SoftwareVersionString,
+	u.origin, u.record = originHostURL, dcl.SoftwareVersion{
+		VID: u.VendorID, PID: u.ProductID, SoftwareVersion: u.SoftwareVersion, SoftwareVersionString: u.SoftwareVersionString,
 		SoftwareVersionValid: true, OTAURL: fileURL, MinApplicableSoftwareVersion: u.MinApplicable,
 		MaxApplicableSoftwareVersion: u.MaxApplicable, ReleaseNotesURL: u.ReleaseNotesURL, SpecificationVersion: u.SpecificationVersion,
 	}
-	u.hostURL = true
 	return u, nil
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -73,8 +73,9 @@ func TestGroupKeyManagementCommandsOverTheWire(t *testing.T) {
 		h := newGKMHarness(t)
 		key := bytes.Repeat([]byte{0xA5}, 16)
 
-		// KeySetWrite with GroupKeyMulticastPolicy=AllNodes: matter.js 452d6f5c
-		// accepts any policy and ignores it.
+		// KeySetWrite with GroupKeyMulticastPolicy=AllNodes: matter.js accepts
+		// any policy and ignores it (GroupKeyManagementServer.ts:48, :201-206,
+		// :500 at effbe2151).
 		if _, _, status, isStatus := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetWrite, putKeySet(0x01A1, key, 2220000, 1))); !isStatus || status != contract.StatusSuccess {
 			t.Fatalf("KeySetWrite status = %v (isStatus=%v), want Success", status, isStatus)
 		}

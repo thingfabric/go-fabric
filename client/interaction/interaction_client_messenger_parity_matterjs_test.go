@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -64,7 +64,7 @@ func icmReadAsync(c *interaction.Interaction, paths ...im.ConcreteAttributePath)
 
 // TestInteractionClientMessengerRead ports "reads attributes" and "throws
 // a received error when the peer answers a read with a StatusResponse
-// ${status}" (InteractionClientMessengerTest.ts:93-162). The 0x7777
+// ${status}" (InteractionClientMessengerTest.ts:99-167). The 0x7777
 // variant has no Go form: a status is a uint8 (contract.Status).
 func TestInteractionClientMessengerRead(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
 		// One DataVersionFilter, which fits (InteractionClientMessengerTest.ts:236
-		// at db91886c).
+		// at effbe2151).
 		filter := im.DataVersionFilter{Endpoint: 1, Cluster: 0, DataVersion: 1}
 		done := subscribeAsync(c, interaction.SubscribeRequest{
 			Attributes:         []im.ConcreteAttributePath{{}},
@@ -158,7 +158,8 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		if res.sub.ID() != 1 || res.sub.MaxInterval() != 10*time.Second {
 			t.Fatalf("subscription %d, %v", res.sub.ID(), res.sub.MaxInterval())
 		}
-		// allDataVersionFiltersSent (:233-234): every filter was sent, so the
+		// allDataVersionFiltersSent (InteractionClientMessengerTest.ts:239-240 at
+		// effbe2151): every filter was sent, so the
 		// wildcard subscription primes compactly — an unacknowledged final
 		// report status closes it (ClientInteraction.ts:82-99).
 		interaction.ReportInterrupted(res.sub, "final-unacknowledged")
@@ -172,8 +173,8 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		t.Parallel()
 		// The shortening itself is im's
 		// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters;
-		// this case holds allDataVersionFiltersSent false (:282-283 at
-		// db91886c) through the compact-priming estimate.
+		// this case holds allDataVersionFiltersSent false
+		// (InteractionClientMessengerTest.ts:288-289 at effbe2151) through the compact-priming estimate.
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
@@ -204,7 +205,7 @@ func icmOctetList(n int) spec.Node {
 	return l
 }
 
-// icmWrite is attributeData of InteractionClientMessengerTest.ts:535-544:
+// icmWrite is attributeData of InteractionClientMessengerTest.ts:544-553:
 // endpoint 1, cluster 0x1234.
 func icmWrite(attribute datatype.AttributeID, value spec.Node) interaction.WriteRequest {
 	return interaction.WriteRequest{Path: attrPath(1, 0x1234, attribute), Value: interaction.Raw(value)}
@@ -258,7 +259,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("leaves false flags out of the encoded write when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:602-610 at db91886c (#5069):
+		// InteractionClientMessengerTest.ts:602-610 at effbe2151 (#5069):
 		// with omitFalseFlags the WriteRequest carries neither flag.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
@@ -275,8 +276,9 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("refuses a timed write whose statuses would not fit one WriteResponse", func(t *testing.T) {
 		t.Parallel()
-		// smallValuesFitting (:613-622): as many boolean writes as fit one
-		// request; their worst statuses do not fit one WriteResponse.
+		// smallValuesFitting (InteractionClientMessengerTest.ts:647-655 at
+		// effbe2151): booleans until the WriteRequest is full; their worst
+		// statuses do not fit one WriteResponse.
 		small := func(n int) []im.AttributeWrite {
 			out := make([]im.AttributeWrite, 0, n)
 			for i := range n {
@@ -344,7 +346,8 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("sends a timed versioned list write that fits one message unchanged", func(t *testing.T) {
 		t.Parallel()
-		// versionedList(2) (:733-741): a REPLACE with the empty list and two
+		// versionedList(2) (InteractionClientMessengerTest.ts:766-774 at
+		// effbe2151): a REPLACE with the empty list and two
 		// ADDs, every IB at DataVersion 7; Go builds it from the list value.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})

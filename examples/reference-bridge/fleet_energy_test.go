@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -69,7 +69,7 @@ func replay(t *testing.T, w *demoWaterHeater, steps []heaterStep) {
 }
 
 // TestWaterHeaterTankPercentSequence replays TC_EWATERHTR_2_3.py (steps
-// 4-13, connectedhomeip at 6170af84) against the daemon's tank
+// 4-13, connectedhomeip at 043d5633) against the daemon's tank
 // model: a TargetPercentage boost, draw-offs to 76 % and 57 %, and a
 // TargetReheat boost that resumes heating only below its reheat level.
 func TestWaterHeaterTankPercentSequence(t *testing.T) {

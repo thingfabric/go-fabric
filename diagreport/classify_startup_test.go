@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport_test
 
@@ -241,7 +241,7 @@ func TestStartupPublicLeaksALockedWindowsStore(t *testing.T) {
 		path = `C:\Users\alice\matter\bridge.db`
 		pid  = 4242
 	)
-	lockText := fmt.Sprintf("store: %q is locked by another process (pid %d)", path, pid)
+	lockText := fmt.Sprintf("store: %q is in use by another instance (pid %d)", path, pid)
 	r := startReport(diagreport.OutcomeFailed, diagreport.Startup{
 		Store: &diagreport.StartStore{Path: path, SchemaVersion: 12, LockedBy: pid},
 	}, failedStep(diagreport.StepStore, lockText, diagreport.KindStoreLocked))

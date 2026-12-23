@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media
 
@@ -148,7 +148,7 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 	return s, nil
 }
 
-// EmitStateChanged emits StateChanged (event 0x00, info; :83-95), which the
+// EmitStateChanged emits StateChanged (event 0x00, info; media-playback.element.ts:83-95), which the
 // server emits when cfg.Events lists it.
 // ctx is the host's: entered (internal/hostcall.Enter), the event's
 // emitter sees it, and the call is not abortable.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -55,7 +55,7 @@ func TestPairProgress(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: l.add})
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)
@@ -83,11 +83,11 @@ var pairProgressWant = []string{
 	"21.1 Subscribe started", "21.1 Subscribe succeeded",
 }
 
-// TestPairProgressAttestationFailure: a device whose attestation the
-// default policy rejects — the site's test Certification Declaration —
-// reports OperationalCredentials.DeviceAttestation failed with the error
-// Pair returns, and nothing after it (:438-462): no Subscribe 21.1
-// either.
+// TestPairProgressAttestationFailure: a device whose attestation the default
+// policy rejects — the site's test Certification Declaration — reports
+// OperationalCredentials.DeviceAttestation failed with the error Pair returns.
+// No step follows, not even Subscribe 21.1. In matter.js the error of a step
+// ends the flow as well (ControllerCommissioningFlow.ts:468-494 at effbe2151).
 func TestPairProgressAttestationFailure(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)
@@ -132,7 +132,7 @@ func TestPairProgressSubscribeFailure(t *testing.T) {
 	}
 	var pairErr error
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, pairErr = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: progress})
+		_, pairErr = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: progress})
 		return nil
 	})
 	site.Net().Filter(nil)
@@ -159,7 +159,7 @@ func TestPairProgressByAddress(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Accept(), Progress: l.add})
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)

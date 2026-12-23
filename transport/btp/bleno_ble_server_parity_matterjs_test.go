@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package btp
 
@@ -38,7 +38,7 @@ func (r *btpEvents) closed() []CloseReason {
 
 // TestBlenoBleServerClosesOnHandshakeWithoutSharedVersionParityMatterJS:
 // "closes and reports the error when a handshake request shares no BTP
-// version" (BlenoBleServerTest.ts:68-80). A handshake request naming only
+// version" (BlenoBleServerTest.ts:69-80). A handshake request naming only
 // version 5 (656c05000000b90006) and the C2 subscription after it answer
 // nothing, open no session and drop the connection once; the end is
 // reported as the incompatible version.

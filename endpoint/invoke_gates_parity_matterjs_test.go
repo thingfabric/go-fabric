@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
 // The per-path gates of a concrete and a wildcard invoke through
 // im.HandleInvokeRequest and the TopologyDispatcher, in the order of
 // matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts at
-// db91886c (#processConcrete :240-296, #wildcardTargetOf :367-401): the
+// effbe2151 (#processConcrete :241-296, #wildcardTargetOf :367-401): the
 // Operate pass, the existence statuses (:263-271), the command privilege
 // (:273-279), then the command's Large Message, fabric-scope and timed
 // qualities (:281-295).
@@ -95,8 +95,8 @@ func invokeStatus(ctx context.Context, t *testing.T, d im.Dispatcher, p im.Concr
 // TestInvokeExistenceBeforeFlagGatesParity: a command at a path that does
 // not exist answers the existence status before its fabric-scope and timed
 // qualities are looked at — CommandInvokeResponse.ts:263-271 ahead of
-// :287-295 at db91886c; connectedhomeip
-// src/app/InteractionModelEngine.cpp:1846-1851 at 6170af84.
+// :287-295 at effbe2151; connectedhomeip
+// src/app/InteractionModelEngine.cpp:1857-1862 at 043d5633.
 func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 	t.Parallel()
 	const (
@@ -133,7 +133,7 @@ func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 // whose fields do not decode answers the decode status once per endpoint it
 // targets, and runs nowhere. matter.js selects the endpoints first
 // (#processEndpointForWildcard → #wildcardTargetOf,
-// CommandInvokeResponse.ts:330-361 at db91886c) and decodes per endpoint in
+// CommandInvokeResponse.ts:330-361 at effbe2151) and decodes per endpoint in
 // #invokeCommand (:484-487, the failure a status for that endpoint
 // :509-546); no target, no status.
 func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {

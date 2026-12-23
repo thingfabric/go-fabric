@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -94,7 +94,7 @@ func TestSessionHandlePeerLoss(t *testing.T) {
 // TestExchangePeerLossClosesThePeersSessions: a send that shows the peer
 // gone loses every session of the peer created before the exchange; the
 // session of the failing exchange closes once that exchange does
-// (ExchangeManager.ts:556-579, Session.ts:324-327, NodeSession.ts:354-362).
+// (ExchangeManager.ts:630-653, Session.ts:331-344, NodeSession.ts:438-453).
 func TestExchangePeerLossClosesThePeersSessions(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
@@ -130,7 +130,7 @@ func TestExchangePeerLossClosesThePeersSessions(t *testing.T) {
 // exchange runs on is lost when the exchange shows the peer gone, even
 // when the clock did not move between the session's creation and the
 // exchange's — the session precedes its exchange whatever the clock's
-// resolution, so the asOf cutoff (SessionManager.ts:740-742) cannot spare
+// resolution, so the asOf cutoff (SessionManager.ts:832-834) cannot spare
 // it. A session created later at that instant is still kept.
 func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 	t.Parallel()

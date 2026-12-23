@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package appliance_test
 
@@ -289,14 +289,16 @@ func TestLaundryWasherControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An index past the list: CONSTRAINT_ERROR (:115-130); past "max 15"
-	// the definition answers the same.
+	// An index past the list: CONSTRAINT_ERROR
+	// (LaundryWasherControlsCluster.cpp:115-130); past "max 15" the
+	// definition answers the same.
 	for _, v := range []uint64{3, 16} {
 		if _, err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, v); status(t, err) != contract.StatusConstraintError {
 			t.Errorf("SpinSpeedCurrent %d: %v", v, err)
 		}
 	}
-	// A defined but unsupported rinse count: INVALID_IN_STATE (:132-145).
+	// A defined but unsupported rinse count: INVALID_IN_STATE
+	// (LaundryWasherControlsCluster.cpp:132-145).
 	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesMax)); status(t, err) != contract.StatusInvalidInState {
 		t.Errorf("NumberOfRinses Max: %v", err)
 	}
@@ -383,7 +385,8 @@ func TestLaundryDryerControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Unsupported level: CONSTRAINT_ERROR (:47-53).
+	// Unsupported level: CONSTRAINT_ERROR
+	// (MicrowaveOvenControlCluster.cpp:48-51).
 	if _, err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelMax)); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("Max: %v", err)
 	}
@@ -499,7 +502,7 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 
 // TestLaundryWasherControlsCertificationStep holds the answer
 // TC-WASHERCTRL-2.2 step 6 expects (Test_TC_WASHERCTRL_2_2.yaml:86-95 at
-// 6170af84): NumberOfRinses 4, a value NumberOfRinsesEnum does not define,
+// 043d5633): NumberOfRinses 4, a value NumberOfRinsesEnum does not define,
 // is INVALID_IN_STATE — chip judges it as a rinse count the device does
 // not support (LaundryWasherControlsCluster.cpp:132-145), where the
 // model's enum answered CONSTRAINT_ERROR first (owner decision 69). A value

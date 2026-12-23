@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/SchedulesLocalWriteTest.ts
 // at b25ed960: local writes of the schedules — handles, the announcement,
@@ -350,8 +350,7 @@ func TestParityMatterJS_SchedulesLocalWriteTest(t *testing.T) {
 
 	t.Run("rejects Auto transition setpoints closer than MinSetpointDeadBand", func(t *testing.T) {
 		t.Parallel()
-		// MinSetpointDeadBand is 2.5 °C in thermostatConfig, so a 2 °C gap
-		// is too narrow.
+		// 2 °C apart, with a MinSetpointDeadBand of 2.5 °C.
 		srv := thermostat(t, 5)
 		refused(t, srv, srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trHeat(2400), trCool(2600))))}), contract.StatusConstraintError)
 	})

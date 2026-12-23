@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientEventNotificationTest.ts
 // at 862ad75f: the delivery of a peer's events to the controller's
@@ -41,7 +41,7 @@ type seenEvent struct {
 	value  any
 }
 
-// switchPair is ClientEventNotificationTest.ts:264-287 switchPair: a
+// switchPair is ClientEventNotificationTest.ts:334-357 switchPair: a
 // commissioned pair whose device has a momentary switch (with release and
 // multi-press when multi), the client node subscribed, the hook recording
 // the switch's events.
@@ -78,6 +78,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	sp.pair = site.UncommissionedPair(fabrictest.PairOptions{
 		Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
 		Controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			r.OnNodeCommissioned(func(_ context.Context, n *client.Node) { client.ObserveRequests(n, nil) })
 			observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, v any) {
 				if cluster != swdef.ClusterID {
 					return
@@ -92,7 +93,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 			}})
 		}},
 	})
-	n, err := sp.pair.Controller.CommissionNode(parityCtx(t), sp.pair.Device, client.CommissionOptions{})
+	n, err := sp.pair.Controller.CommissionNode(parityCtx(t), sp.pair.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 				}
 			}})
 		}}})
-		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
+		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err != nil {
 			t.Fatal(err)
 		}

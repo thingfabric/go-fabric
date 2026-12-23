@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -73,9 +73,9 @@ func memListener(t *testing.T, n *memnet.Network) *udp.Listener {
 
 // silentPeer is the address of a peer on n that never answers: a socket
 // nobody reads.
-func silentPeer(t *testing.T, n *memnet.Network) *net.UDPAddr {
+func silentPeer(t *testing.T, n *memnet.Network) udpRoute {
 	t.Helper()
-	return memPeer(t, n).UDPAddr()
+	return udpRoute{memPeer(t, n).UDPAddr()}
 }
 
 // serveOn makes b's Start serve a socket on n instead of binding a

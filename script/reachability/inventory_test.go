@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The tests in this file check the COMMITTED inventory.json snapshot: that it
 // exists and parses, that its counters agree with the arrays they count, and —
@@ -87,7 +87,8 @@ import (
 // unreached methods with the rest of the marked surface,
 // bridge.Bridge.SubscriptionFlushReporter and
 // cluster/core.AccessControl.NotifyLocalEntryInstalled.
-const reachabilityUnreachedRatchet = 19
+// 18: Datastore.ForceAddNodeKeySetEntry is reached by the ported sync tests.
+const reachabilityUnreachedRatchet = 16
 
 // reachabilityWhitelistRatchet holds, per class, the exemptions that take an
 // exported identifier out of the measure by a decision rather than by what its
@@ -130,10 +131,12 @@ const reachabilityUnreachedRatchet = 19
 // enums and bitmaps no field of their cluster has as its type — are reached
 // by the generated TestConstantsMatchTheDefinition. The class stays at 0,
 // so a generated annotation that returns is a visible change.
+// The mock/fake pattern 15 -> 16: clocktest.Fake.Unread, which TestUnread
+// and every fabrictest site call.
 var reachabilityWhitelistRatchet = map[string]int{
 	whitelistClassGenerated:         0,
 	whitelistClassHand:              2,
-	string(autoWhitelistMockPrefix): 15,
+	string(autoWhitelistMockPrefix): 16,
 }
 
 // reachabilityRedundantRatchet is the number of annotated identifiers a test

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -296,7 +296,7 @@ func TestLiveRegistry(t *testing.T) {
 		t.Fatalf("found %s %+v", n.ID(), rec)
 	}
 	if err := r.Commission(ctx, n, client.CommissionOptions{Options: commissioner.Options{
-		Passcode: testPasscode, NodeID: liveNode, OnAttestationFailure: attestation.Accept(),
+		Passcode: testPasscode, NodeID: liveNode, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 	}}); err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
@@ -325,7 +325,9 @@ func TestLiveRegistry(t *testing.T) {
 	if err := n.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	lr.fabric.Label = "renamed"
+	if err := lr.fabric.SetLabel(ctx, "renamed"); err != nil {
+		t.Fatal(err)
+	}
 	alive := lr.hooks.count(&lr.hooks.alive)
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)

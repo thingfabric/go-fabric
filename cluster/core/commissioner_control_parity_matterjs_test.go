@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -15,12 +15,12 @@ import (
 
 // TestCommissionerControlMatchesTheGeneratedDefinition holds the
 // CommissionerControl server against matter.js
-// commissioner-control.element.ts at 0ceb202d (0x0751, revision 1:
+// commissioner-control.element.ts at effbe2151 (0x0751, revision 1:
 // SupportedDeviceCategories, RequestCommissioningApproval and
 // CommissionNode accepted, ReverseOpenCommissioningWindow generated,
 // CommissioningRequestResult emitted) — the lists connectedhomeip's
 // CommissionerControlCluster.cpp serves too (AcceptedCommands :105-110,
-// GeneratedCommands :112-118, FeatureMap 0 :67-68).
+// GeneratedCommands :112-118, FeatureMap 0 :67-68 at 043d5633).
 func TestCommissionerControlMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	c, err := NewCommissionerControl(CommissionerControlConfig{

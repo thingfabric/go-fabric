@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/switch/SwitchServerTest.ts
-// at 862ad75f: the Switch server's validators, debounce, the latching and
+// at effbe2151: the Switch server's validators, debounce, the latching and
 // momentary press state machines with and without long and multi press, the
 // action switch, and resetState.
 //
@@ -16,10 +16,12 @@
 //   - createEventCatcher records, from its creation on, the server's events
 //     (through the emitter the bridge injects) and every change of
 //     currentPosition and rawPosition (the observe seam), in delivery order;
-//   - holdingSwitchLock is the hold/release seam of the switch state lock:
-//     a write the actor makes is the holder's own and is decided at once,
-//     which is where matter.js decides it too (the reactor runs when the
-//     holder commits, before the lock is free);
+//   - holdingSwitchLock (SwitchServerTest.ts:98-111) has no counterpart: matter.js applies a
+//     decided position under a lock another transaction may hold, the Go
+//     server in the moment it is decided. Where a case holds the lock while
+//     time passes, time just passes. Where an input comes between a decision
+//     and its reaction, the input comes while the decision's events are
+//     delivered (during), and the events are in the order of the inputs;
 //   - MockTime.macrotask and the waits for a currentPosition$Changed are
 //     no-ops: the Go server delivers before an input or a timer returns.
 //
@@ -54,13 +56,24 @@ type device struct {
 type recorder struct {
 	on     bool
 	events []string
+	// actor runs once, when the event during is recorded.
+	during string
+	actor  func()
 }
 
-func (r *recorder) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (r *recorder) add(event string) {
 	if !r.on {
 		return
 	}
-	r.events = append(r.events, eventName(data))
+	r.events = append(r.events, event)
+	if actor := r.actor; actor != nil && event == r.during {
+		r.actor = nil
+		actor()
+	}
+}
+
+func (r *recorder) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+	r.add(eventName(data))
 }
 
 func eventName(data any) string {
@@ -113,14 +126,11 @@ func newDevice(t *testing.T, features swdef.Feature) *device {
 	s.SetMatterEventEmitter(d.rec)
 	s.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 	s.observe = func(kind changeKind, o, n uint8) {
-		if !d.rec.on {
-			return
-		}
 		switch kind {
 		case changeCurrentPosition:
-			d.rec.events = append(d.rec.events, cur(o, n))
+			d.rec.add(cur(o, n))
 		case changeRawPosition:
-			d.rec.events = append(d.rec.events, raw(o, n))
+			d.rec.add(raw(o, n))
 		case changeEvent:
 		}
 	}
@@ -203,47 +213,11 @@ func (d *device) expectState(t *testing.T, name string, want uint8) {
 	}
 }
 
-// holdingSwitchLock runs actor while another transaction holds the switch
-// state lock (SwitchServerTest.ts:98-104).
-func (d *device) holdingSwitchLock(actor func()) {
-	d.s.hold()
-	actor()
-	d.s.release()
-}
-
-// advanceHoldingSwitchLock advances mock time while holding the switch state
-// lock, so every timer due meanwhile expires before any reaction
-// (SwitchServerTest.ts:108-111).
-func (d *device) advanceHoldingSwitchLock(ms int) {
-	d.holdingSwitchLock(func() { d.advance(ms) })
-}
-
-// resetHeld is resetState called by the transaction that holds the lock: it
-// runs at once.
-func (d *device) resetHeld() {
-	d.s.mu.Lock()
-	d.s.resetLocked(context.Background())
-	d.s.mu.Unlock()
-	d.s.drain()
-}
-
-// resetWaiting is resetState called while another transaction holds the
-// lock: it returns a channel closed once the reset ran, and the reset has
-// not run when it returns.
-func (d *device) resetWaiting(t *testing.T) <-chan struct{} {
-	t.Helper()
-	done := make(chan struct{})
-	go func() {
-		d.s.ResetState(context.Background())
-		close(done)
-	}()
-	d.clk.Yield()
-	select {
-	case <-done:
-		t.Fatal("resetState ran while another transaction held the switch state lock")
-	default:
-	}
-	return done
+// during runs actor while the server delivers event: from inside its
+// callback, where an input is decided at once and its own events wait
+// their turn behind the ones before it.
+func (d *device) during(event string, actor func()) {
+	d.rec.during, d.rec.actor = event, actor
 }
 
 // shortThenLongPress mirrors SwitchServerTest.ts:118-126.
@@ -252,12 +226,12 @@ func (d *device) shortThenLongPress(holdMs, idleMs int) {
 	d.advance(50)
 	d.set(0)
 	d.set(1)
-	d.advanceHoldingSwitchLock(holdMs)
+	d.advance(holdMs)
 	d.set(0)
-	d.advanceHoldingSwitchLock(idleMs)
+	d.advance(idleMs)
 }
 
-// doTestPress mirrors SwitchServerTest.ts:127-154.
+// doTestPress mirrors SwitchServerTest.ts:128-154.
 func (d *device) doTestPress(t *testing.T, delay int, seq []uint8, want ...string) {
 	t.Helper()
 	d.s.setNumberOfPositions(slices.Max(seq) + 1)
@@ -323,31 +297,31 @@ func createMsAsMslMsmSwitch(t *testing.T) *device {
 
 // The beforeEach of each describe.
 
-func debounceDevice(t *testing.T) *device { // :191-194
+func debounceDevice(t *testing.T) *device {
 	t.Helper()
 	d := createLatchingSwitch(t)
 	d.s.SetDebounceDelay(50 * time.Millisecond)
 	return d
 }
 
-func msMsrMslDevice(t *testing.T) *device { // :816-819
+func msMsrMslDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
 	return d
 }
 
-func msMsrDevice(t *testing.T) *device { // :1039-1041
+func msMsrDevice(t *testing.T) *device {
 	t.Helper()
 	return createMsMsrSwitch(t)
 }
 
-func msDevice(t *testing.T) *device { // :1215-1217
+func msDevice(t *testing.T) *device {
 	t.Helper()
 	return createMsSwitch(t)
 }
 
-func msMsrMslMsmDevice(t *testing.T) *device { // :1284-1289
+func msMsrMslMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -356,7 +330,7 @@ func msMsrMslMsmDevice(t *testing.T) *device { // :1284-1289
 	return d
 }
 
-func msAsMslMsmDevice(t *testing.T) *device { // :2361-2366
+func msAsMslMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsAsMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -365,14 +339,14 @@ func msAsMslMsmDevice(t *testing.T) *device { // :2361-2366
 	return d
 }
 
-func msMsrMsmDevice(t *testing.T) *device { // :3221-3224
+func msMsrMsmDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMsmSwitch(t)
 	d.s.SetMultiPressDelay(150 * time.Millisecond)
 	return d
 }
 
-func resetStateDevice(t *testing.T) *device { // :3299-3304
+func resetStateDevice(t *testing.T) *device {
 	t.Helper()
 	d := createMsMsrMslMsmSwitch(t)
 	d.s.SetLongPressDelay(100 * time.Millisecond)
@@ -381,7 +355,7 @@ func resetStateDevice(t *testing.T) *device { // :3299-3304
 	return d
 }
 
-// press is the resetState describe's helper (:3310-3314).
+// press is the resetState describe's helper (SwitchServerTest.ts:3310-3314).
 func (d *device) press() {
 	d.set(1)
 	d.advance(50)
@@ -469,8 +443,8 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(30)
 
-		// We need to trick the event loop a bit - but we do not advance time any further so anything is still "not timer based"
-		// (the wait for currentPosition$Changed: the Go server delivered within the advance)
+		// matter.js's case waits here for currentPosition$Changed; the Go
+		// server delivered within the advance.
 
 		events.expect(t,
 			raw(0, 1),
@@ -500,7 +474,6 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After another 10ms set back to 1
 		d.raw(1)
 
 		events.expect(t,
@@ -519,8 +492,8 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(30)
 
-		// We need to trick the event loop a bit - but we do not advance time any further so anything is still "not timer based"
-		// (the wait for currentPosition$Changed: the Go server delivered within the advance)
+		// matter.js's case waits here for currentPosition$Changed; the Go
+		// server delivered within the advance.
 
 		events.expect(t,
 			raw(0, 1),
@@ -552,7 +525,6 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After another 10ms set back to 1
 		d.raw(1)
 
 		events.expect(t,
@@ -563,7 +535,6 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(10)
 
-		// After another 10ms set back to 1
 		d.raw(0)
 
 		events.expect(t,
@@ -583,8 +554,8 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.advance(30)
 
-		// Make sure nothing is left somewhere in event loop
-		// (20 macrotasks: nothing is left to run in the Go server)
+		// matter.js's case runs 20 macrotasks here; the Go server has nothing
+		// left to run.
 
 		events.expect(t,
 			raw(0, 1),
@@ -599,18 +570,16 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.raw(1)
 
-		// Forces the raw position to change after the debounce expired but before the reaction to the expiry runs
-		d.holdingSwitchLock(func() {
-			d.advance(50)
-			d.raw(0)
-		})
+		// The raw position changes while the debounced one is reported
+		d.during(latched(1), func() { d.raw(0) })
+		d.advance(50)
 		d.advance(50)
 
 		events.expect(t,
 			raw(0, 1),
-			raw(1, 0),
 			latched(1),
 			cur(0, 1),
+			raw(1, 0),
 			latched(0),
 			cur(1, 0),
 		)
@@ -622,17 +591,16 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.raw(1)
 
-		// Forces the debounce to expire, then currentPosition to be written, before the reaction to the expiry runs
-		d.holdingSwitchLock(func() {
-			d.advance(50)
-			d.set(2)
-		})
+		// currentPosition is written while the debounced position is reported
+		d.during(latched(1), func() { d.set(2) })
+		d.advance(50)
 
 		events.expect(t,
 			raw(0, 1),
 			latched(1),
+			cur(0, 1),
 			latched(2),
-			cur(0, 2),
+			cur(1, 2),
 		)
 		d.expectState(t, "currentPosition", 2)
 	})
@@ -657,19 +625,18 @@ func TestSwitchServerDebounce(t *testing.T) {
 
 		d.raw(1)
 
-		// Forces the debounce to expire, then debouncing off and the raw position back to the current position,
-		// before the debounced position is written
-		d.holdingSwitchLock(func() {
-			d.advance(50)
+		// Debouncing goes off and the raw position back while the debounced one is reported
+		d.during(latched(1), func() {
 			d.s.SetDebounceDelay(0)
 			d.raw(0)
 		})
+		d.advance(50)
 
 		events.expect(t,
 			raw(0, 1),
-			raw(1, 0),
 			latched(1),
 			cur(0, 1),
+			raw(1, 0),
 			latched(0),
 			cur(1, 0),
 		)
@@ -754,11 +721,9 @@ func TestSwitchServerMSMSRMSL(t *testing.T) {
 
 		d.set(1)
 
-		// Forces the release to be written after the long press timer expired but before the reaction to it runs
-		d.holdingSwitchLock(func() {
-			d.advance(100)
-			d.set(0)
-		})
+		// The release is written while the long press is reported
+		d.during(longPress(1), func() { d.set(0) })
+		d.advance(100)
 
 		events.expect(t,
 			initialPress(1),
@@ -777,8 +742,8 @@ func TestSwitchServerMSMSRMSL(t *testing.T) {
 		d.advance(50)
 		d.raw(0)
 
-		// Forces the debounced release and then the long press timer to expire before either reaction runs
-		d.advanceHoldingSwitchLock(150)
+		// Debounce and long-press delay both end in this advance.
+		d.advance(150)
 
 		events.expect(t,
 			raw(0, 1),
@@ -1029,7 +994,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		}
 		d.advance(160)
 
-		// The fourth press got no InitialPress, so its release reports nothing either
 		events.expectFiltered(t, func(n string) bool { return n != "currentPosition$Changed" },
 			initialPress(1),
 			shortRelease(1),
@@ -1092,7 +1056,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// Multi-press detection counts "press-release cycles"; a move between pressed positions has no release
 		for _, position := range []uint8{1, 2, 1, 2, 0} {
 			d.set(position)
 			d.advance(20)
@@ -1142,7 +1105,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// The move generates an InitialPress, and LongPress refers to the previous InitialPress
 		d.set(1)
 		d.advance(60)
 		d.set(2)
@@ -1167,7 +1129,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 
 		d.set(1)
 		d.advance(150)
-		// A press reported as long stays one press until its release, so the move generates no InitialPress
 		d.set(2)
 		d.advance(50)
 		d.set(0)
@@ -1230,7 +1191,6 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d := msMsrMslMsmDevice(t)
 		events := d.catch()
 
-		// Forces the long press timer of the second press to expire before the reaction to it runs
 		d.shortThenLongPress(400, 400)
 
 		events.expect(t,
@@ -1274,9 +1234,7 @@ func TestSwitchServerMSMSRMSLMSM(t *testing.T) {
 		d.advance(50)
 		d.raw(1)
 
-		// Forces the further press to be debounced, then the multi press delay counted from the release to end,
-		// before the reaction to either runs
-		d.advanceHoldingSwitchLock(200)
+		d.advance(200)
 		d.raw(0)
 		d.advance(50)
 		d.advance(150)
@@ -1455,7 +1413,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// Multi-press detection counts "press-release cycles"; a move between pressed positions has no release
 		for _, position := range []uint8{1, 2, 1, 2, 0} {
 			d.set(position)
 			d.advance(20)
@@ -1497,7 +1454,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 		d.s.setNumberOfPositions(3)
 		events := d.catch()
 
-		// An action switch generates no InitialPress for the move, so the press keeps its long press timing
 		d.set(1)
 		d.advance(60)
 		d.set(2)
@@ -1521,7 +1477,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 
 		d.set(1)
 		d.advance(150)
-		// An action switch generates no InitialPress for the move, so LongRelease refers to the InitialPress of the press
 		d.set(2)
 		d.advance(50)
 		d.set(0)
@@ -1603,13 +1558,11 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 
 		d.set(1)
 
-		// Forces every timer due during the long press to expire before any reaction to them runs
-		d.advanceHoldingSwitchLock(400)
+		d.advance(400)
 
 		d.set(0)
 
-		// Forces every timer due while the switch is released to expire before any reaction to them runs
-		d.advanceHoldingSwitchLock(400)
+		d.advance(400)
 
 		events.expect(t,
 			initialPress(1),
@@ -1626,7 +1579,6 @@ func TestSwitchServerMSASMSLMSM(t *testing.T) {
 		d.s.SetMultiPressDelay(150 * time.Millisecond)
 		events := d.catch()
 
-		// Forces the long press timer of the second press to expire before the reaction to it runs
 		d.shortThenLongPress(400, 400)
 
 		events.expect(t,
@@ -1708,7 +1660,6 @@ func TestSwitchServerResetState(t *testing.T) {
 	})
 	t.Run("drops a multi-press cycle in progress, so the next press counts from one", func(t *testing.T) {
 		d := resetStateDevice(t)
-		// Two presses, so the reset has a press count above one to drop
 		d.press()
 		d.advance(50)
 		d.press()
@@ -1730,7 +1681,6 @@ func TestSwitchServerResetState(t *testing.T) {
 	})
 	t.Run("drops a press still being timed, so no long press is reported after the reset", func(t *testing.T) {
 		d := resetStateDevice(t)
-		// Held, but not yet long enough to have been reported as a long press
 		d.set(1)
 		d.advance(50)
 
@@ -1770,30 +1720,28 @@ func TestSwitchServerResetState(t *testing.T) {
 			raw(0, 1),
 		)
 	})
-	t.Run("waits for the switch state lock held by another transaction", func(t *testing.T) {
+	t.Run("does not wait for the delivery it is called from", func(t *testing.T) {
 		d := resetStateDevice(t)
 		d.s.SetDebounceDelay(50 * time.Millisecond)
+		events := d.catch()
+
+		d.during(raw(0, 1), func() { d.s.ResetState(context.Background()) })
 		d.raw(1)
+		d.advance(100)
 
-		var reset <-chan struct{}
-		d.holdingSwitchLock(func() {
-			reset = d.resetWaiting(t)
-		})
-		<-reset
-
+		events.expect(t,
+			raw(0, 1),
+			raw(1, 0),
+		)
 		d.expectState(t, "rawPosition", 0)
 	})
-	t.Run("drops long press timing of a press committed while the reset waits for the lock", func(t *testing.T) {
+	t.Run("drops long press timing of a press committed before the reset", func(t *testing.T) {
 		d := resetStateDevice(t)
 		events := d.catch()
 
-		// Forces the reset to be called while another transaction holds the lock with a press it then commits
-		var reset <-chan struct{}
-		d.holdingSwitchLock(func() {
-			d.set(1)
-			reset = d.resetWaiting(t)
-		})
-		<-reset
+		// The reset is called while the press is reported
+		d.during(initialPress(1), func() { d.s.ResetState(context.Background()) })
+		d.set(1)
 		d.advance(200)
 
 		events.expect(t,
@@ -1815,23 +1763,23 @@ func TestSwitchServerResetState(t *testing.T) {
 
 		events.expect(t)
 	})
-	t.Run("drops a debounced position whose reaction still waits for the lock at the reset", func(t *testing.T) {
+	t.Run("keeps a debounced position that was decided before the reset", func(t *testing.T) {
 		d := resetStateDevice(t)
 		d.s.SetDebounceDelay(50 * time.Millisecond)
 		d.raw(1)
 		events := d.catch()
 
-		// Forces the debounce to expire, then the reset, before the reaction to the expiry runs
-		d.holdingSwitchLock(func() {
-			d.advance(50)
-			d.resetHeld()
-		})
-		d.advance(100)
+		// The reset is called while the debounced position is reported: it is
+		// decided, as a position written before the reset is
+		d.during(initialPress(1), func() { d.s.ResetState(context.Background()) })
+		d.advance(50)
+		d.advance(200)
 
 		events.expect(t,
-			raw(1, 0),
+			initialPress(1),
+			cur(0, 1),
 		)
-		d.expectState(t, "currentPosition", 0)
+		d.expectState(t, "currentPosition", 1)
 	})
 	t.Run("debounces a raw position again that was still being debounced at the reset", func(t *testing.T) {
 		d := resetStateDevice(t)

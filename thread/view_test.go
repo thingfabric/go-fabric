@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package thread_test
 
@@ -12,10 +12,10 @@ import (
 )
 
 // chipDataset is the dataset of connectedhomeip's
-// TestThreadBorderRouterManagementCluster.cpp:303-308 at 6170af84:
-// Active Timestamp 0, Channel 11, Channel Mask 0x07fff800, Extended PAN
-// ID dead00beef00cafe, Mesh-Local Prefix fd00:0db8:a00:0::/64 …,
-// "OpenThread", PAN ID 0xc115, PSKc and Security Policy.
+// TestThreadBorderRouterManagementCluster.cpp:313-318 at 043d5633: network
+// "OpenThread" on channel 11 (mask 0x07fff800), PAN ID 0xc115, Extended PAN ID
+// dead00beef00cafe, Mesh-Local Prefix fd00:0db8:a00:0::/64, Active Timestamp
+// 0, with PSKc and Security Policy.
 var chipDataset = []byte{
 	0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x0b, 0x35, 0x06,
 	0x00, 0x04, 0x00, 0x1f, 0xff, 0xe0, 0x02, 0x08, 0xde, 0xaa, 0x00, 0xbe, 0xef, 0x00, 0xca, 0xef, 0x07,
@@ -26,7 +26,7 @@ var chipDataset = []byte{
 }
 
 // TestDatasetViewReadsChipsDataset reads every getter of chip's view off
-// chip's own test dataset (ThreadOperationalDataset.cpp:193-310).
+// chip's own test dataset (ThreadOperationalDataset.cpp:209-335).
 func TestDatasetViewReadsChipsDataset(t *testing.T) {
 	t.Parallel()
 	v, err := thread.NewDatasetView(chipDataset)
@@ -72,7 +72,7 @@ func TestDatasetViewReadsChipsDataset(t *testing.T) {
 	}
 }
 
-// TestDatasetViewIsValid is IsValid (:151-164): the empty blob, a
+// TestDatasetViewIsValid is IsValid (ThreadOperationalDataset.cpp:152-165): the empty blob, a
 // truncated header, a value past the end, the extended-length form and a
 // blob over 254 bytes.
 func TestDatasetViewIsValid(t *testing.T) {
@@ -100,10 +100,10 @@ func TestDatasetViewIsValid(t *testing.T) {
 
 // TestDatasetViewFirstOccurrenceAndSizes pins chip's reading where the
 // matter.js codec reads differently: Locate takes the first sub-TLV of a
-// type (:173-186), the one-byte Channel and a Channel off page 0 are
-// invalid (:202-211), a Network Name over 16 bytes is invalid and an
-// empty one is not (:257-265), an empty Channel Mask is invalid
-// (:285-292), and a missing TLV is not found.
+// type (ThreadOperationalDataset.cpp:174-187), the one-byte Channel and a Channel off page 0 are
+// invalid (:218-227), a Network Name over 16 bytes is invalid and an
+// empty one is not (:273-281), an empty Channel Mask is invalid
+// (:301-308), and a missing TLV is not found.
 func TestDatasetViewFirstOccurrenceAndSizes(t *testing.T) {
 	t.Parallel()
 	twoNames := []byte{0x03, 0x01, 'a', 0x03, 0x01, 'b'}
@@ -153,5 +153,39 @@ func TestDatasetViewFirstOccurrenceAndSizes(t *testing.T) {
 	}
 	if (thread.DatasetView{}).IsCommissioned() {
 		t.Error("the empty view is commissioned")
+	}
+}
+
+// TestDatasetViewIsComplete: a dataset is complete with every sub-TLV of an
+// active operational dataset, whatever else it carries.
+func TestDatasetViewIsComplete(t *testing.T) {
+	t.Parallel()
+	types := []thread.TLVType{
+		thread.TLVActiveTimestamp, thread.TLVChannel, thread.TLVChannelMask, thread.TLVExtPANID, thread.TLVMeshLocalPrefix,
+		thread.TLVNetworkKey, thread.TLVNetworkName, thread.TLVPANID, thread.TLVPSKc, thread.TLVSecurityPolicy,
+	}
+	blob := func(skip int) []byte {
+		out := []byte{byte(thread.TLVPendingTimestamp), 8, 0, 0, 0, 0, 0, 0, 0, 7}
+		for i, typ := range types {
+			if i != skip {
+				out = append(out, byte(typ), 0)
+			}
+		}
+		return out
+	}
+	for skip := -1; skip < len(types); skip++ {
+		v, err := thread.NewDatasetView(blob(skip))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.IsComplete(); got != (skip < 0) {
+			t.Errorf("IsComplete without sub-TLV %d of the list = %v", skip, got)
+		}
+		if ts, err := v.PendingTimestamp(); err != nil || ts != 7 {
+			t.Errorf("PendingTimestamp = %d, %v", ts, err)
+		}
+	}
+	if _, err := (thread.DatasetView{}).PendingTimestamp(); !errors.Is(err, thread.ErrTLVNotFound) {
+		t.Errorf("PendingTimestamp of an empty dataset = %v", err)
 	}
 }

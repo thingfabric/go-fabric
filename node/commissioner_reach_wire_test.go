@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -26,7 +26,7 @@ import (
 // AdministratorFabricIndex of a peer that serves no Joint Fabric
 // Administrator one status (UNSUPPORTED_CLUSTER), as connectedhomeip's
 // JCMCommissionee reads each attribute by its type on one endpoint
-// (JCMCommissionee.cpp:46-69 at 6170af84). A path without the flags is a
+// (JCMCommissionee.cpp:46-69 at 043d5633). A path without the flags is a
 // wildcard on the wire, the whole node in the report.
 func TestCommissionerReachReadsConcretePaths(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -108,7 +108,7 @@ func devCamera(t *testing.T, port *devPort, key string) *device.Camera {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				// The state device.New requires (decision 17), matter.js's
 				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at db91886c).
+				// :162, :166 at effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -176,14 +176,14 @@ func (d *devSite) startService() {
 	var mu sync.Mutex
 	var reports []string
 	var signals []controller.CameraSignal
-	record := func(_ datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+	record := func(at target, present map[uint16]bool, restarted bool) {
 		ids := make([]int, 0, len(present))
 		for id := range present {
 			ids = append(ids, int(id))
 		}
 		sort.Ints(ids)
 		mu.Lock()
-		reports = append(reports, fmt.Sprintf("%d [%s] restarted=%v", ep, strings.Trim(fmt.Sprint(ids), "[]"), restarted))
+		reports = append(reports, fmt.Sprintf("%d [%s] restarted=%v", at.endpointID, strings.Trim(fmt.Sprint(ids), "[]"), restarted))
 		mu.Unlock()
 	}
 	// The recorder is installed by the constructor, before the session
@@ -231,7 +231,7 @@ func newDevSiteWith(t *testing.T, manual bool, beforePair func(d *devSite)) *dev
 		if err != nil {
 			return err
 		}
-		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	var ok bool
@@ -413,7 +413,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		d.n, err = d.c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	d.ep, _ = d.dev.EndpointOf("camera")

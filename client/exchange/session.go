@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package exchange
 
@@ -54,17 +54,17 @@ type Session struct {
 	// manager ([Manager].registrations), fixed at registration and kept
 	// after the session leaves — matter.js
 	// RegisteredSessions.positionOf (SessionManager.ts:1290-1293 at
-	// db91886c).
+	// effbe2151).
 	position uint64
 
 	// Unsecured session state: the initiator's ephemeral node id — ours,
 	// or the peer's on an inbound session — and the reception window of
 	// the peer's counters (matter.js
-	// MessageReceptionStateUnencryptedWithRollover, UnsecuredSession.ts:31).
+	// MessageReceptionStateUnencryptedWithRollover, UnsecuredSession.ts:37).
 	nodeID datatype.NodeID
 	window *mrp.Window
 	// inbound marks the unsecured session a peer's initiating message
-	// created (ExchangeManager.ts:324-327 at db91886c): nodeID is the peer's, and our
+	// created (ExchangeManager.ts:324-327 at effbe2151): nodeID is the peer's, and our
 	// messages name it as their destination.
 	inbound bool
 	// lifetime closes an inbound session [inboundUnsecuredLifetime] after
@@ -89,7 +89,7 @@ type Session struct {
 	// activeMono is activeTimestamp on the clock's monotonic reading
 	// (clock.MonotonicOf): what the active threshold and the newest-session
 	// order are judged on, so a wall-clock step cannot flip them — matter.js
-	// keeps the stamps on Time.nowUs (Session.ts:142-152 at db91886c).
+	// keeps the stamps on Time.nowUs (Session.ts:142-152 at effbe2151).
 	activeMono time.Duration
 	exchanges  map[*Exchange]struct{}
 	// handshakes counts the exchanges in exchanges a Sigma1 opened on an
@@ -131,12 +131,12 @@ func (s *Session) Route() route.Route {
 // transmission on the session goes there, an exchange with an address
 // override aside — matter.js `session.channel.networkAddress = address`,
 // the in-place migration of PeerAddressMonitor.ts:243 and :170
-// (packages/protocol/src/peer/, db91886c). An invalid route, a route of
+// (packages/protocol/src/peer/, effbe2151). An invalid route, a route of
 // another transport and a session that is not on UDP are ignored.
 //
 // A session bound to a TCP connection stays on it: its route names the
 // connection (matter.js probes and migrates UDP sessions only,
-// PeerAddressMonitor.ts:138-139 at db91886c).
+// PeerAddressMonitor.ts:138-139 at effbe2151).
 //
 // A move to a different route notifies every observer OnRouteChanged
 // registered — matter.js MessageChannel's networkAddressChanged, which the
@@ -161,7 +161,7 @@ func (s *Session) SetRoute(r route.Route) {
 // OnRouteChanged registers fn, which SetRoute calls after it moved the
 // session to a different address — the migration of the address monitor,
 // or the source of a message that opened a new exchange (matter.js
-// ExchangeManager.ts:474-480 at db91886c) — and returns the function that
+// ExchangeManager.ts:474-480 at effbe2151) — and returns the function that
 // removes it. Every registered observer runs, in registration order, on
 // the caller's goroutine and outside the session's lock; a panic in one is
 // logged and the others run (ADR 0025 principle 8). Mirrors matter.js
@@ -173,13 +173,13 @@ func (s *Session) OnRouteChanged(fn func(r route.Route)) (stop func()) {
 
 // adoptSource moves a secure, UDP-bound session to the source of a
 // message that opened a new exchange on it: the newest address wins.
-// Mirrors matter.js ExchangeManager.ts:474-480 at db91886c (session.channel.socket =
+// Mirrors matter.js ExchangeManager.ts:474-480 at effbe2151 (session.channel.socket =
 // channel for a secure, open session); a message inside an existing
 // exchange moves nothing (the "inter exchange" changes matter.js ignores).
 // The device side does the same in bridge/receive.go.
 func (s *Session) adoptSource(src route.Route) {
 	// Only a UDP move: a message carried by a TCP channel names the
-	// connection, not a socket address (MessageChannel.ts:155-164 at db91886c);
+	// connection, not a socket address (MessageChannel.ts:155-164 at effbe2151);
 	// SetRoute moves a UDP session to a UDP route only.
 	if s.secure == nil {
 		return
@@ -217,7 +217,7 @@ func (s *Session) NodeID() datatype.NodeID {
 
 // IsInbound reports whether the session is an unsecured session the peer
 // opened with an initiating message — the session a CASE responder runs
-// on (matter.js ExchangeManager.ts:324-327 at db91886c).
+// on (matter.js ExchangeManager.ts:324-327 at effbe2151).
 func (s *Session) IsInbound() bool { return s.inbound }
 
 // PeerNodeID is the peer's operational node id: 0 on the unsecured and on
@@ -231,7 +231,7 @@ func (s *Session) PeerNodeID() datatype.NodeID {
 
 // Parameters is the peer's session parameters as the session uses them:
 // the fallbacks overlaid by what the peer reported — matter.js
-// Session.ts:204-227 (parameters).
+// Session.ts:205-228 (parameters).
 func (s *Session) Parameters() sessionparams.Parameters {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -279,7 +279,7 @@ func (s *Session) SetTimingParameters(p sessionparams.Parameters) {
 // CaseAuthenticatedTags are the peer's CASE Authenticated Tags from its
 // NOC, the subject CATs of its requests over this session (nil on PASE) —
 // matter.js NodeSession caseAuthenticatedTags (CaseClient.ts:355 at
-// db91886c on the initiator side).
+// effbe2151 on the initiator side).
 func (s *Session) CaseAuthenticatedTags() []uint32 { return append([]uint32(nil), s.cats...) }
 
 // AttestationChallenge is the attestation challenge the session keys
@@ -290,7 +290,7 @@ func (s *Session) AttestationChallenge() []byte {
 
 // FabricIndex is our fabric index of a CASE session, 0 on the unsecured
 // and on a PASE session — the fabric half of matter.js
-// NodeSession.peerAddress (NodeSession.ts:408-413).
+// NodeSession.peerAddress (NodeSession.ts:509-514).
 func (s *Session) FabricIndex() datatype.FabricIndex { return s.fabricIndex }
 
 // Resumed reports that a CASE session came from Sigma2_Resume.
@@ -305,12 +305,12 @@ func (s *Session) AuthMode() datatype.AuthMode { return s.authMode }
 // CreatedAt is when the session was registered — matter.js
 // Session.createdAt, the cutoff the deprecated asOf of
 // SessionManager.#handlePeerLoss compares (SessionManager.ts:832-834 at
-// db91886c); peer loss otherwise cuts by registration order
+// effbe2151); peer loss otherwise cuts by registration order
 // ([Manager.HandlePeerLossBefore]).
 func (s *Session) CreatedAt() time.Time { return s.createdAt }
 
 // IsPeerActive reports whether the peer sent a message within its active
-// threshold — matter.js Session.ts:149-151. The unsecured session of an
+// threshold — matter.js Session.ts:150-152. The unsecured session of an
 // initiator starts idle (UnsecuredSession.ts:30), a secure one active
 // (NodeSession.ts:119).
 func (s *Session) IsPeerActive() bool {
@@ -320,7 +320,7 @@ func (s *Session) IsPeerActive() bool {
 }
 
 // isPeerActiveLocked judges the active threshold on the monotonic reading
-// nowMono (Session.ts:149-151 on Time.nowUs).
+// nowMono (Session.ts:150-152 on Time.nowUs).
 func (s *Session) isPeerActiveLocked(nowMono time.Duration) bool {
 	if s.activeTimestamp.IsZero() {
 		return false
@@ -330,7 +330,7 @@ func (s *Session) isPeerActiveLocked(nowMono time.Duration) bool {
 
 // notifyActivity records traffic: every message sent or received updates
 // the session's timestamp, a received one also its active timestamp —
-// matter.js Session.ts:141-147.
+// matter.js Session.ts:142-148.
 func (s *Session) notifyActivity(received bool) {
 	now, mono := s.m.clock.Now(), clock.MonotonicOf(s.m.clock)
 	s.mu.Lock()
@@ -349,11 +349,11 @@ func (s *Session) lastTimestamp() time.Time {
 }
 
 // ActiveTimestamp is the time of the last message received from the peer
-// on the session — matter.js Session.activeTimestamp (session/Session.ts:61-65,
-// updated by notifyActivity :141-147), the order of Peer.newestSession
-// (peer/Peer.ts:581-601). A secure session starts at its creation time
-// (Session.ts:119-121 with NodeSession.ts:119); the unsecured session is
-// zero until the peer's first message.
+// on the session — matter.js Session.activeTimestamp (session/Session.ts:62-66,
+// updated by notifyActivity :142-148), the order of Peer.newestSession
+// (peer/Peer.ts:572-592). A secure session starts at its creation time
+// (Session.ts:120-122 with NodeSession.ts:130; all at effbe2151); the
+// unsecured session is zero until the peer's first message.
 func (s *Session) ActiveTimestamp() time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -375,7 +375,7 @@ func (s *Session) ActiveMonotonic() (time.Duration, bool) {
 // A resolver that returns nil, or none, pads nothing. Mirrors matter.js
 // Session.peerMrpMarginsResolver, which the peer sets on each of its
 // sessions to its network profile's margins once its medium is known
-// (packages/protocol/src/peer/Peer.ts:184-186 at db91886c).
+// (packages/protocol/src/peer/Peer.ts:184-186 at effbe2151).
 //
 // It is a collaborator, not an event, and bound late on purpose: the
 // handshake creates the session before any peer takes it, and the peer
@@ -435,7 +435,7 @@ func (s *Session) refusesExchanges() bool {
 
 // IsPeerLost reports whether the session was given up because the peer
 // is gone or closed it — matter.js NodeSession.isPeerLost
-// (NodeSession.ts:320-322). A lost session is closing: no CloseSession
+// (NodeSession.ts:421-423). A lost session is closing: no CloseSession
 // goes to the peer.
 func (s *Session) IsPeerLost() bool {
 	s.mu.Lock()
@@ -454,10 +454,10 @@ func (s *Session) Closing() <-chan struct{} { return s.closing }
 // or wound down at counter rollover until its last exchange ends. A
 // closing session takes no new exchange. Mirrors matter.js
 // Session.isClosing (packages/protocol/src/session/Session.ts:190-192 at
-// db91886c, closing or deferredClose), which ExchangeManager.ts:435-438
+// effbe2151, closing or deferredClose), which ExchangeManager.ts:435-438
 // consults to decline an exchange the peer opens and peer/Peer.ts:563
 // (hasSession) and :578-580 (newestSession) to choose a session (all at
-// db91886c).
+// effbe2151).
 func (s *Session) IsClosing() bool {
 	select {
 	case <-s.closing:
@@ -474,15 +474,15 @@ func (s *Session) markClosing() {
 // HandlePeerLoss gives the session up because the peer is gone: it is
 // marked lost, the manager's PeerLost hook is called, every exchange on it
 // is aborted with cause, and it is closed without a CloseSession on the
-// wire. Mirrors matter.js NodeSession.ts:311-314 (handlePeerLoss) and
-// :349-352 with Session.ts:318-331 (initiateForceClose). It is a no-op on
+// wire. Mirrors matter.js NodeSession.ts:412-415 (handlePeerLoss) and
+// :438-453 with Session.ts:331-344 (initiateForceClose). It is a no-op on
 // a session already closed or lost.
 func (s *Session) HandlePeerLoss(cause error) { s.handlePeerLoss(cause, nil) }
 
 // handlePeerLoss is HandlePeerLoss sparing current, the exchange that
 // observed the loss: matter.js lets it finish (PeerLossContext.currentExchange,
-// Session.ts:324-327) and closes the session once it has
-// (NodeSession.ts:354-362, deferredClose).
+// Session.ts:336-342) and closes the session once it has
+// (NodeSession.ts:455-463, deferredClose), at effbe2151.
 func (s *Session) handlePeerLoss(cause error, current *Exchange) {
 	s.mu.Lock()
 	if s.closed || s.peerLost {
@@ -494,6 +494,7 @@ func (s *Session) handlePeerLoss(cause error, current *Exchange) {
 	s.deferredClose = spared && current != nil
 	s.mu.Unlock()
 	s.markClosing()
+	s.m.sessionClosing(s.m.lifetime, s, false)
 	s.m.reportPeerLost(s, cause)
 	for _, x := range s.liveExchanges() {
 		if x != current {
@@ -511,7 +512,7 @@ func (s *Session) handlePeerLoss(cause error, current *Exchange) {
 // last exchange ends ([Session.closeIfDeferred]); it reports false for a
 // session closed, lost or deferred already. Mirrors matter.js
 // NodeSession.initiateClose (packages/protocol/src/session/NodeSession.ts:438-447
-// at db91886c: closing is emitted, Session.ts:311, and deferredClose is
+// at effbe2151: closing is emitted, Session.ts:311, and deferredClose is
 // set while exchanges are active).
 func (s *Session) deferClose() bool {
 	s.mu.Lock()
@@ -526,12 +527,12 @@ func (s *Session) deferClose() bool {
 }
 
 // closeIfDeferred closes a session whose close waits for its last
-// exchange once that exchange ended (NodeSession.ts:455-462 at db91886c):
+// exchange once that exchange ended (NodeSession.ts:455-462 at effbe2151):
 // a lost session at once, without a CloseSession; any other with a
 // CloseSession first ([Manager.CloseSession]), as matter.js's close emits
-// the graceful close only for a peer not lost (:490-495). The CloseSession
-// goes out on a goroutine of the manager: this runs on the stack of the
-// exchange that ended or of the send that consumed the counter.
+// the graceful close only for a peer not lost (NodeSession.ts:490-496).
+// The manager sends the CloseSession on a goroutine of its own: the caller is
+// an exchange that is ending, or a send still under way.
 func (s *Session) closeIfDeferred() {
 	s.mu.Lock()
 	ready := s.deferredClose && len(s.exchanges) == 0
@@ -566,7 +567,7 @@ func (s *Session) closeIfDeferred() {
 // NewContext; src/transport/SecureSession.h:121, IsActiveSession, at
 // 043d5633). matter.js applies the same rule one layer up, in choosing
 // the session (packages/protocol/src/session/SessionManager.ts:690 and
-// peer/Peer.ts:578-580 at db91886c skip a session closing or peer-lost),
+// peer/Peer.ts:578-580 at effbe2151 skip a session closing or peer-lost),
 // so the outcome through a peer is the same
 // (BD-Matter-InitiateRefusedOnPeerLostSession). A session merely closing
 // is not refused: the CloseSession [Manager.CloseSession] sends goes out
@@ -652,7 +653,7 @@ func (s *Session) Close() { s.closeWith(ErrSessionClosed) }
 
 // closeWith closes the session, its exchanges aborted with cause; the
 // last session of a TCP connection closes the connection
-// (ExchangeManager.ts:668-710).
+// (ExchangeManager.ts:748-755).
 func (s *Session) closeWith(cause error) {
 	s.mu.Lock()
 	if s.closed {
@@ -663,6 +664,7 @@ func (s *Session) closeWith(cause error) {
 	s.held = nil // what an establishing session held is never delivered
 	s.mu.Unlock()
 	s.markClosing()
+	s.m.sessionClosing(s.m.lifetime, s, false)
 	for _, x := range s.liveExchanges() {
 		x.abort(cause)
 	}
@@ -720,7 +722,7 @@ func (s *Session) holdWhileEstablishing(duplicate bool, deliver func()) bool {
 // and so stays establishing — a session closed during its handshake is
 // never established. Once established, the per-peer cap counts it and
 // may evict another session of the peer for it. Mirrors matter.js
-// NodeSession.ts:233-251 at db91886c (completeEstablishment) and
+// NodeSession.ts:233-251 at effbe2151 (completeEstablishment) and
 // SessionManager.ts:757-769 (#sessionEstablished, its eviction).
 func (s *Session) completeEstablishment() bool {
 	return s.completeEstablishmentWith(nil)
@@ -738,7 +740,7 @@ func (s *Session) completeEstablishment() bool {
 // into its peer, and queues the eviction
 // (packages/protocol/src/session/NodeSession.ts:241-251,
 // packages/protocol/src/session/SessionManager.ts:764-768, :1266-1284,
-// packages/protocol/src/peer/PeerSet.ts:104 at db91886c).
+// packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).
 func (s *Session) completeEstablishmentWith(onEstablished func()) bool {
 	s.mu.Lock()
 	if !s.establishing.Load() {
@@ -764,7 +766,11 @@ func (s *Session) completeEstablishmentWith(onEstablished func()) bool {
 // the messages it held are delivered, in the order received, before any
 // that follows. A no-op on a session that was not establishing.
 func (s *Session) activate() {
-	s.establishing.Store(false)
+	if s.establishing.Swap(false) {
+		// Before the first held message is delivered: a request among them
+		// finds the session known to the node ([SessionTable]).
+		s.m.sessionEstablished(s)
+	}
 	for {
 		s.mu.Lock()
 		held := s.held

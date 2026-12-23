@@ -47,8 +47,8 @@ in software is the controller's input at `Controller.Pair` — and today it is d
 ## §2 Capture at pairing
 
 `Controller.pair` keeps the validated code string and, on success, saves it to the new node before
-`Pair` returns. Gated by a `Config` switch (decision 1). A save failure is logged and does not fail
-the pairing.
+`Pair` returns. Gated by a `Config` switch (decision 1). A failed save is logged; the pairing
+stands.
 
 ## §3 Attach after pairing — the owner's addition
 

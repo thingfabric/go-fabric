@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts
-// at db91886c (#4979 added the check-order cases): local writes of the
+// at effbe2151 (#4979 added the check-order cases): local writes of the
 // presets — handles, the announcement, persistence across a restart, the
 // write rules, the active preset and the built-in presets.
 //
@@ -63,7 +63,7 @@ func newLocalThermostat(t *testing.T, numberOfPresets uint8, presets []tdef.Pres
 	return &localThermostat{site: site, dev: dev, srv: srv}
 }
 
-// writePresets is PresetsLocalWriteTest.ts:28-30.
+// writePresets is PresetsLocalWriteTest.ts:38-40.
 func (l *localThermostat) writePresets(t *testing.T, presets []tdef.PresetStruct) error {
 	t.Helper()
 	return act(t, l.dev, func(ctx context.Context) error { return l.srv.SetPresets(ctx, presets) })
@@ -215,7 +215,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		before := l.srv.Presets()
 		err := l.writePresets(t, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))})
-		wantStatusCode(t, err, contract.StatusNotFound, "does not exist in old Presets")
+		wantStatusCode(t, err, contract.StatusNotFound, "no stored preset has the handle")
 		after := l.srv.Presets()
 		if len(after) != 1 || !bytes.Equal(after[0].PresetHandle.Value, before[0].PresetHandle.Value) {
 			t.Errorf("stored presets %+v, want %+v", after, before)
@@ -227,7 +227,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
 		unknownHandle := []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}
 		for range 2 {
-			wantStatusCode(t, l.writePresets(t, unknownHandle), contract.StatusNotFound, "does not exist in old Presets")
+			wantStatusCode(t, l.writePresets(t, unknownHandle), contract.StatusNotFound, "no stored preset has the handle")
 		}
 		l.wantNoneStored(t)
 	})
@@ -254,7 +254,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 			}
 		}
 		if len(outcomes) != 2 || !strings.Contains(outcomes[0], "application refuses these presets") ||
-			!strings.Contains(outcomes[1], "does not exist in old Presets") {
+			!strings.Contains(outcomes[1], "no stored preset has the handle") {
 			t.Errorf("outcomes %q", outcomes)
 		}
 		l.wantNoneStored(t)
@@ -267,7 +267,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		site, dev, srv := onlineThermostat(t, cfg)
 		l := &localThermostat{site: site, dev: dev, srv: srv}
 		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(withName("Home")), newPreset(withName("Office"))}),
-			contract.StatusResourceExhausted, "Number of presets (2) for scenario Occupied exceeds allowed number (1)")
+			contract.StatusResourceExhausted, "2 presets of scenario Occupied, its limit is 1")
 	})
 
 	t.Run("rejects more presets than the thermostat supports", func(t *testing.T) {
@@ -287,7 +287,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		stored := l.srv.Presets()
 		err := l.writePresets(t, append(slices.Clone(stored), newPreset(withHandle([]byte{1, 2, 3, 4}))))
-		wantStatusCode(t, err, contract.StatusNotFound, "does not exist in old Presets")
+		wantStatusCode(t, err, contract.StatusNotFound, "no stored preset has the handle")
 		if after := l.srv.Presets(); len(after) != 1 || !bytes.Equal(after[0].PresetHandle.Value, stored[0].PresetHandle.Value) {
 			t.Errorf("stored presets %+v, want %+v", after, stored)
 		}
@@ -300,7 +300,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		l := &localThermostat{site: site, dev: dev, srv: srv}
 		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		stored := l.srv.Presets()
-		wantStatusCode(t, l.writePresets(t, append(slices.Clone(stored), newPreset())), contract.StatusResourceExhausted, "for scenario")
+		wantStatusCode(t, l.writePresets(t, append(slices.Clone(stored), newPreset())), contract.StatusResourceExhausted, "of scenario")
 		if after := l.srv.Presets(); len(after) != 1 || !bytes.Equal(after[0].PresetHandle.Value, stored[0].PresetHandle.Value) {
 			t.Errorf("stored presets %+v, want %+v", after, stored)
 		}
@@ -308,7 +308,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 
 	t.Run("rejects a named preset when the preset type does not support names", func(t *testing.T) {
 		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
-		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(withName("Home"))}), contract.StatusConstraintError, "Preset names are not supported")
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(withName("Home"))}), contract.StatusConstraintError, "takes no name")
 		l.wantNoneStored(t)
 	})
 
@@ -355,7 +355,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		if err := act(t, l.dev, func(ctx context.Context) error { return l.srv.SetActivePresetHandle(ctx, handle) }); err != nil {
 			t.Fatal(err)
 		}
-		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{}), contract.StatusInvalidInState, "while it is the active preset")
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{}), contract.StatusInvalidInState, "the active preset")
 		if n := len(l.srv.Presets()); n != 1 {
 			t.Errorf("%d stored presets, want 1", n)
 		}
@@ -375,7 +375,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	t.Run("refuses to remove a preset the application marked built-in", func(t *testing.T) {
 		builtIn := newPreset(withHandle(filled(16, 7)), func(p *tdef.PresetStruct) { p.BuiltIn.Value = true })
 		l := newLocalThermostat(t, 5, []tdef.PresetStruct{builtIn})
-		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{}), contract.StatusConstraintError, "Cannot remove built-in preset")
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{}), contract.StatusConstraintError, "the built-in preset")
 		stored := l.srv.Presets()
 		if len(stored) != 1 || !bytes.Equal(stored[0].PresetHandle.Value, builtIn.PresetHandle.Value) || !stored[0].BuiltIn.Value {
 			t.Errorf("stored presets %+v", stored)

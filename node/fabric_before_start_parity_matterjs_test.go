@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/FabricBeforeStartTest.ts
-// at 862ad75f: a node whose store holds a fabric when it starts counts as
+// at effbe2151: a node whose store holds a fabric when it starts counts as
 // commissioned and advertises the fabric operationally once, after it
 // stopped counting as commissionable, and logs no error doing so.
 //

@@ -30,8 +30,8 @@ connectedhomeip `6170af84` (`git show`). **M** read at the pin, **I** inferred, 
   another endpoint between `Read` and the ACL write is not seen, and its grant goes. No widening.
 
 ## C. Reference sentences
-- `controller/link/doc.go:39-42`: OK (F6). `linking.md:47-49` (ManageClientAccess quote): OK — M `ContentAppPlatform.cpp:705` one subject, `:708-712`
-  "This organization was selected to make it easy to remove access (single ACL removal)".
+- `controller/link/doc.go:39-42`: OK (F6). `linking.md:47-49` (ManageClientAccess quote): OK — M `ContentAppPlatform.cpp:705` one subject, `:708-712` one entry to
+  delete when access ends.
 - `linking.md:55-57` correction: "an entry of any shape that names the source" → "a **CASE** entry of any shape
   that names the source" (`aclrule.CASEGrant`; chip `AccessControl.cpp:452`).
 - `linking.md:64-66`, `:86-87`: OK — M endpoint-only target `:773-774` with a cluster-less binding `:780`;
@@ -49,8 +49,8 @@ connectedhomeip `6170af84` (`git show`). **M** read at the pin, **I** inferred, 
 - M matter.js dispatches it locally: `BindingManager.ts:258` `isOurNode` (`#isOurNode` `:629-634`, the fabric's
   node id equals the entry's node); admitted when the endpoint exists and a named cluster is a server on it
   (`:267-280`); resolution `kind: "server"` on the node's own endpoint (`:306-311`), no peer, no CASE (only
-  `kind === "client"` reaches `#establishClientKind`, `:327`). `BindingServer.ts:44-46`: "a 'self-binding',
-  typical for bridges … commands invoked on it dispatch locally with no wire transport involved"; `:193-195`.
+  `kind === "client"` reaches `#establishClientKind`, `:327`). `BindingServer.ts:44-46`: a binding to the node
+  itself, whose commands stay in the process; `:193-195`.
 - M go-fabric's device mirrors it: `binding/resolve.go:94-96` `KindServer`; `binding/doc.go:22-23`.
 - M chip has no local case: `BindingManager.cpp:165-171` sends every unicast entry to `EstablishConnection`
   (`:78-86`) → `CASESessionManager::FindOrEstablishSession` (`CASESessionManager.cpp:91-109`); the file's only

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver
 
@@ -76,7 +76,7 @@ type Source interface {
 // was, and answers the write with the IM status it carries, FAILURE when
 // it carries none. A write of the held value reaches no Sink and
 // answers unchanged (matter.js observes no field whose value is equal,
-// Datasource.ts:1615-1616 and :1695 at db91886c).
+// Datasource.ts:1615-1616 and :1695 at effbe2151).
 //
 // value is the stored form described on [Server] — the Go type of the
 // attribute's width (a uint32 for an epoch-s, a uint8 for an enum8), nil
@@ -132,7 +132,7 @@ type Config struct {
 	// one, and the command stays out of AcceptedCommandList (and its
 	// response out of GeneratedCommandList) until [Server.Handle]
 	// registers it — matter.js's non-strict validation
-	// (ValidatedElements.ts:106-108, :341-343, :361-368 at db91886c). The
+	// (ValidatedElements.ts:106-108, :341-343, :361-368 at effbe2151). The
 	// device layer's generated default server is such a stub.
 	Unimplemented bool
 	// AroundStore, optional, is the server's own reaction to its stores:
@@ -345,7 +345,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// A command the conformance requires is fatal at construction when it
 	// has no implementation. Mirrors matter.js
 	// packages/node/src/behavior/cluster/ValidatedElements.ts:331-333,357-370
-	// at db91886c (requireCommand, #validateRequiredCommands: "Implementation
+	// at effbe2151 (requireCommand, #validateRequiredCommands: "Implementation
 	// missing", fatal) — rather than advertising it in AcceptedCommandList
 	// and answering UNSUPPORTED_COMMAND at invoke.
 	for id, fn := range cfg.Handlers {
@@ -357,7 +357,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// Every mandatory command without a handler is named, not the first
 	// alone: matter.js records a fatal error per command and reports them
 	// together (ValidatedElements.ts:357-372 #validateRequiredCommands,
-	// report :154-180 at db91886c). An optional command the selection
+	// report :154-180 at effbe2151). An optional command the selection
 	// names without a handler is refused too, unless the server is the
 	// generated behavior (Unimplemented): it would be left out of
 	// AcceptedCommandList, so the selection would have no effect and
@@ -395,10 +395,10 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// An "in" constraint names a sibling, so it is judged once every
 	// initial value is in place, not in id order — matter.js validates the
 	// whole state after the initializer has run. Mirrors matter.js
-	// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:60-63
-	// (invokeInitializer: finalizeState → datasource.validate). So is a
+	// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:50-68
+	// (invokeInitializer: finalizeState → datasource.validate, at effbe2151). So is a
 	// bound that names a sibling ("holdTimeLimits.holdTimeMin to …",
-	// DotQualifiedConstraintTest.ts at 862ad75f): an initial value is held
+	// DotQualifiedConstraintTest.ts at effbe2151): an initial value is held
 	// to it with every sibling in place ([Server.checkInState]).
 	for _, id := range inst.attrs {
 		if _, initial := cfg.Initial[id]; initial {
@@ -422,7 +422,7 @@ func (s *Server) checkIn(attrID datatype.AttributeID, v any, peers Siblings) err
 		return nil
 	}
 	if !s.inPeer(a.Constraint.In, v, peers) {
-		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", s.def.Name, a.Name, v, a.Constraint.Text)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is none of those %q lists", s.def.Name, a.Name, v, a.Constraint.Text)
 	}
 	return nil
 }
@@ -551,20 +551,26 @@ func (s *Server) peersIn(ctx context.Context) Siblings {
 // stored value moved, and every attribute a [Server.Set] changed while the
 // write's veto and Sink ran (a sibling the Sink moves); none for a write
 // of the value the server holds (matter.js Datasource.ts:1692-1700 at
-// db91886c: a name is noted only when its value differs). The version
+// effbe2151: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
 //
 // The write runs through the server's [Config.AroundStore], when set
 // ([StoreWrite]); one the reaction refuses changes nothing and is
 // answered with the reaction's error, FAILURE when it gave none.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return s.write(ctx, attrID, value, nil)
+}
+
+// write is [Server.MatterWrite]; to, when not nil, takes the notifications
+// ([changetx.Write]).
+func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value any, to *changetx.Telling) ([]datatype.AttributeID, error) {
 	if s.aroundStore == nil {
-		return s.matterWrite(ctx, attrID, value, nil)
+		return s.matterWrite(ctx, attrID, value, nil, to)
 	}
 	changed := []datatype.AttributeID{}
 	err := s.around(ctx, StoreWrite, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func(keep func()) error {
 		var err error
-		changed, err = s.matterWrite(ctx, attrID, value, keep)
+		changed, err = s.matterWrite(ctx, attrID, value, keep, to)
 		return err
 	})
 	if err != nil {
@@ -575,8 +581,8 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 
 // matterWrite is [Server.MatterWrite] inside the server's
 // [Config.AroundStore]; keep, when not nil, is the reaction's step in the
-// hold that stores the value ([Server.storeWith]).
-func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func()) ([]datatype.AttributeID, error) {
+// hold that stores the value ([Server.storeWith]); to is [Server.write]'s.
+func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func(), to *changetx.Telling) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
@@ -588,6 +594,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		changed, _, err := s.writeIn(ctx, attrID, value, nil, keep)
 		return changed, err
 	}
+	c.to = to
 	settled := false
 	defer func() {
 		if settled {
@@ -596,7 +603,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		// A panicking veto or Sink: what a Set changed meanwhile stays
 		// changed, so it advances the version once and is told before the
 		// panic goes on.
-		if len(c.changed) > 0 {
+		if len(c.changed) > 0 && c.to == nil {
 			s.tracker().Bump()
 		}
 		for _, notify := range c.notifies {
@@ -604,7 +611,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		}
 	}()
 	changed, wrote, err := func() ([]datatype.AttributeID, bool, error) {
-		defer s.leaveWindow(c)
+		defer s.settleWindow(c)
 		return s.writeIn(context.WithValue(ctx, commitKey{}, c), attrID, value, c, keep)
 	}()
 	settled = true
@@ -617,7 +624,9 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if !wrote && len(c.changed) > 0 {
 		// A refused write, or one of the held value: what a Set changed
 		// meanwhile stays changed and advances the version once.
-		s.tracker().Bump()
+		if c.to == nil {
+			s.tracker().Bump()
+		}
 		changed = slices.Compact(slices.Sorted(slices.Values(c.changed)))
 		if err != nil {
 			changed = nil
@@ -633,7 +642,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // carries: the definition's checks, the author's rule and the comparison
 // with the held value — asked here, after the window was entered, so the
 // second of two writes of one value finds it held (matter.js notes no
-// field whose value is equal, Datasource.ts:1692-1697 at db91886c) — then
+// field whose value is equal, Datasource.ts:1692-1697 at effbe2151) — then
 // the host's veto and the Sink, and the store. wrote is false when the
 // write stored nothing of its own (refused, or the held value). own is the
 // commit of the window this write entered, nil for a write that joined an
@@ -648,7 +657,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// The author's rule judges every write, the held value included:
 	// matter.js runs a property's schema validator on the assigned value
 	// with no comparison to the previous one (StructManager.ts:272 assign,
-	// :278-298 validate, :294-297 undo on failure, at db91886c).
+	// :278-298 validate, :294-297 undo on failure, at effbe2151).
 	if s.rule != nil {
 		if err := s.rule(ctx, attrID, v); err != nil {
 			// As given: its IM status when it carries one, FAILURE
@@ -659,7 +668,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// The value the server holds reaches no veto and no Sink and stores
 	// nothing: matter.js emits `$Changing` only for a returned change, and
 	// a deep-equal value is none (Datasource.ts:1405-1408, :1615-1617 at
-	// db91886c), and notes no field, advances no version and emits no
+	// effbe2151), and notes no field, advances no version and emits no
 	// `$Changed` for it (:1692-1697, :1672-1673, :1702-1708). The store's
 	// comparison below, under the lock that stores, stays the deciding
 	// one: this check skips only when every answer the server gives equals
@@ -699,15 +708,8 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		}
 	}
 	for {
-		s.mu.Lock()
-		s.commit = nil
-		earlier := own.changed
-		s.mu.Unlock()
-		all, notify, stale := s.storeWith(ctx, nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, keep)
+		all, stale := s.storeOwn(ctx, attrID, v, own, &at, keep)
 		if !stale {
-			if notify != nil {
-				own.notifies = append(own.notifies, notify)
-			}
 			return all, true, nil
 		}
 		at = s.stateGen()
@@ -715,6 +717,37 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 			return nil, false, err
 		}
 	}
+}
+
+// storeOwn stores the write whose window own is, with what a Set changed in it
+// meanwhile, unless a change was stored since at. With a [changetx.Telling] the
+// window's collection ends, the value is stored and the notifications are
+// handed over in one hold of its lock; a stale store opens the collection
+// again, so that no change of the window is told out of order.
+func (s *Server) storeOwn(ctx context.Context, attrID datatype.AttributeID, v any, own *writeCommit, at *uint64, keep func()) (all []datatype.AttributeID, stale bool) {
+	if own.to != nil {
+		own.to.Lock.Lock()
+		defer own.to.Lock.Unlock()
+	}
+	s.mu.Lock()
+	s.commit = nil
+	earlier := own.changed
+	s.mu.Unlock()
+	all, notify, stale := s.storeWith(ctx, nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, at, keep)
+	if notify != nil {
+		own.notifies = append(own.notifies, notify)
+	}
+	if own.to == nil {
+		return all, stale
+	}
+	if stale {
+		s.mu.Lock()
+		s.commit = own
+		s.mu.Unlock()
+		return nil, true
+	}
+	own.handOver()
+	return all, false
 }
 
 // judgeWrite holds a controller's write of attrID to the definition
@@ -852,7 +885,7 @@ func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, 
 // Server; its own mutex, taken after the Server's, is the lock order. It
 // reads the values it keeps from its own closure, not from the Server.
 //
-// The order mirrors matter.js Datasource.ts at db91886c: commit2 makes
+// The order mirrors matter.js Datasource.ts at effbe2151: commit2 makes
 // the committed values canonical (:1475-1489, the assignment :1488)
 // before postCommit emits the change events (:1520), and a refused
 // commit's values never become canonical (rollback, :1539-1540). The
@@ -881,8 +914,23 @@ func (s *Server) setAttributesKept(ctx context.Context, tx *changetx.Tx, origin 
 		path = StoreTx
 	}
 	return s.around(ctx, path, origin, values, func(reaction func()) error {
-		return s.storeSet(ctx, tx, origin, values, keepBoth(keep, reaction))
+		return s.storeSet(ctx, tx, origin, values, keepBoth(keep, reaction), s.told)
 	})
+}
+
+func init() {
+	changetx.Set = func(s *Server, ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, add func(tell func())) error {
+		return s.around(ctx, StoreSet, origin, values, func(reaction func()) error {
+			return s.storeSet(ctx, nil, origin, values, reaction, func(notify func()) {
+				if notify != nil {
+					add(notify)
+				}
+			})
+		})
+	}
+	changetx.Write = func(s *Server, ctx context.Context, attrID datatype.AttributeID, value any, to changetx.Telling) ([]datatype.AttributeID, error) {
+		return s.write(ctx, attrID, value, &to)
+	}
 }
 
 // keepBoth is a Set's keep step and then its reaction's, either nil.
@@ -954,8 +1002,8 @@ func (s *Server) heldLocked(attrID datatype.AttributeID) (any, bool) {
 
 // storeSet is [Server.setAttributesKept] inside the server's
 // [Config.AroundStore]: the checks, the judgement against the state, the
-// store, under ctx.
-func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
+// store, under ctx. tell gets the notification, nil when there is none.
+func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func(), tell func(notify func())) error {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
@@ -983,7 +1031,7 @@ func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.
 		if s.judgedForTests != nil {
 			s.judgedForTests()
 		}
-		if s.storeAt(ctx, tx, origin, checked, at, keep) {
+		if s.storeAt(ctx, tx, origin, checked, at, keep, tell) {
 			return nil
 		}
 	}
@@ -1059,21 +1107,18 @@ func (i *Elements) CheckSet(attrID datatype.AttributeID, value any, peers Siblin
 
 // defaultValue is the attribute's model default in its stored form: what
 // matter.js starts a behavior's state with (packages/model/src/logic/
-// DefaultValue.ts, SelectDefaultValue.ts). The generator renders a
-// default as a float64, bool or string, [spec.NullDefault] for null, or — for a
-// struct whose fields state defaults — the generated struct value
-// (script/clustergen/gen.go defaultLiteral, structDefault); one it does
-// not render (a list) or one that does not fit the attribute's kind leaves
-// the attribute without a value.
+// DefaultValue.ts, SelectDefaultValue.ts). A default without a value of its
+// own (a reference, a list, octets) and one that does not fit the
+// attribute's kind leave the attribute without one.
 func defaultValue(a *spec.Attribute) (any, bool) { return defaultOf(a.Type, a.Default) }
 
 // defaultOf is the stated default d of an element of type t in its stored
-// form ([defaultValue]); false for a default it does not render.
-func defaultOf(t spec.Type, d any) (any, bool) {
+// form ([defaultValue]); false for one without a value.
+func defaultOf(t spec.Type, d spec.Default) (any, bool) {
 	switch d := d.(type) {
 	case spec.NullDefault:
 		return nil, true
-	case float64:
+	case spec.NumberDefault:
 		switch t.Kind {
 		case spec.KindUint, spec.KindEnum, spec.KindBitmap:
 			if d >= 0 {
@@ -1082,24 +1127,22 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 		case spec.KindInt:
 			return stored(t, int64(d)), true
 		case spec.KindFloat32, spec.KindFloat64:
-			return stored(t, d), true
+			return stored(t, float64(d)), true
 		default:
 		}
-	case bool:
+	case spec.BoolDefault:
 		if t.Kind == spec.KindBool {
-			return d, true
+			return bool(d), true
 		}
-	case string:
+	case spec.StringDefault:
 		if t.Kind == spec.KindString {
-			return d, true
+			return string(d), true
 		}
-	case spec.UnresolvedDefault:
+	case spec.StructDefault:
+		if t.Kind == spec.KindStruct {
+			return d.Value, true
+		}
 	default:
-		// A struct default the generator built from its fields' defaults
-		// (script/clustergen structDefault): the generated struct value.
-		if t.Kind == spec.KindStruct && d != nil && reflect.TypeOf(d).Kind() == reflect.Struct {
-			return d, true
-		}
 	}
 	return nil, false
 }
@@ -1109,12 +1152,12 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 // without an earlier list); false, with nothing stored, when a change was
 // stored since. keep, when not nil, runs between the store and the
 // notification, under the server's lock ([Server.SetAttributesKept]).
-func (s *Server) storeAt(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func()) bool {
+func (s *Server) storeAt(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func(), tell func(notify func())) bool {
 	_, notify, stale := s.storeWith(ctx, tx, origin, values, nil, &at, keep)
 	if stale {
 		return false
 	}
-	s.told(notify)
+	tell(notify)
 	return true
 }
 
@@ -1135,11 +1178,11 @@ func (s *Server) told(notify func()) {
 // once. Inside an open commit ([writeCommit]) it advances nothing and adds
 // its changes to that commit. A changes-omitted attribute ("C") is told to
 // the change listeners and not to the report listeners: matter.js leaves
-// the suppressed names out of the broadcast (ServerBehaviorBacking.ts:168-173
-// at db91886c). Any change advances the data version once,
+// the suppressed names out of the broadcast (ServerBehaviorBacking.ts:167-172
+// at effbe2151). Any change advances the data version once,
 // now — a quieter attribute's too, as matter.js advances the version at
 // the commit for every noted property (Datasource.ts:1662-1673 at
-// db91886c). A change of a quieter attribute goes to the change listeners
+// effbe2151). A change of a quieter attribute goes to the change listeners
 // at once and to the report listeners when its throttle emits
 // ([Server.quietReport]); every other change is reported at once.
 //
@@ -1309,7 +1352,7 @@ func (s *Server) Handles(cmdID datatype.CommandID) bool {
 // lists until [Server.Handle] registers it, as matter.js lists the
 // commands a behavior implements
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:341-343,
-// behavior/internal/ServerBehaviorBacking.ts:127-141 at db91886c).
+// behavior/internal/ServerBehaviorBacking.ts:126-140 at effbe2151).
 func (s *Server) unimplementedLocked(cmdID datatype.CommandID) bool {
 	return s.handlers[cmdID] == nil
 }
@@ -1321,7 +1364,7 @@ func (s *Server) unimplementedLocked(cmdID datatype.CommandID) bool {
 // command left out of AcceptedCommandList, or under strict validation a
 // fatal ClusterImplementationError
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:357-372 at
-// db91886c, #validateRequiredCommands). The device-type validator reports
+// effbe2151, #validateRequiredCommands). The device-type validator reports
 // each as a violation of the endpoint (endpoint.ViolationUnimplemented).
 func (s *Server) UnimplementedMandatoryCommands() []datatype.CommandID {
 	s.mu.Lock()
@@ -1345,10 +1388,10 @@ func (s *Server) Accepts(cmdID datatype.CommandID) bool {
 
 // MatterDescribe implements [contract.ClusterServer]: the instance's
 // description ([Elements.MatterDescribe]) with the accepted commands that
-// have a handler (ServerBehaviorBacking.ts:124-140 at db91886c lists the
+// have a handler (ServerBehaviorBacking.ts:126-139 at effbe2151 lists the
 // implemented commands only) and the responses of those
-// (ServerBehaviorBacking.ts:142-153). A command a host installs a handler
-// for later ([Server.Handle]) is listed from then on.
+// (ServerBehaviorBacking.ts:133-136, :140 at effbe2151). A command a host
+// installs a handler for later ([Server.Handle]) is listed from then on.
 func (s *Server) MatterDescribe() contract.ClusterDescription {
 	d := s.Elements.MatterDescribe()
 	s.mu.Lock()

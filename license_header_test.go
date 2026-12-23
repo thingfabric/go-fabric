@@ -1,110 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabric_test
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
 )
 
-// The two lines every Go file in this module carries. The SPDX line is
-// what automated licence scanners read; the copyright line names the
-// rights holder, which the SPDX identifier alone does not.
-const (
-	spdxLine      = "// SPDX-License-Identifier: Apache-2.0"
-	copyrightLine = "// Copyright (C) 2026 SukramJ."
-)
-
-// TestLicenseHeaderOnEveryGoFile walks the module and fails naming every
-// .go file that does not carry both header lines ahead of its package
-// clause.
+// TestLicenseHeaderOnEveryGoFile holds the two header lines of every file
+// git tracks to the ones its content gives: the SPDX line and, below it, the
+// module's copyright line, followed by the projects the file has portions
+// of. script/headercheck/fileheader decides the line from what the file says
+// — a generated file, a named test file or a port statement of a source, or
+// a row of script/headercheck/carried.tsv — so an attribution that is
+// missing fails as one without a rule does; its tests hold both directions.
+// `make headers` sets the lines.
 //
-// The header is checked in the block before `package` rather than on lines
-// 1 and 2: a file may legitimately open with a //go:build constraint,
-// which must precede the licence comment (mdns/race_skip_test.go does).
+// A tracked file that is not checked needs a row with its reason in
+// script/headercheck/unchecked.tsv, so a file of an unknown type fails.
 func TestLicenseHeaderOnEveryGoFile(t *testing.T) {
 	t.Parallel()
 
-	root := moduleRoot(t)
-
-	var missing []string
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			// A hidden directory holds no source of this checkout (.git;
-			// .claude's worktrees are other checkouts, [hiddenBelow]); a
-			// vendor tree would hold third-party source carrying its own
-			// upstream notice.
-			if name := d.Name(); hiddenBelow(root, path, name) || name == "vendor" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		hasSPDX, hasCopyright, herr := headerLines(path)
-		if herr != nil {
-			return herr
-		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			rel = path
-		}
-		switch {
-		case !hasSPDX && !hasCopyright:
-			missing = append(missing, rel+": missing both header lines")
-		case !hasSPDX:
-			missing = append(missing, rel+": missing "+spdxLine)
-		case !hasCopyright:
-			missing = append(missing, rel+": missing "+copyrightLine)
-		}
-		return nil
-	})
+	cov, wrong, err := fileheader.CheckHeaders(moduleRoot(t))
 	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
+		t.Fatal(err)
 	}
-
-	if len(missing) > 0 {
-		t.Errorf("%d Go file(s) without a complete licence header:\n  %s",
-			len(missing), strings.Join(missing, "\n  "))
+	t.Log(cov)
+	if len(wrong) > 0 {
+		t.Errorf("%d problem(s); `make headers` sets a line (a generated file's is its generator's):\n  %s",
+			len(wrong), strings.Join(wrong, "\n  "))
 	}
-}
-
-// headerLines reports whether the comment block preceding the package
-// clause contains the SPDX and copyright lines. Scanning stops at
-// `package` so a later occurrence of either string — inside a string
-// literal, or in a test fixture — cannot satisfy the check.
-func headerLines(path string) (hasSPDX, hasCopyright bool, err error) {
-	f, err := os.Open(path) //nolint:gosec // walking this module's own tree
-	if err != nil {
-		return false, false, err
-	}
-	defer func() { _ = f.Close() }()
-
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if strings.HasPrefix(line, "package ") {
-			break
-		}
-		switch line {
-		case spdxLine:
-			hasSPDX = true
-		case copyrightLine:
-			hasCopyright = true
-		}
-	}
-	if serr := sc.Err(); serr != nil {
-		return false, false, serr
-	}
-	return hasSPDX, hasCopyright, nil
 }
 
 // moduleRoot returns the directory holding go.mod, walking up from the

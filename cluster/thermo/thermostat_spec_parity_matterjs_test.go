@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo_test
 
@@ -62,11 +62,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // TestFeaturesTheServerDoesNotServeAreRefused pins the refusal of a
 // feature whose elements the server does not serve — Setback, which
 // matter.js refuses — and of the suggestions without Presets ("[PRES]",
-// connectedhomeip's ThermostatCluster.h:80 static_assert at 6170af84) —
+// connectedhomeip's ThermostatCluster.h:82 static_assert at 043d5633) —
 // with ErrFeatures.
 // MatterScheduleConfiguration (released in matter.js since #5044), the events
-// (which matter.js does not emit) and the suggestions (which it does not
-// implement) are served (schedules.go, events.go, suggestions.go).
+// (behind a forward gate in matter.js) and the suggestions are served
+// (schedules.go, events.go, suggestions.go).
 func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tdef.Feature{tdef.FeatureSetback, tdef.FeatureThermostatSuggestions} {

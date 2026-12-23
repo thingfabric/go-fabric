@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -54,7 +54,7 @@ func TestDescriptorServerClientList(t *testing.T) {
 	t.Parallel()
 	const occupancySensing, identify = 0x0406, 0x0003
 
-	// :17-20
+	// DescriptorServerClientListTest.ts:17-20
 	t.Run("is empty when no client clusters declared", func(t *testing.T) {
 		t.Parallel()
 		sensor, err := NewTemperatureSensor(context.Background(), testOptions("temp"))
@@ -66,7 +66,7 @@ func TestDescriptorServerClientList(t *testing.T) {
 		}
 	})
 
-	// :22-25
+	// DescriptorServerClientListTest.ts:22-25
 	t.Run("includes explicit .with(<Client>) entries", func(t *testing.T) {
 		t.Parallel()
 		light, err := NewOnOffLight(context.Background(), testOptions("light"), WithClientClusters(occupancySensing))
@@ -78,7 +78,7 @@ func TestDescriptorServerClientList(t *testing.T) {
 		}
 	})
 
-	// :32-36
+	// DescriptorServerClientListTest.ts:32-36
 	t.Run("lists same cluster id in both serverList and clientList (dimmer-switch / Identify)", func(t *testing.T) {
 		t.Parallel()
 		sw, err := NewDimmerSwitch(context.Background(), testOptions("dimmer"))

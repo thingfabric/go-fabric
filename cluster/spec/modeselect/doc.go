@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package modeselect is the generated definition of the Matter ModeSelect
 // cluster (definition_gen.go, server_gen.go). The list and label bounds a

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2021-2022 Project CHIP Authors, Apache-2.0.
 
 //go:build linux
 
@@ -25,16 +25,16 @@ import (
 var writeTimeout = 30 * time.Second
 
 // The bounds matter.js puts on noble's operations
-// (packages/nodejs-ble/src/NobleBleChannel.ts at 0ceb202d).
+// (packages/nodejs-ble/src/NobleBleChannel.ts at effbe2151).
 const (
 	// connectTimeout bounds Device1.Connect — the "BLE connect timeout"
-	// of two minutes (:203).
+	// of two minutes (NobleBleClient.ts:203).
 	connectTimeout = 2 * time.Minute
 	// interviewTimeout bounds the wait for the resolved GATT database —
-	// the "BLE interview timeout" of one minute (:220).
+	// the "BLE interview timeout" of one minute (NobleBleClient.ts:220).
 	interviewTimeout = time.Minute
 	// disconnectTimeout bounds StopNotify and Disconnect, which wait on a
-	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (:38).
+	// peripheral that may have vanished — BLE_DISCONNECT_TIMEOUT (NobleBleClient.ts:38).
 	disconnectTimeout = 5 * time.Second
 )
 
@@ -241,7 +241,7 @@ func hasKey(m map[string]dbus.Variant, k string) bool { _, ok := m[k]; return ok
 
 // SetDiscoveryCallback implements ble.Central: the peripherals discovered
 // so far are reported to the new callback at once
-// (NobleBleClient.ts:139-144).
+// (NobleBleClient.ts:140-144).
 func (c *central) SetDiscoveryCallback(f func(ble.Peripheral, []byte)) {
 	c.mu.Lock()
 	c.callback = f
@@ -268,7 +268,7 @@ func (c *central) SetDiscoveryCallback(f func(ble.Peripheral, []byte)) {
 // only advertisements carrying the UUID in a UUID16/32/128 field, and a
 // Matter advertisement carries Flags and Service Data only —
 // connectedhomeip's Linux scanner sets Transport alone for that reason
-// (src/platform/Linux/bluez/ChipDeviceScanner.cpp:227-236 at 6170af84);
+// (src/platform/Linux/bluez/ChipDeviceScanner.cpp:228-237 at 043d5633);
 // the ble-virtual job's run 39100460695 showed BlueZ issuing MGMT Start
 // Service Discovery and reporting no device for the ADV_IND it received.
 // Asked again while the discovery runs, it asks BlueZ again, so a
@@ -279,7 +279,7 @@ func (c *central) StartScanning(ctx context.Context) error {
 	closed := c.closed
 	c.mu.Unlock()
 	if closed {
-		return nil // NobleBleClient.startScanning when closing (:148)
+		return nil // NobleBleClient.startScanning when closing (NobleBleClient.ts:148)
 	}
 	filter := map[string]dbus.Variant{
 		"Transport":     dbus.MakeVariant("le"),
@@ -392,10 +392,10 @@ func (c *central) handle(sig *dbus.Signal) {
 					conn.enqueue(v)
 				}
 			}
-			// The ATT_MTU exchange landed: BlueZ registers att_exchange
-			// for every characteristic it exports and emits
-			// PropertiesChanged("MTU") on its path when an exchange
-			// completes (src/gatt-client.c:1806-1812 and :1859-1862 at
+			// The ATT_MTU exchange landed: BlueZ registers att_exchange for
+			// every characteristic it exports and emits
+			// PropertiesChanged("MTU") on its path when an exchange completes
+			// (src/gatt-client.c:1806-1812 and src/gatt-client.c:1859-1862 at
 			// 5.88, commit 3a6b5f5ec, since 5.62).
 			if mtu, ok := variantAs[uint16](changed["MTU"], hasKey(changed, "MTU")); ok {
 				if conn := c.connectionOfC1(sig.Path); conn != nil {
@@ -435,7 +435,7 @@ func (c *central) deviceChanged(path dbus.ObjectPath, changed map[string]dbus.Va
 
 // serviceData reports the Matter service data in a device's ServiceData
 // (org.bluez.Device.rst, Properties, "dict ServiceData": UUID → bytes) —
-// NobleBleClient.handleDiscoveredDevice (:165-201), which ignores data of
+// NobleBleClient.handleDiscoveredDevice (NobleBleClient.ts:172-209), which ignores data of
 // any length but eight.
 func (c *central) serviceData(addr string, props map[string]dbus.Variant) {
 	sd, ok := variantAs[map[string]dbus.Variant](props["ServiceData"], hasKey(props, "ServiceData"))
@@ -495,13 +495,13 @@ func (c *central) devicePath(address string) dbus.ObjectPath {
 }
 
 // Connect implements ble.Central — the connection and interview of
-// NobleBleCentralInterface.openChannel (NobleBleChannel.ts:299-440):
+// NobleBleCentralInterface #openChannel (NobleBleChannel.ts:299-441):
 // Device1.Connect within two minutes (org.bluez.Device.rst, Methods,
 // "void Connect()"), the GATT database resolved within one minute
 // (Properties, "boolean ServicesResolved"), then the Matter service and
 // its C1, C2 and C3 characteristics (org.bluez.GattService.rst and
 // org.bluez.GattCharacteristic.rst, Properties "UUID", "Device",
-// "Service"). A service without C1 or C2 is passed over (:378-384); none
+// "Service"). A service without C1 or C2 is passed over (:381-386); none
 // left is [ErrNoMatterService] and the connection is dropped.
 func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	path := c.devicePath(p.Address)
@@ -517,10 +517,10 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 	}
 	c.mu.Unlock()
 	if closed {
-		return nil, errors.New("bluez: central closed")
+		return nil, ble.NotRetried(errors.New("bluez: central closed"))
 	}
 	if open {
-		return nil, fmt.Errorf("bluez: %s: a connection is already open", p.Address)
+		return nil, ble.NotRetried(fmt.Errorf("bluez: %s: a connection is already open", p.Address))
 	}
 	defer func() {
 		c.mu.Lock()
@@ -529,6 +529,7 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 	}()
 	cctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	_, err := call(cctx, c.bus, path, ifaceDevice+".Connect")
+	timedOut := cctx.Err() != nil && ctx.Err() == nil
 	cancel()
 	if err != nil && dbusName(err) != "org.bluez.Error.AlreadyConnected" {
 		// A Connect that ended without BlueZ's answer — the timeout, the
@@ -539,11 +540,17 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 		if name := dbusName(err); name == "" || name == "org.freedesktop.DBus.Error.NoReply" {
 			c.disconnectDevice(ctx, path)
 		}
+		if timedOut {
+			return nil, ble.NotRetried(err)
+		}
 		return nil, err
 	}
 	conn, err := c.interview(ctx, path)
 	if err != nil {
 		c.disconnectDevice(ctx, path)
+		if errors.Is(err, ErrNoMatterService) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, ble.NotRetried(err)
+		}
 		return nil, err
 	}
 	return conn, nil
@@ -597,7 +604,7 @@ func (c *central) interview(ctx context.Context, path dbus.ObjectPath) (*connect
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		return nil, errors.New("bluez: central closed")
+		return nil, ble.NotRetried(errors.New("bluez: central closed"))
 	}
 	c.conns[path] = conn
 	c.mu.Unlock()
@@ -692,22 +699,22 @@ type connection struct {
 }
 
 // takeMTU reads C1's MTU property at discovery
-// (org.bluez.GattCharacteristic.rst, Properties, "uint16 MTU
-// [read-only]", :399-403 at 5.88; since 5.62, commits 1abf1400f and
-// aaa0c4996). The property is the link's current ATT_MTU
-// (characteristic_get_mtu, bt_att_get_mtu, src/gatt-client.c:909-923 at
-// 5.88), so it reads 23, BT_ATT_DEFAULT_LE_MTU, until an exchange
-// completes. BlueZ exchanges before it discovers the services, and the
-// characteristic objects exist only after discovery (gatt_client_init,
-// src/shared/gatt-client.c:2154-2163, and exchange_mtu_cb, :1616-1655, at
-// 5.88), so a value above 23 is the exchange's result and settles at
-// once. A 23 is ambiguous — no exchange yet (BlueZ skips its own when its
-// configured MTU is the default, :2154-2157; a peripheral's may still
-// come) or the peer's true maximum — so it waits for the exchange signal
-// (handle) or the 2 s settle timeout, where the minimum is right anyway,
-// as matter.js waits for noble's "mtu" event (attMtuOf,
-// NobleBleChannel.ts:528-569 at db91886c). No property, a BlueZ before
-// 5.62, reports no exchange ever: settled at 0, the BTP minimum.
+// (org.bluez.GattCharacteristic.rst:399-403, Properties, "uint16 MTU
+// [read-only]", at 5.88; since 5.62, commits 1abf1400f and aaa0c4996). The
+// property is the link's current ATT_MTU (characteristic_get_mtu,
+// bt_att_get_mtu, src/gatt-client.c:909-923 at 5.88), so it reads 23,
+// BT_ATT_DEFAULT_LE_MTU, until an exchange completes. BlueZ exchanges before
+// it discovers the services, and the characteristic objects exist only after
+// discovery (gatt_client_init, src/shared/gatt-client.c:2154-2163, and
+// exchange_mtu_cb, src/shared/gatt-client.c:1616-1655, at 5.88), so a value
+// above 23 is the exchange's result and settles at once. A 23 is ambiguous —
+// no exchange yet (BlueZ skips its own when its configured MTU is the default,
+// src/shared/gatt-client.c:2154-2157; a peripheral's may still come) or the
+// peer's true maximum — so it waits for the exchange signal (handle) or the 2
+// s settle timeout, where the minimum is right anyway, as matter.js waits for
+// noble's "mtu" event (attMtuOf, NobleBleChannel.ts:528-569 at effbe2151). No
+// property, a BlueZ before 5.62, reports no exchange ever: settled at 0, the
+// BTP minimum.
 func (k *connection) takeMTU(props map[string]dbus.Variant) {
 	mtu, ok := variantAs[uint16](props["MTU"], hasKey(props, "MTU"))
 	switch {
@@ -740,7 +747,7 @@ func (k *connection) mtuSettled() bool {
 // ATTMTU implements ble.Connection: C1's MTU property once settled, 0
 // before and where BlueZ has none — 0 with the exchange pending makes
 // controller/ble wait for ATTMTUExchanged, 0 settled selects the BTP
-// minimum (NobleBleChannel.ts:681-683 at db91886c).
+// minimum (NobleBleChannel.ts:681-683 at effbe2151).
 func (k *connection) ATTMTU() int { return int(k.mtu.Load()) }
 
 // ATTMTUExchanged implements ble.MTUExchange: closed once the ATT_MTU is
@@ -751,7 +758,7 @@ func (k *connection) ATTMTUExchanged() <-chan struct{} { return k.mtuExchanged }
 // WriteC1 implements ble.Connection: a write with response
 // (org.bluez.GattCharacteristic.rst, Methods, "void WriteValue(array{byte}
 // value, dict options)", option type "request"). A write to a peripheral
-// that is gone wraps btp.ErrDisconnected (NobleBleChannel.ts:770-781).
+// that is gone wraps btp.ErrDisconnected (NobleBleChannel.ts:780-788).
 //
 // The write is bounded by writeTimeout, as ble/esphome bounds its GATT
 // operations: the BTP session writes under a context that is never
@@ -801,7 +808,7 @@ func (k *connection) SubscribeC2(ctx context.Context, on func(data []byte)) erro
 
 // UnsubscribeC2 implements ble.Connection (org.bluez.GattCharacteristic.rst,
 // Methods, "void StopNotify()"), bounded as matter.js bounds it
-// (NobleBleChannel.ts:571-574, BLE_DISCONNECT_TIMEOUT).
+// (NobleBleChannel.ts:575-590, BLE_DISCONNECT_TIMEOUT).
 func (k *connection) UnsubscribeC2(ctx context.Context) error {
 	k.stopNotify()
 	if k.isGone() {

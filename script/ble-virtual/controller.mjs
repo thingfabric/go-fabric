@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 //
 // The control leg of the ble-virtual job (script/ble-virtual-test.sh):
 // matter.js's own controller commissions the same matter.js peripheral
@@ -8,7 +8,7 @@
 // operational session. When this fails as well as our central, the virtual
 // stack is at fault, not go-fabric (the chiptool-control pattern).
 //
-// Modelled on matter.js's controller example at the pin 0ceb202d,
+// It ports parts of matter.js's controller example at the pin 0ceb202d,
 // examples/controller/src/ControllerNode.ts (CommissioningController,
 // discoveryCapabilities.ble, commissioning.wifiNetwork from
 // ble.wifi.ssid / ble.wifi.credentials). matter.js is Apache-2.0, as this

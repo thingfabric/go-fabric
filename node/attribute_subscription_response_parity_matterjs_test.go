@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/AttributeSubscriptionResponseTest.ts
-// at 862ad75f: which attributes a subscription's data report carries when
+// at effbe2151: which attributes a subscription's data report carries when
 // some attributes changed — the subscribed ones that changed, no sibling of
 // them, nothing of a cluster without a change.
 //

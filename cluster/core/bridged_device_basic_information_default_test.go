@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 )
 
 // TestBridgedBasicInfo_SerialEqualsUniqueIDIsValid verifies that a
@@ -21,9 +22,9 @@ func TestBridgedBasicInfo_SerialEqualsUniqueIDIsValid(t *testing.T) {
 	t.Parallel()
 	// Case 1: explicit SerialNumber == UniqueID — constructor must succeed.
 	cfg := core.BridgedConfig{
-		UniqueID:     "dev-01:1",
-		NodeLabel:    "Test",
-		SerialNumber: "dev-01:1",
+		UniqueID:  "dev-01:1",
+		NodeLabel: "Test",
+		Stated:    bdbidef.Patch{SerialNumber: new("dev-01:1")},
 	}
 	if _, err := core.NewBridgedDeviceBasicInformation(cfg); err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation with Serial==UniqueID: %v", err)

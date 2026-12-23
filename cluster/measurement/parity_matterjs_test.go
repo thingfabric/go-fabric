@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package measurement
 
@@ -288,10 +288,10 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	}
 }
 
-// TestParityMatterJS_ConcentrationClustersShareRevision pins the
-// CO2 / PM2.5 / PM10 concentration clusters — they share the spec
-// shape so we apply one revision constant across all three. matter.js
-// is the source of truth for the per-id revision.
+// TestParityMatterJS_ConcentrationClustersShareRevision pins the CO2 / PM2.5
+// / PM10 concentration clusters: they share the spec shape, so one revision
+// constant holds for all three, and matter.js's elements give the revision
+// per id.
 func TestParityMatterJS_ConcentrationClustersShareRevision(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)

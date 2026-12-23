@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package client is the controller's image of a remote node (ADR 0020,
 // stage 4, first half): what the node reports, kept as endpoints and
 // clusters, cached and persisted, and kept live by one sustained
-// subscription. It is the port of matter.js packages/node/src/ at
-// 0ceb202d: node/ClientNode.ts and node/ClientNodeLifecycle.ts (the node
-// and its connection state), node/client/ClientStructure.ts (the tree the
-// peer's Descriptor describes), node/client/PeerBehavior.ts (the shape of
-// a cluster), node/client/ClientNodeInteraction.ts (read, subscribe,
-// write and invoke through the image), node/client/ClientEventEmitter.ts
-// (events), the subscription and connection-state half of
-// behavior/system/network/NetworkClient.ts, storage/client/ (the cache
-// and its persistence) and node/NodePhysicalProperties.ts with
-// protocol/src/peer/PhysicalDeviceProperties.ts (the physical properties
-// and the subscription interval bounds).
+// subscription. Its behaviour is that of the client nodes of matter.js's
+// ServerNode (packages/node/src/ at effbe2151: node/ClientNode.ts,
+// node/client/, behavior/system/network/NetworkClient.ts,
+// behavior/system/commissioning/CommissioningClient.ts,
+// behavior/system/icd/IcdClient.ts and storage/client/); each file says what
+// it has from there.
 //
 // # The data model
 //

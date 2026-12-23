@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package logring keeps the newest log records of a process in memory so a
 // host can show them, for example in a diagnostics page of its own UI.

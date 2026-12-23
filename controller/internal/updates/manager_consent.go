@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts (matter.js) — pin lifts are followed function by function.
 
 // Forced updates, consents and the end of a node.
 
@@ -9,6 +11,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -36,7 +40,7 @@ func (m *Manager) ForceUpdate(_ context.Context, p exchange.PeerAddress, t softw
 	}
 	running, known := m.softwareVersionOf(p)
 	if known && running >= t.TargetSoftwareVersion {
-		return fmt.Errorf("%w: %s runs version %d, not below the target %d", softwareupdate.ErrNotApplicable, peerString(p), running, t.TargetSoftwareVersion)
+		return fmt.Errorf("%w: %s has version %d already, the target is %d", softwareupdate.ErrNotApplicable, peerString(p), running, t.TargetSoftwareVersion)
 	}
 	m.mu.Lock()
 	if m.closed {
@@ -71,8 +75,8 @@ func (m *Manager) ForceUpdate(_ context.Context, p exchange.PeerAddress, t softw
 		e.phase = &updatePhase{state: phaseQueued, resetAt: m.clock.Now()}
 	}
 	// #storeConsent runs the queue (#queueUpdate,
-	// SoftwareUpdateManager.ts:1266-1293 at db91886c) before the forced
-	// announcement (SoftwareUpdateManager.ts:1521 at db91886c), so a waiting
+	// SoftwareUpdateManager.ts:1266-1293 at effbe2151) before the forced
+	// announcement (SoftwareUpdateManager.ts:1521 at effbe2151), so a waiting
 	// update of another node is announced too.
 	if e := m.storeConsentLocked(p, t, endpoint, true, running, known); e != nil {
 		m.queueRunPending = false
@@ -85,17 +89,17 @@ func (m *Manager) ForceUpdate(_ context.Context, p exchange.PeerAddress, t softw
 
 // closeTransfer disables the node for the "ota" scope and closes its
 // transfer (#cancelBdxTransfer, SoftwareUpdateManager.ts:1239-1250 at
-// db91886c), outside m.mu: the
+// effbe2151), outside m.mu: the
 // closed transfer reports its status back into the manager.
 func (m *Manager) closeTransfer(p exchange.PeerAddress) {
 	_ = m.deps.disablePeer(p)
 }
 
-// TransferOptionsFor is how BDX carries the node's update: the options
-// given with its consent, else the defaults.
+// TransferOptionsFor merges the manager's defaults under the options of the
+// node's consent, for the provider's BDX registration.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1526-1536 at db91886c
-// (bdxTransferOptionsFor).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1526-1536
+// at effbe2151 (bdxTransferOptionsFor).
 func (m *Manager) TransferOptionsFor(p exchange.PeerAddress) softwareupdate.TransferOptions {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -139,29 +143,29 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p exchange.PeerAddress, t 
 	return e != nil, nil
 }
 
-// storeConsentLocked replaces the peer's consent, lets its queue entry take
-// the version, and queues the update when the node is applicable; a
-// consent for a version at or below the one the node runs (running, when
-// known) is not stored. It returns the peer's queue entry, nil when nothing
-// was queued. A stored consent reports [UpdateConsentChanged] (Go-only).
-// The new consent carries no failedAt, so a consent to the version whose
-// update failed begins a new update: its failure is reported again
-// (#failUpdate), and the entry starts a new report cycle (newUpdateLocked)
-// — with [UpdateQueued] when it waits, without when the node already
-// retries the update on its own (phaseProgress), whose next Downloading
-// reports [UpdateTransferStarted]. m.mu is held.
+// storeConsentLocked puts a consent into the store and the queue in step. The
+// result is the node's queue entry, nil if it has none and gets none
+// (applicable is false). A consent that would not raise the node's version is
+// refused; known tells whether that version, running, was read.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625 at db91886c
-// (#storeConsent).
+// The consent is a new one also when it names the version that failed. So
+// failedAt is empty again and the update is reported from the start
+// (newUpdateLocked): by [UpdateQueued] if it waits, by the next
+// [UpdateTransferStarted] if the node is at it already (phaseProgress).
+// [UpdateConsentChanged] is Go-only. m.mu is held.
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625
+// at effbe2151 (#storeConsent).
 func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Target, endpoint datatype.EndpointNumber, applicable bool, running uint32, known bool) *queueEntry {
 	if known && t.TargetSoftwareVersion <= running {
 		m.log.Info("ota.manager.consent_not_above_running", slog.String("node", peerString(p)),
 			slog.Uint64("running", uint64(running)), slog.Uint64("target", uint64(t.TargetSoftwareVersion)))
 		return nil
 	}
+	m.rememberRemovedLocked(p, 0) // a stored one not read yet is replaced too
 	old := m.consents[p]
 	m.consents[p] = &consent{Target: t, peer: p}
-	m.consentsDirty = true
+	m.consentsKept.dirty = true
 	m.touchLocked(p)
 	m.postConsentChangedLocked(p, t, true)
 	m.scheduleExpiryLocked()
@@ -169,7 +173,7 @@ func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Ta
 		if old != nil && !old.failedAt.IsZero() && old.TargetSoftwareVersion == e.TargetSoftwareVersion &&
 			t.TargetSoftwareVersion == e.TargetSoftwareVersion {
 			// A new consent to the failed update (SoftwareUpdateManager.ts:1604-1611
-			// at db91886c): a version the entry changes to is a new update
+			// at effbe2151): a version the entry changes to is a new update
 			// in retargetLocked already.
 			m.newUpdateLocked(e, e.phase.state != phaseProgress)
 		}
@@ -204,7 +208,7 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
 		delete(m.consents, p)
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.scheduleExpiryLocked()
 		m.postConsentChangedLocked(p, c.Target, false)
 	} else {
@@ -238,34 +242,38 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 			cancelled = e
 		}
 	}
+	started := !m.suppress
 	m.unlock()
-	if !cancelTransfer {
-		return nil
+	if cancelTransfer {
+		m.closeTransfer(p)
 	}
-	m.closeTransfer(p)
 	if cancelled != nil {
 		m.mu.Lock()
 		m.queueUpdateLocked(cancelled.peer, cancelled.endpoint, cancelled.VendorID, cancelled.ProductID)
 		m.unlock()
 	}
+	if !started {
+		return nil // Start reads the store and leaves the removed ones out
+	}
+	if err := m.consentsKept.notStored(); err != nil {
+		return fmt.Errorf("%w: %w", softwareupdate.ErrConsentNotStored, err)
+	}
 	return nil
 }
 
-// NodeDeleted forgets the node at p at once, when it left the registry
-// (client.Registry.OnNodeDeleted): its consent (reported as [UpdateConsentChanged],
-// Go-only), a startUp suppression, the update found for it, what the
-// manager observed of it, its reboot arming, its attempts and its BDX
-// scope (a transfer that runs is closed). Its queued update leaves the
-// queue without an event when the queue runs, as no node has the address
-// any more, and the queue runs on for the other nodes. A node the manager
-// never saw is no error. While updates are suppressed nothing happens
-// but this: before [Manager.Start] the peer is marked, so Start does not
-// restore a stored consent of it ([Config].Consents); after
-// [Manager.Close] nothing at all. The next full check drops the same for
-// a node whose deletion was not reported (review II, R2-P6-bound-1914).
+// NodeDeleted is the registry's OnNodeDeleted hook: nothing the manager keeps
+// by p outlives the node, or a node commissioned later under the address would
+// inherit it. Only the queue entry stays until the queue next runs, which
+// finds no node for it and drops it without an event. [UpdateConsentChanged]
+// is reported for the consent (Go-only).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342 at db91886c
-// (#forgetPeer).
+// Before [Manager.Start] the peer is only marked, so that Start leaves its
+// stored consent out ([Config].Consents); after [Manager.Close] the call does
+// nothing. A deletion that was not reported here is caught by the next full
+// check (review II, R2-P6-bound-1914).
+//
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342
+// at effbe2151 (#forgetPeer).
 func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 	m.mu.Lock()
 	if m.suppress {
@@ -274,19 +282,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 		return
 	}
 	m.log.Info("ota.manager.node_deleted", slog.String("node", peerString(p)))
-	if c := m.consents[p]; c != nil {
-		delete(m.consents, p)
-		m.consentsDirty = true
-		m.postConsentChangedLocked(p, c.Target, false)
-	}
-	delete(m.startUpSuppress, p)
-	m.forgetKnownLocked(p)
-	delete(m.observed, p)
-	delete(m.touched, p)
-	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
-		m.attempts.End(a)
-	}
-	m.scheduleExpiryLocked()
+	m.forgetPeerLocked(p)
 	m.requestQueueRunLocked()
 	armer := m.cfg.Armer
 	m.unlock()
@@ -294,6 +290,64 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 		armer.Disarm(p)
 	}
 	m.closeTransfer(p)
+}
+
+// forgetPeerLocked drops what the manager keeps by p, but for its queue entry.
+// m.mu is held.
+func (m *Manager) forgetPeerLocked(p exchange.PeerAddress) {
+	m.rememberRemovedLocked(p, 0)
+	if c := m.consents[p]; c != nil {
+		delete(m.consents, p)
+		m.consentsKept.dirty = true
+		m.postConsentChangedLocked(p, c.Target, false)
+	}
+	delete(m.startUpSuppress, p)
+	m.forgetKnownLocked(p)
+	delete(m.observed, p)
+	delete(m.touched, p)
+	m.attempts.ForgetPeer(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID})
+	m.scheduleExpiryLocked()
+}
+
+// keptPeersLocked are the nodes the manager keeps anything by. m.mu is held.
+func (m *Manager) keptPeersLocked() map[exchange.PeerAddress]bool {
+	peers := map[exchange.PeerAddress]bool{}
+	for p := range m.consents {
+		peers[p] = true
+	}
+	for p := range m.known {
+		peers[p] = true
+	}
+	for p := range m.startUpSuppress {
+		peers[p] = true
+	}
+	for p := range m.observed {
+		peers[p] = true
+	}
+	for _, a := range m.attempts.All() {
+		peers[peerOf(a.Peer())] = true
+	}
+	for _, e := range m.queue {
+		peers[e.peer] = true
+	}
+	return peers
+}
+
+// forgetFabricLocked is [Manager.forgetPeerLocked] for every node of a removed
+// fabric, its queued update included, whether the registry still lists the node
+// or not. It returns the nodes. m.mu is held.
+func (m *Manager) forgetFabricLocked(fabricIndex datatype.FabricIndex) []exchange.PeerAddress {
+	m.rememberRemovedLocked(exchange.PeerAddress{FabricIndex: fabricIndex}, 0)
+	peers := slices.DeleteFunc(slices.SortedFunc(maps.Keys(m.keptPeersLocked()), comparePeers), func(p exchange.PeerAddress) bool {
+		return p.FabricIndex != fabricIndex
+	})
+	for _, p := range peers {
+		if e := m.entryOfLocked(p); e != nil {
+			m.dequeueLocked(e, 0, nil)
+		}
+		m.forgetPeerLocked(p)
+	}
+	return peers
 }
 
 // updateAppliedLocked records the node's NotifyUpdateApplied under token:
@@ -304,7 +358,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 // with the version.
 // m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1958-2004 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1974-2020 at effbe2151
 // (updateApplied, #updateApplied).
 func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softwareVersion uint32) {
 	p := peerOf(op)
@@ -327,7 +381,7 @@ func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softw
 		m.completeUpdateLocked(e, softwareVersion)
 	case linked == e:
 		m.log.Info("ota.manager.applied_below_target_retry", slog.String("node", peerString(p)), slog.Uint64("version", uint64(softwareVersion)))
-		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at db91886c)
+		m.resetEntryProgressLocked(e) // #retryUpdate (SoftwareUpdateManager.ts:585-588 at effbe2151)
 		m.requestQueueRunLocked()
 	default:
 		m.log.Debug("ota.manager.applied_below_target_ignored", slog.String("node", peerString(p)), slog.Uint64("version", uint64(softwareVersion)))
@@ -345,16 +399,14 @@ func (m *Manager) postApplyingLocked(p exchange.PeerAddress, t softwareupdate.Ta
 	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateApplying, Peer: p, Target: t})
 }
 
-// dropUndeliverableUpdate fails the peer's queued update when the peer's
-// QueryImage found no image for it: only while the peer is being or was
-// announced for it — so it reported no status since — and still runs a
-// version below the target, by its QueryImage (reported) and by its cached
-// Basic Information. A peer that already runs the target keeps its entry,
-// so the update ends as done. The provider's image lookup calls it when
-// [Manager.UpdateExistsFor] offers nothing (C-5).
+// dropUndeliverableUpdate fails the update of a node whose QueryImage was
+// answered with no image ([Manager.UpdateExistsFor] offered none, C-5), so
+// that the queue does not wait for it. An entry in another phase than
+// phaseAnnouncing or phaseAnnounced stays as it is, and so does one whose node
+// reported the target, a version above it, or one that is not the cached one.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2091-2125 at db91886c
-// (dropUndeliverableUpdate).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2107-2141
+// at effbe2151 (dropUndeliverableUpdate).
 func (m *Manager) dropUndeliverableUpdate(p exchange.PeerAddress, reported uint32) {
 	cached, known := m.softwareVersionOf(p)
 	m.mu.Lock()

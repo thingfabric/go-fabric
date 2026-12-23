@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectTimeoutTest.ts at
-// db91886c: the timeout Peer.connect resolves from the caller's options.
+// effbe2151: the timeout Peer.connect resolves from the caller's options.
 //
 // matter.js tests the isolated expression of Peer.ts:457-466; Go tests the
 // same contract through Connect itself. The caller's abort signal is the
@@ -64,7 +64,7 @@ func TestPeerConnectTimeout(t *testing.T) {
 		t.Parallel()
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		h, res := connectWith(ctx, t, ConnectOptions{ConnectionTimeout: 5 * time.Second}) // :48
+		h, res := connectWith(ctx, t, ConnectOptions{ConnectionTimeout: 5 * time.Second}) // PeerConnectTimeoutTest.ts:48
 		expectUnreachableAfter(t, h, res, 5*time.Second)
 	})
 

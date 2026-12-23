@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -11,7 +11,7 @@ import (
 )
 
 // TestSealRefusesSecuredExtensions holds the client's one framing path to
-// matter.js encodePayload (MessageCodec.ts:440-449 at db91886c), which
+// matter.js encodePayload (MessageCodec.ts:440-449 at effbe2151), which
 // encodes no Secured Extensions (:441-443): the protocol header is refused
 // before anything is sealed, and nothing is sent.
 func TestSealRefusesSecuredExtensions(t *testing.T) {

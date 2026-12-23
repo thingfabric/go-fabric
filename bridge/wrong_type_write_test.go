@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -46,7 +46,7 @@ func TestScalarOfAnotherTypeIsUndecodable(t *testing.T) {
 	// schema, which is nullable only when the attribute is, and its
 	// TlvNumber throws on the null before any validation, ending the write
 	// interaction with FAILURE (fable-6a-w3 H3: TlvOfModel.ts:234-236,
-	// TlvNumber.ts:124-131, AttributeWriteResponse.ts:429, :452-460).
+	// TlvNumber.ts:124-131, AttributeWriteResponse.ts:429, :454-460).
 	offTransition := attrPath(lvldef.ClusterID, lvldef.AttrOnOffTransitionTime)
 	if av := writeValueOf(t, offTransition, func(enc *tlv.Encoder) { enc.PutNull(tlv.AnonymousTag()) }); !im.IsUndecodable(av) {
 		t.Errorf("OnOffTransitionTime (not nullable) written null: decoded to %#v, want undecodable", av.Value)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -47,16 +47,16 @@ type UserLabelConfig struct {
 //
 // Mirrors matter.js packages/node/src/behaviors/user-label/
 // UserLabelServer.ts: a LabelList longer than maxLabels is refused with
-// RESOURCE_EXHAUSTED (#validateLabelListLength, :24-31), checked as the
-// labelList$Changing reaction (:21) — after the value decoded against
+// RESOURCE_EXHAUSTED (#validateLabelListLength, UserLabelServer.ts:24-31), checked as the
+// labelList$Changing reaction (UserLabelServer.ts:21) — after the value decoded against
 // the attribute's schema, so a label or value longer than 16 characters
 // is CONSTRAINT_ERROR first, as connectedhomeip answers it too
 // (src/app/clusters/user-label-server/UserLabelCluster.cpp IsValidLabelEntry
-// :47-51, :70, :84 at the harness pin
+// UserLabelCluster.cpp:47-51, UserLabelCluster.cpp:70, UserLabelCluster.cpp:84 at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9). A list-append write reaches
 // the server as the whole list with the entry appended
 // (endpoint.appendListValue), so the cap holds for it too, the status
-// chip answers an append beyond its capacity with (:87-91).
+// chip answers an append beyond its capacity with (UserLabelCluster.cpp:87-91).
 func NewUserLabel(cfg UserLabelConfig) (*specserver.Server, error) {
 	limit := cfg.MaxLabels
 	if limit <= 0 {
@@ -95,7 +95,7 @@ func (s userLabelSink) MatterWriteAttribute(ctx context.Context, _ datatype.Attr
 	}
 	if len(labels) > s.limit {
 		// matter.js UserLabelServer.ts:25-30.
-		return spec.Errorf(contract.StatusResourceExhausted, "UserLabel: LabelList length %d exceeds supported maximum of %d", len(labels), s.limit)
+		return spec.Errorf(contract.StatusResourceExhausted, "UserLabel: a LabelList of %d labels, this node keeps %d", len(labels), s.limit)
 	}
 	if s.onWrite != nil {
 		if err := s.onWrite(ctx, slices.Clone(labels)); err != nil {

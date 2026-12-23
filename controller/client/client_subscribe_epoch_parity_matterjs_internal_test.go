@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -11,9 +11,9 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// db91886c, the "cache fabric filter" cases that feed
+// effbe2151, the "cache fabric filter" cases that feed
 // clientStructureOf(peer).mutate a report across a switch of the cache's
-// fabric filter (:553-629, :681-723). matter.js's mutate takes the
+// fabric filter (:554-629, :681-723). matter.js's mutate takes the
 // interaction's epoch when it starts; here Node.applyIn takes the epoch
 // the interaction captured when it started (ClientNodeInteraction.ts:128-132).
 // Go applies a report whole under the node's lock, so data that passed the
@@ -49,7 +49,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		in := n.s.epoch
-		// The report's data passes the cache check before the switch.
+		// The report is taken in under the old filter.
 		n.applyIn(context.Background(), wildcard, &onOffReport(77).r, false, in)
 		if _, err := n.adoptFabricFilter(context.Background(), false); err != nil {
 			t.Fatal(err)
@@ -72,8 +72,8 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 		if _, err := n.adoptFabricFilter(context.Background(), true); err != nil {
 			t.Fatal(err)
 		}
-		// The interaction started before the switch; its data arrives
-		// after it, under the filter it switched to.
+		// The answer comes under the filter that is now the cache's, but its
+		// interaction belongs to the epoch before.
 		n.applyIn(context.Background(), wildcard, &onOffReport(78).r, false, in)
 		if f := onOffFilters(n, true); len(f) != 0 {
 			t.Fatalf("filters %v, want none", f)

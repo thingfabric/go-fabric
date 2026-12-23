@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction
 
@@ -23,10 +23,10 @@ func TestRegisterCloseBeforeAddLeavesNothingRegistered(t *testing.T) {
 		name string
 		add  func(r *Subscriptions) func(*Subscription)
 	}{
-		{"peer", func(r *Subscriptions) func(*Subscription) { return r.AddPeer }},
+		{"peer", func(r *Subscriptions) func(*Subscription) { return r.addPeer }},
 		{"active", func(r *Subscriptions) func(*Subscription) { return r.addActive }},
 		{"peer and active", func(r *Subscriptions) func(*Subscription) {
-			return func(s *Subscription) { r.AddPeer(s); r.addActive(s) }
+			return func(s *Subscription) { r.addPeer(s); r.addActive(s) }
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestRegisterCloseBeforeAddLeavesNothingRegistered(t *testing.T) {
 			if !sub.isClosedNow() {
 				t.Fatal("the interaction's Close did not close the subscription")
 			}
-			if r.GetPeer(peer, 5) != nil {
+			if r.getPeer(peer, 5) != nil {
 				t.Fatal("a closed subscription stays registered under (peer, id)")
 			}
 			for _, s := range r.Active() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -88,8 +88,6 @@ func (b *Bridge) missingRequiredPorts() error {
 	}
 	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
 		missing = append(missing, ErrSessionLookupMissing)
-	} else if !descriptorResolutionWired(b.sessions) {
-		missing = append(missing, ErrSessionDescriptorResolverMissing)
 	}
 	if b.sessionRegistry == nil {
 		missing = append(missing, ErrSessionRegistryMissing)
@@ -162,10 +160,10 @@ func (b *Bridge) unattachedRootGeneralCommissioning(topo *endpoint.Topology, att
 // first message taking the next: matter.js
 // packages/protocol/src/protocol/MessageCounter.ts:60
 // `this.messageCounter = (crypto.randomUint32 >>> 4) + 1;`, the global
-// unencrypted counter of SessionManager.ts:305; connectedhomeip
-// src/transport/MessageCounter.h:57, :65 (a random 28-bit initial value).
-// The exchange ids start at a random 16-bit value: matter.js
-// ExchangeManager.ts:794-808 (`ExchangeCounter`, seeded with
+// unencrypted counter of SessionManager.ts:307 at effbe2151; connectedhomeip
+// src/transport/MessageCounter.h:57, :65 at 043d5633 (a random 28-bit initial
+// value). The exchange ids start at a random 16-bit value: matter.js
+// ExchangeManager.ts:803-808 (`ExchangeCounter`, seeded with
 // entropy.randomUint16); connectedhomeip src/messaging/ExchangeMgr.cpp:67
 // `mNextExchangeId = chip::Crypto::GetRandU16();`.
 func (b *Bridge) seedCounters() error {
@@ -552,15 +550,15 @@ func (b *Bridge) Stop(ctx context.Context) error {
 		return err
 	}
 	defer release()
-	// The bridge's observer of the session registry goes once the
+	// The bridge observes and owns the session registry until the
 	// sessions are torn down below: the shutdown's closes still reach
 	// [Bridge.SessionClosed], a close after Stop does not.
-	defer b.releaseRegistryCloseObserver()
+	defer b.releaseSessionRegistry()
 	defer b.releaseCaseEvictObserver()
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
-	// a restart. The order is matter.js's at db91886c: the runtime's
+	// a restart. The order is matter.js's at effbe2151: the runtime's
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
 	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 	// closeAllSessions) before the exchanges and the transports close
@@ -674,11 +672,11 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// A timer still running — a transition stepping a device, an Identify
 	// countdown — acts for a node nobody can reach any more; end it. Stop
 	// is terminal, so its matter.js counterpart is Node.close
-	// (packages/node/src/node/Node.ts:237-257 at db91886c), which destroys
-	// every endpoint's behaviors and so runs each one's
-	// [Symbol.asyncDispose] (LevelControlServer.ts:765-770,
-	// ColorControlServer.ts:1918-1923, IdentifyServer.ts:117-120) — not
-	// Node.stop (:193-196), which takes the node offline and disposes none.
+	// (packages/node/src/node/Node.ts:237-258 at effbe2151), which destroys
+	// every endpoint's behaviors and so runs each one's [Symbol.asyncDispose]
+	// (LevelControlServer.ts:888-894, ColorControlServer.ts:2073-2079,
+	// IdentifyServer.ts:134-138) — not Node.stop (Node.ts:193-196), which
+	// takes the node offline and disposes none.
 	if err := b.reconcileQuiescers(ctx, b.Topology()); err != nil {
 		b.logger.WarnContext(ctx, "matter.bridge.stop.server_close_incomplete", slog.Any("err", err))
 		incomplete = append(incomplete, err)
@@ -756,7 +754,7 @@ func (b *Bridge) closeAdvertiser() {
 // on a bridge that is not started, nothing is sent (review II,
 // R2-P2-sess-03).
 //
-// Mirrors the flush of matter.js's shutdown at db91886c:
+// Mirrors the flush of matter.js's shutdown at effbe2151:
 // ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 // closeAllSessions, which runs each session's closeSubscriptionsForShutdown
 // (NodeSession.ts:397-400, a flush through the session; the subscription

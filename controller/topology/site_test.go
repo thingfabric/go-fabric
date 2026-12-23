@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package topology_test
 
@@ -94,7 +94,7 @@ func TestServiceOnASite(t *testing.T) {
 		}
 		var n *client.Node
 		if err := site.Run(ctx, func(ctx context.Context) (err error) {
-			n, err = c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+			n, err = c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 			return err
 		}); err != nil {
 			t.Fatalf("Pair: %v", err)

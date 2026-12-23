@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package updates
 
@@ -92,7 +92,7 @@ func consentTo(t *testing.T, m *Manager, tg softwareupdate.Target) {
 
 // TestObserveAppliedUpdate: an update whose attempt applies and is then
 // applied is reported applying once — a retransmitted apply request
-// reports Applying again (SoftwareUpdateManager.ts:2041-2048 at db91886c)
+// reports Applying again (SoftwareUpdateManager.ts:2057-2064 at effbe2151)
 // — and then done, both with the queued target.
 func TestObserveAppliedUpdate(t *testing.T) {
 	t.Parallel()
@@ -121,12 +121,12 @@ func TestObserveAppliedUpdate(t *testing.T) {
 }
 
 // TestObserveQueuedUpdateSequence: one update through #queueUpdate
-// (:892-920) and the statuses of its attempts reports queued,
-// transfer_started, applying, done — in that order, each once: queueing
-// the same target again (the periodic re-check) reports nothing, and the
-// Downloading of a retry after a BDX interruption (Cancelled resets the
-// entry, the node queries again) does not report the transfer started a
-// second time.
+// (SoftwareUpdateManager.ts:1266-1293) and the statuses of its attempts
+// reports queued, transfer_started, applying, done — in that order, each once:
+// queueing the same target again (the periodic re-check) reports nothing, and
+// the Downloading of a retry after a BDX interruption (Cancelled resets the
+// entry, the node queries again) does not report the transfer started a second
+// time.
 func TestObserveQueuedUpdateSequence(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -159,10 +159,11 @@ func TestObserveQueuedUpdateSequence(t *testing.T) {
 	})
 }
 
-// TestObserveQueuedTargetReplaced: a queued entry not yet in progress
-// that takes a different target (#queueUpdate's replacement, :907-914)
-// reports queued again, with the new target; once in progress, a new
-// target is skipped (:900-906) and reports nothing.
+// TestObserveQueuedTargetReplaced: a queued entry not yet in progress that
+// takes a different target (#retarget's replacement,
+// SoftwareUpdateManager.ts:499-506) reports queued again, with the new target;
+// once in progress, a new target is skipped (SoftwareUpdateManager.ts:488-490)
+// and reports nothing.
 func TestObserveQueuedTargetReplaced(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -186,9 +187,10 @@ func TestObserveQueuedTargetReplaced(t *testing.T) {
 	})
 }
 
-// TestObserveRemovedConsent: removing the consent of a queued update
-// reports the consent gone, then the update failed as cancelled
-// (removeConsent → #cancelUpdate, :1217-1232, :1091-1123).
+// TestObserveRemovedConsent: removing the consent of a queued update reports
+// the consent gone, then the update failed as cancelled (removeConsent,
+// SoftwareUpdateManager.ts:1670-1723, and its #dequeue,
+// SoftwareUpdateManager.ts:1710).
 func TestObserveRemovedConsent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -210,8 +212,8 @@ func TestObserveRemovedConsent(t *testing.T) {
 	})
 }
 
-// TestObserveFailedApply: a node that restarts below the target after
-// Applying fails the update (#failAppliedUpdate, :875-880).
+// TestObserveFailedApply: a node that restarts below the target after Applying
+// fails the update (#failUpdate, SoftwareUpdateManager.ts:1063-1070).
 func TestObserveFailedApply(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -269,7 +271,7 @@ func TestObserveUnsubscribe(t *testing.T) {
 		gone.await(t, 0)
 		stopKept()
 		r.m.Close()
-		r.m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone})
+		r.m.obs.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone})
 		synctest.Wait() // nothing more is emitted once the bubble settles
 		kept.await(t, 2)
 	})
@@ -279,7 +281,7 @@ func TestObserveUnsubscribe(t *testing.T) {
 func TestUpdateEventKindNames(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		want := []string{"unknown", "available", "consent_changed", "check_finished", "applying", "done", "failed", "queued", "transfer_started", "status", "transfer_progress", "withdrawn", "unknown"}
+		want := []string{"unknown", "available", "consent_changed", "check_finished", "applying", "done", "failed", "queued", "transfer_started", "status", "transfer_progress", "withdrawn", "consent_store_failed", "consent_store_works", "unknown"}
 		for k := range want {
 			if got := softwareupdate.UpdateEventKind(k).String(); got != want[k] {
 				t.Errorf("kind %d: %q, want %q", k, got, want[k])

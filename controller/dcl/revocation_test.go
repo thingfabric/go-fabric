@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -61,7 +61,7 @@ func newRevocationFixtureWith(t *testing.T, wrap func(http.RoundTripper) http.Ro
 func (x *revocationFixture) dacRevoked(t *testing.T) bool {
 	t.Helper()
 	dac := x.pki.dac.cert
-	revoked, err := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer))
+	revoked, err := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), dac.RawIssuer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +80,10 @@ func (x *revocationFixture) paiCRL(t *testing.T, spec crlSpec) (path string, crl
 
 func pointsPath(issuer testCert) string { return "/dcl/pki/revocation-points/" + issuer.skidHex() }
 
-// TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.6.1, a PAI that is
-// not delegated) revokes the DAC serial it lists, under the PAI's name;
-// another serial or issuer name is not revoked. The lookup is cached and
-// lives an hour past its last use (:322-326).
+// TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.4.1, a PAI that is not
+// delegated) revokes the DAC serial it lists, under the PAI's name; another
+// serial or issuer name is not revoked. The lookup is cached and lives an hour
+// past its last use (DclCertificateService.ts:362-367 at effbe2151).
 func TestRevocationPAISignedCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -92,14 +92,15 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 		t.Fatal("the revoked DAC is not revoked")
 	}
 	dac := x.pki.dac.cert
-	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, []byte{0x08}, hexUpper(dac.RawIssuer)); r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, []byte{0x08}, dac.RawIssuer); r {
 		t.Fatal("an unlisted serial is revoked")
 	}
-	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(x.pki.paa.cert.RawSubject)); r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), x.pki.paa.cert.RawSubject); r {
 		t.Fatal("revoked under another issuer name")
 	}
-	// No issuer name matches any issuer (matchRevocation :221-233).
-	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), ""); !r {
+	// No issuer name matches any issuer (matchRevocation,
+	// DclCertificateService.ts:235-247 at effbe2151).
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), nil); !r {
 		t.Fatal("not revoked without an issuer name")
 	}
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 || x.f.hit(crlPath) != 1 {
@@ -121,11 +122,11 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 	}
 }
 
-// TestRevocationLookupFailures: an issuer without points (NOT_FOUND) is
-// cached as not revoked (:1447-1451); a ledger failure is not revoked
-// and not cached (:1452-1457); a CRL the server refuses (4xx) is a
-// rejected point, cached; one it fails (5xx) is transient, not cached
-// (:1528-1533).
+// TestRevocationLookupFailures: an issuer without points (NOT_FOUND) is cached
+// as not revoked (DclCertificateService.ts:1561-1565 at effbe2151); a ledger
+// failure is not revoked and not cached (DclCertificateService.ts:1566-1571);
+// a CRL the server refuses (4xx) is a rejected point, cached; one it fails
+// (5xx) is transient, not cached (DclCertificateService.ts:1642-1647).
 func TestRevocationLookupFailures(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -167,7 +168,7 @@ func TestRevocationEndedContext(t *testing.T) {
 	dac := x.pki.dac.cert
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if r, err := x.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)); r || !errors.Is(err, context.Canceled) {
+	if r, err := x.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), dac.RawIssuer); r || !errors.Is(err, context.Canceled) {
 		t.Fatalf("ended context: %v, %v; want context.Canceled", r, err)
 	}
 	if x.f.hit(pointsPath(x.pki.pai)) != 0 {
@@ -181,12 +182,12 @@ func TestRevocationEndedContext(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	})
 	dac = y.pki.dac.cert
-	if r, err := y.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)); r || !errors.Is(err, context.Canceled) {
+	if r, err := y.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), dac.RawIssuer); r || !errors.Is(err, context.Canceled) {
 		t.Fatalf("context ended during the lookup: %v, %v; want context.Canceled", r, err)
 	}
 }
 
-// TestRevocationRejectedPoints: §6.2.6.1 and the metadata checks reject a
+// TestRevocationRejectedPoints: §6.2.4.1 and the metadata checks reject a
 // point — the revocations it lists do not count.
 func TestRevocationRejectedPoints(t *testing.T) {
 	t.Parallel()
@@ -194,7 +195,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 		name, want string
 		setup      func(t *testing.T, x *revocationFixture)
 	}{
-		{"size mismatch (:1537-1543)", "CRL size mismatch", func(t *testing.T, x *revocationFixture) {
+		{"size mismatch", "stated, but the CRL has", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
@@ -202,7 +203,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 			p["dataFileSize"] = "1"
 			x.f.publishPoints(x.pki.pai, p)
 		}},
-		{"digest mismatch (:1544-1552)", "CRL digest mismatch", func(t *testing.T, x *revocationFixture) {
+		{"digest mismatch", "CRL digest mismatch", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
@@ -210,40 +211,40 @@ func TestRevocationRejectedPoints(t *testing.T) {
 			p["dataDigest"] = "AAAA"
 			x.f.publishPoints(x.pki.pai, p)
 		}},
-		{"unsupported critical extension (:1576-1581)", "unsupported critical extension 551d1b", func(t *testing.T, x *revocationFixture) {
+		{"unsupported critical extension", "unsupported critical extension 551d1b", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			x.paiCRL(t, crlSpec{
 				revoked:    []*big.Int{x.pki.dac.cert.SerialNumber},
 				extensions: []pkix.Extension{{Id: asn1.ObjectIdentifier{2, 5, 29, 27}, Critical: true, Value: []byte{0x02, 0x01, 0x01}}},
 			})
 		}},
-		{"signer of another vendor (step 4.1)", "does not match entry VendorID 65522", func(t *testing.T, x *revocationFixture) {
+		{"signer of another vendor (step 4.1)", "the entry of vendor 65522", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF2, 0x8000, x.f.url("/crl/x"), crl))
 		}},
-		{"signer of another product (step 4.1)", "does not match entry ProductID 32769", func(t *testing.T, x *revocationFixture) {
+		{"signer of another product (step 4.1)", "the entry of product 32769", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8001, x.f.url("/crl/x"), crl))
 		}},
-		{"CRL signed by another key (step 8)", "CRL signature verification failed", func(t *testing.T, x *revocationFixture) {
+		{"CRL signed by another key (step 8)", "the CRL's signature does not verify", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, skid: x.pki.pai.skid()}, &x.pki.paa)
 			crl := signCRL(t, other, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
-		{"CRL of another authority key (step 7.1)", "CRL authority key identifier", func(t *testing.T, x *revocationFixture) {
+		{"CRL of another authority key (step 7.1)", "CRL states the authority key", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true}, &x.pki.paa)
 			crl := signCRL(t, other, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
-		{"signer without cRLSign (RFC 5280 §6.3.3(f))", "lacks the cRLSign key usage", func(t *testing.T, x *revocationFixture) {
+		{"signer without cRLSign (RFC 5280 §6.3.3(f))", "may not sign CRLs", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			weak := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, usage: x509.KeyUsageCertSign, key: x.pki.pai.key, skid: x.pki.pai.skid()}, &x.pki.paa)
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
@@ -268,7 +269,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 				revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/a"), crl),
 				revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/b"), crl))
 		}},
-		{"self-signed signer on a PAI entry", "Self-signed CRL signer on an entry that is not for a PAA", func(t *testing.T, x *revocationFixture) {
+		{"self-signed signer on a PAI entry", "self-signed CRL signer for a PAI", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			id := keyID(&key.PublicKey)
@@ -284,7 +285,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 			p := revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), []byte{0x30, 0x05, 0x01})
 			x.f.publishPoints(x.pki.pai, p)
 		}},
-		{"signer not PEM", "No BEGIN line", func(t *testing.T, x *revocationFixture) {
+		{"signer not PEM", "BEGIN line is missing", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
 			p := revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), nil)
 			p["crlSignerCertificate"] = "nope"
@@ -306,10 +307,10 @@ func TestRevocationRejectedPoints(t *testing.T) {
 	}
 }
 
-// TestRevocationPartitioned: several CRLs of one issuer and vendor each
-// name their own URL in a critical Issuing Distribution Point (§6.2.6.1
-// step 7.2) and contribute; points of another revocation type or another
-// issuer are not read (:1460-1468).
+// TestRevocationPartitioned: several CRLs of one issuer and vendor each name
+// their own URL in a critical Issuing Distribution Point (§6.2.4.1 step 7.b)
+// and contribute; points of another revocation type or another issuer are not
+// read (DclCertificateService.ts:1574-1582 at effbe2151).
 func TestRevocationPartitioned(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -335,7 +336,7 @@ func TestRevocationPartitioned(t *testing.T) {
 
 // TestRevocationPAASignedCRL: a PAA signs the CRL of its PAIs itself (the
 // approved PAA, byte for byte) or through a delegated signer it issued
-// (§6.2.6.1 step 5); the PAI's serial is revoked.
+// (§6.2.4.1 step 5); the PAI's serial is revoked.
 func TestRevocationPAASignedCRL(t *testing.T) {
 	t.Parallel()
 	for _, delegated := range []bool{false, true} {
@@ -348,7 +349,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 		x.f.bytes("/crl/paa", crl)
 		x.f.publishPoints(x.pki.paa, revocationPoint(x.pki.paa, signer, nil, true, 0xFFF1, 0, x.f.url("/crl/paa"), crl))
 		pai := x.pki.pai.cert
-		revoked, err := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer))
+		revoked, err := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), pai.RawIssuer)
 		if err != nil || !revoked {
 			t.Fatalf("delegated=%v: PAI not revoked (%v)", delegated, err)
 		}
@@ -361,7 +362,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 	x.f.bytes("/crl/paa", crl)
 	x.f.publishPoints(x.pki.paa, revocationPoint(x.pki.paa, impostor, nil, true, 0xFFF1, 0, x.f.url("/crl/paa"), crl))
 	pai := x.pki.pai.cert
-	if revoked, _ := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
+	if revoked, _ := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), pai.RawIssuer); revoked {
 		t.Fatal("an impostor PAA's CRL revoked the PAI")
 	}
 	// A delegated PAA signer that is a CA.
@@ -371,7 +372,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 	y.f.bytes("/crl/paa", crl)
 	y.f.publishPoints(y.pki.paa, revocationPoint(y.pki.paa, caSigner, nil, true, 0xFFF1, 0, y.f.url("/crl/paa"), crl))
 	pai = y.pki.pai.cert
-	if revoked, _ := y.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
+	if revoked, _ := y.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), pai.RawIssuer); revoked {
 		t.Fatal("a CA delegated signer's CRL counted")
 	}
 }
@@ -402,7 +403,7 @@ func TestRevocationPAIDelegated(t *testing.T) {
 }
 
 // TestRevocationExpiredCRL: a CRL past its nextUpdate still counts.
-// matter.js parses nextUpdate (DclCertificateService.ts:1849-1874) and
+// matter.js parses nextUpdate (DclCertificateService.ts:1964-1989) and
 // returns it (nextUpdateMs) but no line of the service reads it; the
 // port does the same.
 func TestRevocationExpiredCRL(t *testing.T) {
@@ -419,7 +420,7 @@ func TestRevocationExpiredCRL(t *testing.T) {
 }
 
 // TestParseCRLIndirect: an indirect CRL's entries after a certificateIssuer
-// naming another issuer are not the authority's (§6.2.6.1 step 10.1); a
+// naming another issuer are not the authority's (§6.2.4.1 step 10.a); a
 // certificateIssuer that is not critical makes the CRL unusable.
 func TestParseCRLIndirect(t *testing.T) {
 	t.Parallel()
@@ -448,7 +449,7 @@ func TestParseCRLIndirect(t *testing.T) {
 	if err != nil || r.unsupportedCriticalExtension != "" {
 		t.Fatalf("parse %v %q", err, r.unsupportedCriticalExtension)
 	}
-	if _, ok := r.serials["01"]; !ok || len(r.serials) != 1 {
+	if !r.serials.has([]byte{1}) || len(r.serials) != 1 {
 		t.Fatalf("serials %v, want 01 alone", r.serials)
 	}
 	r, _ = parseCRL(mk(false), pki.pai.cert.RawSubject)
@@ -493,7 +494,7 @@ func TestSameName(t *testing.T) {
 	if !sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "x")) || sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "y")) {
 		t.Fatal("non-string attributes")
 	}
-	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) || sameNameHex("zz", "00") || sameNameHex("0", "0") {
+	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) {
 		t.Fatal("malformed names match")
 	}
 	// A BIT STRING attribute value compares by its content as DerCodec's
@@ -526,13 +527,13 @@ func TestDownloadCRLBounded(t *testing.T) {
 	s := &CertificateStore{}
 	s.opts.Client = f.client()
 	ctx := context.Background()
-	if _, err := s.downloadCRL(ctx, f.url("/big.crl"), 0); !isRejected(err) {
+	if _, err := newRevocationCache(s).downloadCRL(ctx, f.url("/big.crl"), 0); !isRejected(err) {
 		t.Errorf("a body past maxCRLSize: %v, want a rejection", err)
 	}
-	if b, err := s.downloadCRL(ctx, f.url("/small.crl"), 50); err != nil || len(b) != 51 {
+	if b, err := newRevocationCache(s).downloadCRL(ctx, f.url("/small.crl"), 50); err != nil || len(b) != 51 {
 		t.Errorf("a body past DataFileSize: %d bytes, %v; want DataFileSize+1", len(b), err)
 	}
-	if b, err := s.downloadCRL(ctx, f.url("/small.crl"), 100); err != nil || len(b) != 100 {
+	if b, err := newRevocationCache(s).downloadCRL(ctx, f.url("/small.crl"), 100); err != nil || len(b) != 100 {
 		t.Errorf("a body of DataFileSize: %d bytes, %v", len(b), err)
 	}
 }

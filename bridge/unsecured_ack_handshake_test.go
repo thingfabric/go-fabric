@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -17,7 +17,7 @@ import (
 // another initiator, or on another exchange, leaves the message waiting for
 // its own acknowledgement. matter.js acts on an acknowledgement inside the
 // exchange the message belongs to (packages/protocol/src/protocol/MessageExchange.ts:534-550
-// at db91886c), found in the unsecured session of the initiator the message
+// at effbe2151), found in the unsecured session of the initiator the message
 // names (ExchangeManager.ts:305-311 and :397-400).
 func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 	t.Parallel()
@@ -83,7 +83,7 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 						Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 						HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 					}
-					if err := r.b.dispatch(ctx, responderDatagram(600, datatype.NodeID(dest), ack, nil), r.peer.LocalAddr()); err != nil {
+					if err := r.b.dispatch(ctx, responderDatagram(600, datatype.NodeID(dest), ack, nil), routeOf(r.peer.LocalAddr())); err != nil {
 						t.Fatalf("dispatch(ack): %v", err)
 					}
 					if kept := len(r.tracked(t, sigma1.ExchangeID)) == 1; kept != tc.wantKept {

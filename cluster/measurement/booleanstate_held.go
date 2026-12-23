@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package measurement
 
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // HeldBooleanStateConfig carries the construction parameters of a
@@ -58,14 +58,12 @@ type HeldBooleanState struct {
 	*specserver.Server
 	emits bool
 	feed  sourceFeed
-	// mu guards the StateValue kept last, the StateChange events queued
-	// and not yet emitted, and whether a store's caller is emitting them.
-	// It is taken under the server's lock (keep) and never held across a
-	// call of the server.
-	mu       sync.Mutex
-	kept     bool
-	queue    []stateChange
-	draining bool
+	// events are the StateChange events of the stores, told in the stores'
+	// order.
+	events outbox.Queue
+	// kept is the StateValue stored last. Only the store's keep step reads
+	// and writes it, under the server's lock.
+	kept bool
 }
 
 // Compile-time assertions.
@@ -76,13 +74,6 @@ var (
 	_ specserver.BeforeWriteSetter = (*HeldBooleanState)(nil)
 	_ contract.EventReceiver       = (*HeldBooleanState)(nil)
 )
-
-// stateChange is one StateChange queued: the value stored and the
-// context of the store that stored it, which the event is emitted under.
-type stateChange struct {
-	ctx context.Context
-	on  bool
-}
 
 // NewHeldBooleanState builds the server, StateValue false.
 func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) {
@@ -108,14 +99,13 @@ func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) 
 // aroundStore is the server's reaction to every store
 // ([specserver.Config.AroundStore]): with ChangeEvent a change of
 // StateValue queues StateChange in the store's hold (keep), and the call
-// emits what is queued once its store returned (drain), under the
-// store's ctx.
+// emits what is queued once its store returned, under the store's ctx.
 func (s *HeldBooleanState) aroundStore(ctx context.Context, _ specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
 	if !s.emits {
 		return store(nil)
 	}
 	err := store(func(stored specserver.Siblings) { s.keep(ctx, stored) })
-	s.drain()
+	s.events.Deliver(contract.SubjectOf(ctx).IsPeer())
 	return err
 }
 
@@ -126,48 +116,13 @@ func (s *HeldBooleanState) aroundStore(ctx context.Context, _ specserver.StoreCa
 func (s *HeldBooleanState) keep(ctx context.Context, stored specserver.Siblings) {
 	v, _ := stored(bsdef.AttrStateValue)
 	on, _ := v.(bool)
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if on == s.kept {
 		return
 	}
 	s.kept = on
-	s.queue = append(s.queue, stateChange{ctx: ctx, on: on})
-}
-
-// drain emits the queued StateChange events in order. One caller emits at
-// a time; a store made meanwhile — from a change listener, an event
-// receiver or another goroutine — leaves its event to that caller, which
-// emits until the queue is empty, so no event overtakes an earlier one.
-func (s *HeldBooleanState) drain() {
-	s.mu.Lock()
-	if s.draining {
-		s.mu.Unlock()
-		return
-	}
-	s.draining = true
-	emitting := false
-	defer func() {
-		// A panicking emitter: the next store's caller emits the rest.
-		if emitting {
-			s.mu.Lock()
-			s.draining = false
-			s.mu.Unlock()
-		}
-	}()
-	for len(s.queue) > 0 {
-		next := s.queue[0]
-		s.queue = s.queue[1:]
-		s.mu.Unlock()
-		emitting = true
-		_ = s.EmitEvent(next.ctx, bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: next.on}) //nolint:contextcheck // the queued store's own context
-		emitting = false
-		s.mu.Lock()
-	}
-	// Ended in the hold that found the queue empty: a store queued after
-	// it finds no caller emitting and emits itself.
-	s.draining = false
-	s.mu.Unlock()
+	s.events.Add(func() {
+		_ = s.EmitEvent(ctx, bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: on})
+	})
 }
 
 // stateValueOf is the StateValue of src's reading: false while it observes

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -99,8 +99,8 @@ func TestResponseFieldPresence(t *testing.T) {
 			},
 			{
 				ID: 1, Name: "Resp", Direction: spec.Response, Decode: decodesAs[ctResp](), Conformance: op(schema.ConfMandatory),
-				Fields: []spec.Field{{ID: 0, Name: "Result", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{
-					Text: "Req.Enable", Op: schema.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
+				Fields: []spec.Field{{ID: 0, Name: "Result", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{
+					Text: "Req.Enable", Op: schema.ConfDot, Args: []schema.Conformance{name("Req"), name("Enable")},
 				}}},
 			},
 		},
@@ -123,7 +123,7 @@ func TestResponseFieldPresence(t *testing.T) {
 		{"present", ctReq{Enable: &yes}, &ctResp{Result: &v}, false},
 		{"disallowed", ctReq{}, ctResp{Result: &v}, true},
 		// An absent response is judged as {} (F-b25ed960-30, matter.js
-		// ProtocolService.ts:624-625, :717-733 at db91886c): Result,
+		// ProtocolService.ts:617-618, :710-726 at effbe2151): Result,
 		// required by Req.Enable, is missing; without Enable it is not.
 		{"absent payload", ctReq{Enable: &yes}, nil, true},
 		{"nil pointer", ctReq{Enable: &yes}, (*ctResp)(nil), true},

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js
 // packages/node/test/endpoint/validation/ConstructionValidationTest.ts at
-// 862ad75f: device-type validation at construction — the initial tree and
+// effbe2151: device-type validation at construction — the initial tree and
 // an addition judged, a strict violation refused, a composition judged
 // once its parts are in place, a misplaced singleton refused in every
 // mode, a mandatory command left unimplemented, off mode.
@@ -90,8 +90,8 @@ func lightWithGKM(f *fakeTree, parent *fakeEP, name string) *fakeEP {
 	return light(f, parent, name).server(clGroupKeyMgmt)
 }
 
-// nodelessModel: no device type is a node; RootNode declares
-// GroupKeyManagement a singleton and OnOffLight requires Identify
+// nodelessModel takes the node away: there is a RootNode, with a singleton,
+// but it is not declared a node device type
 // (ConstructionValidationTest.ts:181-198).
 func nodelessModel() *dtLookups {
 	return syntheticModel(

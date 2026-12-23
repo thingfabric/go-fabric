@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package lock_test
 
 // The harness of the port of matter.js packages/node/test/behaviors/
-// door-lock/DoorLockServerTest.ts at 862ad75f (the
+// door-lock/DoorLockServerTest.ts at effbe2151 (the
 // doorlockserver_*_parity_matterjs_test.go files).
 //
-// matter.js runs the file on a MockServerNode (createLock, :92-96) or on
-// a commissioned MockSite pair (setUpScheduledLock, :181-262); the port
-// runs both on a commissioned fabrictest pair, the lock a bridged endpoint
-// of the device (fabrictest.Endpoint). Where matter.js reads the lock's
-// state locally (lock.state.doorLock.users, lockState) the port reads the
-// server ([lock.DoorLockServer.Users], MatterRead); where it listens to the
-// lock's events (lock.events.doorLock.*.on) the port reads them from the
-// device's event log over the wire, newest since the last mark. Time is the
-// site's fake clock: MockTime.advance is Fake.Advance, MockTime.stepWallClock
+// matter.js runs the file on a MockServerNode (createLock,
+// DoorLockServerTest.ts:96-100) or on a commissioned MockSite pair
+// (setUpScheduledLock, :185-266); the port runs both on a commissioned
+// fabrictest pair, the lock a bridged endpoint of the device
+// (fabrictest.Endpoint). Where matter.js reads the lock's state locally
+// (lock.state.doorLock.users, lockState) the port reads the server
+// ([lock.DoorLockServer.Users], MatterRead); where it listens to the lock's
+// events (lock.events.doorLock.*.on) the port reads them from the device's
+// event log over the wire, newest since the last mark. Time is the site's
+// fake clock: MockTime.advance is Fake.Advance, MockTime.stepWallClock
 // Fake.Set, settled Site.Settle, withMockTime the site's Run that every wire
 // helper uses.
 
@@ -47,7 +48,7 @@ const deviceTypeDoorLock = 0x000A
 // matter.js fixtures name FabricIndex(1).
 const pairFabric = 1
 
-// pin is DoorLockServerTest.ts:98-100.
+// pin is DoorLockServerTest.ts:102-104.
 func pin(digits string) []byte { return []byte(digits) }
 
 func pinPtr(digits string) *[]byte {
@@ -59,7 +60,7 @@ func pinPtr(digits string) *[]byte {
 // moves only while the whole test process is quiet (fabrictest's Limits).
 var lockSite sync.Mutex
 
-// testHardware stands in for lock hardware: DoorLockServerTest.ts:117-152.
+// testHardware stands in for lock hardware: DoorLockServerTest.ts:121-156.
 type testHardware struct {
 	srv *lock.DoorLockServer
 
@@ -94,8 +95,8 @@ func (h *testHardware) HandleLockOperation(_ context.Context, op lock.LockOperat
 	return h.failure
 }
 
-// hold holds lock operations at the hardware until the returned function
-// is called (holdHardware, :133-136).
+// hold is holdHardware (DoorLockServerTest.ts:137-140); the returned function
+// lets the calls go on.
 func (h *testHardware) hold() func() {
 	gate := make(chan struct{})
 	h.mu.Lock()
@@ -105,8 +106,7 @@ func (h *testHardware) hold() func() {
 	return func() { once.Do(func() { close(gate) }) }
 }
 
-// nextCall is closed once the hardware receives its next lock operation
-// (nextHardwareCall, :138-141).
+// nextCall is nextHardwareCall (DoorLockServerTest.ts:143-145) as a channel.
 func (h *testHardware) nextCall() <-chan struct{} {
 	ch := make(chan struct{})
 	h.mu.Lock()
@@ -176,10 +176,10 @@ func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 	return &lockFixture{t: t, ctx: ctx, site: site, pair: pair, srv: srv, hw: hw, ep: ep}
 }
 
-// lockState is createLock's state (DoorLockServerTest.ts:64-90) on
-// DoorLockServer.with("User", "PinCredential") (:62). The seeded user is
+// lockState is createLock's state (DoorLockServerTest.ts:68-94) on
+// DoorLockServer.with("User", "PinCredential") (:66). The seeded user is
 // created by FabricIndex.NO_FABRIC there, the fabric of MockServerNode's
-// online actor (mock-server-node.ts:173-180); the port's requests come
+// online actor (mock-server-node.ts:181-195); the port's requests come
 // from the pair's fabric, so the user is created by that.
 func lockState() lock.Config {
 	locked := lockdef.LockStateLocked
@@ -207,7 +207,7 @@ func lockState() lock.Config {
 	}
 }
 
-// createLock is DoorLockServerTest.ts:92-96.
+// createLock is DoorLockServerTest.ts:96-100.
 func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 	t.Helper()
 	cfg := lockState()
@@ -217,9 +217,9 @@ func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 	return newLockFixture(t, cfg)
 }
 
-// scheduledUser is DoorLockServerTest.ts:166-179. A record of matter.js's
+// scheduledUser is DoorLockServerTest.ts:170-183. A record of matter.js's
 // state is one a fabric made — its fabric indexes are not nullable
-// (LockAuth.ts:67-71, :97-101 at db91886c) — so the fixture's records are
+// (LockAuth.ts:67-71, :97-101 at effbe2151) — so the fixture's records are
 // made through Matter.
 func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLockUser {
 	return store.DoorLockUser{
@@ -237,7 +237,7 @@ func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLo
 }
 
 // scheduledLockState is setUpScheduledLock's state
-// (DoorLockServerTest.ts:185-212) on TestScheduledDoorLockServer (:107-115).
+// (DoorLockServerTest.ts:189-216) on TestScheduledDoorLockServer (:111-119).
 func scheduledLockState(users ...store.DoorLockUser) lock.Config {
 	locked := lockdef.LockStateLocked
 	return lock.Config{
@@ -268,7 +268,7 @@ func scheduledLockState(users ...store.DoorLockUser) lock.Config {
 	}
 }
 
-// setUpScheduledLock is DoorLockServerTest.ts:181-262.
+// setUpScheduledLock is DoorLockServerTest.ts:185-266.
 func setUpScheduledLock(t *testing.T, edit func(*lock.Config), users ...store.DoorLockUser) *lockFixture {
 	t.Helper()
 	cfg := scheduledLockState(users...)
@@ -338,7 +338,7 @@ func (f *lockFixture) getUser(userIndex uint16) lockdef.GetUserResponse {
 	return response[lockdef.GetUserResponse](f.t, f.must(lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: userIndex}))
 }
 
-// unlockScheduled is DoorLockServerTest.ts:275-277.
+// unlockScheduled is DoorLockServerTest.ts:279-281.
 func (f *lockFixture) unlockScheduled() error {
 	f.t.Helper()
 	_, err := f.invoke(lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{PinCode: pinPtr("1234")})
@@ -356,7 +356,7 @@ func (f *lockFixture) unlock(code string) error {
 	return err
 }
 
-// userStatus is userStatusOf (DoorLockServerTest.ts:266-268).
+// userStatus is userStatusOf (DoorLockServerTest.ts:270-272).
 func (f *lockFixture) userStatus() lockdef.UserStatusEnum {
 	u, ok := f.srv.User(1)
 	if !ok {
@@ -454,7 +454,7 @@ func decodeEvent[T any, P interface {
 	return v
 }
 
-// operationErrors is operationErrorsOf (DoorLockServerTest.ts:280-282).
+// operationErrors is operationErrorsOf (DoorLockServerTest.ts:284-286).
 func (ev lockEvents) operationErrors() []lockdef.OperationErrorEnum {
 	out := make([]lockdef.OperationErrorEnum, 0, len(ev.errors))
 	for _, e := range ev.errors {
@@ -463,7 +463,7 @@ func (ev lockEvents) operationErrors() []lockdef.OperationErrorEnum {
 	return out
 }
 
-// expectScheduledDenial is DoorLockServerTest.ts:284-290: the unlock is
+// expectScheduledDenial is DoorLockServerTest.ts:288-294: the unlock is
 // refused and the one error event names the reason and user 1.
 func (f *lockFixture) expectScheduledDenial(want lockdef.OperationErrorEnum) {
 	f.t.Helper()
@@ -477,7 +477,7 @@ func (f *lockFixture) expectScheduledDenial(want lockdef.OperationErrorEnum) {
 	}
 }
 
-// modifyUser is DoorLockServerTest.ts:292-304.
+// modifyUser is DoorLockServerTest.ts:296-308.
 func (f *lockFixture) modifyUser(userName *string, userStatus *lockdef.UserStatusEnum) {
 	f.t.Helper()
 	req := lockdef.SetUserRequest{
@@ -519,14 +519,14 @@ func (f *lockFixture) stepWallClock(d time.Duration) {
 // now is Time.nowMs as the lock reads it.
 func (f *lockFixture) now() time.Time { return f.site.Clock().Now() }
 
-// currentLocal is DoorLockServerTest.ts:156-164 before a site exists:
+// currentLocal is DoorLockServerTest.ts:160-168 before a site exists:
 // every site's clock starts at fabrictest.DefaultStart, as every matter.js
 // case starts at MockTime's.
 func currentLocal() (day time.Weekday, hour int, epochS int64) {
 	return localAt(fabrictest.DefaultStart)
 }
 
-// currentLocal is DoorLockServerTest.ts:156-164 on the fixture's clock.
+// currentLocal is DoorLockServerTest.ts:160-168 on the fixture's clock.
 func (f *lockFixture) currentLocal() (day time.Weekday, hour int, epochS int64) {
 	return localAt(f.now())
 }

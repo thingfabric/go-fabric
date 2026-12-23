@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/CommissioningWindowLifetimeTest.ts
-// at 862ad75f: the node's own window restarted and kept across its old
+// at effbe2151: the node's own window restarted and kept across its old
 // timer, concurrent administrator windows, a close callback opening the next
 // window, and an administrator's window the node's own does not replace.
 //
@@ -24,8 +24,9 @@
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen and
 // TestCommissioningWindow_RevokeWindow_OnOpenWindow_StatusReturnsToClosed.
 //
-// "replaces a window the node opened itself with an administrator's basic
-// window" is commissioning_window_basic_parity_matterjs_test.go (phase 36:
+// The case of an administrator's basic window (openBasicCommissioningWindow,
+// CommissioningWindowLifetimeTest.ts:157-175) is in
+// commissioning_window_basic_parity_matterjs_test.go (phase 36:
 // the Basic feature is node.Commissioning.BasicCommissioning).
 // Missing (register): "refuses a window the node opens while an
 // administrator's window is still opening" and "opens no window once the
@@ -136,7 +137,7 @@ func openCommissioningWindow(t *testing.T, p *fabrictest.Pair) error {
 	return err
 }
 
-// isBusy is expectBusy (:59-62): FAILURE with the cluster status Busy (2).
+// isBusy is expectBusy (CommissioningWindowLifetimeTest.ts:59-62): FAILURE with the cluster status Busy (2).
 func isBusy(err error) bool {
 	var se *interaction.StatusError
 	return errors.As(err, &se) && se.Status == contract.StatusFailure && se.ClusterStatus != nil && *se.ClusterStatus == 0x02

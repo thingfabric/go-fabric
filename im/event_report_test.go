@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -672,7 +672,7 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 		EventID:  0x01,
 		Payload:  uint8(1),
 	})
-	got := buildEventReports(nil, log, nil)
+	got := buildEventReports(nil, log, 0)
 	if got != nil {
 		t.Errorf("expected nil for empty paths, got %v", got)
 	}
@@ -686,7 +686,7 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 func TestBuildEventReports_OneEvent(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
-	num := log.AppendRecord(EventRecord{
+	num := appended(log, EventRecord{
 		Priority: EventPriorityCritical,
 		Endpoint: 3,
 		Cluster:  0x003B,
@@ -701,7 +701,7 @@ func TestBuildEventReports_OneEvent(t *testing.T) {
 			Event: 0x02, HasEvent: true,
 		},
 	}
-	got := buildEventReports(paths, log, nil)
+	got := buildEventReports(paths, log, 0)
 	if len(got) != 1 {
 		t.Fatalf("expected 1 EventReport, got %d", len(got))
 	}
@@ -728,7 +728,7 @@ func TestBuildEventReports_OneEvent(t *testing.T) {
 // is queried separately, so without a final sort the output is a
 // sequence of independently ascending runs. matter.js collects the
 // allowed paths first and then walks the occurrence store once
-// (packages/protocol/src/action/server/EventReadResponse.ts:334
+// (packages/protocol/src/action/server/EventReadResponse.ts:335
 // #readAllowedEvents), which is globally ascending by construction.
 func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 	t.Parallel()
@@ -749,7 +749,7 @@ func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 		{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x01, HasEvent: true},
 		{Endpoint: 2, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x01, HasEvent: true},
 	}
-	got := buildEventReports(paths, log, nil)
+	got := buildEventReports(paths, log, 0)
 	if len(got) != 4 {
 		t.Fatalf("expected 4 EventReports, got %d", len(got))
 	}

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — the order of its steps is the behaviour, held by TestParityMatterJS_Thermostat_ReconcileSequences.
 
 package thermo
 
@@ -17,110 +19,84 @@ import (
 )
 
 // setpointState is the part of the Thermostat state the setpoint and
-// setpoint-limit writes reconcile: a value copy, so a write is tried on a
-// candidate and committed only when the result is valid.
+// setpoint-limit writes reconcile, in 0.01 °C: a value, so a write is tried
+// on a copy and the copy stored only when the result is valid
+// ([ThermostatServer.commitSetpoints]).
 //
-// Mirrors matter.js packages/node/src/behaviors/thermostat/
+// Ported from matter.js packages/node/src/behaviors/thermostat/
 // ThermostatServer.ts — #reconcileSetpoints and its helpers
 // (#fixUserLimits, #fixLimitDeadband, #fixSetpointRange,
 // #setpointsValid), themselves ports of chip's FixUserLimits /
 // FixUserLimitDeadband / FixRange.
 type setpointState struct {
+	heat, cool modeSetpoints
+	auto       bool
 	// occ is the Occupancy feature: the Unoccupied setpoints take part
 	// (matter.js #setpointViolation and #fixSetpoints skip them without
-	// it, ThermostatServer.ts:1400-1402, :1536-1539 at db91886c).
-	heat, cool, auto, occ bool
-	// deadband is MinSetpointDeadBand in the setpoints' 0.01 °C unit
-	// (matter.js setpointDeadBand: minSetpointDeadBand * 10; 0 without
-	// AUTO).
+	// it, ThermostatServer.ts:1392-1394, :1528-1531 at effbe2151).
+	occ bool
+	// deadband is MinSetpointDeadBand (matter.js setpointDeadBand:
+	// minSetpointDeadBand * 10; 0 without AUTO).
 	deadband int
-
-	absMinHeat, absMaxHeat int
-	absMinCool, absMaxCool int
-	minHeat, maxHeat       int
-	minCool, maxCool       int
-	occupHeat, occupCool   int
-	unoccHeat, unoccCool   int
 }
 
-// Setpoint and limit attribute names, as the reconcile's "changed" set
-// carries them (matter.js uses the state property names).
+// modeSetpoints are the limits and setpoints of heating or of cooling.
+type modeSetpoints struct {
+	served         bool // the mode's feature
+	absMin, absMax int
+	min, max       int // the user limits
+	// occupied and unoccupied are the setpoints; the second is served with
+	// OCC only.
+	occupied, unoccupied int
+}
+
+// setpointRole is what a setpoint or limit attribute stands for.
+type setpointRole struct {
+	heat bool
+	kind setpointKind
+}
+
+type setpointKind uint8
+
 const (
-	spOccupiedHeating = "occupiedHeatingSetpoint"
-	spOccupiedCooling = "occupiedCoolingSetpoint"
-	spUnoccHeating    = "unoccupiedHeatingSetpoint"
-	spUnoccCooling    = "unoccupiedCoolingSetpoint"
-	spMinHeatLimit    = "minHeatSetpointLimit"
-	spMaxHeatLimit    = "maxHeatSetpointLimit"
-	spMinCoolLimit    = "minCoolSetpointLimit"
-	spMaxCoolLimit    = "maxCoolSetpointLimit"
+	absMinLimit setpointKind = iota
+	absMaxLimit
+	userMinLimit
+	userMaxLimit
+	occupiedSetpoint
+	unoccupiedSetpoint
 )
 
-func (s *ThermostatServer) setpointState() setpointState {
-	st := setpointState{
-		heat:       s.features&tdef.FeatureHeating != 0,
-		cool:       s.features&tdef.FeatureCooling != 0,
-		auto:       s.features&tdef.FeatureAutoMode != 0,
-		occ:        s.features&tdef.FeatureOccupancy != 0,
-		absMinHeat: int(s.absMinHeat), absMaxHeat: int(s.absMaxHeat),
-		absMinCool: int(s.absMinCool), absMaxCool: int(s.absMaxCool),
-		minHeat: int(s.minHeat), maxHeat: int(s.maxHeat),
-		minCool: int(s.minCool), maxCool: int(s.maxCool),
-		occupHeat: int(s.occupHeat), occupCool: int(s.occupCool),
-		unoccHeat: int(s.unoccHeat), unoccCool: int(s.unoccCool),
-	}
-	if st.auto {
-		st.deadband = int(s.minSetpointDeadBand) * 10
-	}
-	return st
+// setpoint reports whether the attribute is a setpoint, not a limit.
+func (r setpointRole) setpoint() bool { return r.kind >= occupiedSetpoint }
+
+// absolute reports whether the attribute is an absolute limit.
+func (r setpointRole) absolute() bool { return r.kind <= absMaxLimit }
+
+var setpointRoles = map[datatype.AttributeID]setpointRole{
+	tdef.AttrAbsMinHeatSetpointLimit:   {true, absMinLimit},
+	tdef.AttrAbsMaxHeatSetpointLimit:   {true, absMaxLimit},
+	tdef.AttrAbsMinCoolSetpointLimit:   {false, absMinLimit},
+	tdef.AttrAbsMaxCoolSetpointLimit:   {false, absMaxLimit},
+	tdef.AttrMinHeatSetpointLimit:      {true, userMinLimit},
+	tdef.AttrMaxHeatSetpointLimit:      {true, userMaxLimit},
+	tdef.AttrMinCoolSetpointLimit:      {false, userMinLimit},
+	tdef.AttrMaxCoolSetpointLimit:      {false, userMaxLimit},
+	tdef.AttrOccupiedHeatingSetpoint:   {true, occupiedSetpoint},
+	tdef.AttrOccupiedCoolingSetpoint:   {false, occupiedSetpoint},
+	tdef.AttrUnoccupiedHeatingSetpoint: {true, unoccupiedSetpoint},
+	tdef.AttrUnoccupiedCoolingSetpoint: {false, unoccupiedSetpoint},
 }
 
-// assign sets the setpoint or user limit attrID to v.
-func (st *setpointState) assign(attrID datatype.AttributeID, v int) {
-	switch attrID {
-	case thermoAttrOccupiedHeatingSetpoint:
-		st.occupHeat = v
-	case thermoAttrOccupiedCoolingSetpoint:
-		st.occupCool = v
-	case thermoAttrUnoccupiedHeatingSetpoint:
-		st.unoccHeat = v
-	case thermoAttrUnoccupiedCoolingSetpoint:
-		st.unoccCool = v
-	case thermoAttrMinHeatSetpointLimit:
-		st.minHeat = v
-	case thermoAttrMaxHeatSetpointLimit:
-		st.maxHeat = v
-	case thermoAttrMinCoolSetpointLimit:
-		st.minCool = v
-	case thermoAttrMaxCoolSetpointLimit:
-		st.maxCool = v
-	}
-}
-
-// value is the setpoint attrID (Occupied or Unoccupied, Heating or
-// Cooling).
-func (st *setpointState) value(attrID datatype.AttributeID) int {
-	switch attrID {
-	case thermoAttrOccupiedHeatingSetpoint:
-		return st.occupHeat
-	case thermoAttrUnoccupiedHeatingSetpoint:
-		return st.unoccHeat
-	case thermoAttrUnoccupiedCoolingSetpoint:
-		return st.unoccCool
-	}
-	return st.occupCool
-}
-
-// setpoint is the heating or cooling setpoint of the occupied or the
-// unoccupied pair.
-func (st *setpointState) setpoint(heat, unoccupied bool) int {
-	return st.value(setpointAttr(heat, unoccupied))
-}
-
-// setSetpoint sets the heating or cooling setpoint of the occupied or the
-// unoccupied pair.
-func (st *setpointState) setSetpoint(heat, unoccupied bool, v int) {
-	st.assign(setpointAttr(heat, unoccupied), v)
+// setpointAttrs are the attributes of setpointRoles in the order a change is
+// stored, told to the [Sink] and logged in: the limits, then the setpoints.
+var setpointAttrs = []datatype.AttributeID{
+	tdef.AttrAbsMinHeatSetpointLimit, tdef.AttrAbsMaxHeatSetpointLimit,
+	tdef.AttrAbsMinCoolSetpointLimit, tdef.AttrAbsMaxCoolSetpointLimit,
+	tdef.AttrMinHeatSetpointLimit, tdef.AttrMaxHeatSetpointLimit,
+	tdef.AttrMinCoolSetpointLimit, tdef.AttrMaxCoolSetpointLimit,
+	tdef.AttrOccupiedHeatingSetpoint, tdef.AttrOccupiedCoolingSetpoint,
+	tdef.AttrUnoccupiedHeatingSetpoint, tdef.AttrUnoccupiedCoolingSetpoint,
 }
 
 // setpointAttr is the attribute of the heating or cooling setpoint of the
@@ -128,197 +104,190 @@ func (st *setpointState) setSetpoint(heat, unoccupied bool, v int) {
 func setpointAttr(heat, unoccupied bool) datatype.AttributeID {
 	switch {
 	case heat && unoccupied:
-		return thermoAttrUnoccupiedHeatingSetpoint
+		return tdef.AttrUnoccupiedHeatingSetpoint
 	case heat:
-		return thermoAttrOccupiedHeatingSetpoint
+		return tdef.AttrOccupiedHeatingSetpoint
 	case unoccupied:
-		return thermoAttrUnoccupiedCoolingSetpoint
+		return tdef.AttrUnoccupiedCoolingSetpoint
 	}
-	return thermoAttrOccupiedCoolingSetpoint
+	return tdef.AttrOccupiedCoolingSetpoint
+}
+
+// userLimitAttrs are the attributes of the heating or cooling user limits.
+func userLimitAttrs(heat bool) (minID, maxID datatype.AttributeID) {
+	if heat {
+		return tdef.AttrMinHeatSetpointLimit, tdef.AttrMaxHeatSetpointLimit
+	}
+	return tdef.AttrMinCoolSetpointLimit, tdef.AttrMaxCoolSetpointLimit
+}
+
+// setpointName is the attribute's name in the error texts, the
+// name of the state property.
+func setpointName(id datatype.AttributeID) string {
+	name := tdef.Definition.Attribute(id).Name
+	return strings.ToLower(name[:1]) + name[1:]
+}
+
+// mode are the heating or the cooling values.
+func (st *setpointState) mode(heat bool) *modeSetpoints {
+	if heat {
+		return &st.heat
+	}
+	return &st.cool
+}
+
+// at is where st holds the attribute id of setpointRoles.
+func (st *setpointState) at(id datatype.AttributeID) *int {
+	r := setpointRoles[id]
+	m := st.mode(r.heat)
+	switch r.kind {
+	case absMinLimit:
+		return &m.absMin
+	case absMaxLimit:
+		return &m.absMax
+	case userMinLimit:
+		return &m.min
+	case userMaxLimit:
+		return &m.max
+	case occupiedSetpoint:
+		return &m.occupied
+	default:
+		return &m.unoccupied
+	}
+}
+
+// setpoint is where the heating or cooling setpoint of the occupied or the
+// unoccupied pair is held.
+func (st *setpointState) setpoint(heat, unoccupied bool) *int {
+	return st.at(setpointAttr(heat, unoccupied))
 }
 
 // assignMoved is st with every setpoint of set that next moves against
 // cur assigned next's value, reconciled with those setpoints as the
 // changed ones, in set's order.
 func (st setpointState) assignMoved(cur, next setpointState, set []datatype.AttributeID) (setpointState, error) {
-	var keys []string
+	var moved []datatype.AttributeID
 	for _, id := range set {
-		if v := next.value(id); v != cur.value(id) {
-			st.assign(id, v)
-			keys = append(keys, setpointKeyOf(id))
+		if v := *next.at(id); v != *cur.at(id) {
+			*st.at(id) = v
+			moved = append(moved, id)
 		}
 	}
-	for _, key := range keys {
-		if err := st.reconcile(key); err != nil {
+	for _, id := range moved {
+		if err := st.reconcile(id); err != nil {
 			return st, err
 		}
 	}
 	return st, nil
 }
 
-// setpointKeyOf is the reconcile key of the setpoint attrID.
-func setpointKeyOf(attrID datatype.AttributeID) string {
-	switch attrID {
-	case thermoAttrOccupiedHeatingSetpoint:
-		return spOccupiedHeating
-	case thermoAttrUnoccupiedHeatingSetpoint:
-		return spUnoccHeating
-	case thermoAttrUnoccupiedCoolingSetpoint:
-		return spUnoccCooling
-	}
-	return spOccupiedCooling
-}
-
-// setpointKey is the reconcile key of the heating or cooling setpoint of
-// the occupied or the unoccupied pair.
-func setpointKey(heat, unoccupied bool) string {
-	switch {
-	case heat && unoccupied:
-		return spUnoccHeating
-	case heat:
-		return spOccupiedHeating
-	case unoccupied:
-		return spUnoccCooling
-	}
-	return spOccupiedCooling
-}
-
-// commit stores st and returns the attributes whose value it changed.
+// commitSetpoints makes st the server's and returns the attributes whose
+// value it changed, in setpointAttrs' order. The caller holds s.mu.
 func (s *ThermostatServer) commitSetpoints(st setpointState) []datatype.AttributeID {
 	var changed []datatype.AttributeID
-	set := func(dst *int16, v int, id datatype.AttributeID) {
-		if int(*dst) != v {
-			s.queueSetpointEventLocked(id, *dst, int16(v)) //nolint:gosec // reconciled values stay within the int16 absolute limits
-			*dst = int16(v)                                //nolint:gosec // reconciled values stay within the int16 absolute limits
+	for _, id := range setpointAttrs {
+		if was, is := wireSetpoint(*s.setpoints.at(id)), wireSetpoint(*st.at(id)); was != is {
+			s.queueSetpointEventLocked(id, was, is)
 			changed = append(changed, id)
 		}
 	}
-	set(&s.minHeat, st.minHeat, thermoAttrMinHeatSetpointLimit)
-	set(&s.maxHeat, st.maxHeat, thermoAttrMaxHeatSetpointLimit)
-	set(&s.minCool, st.minCool, thermoAttrMinCoolSetpointLimit)
-	set(&s.maxCool, st.maxCool, thermoAttrMaxCoolSetpointLimit)
-	set(&s.occupHeat, st.occupHeat, thermoAttrOccupiedHeatingSetpoint)
-	set(&s.occupCool, st.occupCool, thermoAttrOccupiedCoolingSetpoint)
-	set(&s.unoccHeat, st.unoccHeat, thermoAttrUnoccupiedHeatingSetpoint)
-	set(&s.unoccCool, st.unoccCool, thermoAttrUnoccupiedCoolingSetpoint)
+	s.setpoints = st
 	return changed
 }
 
-// setpointDiff lists what next changes against cur, in commitSetpoints'
+// wireSetpoint is a value of a setpointState as the attribute carries it:
+// what was given is an int16, and reconciled values stay within the
+// absolute limits.
+func wireSetpoint(v int) int16 { return int16(v) } //nolint:gosec // see above
+
+// setpointDiff lists what next changes against cur, in setpointAttrs'
 // order.
 func setpointDiff(cur, next setpointState) []tdef.SetpointChange {
 	var out []tdef.SetpointChange
-	add := func(was, is int, id datatype.AttributeID) {
-		if was != is {
-			out = append(out, tdef.SetpointChange{AttrID: id, Value: int16(is)}) //nolint:gosec // reconciled values stay within the int16 absolute limits
+	for _, id := range setpointAttrs {
+		if v := *next.at(id); v != *cur.at(id) {
+			out = append(out, tdef.SetpointChange{AttrID: id, Value: wireSetpoint(v)})
 		}
 	}
-	add(cur.minHeat, next.minHeat, thermoAttrMinHeatSetpointLimit)
-	add(cur.maxHeat, next.maxHeat, thermoAttrMaxHeatSetpointLimit)
-	add(cur.minCool, next.minCool, thermoAttrMinCoolSetpointLimit)
-	add(cur.maxCool, next.maxCool, thermoAttrMaxCoolSetpointLimit)
-	add(cur.occupHeat, next.occupHeat, thermoAttrOccupiedHeatingSetpoint)
-	add(cur.occupCool, next.occupCool, thermoAttrOccupiedCoolingSetpoint)
-	add(cur.unoccHeat, next.unoccHeat, thermoAttrUnoccupiedHeatingSetpoint)
-	add(cur.unoccCool, next.unoccCool, thermoAttrUnoccupiedCoolingSetpoint)
 	return out
-}
-
-func (st *setpointState) userLimits(heat bool) (minV, maxV int) {
-	if heat {
-		return st.minHeat, st.maxHeat
-	}
-	return st.minCool, st.maxCool
 }
 
 // effectiveLimits is matter.js heatSetpointMinimum / …Maximum: the user
 // limit, bounded by the absolute one.
-func (st *setpointState) effectiveLimits(heat bool) (minV, maxV int) {
-	if heat {
-		return max(st.minHeat, st.absMinHeat), min(st.maxHeat, st.absMaxHeat)
-	}
-	return max(st.minCool, st.absMinCool), min(st.maxCool, st.absMaxCool)
+func (m *modeSetpoints) effectiveLimits() (minV, maxV int) {
+	return max(m.min, m.absMin), min(m.max, m.absMax)
 }
 
-// assertLimitWithinAbs is matter.js #assertLimitWithinAbs
-// (ThermostatServer.ts:1353-1360 at db91886c): a written user setpoint limit
-// outside its own mode's absolute range is a hard CONSTRAINT_ERROR (chip
-// ChangeLimits). The text is matter.js's.
-func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
-	absMin, absMax := st.absMinCool, st.absMaxCool
-	scope := "Cool"
+// scope names the mode in the error texts.
+func scope(heat bool) string {
 	if heat {
-		absMin, absMax, scope = st.absMinHeat, st.absMaxHeat, "Heat"
+		return "Heat"
 	}
-	if v < absMin || v > absMax {
-		return spec.Errorf(contract.StatusConstraintError, "%sSetpointLimit (%d) must be within absolute limits [%d, %d]", scope, v, absMin, absMax)
+	return "Cool"
+}
+
+// assertLimitWithinAbs answers CONSTRAINT_ERROR to a written limit outside
+// [absMin, absMax]; the reconcile comes after it. Mirrors matter.js
+// #assertLimitWithinAbs (ThermostatServer.ts:1345-1352 at effbe2151) and
+// chip's ChangeLimits.
+func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
+	if m := st.mode(heat); v < m.absMin || v > m.absMax {
+		return spec.Errorf(contract.StatusConstraintError, "%sSetpointLimit %d outside the absolute limits [%d, %d]", scope(heat), v, m.absMin, m.absMax)
 	}
 	return nil
 }
 
 // assertSetpointWithinLimits is matter.js #assertSetpointWithinLimits
-// (ThermostatServer.ts:1334-1347 at db91886c): a directly written setpoint
-// within the effective limits. The text is matter.js's.
+// (ThermostatServer.ts:1326-1339 at effbe2151): a directly written setpoint
+// within the effective limits.
 //
 // A setpoint or SystemMode write that violates limit constraints answers
 // CONSTRAINT_ERROR. Mirrors matter.js
 // ThermostatServer.ts:#assertSetpointWithinLimits and
 // #assertSystemModeChanging which both throw ConstraintErrorError.
 func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int) error {
-	lo, hi := st.effectiveLimits(heat)
-	scope, kind := "Cool", "Occupied"
-	if heat {
-		scope = "Heat"
-	}
+	lo, hi := st.mode(heat).effectiveLimits()
+	mode, kind := scope(heat), "Occupied"
 	if unoccupied {
 		kind = "Unoccupied"
 	}
 	if v < lo {
-		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint (%d) must be greater than or equal to min%sSetpointLimit (%d)", scope, kind, v, scope, lo)
+		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint %d below min%sSetpointLimit %d", mode, kind, v, mode, lo)
 	}
 	if v > hi {
-		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, kind, v, scope, hi)
+		return spec.Errorf(contract.StatusConstraintError, "%s%sSetpoint %d above max%sSetpointLimit %d", mode, kind, v, mode, hi)
 	}
 	return nil
 }
 
 // assertUserSetpointLimits is matter.js #assertUserSetpointLimits
-// (ThermostatServer.ts:1274-1297 at db91886c): an absolute limit a device
+// (ThermostatServer.ts:1266-1289 at effbe2151): an absolute limit a device
 // changes keeps absMin <= min <= max <= absMax. The texts are matter.js's.
 func (st *setpointState) assertUserSetpointLimits(heat bool) error {
-	scope, absMin, absMax := "Cool", st.absMinCool, st.absMaxCool
-	if heat {
-		scope, absMin, absMax = "Heat", st.absMinHeat, st.absMaxHeat
-	}
-	minV, maxV := st.userLimits(heat)
+	m, mode := st.mode(heat), scope(heat)
 	switch {
-	case absMin > minV:
-		return spec.Errorf(contract.StatusConstraintError, "absMin%sSetpointLimit (%d) must be less than or equal to min%sSetpointLimit (%d)", scope, absMin, scope, minV)
-	case minV > maxV:
-		return spec.Errorf(contract.StatusConstraintError, "min%sSetpointLimit (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, minV, scope, maxV)
-	case maxV > absMax:
-		return spec.Errorf(contract.StatusConstraintError, "max%sSetpointLimit (%d) must be less than or equal to absMax%sSetpointLimit (%d)", scope, maxV, scope, absMax)
+	case m.absMin > m.min:
+		return spec.Errorf(contract.StatusConstraintError, "absMin%sSetpointLimit %d above min%sSetpointLimit %d", mode, m.absMin, mode, m.min)
+	case m.min > m.max:
+		return spec.Errorf(contract.StatusConstraintError, "min%sSetpointLimit %d above max%sSetpointLimit %d", mode, m.min, mode, m.max)
+	case m.max > m.absMax:
+		return spec.Errorf(contract.StatusConstraintError, "max%sSetpointLimit %d above absMax%sSetpointLimit %d", mode, m.max, mode, m.absMax)
 	}
 	return nil
 }
 
-// changedKeys is the reconcile's "changed" set: the state keys whose
-// value the reconcile preserves, moving the others (matter.js passes a
-// Set<string> of state property names).
-type changedKeys []string
+// changedSet is the reconcile's "changed" set: the attributes whose value
+// the reconcile preserves, moving the others (matter.js passes the names of
+// the state properties).
+type changedSet []datatype.AttributeID
 
-func (c changedKeys) has(keys ...string) bool {
-	for _, k := range keys {
-		if slices.Contains(c, k) {
-			return true
-		}
-	}
-	return false
+func (c changedSet) has(ids ...datatype.AttributeID) bool {
+	return slices.ContainsFunc(ids, func(id datatype.AttributeID) bool { return slices.Contains(c, id) })
 }
 
 // violation describes the first violated setpoint invariant, "" when all
 // hold. Mirrors matter.js packages/node/src/behaviors/thermostat/
-// ThermostatServer.ts:1385-1430 at db91886c (#setpointViolation, chip
+// ThermostatServer.ts:1377-1422 at effbe2151 (#setpointViolation, chip
 // Setpoints::Valid()): per served mode, ordered absolute limits, user
 // limits ordered and nested in them, the occupied — and with OCC the
 // unoccupied — setpoint within the user limits; with AUTO, the deadband
@@ -326,38 +295,41 @@ func (c changedKeys) has(keys ...string) bool {
 // are matter.js's.
 func (st *setpointState) violation() string {
 	for _, heat := range []bool{true, false} {
-		if (heat && !st.heat) || (!heat && !st.cool) {
+		m, mode := st.mode(heat), scope(heat)
+		if !m.served {
 			continue
 		}
-		scope, absMin, absMax := "Cool", st.absMinCool, st.absMaxCool
-		if heat {
-			scope, absMin, absMax = "Heat", st.absMinHeat, st.absMaxHeat
+		if m.absMin > m.absMax {
+			return fmt.Sprintf("absMin%sSetpointLimit (%d) is above absMax%sSetpointLimit (%d)", mode, m.absMin, mode, m.absMax)
 		}
-		if absMin > absMax {
-			return fmt.Sprintf("absMin%sSetpointLimit (%d) is above absMax%sSetpointLimit (%d)", scope, absMin, scope, absMax)
-		}
-		minV, maxV := st.userLimits(heat)
-		if minV > maxV || minV < absMin || maxV > absMax {
-			return fmt.Sprintf("%s setpoint limits [%d, %d] are not ordered within absolute limits [%d, %d]", scope, minV, maxV, absMin, absMax)
+		if m.min > m.max || m.min < m.absMin || m.max > m.absMax {
+			return fmt.Sprintf("%s setpoint limits [%d, %d] against absolute limits [%d, %d]", mode, m.min, m.max, m.absMin, m.absMax)
 		}
 		for _, unocc := range st.pairs() {
-			if v := st.setpoint(heat, unocc); v < minV || v > maxV {
-				return fmt.Sprintf("%s (%d) is outside %s setpoint limits [%d, %d]", setpointKey(heat, unocc), v, scope, minV, maxV)
+			if v := *st.setpoint(heat, unocc); v < m.min || v > m.max {
+				return fmt.Sprintf("%s (%d) is outside %s setpoint limits [%d, %d]", setpointName(setpointAttr(heat, unocc)), v, mode, m.min, m.max)
 			}
 		}
 	}
-	if st.auto {
-		if st.maxCool-st.maxHeat < st.deadband {
-			return fmt.Sprintf("maxCoolSetpointLimit (%d) - maxHeatSetpointLimit (%d) is below the deadband (%d)", st.maxCool, st.maxHeat, st.deadband)
+	if !st.auto {
+		return ""
+	}
+	tooClose := func(coolID, heatID datatype.AttributeID) string {
+		cool, heat := *st.at(coolID), *st.at(heatID)
+		if cool-heat >= st.deadband {
+			return ""
 		}
-		if st.minCool-st.minHeat < st.deadband {
-			return fmt.Sprintf("minCoolSetpointLimit (%d) - minHeatSetpointLimit (%d) is below the deadband (%d)", st.minCool, st.minHeat, st.deadband)
-		}
-		for _, unocc := range st.pairs() {
-			heat, cool := st.setpoint(true, unocc), st.setpoint(false, unocc)
-			if cool-heat < st.deadband {
-				return fmt.Sprintf("%s (%d) - %s (%d) is below the deadband (%d)", setpointKey(false, unocc), cool, setpointKey(true, unocc), heat, st.deadband)
-			}
+		return fmt.Sprintf("%s (%d) - %s (%d) is below the deadband (%d)", setpointName(coolID), cool, setpointName(heatID), heat, st.deadband)
+	}
+	if v := tooClose(tdef.AttrMaxCoolSetpointLimit, tdef.AttrMaxHeatSetpointLimit); v != "" {
+		return v
+	}
+	if v := tooClose(tdef.AttrMinCoolSetpointLimit, tdef.AttrMinHeatSetpointLimit); v != "" {
+		return v
+	}
+	for _, unocc := range st.pairs() {
+		if v := tooClose(setpointAttr(false, unocc), setpointAttr(true, unocc)); v != "" {
+			return v
 		}
 	}
 	return ""
@@ -375,59 +347,43 @@ func (st *setpointState) pairs() []bool {
 // reconcile is matter.js #reconcileSetpoints: repair what a write left
 // inconsistent by moving the values the write did not touch, and refuse
 // with ConstraintError when no repair fits.
-func (st *setpointState) reconcile(changed string) error {
+func (st *setpointState) reconcile(changed datatype.AttributeID) error {
 	violation := st.violation()
 	if violation == "" {
 		return nil
 	}
-	st.fixSetpoints(changedKeys{changed})
+	st.fixSetpoints(changedSet{changed})
 	if remaining := st.violation(); remaining != "" {
-		return spec.Errorf(contract.StatusConstraintError, "thermo: setpoints could not be reconciled within the configured limits: %s; after adjusting, %s", violation, remaining)
+		return spec.Errorf(contract.StatusConstraintError, "thermo: no adjustment satisfies the configured limits: %s; adjusted, still %s", violation, remaining)
 	}
 	return nil
 }
 
-// reconcileInitial repairs a configuration that violates the setpoint
-// invariants, preferring the heating side (the cooling side without HEAT):
-// the kept side's user limits and occupied setpoint and
-// MinCoolSetpointLimit are the "changed" set, so the other side moves
-// first. It returns the violation found ("" when the configuration was
-// valid) and the adjustments as "key before -> after"; an error when a
-// violation remains. Mirrors matter.js db91886c packages/node/src/
-// behaviors/thermostat/ThermostatServer.ts:1482-1509
+// reconcileInitial runs the reconcile of a write over the configuration, as
+// if one side had been written, heating, or cooling on a server without HEAT:
+// its user limits and occupied setpoint and MinCoolSetpointLimit are the
+// "changed" set. It returns the violation found ("" when the configuration
+// was valid) and the adjustments as "key before -> after"; an error when a
+// violation remains. Mirrors matter.js effbe2151
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints). The changed set names the kept side's
-// unoccupied setpoint too; without OCC it takes no part
-// ([setpointState] occ).
+// unoccupied setpoint too; without OCC it takes no part ([setpointState]
+// occ).
 func (st *setpointState) reconcileInitial() (violation string, adjusted []string, err error) {
 	violation = st.violation()
 	if violation == "" {
 		return "", nil, nil
 	}
 	before := *st
-	kept := "Heat"
-	occupied, unoccupied := spOccupiedHeating, spUnoccHeating
-	if !st.heat {
-		kept, occupied, unoccupied = "Cool", spOccupiedCooling, spUnoccCooling
-	}
-	st.fixSetpoints(changedKeys{"min" + kept + "SetpointLimit", "max" + kept + "SetpointLimit", occupied, unoccupied, spMinCoolLimit})
+	kept := st.heat.served // heating, or cooling without HEAT
+	minID, maxID := userLimitAttrs(kept)
+	st.fixSetpoints(changedSet{minID, maxID, setpointAttr(kept, false), setpointAttr(kept, true), tdef.AttrMinCoolSetpointLimit})
 	if remaining := st.violation(); remaining != "" {
 		return violation, nil, fmt.Errorf("%w: %s; after adjusting, %s", ErrSetpoints, violation, remaining)
 	}
-	for _, c := range []struct {
-		key     string
-		was, is int
-	}{
-		{spMinHeatLimit, before.minHeat, st.minHeat},
-		{spMaxHeatLimit, before.maxHeat, st.maxHeat},
-		{spMinCoolLimit, before.minCool, st.minCool},
-		{spMaxCoolLimit, before.maxCool, st.maxCool},
-		{spOccupiedHeating, before.occupHeat, st.occupHeat},
-		{spOccupiedCooling, before.occupCool, st.occupCool},
-		{spUnoccHeating, before.unoccHeat, st.unoccHeat},
-		{spUnoccCooling, before.unoccCool, st.unoccCool},
-	} {
-		if c.was != c.is {
-			adjusted = append(adjusted, fmt.Sprintf("%s %d -> %d", c.key, c.was, c.is))
+	for _, id := range setpointAttrs {
+		if was, is := *before.at(id), *st.at(id); was != is {
+			adjusted = append(adjusted, fmt.Sprintf("%s %d -> %d", setpointName(id), was, is))
 		}
 	}
 	return violation, adjusted, nil
@@ -437,130 +393,170 @@ func (st *setpointState) reconcileInitial() (violation string, adjusted []string
 // does.
 func adjustedText(adjusted []string) string { return strings.Join(adjusted, ", ") }
 
-// fixSetpoints is matter.js #fixSetpoints (ThermostatServer.ts:1525-1540
-// at db91886c): user limits, then the AUTO limit deadband (max, then min),
+// fixSetpoints is matter.js #fixSetpoints (ThermostatServer.ts:1517-1532
+// at effbe2151): user limits, then the AUTO limit deadband (max, then min),
 // then the occupied setpoint range and, with OCC, the unoccupied one.
-func (st *setpointState) fixSetpoints(changed changedKeys) {
-	if st.heat {
-		st.fixUserLimits(true, changed)
-	}
-	if st.cool {
-		st.fixUserLimits(false, changed)
+func (st *setpointState) fixSetpoints(changed changedSet) {
+	for _, heat := range []bool{true, false} {
+		if st.mode(heat).served {
+			st.fixUserLimits(heat, changed)
+		}
 	}
 	if st.auto {
 		st.fixLimitDeadband(true, changed)
 		st.fixLimitDeadband(false, changed)
 	}
-	st.fixSetpointRange(false, changed)
-	if st.occ {
-		st.fixSetpointRange(true, changed)
+	for _, unoccupied := range st.pairs() {
+		st.fixSetpointRange(unoccupied, changed)
 	}
 }
 
 // fixUserLimits is matter.js #fixUserLimits (chip FixUserLimits).
-func (st *setpointState) fixUserLimits(heat bool, changed changedKeys) {
-	absMin, absMax := st.absMinCool, st.absMaxCool
-	minP, maxP := &st.minCool, &st.maxCool
-	minKey, maxKey := spMinCoolLimit, spMaxCoolLimit
-	if heat {
-		absMin, absMax = st.absMinHeat, st.absMaxHeat
-		minP, maxP = &st.minHeat, &st.maxHeat
-		minKey, maxKey = spMinHeatLimit, spMaxHeatLimit
-	}
-	if absMin > absMax {
+func (st *setpointState) fixUserLimits(heat bool, changed changedSet) {
+	m := st.mode(heat)
+	if m.absMin > m.absMax {
 		return
 	}
-	if *minP < absMin || *minP > absMax {
-		*minP = absMin
+	if m.min < m.absMin || m.min > m.absMax {
+		m.min = m.absMin
 	}
-	if *maxP < absMin || *maxP > absMax {
-		*maxP = absMax
+	if m.max < m.absMin || m.max > m.absMax {
+		m.max = m.absMax
 	}
-	if *minP > *maxP {
-		switch {
-		case changed.has(minKey):
-			*maxP = *minP
-		case changed.has(maxKey):
-			*minP = *maxP
-		}
+	if m.min <= m.max {
+		return
+	}
+	switch minID, maxID := userLimitAttrs(heat); {
+	case changed.has(minID):
+		m.max = m.min
+	case changed.has(maxID):
+		m.min = m.max
 	}
 }
 
 // fixLimitDeadband is matter.js #fixLimitDeadband (chip
 // FixUserLimitDeadband) for the max (upper=true) or min limit pair.
-func (st *setpointState) fixLimitDeadband(upper bool, changed changedKeys) {
-	heatP, coolP := &st.minHeat, &st.minCool
+func (st *setpointState) fixLimitDeadband(upper bool, changed changedSet) {
+	heat, cool := &st.heat.min, &st.cool.min
+	heatEnd, coolEnd := st.heat.absMin, st.cool.absMin
 	if upper {
-		heatP, coolP = &st.maxHeat, &st.maxCool
+		heat, cool = &st.heat.max, &st.cool.max
+		heatEnd, coolEnd = st.heat.absMax, st.cool.absMax
 	}
-	dead := st.deadband
-	if *coolP-*heatP >= dead {
+	if *cool-*heat >= st.deadband {
 		return
 	}
 	switch {
-	case changed.has(spMinHeatLimit, spMaxHeatLimit):
-		newCool := *heatP + dead
-		if newCool >= st.absMinCool && newCool <= st.absMaxCool {
-			*coolP = newCool
-		} else {
-			pinned := st.absMinCool
-			if upper {
-				pinned = st.absMaxCool
-			}
-			*coolP = pinned
-			*heatP = pinned - dead
+	case changed.has(userLimits(true)...):
+		*cool = *heat + st.deadband
+		if *cool < st.cool.absMin || *cool > st.cool.absMax {
+			*cool, *heat = coolEnd, coolEnd-st.deadband
 		}
-	case changed.has(spMinCoolLimit, spMaxCoolLimit):
-		newHeat := *coolP - dead
-		if newHeat >= st.absMinHeat && newHeat <= st.absMaxHeat {
-			*heatP = newHeat
-		} else {
-			pinned := st.absMinHeat
-			if upper {
-				pinned = st.absMaxHeat
-			}
-			*heatP = pinned
-			*coolP = pinned + dead
+	case changed.has(userLimits(false)...):
+		*heat = *cool - st.deadband
+		if *heat < st.heat.absMin || *heat > st.heat.absMax {
+			*heat, *cool = heatEnd, heatEnd+st.deadband
 		}
 	}
 }
 
+// userLimits are the ids of userLimitAttrs, and of the setpoints named, as
+// the ids changedSet.has takes.
+func userLimits(heat bool, setpoints ...datatype.AttributeID) []datatype.AttributeID {
+	minID, maxID := userLimitAttrs(heat)
+	return append(setpoints, minID, maxID)
+}
+
 // fixSetpointRange is matter.js #fixSetpointRange (chip FixRange,
-// ThermostatServer.ts:1609-1650 at db91886c) for the occupied or the
+// ThermostatServer.ts:1601-1642 at effbe2151) for the occupied or the
 // unoccupied setpoints.
-func (st *setpointState) fixSetpointRange(unoccupied bool, changed changedKeys) {
-	heatKey, coolKey := setpointKey(true, unoccupied), setpointKey(false, unoccupied)
+func (st *setpointState) fixSetpointRange(unoccupied bool, changed changedSet) {
 	heat, cool := st.setpoint(true, unoccupied), st.setpoint(false, unoccupied)
-	if st.heat {
-		heat = min(max(heat, st.minHeat), st.maxHeat)
+	if st.heat.served {
+		*heat = st.heat.crop(*heat)
 	}
-	if st.cool {
-		cool = min(max(cool, st.minCool), st.maxCool)
+	if st.cool.served {
+		*cool = st.cool.crop(*cool)
 	}
-	defer func() {
-		st.setSetpoint(true, unoccupied, heat)
-		st.setSetpoint(false, unoccupied, cool)
-	}()
-	if !st.auto || cool-heat >= st.deadband {
+	if !st.auto || *cool-*heat >= st.deadband {
 		return
 	}
-	dead := st.deadband
 	switch {
-	case changed.has(heatKey, spMinHeatLimit, spMaxHeatLimit):
-		newCool := heat + dead
-		if newCool >= st.minCool && newCool <= st.maxCool {
-			cool = newCool
-		} else {
-			cool = st.maxCool
-			heat = st.maxCool - dead
+	case changed.has(userLimits(true, setpointAttr(true, unoccupied))...):
+		*cool = *heat + st.deadband
+		if !st.cool.holds(*cool) {
+			*cool, *heat = st.cool.max, st.cool.max-st.deadband
 		}
-	case changed.has(coolKey, spMinCoolLimit, spMaxCoolLimit):
-		newHeat := cool - dead
-		if newHeat >= st.minHeat && newHeat <= st.maxHeat {
-			heat = newHeat
-		} else {
-			heat = st.minHeat
-			cool = st.minHeat + dead
+	case changed.has(userLimits(false, setpointAttr(false, unoccupied))...):
+		*heat = *cool - st.deadband
+		if !st.heat.holds(*heat) {
+			*heat, *cool = st.heat.min, st.heat.min+st.deadband
 		}
 	}
 }
+
+// crop is v held to the user limits.
+func (m *modeSetpoints) crop(v int) int { return min(max(v, m.min), m.max) }
+
+// holds reports whether v lies within the user limits.
+func (m *modeSetpoints) holds(v int) bool { return v >= m.min && v <= m.max }
+
+// raiseLower is st with the setpoints in effect — the unoccupied pair when
+// unoccupied — moved by delta as SetpointRaiseLower moves them (matter.js
+// ThermostatServer.ts:406-492 at effbe2151), held to the user limits.
+// delta is in 0.01 °C.
+//
+// Both moves heating and cooling together: each one's overshoot past its
+// limit is computed and the more limiting one taken from both, so their
+// spacing, and with it the deadband, is kept (ThermostatServer.ts:421-438). Heat or Cool moves
+// one, and on an AUTO thermostat the other follows to keep the deadband or
+// the command is refused (:447-489). Under the AUTO invariants the follower
+// always fits ([setpointState.violation]); the refusal is matter.js's guard.
+func (st setpointState) raiseLower(mode tdef.SetpointRaiseLowerModeEnum, delta int, unoccupied bool) (setpointState, error) {
+	heat, cool := st.setpoint(true, unoccupied), st.setpoint(false, unoccupied)
+	refused := func(format string, args ...any) (setpointState, error) {
+		return st, spec.Errorf(contract.StatusInvalidCommand, "thermo: SetpointRaiseLower "+format, args...)
+	}
+	switch mode {
+	case tdef.SetpointRaiseLowerModeBoth:
+		switch {
+		case st.heat.served && st.cool.served:
+			c, h := *cool+delta, *heat+delta
+			over := c - st.cool.crop(c)
+			if o := h - st.heat.crop(h); absInt(over) <= absInt(o) {
+				over = o
+			}
+			*cool, *heat = st.cool.crop(c-over), st.heat.crop(h-over)
+		case st.cool.served:
+			*cool = st.cool.crop(*cool + delta)
+		default:
+			*heat = st.heat.crop(*heat + delta)
+		}
+	case tdef.SetpointRaiseLowerModeHeat:
+		if !st.heat.served {
+			return refused("mode=Heat requires HEAT feature")
+		}
+		*heat = st.heat.crop(*heat + delta)
+		if st.auto && *cool-*heat < st.deadband {
+			if *cool = *heat + st.deadband; !st.cool.holds(*cool) {
+				return refused("could not adjust the cooling setpoint to maintain the deadband")
+			}
+		}
+	case tdef.SetpointRaiseLowerModeCool:
+		if !st.cool.served {
+			return refused("mode=Cool requires COOL feature")
+		}
+		*cool = st.cool.crop(*cool + delta)
+		if st.auto && *cool-*heat < st.deadband {
+			if *heat = *cool - st.deadband; !st.heat.holds(*heat) {
+				return refused("could not adjust the heating setpoint to maintain the deadband")
+			}
+		}
+	default:
+		return refused("unsupported mode %d", mode)
+	}
+	return st, nil
+}
+
+// absInt is |x|.
+func absInt(x int) int { return max(x, -x) }

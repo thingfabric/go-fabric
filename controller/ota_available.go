@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller
 
@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -21,7 +22,7 @@ import (
 const otaAvailableKey = "controller.ota.available"
 
 // otaAvailableRecord is a kept update's JSON form: the peer, matter.js's
-// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at db91886c), and
+// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at effbe2151), and
 // what this module adds — the node's version the check found it against,
 // when, and the last failed check of its product
 // (BD-Matter-OTAManager-KnownUpdatesKept).
@@ -34,7 +35,7 @@ type otaAvailableRecord struct {
 	SoftwareVersionString string               `json:"softwareVersionString"`
 	ReleaseNotesURL       string               `json:"releaseNotesUrl,omitempty"`
 	SpecificationVersion  uint32               `json:"specificationVersion,omitempty"`
-	Source                string               `json:"source"`
+	Source                dcl.Source           `json:"source"`
 	NodeSoftwareVersion   uint32               `json:"nodeSoftwareVersion"`
 	CheckedAt             time.Time            `json:"checkedAt"`
 	CheckFailedAt         time.Time            `json:"checkFailedAt,omitzero"`

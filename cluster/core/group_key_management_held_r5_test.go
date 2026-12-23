@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -17,9 +18,13 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// gkmStoreNoLister is a memstore seen only through GroupStoreFacade: a
-// store that cannot enumerate its fabrics, so construction marks nothing.
-type gkmStoreNoLister struct{ GroupStoreFacade }
+// gkmStoreNoList is a store whose list of fabrics fails, so construction
+// marks nothing.
+type gkmStoreNoList struct{ GroupStoreFacade }
+
+func (gkmStoreNoList) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return nil, errors.New("the store is busy")
+}
 
 // TestGroupKeyManagementHeldMarkFromReadAndWrite (R5-test-5001): the
 // GroupKeyMap mark a fabric's removal is reported by is set and cleared by
@@ -27,8 +32,8 @@ type gkmStoreNoLister struct{ GroupStoreFacade }
 // construction — a fabric without rows at construction that writes
 // GroupKeyMap, or is bound by setGroupKeyMapping, and is removed is
 // reported; the same fabric after it wrote an empty list is not, and is
-// again once it writes rows; a fabric seen only by a read (a store that
-// cannot list fabrics) is reported.
+// again once it writes rows; a fabric seen only by a read (a store whose
+// list of fabrics failed) is reported.
 func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -130,7 +135,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: groupID, GroupKeySetID: keySet}); err != nil {
 			t.Fatal(err)
 		}
-		g, heard := newServer(t, gkmStoreNoLister{st})
+		g, heard := newServer(t, gkmStoreNoList{st})
 		if _, ok := g.MatterRead(wctx, attrGKM); !ok {
 			t.Fatal("the GroupKeyMap read failed")
 		}
@@ -145,7 +150,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: groupID, GroupKeySetID: keySet}); err != nil {
 			t.Fatal(err)
 		}
-		g, heard := newServer(t, gkmStoreNoLister{st})
+		g, heard := newServer(t, gkmStoreNoList{st})
 		remove(t, st)
 		dropReports(t, g, heard, nil)
 	})

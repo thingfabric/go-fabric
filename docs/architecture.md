@@ -52,7 +52,7 @@ transport/udp, transport/tcp   datagrams and framed streams
   → transport/message          message framing, counters
   → transport/mrp              reliability: acks, retransmissions
   → secure/channel             session keys, decryption, privacy
-  → bridge (receive, im_gate)  routing and the IM gates (§8.5.7-style)
+  → bridge (receive, im_gate)  routing and the IM gates (§8.2.4-style)
   → im                         Read | Write | Invoke | Subscribe | Timed
   → endpoint (dispatcher)      path → endpoint → cluster, ACL and privilege checks
   → cluster/...                a contract.ClusterServer

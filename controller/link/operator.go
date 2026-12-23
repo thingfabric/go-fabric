@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package link
 
@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
@@ -34,6 +35,9 @@ type Config struct {
 	// cancelled apply still withdraws what it wrote. Zero is
 	// [DefaultRollbackTimeout].
 	RollbackTimeout time.Duration
+	// Clock is the clock RollbackTimeout runs on, the one of the nodes'
+	// controller; nil is the system clock.
+	Clock clock.Clock
 }
 
 // Operator reads, applies and removes links on the nodes [Config].Nodes
@@ -43,6 +47,7 @@ type Config struct {
 type Operator struct {
 	nodes    func(datatype.NodeID) (*client.Node, bool)
 	rollback time.Duration
+	clk      clock.Clock
 	// awaits reports a node a write waits for ([StepAwaitWake]); the
 	// tests replace it (export_test.go).
 	awaits func(datatype.NodeID, *client.Node) bool
@@ -56,7 +61,7 @@ type Operator struct {
 
 // New is an [Operator] over cfg.
 func New(cfg Config) *Operator {
-	o := &Operator{nodes: cfg.Nodes, rollback: cfg.RollbackTimeout, awaits: awaitsWake}
+	o := &Operator{nodes: cfg.Nodes, rollback: cfg.RollbackTimeout, clk: clock.Or(cfg.Clock), awaits: awaitsWake}
 	if o.rollback <= 0 {
 		o.rollback = DefaultRollbackTimeout
 	}
@@ -455,7 +460,7 @@ func (o *Operator) writeBinding(ctx context.Context, p Plan, progress func(Step)
 var errUnchanged = errors.New("link: unchanged")
 
 func (o *Operator) rollbackContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), o.rollback)
+	return clock.WithTimeout(context.WithoutCancel(ctx), o.clk, o.rollback)
 }
 
 // restoreBinding reads the source's list again and writes pre back when

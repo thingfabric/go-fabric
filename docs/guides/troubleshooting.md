@@ -167,7 +167,7 @@ The device is not in pairing mode.
 
 ### `passcode-mismatch` {#passcode-mismatch}
 
-The setup code does not match the device.
+The device refused the setup code: it is another device's, or was mistyped.
 
 - Constant: `CodePasscodeMismatch` ([`diagreport/code.go`](../../diagreport/code.go))
 - Reported in: [`pairing`](#kind-pairing) (diagnosis)
@@ -480,7 +480,7 @@ The controller stopped pairing before it checked the device's attestation.
 
 ### `controller-stopped-after-attestation` {#controller-stopped-after-attestation}
 
-The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner, when it has an attestation delegate, asks the user first (CHIPDeviceController.cpp:1569-1574, :1725-1745). The device cannot see the controller's reason.
+The controller stopped after reading the device's attestation. A controller that does not accept a device's certificates stops here; chip's commissioner, when it has an attestation delegate, asks the user first (CHIPDeviceController.cpp:1652-1657, :1814-1829). The device cannot see the controller's reason.
 
 - Constant: `CodeControllerStoppedAfterAttestation` ([`diagreport/code.go`](../../diagreport/code.go))
 - Reported in: [`pairing`](#kind-pairing) (diagnosis)
@@ -1414,7 +1414,7 @@ The camera accepted the session but did not send its offer or answer in time.
 
 ### `camera-signal-refused` {#camera-signal-refused}
 
-This controller refused a signal of the camera for a session it does not hold.
+This controller does not know the session of a signal the camera sent, and refused it.
 
 - Constant: `CodeCameraSignalRefused` ([`diagreport/code_camera.go`](../../diagreport/code_camera.go))
 - Reported in: [`camera`](#kind-camera) (diagnosis)
@@ -1485,7 +1485,7 @@ The application stopped reading the session's signals, so the session was ended.
 
 ### `camera-not-supported` {#camera-not-supported}
 
-The endpoint does not support camera streaming.
+The endpoint lacks a cluster camera streaming needs.
 
 - Constant: `CodeCameraNotSupported` ([`diagreport/code_camera.go`](../../diagreport/code_camera.go))
 - Reported in: [`camera`](#kind-camera) (diagnosis)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -19,7 +19,7 @@ import (
 
 // icdLookup resolves session 7 to fabric 1 and subject 0x1234, session 8
 // to fabric 2.
-type icdLookup struct{}
+type icdLookup struct{ *OperationalSessionLookup }
 
 func (icdLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
@@ -89,7 +89,7 @@ func TestICDSeams(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b := &Bridge{}
-			if err := b.SendUnsecured(loopbackSrc(), mrp.SCOpcodeIcdCheckIn, []byte{1}); !errors.Is(err, ErrNoUnsecuredRoute) {
+			if err := b.SendUnsecured(loopbackSrc().UDPAddr, mrp.SCOpcodeIcdCheckIn, []byte{1}); !errors.Is(err, ErrNoUnsecuredRoute) {
 				t.Fatal(err)
 			}
 		})
@@ -99,7 +99,7 @@ func TestICDSeams(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t)
 			before := b.unsecuredCounter.Load()
-			if err := b.SendUnsecured(loopbackSrc(), mrp.SCOpcodeIcdCheckIn, []byte{1, 2, 3}); err != nil {
+			if err := b.SendUnsecured(loopbackSrc().UDPAddr, mrp.SCOpcodeIcdCheckIn, []byte{1, 2, 3}); err != nil {
 				t.Fatal(err)
 			}
 			if b.unsecuredCounter.Load() == before {
@@ -130,19 +130,20 @@ func TestICDSeams(t *testing.T) {
 			b.sessions = icdLookup{}
 			b.mu.Unlock()
 			addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-			b.routes.storePeer(datatype.SessionID(7), addr)
-			b.routes.storePeer(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
+			b.routes.storePeer(datatype.SessionID(7), routeOf(addr))
+			b.routes.storePeer(datatype.SessionID(8), routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5541}))
 			if got := b.PeerSessionAddress(1, 0x1234); got != addr {
 				t.Fatalf("address %v", got)
 			}
 			if got := b.PeerSessionAddress(1, 0x9999); got != nil {
 				t.Fatalf("address of another subject %v", got)
 			}
-			b.reports.targetMap().Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
-			b.reports.targetMap().Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-			b.reports.targetMap().Store(uint32(3), subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
-			b.reports.targetMap().Store(uint32(4), subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
-			b.reports.targetMap().Store(uint32(5), subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
+			b.plantTarget(1, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
+			b.plantTarget(2, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+			b.plantTarget(3, subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
+			b.plantTarget(4, subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
+			b.undescribe(9) // a subscription whose session nobody knows
+			b.plantTarget(5, subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 { // one per session, whichever subscription comes first
 				t.Fatalf("subjects %+v", got)
@@ -187,11 +188,11 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
 		b := &Bridge{}
-		b.routes.storePeer(datatype.SessionID(7), a1)
-		b.routes.storePeer(datatype.SessionID(8), a2)
+		b.routes.storePeer(datatype.SessionID(7), routeOf(a1))
+		b.routes.storePeer(datatype.SessionID(8), routeOf(a2))
 		for id := uint16(20); id < 36; id++ {
 			table[datatype.SessionID(id)] = tableSession{2, node}
-			b.routes.storePeer(datatype.SessionID(id), (*net.UDPAddr)(nil))
+			b.routes.storePeer(datatype.SessionID(id), routeOf((*net.UDPAddr)(nil)))
 		}
 		b.sessions = table
 		if got := b.PeerSessionAddress(1, node); got != a1 {
@@ -237,9 +238,9 @@ func TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates(t *testing.T) {
 		b.mu.Lock()
 		b.sessions = sessionTable{7: {1, 0x1234}, 10: {1, 0x9999}}
 		b.mu.Unlock()
-		b.reports.targetMap().Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-		b.reports.targetMap().Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-		b.reports.targetMap().Store(uint32(3), subTarget{sessionID: 10, subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
+		b.plantTarget(1, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.plantTarget(2, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.plantTarget(3, subTarget{sessionID: 10, subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
 		for range 8 {
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 {

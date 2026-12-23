@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -32,7 +32,7 @@ import (
 // the trusted time source, the NTP fallback — so a controller reads one time from
 // the node, as connectedhomeip's servers read the one system clock
 // SetUTCTime sets (SystemClock.cpp:284-306, TimeSynchronizationCluster.cpp:
-// 856-872 at 6170af84). A node without the root cluster
+// 858-875 at 043d5633). A node without the root cluster
 // ([TimeSynchronization].Off) has no UTC: it hands none, and refuses a
 // participant that requires it ([matterTimeParticipant.RequiresMatterTime]).
 type matterTimeParticipant interface {
@@ -44,7 +44,7 @@ type matterTimeParticipant interface {
 	// RequiresMatterTime reports whether the server cannot be served
 	// without the node's time: the Valve with TS, which connectedhomeip's
 	// Startup refuses without a time tracker
-	// (ValveConfigurationAndControlCluster.cpp:46-50 at 6170af84). The node
+	// (ValveConfigurationAndControlCluster.cpp:46-50 at 043d5633). The node
 	// refuses such a server when TimeSynchronization is off.
 	RequiresMatterTime() bool
 }
@@ -95,7 +95,7 @@ func (n *Node) checkMatterTime(ep Endpoint) error {
 // [Node.checkMatterTime], which refuses it at the Aggregator's Add and
 // Replace; the node's fail-closed form of
 // connectedhomeip's Startup refusal (ValveConfigurationAndControlCluster.cpp:
-// 46-50 at 6170af84).
+// 46-50 at 043d5633).
 func (n *Node) attachMatterTime(t *endpoint.Topology) error {
 	ts := n.root.TimeSynchronization
 	var ps []matterTimeParticipant
@@ -129,13 +129,13 @@ func (n *Node) attachMatterTime(t *endpoint.Topology) error {
 // host clock or of the PlatformTime source is no adoption and tells
 // nobody. Mirrors connectedhomeip's SetUTCTime, which reports UTCTime and
 // calls the delegate's UTCTimeAvailabilityChanged
-// (TimeSynchronizationCluster.cpp:856-872, the call :865 at 6170af84) —
-// for SetUTCTime (:1129) and the trusted source's time (:479) — and which
+// (TimeSynchronizationCluster.cpp:858-875, the call :868 at 043d5633) —
+// for SetUTCTime (:1132) and the trusted source's time (:481) — and which
 // the reference application hands to the valve
 // (examples/all-clusters-app/linux/ValveControlDelegate.cpp:70-73). chip's
 // NTP fallback sets the time through its delegate without the call
-// (:510-522); the node tells its participants of that adoption too, since
-// it moves the one time they read.
+// (TimeSynchronizationCluster.cpp:512-525); the node tells its participants
+// of that adoption too, since it moves the one time they read.
 func (n *Node) watchMatterTime() {
 	ts := n.root.TimeSynchronization
 	if ts == nil {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataEncoderTest.ts
-// at 862ad75f: chunking a list attribute report (the "chunk arrays for
+// at effbe2151: chunking a list attribute report (the "chunk arrays for
 // DataReports" group); the §8.9 field guarantees are in im.
 
 import (
@@ -19,9 +19,9 @@ import (
 // DataVersion 12345678. matter.js chunkAttributePayload yields an empty
 // REPLACE-ALL plus one ListIndex=null ADD per member, and its messenger
 // then moves the first ADD into the REPLACE-ALL
-// (InteractionMessenger.ts:657-664). splitListAttributeReport is both
-// steps in one, so the expectation is REPLACE-ALL [29] then ADD 40 — every
-// chunk at the path without a list index or with ListIndex=null, every
+// (InteractionMessenger.ts:671-682 at effbe2151). splitListAttributeReport is
+// both steps in one, so the expectation is REPLACE-ALL [29] then ADD 40 —
+// every chunk at the path without a list index or with ListIndex=null, every
 // chunk at the list's DataVersion.
 func TestAttributeDataEncoderChunkArray(t *testing.T) {
 	t.Parallel()

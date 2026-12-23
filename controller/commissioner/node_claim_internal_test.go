@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -35,7 +35,7 @@ func TestNodeIDIsClaimedForTheCommissioning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Peers: set, Rand: rand.Reader}}
+	c := &Commissioner{cfg: Context{Peers: set, Rand: rand.Reader}}
 
 	const id = 0x42
 	var wg sync.WaitGroup

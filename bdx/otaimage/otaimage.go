@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package otaimage reads and writes Matter OTA software image files
 // (Matter Core §11.21.2): a fixed little-endian prefix — file identifier
@@ -29,15 +29,18 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
+// Parts of this file are ported from matter.js:
+//   - packages/protocol/src/ota/OtaImageReader.ts: the reader's checks and error texts.
+
 // FileIdentifier opens every OTA image (OtaImageReader.ts:178).
 const FileIdentifier uint32 = 0x1BEEF11E
 
 // prefixSize is the fixed prefix: identifier, total size, header size.
 const prefixSize = 4 + 8 + 4
 
-// Digest algorithm identifiers from the IANA Named Information Hash
-// Algorithm Registry that matter.js computes (packages/general/src/crypto/
-// Crypto.ts:54-74, HashAlgorithmId / hashAlgorithmForId).
+// The digests this module can check an image against, by their IANA numbers
+// (packages/general/src/crypto/Crypto.ts:54-74, HashAlgorithmId /
+// hashAlgorithmForId).
 const (
 	DigestSHA256  uint8 = 1
 	DigestSHA384  uint8 = 7
@@ -218,7 +221,7 @@ func stringField(el tlv.Element, minLen, maxLen int, name string) (string, error
 		return "", invalid("%s is not a string", name)
 	}
 	// matter.js bounds a string by its JavaScript length, UTF-16 code
-	// units (TlvString.ts:81-90).
+	// units (TlvString.ts:83-90).
 	n := 0
 	for _, r := range el.String {
 		n++
@@ -235,7 +238,7 @@ func stringField(el tlv.Element, minLen, maxLen int, name string) (string, error
 func isOctets(t tlv.ElementType) bool { return t >= tlv.TypeOctetStr1 && t <= tlv.TypeOctetStr8 }
 
 // NewDigest returns the hash for an image digest type, nil for one matter.js
-// does not compute (Crypto.ts:64-74).
+// does not compute (Crypto.ts:69-79).
 func NewDigest(digestType uint8) hash.Hash {
 	switch digestType {
 	case DigestSHA256:
@@ -252,7 +255,7 @@ func NewDigest(digestType uint8) hash.Hash {
 
 // MaxHeaderSize is the largest header TLV ReadHeader accepts — chip's
 // kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53 at 043d5633, checked
-// at :128 "Safety check against malicious headers"). matter.js has no cap
+// at OTAImageHeader.cpp:128 "Safety check against malicious headers"). matter.js has no cap
 // (OtaImageReader.ts:157-191 at effbe2151); an ahead-of-matter.js row in
 // notes/parity/by_design.md (W4-ctlint-07).
 const MaxHeaderSize = 1024
@@ -354,17 +357,17 @@ func ValidateFile(r io.Reader, opts FileOptions) (Header, error) {
 			return Header{}, fmt.Errorf("ota image: read payload: %w", err)
 		}
 		if uint64(n) != h.PayloadSize { //nolint:gosec // io.Copy never returns a negative count
-			return Header{}, invalid("OTA payload size mismatch: expected %d, got %d", h.PayloadSize, n)
+			return Header{}, invalid("the header states a payload of %d bytes, the file has %d", h.PayloadSize, n)
 		}
 		fullChecksum = base64.StdEncoding.EncodeToString(sum.Sum(nil))
 	}
 	// Without a computed checksum an expected one mismatches, as matter.js's
 	// undefined #fullFileChecksum does (OtaImageReader.ts:89-93).
 	if opts.ExpectedChecksum != "" && fullChecksum != opts.ExpectedChecksum {
-		return Header{}, invalid("OTA full file checksum mismatch: expected %q, got %q", opts.ExpectedChecksum, fullChecksum)
+		return Header{}, invalid("the file's checksum is to be %q and is %q", opts.ExpectedChecksum, fullChecksum)
 	}
 	if opts.ExpectedTotalSize != nil && *opts.ExpectedTotalSize != p.TotalSize && opts.ExpectedChecksum == "" {
-		return Header{}, invalid("OTA file size mismatch: expected %d, got %d", *opts.ExpectedTotalSize, p.TotalSize)
+		return Header{}, invalid("the file is to have %d bytes, its header states %d", *opts.ExpectedTotalSize, p.TotalSize)
 	}
 	return h, nil
 }
@@ -382,7 +385,7 @@ func verifyPayloadDigest(h Header, r io.Reader, w io.Writer) error {
 		return fmt.Errorf("ota image: read payload: %w", err)
 	}
 	if uint64(n) != h.PayloadSize { //nolint:gosec // io.Copy never returns a negative count
-		return invalid("OTA payload size mismatch: expected %d, got %d", h.PayloadSize, n)
+		return invalid("the header states a payload of %d bytes, the file has %d", h.PayloadSize, n)
 	}
 	if got := digest.Sum(nil); !bytes.Equal(got, h.ImageDigest) {
 		return invalid("OTA file digest mismatch %x vs. %x", got, h.ImageDigest)
@@ -405,7 +408,7 @@ func ExtractPayload(r io.Reader, w io.Writer, expectedTotalSize *uint64) (Header
 		return Header{}, err
 	}
 	if expectedTotalSize != nil && *expectedTotalSize != p.TotalSize {
-		return Header{}, invalid("OTA file size mismatch: expected %d, got %d", *expectedTotalSize, p.TotalSize)
+		return Header{}, invalid("the file is to have %d bytes, its header states %d", *expectedTotalSize, p.TotalSize)
 	}
 	return h, nil
 }

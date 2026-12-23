@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 // TestStatus_ConnectingResolvesUntilAnAddressAppears: an attempt on an
 // unreachable service starts the resolution (IpServiceStatus.ts:114-186);
 // the new address it finds marks the service reachable (IpService.ts:324-325)
-// and ends the resolution; the attempt's success settles it (:117-133).
+// and ends the resolution; the attempt's success settles it (IpServiceStatus.ts:117-134).
 func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
@@ -44,8 +45,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	if st.IsResolving() || st.IsConnecting() || !st.ConnectionInitiatedAt().IsZero() {
 		t.Fatal("idle status is busy")
 	}
-	result := make(chan bool, 1)
-	st.Connecting(result)
+	settle := st.Connecting()
 	if !st.IsConnecting() || !st.IsResolving() || !st.ConnectionInitiatedAt().Equal(clk.Now()) {
 		t.Fatalf("connecting %v resolving %v at %v", st.IsConnecting(), st.IsResolving(), st.ConnectionInitiatedAt())
 	}
@@ -55,7 +55,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	if !st.Reachable() || !st.IsConnecting() {
 		t.Fatalf("reachable %v connecting %v", st.Reachable(), st.IsConnecting())
 	}
-	result <- true
+	settle(true, nil)
 	eventually(t, "the attempt to settle", func() bool { return !st.IsConnecting() })
 	if !st.Reachable() || !st.ConnectionInitiatedAt().IsZero() {
 		t.Fatal("a successful attempt left the service unreachable or connecting")
@@ -69,7 +69,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 }
 
 // TestStatus_FailedAttemptAndReachabilityStopResolving: a failed or
-// rejected attempt marks the service unreachable (:129-143); clearing
+// rejected attempt marks the service unreachable (IpServiceStatus.ts:129-143); clearing
 // reachability while connecting resolves, setting it with no attempt left
 // stops the resolution (:78-90, :188-194); Close waits for it (:36-41).
 func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
@@ -78,28 +78,25 @@ func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	st := svc.Status()
 	st.SetReachable(true)
-	failed := make(chan bool, 1)
-	st.Connecting(failed)
+	failed := st.Connecting()
 	if st.IsResolving() {
 		t.Fatal("resolving a reachable service")
 	}
-	failed <- false
+	failed(false, nil)
 	eventually(t, "the failed attempt", func() bool { return !st.Reachable() && !st.IsConnecting() })
-	rejected := make(chan bool)
-	st.Connecting(rejected)
+	rejected := st.Connecting()
 	if !st.IsResolving() {
 		t.Fatal("an attempt on an unreachable service does not resolve")
 	}
-	close(rejected)
+	rejected(false, errors.New("no route"))
 	eventually(t, "the rejected attempt", func() bool { return !st.IsConnecting() })
 	if !st.IsResolving() || st.Reachable() {
 		t.Fatal("the resolution stopped although the service is unreachable")
 	}
 	st.SetReachable(true)
 	eventually(t, "the resolution to stop", func() bool { return !st.IsResolving() })
-	pending := make(chan bool)
 	st.SetReachable(false)
-	st.Connecting(pending)
+	st.Connecting()
 	svc.Close()
 	if st.IsResolving() {
 		t.Fatal("Close left the resolution running")
@@ -128,5 +125,26 @@ func TestService_Changes(t *testing.T) {
 	}
 	if svc.Changes(context.Background()) == nil {
 		t.Fatal("nil channel on a closed cache")
+	}
+}
+
+// TestStatus_SettleCountsOnce: a second call of one attempt's settle settles no
+// other attempt, and a service has one Status.
+func TestStatus_SettleCountsOnce(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
+	defer svc.Close()
+	st := svc.Status()
+	st.SetReachable(true)
+	first, second := st.Connecting(), st.Connecting()
+	first(true, nil)
+	first(false, nil)
+	if !st.IsConnecting() || !st.Reachable() {
+		t.Fatalf("connecting %v, reachable %v after one attempt settled twice; want both", st.IsConnecting(), st.Reachable())
+	}
+	second(true, nil)
+	if svc.Status().IsConnecting() || !svc.Status().ConnectionInitiatedAt().IsZero() {
+		t.Fatal("an attempt is outstanding after both were settled")
 	}
 }

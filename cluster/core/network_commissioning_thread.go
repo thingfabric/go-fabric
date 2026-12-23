@@ -1,92 +1,64 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/thread"
 )
+
+// Parts of this file are ported from connectedhomeip:
+//   - src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp: the staged network, its backup and its commands;
+//   - src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h: the rules cited below;
+//   - src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp: the SSID a scan accepts, and the commit.
 
 // ThreadNetworkCommissioning is the NetworkCommissioning cluster (0x0031)
 // with the Thread feature over a Thread Border Router's
 // [tbrmdef.BorderRouter], the one cluster/threadbr's management server
 // manages. Both clusters then reflect one network, as the border router's
-// device type demands of an endpoint that also supports the secondary
-// network interface device type (matter.js
+// device type demands of an endpoint that is a secondary network
+// interface too (matter.js
 // packages/node/src/devices/thread-border-router.ts:34-39 at effbe2151;
 // ADR 0027 decision 3). MaxNetworks is 1.
 //
-// matter.js's server is a generated stub with no Thread branch
-// (packages/node/src/behaviors/network-commissioning/
-// NetworkCommissioningServer.ts at 862ad75f), so the commands, statuses
-// and list rules are connectedhomeip's at 6170af84:
-// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp for
-// the commands and src/platform/OpenThread/
-// GenericNetworkCommissioningThreadDriver.cpp (GTD below) for the one
-// staged network, its fail-safe backup and the Networks list. ScanNetworks
-// has no radio scan to run: it answers the border router's own network
-// from its active dataset (ADR 0027 owner decision 3).
+// The commands, their checks and statuses and the fail-safe are the core's,
+// which the Wi-Fi server shares; here are the one staged network with its
+// backup and the border router
+// (src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp of
+// connectedhomeip at 043d5633). ScanNetworks has no radio scan to
+// run: it answers the border router's own network from its active dataset
+// (ADR 0027 owner decision 3).
 type ThreadNetworkCommissioning struct {
-	// mu guards every field below dataVersion.
-	mu          sync.Mutex
-	dataVersion contract.DataVersionTracker
+	netcommCore
 
 	br            tbrmdef.BorderRouter
-	failSafe      func() (datatype.FabricIndex, bool)
-	setBreadcrumb func(uint64)
-	scanMax       uint8
-	connectMax    uint8
 	threadVersion uint16
 
-	// staging is mStagingNetwork (GTD :38-44): the network the commands
+	// staging is mStagingNetwork (GenericNetworkCommissioningThreadDriver.cpp:39-44): the network the commands
 	// edit, attached by ConnectNetwork. backup is the fail-safe's copy
-	// (FailSafeNetworkConfig, BackupConfiguration GTD :301-315), nil for
+	// (FailSafeNetworkConfig, BackupConfiguration GenericNetworkCommissioningThreadDriver.cpp:301-315), nil for
 	// none.
 	staging []byte
 	backup  []byte
-	// connected and enabled are what the last read of the border router
-	// found: attached to the staged network, and its interface up.
+	// connected is what the last read of the border router found: attached
+	// to the staged network. InterfaceEnabled is read with it.
 	connected bool
-	enabled   bool
-	// busy is held by a running ScanNetworks or ConnectNetwork, claimed
-	// in the same hold as MatterInvoke's check (busyGen names the claim)
-	// and released by the command itself when it returns, also after a
-	// fail-safe expiry: one border-router call of a command at a time
-	// (review II, R2-P6-conc-1026).
-	busy    bool
-	busyGen uint64
-	// expiries counts the fail-safe expiries (OnFailSafeExpired): a
-	// ConnectNetwork whose attach outlives the window that admitted it
-	// sees it moved and drops its result; connectCancel cancels that
-	// attach at the expiry (review II, R2-P6-fsm-1001).
-	expiries      uint64
-	connectCancel context.CancelFunc
-
-	lastStatus     *uint8
-	lastNetworkID  []byte
-	lastConnectErr *int32
-
-	// changes reports what moves outside the cluster's own commands — the
-	// fail-safe's expiry, the re-attach after it, Refresh
-	// ([ThreadNetworkCommissioning.OnAttributeChange]; R3-par-3051).
-	changes cluster.AttributeChanges
 }
 
 // ThreadNetworkCommissioningConfig drives [NewThreadNetworkCommissioning].
@@ -95,7 +67,13 @@ type ThreadNetworkCommissioningConfig struct {
 	BorderRouter tbrmdef.BorderRouter
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Thread
 	// driver's 10 and 20 (GenericNetworkCommissioningThreadDriver.h:87-90).
+	// ConnectMaxTimeSeconds bounds the attach a ConnectNetwork makes: a
+	// border router that has not answered by then fails the command. The
+	// bound is the context SetActiveDataset gets, so one that ignores it is
+	// waited for.
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
+	// Clock is the clock that bound is measured on; nil is [clock.System].
+	Clock clock.Clock
 }
 
 // threadNetcommInst is the definition bound to the Thread feature.
@@ -103,14 +81,14 @@ var threadNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection
 
 // threadCapabilities is SupportedThreadFeatures of a border router: a
 // border-router-capable full Thread device that can route
-// (GetSupportedThreadFeatures, GTD :387-398, with
+// (GetSupportedThreadFeatures, GenericNetworkCommissioningThreadDriver.cpp:387-398, with
 // CHIP_DEVICE_CONFIG_THREAD_BORDER_ROUTER and _FTD set).
 const threadCapabilities = netcommdef.ThreadCapabilitiesIsBorderRouterCapable |
 	netcommdef.ThreadCapabilitiesIsRouterCapable | netcommdef.ThreadCapabilitiesIsFullThreadDevice
 
 // NewThreadNetworkCommissioning returns the Thread NetworkCommissioning
 // server: the staged network is the border router's active dataset (Init
-// reads the provision, GTD :46-50), the last networking status, network
+// reads the provision, GenericNetworkCommissioningThreadDriver.cpp:46-50), the last networking status, network
 // id and connect error null. A failed read of the Thread version or the
 // active dataset is the error, unless the border router does not serve
 // it ([errors.ErrUnsupported]).
@@ -118,16 +96,12 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 	if cfg.BorderRouter == nil {
 		return nil, errors.New("core: Thread NetworkCommissioning needs a border router")
 	}
-	n := &ThreadNetworkCommissioning{
-		br:      cfg.BorderRouter,
-		scanMax: cfg.ScanMaxTimeSeconds, connectMax: cfg.ConnectMaxTimeSeconds,
-	}
-	if n.scanMax == 0 {
-		n.scanMax = 10
-	}
-	if n.connectMax == 0 {
-		n.connectMax = 20
-	}
+	n := &ThreadNetworkCommissioning{br: cfg.BorderRouter}
+	n.kind, n.inst, n.backend = "Thread", threadNetcommInst, n
+	n.clk = clock.Or(cfg.Clock)
+	n.hooks = netcommHooks{abandoned: n.reattachReverted}
+	n.maxNetworks = 1
+	n.scanMax, n.connectMax = cmp.Or(cfg.ScanMaxTimeSeconds, 10), cmp.Or(cfg.ConnectMaxTimeSeconds, 20)
 	// A read the border router does not serve (errors.ErrUnsupported)
 	// leaves the value unset; every other failure is the constructor's,
 	// so the host decides on a retry instead of serving a version or a
@@ -154,42 +128,8 @@ var (
 	_ contract.ClusterServer           = (*ThreadNetworkCommissioning)(nil)
 	_ contract.ClusterDataVersion      = (*ThreadNetworkCommissioning)(nil)
 	_ contract.AttributeChangeNotifier = (*ThreadNetworkCommissioning)(nil)
+	_ netcommBackend                   = (*ThreadNetworkCommissioning)(nil)
 )
-
-// OnAttributeChange implements [contract.AttributeChangeNotifier]: the
-// fail-safe's expiry ([ThreadNetworkCommissioning.OnFailSafeExpired]), the
-// re-attach of the reverted network after an abandoned ConnectNetwork and
-// [ThreadNetworkCommissioning.Refresh] change Networks, InterfaceEnabled
-// and — when no network is left after the revert and one of them held a
-// value — LastNetworkingStatus, LastNetworkID and LastConnectErrorValue
-// outside a command of this
-// cluster (the bridge reports a command's effect on the cluster it
-// invoked), so each tells the listeners once the lock is released, as the
-// Wi-Fi server does ([WiFiNetworkCommissioning.OnAttributeChange];
-// R3-par-3051). connectedhomeip reports at the same point:
-// ReportNetworksListChanged() after the revert and the three setters, each
-// NotifyAttributeChanged (NetworkCommissioningCluster.cpp:250-281,
-// :992-1014 at 6170af84).
-//
-// cb gets the context of the change, without its cancellation.
-func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
-	return n.changes.OnAttributeChange(cb)
-}
-
-// AttachFailSafe wires the node's fail-safe — armed, and for which fabric
-// ([GeneralCommissioning.FailSafeFabric]) — and the Breadcrumb writer
-// (UpdateBreadcrumb, NetworkCommissioningCluster.cpp:589-593). The node
-// calls it as the endpoint joins its topology; it is the one way in, and
-// until it the fail-safe reads as disarmed and no Breadcrumb is written.
-// The network commands need the window of their accessing fabric
-// (EnsureFailsafeIsArmed over IsFailSafeArmed(GetAccessingFabricIndex()),
-// :155-172, :380, :568, :609, :644 at 6170af84; by_design
-// BD-chip-FailSafeOfTheAccessingFabric).
-func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.failSafe, n.setBreadcrumb = failSafe, setBreadcrumb
-}
 
 // Refresh reads the border router's attachment and interface again
 // (Networks' Connected, InterfaceEnabled) and reports a change
@@ -229,7 +169,7 @@ func (n *ThreadNetworkCommissioning) setLinkLocked(enabled, connected bool) []da
 }
 
 // probe reads the border router's interface and, as
-// ThreadNetworkIterator::Next's connected (GTD :359-385), whether the
+// ThreadNetworkIterator::Next's connected (GenericNetworkCommissioningThreadDriver.cpp:359-385), whether the
 // staged network is connected: the border router is attached and its
 // active dataset names the same Extended PAN ID. A border router that
 // does not answer is neither enabled nor connected. It runs without the
@@ -254,8 +194,8 @@ func (n *ThreadNetworkCommissioning) probe(ctx context.Context, staging []byte) 
 }
 
 // extPANIDOf is the Extended PAN ID of a commissioned dataset
-// (IsCommissioned and GetExtendedPanId, ThreadOperationalDataset.cpp:
-// 188-237).
+// (IsCommissioned and GetExtendedPanId, ThreadOperationalDataset.cpp:189-192,
+// :229-235 at 043d5633).
 func extPANIDOf(ds []byte) ([]byte, bool) {
 	v, err := thread.NewDatasetView(ds)
 	if err != nil || !v.IsCommissioned() {
@@ -265,65 +205,23 @@ func extPANIDOf(ds []byte) ([]byte, bool) {
 	return xp, err == nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (n *ThreadNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
-	return n.dataVersion.Current()
+// networksLocked implements netcommBackend: the staged network with its
+// Extended PAN ID as the network id (GenericNetworkCommissioningThreadDriver.cpp:354-385).
+func (n *ThreadNetworkCommissioning) networksLocked() spec.List[netcommdef.NetworkInfoStruct] {
+	out := spec.List[netcommdef.NetworkInfoStruct]{}
+	if xp, ok := extPANIDOf(n.staging); ok {
+		out = append(out, netcommdef.NetworkInfoStruct{NetworkId: slices.Clone(xp), Connected: n.connected})
+	}
+	return out
 }
 
-// MatterDescribe implements [contract.ClusterServer].
-//
-// The description's Reportable lists the subscribe-able attributes.
-func (n *ThreadNetworkCommissioning) MatterDescribe() contract.ClusterDescription {
-	d := threadNetcommInst.MatterDescribe()
-	d.ID = netcommClusterID
-	d.Reportable = []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
-	return d
-}
-
-// MatterRead implements [contract.ClusterServer] (ReadAttribute,
-// NetworkCommissioningCluster.cpp:1067-1113): MaxNetworks 1 (GTD
-// GetMaxNetworks, GenericNetworkCommissioningThreadDriver.h:103), the
-// staged network with its Extended PAN ID as the network id (GTD
-// :354-385), SupportedThreadFeatures and ThreadVersion (:1102-1108).
-func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
+// readOwnLocked implements netcommBackend.
+func (n *ThreadNetworkCommissioning) readOwnLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case netcommAttrMaxNetworks:
-		return uint8(1), true
-	case netcommAttrNetworks:
-		out := spec.List[netcommdef.NetworkInfoStruct]{}
-		if xp, ok := extPANIDOf(n.staging); ok {
-			out = append(out, netcommdef.NetworkInfoStruct{NetworkId: slices.Clone(xp), Connected: n.connected})
-		}
-		return out, true
-	case netcommAttrScanMaxTimeSeconds:
-		return n.scanMax, true
-	case netcommAttrConnectMaxTimeSeconds:
-		return n.connectMax, true
-	case netcommAttrInterfaceEnabled:
-		return n.enabled, true
-	case netcommAttrLastNetworkingStatus:
-		if n.lastStatus == nil {
-			return nil, true
-		}
-		return *n.lastStatus, true
-	case netcommAttrLastNetworkID:
-		if len(n.lastNetworkID) == 0 {
-			return nil, true
-		}
-		return bytes.Clone(n.lastNetworkID), true
-	case netcommAttrLastConnectErrorValue:
-		if n.lastConnectErr == nil {
-			return nil, true
-		}
-		return *n.lastConnectErr, true
 	case netcommdef.AttrSupportedThreadFeatures:
 		return threadCapabilities, true
 	case netcommdef.AttrThreadVersion:
 		return n.threadVersion, true
-	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return threadNetcommInst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -331,142 +229,28 @@ func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID data
 // errThreadInterfaceEnabled refuses an InterfaceEnabled write: the
 // border router's Thread interface is switched by the border router's
 // own management, not through this cluster — chip's driver switches its
-// in-process stack (SetEnabled, GTD :252-266), and the module wraps no
+// in-process stack (SetEnabled, GenericNetworkCommissioningThreadDriver.cpp:252-266), and the module wraps no
 // mutating border-router operation outside the fail-safe-guarded dataset
 // path (ADR 0027 decision 4).
 var errThreadInterfaceEnabled = errors.New("core: the border router's Thread interface is not switched through NetworkCommissioning")
 
-// MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136): the
-// value the border router already has is accepted, another refused with
-// FAILURE ([errThreadInterfaceEnabled]).
+// MatterWrite handles InterfaceEnabled: the value the border router already
+// has is accepted, another refused with FAILURE
+// ([errThreadInterfaceEnabled]).
 func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	if attrID != netcommAttrInterfaceEnabled {
-		_, err := threadNetcommInst.ValidateWrite(attrID, value, nil)
-		return nil, refusedWrite(fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), err)
-	}
-	v, ok := value.(bool)
-	if !ok {
-		return nil, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+	v, err := n.writtenInterfaceEnabled(attrID, value)
+	if err != nil {
+		return nil, err
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if v != n.enabled {
-		if err := netcommStatus(contract.StatusFailure, "%v", errThreadInterfaceEnabled); err != nil {
-			return nil, err
-		}
-		return nil, nil
+		return nil, netcommStatus(contract.StatusFailure, "%v", errThreadInterfaceEnabled)
 	}
 	return nil, nil
 }
 
-// MatterInvoke implements [contract.ClusterServer] (InvokeCommand,
-// :1138-1194): Busy while a scan or a connect runs.
-func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	n.mu.Lock()
-	if n.busy {
-		n.mu.Unlock()
-		return nil, netcommStatus(contract.StatusBusy, "core: NetworkCommissioning is busy")
-	}
-	if cmdID == netcommdef.CmdScanNetworks || cmdID == netcommdef.CmdConnectNetwork {
-		// Checked and claimed in one hold: two commands never both pass.
-		n.busy = true
-		n.busyGen++
-		defer n.releaseBusy(n.busyGen)
-	}
-	n.mu.Unlock()
-	switch cmdID {
-	case netcommdef.CmdScanNetworks:
-		req, ok := fields.(netcommdef.ScanNetworksRequest)
-		if !ok {
-			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ScanNetworks fields %T", fields)
-		}
-		return n.scanNetworks(ctx, req)
-	case netcommdef.CmdAddOrUpdateThreadNetwork:
-		req, ok := fields.(netcommdef.AddOrUpdateThreadNetworkRequest)
-		if !ok {
-			return nil, netcommStatus(contract.StatusInvalidCommand, "core: AddOrUpdateThreadNetwork fields %T", fields)
-		}
-		return n.addOrUpdate(ctx, req)
-	case netcommdef.CmdRemoveNetwork:
-		req, ok := fields.(netcommdef.RemoveNetworkRequest)
-		if !ok {
-			return nil, netcommStatus(contract.StatusInvalidCommand, "core: RemoveNetwork fields %T", fields)
-		}
-		return n.remove(ctx, req)
-	case netcommdef.CmdConnectNetwork:
-		req, ok := fields.(netcommdef.ConnectNetworkRequest)
-		if !ok {
-			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ConnectNetwork fields %T", fields)
-		}
-		return n.connect(ctx, req)
-	case netcommdef.CmdReorderNetwork:
-		req, ok := fields.(netcommdef.ReorderNetworkRequest)
-		if !ok {
-			return nil, netcommStatus(contract.StatusInvalidCommand, "core: ReorderNetwork fields %T", fields)
-		}
-		return n.reorder(req)
-	}
-	return nil, im.UnsupportedCommandf("core: NetworkCommissioning command 0x%02X not supported (Thread)", cmdID)
-}
-
-// armedFor is connectedhomeip's EnsureFailsafeIsArmed(failSafeContext,
-// handler.GetAccessingFabricIndex()) (NetworkCommissioningCluster.cpp:155-172,
-// :380, :568, :609, :644 at 6170af84): the window must be armed, and armed
-// for the accessing fabric (FailSafeContext.h:76-79). Without the
-// FailSafe port it reads as disarmed.
-func (n *ThreadNetworkCommissioning) armedFor(ctx context.Context) bool {
-	n.mu.Lock()
-	failSafe := n.failSafe
-	n.mu.Unlock()
-	return FailSafeArmedFor(failSafe, contract.SubjectOf(ctx))
-}
-
-// expiryWindow is the count of fail-safe expiries, read before the gate
-// (armedFor): a command compares it again in the hold that writes, and an
-// expiry in between fails it with FAILSAFE_REQUIRED — its backup would
-// outlive the window that admitted it, with no expiry left to revert it
-// (review II, R3-fsm-3055).
-func (n *ThreadNetworkCommissioning) expiryWindow() uint64 {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.expiries
-}
-
-// errWindowExpired is the FAILSAFE_REQUIRED of a command whose window
-// expired after its gate passed ([ThreadNetworkCommissioning.expiryWindow],
-// [WiFiNetworkCommissioning.expiryWindow]).
-func errWindowExpired(cmd string) error {
-	return netcommStatus(contract.StatusFailsafeRequired, "core: %s: the failsafe expired while the command ran", cmd)
-}
-
-// releaseBusy ends the command's claim gen.
-func (n *ThreadNetworkCommissioning) releaseBusy(gen uint64) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.busyGen == gen {
-		n.busy = false
-	}
-}
-
-// breadcrumb is UpdateBreadcrumb (:589-593). It runs without n.mu: the
-// write reaches GeneralCommissioning's listeners and the host's hook, which
-// may read this server (review II, R2-P6-conc-1011; the Wi-Fi server's
-// R2-P1-core-07).
-func (n *ThreadNetworkCommissioning) breadcrumb(bc *uint64) {
-	n.mu.Lock()
-	set := n.setBreadcrumb
-	n.mu.Unlock()
-	if bc != nil && set != nil {
-		set(*bc)
-	}
-}
-
-func (n *ThreadNetworkCommissioning) setStatusLocked(s netcommdef.NetworkCommissioningStatusEnum) {
-	v := uint8(s)
-	n.lastStatus = &v
-}
-
-// backupLocked is BackupConfiguration (GTD :301-315): the staged network
+// backupLocked is BackupConfiguration (GenericNetworkCommissioningThreadDriver.cpp:301-315): the staged network
 // as it was when the fail-safe's first change came, once.
 func (n *ThreadNetworkCommissioning) backupLocked() {
 	if n.backup == nil {
@@ -474,7 +258,7 @@ func (n *ThreadNetworkCommissioning) backupLocked() {
 	}
 }
 
-// matchLocked is MatchesNetworkId (GTD :284-299): NetworkIDNotFound for
+// matchLocked is MatchesNetworkId (GenericNetworkCommissioningThreadDriver.cpp:284-299): NetworkIDNotFound for
 // an uncommissioned staged network or another Extended PAN ID.
 func (n *ThreadNetworkCommissioning) matchLocked(id []byte) netcommdef.NetworkCommissioningStatusEnum {
 	xp, ok := extPANIDOf(n.staging)
@@ -484,15 +268,15 @@ func (n *ThreadNetworkCommissioning) matchLocked(id []byte) netcommdef.NetworkCo
 	return netcommdef.NetworkCommissioningStatusSuccess
 }
 
-// scanNetworks is HandleScanNetworks (:309-371) and OnFinished
-// (:904-928) for a border router, which has no radio scan to offer (ADR
-// 0027 owner decision 3): one ThreadInterfaceScanResult of its active
-// dataset — PAN ID, Extended PAN ID, Network Name, Channel — with its
-// Thread version and extended address, status Success; the list is empty
-// while no commissioned dataset is configured. The status is the last
-// networking status; success commits the breadcrumb (:924-927). A Wi-Fi
-// SSID in the request is accepted, as chip accepts it (:351-359).
-func (n *ThreadNetworkCommissioning) scanNetworks(ctx context.Context, req netcommdef.ScanNetworksRequest) (any, error) {
+// scan implements netcommBackend for a border router, which has no radio
+// scan to offer (ADR 0027 owner decision 3): one ThreadInterfaceScanResult
+// of its active dataset — PAN ID, Extended PAN ID, Network Name, Channel —
+// with its Thread version and extended address, status Success; the list is
+// empty while no commissioned dataset is configured. A Wi-Fi SSID in the
+// request is accepted, as connectedhomeip accepts it
+// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:351-359
+// at 043d5633).
+func (n *ThreadNetworkCommissioning) scan(ctx context.Context, req netcommdef.ScanNetworksRequest) (any, error) {
 	results := []netcommdef.ThreadInterfaceScanResultStruct{}
 	status := netcommdef.NetworkCommissioningStatusSuccess
 	active, err := n.br.Dataset(ctx, false)
@@ -505,13 +289,7 @@ func (n *ThreadNetworkCommissioning) scanNetworks(ctx context.Context, req netco
 		}
 		results = append(results, r)
 	}
-	n.mu.Lock()
-	n.setStatusLocked(status)
-	n.dataVersion.Bump()
-	n.mu.Unlock()
-	if statusOK(status) {
-		n.breadcrumb(req.Breadcrumb)
-	}
+	n.scanned(status, req.Breadcrumb)
 	return netcommdef.ScanNetworksResponse{NetworkingStatus: status, ThreadScanResults: &results}, nil
 }
 
@@ -536,170 +314,80 @@ func scanResult(ds []byte) (netcommdef.ThreadInterfaceScanResultStruct, bool) {
 	}, true
 }
 
-// addOrUpdate is HandleAddOrUpdateThreadNetwork (:561-587) over the
-// driver's AddOrUpdateNetwork (GTD :156-176): a failsafe is required
-// (:570); a dataset that does not frame or is not commissioned is
-// OutOfRange; a staged commissioned network of another Extended PAN ID is
-// BoundsExceeded (one network); otherwise the staged network is backed up
-// and replaced, the breadcrumb written and the list changed (:578-582).
+// add implements netcommBackend: AddOrUpdateThreadNetwork.
+func (n *ThreadNetworkCommissioning) add(ctx context.Context, cmdID datatype.CommandID, fields any) (resp any, handled bool, err error) {
+	if cmdID != netcommdef.CmdAddOrUpdateThreadNetwork {
+		return nil, false, nil
+	}
+	resp, err = netcommRequest(ctx, "AddOrUpdateThreadNetwork", fields, n.addOrUpdate)
+	return resp, true, err
+}
+
+// addOrUpdate stages a dataset (GenericNetworkCommissioningThreadDriver.cpp:156-176): one that does not frame or
+// is not commissioned is OutOfRange; a staged network of another Extended
+// PAN ID is BoundsExceeded, as there is room for one; otherwise the staged
+// network is backed up and replaced.
 func (n *ThreadNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommdef.AddOrUpdateThreadNetworkRequest) (any, error) {
-	window := n.expiryWindow()
-	if !n.armedFor(ctx) {
-		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: AddOrUpdateThreadNetwork needs an armed failsafe")
+	const cmd = "AddOrUpdateThreadNetwork"
+	window, err := n.admit(ctx, cmd)
+	if err != nil {
+		return nil, err
 	}
 	xp, ok := extPANIDOf(req.OperationalDataset)
 	if !ok {
 		return configResponse(netcommdef.NetworkCommissioningStatusOutOfRange, 0), nil
 	}
-	n.mu.Lock()
-	if n.expiries != window {
-		n.mu.Unlock()
-		return nil, errWindowExpired("AddOrUpdateThreadNetwork")
-	}
-	if staged, commissioned := extPANIDOf(n.staging); commissioned && !bytes.Equal(staged, xp) {
-		n.mu.Unlock()
-		return configResponse(netcommdef.NetworkCommissioningStatusBoundsExceeded, 0), nil
-	}
-	n.backupLocked()
-	n.staging = slices.Clone(req.OperationalDataset)
-	n.connected = false
-	n.dataVersion.Bump()
-	n.mu.Unlock()
-	n.breadcrumb(req.Breadcrumb)
-	return configResponse(netcommdef.NetworkCommissioningStatusSuccess, 0), nil
+	return n.change(cmd, window, req.Breadcrumb, func() (int, netcommdef.NetworkCommissioningStatusEnum) {
+		if staged, commissioned := extPANIDOf(n.staging); commissioned && !bytes.Equal(staged, xp) {
+			return 0, netcommdef.NetworkCommissioningStatusBoundsExceeded
+		}
+		n.backupLocked()
+		n.staging = slices.Clone(req.OperationalDataset)
+		n.connected = false
+		return 0, netcommdef.NetworkCommissioningStatusSuccess
+	})
 }
 
-// remove is HandleRemoveNetwork (:603-632) over the driver's
-// RemoveNetwork (GTD :178-191): a failsafe is required; an unknown
-// network is NetworkIDNotFound; the staged network is backed up and
-// cleared, and the last status, network id and connect error with it.
-func (n *ThreadNetworkCommissioning) remove(ctx context.Context, req netcommdef.RemoveNetworkRequest) (any, error) {
-	window := n.expiryWindow()
-	if !n.armedFor(ctx) {
-		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: RemoveNetwork needs an armed failsafe")
-	}
-	n.mu.Lock()
-	if n.expiries != window {
-		n.mu.Unlock()
-		return nil, errWindowExpired("RemoveNetwork")
-	}
-	if st := n.matchLocked(req.NetworkId); !statusOK(st) {
-		n.mu.Unlock()
-		return configResponse(st, 0), nil
-	}
-	n.backupLocked()
-	n.staging, n.connected = nil, false
-	n.lastNetworkID, n.lastConnectErr, n.lastStatus = nil, nil, nil
-	n.dataVersion.Bump()
-	n.mu.Unlock()
-	n.breadcrumb(req.Breadcrumb)
-	return configResponse(netcommdef.NetworkCommissioningStatusSuccess, 0), nil
-}
-
-// reorder is HandleReorderNetwork (:712-730) over the driver's
-// ReorderNetwork (GTD :193-203): an unknown network is
-// NetworkIDNotFound, an index other than 0 OutOfRange.
-func (n *ThreadNetworkCommissioning) reorder(req netcommdef.ReorderNetworkRequest) (any, error) {
-	n.mu.Lock()
-	st := n.matchLocked(req.NetworkId)
-	n.mu.Unlock()
-	if !statusOK(st) {
-		return configResponse(st, 0), nil
-	}
-	if req.NetworkIndex != 0 {
-		return configResponse(netcommdef.NetworkCommissioningStatusOutOfRange, 0), nil
-	}
-	n.breadcrumb(req.Breadcrumb)
-	return configResponse(netcommdef.NetworkCommissioningStatusSuccess, 0), nil
-}
-
-// connect is HandleConnectNetwork (:634-683) and OnResult (:843-902)
-// over the driver's ConnectNetwork (GTD :205-250): a network id over 32
-// bytes is a ConstraintError; a failsafe is required; an unknown network
-// is NetworkIDNotFound; otherwise the configuration is backed up and the
-// border router attaches the staged network (AttachToThreadNetwork,
-// through the port's SetActiveDataset). The result is the
-// ConnectNetworkResponse, the last networking status and network id, the
-// connect error (null on success); success writes the breadcrumb. A
-// failed attach is UnknownError (GTD :240-244), reported with no debug
-// text and the interface status 0 (:246-249); the driver keeps the staged
-// network and its backup, and the revert waits for the fail-safe's
-// expiry. ErrorValue and LastConnectErrorValue carry that 0 (owner
-// decision 673).
-func (n *ThreadNetworkCommissioning) connect(ctx context.Context, req netcommdef.ConnectNetworkRequest) (any, error) {
-	if len(req.NetworkId) > maxNetworkIDLength {
-		return nil, netcommStatus(contract.StatusConstraintError, "core: ConnectNetwork network id of %d bytes", len(req.NetworkId))
-	}
-	window := n.expiryWindow()
-	if !n.armedFor(ctx) {
-		return nil, netcommStatus(contract.StatusFailsafeRequired, "core: ConnectNetwork needs an armed failsafe")
-	}
-	n.mu.Lock()
-	if n.expiries != window {
-		n.mu.Unlock()
-		return nil, errWindowExpired("ConnectNetwork")
-	}
-	status := n.matchLocked(req.NetworkId)
-	staged := slices.Clone(n.staging)
-	attach, cancel := context.WithCancel(ctx)
-	defer cancel()
+// removeLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:178-191).
+func (n *ThreadNetworkCommissioning) removeLocked(id []byte) (int, netcommdef.NetworkCommissioningStatusEnum) {
+	status := n.matchLocked(id)
 	if statusOK(status) {
 		n.backupLocked()
-		n.connectCancel = cancel
+		n.staging, n.connected = nil, false
 	}
-	n.mu.Unlock()
-	var errValue int32
-	var enabled, connected bool
-	if statusOK(status) {
-		if err := n.br.SetActiveDataset(attach, staged); err != nil {
-			// errValue stays 0: chip's interface status of a failed
-			// attach (owner decision 673).
-			status = netcommdef.NetworkCommissioningStatusUnknownError
-		} else {
-			enabled, connected = n.probe(context.WithoutCancel(ctx), staged)
+	return 0, status
+}
+
+// reorderLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:193-203): the one network
+// has the index 0, and stays.
+func (n *ThreadNetworkCommissioning) reorderLocked(id []byte, index int) netcommdef.NetworkCommissioningStatusEnum {
+	status := n.matchLocked(id)
+	if statusOK(status) && index != 0 {
+		return netcommdef.NetworkCommissioningStatusOutOfRange
+	}
+	return status
+}
+
+// connectLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:205-250): the network is
+// backed up and the border router attaches it. A failed attach is
+// UnknownError with the error value 0 (owner decision 673); the staged
+// network and its backup stay until the fail-safe ends.
+func (n *ThreadNetworkCommissioning) connectLocked(id []byte) netcommJoin {
+	if !statusOK(n.matchLocked(id)) {
+		return nil
+	}
+	n.backupLocked()
+	staged := slices.Clone(n.staging)
+	return func(ctx, bounded context.Context) netcommJoined {
+		if err := n.br.SetActiveDataset(bounded, staged); err != nil {
+			return netcommJoined{status: netcommdef.NetworkCommissioningStatusUnknownError}
+		}
+		enabled, connected := n.probe(context.WithoutCancel(ctx), staged)
+		return netcommJoined{
+			status:       netcommdef.NetworkCommissioningStatusSuccess,
+			settleLocked: func() { n.enabled, n.connected = enabled, connected },
 		}
 	}
-	n.mu.Lock()
-	n.connectCancel = nil
-	resp := netcommdef.ConnectNetworkResponse{NetworkingStatus: status, ErrorValue: spec.Nullable[int32]{Null: true}}
-	if !statusOK(status) {
-		resp.ErrorValue = spec.Nullable[int32]{Value: errValue}
-	}
-	if n.expiries != window {
-		// The fail-safe that admitted the command expired while the border
-		// router attached, and OnFailSafeExpired reverted the staged
-		// network: the result writes no attribute and no Breadcrumb, the
-		// reverted dataset is attached again, since this attach may have
-		// landed after the expiry's revert, and the command is answered
-		// with nothing ([im.NoResponse]; review II, R2-P6-fsm-1001,
-		// F-db021da0-10). Follows connectedhomeip
-		// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-		// at 6170af84, whose one class serves Wi-Fi and Thread: the
-		// fail-safe expiry reverts the driver and releases the pending
-		// command handle (:1001-1002), and a driver result that arrives
-		// afterwards returns before it adds a ConnectNetworkResponse
-		// (:845-857).
-		n.mu.Unlock()
-		n.reattachReverted(context.WithoutCancel(ctx), window)
-		return im.NoResponse{}, nil
-	}
-	defer func() {
-		if statusOK(status) {
-			n.breadcrumb(req.Breadcrumb)
-		}
-	}()
-	defer n.mu.Unlock()
-	if statusOK(status) {
-		n.lastConnectErr = nil
-		n.enabled, n.connected = enabled, connected
-	} else {
-		v := errValue
-		n.lastConnectErr = &v
-	}
-	n.lastNetworkID = bytes.Clone(req.NetworkId)
-	n.setStatusLocked(status)
-	n.dataVersion.Bump()
-	return resp, nil
 }
 
 // reattachReverted attaches the staged network the fail-safe's expiry
@@ -727,84 +415,50 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 }
 
 // OnCommissioningComplete drops the fail-safe's backup
-// (CommitConfiguration, NetworkCommissioningCluster.cpp:984-990; GTD
-// :101-110).
-func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
+// (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995;
+// GenericNetworkCommissioningThreadDriver.cpp:101-110).
+func (n *ThreadNetworkCommissioning) OnCommissioningComplete(_ context.Context, _ datatype.FabricIndex) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.backup = nil
 }
 
-// OnFailSafeExpired restores the backed-up network (RevertConfiguration,
-// :992-1014; GTD :112-154): without a backup nothing changed since the
-// fail-safe was armed; with one the staged network is the backup and the
-// border router attaches it — the empty dataset of a border router that
-// had none clears its active dataset, as chip attaches an empty one. The
-// backup goes either way.
+// revertLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:112-154): the staged network
+// is the backup again and the border router attaches it — an empty one
+// clears the active dataset, as chip attaches an empty one. Without a backup
+// nothing changed, and only the link is read again. The backup goes either
+// way.
 //
-// The revert is attempted once. When the border router refuses it or
-// cannot be reached, nothing retries, logs or reports it: the
-// border router stays on the dataset of the commissioning the fail-safe
-// rolled back, the server holds the backup as its staged network, and
-// Networks reports it not connected (review II, R2-P6-err-1002; chip
-// ignores RevertConfiguration's result, NetworkCommissioningCluster.cpp:1001,
-// and its driver drops the backup whether or not it was restored,
-// GenericNetworkCommissioningThreadDriver.cpp:150-153 at 6170af84).
-//
-// A ConnectNetwork the window admitted that still runs is abandoned: its
-// attach is cancelled, its result writes no attribute and no Breadcrumb,
-// and once it returned the reverted network is attached again
-// (reattachReverted) (review II, R2-P6-fsm-1001). For the state this
-// follows connectedhomeip
-// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-// at 6170af84: the fail-safe expiry reverts the driver and releases the
-// pending command handle (:1001-1002), and a driver result that arrives
-// afterwards returns before it writes LastNetworkID, LastNetworkingStatus,
-// LastConnectErrorValue or the Breadcrumb and before it adds a
-// ConnectNetworkResponse (:845-857), and the command is answered with
-// nothing ([im.NoResponse]), as chip sends nothing for it
-// (src/app/CommandHandlerImpl.cpp:481-488, :1000;
-// src/app/CommandResponseSender.cpp:82-102 at 6170af84).
-func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
-	n.mu.Lock()
-	n.expiries++
-	if n.connectCancel != nil {
-		// The ConnectNetwork this window admitted is abandoned: its attach
-		// is cancelled, and it keeps the command's turn (busy) until it
-		// returned and re-attached the reverted network.
-		n.connectCancel()
-	}
+// The attach is tried once. When the border router refuses it or cannot be
+// reached it stays on the rolled-back dataset, and Networks reads the
+// restored network as not connected: connectedhomeip ignores the result of
+// the revert and drops the backup too
+// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1006
+// at 043d5633, GenericNetworkCommissioningThreadDriver.cpp:150-153).
+func (n *ThreadNetworkCommissioning) revertLocked(bool) (settle func(ctx context.Context) (moved func() []datatype.AttributeID)) {
 	backup := n.backup
 	n.backup = nil
-	// Networks is reported after every revert, as the staged network may
-	// have moved (OnAttributeChange).
-	moved := []datatype.AttributeID{netcommAttrNetworks}
 	if backup != nil {
 		n.staging = backup
 	}
-	// With no network left after the revert — Networks reads empty — the
-	// three Last… attributes are cleared, whether or not the window changed
-	// the staged network: a window that saw only a ScanNetworks leaves its
-	// LastNetworkingStatus otherwise (R4-par-4002; the Wi-Fi server's rule).
-	// They are reported when one of them held a value.
-	if _, ok := extPANIDOf(n.staging); !ok {
-		if len(n.lastNetworkID) > 0 || n.lastConnectErr != nil || n.lastStatus != nil {
-			moved = append(moved, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue)
+	staging, expiry := slices.Clone(n.staging), n.expiries
+	return func(ctx context.Context) func() []datatype.AttributeID {
+		if backup != nil {
+			_ = n.br.SetActiveDataset(ctx, backup)
 		}
-		n.lastNetworkID, n.lastConnectErr, n.lastStatus = nil, nil, nil
+		enabled, connected := n.probe(ctx, staging)
+		return func() []datatype.AttributeID {
+			// A later expiry, or a command of the next fail-safe, knows the
+			// link better than this reading.
+			if n.expiries != expiry || n.backup != nil {
+				return nil
+			}
+			changed := enabled != n.enabled
+			n.enabled, n.connected = enabled, connected
+			if !changed {
+				return nil
+			}
+			return []datatype.AttributeID{netcommAttrInterfaceEnabled}
+		}
 	}
-	staging := slices.Clone(n.staging)
-	n.mu.Unlock()
-	if backup != nil {
-		_ = n.br.SetActiveDataset(ctx, backup) // attempted once, see the doc
-	}
-	enabled, connected := n.probe(ctx, staging)
-	n.mu.Lock()
-	if enabled != n.enabled {
-		moved = append(moved, netcommAttrInterfaceEnabled)
-	}
-	n.enabled, n.connected = enabled, connected
-	n.dataVersion.Bump()
-	n.mu.Unlock()
-	n.changes.Notify(ctx, moved...)
 }

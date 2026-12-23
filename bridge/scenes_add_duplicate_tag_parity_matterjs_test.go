@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -50,7 +50,7 @@ func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // value, and the scene is added with it (review of PR A, R4).
 //
 // Mirrors matter.js: its struct decoder overwrites a field it decodes twice
-// (packages/types/src/tlv/TlvObject.ts:229-233 at db91886c; a repeat
+// (packages/types/src/tlv/TlvObject.ts:229-233 at effbe2151; a repeat
 // throws only for a tagged list, :230-232, :393), and its server counts the
 // members of the decoded pair, two for the attribute id and one value
 // (packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:644-655).
@@ -118,16 +118,16 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st := resp.(mattercore.SceneStatusResponse).Status; st != contract.StatusSuccess {
+	if st := resp.(scenesdef.AddSceneResponse).Status; st != contract.StatusSuccess {
 		t.Fatalf("AddScene: %v, want SUCCESS", st)
 	}
 	view, err := srv.MatterInvoke(ctx, scenesdef.CmdViewScene, scenesdef.ViewSceneRequest{SceneId: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := view.(mattercore.ViewSceneResponse)
-	if v.Status != contract.StatusSuccess || len(v.ExtensionFieldSets) != 1 || len(v.ExtensionFieldSets[0].AttributeValueList) != 1 ||
-		v.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
+	v := view.(scenesdef.ViewSceneResponse)
+	if v.Status != contract.StatusSuccess || len(*v.ExtensionFieldSetStructs) != 1 || len((*v.ExtensionFieldSetStructs)[0].AttributeValueList) != 1 ||
+		*(*v.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8 != 1 {
 		t.Fatalf("ViewScene %+v, want OnOff stored as 1", v)
 	}
 }

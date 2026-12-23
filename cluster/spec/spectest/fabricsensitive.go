@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spectest
 
@@ -67,17 +67,17 @@ func FabricSensitiveLists(def *spec.Cluster) []FabricSensitiveList {
 // CheckWithheld holds remote — the wire bytes of an unfiltered read of l
 // by a session of fabric reader, 0 for a session without a fabric — to
 // own, the wire bytes of the fabric-filtered read of l by fabric owner
-// (owner's entries whole), as matter.js serves them at db021da0:
+// (owner's entries whole), as matter.js serves them at effbe2151:
 //
 //   - a fabric-sensitive list ("S") lists for a remote read only the
 //     reader's entries, a session without a fabric none
-//     (packages/node/src/behavior/state/managed/values/ListManager.ts:610-616
+//     (packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 //     createProxy, `config.fabricSensitive && !session.command`);
 //   - a fabric-scoped list ("F") lists every fabric's entries; an entry of
 //     another fabric than the reader — every entry, for a session without
 //     a fabric — carries its other fields and FabricIndex and none of its
 //     fabric-sensitive fields: an entry's location carries its FabricIndex
-//     as the owning fabric (StructManager.ts:110-113), a field getter
+//     as the owning fabric (StructManager.ts:109-112), a field getter
 //     answers undefined where mayRead refuses (StructManager.ts:306 for a
 //     primitive field, :376-378 for a managed one), mayRead of a
 //     fabric-sensitive field refuses another owning fabric and every

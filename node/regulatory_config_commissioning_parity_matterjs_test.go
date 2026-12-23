@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/RegulatoryConfigCommissioningTest.ts
-// at 862ad75f: the commissioner sends SetRegulatoryConfig, with its
+// at effbe2151: the commissioner sends SetRegulatoryConfig, with its
 // mandatory country code, to a device with a Wi-Fi NetworkCommissioning
 // interface — the default "XX" when the caller names none, the caller's
 // otherwise.
@@ -16,7 +16,7 @@
 // not asserted: the Go device drops SetRegulatoryConfig's CountryCode on
 // decode (bridge/fields_reader.go decodeSetRegulatoryConfigRequest, a
 // deliberate revert after an Apple Home regression), where matter.js writes
-// it to BasicInformation.Location (GeneralCommissioningServer.ts:146-170,
+// it to BasicInformation.Location (GeneralCommissioningServer.ts:147-171,
 // 206-208) — a register candidate.
 package node_test
 

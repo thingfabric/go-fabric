@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -18,7 +18,7 @@ import (
 // CameraAvStreamManagement server. chip's transports ask their delegates,
 // which the camera app answers from its CameraAvStreamManagement server
 // (examples/camera-app/linux/src/clusters/camera-avstream-mgmt/
-// camera-av-stream-manager.cpp, push-av-stream-manager.cpp at 6170af84);
+// camera-av-stream-manager.cpp, push-av-stream-manager.cpp at 043d5633);
 // the rules below are those answers. A nil StreamSource is a camera
 // without streams.
 type StreamSource interface {
@@ -56,8 +56,8 @@ func (v streamView) audios() []csdef.AudioStreamStruct {
 }
 
 // checkPrivacy is chip's CheckPrivacyModes
-// (WebRTCTransportProviderCluster.cpp:400-445,
-// PushAVStreamTransportLogic.cpp:1847-1902): hard privacy refuses every
+// (WebRTCTransportProviderCluster.cpp:464-509,
+// PushAVStreamTransportLogic.cpp:2069-2124): hard privacy refuses every
 // usage, soft livestream privacy LiveView, soft recording privacy
 // Recording and Analysis — INVALID_IN_STATE.
 func (v streamView) checkPrivacy(cluster string, usage uint8) error {
@@ -77,20 +77,20 @@ func (v streamView) checkPrivacy(cluster string, usage uint8) error {
 }
 
 // usagePrioritised is the WebRTC provider's IsStreamUsageSupported: the
-// usage is in StreamUsagePriorities (webrtc-provider-manager.cpp:703-724).
+// usage is in StreamUsagePriorities (webrtc-provider-manager.cpp:810-831).
 func (v streamView) usagePrioritised(usage uint8) bool {
 	return v.src != nil && slices.ContainsFunc(v.src.StreamUsagePriorities(), func(u csdef.StreamUsageEnum) bool { return uint8(u) == usage })
 }
 
 // usageSupported is the stream managers' supported-usage check: the usage
-// is in SupportedStreamUsages (camera-av-stream-manager.cpp:66-72,
-// push-av-stream-manager.cpp:385-395).
+// is in SupportedStreamUsages (camera-av-stream-manager.cpp:75-81,
+// push-av-stream-manager.cpp:580-590).
 func (v streamView) usageSupported(usage uint8) bool {
 	return v.src != nil && slices.ContainsFunc(v.src.SupportedStreamUsages(), func(u csdef.StreamUsageEnum) bool { return uint8(u) == usage })
 }
 
 // video returns the allocated video stream of the id
-// (ValidateVideoStreamID, camera-av-stream-manager.cpp:219-235).
+// (ValidateVideoStreamID, camera-av-stream-manager.cpp:228-244).
 func (v streamView) video(id uint16) (csdef.VideoStreamStruct, bool) {
 	for _, s := range v.videos() {
 		if s.VideoStreamId == id {
@@ -100,8 +100,9 @@ func (v streamView) video(id uint16) (csdef.VideoStreamStruct, bool) {
 	return csdef.VideoStreamStruct{}, false
 }
 
-// allocated reports whether a video (ValidateVideoStreamID, :219-235) or
-// audio stream (ValidateAudioStreamID, :237-253) of the id is allocated.
+// allocated reports whether a video (ValidateVideoStreamID,
+// camera-av-stream-manager.cpp:228-244) or audio stream
+// (ValidateAudioStreamID, :246-262) of the id is allocated.
 func (v streamView) allocated(id uint16, video bool) bool {
 	if video {
 		_, ok := v.video(id)
@@ -111,15 +112,15 @@ func (v streamView) allocated(id uint16, video bool) bool {
 }
 
 // autoSelect is the stream manager's ValidateStreamUsage selection
-// (camera-av-stream-manager.cpp:52-135): for a requested kind whose list
+// (camera-av-stream-manager.cpp:61-153): for a requested kind whose list
 // is empty, the first allocated stream of the usage, else the last
 // allocated stream of another usage; a list with ids stays. The usage
 // must be supported (false otherwise).
 func (v streamView) autoSelect(usage uint8, videos, audios *[]uint16) bool {
-	if !v.usageSupported(usage) { // :66-72
+	if !v.usageSupported(usage) {
 		return false
 	}
-	if videos != nil && len(*videos) == 0 { // :82-95, :128-131
+	if videos != nil && len(*videos) == 0 {
 		vs := v.videos()
 		ids := make([]uint16, len(vs))
 		for i, s := range vs {
@@ -127,7 +128,7 @@ func (v streamView) autoSelect(usage uint8, videos, audios *[]uint16) bool {
 		}
 		*videos = pick(ids, func(i int) bool { return uint8(vs[i].StreamUsage) == usage })
 	}
-	if audios != nil && len(*audios) == 0 { // :108-121, :123-126
+	if audios != nil && len(*audios) == 0 {
 		as := v.audios()
 		ids := make([]uint16, len(as))
 		for i, s := range as {

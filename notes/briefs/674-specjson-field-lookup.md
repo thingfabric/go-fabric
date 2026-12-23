@@ -175,7 +175,7 @@ Not recommended: by-id convenience wrappers for every specjson function
 
 ## 5. Architecture standard
 
-- **Better than matter.js.** matter.js resolves by id on model objects:
+- **Compared with matter.js.** matter.js resolves by id on model objects:
   `Matter.clusters(clusterId)` (`packages/protocol/src/action/client/InputChunk.ts:94`),
   `model.attributes(attributeId)` (`:115`), `model.events(eventId)` (`:135`),
   the indexes being `ClusterModel.attributes/commands/events`
@@ -189,8 +189,8 @@ Not recommended: by-id convenience wrappers for every specjson function
   element kinds with the response of a request, the same global rule, and a
   miss that says which id missed. (Whether matter.js exports another by-id
   schema helper elsewhere: unverified.)
-- **Better than chip:** not read; no claim.
-- **Better than before.** Three lookup implementations become one; the
+- **Compared with chip:** not read; no claim.
+- **Compared with before.** Three lookup implementations become one; the
   response-by-name walk leaves the host; the typed attribute decode stops
   being a host-side composition of three `cluster/spec` runtime functions
   whose branch (`a.Decode`) the host cannot see.

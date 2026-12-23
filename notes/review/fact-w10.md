@@ -56,9 +56,9 @@ Gemessen (`packages/protocol/src/session/case/CaseClient.ts`):
 - `:355` die neue Sitzung bekommt `caseAuthenticatedTags: peerCaseAuthenticatedTags`; `:366` der Resumption-Record
   ebenso.
 - `:174-179`, `:211` Resumption: die CATs kommen aus dem Record.
-- `:399-404` `PairOptions.caseAuthenticatedTags`: „Not applied yet; the option is ignored. The session CATs are the
-  CATs from the peer's NOC of the full CASE that created the session; a resumed session takes them from the
-  resumption record."
+- `:399-404` `PairOptions.caseAuthenticatedTags`: die Option wirkt noch nicht. Die CATs einer
+  Session stammen aus dem NOC des Peers im vollen
+  CASE, bei Resumption aus dem Record.
 - Go: `secure/sigma/initiator.go:333-340` hebt die CATs aus dem authentifizierten NOC.
 
 Urteil: Der erste Absatz des Eintrags („gives a fully handshaken initiator session the CATs it was *configured*
@@ -175,16 +175,16 @@ Die `[FABLE: …]`-Marke am Ende des Eintrags entfällt ersatzlos; der Rest („
 ### 5. `matter_behaviour_findings.md:494` F-db91886c-13 — Schwere none (Marke beantwortet)
 
 Gemessen (`packages/protocol/src/action/server/AttributeReadResponse.ts`):
-- `:235-236` Kommentar: „Order prescribed by core spec 8.4.3.2: a View-privilege pass gates element-existence
-  disclosure, existence checks follow, then the actual-privilege pass gates the data."
+- `:235-236` Kommentar zur Reihenfolge (Core 8.4.3.2): erst View-Recht,
+  dann Existenz, dann das eigentliche Recht.
 - `:240-247` Location = die des Clusters, sonst `{ path: none, endpoint: endpointId, cluster: clusterId }` aus dem
   Pfad, plus `owningFabric`. `:250-252` `#authorize(session, path, AccessLevel.View, location)` → bei Ablehnung
   `return`.
 - `:463-485` `#authorize`: `session.authorityAt(level, location)`; `Unauthorized` → `addStatus(path,
   Status.UnsupportedAccess)` (`:474-476`).
 - `packages/node/src/behavior/context/server/RemoteActorContext.ts:219-246` `authorityAt` (liefert nur Granted
-  oder Unauthorized; „TODO - Matter 1.4 - add support for ARLs" `:218`), `:263-285` `aclEndpointContextFor`: für
-  einen fehlenden Endpoint `{ id: number, deviceTypes: [] }` („to still do basic endpoint-based ACL checks").
+  oder Unauthorized; ARLs sind dort ein TODO, `:218`), `:263-285` `aclEndpointContextFor`: für
+  einen fehlenden Endpoint `{ id: number, deviceTypes: [] }` (damit die ACL-Prüfung je Endpoint noch läuft).
 - `:255-257` UnsupportedEndpoint, `:259-261` UnsupportedCluster, `:263-266` UnsupportedAttribute, `:267-270`
   UnsupportedRead, `:272` die Prüfung auf `limits.readLevel`.
 - chip `src/app/reporting/Engine.cpp:159` `ValidateReadAttributeACL(…, Privilege::kView)` vor `:163`

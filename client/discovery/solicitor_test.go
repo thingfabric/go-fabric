@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
@@ -13,6 +13,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -28,7 +29,7 @@ func TestSolicitor_SolicitationsOfOneTaskShareAPacket(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	s := n.Solicitor()
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		a, b := n.get(instQ), n.get(hostQ)
 		s.solicit(&solicitation{name: a, types: []mdns.DNSType{mdns.DNSTypeSRV}})
 		s.solicit(&solicitation{name: a, types: []mdns.DNSType{mdns.DNSTypeTXT, mdns.DNSTypeSRV}})
@@ -88,7 +89,7 @@ func TestSolicitor_DiscoverRunsOneScheduleForAllCallers(t *testing.T) {
 	go func() { done2 <- s.Discover(ctx2, d) }()
 	waitFor(t, func() bool {
 		joined := false
-		onLoop(t, n, func() { joined = len(s.discovering[name].waiting) == 2 })
+		inTurn(t, n, func() { joined = s.discovering[name].callers == 2 })
 		return joined
 	})
 	if got := len(conn.queries(t)); got != 1 {
@@ -124,7 +125,7 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	go func() {
 		done <- s.Discover(t.Context(), Discovery{
 			Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeTXT}},
-			Retries:      &Retries{MaximumCount: 2},
+			Retries:      fabricclock.RetrySchedule{MaximumCount: 2},
 		})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 1 })
@@ -147,24 +148,6 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	if err := s.Discover(t.Context(), Discovery{}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("discover after close: %v", err)
 	}
-	onLoopClosed := n.loop.call(func() {})
-	if !errors.Is(onLoopClosed, ErrClosed) {
-		t.Fatal("loop must be stopped")
-	}
-}
-
-func TestSolicitor_ClosedSolicitorSendsNothing(t *testing.T) {
-	t.Parallel()
-	n, conn, _ := testNames(t)
-	onLoop(t, n, func() {
-		n.solicitor.close()
-		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeSRV}})
-		n.solicitor.scheduled = true
-		n.solicitor.emit()
-	})
-	if len(conn.queries(t)) != 0 {
-		t.Fatal("a closed solicitor must not send")
-	}
 }
 
 func waitFor(t *testing.T, cond func() bool) {
@@ -172,12 +155,10 @@ func waitFor(t *testing.T, cond func() bool) {
 	eventually(t, "the condition", cond)
 }
 
-// TestSolicitor_SplitQuerySendsEveryDatagram: a query split over several
-// messages sends every one of them, also after the first failed, as
-// matter.js's MdnsSocket.send does ("Every datagram is sent, also after
-// one failed", packages/general/src/net/dns-sd/MdnsSocket.ts:125 at
-// effbe2151; MdnsSocketTest.ts:872-889, "is some when the first datagram
-// of a split query left nowhere").
+// TestSolicitor_SplitQuerySendsEveryDatagram: when the first message of a
+// split query cannot be sent, the others still are, as in matter.js's
+// MdnsSocket.send (packages/general/src/net/dns-sd/MdnsSocket.ts:125 at
+// effbe2151; MdnsSocketTest.ts:872-889).
 func TestSolicitor_SplitQuerySendsEveryDatagram(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
@@ -190,7 +171,7 @@ func TestSolicitor_SplitQuerySendsEveryDatagram(t *testing.T) {
 	}
 	conn.mu.Unlock()
 	s := n.Solicitor()
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		for i := range 60 {
 			s.solicit(&solicitation{name: n.get(fmt.Sprintf("%s%d._matter._tcp.local", strings.Repeat("q", 40), i)), types: []mdns.DNSType{mdns.DNSTypePTR}})
 		}

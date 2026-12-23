@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sessionturn carries the turn of a session's message through the
-// context its handler runs under: the bridge hands a session's messages to
-// their handlers one at a time, in arrival order (bridge/session_order.go),
-// and a handler that waits for something other than the session's next
+// context its handler runs under: of a session's messages the bridge handles
+// one after the other (bridge/session_order.go), and a handler that waits for
+// something other than the session's next
 // message — the peer's answer on the same session, a held WebRTC signal
 // (decision 744, cluster/camera Requestor.HoldUnknownSignals) — hands the
 // turn on first, so the message it waits for is not queued behind it.

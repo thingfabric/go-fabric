@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -48,7 +48,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 			mustAttachRoot(t, b, []contract.ClusterServer{srv})
 			peerConn := memPeer(t, nw)
 			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), routeOf(peerConn.LocalAddr())); err != nil {
 				t.Fatalf("dispatch: %v", err)
 			}
 			if got := srv.bound.Load(); got != 1178 {
@@ -81,7 +81,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 func TestInvokeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		if got := b.invokeMaxPayloadSize(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 1); got != 1178 {
+		if got := b.invokeMaxPayloadSize(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), 1); got != 1178 {
 			t.Fatalf("UDP route: %d, want 1178", got)
 		}
 		var c transport.Conn = &sizedConn{size: 64_000}
@@ -119,7 +119,7 @@ func TestInvokeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 func TestInitiatedExchangeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		if got := (&initiatedSecureExchange{b: b, sessionID: 1, addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}).MaxPayloadSize(); got != 1178 {
+		if got := (&initiatedSecureExchange{b: b, sessionID: 1, addr: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540})}).MaxPayloadSize(); got != 1178 {
 			t.Fatalf("UDP route: %d, want 1178", got)
 		}
 		var c transport.Conn = &sizedConn{size: 64_000}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package slogcheck guards the injected-logger half of ADR 0026
 // principle 9: every component takes a *slog.Logger, and slog.Default()
@@ -63,7 +63,6 @@ var exceptions = map[string]exception{
 	"cluster/core/operational_credentials.go: WithInvokeSession":   {1, "an exported context helper without a component; it logs a dropped non-pointer key, a programming error of the caller"},
 	"cluster/energy/eventqueue.go: logger":                         {1, "an emit error of a state-machine event is returned and logged; a server has no configuration to hold a logger (as specserver's request checks)"},
 	"cluster/specserver/request_check.go: logger":                  {1, "the package's request checks run on a generated definition, which carries no configuration to hold a logger"},
-	"thread/otbr/translate.go: Translate":                          {1, "the exported one-shot translation; BorderRouter passes its configured logger to translateEntry"},
 	"tlv/encode.go: (package)":                                     {1, "tlv's package-level Logger hook: its initial value, which logger() compares to resolve slog.Default() per call"},
 	"tlv/encode.go: logger":                                        {1, "tlv's package-level Logger hook (no component to inject into): the process default while the hook is unset"},
 }

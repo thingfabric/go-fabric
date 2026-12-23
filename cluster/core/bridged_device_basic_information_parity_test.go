@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package core — BridgedDeviceBasicInformation cluster-server parity
 // tests against matter.js HEAD.
@@ -37,7 +37,7 @@ import (
 // TestParityMatterJS_BridgedServer_ClusterID pins 0x0039.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// bridged-device-basic-information.element.ts:5 (id: 0x0039).
+// bridged-device-basic-information.element.ts:19 (id: 0x0039).
 func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
@@ -245,7 +245,7 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("deviceTypeList %v does not contain BridgedNode (0x0013) — matter.js BridgeTest.ts:21 expects it as second entry", list)
+		t.Errorf("deviceTypeList %v does not contain BridgedNode (0x0013) — matter.js BridgeTest.ts:23-32 expects it as second entry", list)
 	}
 }
 
@@ -256,8 +256,8 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 // access on NodeLabel.
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/bridged-device-basic-information.element.ts:24 (NodeLabel
-// access "RW VO") and
+// elements/bridged-device-basic-information.element.ts:30 (NodeLabel, with
+// the access "RW VM" of basic-information.element.ts:36) and
 // packages/node/src/behaviors/bridged-device-basic-information/
 // BridgedDeviceBasicInformationServer.ts (nodeLabel attribute is
 // mutable via write). NodeLabel must round-trip correctly so that a
@@ -351,8 +351,8 @@ func TestParityMatterJS_BridgedServer_ProductAppearanceAbsentWhenUnset(t *testin
 // discarded (regression against the matter.js "RW" attribute contract).
 //
 // Source-Origin: derived from matter.js packages/model/src/standard/
-// elements/bridged-device-basic-information.element.ts:24 (NodeLabel
-// access "RW VO") — every write must replace the stored value.
+// elements/bridged-device-basic-information.element.ts:30 (NodeLabel, with
+// the access "RW VM" of basic-information.element.ts:36) — every write must replace the stored value.
 func TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)

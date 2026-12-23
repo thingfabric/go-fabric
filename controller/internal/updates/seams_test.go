@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package updates
 
 import (
 	"context"
+	"net/http"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -12,30 +13,29 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // testDeps is a test's [deps]: each set function replaces one operation,
 // every other one is the manager's live dependency. node stands in for the
 // registry's view of a peer, as OtaTest's peers are the controller's
-// ClientNodes (SoftwareUpdateManager.ts:599-612, :1574-1588 at db91886c):
+// ClientNodes (SoftwareUpdateManager.ts:599-612, :1574-1588 at effbe2151):
 // false is no node with the address. presenceOf, when set, answers
-// presence ahead of node. bdxSession, admitTransfer and disableTransfer
+// presence ahead of node. bdxSession and disableTransfer
 // stand in for the BDX responder, as OtaTest replaces
-// BdxProtocol.sessionFor and disablePeerForScope (OtaTest.ts:5455-5465 at
-// db91886c); announce for the AnnounceOTAProvider invoke, as its
-// interceptAnnouncements replaces announceOtaProvider (OtaTest.ts:3482-3499
-// at db91886c).
+// BdxProtocol.sessionFor and disablePeerForScope (OtaTest.ts:5716-5726 at
+// effbe2151); announce for the AnnounceOTAProvider invoke, as its
+// interceptAnnouncements replaces announceOtaProvider (OtaTest.ts:3711-3728
+// at effbe2151).
 type testDeps struct {
 	live deps
 
-	check           func(ctx context.Context) error
-	query           func(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
-	emitted         func(softwareupdate.UpdateEvent)
+	// nodes, when set, are the nodes that take an update now.
+	nodes           []prepared
 	presenceOf      func() func(exchange.PeerAddress) bool
 	node            func(p exchange.PeerAddress) (nodeView, bool)
 	announce        func(ctx context.Context, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error
 	bdxSession      func(p exchange.PeerAddress) bdxTransfer
-	admitTransfer   func(p exchange.PeerAddress) admissionTransfer
 	disableTransfer func(p exchange.PeerAddress) error
 }
 
@@ -52,24 +52,11 @@ func (m *Manager) seams() *testDeps {
 	return d
 }
 
-func (d *testDeps) checkUpdates(ctx context.Context) error {
-	if d.check != nil {
-		return d.check(ctx)
+func (d *testDeps) updatable(only *client.Node) []prepared {
+	if d.nodes != nil {
+		return d.nodes
 	}
-	return d.live.checkUpdates(ctx)
-}
-
-func (d *testDeps) queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
-	if d.query != nil {
-		return d.query(ctx, only, includeStored)
-	}
-	return d.live.queryProducts(ctx, only, includeStored)
-}
-
-func (d *testDeps) observeEvent(ev softwareupdate.UpdateEvent) {
-	if d.emitted != nil {
-		d.emitted(ev)
-	}
+	return d.live.updatable(only)
 }
 
 func (d *testDeps) nodesPresent() func(exchange.PeerAddress) bool {
@@ -129,16 +116,65 @@ func (d *testDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTrans
 	return d.live.transferOf(p, r)
 }
 
-func (d *testDeps) admissionOf(p exchange.PeerAddress) admissionTransfer {
-	if d.admitTransfer != nil {
-		return d.admitTransfer(p)
-	}
-	return d.live.admissionOf(p)
-}
-
 func (d *testDeps) disablePeer(p exchange.PeerAddress) error {
 	if d.disableTransfer != nil {
 		return d.disableTransfer(p)
 	}
 	return d.live.disablePeer(p)
+}
+
+// ledgerTransport is the HTTP side of a test's ledger.
+type ledgerTransport func(*http.Request) (*http.Response, error)
+
+func (f ledgerTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// imagesOf is an image store whose production ledger answers with f.
+func imagesOf(f ledgerTransport) *softwareupdate.Images {
+	return softwareupdate.NewImages(softwareupdate.ImagesConfig{
+		Logger: quietLog(),
+		Ledger: &dcl.OTAVersions{Client: &dcl.Client{BaseURL: "https://ledger.invalid", HTTPClient: &http.Client{Transport: f}}},
+	})
+}
+
+// productNode is a node of the product at version 1 that takes an update.
+func productNode(p exchange.PeerAddress, pid uint16) prepared {
+	return prepared{peer: p, vendorID: 0xFFF1, productID: pid, softwareVersion: 1}
+}
+
+// nodeView is what a test's registry says of a peer's node: its cached
+// Basic Information (nil without) and the endpoint of its OTA requestor
+// while the node is applicable for updates (nil while it is not).
+type nodeView struct {
+	basic    *basicinfo.State
+	endpoint *datatype.EndpointNumber
+}
+
+// tapped are a manager's events with a look at each as it is emitted, on the emitting
+// goroutine and before the observers have it. For an UpdateTransferProgress m.mu
+// is held, so the look must not call into the manager.
+type tapped struct {
+	events
+	look func(softwareupdate.UpdateEvent)
+}
+
+func (e tapped) emit(ev softwareupdate.UpdateEvent) {
+	e.look(ev)
+	e.events.emit(ev)
+}
+
+// tap sets the look at m's events, in place of an earlier one, before m runs.
+func (m *Manager) tap(look func(softwareupdate.UpdateEvent)) {
+	below := m.obs
+	if e, ok := below.(tapped); ok {
+		below = e.events
+	}
+	m.obs = tapped{below, look}
+}
+
+// untapped is m's own delivery.
+func (m *Manager) untapped() *observers {
+	if e, ok := m.obs.(tapped); ok {
+		return e.events.(*observers) //nolint:forcetypeassert // New's
+	}
+	return m.obs.(*observers) //nolint:forcetypeassert // New's
 }

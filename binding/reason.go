@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package binding
 
@@ -12,48 +12,48 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// The reasons a binding entry is dropped or waits, matter.js's log
-// messages verbatim (BindingManager.ts at effbe2151, line of each).
+// The reasons a binding entry is dropped or waits: one for each log message of
+// matter.js packages/node/src/behaviors/binding/BindingManager.ts at effbe2151,
+// whose line stands beside it.
 const (
-	reasonNodeXorGroup        = "Binding entry must have exactly one of node/group"                          // :245
-	reasonGroupFabricUnknown  = "Group binding fabric unknown"                                               // :261
-	reasonSelfNoEndpoint      = "Self-binding to non-existent endpoint"                                      // :269
-	reasonSelfNoServer        = "Self-binding references cluster not installed as server on target endpoint" // :277
-	reasonClientNoEndpoint    = "Client binding entry missing endpoint"                                      // :283
-	reasonGroupWaitsForKey    = "Group binding waits for the fabric to hold a key for the group"             // :296
-	reasonClientPeerFailed    = "Client binding peer registration failed"                                    // :319
-	reasonEstablishedFailed   = "Binding established handler failed"                                         // :362
-	reasonDormant             = "Binding entry waits until something observes binding.established"           // :388
-	reasonGroupPeerFailed     = "Group binding peer registration failed"                                     // :447
-	reasonInitiatingCASE      = "Initiating CASE session for bound peer"                                     // :577
-	reasonPeerSetLookupFailed = "PeerSet lookup failed"                                                      // :588
-	reasonRemovedFailed       = "Binding removed handler failed"                                             // :184, :222
-	reasonEstablished         = "Binding established"                                                        // :351
-	reasonRemoved             = "Binding removed"                                                            // :173, :211
-	reasonClientStackDisabled = "client stack disabled"                                                      // Go-only: the node runs without its client stack
+	reasonNodeXorGroup        = "Binding entry has both a node and a group, or neither"                  // BindingManager.ts:245
+	reasonGroupFabricUnknown  = "Group binding fabric unknown"                                           // BindingManager.ts:261
+	reasonSelfNoEndpoint      = "Binding entry names no endpoint of this node"                           // BindingManager.ts:269
+	reasonSelfNoServer        = "Binding entry names a cluster its endpoint of this node does not serve" // BindingManager.ts:277
+	reasonClientNoEndpoint    = "Client binding entry missing endpoint"                                  // BindingManager.ts:283
+	reasonGroupWaitsForKey    = "Binding entry waits for a key of its group"                             // BindingManager.ts:296
+	reasonClientPeerFailed    = "Client binding peer registration failed"                                // BindingManager.ts:319
+	reasonEstablishedFailed   = "Binding established handler failed"                                     // BindingManager.ts:362
+	reasonDormant             = "Binding entry waits for an observer"                                    // BindingManager.ts:388
+	reasonGroupPeerFailed     = "Group binding peer registration failed"                                 // BindingManager.ts:447
+	reasonInitiatingCASE      = "Connecting to the bound peer"                                           // BindingManager.ts:577
+	reasonPeerSetLookupFailed = "PeerSet lookup failed"                                                  // BindingManager.ts:588
+	reasonRemovedFailed       = "Binding removed handler failed"                                         // BindingManager.ts:184, :222
+	reasonEstablished         = "Binding established"                                                    // BindingManager.ts:351
+	reasonRemoved             = "Binding removed"                                                        // BindingManager.ts:173, :211
+	reasonClientStackDisabled = "client stack disabled"                                                  // Go-only: the node runs without its client stack
 )
 
-// ignoredEntryReason is why an entry resolves to no client of the source
-// endpoint, phrased for the developer reading the log — matter.js
-// ignoredEntryReason (BindingManager.ts:707-720), its four messages
-// verbatim. unbindable are the clients the entry matches that are left
-// out as not bindable; cluster names come from the schema, as matter.js's
+// ignoredEntryReason says why an entry selects no client of the source
+// endpoint — matter.js ignoredEntryReason (BindingManager.ts:707-720), with
+// its four cases. unbindable are the endpoint's clients the entry names but a
+// binding never directs; cluster names come from the schema, as matter.js's
 // from its model.
 func ignoredEntryReason(sourceEndpoint datatype.EndpointNumber, filterCluster datatype.ClusterID, hasFilter bool, unbindable []datatype.ClusterID) string {
 	if len(unbindable) == 1 {
-		return fmt.Sprintf("Ignoring binding entry for cluster %s: we never use this client through a binding", clusterName(unbindable[0]))
+		return fmt.Sprintf("Binding entry ignored: a binding does not direct the %s client", clusterName(unbindable[0]))
 	}
 	if len(unbindable) > 0 {
 		names := make([]string, 0, len(unbindable))
 		for _, c := range unbindable {
 			names = append(names, clusterName(c))
 		}
-		return fmt.Sprintf("Ignoring binding entry for clusters %s: we never use these clients through a binding", strings.Join(names, ", "))
+		return fmt.Sprintf("Binding entry ignored: the clients %s choose their peers without one", strings.Join(names, ", "))
 	}
 	if !hasFilter {
-		return fmt.Sprintf("Ignoring binding entry: endpoint %d has no client cluster declared", sourceEndpoint)
+		return fmt.Sprintf("Binding entry ignored: endpoint %d declares no client", sourceEndpoint)
 	}
-	return fmt.Sprintf("Ignoring binding entry for cluster %s: endpoint %d has no client for this cluster declared", clusterName(filterCluster), sourceEndpoint)
+	return fmt.Sprintf("Binding entry ignored: no %s client on endpoint %d", clusterName(filterCluster), sourceEndpoint)
 }
 
 // clusterName is the cluster's model name, else its id as matter.js prints

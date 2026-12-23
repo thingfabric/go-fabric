@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"errors"
-	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,9 +24,9 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	initiator := newFixtureInitiator(t, initID, caseTestVerifier{}, 0x1001)
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		a := NewCaseAdapter(sigma.NewResponder(respID, caseTestVerifier{}, 0x2001))
-		a.SetOnEstablished(func(sigma.Established) error { return errors.New("table refused") })
-		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+		a.setOnEstablished(func(sigma.Established) error { return errors.New("table refused") })
+		a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a
 	})
 	var evicted []HandshakeKey
@@ -61,36 +60,8 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	if len(released) != 1 || released[0] != 0x2001 {
 		t.Errorf("staked ids released %v, want [0x2001]", released)
 	}
-	a.releaseStakedID() // a later drop by the provider returns nothing twice
+	a.returnStake() // a later drop by the provider returns nothing twice
 	if len(released) != 1 {
 		t.Errorf("staked ids released %v after a second release, want one", released)
 	}
-}
-
-// TestCaseSetOnEstablishedBesideSigma3 installs the callback while
-// a Sigma3 runs; under -race the setter and the handshake's read of the
-// callback must not race (review II, R2-C2-conc-0402).
-func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
-	t.Parallel()
-	a, initiator, _ := pairedCaseAdapter(t)
-	s1, err := initiator.GenerateSigma1()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, s2, err := replyParts(a.ProcessSigma1(s1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	s3, err := initiator.ProcessSigma2Bytes(s2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		for range 1000 {
-			a.SetOnEstablished(func(sigma.Established) error { return nil })
-		}
-	})
-	_, _, _, _ = a.processSigma3(s3)
-	wg.Wait()
 }

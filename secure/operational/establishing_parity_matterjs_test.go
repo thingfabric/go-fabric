@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
@@ -27,7 +27,7 @@ const establishingPeer uint64 = 0x1234
 // session the peer established, its handshake still running.
 func openEstablishing(t *testing.T, m *Manager, id uint16, peer uint64) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, true, nil, nil)
+	e, err := openBare(m, datatype.SessionID(id), CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(peer), PeerSessionID: datatype.SessionID(id), Keys: closeParityKeys(byte(id))}, false, true)
 	if err != nil {
 		t.Fatalf("open establishing session %#x: %v", id, err)
 	}
@@ -47,7 +47,7 @@ func listed(m *Manager, id uint16) bool {
 
 func newEstablishingManager(t *testing.T) (*Manager, *clocktest.Fake) {
 	t.Helper()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	return m, clk
@@ -123,7 +123,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		var reannounced int
-		m.SetReannounceTrigger(func(datatype.FabricIndex) { reannounced++ })
+		own(m, Owner{Reannounce: func(datatype.FabricIndex) { reannounced++ }})
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
 		if err := m.Close(establishing.sessionID); err != nil {
 			t.Fatal(err)
@@ -219,7 +219,7 @@ func sessionViews(t *testing.T) (m *Manager, clk *clocktest.Fake, establishing, 
 }
 
 // TestSessionViews ports the device-side rows of SessionViewsTest.ts at
-// db91886c that this table answers: which consumer sees the establishing
+// effbe2151 that this table answers: which consumer sees the establishing
 // session, the established one or both.
 func TestSessionViews(t *testing.T) {
 	t.Parallel()
@@ -303,7 +303,7 @@ func TestSessionViews(t *testing.T) {
 		t.Parallel()
 		m, _, establishing, established := sessionViews(t)
 		var told []uint16
-		m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, _ *channel.Session) { told = append(told, uint16(sessionID)) })
+		own(m, Owner{SendCloseSession: func(sessionID datatype.SessionID, _ *channel.Session) { told = append(told, uint16(sessionID)) }})
 		m.CloseAllGraceful(time.Time{})
 		slices.Sort(told)
 		if !slices.Equal(told, []uint16{uint16(establishing.sessionID), uint16(established.sessionID)}) {

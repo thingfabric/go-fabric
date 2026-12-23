@@ -30,7 +30,7 @@
 - **Claim:**
   - **AccessControl Extension.** The three Extension entries say Extension is read-only, always empty and `ExtensionChanged` never fires. `cluster/core/access_control.go:888-892` implements the Extension write ("Mirrors matter.js AccessControlServer.ts"), and `:951-979` emits the event. `TestAccessControl_Extension_WriteAndReadBack` (`access_control_extension_test.go:104`) pins it.
   - **SetVIDVerificationStatement.** D13-18 says it "returns `InvalidCommand` unconditionally". It is implemented at `cluster/core/vid_verification.go:115`.
-  - **PASE auto-arm.** L8-NEW-2 says PASE does not re-arm the fail-safe to 60 s. L3-PFAD-6 calls the auto-arm an optional hook. `node/security.go:617` calls `AutoArmOnPaseEstablished` on every PASE session. That is matter.js's `GeneralCommissioningServer.ts:55-65` ("any new PASE session needs to arm the failsafe for 60s").
+  - **PASE auto-arm.** L8-NEW-2 says PASE does not re-arm the fail-safe to 60 s. L3-PFAD-6 calls the auto-arm an optional hook. `node/security.go:617` calls `AutoArmOnPaseEstablished` on every PASE session. That is matter.js's `GeneralCommissioningServer.ts:55-65`.
   - **AddNOC rollback.** L9-NEW-1 defers a canonical rollback helper. `revertAddNOC` exists (`operational_credentials.go:2412`).
 - **Correction:** retire the seven entries, or rewrite them as "closed, now as matter.js / chip".
 - **Confidence:** confirmed.
@@ -66,7 +66,7 @@
 ## W6-reg-06 — medium — BD-Matter-ExchangeOnClosing-OnDestroy records a divergence matter.js does not have at the pin
 
 - **Register:** `notes/parity/by_design.md:4593`.
-- **Claim:** The entry says matter.js releases the network-profile slot only on `closing`, which the destroy path does not emit (citing `Peer.ts:168-170`). At `862ad75f`, `PeerExchangeProvider.ts:137-142` reads "An exchange that is destroyed rather than closed emits only "closed", so both paths must release", with `exchange.closing.once(releaseSlot); exchange.closed.once(releaseSlot);`. `Peer.ts:168-170` is the session-removal hook. Go's `notifyClosing` on close and on destroy (`client/exchange/exchange.go:954-960`) is therefore matter.js's behaviour.
+- **Claim:** The entry says matter.js releases the network-profile slot only on `closing`, which the destroy path does not emit (citing `Peer.ts:168-170`). At `862ad75f`, `PeerExchangeProvider.ts:137-142` releases on either event, since a destroyed exchange emits only `closed`, with `exchange.closing.once(releaseSlot); exchange.closed.once(releaseSlot);`. `Peer.ts:168-170` is the session-removal hook. Go's `notifyClosing` on close and on destroy (`client/exchange/exchange.go:954-960`) is therefore matter.js's behaviour.
 - **Correction:** retire the entry ("same as matter.js, `PeerExchangeProvider.ts:137-142`"), and record it in pin-lifts only if the next lift shows the change came after the pin.
 - **Confidence:** confirmed.
 

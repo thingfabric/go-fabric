@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -110,7 +110,7 @@ func (s wifiSim) ScanNetworks(_ context.Context, ssid []byte) (status uint8, deb
 	if len(results) == 0 {
 		// No DebugText: chip's Linux driver gives none, and TC-CNET-4.4's
 		// scan_and_check reads a non-empty one through a misspelt field
-		// (TC_CNET_4_4.py:88-89, scan_results.debug_text).
+		// (TC_CNET_4_4.py:112-114 at 043d5633, scan_results.debug_text).
 		return simStatusNetworkNotFound, "", nil
 	}
 	return simStatusSuccess, "", results

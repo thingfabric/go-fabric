@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light
 
@@ -12,28 +12,30 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// setColorMode is matter.js setColorMode (ColorControlServer.ts:1499-1512
-// at effbe2151): a command of another colour mode first switches to it —
-// a colour loop stops moving the enhanced hue (#endColorLoopMovement),
-// every colour movement stops and the current colour is converted into
-// the new mode's attributes (switchColorMode, :1560-1648) — and ColorMode
-// and EnhancedColorMode both take the new mode. The switch changes state
-// only, as matter.js's does: the device shows the same colour before and
-// after, so the writers are not driven with the converted colour; the
-// command's own movement writes the target (issue #79). A command whose
-// movement then fails rolls the switch back ([ColorControlServer.MatterInvoke]).
-func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) error {
+// setColorMode prepares the light for a command of the colour mode mode.
+// Where another one is active, the running movements end first, so that no
+// late step of theirs lands on the converted values; then the attributes of
+// mode take the present colour ([ColorControlServer.showIn]) and ColorMode
+// and EnhancedColorMode become mode.
+//
+// The light looks the same before and after, so the host's writers do not
+// hear of it; the command's own movement writes the target (issue #79). If
+// that movement is refused, the switch goes back with it
+// ([ColorControlServer.MatterInvoke]).
+//
+// Mirrors matter.js
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:1499-1512
+// at effbe2151 (setColorMode).
+func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) {
 	if s.state().mode == mode {
-		return nil
+		return
 	}
 	s.endColorLoopMovement()
 	s.stopAllColorMovement()
 	s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) {
-		s.switchColorMode(st, st.mode, mode)
-		st.mode = mode
-		st.enhancedMode = mode
+		s.showIn(st, mode)
+		st.mode, st.enhancedMode = mode, mode
 	})
-	return nil
 }
 
 // convert changes the colour state without the writers: the attributes
@@ -55,145 +57,142 @@ func (s *ColorControlServer) convert(ctx context.Context, origin contract.Origin
 	s.report(ctx, nil, origin, prev, next)
 }
 
-// setHueColorMode is matter.js #setHueColorMode (ColorControlServer.ts
-// :1223-1230 at effbe2151), the mode switch of a command that moves the
-// hue: a colour loop stops moving the enhanced hue, then the light takes
-// the enhanced hue mode or the plain hue and saturation one.
-func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool) error {
+// setHueColorMode is setEnhancedColorMode for the hue commands, plain or
+// enhanced. They take the hue from a running colour loop even when the mode
+// is already theirs.
+//
+// Mirrors matter.js
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:1223-1229
+// at effbe2151 (#setHueColorMode).
+func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool) {
 	s.endColorLoopMovement()
+	mode := ColorModeHueSaturation
 	if enhanced {
-		return s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation)
+		mode = ColorModeEnhancedHueSaturation
 	}
-	return s.setEnhancedColorMode(ctx, ColorModeHueSaturation)
+	s.setEnhancedColorMode(ctx, mode)
 }
 
-// setEnhancedColorMode is matter.js setEnhancedColorMode
-// (ColorControlServer.ts:1519-1547 at effbe2151): the enhanced hue mode
-// switches ColorMode to hue and saturation, then EnhancedColorMode to the
-// enhanced one. Both hue modes share ColorMode 0, so no colour mode
-// switch converts between the two hues: the plain to the enhanced one
-// derives the enhanced hue from the hue (#deriveEnhancedHue), the
-// enhanced to the plain one sets the hue to the enhanced hue's upper 8
-// bits, at most 254.
-func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) error {
+// setEnhancedColorMode is setColorMode for a value of EnhancedColorMode.
+// The two hue modes are one ColorMode, so between them setColorMode has
+// nothing to do and the hue is carried over here, in its own report: the
+// enhanced one is the plain one in the upper byte, the plain one is that
+// byte, at most 254. To the enhanced hue mode the listeners see
+// EnhancedColorMode change in a step of its own, after ColorMode.
+//
+// Mirrors matter.js
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:1519-1547
+// at effbe2151 (setEnhancedColorMode).
+func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) {
 	prev := s.state().enhancedMode
 	if prev == mode {
-		return nil
-	}
-	switch {
-	case prev == ColorModeHueSaturation && mode == ColorModeEnhancedHueSaturation:
-		s.convert(ctx, contract.OriginFrom(ctx), s.deriveEnhancedHue)
-	case prev == ColorModeEnhancedHueSaturation && mode == ColorModeHueSaturation:
-		s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) { st.hue = min(uint8(st.enhancedHue>>8), maxHueValue) })
-	}
-	if err := s.setColorMode(ctx, colorModeOf(mode)); err != nil {
-		return err
-	}
-	s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) { st.enhancedMode = mode })
-	return nil
-}
-
-// switchColorMode is matter.js switchColorMode: the colour of the old mode
-// converted into the attributes of the new one, "as close as possible", by
-// the conversions of ColorConversionUtils.ts (colorconversion.go). A
-// colour temperature outside 1000 K to 20009 K has no x/y and converts to
-// nothing; so does a value the arithmetic cannot carry.
-//
-// The conversions to hue and saturation also derive the enhanced hue from
-// the hue (#deriveEnhancedHue, ColorControlServer.ts:1602, :1630 at
-// effbe2151), so enhanced hue commands start from the current colour.
-func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode ccdef.EnhancedColorModeEnum) {
-	if oldMode == newMode {
 		return
 	}
-	hue := float64(st.hue) * 360 / 254
-	saturation := float64(st.saturation) / 254
-	x, y := float64(st.x)/65536, float64(st.y)/65536
-	switch oldMode {
+	origin := contract.OriginFrom(ctx)
+	switch {
+	case prev == ColorModeHueSaturation && mode == ColorModeEnhancedHueSaturation:
+		s.convert(ctx, origin, s.deriveEnhancedHue)
+	case prev == ColorModeEnhancedHueSaturation && mode == ColorModeHueSaturation:
+		s.convert(ctx, origin, func(st *colorState) { st.hue = min(uint8(st.enhancedHue>>8), maxHueValue) })
+	}
+	s.setColorMode(ctx, colorModeOf(mode))
+	s.convert(ctx, origin, func(st *colorState) { st.enhancedMode = mode })
+}
+
+// showIn writes st's colour into the attributes of mode, a value of
+// ColorMode, and leaves every other attribute, the modes included. Every
+// mode is read and written as CIE x/y, which the conversions between hue
+// and mireds pass through anyway (ccdef.HSVToMireds, ccdef.MiredsToHSV), so
+// a mode needs one reader and one writer and no pair of modes its own case.
+// In its own mode the colour is not touched, not even rounded.
+//
+// Mirrors matter.js
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:1560-1650
+// at effbe2151 (switchColorMode), which has a branch per pair of modes; the
+// attribute values are the same.
+func (s *ColorControlServer) showIn(st *colorState, mode ccdef.EnhancedColorModeEnum) {
+	if st.mode == mode {
+		return
+	}
+	x, y, ok := st.chromaticity()
+	if !ok {
+		return
+	}
+	switch mode {
 	case ColorModeHueSaturation:
-		switch newMode {
-		case ColorModeXY:
-			st.x, st.y = xyAttribute(ccdef.HSVToXY(hue, saturation))
-		case ColorModeColorTemperature:
-			s.setMireds(st, ccdef.HSVToMireds(hue, saturation))
-		default: // nothing to convert to
-		}
+		deg, saturation := ccdef.XYToHSV(x, y)
+		st.hue, st.saturation = hueAttribute(deg), saturationAttribute(saturation)
+		s.deriveEnhancedHue(st)
 	case ColorModeXY:
-		switch newMode {
-		case ColorModeHueSaturation:
-			h, sat := ccdef.XYToHSV(x, y) // matter.js xyToHsv, ColorControlServer.ts:1599
-			st.hue, st.saturation = hueAttribute(h), saturationAttribute(sat)
-			s.deriveEnhancedHue(st)
-		case ColorModeColorTemperature:
-			s.setMireds(st, ccdef.XYToMireds(x, y))
-		default: // nothing to convert to
-		}
+		st.x, st.y = xyAttribute(x), xyAttribute(y)
 	case ColorModeColorTemperature:
-		mireds := float64(st.mireds)
-		switch newMode {
-		case ColorModeHueSaturation:
-			if h, sat, ok := ccdef.MiredsToHSV(mireds); ok {
-				st.hue, st.saturation = hueAttribute(h), saturationAttribute(sat)
-				s.deriveEnhancedHue(st)
-			}
-		case ColorModeXY:
-			if cx, cy, ok := ccdef.MiredsToXY(mireds); ok {
-				st.x, st.y = xyAttribute(cx, cy)
-			}
-		default: // nothing to convert to
-		}
-	default: // ColorMode never holds the enhanced hue mode
+		s.setMireds(st, ccdef.XYToMireds(x, y))
+	default: // no value of ColorMode
 	}
 }
 
-// deriveEnhancedHue is matter.js #deriveEnhancedHue (ColorControlServer.ts
-// :1942-1946 at effbe2151): with the EHUE feature the enhanced hue is the
-// hue in its upper 8 bits, so hue 254 maps to 65024.
+// chromaticity is the CIE x/y of the colour in the attributes of ColorMode.
+// ok is false where there is none: a colour temperature outside 1000 K to
+// 20009 K, or a mode ColorMode does not hold.
+func (st *colorState) chromaticity() (x, y float64, ok bool) {
+	switch st.mode {
+	case ColorModeHueSaturation:
+		x, y = ccdef.HSVToXY(float64(st.hue)*360/maxHueValue, float64(st.saturation)/maxSaturationValue)
+		return x, y, true
+	case ColorModeXY:
+		return float64(st.x) / cieUnits, float64(st.y) / cieUnits, true
+	case ColorModeColorTemperature:
+		return ccdef.MiredsToXY(float64(st.mireds))
+	default:
+		return 0, 0, false
+	}
+}
+
+// deriveEnhancedHue sets the enhanced hue to the plain one in its upper
+// byte (254 is 65024), on a light that has the EHUE feature.
+//
+// Mirrors matter.js
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:1942-1946
+// at effbe2151 (#deriveEnhancedHue).
 func (s *ColorControlServer) deriveEnhancedHue(st *colorState) {
 	if s.has(ccdef.FeatureEnhancedHue) {
 		st.enhancedHue = uint16(st.hue) << 8
 	}
 }
 
-// setMireds is matter.js's mireds setter: the value cropped to the
-// physical range.
+// setMireds stores a colour temperature, cropped to the light's physical
+// range; one that is no number changes nothing.
 func (s *ColorControlServer) setMireds(st *colorState, mireds float64) {
-	if math.IsNaN(mireds) {
-		return
+	if !math.IsNaN(mireds) {
+		st.mireds = uint16(s.cropMireds(mireds))
 	}
-	st.mireds = uint16(s.cropMireds(mireds))
 }
 
-// xyAttribute is matter.js #setFromXyValue for x and y: the CIE value times
-// 65536, rounded and cropped to 0..0xFEFF.
-func xyAttribute(x, y float64) (ax, ay uint16) {
-	conv := func(v float64) uint16 {
-		if math.IsNaN(v) {
-			return 0
-		}
-		return uint16(cropValue(jsRound(v*65536), minCIEXYValue, maxCIEXYValue))
-	}
-	return conv(x), conv(y)
-}
+// cieUnits is what CurrentX and CurrentY count 1.0 as.
+const cieUnits = 65536
 
-// hueAttribute is matter.js's hue setter: degrees to 0..254.
-func hueAttribute(deg float64) uint8 {
-	if math.IsNaN(deg) {
-		return 0
-	}
-	return uint8(cropValue(jsRound(deg*254/360), minHueValue, maxHueValue))
-}
+// hueAttribute is an angle in degrees as CurrentHue.
+func hueAttribute(deg float64) uint8 { return uint8(attributeUnits(deg*maxHueValue/360, maxHueValue)) }
 
-// saturationAttribute is matter.js's saturation setter: 0..1 to 0..254.
+// saturationAttribute is a saturation of 0..1 as CurrentSaturation.
 func saturationAttribute(v float64) uint8 {
+	return uint8(attributeUnits(v*maxSaturationValue, maxSaturationValue))
+}
+
+// xyAttribute is a CIE x or y as CurrentX or CurrentY.
+func xyAttribute(v float64) uint16 { return uint16(attributeUnits(v*cieUnits, maxCIEXYValue)) }
+
+// attributeUnits is v in whole units of an attribute that reaches from 0 to
+// highest; what is no number is 0.
+func attributeUnits(v, highest float64) float64 {
 	if math.IsNaN(v) {
 		return 0
 	}
-	return uint8(cropValue(jsRound(v*254), minSaturationValue, maxSaturationValue))
+	return cropValue(jsRound(v), 0, highest)
 }
 
 // jsRound is JavaScript's Math.round: half rounds up.
 func jsRound(v float64) float64 { return math.Floor(v + 0.5) }
 
-// cropValue is matter.js cropValueRange.
+// cropValue is v, held within lo and hi.
 func cropValue(v, lo, hi float64) float64 { return min(max(v, lo), hi) }

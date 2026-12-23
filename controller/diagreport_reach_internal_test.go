@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"reflect"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/store/memstore"
 )
 
 // TestReachRecorderAddressesPerNode: a node's contacted addresses are
@@ -48,5 +52,35 @@ func TestReachRecorderAddressesPerNode(t *testing.T) {
 	rec.mu.Unlock()
 	if got := rec.nodeOfAddrLocked(last.Addr()); got != one {
 		t.Fatalf("after node 2 is forgotten the address names %q, want node 1", got)
+	}
+}
+
+// TestReachCutBoundOnTheConfiguredClock: the bound of the offline report the
+// recorder cuts on its own runs on Config.Clock.
+func TestReachCutBoundOnTheConfiguredClock(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.DiscardHandler)
+	clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
+	c := &Controller{clock: clk, log: log, reports: newReportKeeper(memstore.New(), log)}
+	c.reach = newReachRecorder(c)
+	under := make(chan context.Context)
+	c.reports.AddSource(diagreport.KindReachability, func(ctx context.Context, _ *diagreport.Report) []diagreport.Section {
+		under <- ctx
+		<-ctx.Done()
+		return nil
+	})
+	c.reach.cutOnce(nodeHex(1))
+	passBound(<-under, t, clk, 4*reachProbeLimit)
+	c.reach.wg.Wait()
+}
+
+// TestLinksRunOnTheConfiguredClock: the link operation takes its clock from
+// Config.Clock.
+func TestLinksRunOnTheConfiguredClock(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
+	field := reflect.ValueOf((&Controller{clock: clk}).Links()).Elem().FieldByName("clk")
+	if field.Elem().Kind() != reflect.Pointer || field.Elem().Pointer() != reflect.ValueOf(clk).Pointer() {
+		t.Errorf("the operator's clock is %v, want the controller's", field)
 	}
 }

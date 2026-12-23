@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package wire holds the codec glue between the Interaction Model and the
 // cluster servers (appcodec.go: the attribute-value and command-fields

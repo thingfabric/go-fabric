@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
 // Parity of the exchange layer's constants and formulas with matter.js at
-// 0ceb202d (packages/protocol/src). The expected values are computed by
+// effbe2151 (packages/protocol/src). The expected values are computed by
 // hand from the cited TypeScript, not by the Go code under test.
 
 import (
@@ -21,7 +21,7 @@ import (
 )
 
 // TestParityMRPConstants: protocol/MRP.ts:33-61 and
-// ExchangeManager.ts:54, :147, SessionManager.ts:183, UnsecuredSession.ts:18.
+// ExchangeManager.ts:62, :171, SessionManager.ts:200, MessageCodec.ts:33.
 func TestParityMRPConstants(t *testing.T) {
 	t.Parallel()
 	checks := []struct {
@@ -35,10 +35,10 @@ func TestParityMRPConstants(t *testing.T) {
 		{"STANDALONE_ACK_TIMEOUT (MRP.ts:48)", mrp.DefaultStandaloneAckDelay, 200 * time.Millisecond},
 		{"DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55)", DefaultExpectedProcessingTime, 2 * time.Second},
 		{"PEER_RESPONSE_TIME_BUFFER (MRP.ts:61)", peerResponseTimeBuffer, 5 * time.Second},
-		{"MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION (ExchangeManager.ts:54)", MaxConcurrentExchangesPerSession, 30},
-		{"exchange index flag (ExchangeManager.ts:147)", initiatedExchangeFlag, uint32(0x10000)},
-		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:183)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
-		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", datatype.UnsecuredSessionID, datatype.SessionID(0)},
+		{"MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION (ExchangeManager.ts:62)", MaxConcurrentExchangesPerSession, 30},
+		{"exchange index flag (ExchangeManager.ts:171)", initiatedExchangeFlag, uint32(0x10000)},
+		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:200)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
+		{"UNICAST_UNSECURE_SESSION_ID (MessageCodec.ts:33)", datatype.UnsecuredSessionID, datatype.SessionID(0)},
 	}
 	for _, c := range checks {
 		if c.got != c.want {
@@ -69,7 +69,7 @@ func TestParityRetransmissionInterval(t *testing.T) {
 		{5, false, 1, 4505},    // 550·6.5536·1.25 = 4505.6
 		{1, false, 0.999, 687}, // 550·1.24975 = 687.36
 	} {
-		if got := RetransmissionInterval(c.n, defaults, c.active, c.r); got != c.want*time.Millisecond {
+		if got := RetransmissionInterval(c.n, defaults, c.active, c.r, Pad{}); got != c.want*time.Millisecond {
 			t.Errorf("RetransmissionInterval(%d, active=%v, r=%v) = %v, want %vms", c.n, c.active, c.r, got, c.want)
 		}
 	}
@@ -82,23 +82,23 @@ func TestParityMaxPeerResponseTime(t *testing.T) {
 	t.Parallel()
 	local := IntervalsOf(DefaultLocalParameters())
 	// Local, active throughout: 412 + 412 + 660 + 1056 + 1689 = 4229.
-	if got := MaxPeerResponseTime(nil, false, local, DefaultExpectedProcessingTime); got != 11229*time.Millisecond {
+	if got := MaxPeerResponseTime(nil, false, local, DefaultExpectedProcessingTime, Pad{}); got != 11229*time.Millisecond {
 		t.Errorf("without peer = %v, want 11229ms", got)
 	}
 	// An idle peer with the defaults: 687 + 687 + 1100 + 1760 + 2816 = 7050.
-	if got := MaxPeerResponseTime(&local, false, local, DefaultExpectedProcessingTime); got != 18279*time.Millisecond {
+	if got := MaxPeerResponseTime(&local, false, local, DefaultExpectedProcessingTime, Pad{}); got != 18279*time.Millisecond {
 		t.Errorf("with idle peer = %v, want 18279ms", got)
 	}
 	// A peer with a 500 ms active threshold: 412, 412 (412 ≤ 500), then
 	// idle from the third transmission (824 > 500): 1100 + 1760 + 2816.
 	short := Intervals{Idle: 500 * time.Millisecond, Active: 300 * time.Millisecond, ActiveThreshold: 500 * time.Millisecond}
-	if got := MaxPeerResponseTime(&short, true, local, 0); got != (6500+4229+5000)*time.Millisecond {
+	if got := MaxPeerResponseTime(&short, true, local, 0, Pad{}); got != (6500+4229+5000)*time.Millisecond {
 		t.Errorf("active peer turning idle = %v, want 15729ms", got)
 	}
 }
 
 // TestParitySessionParameterFallbacks: SessionIntervals.ts:45-49,
-// SessionParameters.ts:42-81, :118-164 and Specification.ts:110-124.
+// SessionParameters.ts:48-91, :147-199 and Specification.ts:113-127.
 func TestParitySessionParameterFallbacks(t *testing.T) {
 	t.Parallel()
 	got := PeerParameters(nil)
@@ -125,7 +125,7 @@ func TestParitySessionParameterFallbacks(t *testing.T) {
 		local.SessionIdleInterval != 500 || local.SessionActiveInterval != 300 || local.SessionActiveThreshold != 4000 {
 		t.Errorf("DefaultLocalParameters = %+v", local)
 	}
-	// The object spread of PaseClient.ts:168-171 / CaseClient.ts:184-188.
+	// The object spread of PaseClient.ts:168-171 / CaseClient.ts:185-189.
 	over := Overlay(want, &sessionparams.Parameters{
 		SessionIdleInterval: 1, SessionActiveInterval: 2, SessionActiveThreshold: 3, DataModelRevision: 4,
 		InteractionModelRevision: 5, SpecificationVersion: 6, MaxPathsPerInvoke: 7, SupportedTransports: 8, MaxTCPMessageSize: 9,
@@ -142,7 +142,7 @@ func TestParitySessionParameterFallbacks(t *testing.T) {
 }
 
 // TestParityStatusReport: ProtocolStatusMessage.ts:39-66 and
-// SecureChannelMessenger.ts:234-259.
+// SecureChannelMessenger.ts:251-276.
 func TestParityStatusReport(t *testing.T) {
 	t.Parallel()
 	body := mrp.StatusReport{General: 1, ProtocolID: 0, Protocol: 2, Data: []byte{0xAA}}.Encode()
@@ -184,12 +184,12 @@ func TestParityStatusReport(t *testing.T) {
 }
 
 // TestParityPeerOpenedExchangeDispatch: which handler a peer-opened
-// exchange's first message reaches — ExchangeManager.ts:391-440 with the
+// exchange's first message reaches — ExchangeManager.ts:440-531 with the
 // requiresSecureSession of the handlers matter.js installs: the Secure
 // Channel handler takes any session (SecureChannelProtocol.ts:34, undefined)
-// and dispatches Sigma1 to the CaseServer (:146-148) and a
+// and dispatches Sigma1 to the CASE server (SecureChannelProtocol.ts:132-134) and a
 // PBKDFParamRequest without a PASE server to an InvalidParam answer
-// (:129-137); the IM handlers require a secure session
+// (SecureChannelProtocol.ts:121-129); the IM handlers require a secure session
 // (ClientSubscriptionHandler.ts:25, true). The matter.js cases run on an
 // unsecured session a peer opened; on one this node opened the Secure
 // Channel opens nothing — ahead of matter.js (review II, R2-P6-sec-1801,
@@ -210,12 +210,12 @@ func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 		opcode   uint8
 		want     string
 	}{
-		{"Sigma1 unsecured (SecureChannelProtocol.ts:146-148)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "installed"},
-		{"PBKDFParamRequest unsecured (:129-137)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "refusal"},
-		{"StatusReport unsecured (:152-153, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), "none"},
+		{"Sigma1 unsecured (SecureChannelProtocol.ts:132-134)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "installed"},
+		{"PBKDFParamRequest unsecured (SecureChannelProtocol.ts:121-129)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "refusal"},
+		{"StatusReport unsecured (SecureChannelProtocol.ts:69-77, SecureChannelProtocol.ts:138-139, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), "none"},
 		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
 		{"ReportData secure (ClientSubscriptionHandler.ts:25)", secure, im.InteractionModelProtocolID, im.OpcodeReportData, "installed"},
-		{"ReportData unsecured (requiresSecureSession mismatch, ExchangeManager.ts:393-405)", unsecured, im.InteractionModelProtocolID, im.OpcodeReportData, "none"},
+		{"ReportData unsecured (requiresSecureSession mismatch, ExchangeManager.ts:442-460)", unsecured, im.InteractionModelProtocolID, im.OpcodeReportData, "none"},
 		{"Sigma1 on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
 		{"PBKDFParamRequest on a session this node opened (ahead, R2-P6-bound-1802)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "none"},
 		{"Check-In on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeIcdCheckIn), "none"},

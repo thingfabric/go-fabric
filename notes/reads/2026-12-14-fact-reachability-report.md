@@ -143,8 +143,8 @@ the next use re-establishes. matter.js notes one full cycle as 33–45 s (`SS:28
 - **Goodbye.** matter.js on withdrawal and for records that left (`MdnsAdvertisement.ts:111-117`,
   `MSrv:36-43`); chip TTL 0 for all on shutdown or removal (`Adv:392-410`, `:921-928`).
 - **Address change.** matter.js observes interface changes, republishes at once and one second later,
-  with goodbyes for lost addresses (`MSrv:40-43`, `:298-300`). chip minimal mDNS: "we don't handle
-  updates to our set of interfaces right now", it relies on a restart of the server (`Adv:366-370`;
+  with goodbyes for lost addresses (`MSrv:40-43`, `:298-300`). chip minimal mDNS: takes the
+  interfaces once; it relies on a restart of the server (`Adv:366-370`;
   `app/server/Dnssd.cpp:55-66`).
 - **Subscriber side.** matter.js keeps discovered addresses with TTL grace and honours goodbyes
   (`general/src/net/dns-sd/DnssdNames.ts:132`, `:195-210`); it solicits actively only while
@@ -306,7 +306,7 @@ a border router.
 | Port binding, clock plausibility, DCL reachability | not found in the files read. | **ours alone**; `startup` kind rather than `reachability`. |
 | Inbound DNS-SD queries and Sigma1 correlated per fabric (§3.1 `controller-*`) | neither. | **ours alone**; the node role's only way to split "not looking" from "cannot connect". |
 
-Never probe a LIT ICD (`PAM:143-146`): a failed probe would close a healthy session.
+Never probe a LIT ICD (`PAM:143-146`): an unanswered probe would cost it a good session.
 
 ---
 
@@ -379,7 +379,7 @@ Additional short names: `RS.h` = `app/reporting/ReportScheduler.h`, `Eng` = `app
 ### 7.2 StartUp / ShutDown events on the controller
 
 - matter.js: a **StartUp** event on a live subscription closes every session with the peer that
-  registered before the one the event came over — "to detect node reboots in real-time" — keeping
+  registered before the one the event came over — the sign of a reboot — keeping
   subscriptions (`Peers.ts:774`, `:917-947`; `SM:722-735`, `keepSubscriptions: true`). A **ShutDown**
   event closes all of them (`Peers.ts:894-915`). Both are ignored without an active subscription,
   because priming data may carry stale events (`Peers.ts:899-908`, `:929-938`).
@@ -393,8 +393,7 @@ Additional short names: `RS.h` = `app/reporting/ReportScheduler.h`, `Eng` = `app
 
 ### 7.3 Certificate validity in CASE — what each side sees
 
-- **matter.js does not enforce the validity period.** A `notBefore` in the future only warns
-  ("Certificate notBefore date is in the future"), the throw is commented out, `notAfter` is not
+- **matter.js does not enforce the validity period.** A `notBefore` in the future only warns, the throw is commented out, `notAfter` is not
   checked (`protocol/src/certificate/kinds/OperationalBase.ts:99-105`). Chain and signature are
   verified (`Fab:359-369`; responder `CS:290`, initiator `CC:314`); a failure there makes the
   responder send `InvalidParam` (`CS:93-96`) and the initiator send `InvalidParam` (`CC:84-95`).

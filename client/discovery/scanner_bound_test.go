@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -40,7 +40,7 @@ func TestScanner_ContinuousSearchRetainsBoundedState(t *testing.T) {
 		waitFor(t, func() bool { return got.len() >= min(i+batch, total) })
 	}
 	var seen int
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		for _, w := range s.waiters {
 			seen = max(seen, w.seen.len())
 		}

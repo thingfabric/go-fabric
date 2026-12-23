@@ -29,6 +29,10 @@ on:
         description: ot-br-posix ref to build
         required: false
         default: main
+      update_fixtures:
+        description: "Rewrite the thread variant's PICS slices and golden entries and upload them as an artifact"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -104,13 +108,35 @@ jobs:
         env:
           GOFABRIC_CHIP_FAMILIES: TBRM,DGTHREAD,THNETDIR
           GOFABRIC_CHIP_HARNESS: image
+          UPDATE_FIXTURES: ${{ github.event.inputs.update_fixtures }}
         run: |
           set -o pipefail
-          make chiptool-families 2>&1 | tee /tmp/families.log
+          target=chiptool-families
+          if [ "$UPDATE_FIXTURES" = "true" ]; then target=chiptool-families-update; fi
+          make "$target" 2>&1 | tee /tmp/families.log
           if grep -q -- "--- SKIP: TestChipCertificationFamilies " /tmp/families.log; then
             echo "::error::the certification families skipped themselves; the harness was not usable"
             exit 1
           fi
+      # As chiptool.yml's chip-families job uploads its groups', for
+      # `make chiptool-fixtures-apply`; without the agent nothing was rewritten.
+      - name: name the commit the fixtures were made at
+        if: always() && steps.otbr.outcome == 'success' && github.event.inputs.update_fixtures == 'true'
+        run: |
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
+            '{commit: $commit, run: $run}' > internal/chiptool/testdata/fixture-run.json
+      - name: upload rewritten fixtures
+        if: always() && steps.otbr.outcome == 'success' && github.event.inputs.update_fixtures == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-fixtures-thread
+          path: |
+            internal/chiptool/testdata/pics
+            internal/chiptool/testdata/pics-*
+            internal/chiptool/testdata/chip-cases.golden.json
+            internal/chiptool/testdata/fixture-run.json
+            docs/certifiability.md
+          if-no-files-found: error
       - name: upload logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

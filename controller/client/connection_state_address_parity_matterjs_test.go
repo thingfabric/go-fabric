@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
 // The two cases matter.js #4808 added to
 // packages/node/test/behavior/system/network/ConnectionStateTest.ts at
-// db021da0, ported by meaning: a peer with no session, no operational
+// effbe2151, ported by meaning: a peer with no session, no operational
 // address and no address of its operational service reports
 // WaitingForDeviceDiscovery, because with nothing to try no establishment
 // runs and its unresponsive signal never fires (NetworkClient.ts:390-392,

@@ -345,7 +345,7 @@
   subject (RFC 5280 §5.1.2.3), partitioned-CRL IDP URI, ecdsa-with-SHA256
   over the re-encoded TBS, unknown critical extensions refused, indirect
   CRL entries of another issuer dropped (`revocation.go:364-437`,
-  `crl.go:324-499`); signer forms and chain anchoring per §6.2.6.1 steps
+  `crl.go:324-499`); signer forms and chain anchoring per §6.2.4.1 steps
   2-5 and §11.23.11.6 (`revocation.go:439-624`), the self-signed PAA signer
   compared byte for byte with the approved PAA. One fill per AKID, failed
   fills not cached, incomplete lookups dropped (`:99-165`). Installed

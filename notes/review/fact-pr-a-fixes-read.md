@@ -84,8 +84,7 @@ nur bis `:353` gelesen. Korrektur am Pin:
   am Pin ✓.
 - **Urteil:** Lücke, keine gewollte Abweichung. Spiegeln heisst: nach den Prüfungen, wenn die Regel Slot 0
   deaktiviert, FAILURE und nichts speichern. Alternative mit `by_design`-Eintrag: INVALID_COMMAND wie vor der
-  Runde (Begründung: matter.js' FAILURE ist ein unbehandelter interner Fehler, Kommentar `FabricGroups.ts:145`
-  „checked before, but to make typing happy"). SUCCESS mit gespeichertem leerem Set hat keine Referenz.
+  Runde (Begründung: matter.js' FAILURE ist ein unbehandelter interner Fehler, laut Kommentar `FabricGroups.ts:145` nur für den Typprüfer). SUCCESS mit gespeichertem leerem Set hat keine Referenz.
   Die Wahl ist eine Owner-Entscheidung.
 - **Ersatztext (bei Spiegelung)** für `group_key_management.go:1327-1335`, sinngemäss gleich im Testkommentar,
   `CHANGELOG.md:85` und ADR 0013 (`:332-335`):

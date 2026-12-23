@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -29,11 +29,11 @@ type rawSends struct {
 }
 
 func (r *rawSends) attach(s *Service) {
-	s.io = &clientIO{svc: s, send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
+	s.io = &clientIO{link: &scriptedLink{send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 		r.commands = append(r.commands, command)
 		r.fields = append(r.fields, fields)
 		return nil, nil
-	}}
+	}}}
 }
 
 // TestProviderTypedCommands: each provider command is its own typed
@@ -94,7 +94,7 @@ func TestProviderTypedCommands(t *testing.T) {
 
 	// A re-offer that states a field past its gate hands the notice back.
 	re := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
-	if _, notices, _ := p.ProvideOffer(t.Context(), re); len(notices) != 1 || !strings.Contains(notices[0], "ProvideOffer for node 0x0000000000000005 endpoint 1 states streamUsage, videoStreams") {
+	if _, notices, _ := p.ProvideOffer(t.Context(), re); len(notices) != 1 || !strings.Contains(notices[0], "ProvideOffer for node 0x0000000000000005 endpoint 1 has streamUsage, videoStreams") {
 		t.Errorf("re-offer notices = %q", notices)
 	}
 }

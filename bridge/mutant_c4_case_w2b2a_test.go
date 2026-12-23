@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -81,18 +81,27 @@ func TestAwaitInitiatedSkipsAStrayMessageW2B2a(t *testing.T) {
 	}
 }
 
-// TestSigma3EstablisherIsNilForAStepThatEstablishedNothingW2B2a (C4,
-// securechannel.go sigma3EstablisherOf): a Sigma3 step of a [CaseAdapter]
-// that established nothing — failed, or a Sigma3 of a completed handshake
-// — names no establisher, so the Success's send completes no session.
-func TestSigma3EstablisherIsNilForAStepThatEstablishedNothingW2B2a(t *testing.T) {
+// TestSigma3ThatEstablishedNothingCompletesNothingW2B2a: the reply to a
+// Sigma3 step of a [CaseAdapter] that established nothing completes and
+// closes no session, whatever session the adapter names.
+func TestSigma3ThatEstablishedNothingCompletesNothingW2B2a(t *testing.T) {
 	t.Parallel()
-	for _, outcome := range []sigma3Outcome{sigma3Failed, sigma3OfCompleted} {
-		step := &sigma3Step{handler: &CaseAdapter{}, outcome: outcome}
-		if a, id := sigma3EstablisherOf(step); a != nil || id != 0 {
-			t.Errorf("outcome %v: establisher %p names session %#x, want none", outcome, a, id)
+	inBubble(t, func(t *testing.T) {
+		for _, outcome := range []stepOutcome{stepRefused, stepOfCompleted} {
+			r := newUnsecuredRig(t)
+			a := NewCaseAdapter(CaseConfig{})
+			a.setOnCompletion(func(id datatype.SessionID, completed bool) bool {
+				t.Errorf("outcome %d: session %#x reported completed %v", outcome, id, completed)
+				return completed
+			})
+			hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3302)
+			if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
+				return stepResult{reply: mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, outcome: outcome, adapter: a}, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
+	})
 }
 
 // resumingHandlerW2B2a is a [CaseHandler] other than [CaseAdapter] that
@@ -108,28 +117,28 @@ func (h resumingHandlerW2B2a) ProcessSigma3([]byte) (mrp.HandshakeReply, error) 
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (h resumingHandlerW2B2a) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, errors.New("bridge: test: unused")
-}
-
 func (h resumingHandlerW2B2a) establishedSession() (datatype.SessionID, bool) {
 	return datatype.SessionID(h.session), true
 }
 
-// TestForeignSigma1ResumeNamesItsSessionW2B2a (C4, securechannel.go
-// processSigma1With): a handler other than [CaseAdapter] that answers
+func (h resumingHandlerW2B2a) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
+}
+
+// TestForeignSigma1ResumeNamesItsSessionW2B2a (C4, handshake_step.go
+// hostCaseHandler): a handler other than [CaseAdapter] that answers
 // Sigma1 with Sigma2_Resume established a session, and the Sigma1 step
 // names it, taken at the step.
 func TestForeignSigma1ResumeNamesItsSessionW2B2a(t *testing.T) {
 	t.Parallel()
 	const sid = 0x4711
 	h := resumingHandlerW2B2a{session: sid}
-	step := &sigma1Step{handler: h}
-	if _, err := processSigma1With(h, []byte{0x15, 0x18}, step); err != nil {
+	res, err := caseStepperOf(h).step(caseAwaitSigma1, []byte{0x15, 0x18})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if id, ok := step.establishedSession(); !ok || id != sid {
-		t.Fatalf("the Sigma1 step names session %#x (%v), want the resumed %#x", id, ok, uint16(sid))
+	if res.outcome != stepEstablished || res.session != sid {
+		t.Fatalf("the Sigma1 step: outcome %d, session %#x; want the resumed %#x", res.outcome, res.session, uint16(sid))
 	}
 }
 
@@ -143,15 +152,14 @@ func TestForeignSigma3AnsweringResumeIsToleratedW2B2a(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
 		const x = uint16(0x3301)
-		step := &sigma3Step{handler: resumingHandlerW2B2a{session: 0x0A0A}}
+		h := caseStepperOf(resumingHandlerW2B2a{session: 0x0A0A})
 		hdr, proto := r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
 		defer func() {
 			if p := recover(); p != nil {
 				t.Fatalf("handleCase panicked on a foreign Sigma3's Sigma2_Resume: %v", p)
 			}
 		}()
-		process := func(p []byte) (mrp.HandshakeReply, error) { return processSigma3With(step.handler, p, step) }
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", process, step); err != nil {
+		if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma3, func(p []byte) (stepResult, error) { return h.step(caseAwaitSigma3, p) }); err != nil {
 			t.Fatalf("handleCase: %v", err)
 		}
 	})

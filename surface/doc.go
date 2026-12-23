@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package surface holds the served surface of a node as a value, and the
 // policies that decide it (concept v11, ADR 0030 "The served surface is a

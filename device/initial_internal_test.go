@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -20,7 +20,7 @@ import (
 // or list when its constraint leaves out 0.
 func TestRefusedAtInitKinds(t *testing.T) {
 	t.Parallel()
-	mandatory := spec.Conformance{Op: schema.ConfMandatory}
+	mandatory := schema.Conformance{Op: schema.ConfMandatory}
 	structOf := func(fields ...spec.Field) spec.Type {
 		return spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: fields}}
 	}
@@ -30,23 +30,23 @@ func TestRefusedAtInitKinds(t *testing.T) {
 		t    spec.Type
 		q    spec.Quality
 		c    spec.Constraint
-		def  any
+		def  spec.Default
 		want bool
 	}{
 		{"nullable enum", spec.Type{Kind: spec.KindEnum}, spec.Quality{Nullable: true}, spec.Constraint{}, nil, false},
-		{"enum with a default", spec.Type{Kind: spec.KindEnum}, spec.Quality{}, spec.Constraint{}, float64(1), false},
-		{"enum with an unresolved default", spec.Type{Kind: spec.KindEnum}, spec.Quality{}, spec.Constraint{}, spec.UnresolvedDefault{Kind: "reference"}, true},
+		{"enum with a default", spec.Type{Kind: spec.KindEnum}, spec.Quality{}, spec.Constraint{}, spec.NumberDefault(1), false},
+		{"enum with an unresolved default", spec.Type{Kind: spec.KindEnum}, spec.Quality{}, spec.Constraint{}, spec.ReferenceDefault{Name: "Peer"}, true},
 		{"enum", spec.Type{Kind: spec.KindEnum}, spec.Quality{}, spec.Constraint{}, nil, true},
 		{"string", spec.Type{Kind: spec.KindString}, spec.Quality{}, spec.Constraint{}, nil, true},
 		{"octet string", spec.Type{Kind: spec.KindBytes}, spec.Quality{}, spec.Constraint{}, nil, true},
 		{"struct of no known shape", spec.Type{Kind: spec.KindStruct}, spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, mandatory child without a default", structOf(spec.Field{Name: "a", Conformance: mandatory}), spec.Quality{}, spec.Constraint{}, nil, true},
-		{"struct, mandatory child with a default", structOf(spec.Field{Name: "a", Conformance: mandatory, Default: float64(0)}), spec.Quality{}, spec.Constraint{}, nil, false},
+		{"struct, mandatory child with a default", structOf(spec.Field{Name: "a", Conformance: mandatory, Default: spec.NumberDefault(0)}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, nullable mandatory child", structOf(spec.Field{Name: "a", Conformance: mandatory, Quality: spec.Quality{Nullable: true}}), spec.Quality{}, spec.Constraint{}, nil, false},
-		{"struct, optional child", structOf(spec.Field{Name: "a", Conformance: spec.Conformance{Op: schema.ConfOptional}}), spec.Quality{}, spec.Constraint{}, nil, false},
+		{"struct, optional child", structOf(spec.Field{Name: "a", Conformance: schema.Conformance{Op: schema.ConfOptional}}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, list child that admits []", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: spec.Type{Kind: spec.KindList}}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, list child of min 1", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: spec.Type{Kind: spec.KindList}, Constraint: min1}), spec.Quality{}, spec.Constraint{}, nil, true},
-		{"struct, nested struct built from defaults", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: structOf(spec.Field{Name: "b", Conformance: mandatory, Default: float64(0)})}), spec.Quality{}, spec.Constraint{}, nil, false},
+		{"struct, nested struct built from defaults", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: structOf(spec.Field{Name: "b", Conformance: mandatory, Default: spec.NumberDefault(0)})}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, nested struct with an undefined child", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: structOf(spec.Field{Name: "b", Conformance: mandatory, Type: spec.Type{Kind: spec.KindEnum}})}), spec.Quality{}, spec.Constraint{}, nil, true},
 		{"struct, nested struct of no known shape", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: spec.Type{Kind: spec.KindStruct}}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"list, min 1", spec.Type{Kind: spec.KindList}, spec.Quality{}, min1, nil, true},
@@ -84,7 +84,7 @@ func TestExcludesZero(t *testing.T) {
 		{"max -1", spec.Constraint{Max: b(-1)}, true},
 		{"max 5", spec.Constraint{Max: b(5)}, false},
 		{"min by reference", spec.Constraint{Min: &spec.Bound{Ref: "MinLevel"}}, false},
-		{"value by expression", spec.Constraint{Value: &spec.Bound{Expr: "{}"}}, false},
+		{"value by expression", spec.Constraint{Value: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundUnresolved}}}, false},
 		{"parts all exclude", spec.Constraint{Parts: []spec.Constraint{{Value: b(1)}, {Min: b(3)}}}, true},
 		{"one part admits", spec.Constraint{Parts: []spec.Constraint{{Value: b(0)}, {Min: b(3)}}}, false},
 	} {

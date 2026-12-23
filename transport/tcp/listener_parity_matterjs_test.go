@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tcp
 
 // A port of matter.js packages/protocol/test/transport/tcp/TcpTransportTest.ts
-// at 862ad75f: the disconnect notification and closing the transport.
+// at effbe2151: the disconnect notification and closing the transport.
 //
 // The Go surface differs: TcpTransport's server role is Listener (its
 // onDisconnect is Serve's onClose), its client role is Dialer, and the

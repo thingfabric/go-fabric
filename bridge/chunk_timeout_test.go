@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -10,6 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -18,7 +20,7 @@ import (
 // TestChunkStatusResponseTimeoutSumsBothDirections (review II,
 // R2-P1-req2-12): the bound on a chunk's StatusResponse is matter.js's
 // maximum peer response time for a UDP session (MRP.ts:100-108 at
-// db91886c): the peer's retransmission schedule, plus this node's own —
+// effbe2151): the peer's retransmission schedule, plus this node's own —
 // its intervals, active at first and idle once the wait passes its active
 // threshold (:198-224) — plus the expected processing time and the
 // buffer. The peer's interval is the default idle 500 ms here (no session
@@ -55,7 +57,7 @@ func TestChunkStatusResponseTimeoutSumsBothDirections(t *testing.T) {
 // TestChunkStatusResponseTimeoutOverAConnection: over a reliable connection
 // (TCP, BLE) the bound is max(30 s, 2 s) + 5 s = 35 s whatever the session
 // intervals, as matter.js's maxPeerResponseTimeOf for such a channel
-// (packages/protocol/src/protocol/MRP.ts:90-92, :111-113 at db91886c); a UDP
+// (packages/protocol/src/protocol/MRP.ts:90-92, :111-113 at effbe2151); a UDP
 // peer keeps the retransmission sum.
 func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 	t.Parallel()
@@ -67,7 +69,7 @@ func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 	if got := b.chunkStatusResponseTimeout(b.routeFor(c), 1); got != 35*time.Second {
 		t.Fatalf("bound over a connection = %v, want 35s", got)
 	}
-	if got := b.chunkStatusResponseTimeout(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 1); got == 35*time.Second {
+	if got := b.chunkStatusResponseTimeout(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), 1); got == 35*time.Second {
 		t.Fatal("a UDP peer took the connection's bound")
 	}
 }
@@ -118,6 +120,15 @@ func TestMaxScheduleTimeLeavesActiveOnlyPastTheThreshold(t *testing.T) {
 	}
 }
 
+// scheduledPeer is a lookup whose every peer has one MRP schedule.
+type scheduledPeer operational.PeerSchedule
+
+func (scheduledPeer) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
+
+func (p scheduledPeer) PeerMRPSchedule(datatype.SessionID) (operational.PeerSchedule, bool) {
+	return operational.PeerSchedule(p), true
+}
+
 // TestChunkStatusResponseTimeoutSumsThePeersSchedule (review II,
 // F-db021da0-13): with the session lookup stating the peer's whole MRP
 // schedule, the peer term is matter.js's maxResponseTimeOf over it — on
@@ -136,21 +147,20 @@ func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		opt := SessionResolvers{
-			RetransmitInterval: func(datatype.SessionID, time.Time) (time.Duration, bool) { return active, true },
+		var sessions SessionLookup = scheduledPeer(operational.PeerSchedule{Idle: idle, Active: active, Threshold: threshold, PeerActive: true})
+		if !withSchedule {
+			sessions = mustSessionLookup(t, noSession, noDescriptor)
 		}
-		if withSchedule {
-			opt.PeerSchedule = func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
-				return idle, active, threshold, true, true
-			}
+		if err := b.AttachSessionLookup(sessions); err != nil {
+			t.Fatal(err)
 		}
-		b.AttachSessionLookup(mustSessionLookup(t, noSession, noDescriptor, opt))
 		return b.chunkStatusResponseTimeout(nil, 1)
 	}
 	got, onBase := bound(true), bound(false)
-	want := maxScheduleTime(idle, active, threshold, true, 0) - maxScheduleTime(active, active, 0, false, 0)
+	base := mrp.SessionIdleIntervalDefault
+	want := maxScheduleTime(idle, active, threshold, true, 0) - maxScheduleTime(base, base, 0, false, 0)
 	if got-onBase != want {
-		t.Fatalf("the schedule moved the bound by %v, want %v (bound %v, on the base interval %v)", got-onBase, want, got, onBase)
+		t.Fatalf("the schedule moved the bound by %v, want %v (bound %v, on the default interval %v)", got-onBase, want, got, onBase)
 	}
 	if want <= 0 {
 		t.Fatalf("the test needs a schedule that reaches the idle interval (difference %v)", want)

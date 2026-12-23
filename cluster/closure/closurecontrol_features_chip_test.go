@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package closure_test
 
@@ -22,10 +22,10 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The MotionLatching, Instantaneous, Speed and Calibration rules, ported
-// by meaning from connectedhomeip
+// The MotionLatching, Instantaneous, Speed and Calibration rules, by
+// meaning a port of connectedhomeip
 // src/app/clusters/closure-control-server/tests/TestClosureControlCluster.cpp
-// at 6170af84 — the server is ahead of matter.js, whose
+// at 043d5633. The server is ahead of matter.js, whose
 // ClosureControlServer.ts:17 is the empty subclass
 // (notes/parity/by_design.md BD-chip-ClosureControl-RulesInServer).
 
@@ -181,11 +181,13 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	if st, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); st != uint8(closuredef.MainStateCalibrating) {
 		t.Errorf("MainState after Calibrate = %v, want Calibrating", st)
 	}
-	// Already Calibrating: SUCCESS without another call (chip :650).
+	// Already Calibrating: SUCCESS without another call (chip
+	// ClosureControlCluster.cpp:655).
 	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess || !slices.Equal(m.calls, []string{"calibrate"}) {
 		t.Errorf("Calibrate while Calibrating = %v, calls %v; want SUCCESS and one call", got, m.calls)
 	}
-	// SetupRequired is a starting state too (chip :655).
+	// SetupRequired is a starting state too (chip
+	// ClosureControlCluster.cpp:660).
 	sr := &fullMover{}
 	s2, _ := closure.NewControl(closure.ControlConfig{Features: fPS | fCL, Mover: sr})
 	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess {
@@ -199,7 +201,7 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	if st, _ := s3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); st != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState after a refused Calibrate = %v, want Stopped", st)
 	}
-	// Stop ends a calibration (chip :541).
+	// Stop ends a calibration (chip ClosureControlCluster.cpp:546).
 	s.SetMainState(context.Background(), closuredef.MainStateCalibrating)
 	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != contract.StatusSuccess {
 		t.Errorf("Stop while Calibrating = %v", got)
@@ -207,7 +209,8 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 }
 
 // TestClosureControlInstantaneousStopChip ports
-// TestHandleStopFeatureAndDelegateFailure's first half (chip :535).
+// TestHandleStopFeatureAndDelegateFailure's first half (chip
+// ClosureControlCluster.cpp:540).
 func TestClosureControlInstantaneousStopChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
@@ -261,7 +264,8 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 }
 
 // TestClosureControlMoveToLatchedNeedsUnlatchChip ports
-// TestHandleMoveToLatchedPositionChangeRequiresUnlatch (chip :607-620).
+// TestHandleMoveToLatchedPositionChangeRequiresUnlatch (chip
+// ClosureControlCluster.cpp:612-625).
 func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{modes: bothLatchModes}
@@ -279,9 +283,9 @@ func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 }
 
 // TestClosureControlMoveToRemoteLatchingChip ports
-// TestHandleMoveToRemoteLatchingConformanceChecks (chip :579-590): a
-// Latch the LatchControlModes do not allow remotely is INVALID_IN_STATE
-// and reaches no mover.
+// TestHandleMoveToRemoteLatchingConformanceChecks (chip
+// ClosureControlCluster.cpp:584-595): a Latch the LatchControlModes do not
+// allow remotely is INVALID_IN_STATE and reaches no mover.
 func TestClosureControlMoveToRemoteLatchingChip(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -306,8 +310,9 @@ func TestClosureControlMoveToRemoteLatchingChip(t *testing.T) {
 }
 
 // TestClosureControlMoveToConstraintChip ports
-// TestHandleMoveToConstraintValidation (chip :572-597) and the rule that a
-// field of an unadvertised feature is ignored (chip :579, :592).
+// TestHandleMoveToConstraintValidation (chip
+// ClosureControlCluster.cpp:577-602) and the rule that a field of an
+// unadvertised feature is ignored (chip :584, :597).
 func TestClosureControlMoveToConstraintChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
@@ -318,7 +323,8 @@ func TestClosureControlMoveToConstraintChip(t *testing.T) {
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoEnum(4)))); got != contract.StatusConstraintError {
 		t.Errorf("unknown Speed = %v, want CONSTRAINT_ERROR", got)
 	}
-	// Speed alone: accepted, recorded, Moving (chip :592-597, :626-635).
+	// Speed alone: accepted, recorded, Moving (chip
+	// ClosureControlCluster.cpp:597-602, :627-635).
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, nil, ptr(closuredef.ThreeLevelAutoMedium))); got != contract.StatusSuccess || !slices.Equal(m.calls, []string{"speed2"}) {
 		t.Errorf("Speed alone = %v, calls %v", got, m.calls)
 	}
@@ -336,8 +342,8 @@ func TestClosureControlMoveToConstraintChip(t *testing.T) {
 
 // TestClosureControlSecureStateWithLatchChip ports
 // TestSetOverallCurrentStateSecureStateValidation's rule as a derivation:
-// with MotionLatching SecureState is true only FullyClosed and latched
-// (chip :364-386), unknown with an unknown latch.
+// with MotionLatching SecureState is true only FullyClosed and latched (chip
+// ClosureControlCluster.cpp:369-391), unknown with an unknown latch.
 func TestClosureControlSecureStateWithLatchChip(t *testing.T) {
 	t.Parallel()
 	s := newFeatured(t, fPS|fLT, &fullMover{modes: bothLatchModes})
@@ -357,9 +363,10 @@ func TestClosureControlSecureStateWithLatchChip(t *testing.T) {
 }
 
 // TestClosureControlSetAttributesLatchSpeedChip ports
-// TestSetOverallCurrentStateFeatureValidation (chip :342-360): the
-// drive's report carries Latch and Speed only with their features; a
-// reached latch clears OverallTargetState's Latch.
+// TestSetOverallCurrentStateFeatureValidation (chip
+// ClosureControlCluster.cpp:347-365): the drive's report carries Latch and
+// Speed only with their features; a reached latch clears OverallTargetState's
+// Latch.
 func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	t.Parallel()
 	ps := newFeatured(t, fPS, &fullMover{})

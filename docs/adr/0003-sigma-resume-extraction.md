@@ -49,7 +49,7 @@ that matter for security:
 
 - `TestSigma_Resume_RoundTrip` — success.
 - `TestSigma_Resume_BadMIC_FallsBackToFullSigma` — forged/stale
-  `InitiatorResumeMIC` → full Sigma (spec §4.13.2.4).
+  `InitiatorResumeMIC` → full Sigma (spec §4.14.2.3).
 - `TestSigma_Resume_UnknownResumptionID_FallsBackToFullSigma` — unknown
   id → full Sigma.
 - `TestSigma_Resume_NoStore_FallsBackToFullSigma` — no store wired →

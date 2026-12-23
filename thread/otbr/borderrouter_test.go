@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package otbr
 
@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/thread"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
@@ -39,7 +40,7 @@ func newBR(t *testing.T, opts otbrtest.Options) (*BorderRouter, *otbrtest.Server
 	t.Helper()
 	srv := otbrtest.New(opts)
 	t.Cleanup(srv.Close)
-	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second})
+	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +445,7 @@ func formOutOfBand(t *testing.T, br *BorderRouter, srv *otbrtest.Server, ds []by
 // arm the fail-safe's revert against a dataset no activation of this node
 // set, and a revert that cleared returns the flag (review II,
 // R3-fsm-3350; decision 545, ahead of chip's
-// GenericThreadBorderRouterDelegate.cpp:186-212).
+// GenericThreadBorderRouterDelegate.cpp:196-218).
 func TestRevertTouchesOnlyAnUncommittedActivation(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dcl
 
@@ -29,7 +29,7 @@ func TestOTAVersionsExaminedPerCheckAreBounded(t *testing.T) {
 	}})
 	var log bytes.Buffer
 	o := &OTAVersions{Client: f.client(), Logger: slog.New(slog.NewTextHandler(&log, nil))}
-	if _, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 0, nil)); ok {
+	if _, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 0)); ok {
 		t.Fatal("an update from a ledger without version records")
 	}
 	asked := 0

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The ratchet tests in this file check the COMMITTED drift.json and
 // summary.md: that they parse, agree with each other, and that the number of
@@ -46,7 +46,7 @@ import (
 // citation moved to the lines that name what it mirrors.
 //
 // 262 after brief BV-1: the NativeSwitcher doc moved into the generator
-// (levelcontroldef) and its LevelControlServer.ts:529-550 citation now names
+// (levelcontroldef) and its LevelControlServer.ts citation now names
 // transition there and #turnOnForLevel at :597.
 //
 // 251 after review 2026-11 W6-reg-13: the drifted citations of
@@ -198,7 +198,7 @@ import (
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
 // The D9 fix round drops opcreds' free-standing ConstraintError paragraph,
-// and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
+// and with it its OperationalCredentialsServer.ts drift row: 398.
 // The B-2 review lifts bridge.go's fabric-close citations to db91886c,
 // which closes its NodeSession.ts initiateForceClose drift row: 397.
 // B-4a (#169) moves client.Config's AutoSubscribe and
@@ -238,7 +238,11 @@ import (
 // binding/ moved to the pin effbe2151 (BindingManager.ts −16 between old
 // :106 and :694) and the stale groupcast.go GroupcastServer.ts ranges
 // re-cited (cert wave U1 F2/F3): 362 (measured by make cite-report).
-const citecheckDriftRatchet = 362
+// 246 after -moves: citations without a commit followed from the pin they
+// were read at to effbe2151.
+// Lower with the reading of the rows -moves left: ranges corrected at the
+// pin, unit by unit.
+const citecheckDriftRatchet = 124
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -434,7 +438,16 @@ const citecheckDriftRatchet = 362
 // effbe2151 when they moved into CheckFixedHeader.
 // 4902 with the OTA requestor's failed query: diagreport's citation of
 // matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
-const citecheckOffPinRatchet = 4902
+// 4899 with the provenance unit: port statements name their source file
+// without a line where they had cited it at db91886c.
+// 4883 with cluster/core/identify.go re-read at effbe2151.
+// 449 after -moves: the sentences whose cited text is the same at
+// effbe2151, moved there. What is left is to be read: a text the lift
+// changed, a line part whose file the sentence leaves open, a sentence
+// comparing commits, a citation recorded as wrong.
+// Lower with that reading. What stays off the pin says where a test port
+// was taken from, compares commits, or waits for a change of the code.
+const citecheckOffPinRatchet = 17
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1254,9 +1267,26 @@ func TestCitecheckChipTree(t *testing.T) {
 // (cluster/tls, examples/reference-bridge, internal/chiptool) were correct
 // citations the drift heuristic could not anchor, now named by an
 // identifier inside their cited lines.
+// 303 / 92 with the provenance unit: the unit test ports of im and store
+// cite the lines of TestCommandInteraction, TestReadInteraction,
+// TestWriteInteraction and TestFabricTable at the harness commit.
+// 293 / 92: the camera simulation's session descriptions cite the RFCs, no
+// file outside connectedhomeip.
+// 292 / 92 with ThreadBorderRouterManagement re-read at 043d5633: one
+// ambiguous citation gone.
+// 74 / 113 with the names the Go files give chip's files read
+// (chipNames.resolve): 218 hard errors were a short name its Go file
+// defines, a base name it writes out elsewhere, a file of this repository
+// or of the harness image. 21 of the citations now resolved have drifted.
+// 66 / 124 after -moves: ambiguous names written out once per Go file; 618
+// more citations are at the harness commit and so checked.
+// The reading of the rows -moves left lowers the first. The second grows
+// where a citation moved to the harness commit is checked for the first
+// time: each new row was read, and its lines hold the statement although no
+// name of the sentence stands near them.
 const (
-	citecheckChipHardRatchet  = 303
-	citecheckChipDriftRatchet = 112
+	citecheckChipHardRatchet  = 19
+	citecheckChipDriftRatchet = 107
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1282,5 +1312,38 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 		if !strings.Contains(string(sum), fmt.Sprintf("| %s | %d |", row, n)) {
 			t.Errorf("summary.md's %s row does not say %d, chip.json's count", row, n)
 		}
+	}
+}
+
+// citecheckBareRatchet is the number of bare line parts (":12-14") that cite
+// nothing a reader can open: no file stands before them in their paragraph,
+// or the file or the lines do not exist (bare.json, counted per Go file).
+// Exact in both directions, as citecheckDriftRatchet: a new one names its
+// file.
+//
+// 5080 at the first measurement: 4955 without a file, 30 with an unknown or
+// ambiguous one, 95 beyond its end.
+// 5090 after -moves: parts read at the harness commit for the first time.
+// 0 after the last were given their file.
+const citecheckBareRatchet = 0
+
+func TestCitecheckBareOnRatchet(t *testing.T) {
+	data, err := os.ReadFile("bare.json")
+	if err != nil {
+		t.Fatalf("read the committed bare.json: %v (regenerate with make cite-report)", err)
+	}
+	var s bareSummary
+	if err := json.Unmarshal(data, &s.files); err != nil {
+		t.Fatalf("bare.json does not parse: %v", err)
+	}
+	if got := s.findings(); got != citecheckBareRatchet {
+		t.Errorf("bare.json counts %d bare line parts that cite nothing a reader can open, the ratchet is %d: a new one names its file, a drop lowers citecheckBareRatchet in the same commit", got, citecheckBareRatchet)
+	}
+	sum, err := os.ReadFile("summary.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row := fmt.Sprintf("| %s | %d |", bareRow, citecheckBareRatchet); !strings.Contains(string(sum), row) {
+		t.Errorf("summary.md lacks %q", row)
 	}
 }

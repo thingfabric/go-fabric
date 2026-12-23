@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
 // A port of matter.js packages/protocol/test/peer/InitialContactScheduleTest.ts
-// at db91886c (matter.js #4794): the Sigma1 transmission schedule of one
-// address. matter.js sends a never-acknowledged Sigma1 on a MessageExchange
+// at effbe2151 (matter.js #4794). matter.js sends a never-acknowledged Sigma1 on a MessageExchange
 // over a mock channel with MockTime; here an unsecured session of an
 // exchange.Manager on the harness's fake clock and silent socket carries
 // it, the send options mapped from the attempt as handshake.CASE maps them
@@ -63,7 +62,7 @@ func newScheduleRig(t *testing.T) *scheduleRig {
 }
 
 // sendSigma1 begins the next attempt of s and sends a Sigma1 nobody
-// acknowledges on it (InitialContactScheduleTest.ts:45-88).
+// acknowledges on it (InitialContactScheduleTest.ts:46-88).
 func (r *scheduleRig) sendSigma1(t *testing.T, s *initialContactSchedule, isDelayedFallback bool) *sigma1Send {
 	t.Helper()
 	a, err := s.begin(isDelayedFallback)
@@ -102,7 +101,7 @@ func (r *scheduleRig) sendSigma1(t *testing.T, s *initialContactSchedule, isDela
 	return send
 }
 
-// settle advances the clock until the send failed (:93-107).
+// settle advances the clock until the send failed (InitialContactScheduleTest.ts:96-108).
 func (r *scheduleRig) settle(t *testing.T, s *sigma1Send) error {
 	t.Helper()
 	for range 7200 {
@@ -125,7 +124,7 @@ func (r *scheduleRig) settle(t *testing.T, s *sigma1Send) error {
 }
 
 // transmitted advances the clock until s transmitted count times
-// (:112-123).
+// (InitialContactScheduleTest.ts:113-122).
 func (r *scheduleRig) transmitted(t *testing.T, s *sigma1Send, count int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -264,7 +263,8 @@ func TestInitialContactScheduleParity(t *testing.T) {
 		}
 	})
 
-	// The ends of an attempt other than an unacknowledged Sigma1 (:198-262).
+	// The ends of an attempt other than an unacknowledged Sigma1
+	// (InitialContactScheduleTest.ts:198-265).
 	switched := func(t *testing.T) *initialContactSchedule {
 		t.Helper()
 		s := newInitialContactSchedule(timing, func() {})
@@ -385,7 +385,7 @@ func TestInitialContactScheduleParity(t *testing.T) {
 		}
 	})
 
-	// The kick blocker (:285-343).
+	// The kick blocker (InitialContactScheduleTest.ts:287-343).
 	t.Run("blocks until Sigma1 was retransmitted often enough", func(t *testing.T) {
 		t.Parallel()
 		r := newScheduleRig(t)
@@ -419,8 +419,8 @@ func TestInitialContactScheduleParity(t *testing.T) {
 		s := newInitialContactSchedule(timing, func() {})
 		send := r.sendSigma1(t, s, true)
 		r.transmitted(t, send, timing.KickMinRetransmissions+1)
-		// A promoted fallback restarts on the fast schedule, a fallback
-		// restarts just as slowly as before.
+		// The attempt waits the longest pause. A restart at the first pause
+		// saves most of it; one that would wait as long again saves nothing.
 		if got := send.attempt.kickBlocker(send.x.RetransmissionRestartSaving(), false); got != "" {
 			t.Fatalf("blocker %q for a fast restart, want none", got)
 		}
@@ -452,7 +452,7 @@ func TestInitialContactScheduleParity(t *testing.T) {
 // attempts), so the saving decides: the try's exchange is cleared at the
 // start of a try, and a fresh exchange reports no saving; matter.js
 // registers the kick only after createExchange (PeerConnection.ts:588,
-// :623 at db91886c).
+// :623 at effbe2151).
 func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 	t.Parallel()
 	t.Run("a fresh exchange reports no saving", func(t *testing.T) {
@@ -476,7 +476,7 @@ func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer x.Close()
-		if !a.isRefresh || a.earlier < DefaultTiming().KickMinRetransmissions {
+		if !a.isRefresh || a.backoffOffset < DefaultTiming().KickMinRetransmissions {
 			t.Fatalf("attempt %+v, want a refresh past the retransmission threshold", a)
 		}
 		if got := a.kickBlocker(x.RetransmissionRestartSaving(), false); got != kickBlockedSaving {

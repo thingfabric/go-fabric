@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"reflect"
 	"testing"
+
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 
@@ -192,39 +195,37 @@ func TestAccessControlWritesDecodeThroughTheirDefinitions(t *testing.T) {
 	}
 }
 
-// TestCoreListWriteChoosesByClusterAndAttribute: the three hand-mapped list
-// decoders are chosen by cluster and attribute together, and only for a
-// container — another attribute of AccessControl or GroupKeyManagement,
-// the same attribute id on another cluster, and a scalar get none
-// (R2-P6-test-0812).
-func TestCoreListWriteChoosesByClusterAndAttribute(t *testing.T) {
+// TestCoreListsDecodeAsTheirServersHoldThem: the lists the cluster/core servers
+// keep as plain slices arrive as one, written whole and entry by entry — an
+// append finds the server's own type (R2-P6-test-0812); another cluster's list
+// keeps the generated one.
+func TestCoreListsDecodeAsTheirServersHoldThem(t *testing.T) {
 	t.Parallel()
-	container := tlv.Element{IsContainer: true}
-	fn := func(f func(tlv.Element, *tlv.Decoder, bool) (im.AttributeValue, error)) uintptr {
-		if f == nil {
-			return 0
-		}
-		return reflect.ValueOf(f).Pointer()
-	}
-	for _, c := range []struct {
-		name string
+	for name, c := range map[string]struct {
 		path im.ConcreteAttributePath
-		el   tlv.Element
-		want uintptr
+		want any
 	}{
-		{"ACL", attrPath(acldef.ClusterID, acldef.AttrAcl), container, fn(aclWriteValue)},
-		{"Extension", attrPath(acldef.ClusterID, acldef.AttrExtension), container, fn(extensionWriteValue)},
-		{"GroupKeyMap", attrPath(gkmdef.ClusterID, gkmdef.AttrGroupKeyMap), container, fn(groupKeyMapWriteValue)},
-		{"ACL, a scalar", attrPath(acldef.ClusterID, acldef.AttrAcl), tlv.Element{}, 0},
-		{"AccessControl, another attribute", attrPath(acldef.ClusterID, 0x0002), container, 0},
-		{"GroupKeyManagement, another attribute", attrPath(gkmdef.ClusterID, 0x0001), container, 0},
-		{"the Extension id on another cluster", attrPath(gkmdef.ClusterID, acldef.AttrExtension), container, 0},
-		{"the ACL id on another cluster", attrPath(0x0006, acldef.AttrAcl), container, 0},
-		{"the GroupKeyMap id on another cluster", attrPath(acldef.ClusterID+0x0100, gkmdef.AttrGroupKeyMap), container, 0},
+		"ACL":         {attrPath(acldef.ClusterID, acldef.AttrAcl), []acldef.AccessControlEntryStruct{}},
+		"Extension":   {attrPath(acldef.ClusterID, acldef.AttrExtension), []acldef.AccessControlExtensionStruct{}},
+		"GroupKeyMap": {attrPath(gkmdef.ClusterID, gkmdef.AttrGroupKeyMap), []gkmdef.GroupKeyMapStruct{}},
+		"Binding":     {attrPath(bindingdef.ClusterID, bindingdef.AttrBinding), []bindingdef.TargetStruct{}},
+		"LabelList":   {attrPath(userlabeldef.ClusterID, userlabeldef.AttrLabelList), spec.List[userlabeldef.LabelStruct]{}},
 	} {
-		if got := fn(coreListWrite(c.path, c.el)); got != c.want {
-			t.Errorf("%s: decoder %#x, want %#x", c.name, got, c.want)
+		whole := writeValueOf(t, c.path, func(enc *tlv.Encoder) { enc.StartArray(tlv.AnonymousTag()); _ = enc.EndContainer() })
+		if reflect.TypeOf(whole.Value) != reflect.TypeOf(c.want) {
+			t.Errorf("%s written whole: %T, want %T", name, whole.Value, c.want)
 		}
+	}
+	c := attrPath(bindingdef.ClusterID, bindingdef.AttrBinding)
+	c.ListAppend = true
+	entry := writeValueOf(t, c, func(enc *tlv.Encoder) {
+		enc.StartStruct(tlv.AnonymousTag())
+		enc.PutUint(tlv.ContextTag(1), 0x11)
+		enc.PutUint(tlv.ContextTag(3), 1)
+		_ = enc.EndContainer()
+	})
+	if l, ok := entry.Value.([]bindingdef.TargetStruct); !ok || len(l) != 1 {
+		t.Errorf("one binding appended: %#v, want a plain list of it", entry.Value)
 	}
 }
 

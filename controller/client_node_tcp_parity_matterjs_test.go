@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -10,7 +10,7 @@ package controller_test
 // a loopback site (TCP runs over kernel sockets). The gate cases that set
 // a peer's reported parameters by hand are client/peer's
 // (TestPeerTransportGateParity). Beyond matter.js, whose mock TCP does not
-// survive CASE (ClientNodeTcpTest.ts:27-30), a large-message read runs
+// survive CASE (ClientNodeTcpTest.ts:32-33 at effbe2151), a large-message read runs
 // over a real TCP session here.
 
 import (
@@ -84,7 +84,7 @@ func newTCPPairWith(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP *n
 		_ = site.Run(ctx, tp.c.Close)
 	})
 	tp.run(t, func(ctx context.Context) (err error) {
-		tp.n, err = tp.c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		tp.n, err = tp.c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, ok := dev.EndpointOf("ep1")
@@ -248,9 +248,9 @@ func TestClientNodeTcpParity(t *testing.T) {
 		t.Run("subscribes and receives updates over UDP when TCP is enabled but not preferred", func(t *testing.T) {
 			t.Parallel()
 			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: route.TransportUDP}, true)
-			// subscribedPeer (ClientNodeTcpTest.ts:220): the node's default
-			// subscription is up first — it replaces the peer's other
-			// subscriptions when it starts.
+			// subscribedPeer (ClientNodeTcpTest.ts:278 at effbe2151): the
+			// node's default subscription is up first — it replaces the peer's
+			// other subscriptions when it starts.
 			wctx, wcancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer wcancel()
 			if err := tp.site.Eventually(wctx, "the default subscription", tp.n.SubscriptionActive); err != nil {
@@ -370,8 +370,9 @@ func TestClientNodeTcpParity(t *testing.T) {
 }
 
 // TestLargeMessageReadOverTCP: a large-message read (ClientRequest.largeMessage,
-// ClientRequest.ts:62-86) establishes a TCP session and is answered on it —
-// the end-to-end path matter.js's mock cannot run (ClientNodeTcpTest.ts:27-30).
+// ClientRequest.ts:77-101) establishes a TCP session and is answered on it —
+// the end-to-end path matter.js's mock cannot run (ClientNodeTcpTest.ts:32-33
+// at effbe2151).
 func TestLargeMessageReadOverTCP(t *testing.T) {
 	t.Parallel()
 	tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: controller.TCPConfig{Outgoing: true}}, true)

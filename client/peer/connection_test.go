@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -11,7 +11,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -144,8 +146,8 @@ func TestFallbackRetiredAfterStabilization(t *testing.T) {
 			c := process(p)
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			_, ok := c.attempts[attemptKey{ap: addressOf(udpAddr(addr9)).AddrPort()}]
-			return !ok && c.fallback == nil
+			ok := c.candidates.attempts.Has(attemptKey{ap: addressOf(udpAddr(addr9)).AddrPort()})
+			return !ok && c.candidates.fallback() == nil
 		})
 	})
 }
@@ -187,7 +189,7 @@ func TestOperationalAddressStaysAsFallback(t *testing.T) {
 			c := process(p)
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			return c.fallback != nil && len(c.attempts) == 1
+			return c.candidates.fallback() != nil && c.candidates.attempts.Len() == 1
 		})
 		// The attempt is the same exchange: it retransmits on.
 		h.clock.Advance(5 * time.Second)
@@ -251,7 +253,7 @@ func TestConnectionErrorDelays(t *testing.T) {
 // caseResponseTimeout is the wait for Sigma2 after Sigma1 was acked: our
 // worst-case retransmission time plus CASE's 35 s and the 5 s buffer.
 func caseResponseTimeout() time.Duration {
-	return exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(exchange.DefaultLocalParameters()), 35*time.Second)
+	return exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(exchange.DefaultLocalParameters()), 35*time.Second, exchange.Pad{})
 }
 
 // TestNoSharedTrustRootsDeletesTheRecordAndRetries: the record goes and
@@ -442,7 +444,7 @@ func TestDiscoverKick(t *testing.T) {
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			x = currentExchange(c)
-			return x != nil && c.fallback != nil
+			return x != nil && c.candidates.fallback() != nil
 		})
 		for x.RetransmissionRestartSaving() < time.Minute {
 			h.clock.Advance(5 * time.Second)
@@ -453,7 +455,7 @@ func TestDiscoverKick(t *testing.T) {
 			t.Fatal("discovery of the fallback did not restart the exchange")
 		}
 		c.mu.Lock()
-		fb := c.fallback
+		fb := c.candidates.fallback()
 		c.mu.Unlock()
 		if fb != nil {
 			t.Fatal("the discovered fallback is still marked as fallback")
@@ -490,4 +492,71 @@ func TestEstablishmentUnresponsive(t *testing.T) {
 			t.Fatal("retransmitting left the service reachable")
 		}
 	})
+}
+
+// TestConnectEndsWithTheCache: a connection process whose address stream
+// ends because the cache closed ends for good — Connect returns the
+// peer's ErrClosed, which names the cache's, and starts no other process
+// that would end the same way at once. The peer itself stays open, and a
+// session it gets elsewhere is still returned.
+func TestConnectEndsWithTheCache(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		closedBefore bool
+	}{
+		{"while connecting", false},
+		{"before Connect", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				// A Connect that starts process after process never lets the
+				// bubble go idle; every process reads the clock, so the
+				// clock ends such a Connect.
+				h := newHarness(t, func(c *Context) { c.Clock = &endingClock{Clock: c.Clock, left: 1000, end: cancel} })
+				p, _ := h.set.For(testAddr)
+				if tc.closedBefore {
+					_ = h.names.Close()
+				}
+				res := make(chan error, 1)
+				go func() {
+					_, err := p.Connect(ctx, ConnectOptions{ConnectionTimeout: -1})
+					res <- err
+				}()
+				if !tc.closedBefore {
+					synctest.Wait()
+					_ = h.names.Close()
+				}
+				if err := <-res; !errors.Is(err, ErrClosed) || !errors.Is(err, discovery.ErrClosed) {
+					t.Fatalf("Connect on a closed cache = %v, want the closed errors of the peer and the cache", err)
+				}
+				synctest.Wait()
+				if process(p) != nil {
+					t.Fatal("a connection process is left")
+				}
+				s := h.secureSession(t, 0x0201, udpAddr(addr1))
+				h.set.Adopt(s)
+				if got, err := p.Connect(ctx, ConnectOptions{}); err != nil || got != s {
+					t.Fatalf("Connect with a session = %v, %v", got, err)
+				}
+			})
+		})
+	}
+}
+
+// endingClock calls end on its left-th Now.
+type endingClock struct {
+	clock.Clock
+	left int64
+	end  func()
+}
+
+func (c *endingClock) Now() time.Time {
+	if atomic.AddInt64(&c.left, -1) == 0 {
+		c.end()
+	}
+	return c.Clock.Now()
 }

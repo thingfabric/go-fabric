@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -21,7 +21,7 @@ import (
 
 // TestBaseOptionalServers: the Base device type's plain optional server
 // clusters are FixedLabel and UserLabel — matter.js
-// packages/model/src/standard/elements/base.element.ts:46-47 at db91886c —
+// packages/model/src/standard/elements/base.element.ts:46-47 at effbe2151 —
 // read from the snapshot; Binding (:45, `Simple & Client`) is not among
 // them.
 func TestBaseOptionalServers(t *testing.T) {
@@ -106,7 +106,7 @@ func TestBaseOptionalConformsAndRefuses(t *testing.T) {
 // under the condition BridgedPowerSourceInfo are PowerSourceConfiguration
 // (`BridgedPowerSourceInfo, D`) and PowerSource (`BridgedPowerSourceInfo`) —
 // matter.js packages/model/src/standard/elements/bridged-node.element.ts:22-23
-// at db91886c — read from the generated type with their definitions, and
+// at effbe2151 — read from the generated type with their definitions, and
 // the condition is the Base device type's (base.element.ts:40).
 func TestBridgedPowerSourceServers(t *testing.T) {
 	t.Parallel()

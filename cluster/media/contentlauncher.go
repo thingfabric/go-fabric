@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package media
 
@@ -15,7 +15,7 @@ import (
 func contentLauncherValues(st launchdef.State) map[datatype.AttributeID]any {
 	header := st.AcceptHeader
 	if header == nil {
-		header = []string{} // the element's default, :34
+		header = []string{} // the element's default, content-launcher.element.ts:34
 	}
 	return map[datatype.AttributeID]any{
 		launchdef.AttrAcceptHeader:                header,

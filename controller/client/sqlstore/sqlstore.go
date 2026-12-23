@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package sqlstore is a durable [client.Store] on SQLite (brief AL §8;
 // ADR 0020, stage 4): the images, settings and commissioning records of a
@@ -7,7 +7,7 @@
 // and matter_client_versions, the nodes' own entries in
 // matter_client_entries. It is the place of matter.js's storage contexts
 // under nodes/<id>/endpoints/<ep>/<cluster>/<attr> with the version under
-// "__version__" (packages/node/src/storage/client/ at db91886c).
+// "__version__" (packages/node/src/storage/client/ at effbe2151).
 //
 // The schema ships the way store/ ships the device's: [Schema] is the DDL
 // as one idempotent script, [Apply] runs it, [Migrations] are the same
@@ -435,12 +435,17 @@ func (s *Store) Save(ctx context.Context, nodeID string, ep datatype.EndpointNum
 		return fmt.Errorf("sqlstore: save %q: %w", nodeID, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	write, err := tx.PrepareContext(ctx, writeValueSQL)
+	if err != nil {
+		return fmt.Errorf("sqlstore: save %q: %w", nodeID, err)
+	}
+	defer func() { _ = write.Close() }()
 	for _, attr := range slices.Sorted(maps.Keys(values)) {
 		v := values[attr]
 		if v == nil {
 			err = deleteValue(ctx, tx, nodeID, ep, cluster, attr)
 		} else {
-			err = s.writeValue(ctx, tx, nodeID, ep, cluster, attr, v)
+			err = writeValue(ctx, write, nodeID, ep, cluster, attr, v)
 		}
 		if err != nil {
 			return fmt.Errorf("sqlstore: save %q: %w", nodeID, err)
@@ -460,13 +465,17 @@ func (s *Store) Save(ctx context.Context, nodeID string, ep datatype.EndpointNum
 	return nil
 }
 
-// writeValue writes one value of the image, in clear: no value of the
+// writeValueSQL is writeValue's statement.
+const writeValueSQL = `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES(?, ?, ?, ?, ?, 0)
+	ON CONFLICT(node_id, endpoint, cluster, attribute) DO UPDATE SET value = excluded.value WHERE matter_client_values.sealed = 0`
+
+// writeValue writes one value of the image through write, writeValueSQL
+// prepared once for its transaction, in clear: no value of the
 // image is a secret. A sealed row it would overwrite — one a release
 // before v4 sealed and no [NewSealed] has moved yet — is refused with
 // [store.ErrNoSealer] (nothing is written).
-func (s *Store) writeValue(ctx context.Context, tx *sql.Tx, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v []byte) error {
-	res, err := tx.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES(?, ?, ?, ?, ?, 0)
-		ON CONFLICT(node_id, endpoint, cluster, attribute) DO UPDATE SET value = excluded.value WHERE matter_client_values.sealed = 0`, nodeID, ep, cluster, attr, v)
+func writeValue(ctx context.Context, write *sql.Stmt, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v []byte) error {
+	res, err := write.ExecContext(ctx, nodeID, ep, cluster, attr, v)
 	if err != nil {
 		return err
 	}

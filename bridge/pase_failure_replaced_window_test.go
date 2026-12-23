@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -14,12 +14,10 @@ import (
 
 // The failed-attempt count of a PASE pairing whose window was replaced while
 // it ran — an administrator's window over the node's own, or the node's own
-// window restarted. The count is attributed by the window's generation when
-// the failure is recorded ([Bridge.recordFailedAttempt]); the PASE failure
-// carries no window of its own. These tests hold today's behaviour: which
-// failures of the old pairing can still reach the counter after the change,
-// and that each that does counts for the new window. They decide nothing
-// about whether it should.
+// window restarted. A new acceptor ends the pairing, which counts no more;
+// under a host that keeps its acceptor the pairing goes on, and its failure
+// counts for the window open when it is recorded
+// ([Bridge.recordFailedAttempt]).
 
 // windowChange is one way the window a pairing began in is replaced.
 type windowChange struct {
@@ -121,9 +119,10 @@ func (h heldFailingPaseHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error)
 
 // TestPaseFailureOfAReplacedWindowInFlight: a Pake1 the old pairing's
 // handler is processing when the window changes and the facade re-attaches
-// fails after the change, and that failure counts for the new window — the
-// one way the old pairing's failure reaches the counter behind the node
-// facade, bounded by the one claim held at a time.
+// fails after the change. That pairing ended with its acceptor: its failure
+// does not count for the new window, whose own failure is the first
+// (matter.js packages/protocol/src/protocol/DeviceCommissioner.ts:181-184 at
+// effbe2151, #countFailedAttempt).
 func TestPaseFailureOfAReplacedWindowInFlight(t *testing.T) {
 	t.Parallel()
 	for _, c := range windowChanges {
@@ -139,23 +138,23 @@ func TestPaseFailureOfAReplacedWindowInFlight(t *testing.T) {
 				done := make(chan struct{})
 				go func() {
 					defer close(done)
-					_ = r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, old.ExchangeID, false, 0), nil)
+					_ = r.b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, old.ExchangeID, false, 0)}, nil)
 				}()
 				<-h.entered
 				c.replace(t, r)
 				r.b.attachSharedPaseHandler(noopPaseHandler{})
 				close(h.release)
 				<-done
-				if got := r.attempts(); got != 1 {
-					t.Fatalf("attempts after the in-flight Pake1 failed = %d, want 1 (counted)", got)
+				if got := r.attempts(); got != 0 {
+					t.Fatalf("attempts after the in-flight Pake1 failed = %d, want 0", got)
 				}
 				beginPase(t, r.b, other)
 				time.Sleep(pasePairingTimeout + time.Second)
 				if got := r.b.claimPase(next); got != paseClaimTaken {
 					t.Fatalf("claimPase(next) = %v, want taken", got)
 				}
-				if got := r.attempts(); got != 2 {
-					t.Fatalf("attempts after the new window's own failure = %d, want 2: the old pairing's failure counted for the new window", got)
+				if got := r.attempts(); got != 1 {
+					t.Fatalf("attempts after the new window's own failure = %d, want 1", got)
 				}
 			})
 		})

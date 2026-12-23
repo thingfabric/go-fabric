@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -99,7 +99,7 @@ func TestPathValuesKeepTheLatestReading(t *testing.T) {
 	v.mem.mu.Lock()
 	got := v.mem.last[path]
 	v.mem.mu.Unlock()
-	if !got.equal(readingOf(im.AttributeValue{Value: true})) {
+	if !got.answered || !got.value.equal(readingOf(im.AttributeValue{Value: true})) {
 		t.Fatalf("the remembered value is %+v after the device moved to true; the older reading was stored last", got)
 	}
 }

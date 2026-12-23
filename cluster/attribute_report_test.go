@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cluster_test
 
@@ -19,8 +19,8 @@ var _ contract.AttributeReportNotifier = (*cluster.AttributeChanges)(nil)
 // TestAttributeChangesTwoViews: NotifyFrom tells the change and the report
 // listeners, ChangedFrom the change listeners alone, ReportFrom the report
 // listeners alone — the host's `$Changed` view and the wire's `online`
-// view of matter.js's events (packages/node/src/behavior/Events.ts:228-236,
-// :267-297) — in registration order across both, with the origin.
+// view of matter.js's events (packages/node/src/behavior/Events.ts:231-239,
+// :269-297) — in registration order across both, with the origin.
 func TestAttributeChangesTwoViews(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges

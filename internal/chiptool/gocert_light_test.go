@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -25,8 +25,8 @@ import (
 // commands the TS's DUT sends and reads what it reads, and the daemon
 // answers as the TS's TH device does.
 //
-// These ports were read at [goCertReadAt], the snapshot pin db91886c:
-// every TS line cited below is that commit's.
+// The TS lines cited below are those of effbe2151; the case files are the
+// same at [goCertReadAt].
 //
 // What the TS checks on the TH's side — its log showing the command's
 // exact payload (tc-support.ts sendCommand, expectCommandPayload) or the
@@ -41,11 +41,11 @@ func init() {
 	}
 }
 
-// ccEndpoint is a ColorControl case's endpoint: the first light that
-// serves ColorControl with the case's features (its mirrored feature
-// PICS) and OnOff, as both THs put ColorControl on the light at endpoint
-// 1 (tc-cc-support.ts:35-36), the precondition requires the features
-// there (:145-160) and switches that light's OnOff on (:162-167).
+// ccEndpoint is a ColorControl case's endpoint: the first light that serves
+// ColorControl with the case's features (its mirrored feature PICS) and OnOff.
+// The TS has it fixed, endpoint 1 on both THs (tc-cc-support.ts:35-36); its
+// precondition checks the features there (tc-cc-support.ts:145-160) and
+// switches that light on (tc-cc-support.ts:162-167).
 func ccEndpoint(features ...string) string {
 	return "CC.S & OO.S & " + strings.Join(features, " & ")
 }
@@ -181,13 +181,13 @@ func caseCC34() goCertCase {
 		steps: []goStep{
 			{n: "0", line: 14, title: "commission, TH OnOff On, the TH supports HueSaturation", run: c.setup(ccHueSaturation)},
 			{n: "1a", line: 23, title: "MoveToHue", pics: "CC.C.C00.Tx", run: c.send("MoveToHue", colorcontrol.CmdMoveToHue,
-				fixed(colorcontrol.MoveToHueRequest{Hue: 100, Direction: 0, TransitionTime: 0}))}, // :26
+				fixed(colorcontrol.MoveToHueRequest{Hue: 100, Direction: 0, TransitionTime: 0}))}, // TC-CC-3.4.test.ts:26
 			{n: "1b", line: 33, title: "read CurrentHue", pics: "CC.C.C00.Tx & CC.C.A0000", run: c.reads(ccCurrentHue)},
 			{n: "2a", line: 42, title: "MoveHue", pics: "CC.C.C01.Tx", run: c.send("MoveHue", colorcontrol.CmdMoveHue,
-				fixed(colorcontrol.MoveHueRequest{MoveMode: 1, Rate: 10}))}, // :45
+				fixed(colorcontrol.MoveHueRequest{MoveMode: 1, Rate: 10}))}, // TC-CC-3.4.test.ts:45
 			{n: "2b", line: 52, title: "read CurrentHue", pics: "CC.C.C01.Tx & CC.C.A0000", run: c.reads(ccCurrentHue)},
 			{n: "3a", line: 61, title: "StepHue", pics: "CC.C.C02.Tx", run: c.send("StepHue", colorcontrol.CmdStepHue,
-				fixed(colorcontrol.StepHueRequest{StepMode: 1, StepSize: 20, TransitionTime: 0}))}, // :64
+				fixed(colorcontrol.StepHueRequest{StepMode: 1, StepSize: 20, TransitionTime: 0}))}, // TC-CC-3.4.test.ts:64
 			{n: "3b", line: 71, title: "read CurrentHue", pics: "CC.C.C02.Tx & CC.C.A0000", run: c.reads(ccCurrentHue)},
 			{n: "4a", line: 80, title: "StopMoveStep", pics: "CC.C.C47.Tx", run: c.stopMoveStep()},
 			{n: "4b", line: 85, title: "read CurrentHue", pics: "CC.C.C47.Tx & CC.C.A0000", run: c.reads(ccCurrentHue)},
@@ -203,16 +203,16 @@ func caseCC45() goCertCase {
 		steps: []goStep{
 			{n: "0", line: 14, title: "commission, TH OnOff On, the TH supports HueSaturation", run: c.setup(ccHueSaturation)},
 			{n: "1a", line: 23, title: "MoveToSaturation", pics: "CC.C.C03.Tx", run: c.send("MoveToSaturation", colorcontrol.CmdMoveToSaturation,
-				fixed(colorcontrol.MoveToSaturationRequest{Saturation: 150, TransitionTime: 0}))}, // :26
+				fixed(colorcontrol.MoveToSaturationRequest{Saturation: 150, TransitionTime: 0}))}, // TC-CC-4.5.test.ts:26
 			{n: "1b", line: 33, title: "read CurrentSaturation", pics: "CC.C.C03.Tx & CC.C.A0001", run: c.reads(ccCurrentSaturation)},
 			{n: "2a", line: 42, title: "MoveSaturation", pics: "CC.C.C04.Tx", run: c.send("MoveSaturation", colorcontrol.CmdMoveSaturation,
-				fixed(colorcontrol.MoveSaturationRequest{MoveMode: 1, Rate: 10}))}, // :45
+				fixed(colorcontrol.MoveSaturationRequest{MoveMode: 1, Rate: 10}))}, // TC-CC-4.5.test.ts:45
 			{n: "2b", line: 52, title: "read CurrentSaturation", pics: "CC.C.C04.Tx & CC.C.A0001", run: c.reads(ccCurrentSaturation)},
 			{n: "3a", line: 61, title: "StepSaturation", pics: "CC.C.C05.Tx", run: c.send("StepSaturation", colorcontrol.CmdStepSaturation,
-				fixed(colorcontrol.StepSaturationRequest{StepMode: 1, StepSize: 20, TransitionTime: 0}))}, // :64
+				fixed(colorcontrol.StepSaturationRequest{StepMode: 1, StepSize: 20, TransitionTime: 0}))}, // TC-CC-4.5.test.ts:64
 			{n: "3b", line: 71, title: "read CurrentSaturation", pics: "CC.C.C05.Tx & CC.C.A0001", run: c.reads(ccCurrentSaturation)},
 			{n: "4a", line: 80, title: "MoveToHueAndSaturation", pics: "CC.C.C06.Tx", run: c.send("MoveToHueAndSaturation", colorcontrol.CmdMoveToHueAndSaturation,
-				fixed(colorcontrol.MoveToHueAndSaturationRequest{Hue: 50, Saturation: 100, TransitionTime: 0}))}, // :83
+				fixed(colorcontrol.MoveToHueAndSaturationRequest{Hue: 50, Saturation: 100, TransitionTime: 0}))}, // TC-CC-4.5.test.ts:83
 			{
 				n: "4b", line: 90, title: "read CurrentHue and CurrentSaturation", pics: "CC.C.C06.Tx & CC.C.A0000 & CC.C.A0001",
 				run: c.reads(ccCurrentHue, ccCurrentSaturation),
@@ -231,11 +231,11 @@ func caseCC54() goCertCase {
 		steps: []goStep{
 			{n: "0", line: 14, title: "commission, TH OnOff On, the TH supports XY", run: c.setup(ccXY)},
 			{n: "1", line: 23, title: "MoveToColor", pics: "CC.C.C07.Tx", run: c.send("MoveToColor", colorcontrol.CmdMoveToColor,
-				fixed(colorcontrol.MoveToColorRequest{ColorX: 20000, ColorY: 20000, TransitionTime: 0}))}, // :26
+				fixed(colorcontrol.MoveToColorRequest{ColorX: 20000, ColorY: 20000, TransitionTime: 0}))}, // TC-CC-5.4.test.ts:26
 			{n: "2", line: 33, title: "MoveColor", pics: "CC.C.C08.Tx", run: c.send("MoveColor", colorcontrol.CmdMoveColor,
-				fixed(colorcontrol.MoveColorRequest{RateX: -100, RateY: 100}))}, // :36
+				fixed(colorcontrol.MoveColorRequest{RateX: -100, RateY: 100}))}, // TC-CC-5.4.test.ts:36
 			{n: "3", line: 43, title: "StepColor", pics: "CC.C.C09.Tx", run: c.send("StepColor", colorcontrol.CmdStepColor,
-				fixed(colorcontrol.StepColorRequest{StepX: 1000, StepY: -1000, TransitionTime: 0}))}, // :46
+				fixed(colorcontrol.StepColorRequest{StepX: 1000, StepY: -1000, TransitionTime: 0}))}, // TC-CC-5.4.test.ts:46
 			{n: "4", line: 53, title: "StopMoveStep", pics: "CC.C.C47.Tx", run: c.stopMoveStep()},
 		},
 	}
@@ -248,17 +248,17 @@ func caseCC54() goCertCase {
 // (tc-cc-support.ts:35-36), whose ColorControl declares every feature —
 // HueSaturation, EnhancedHue, ColorLoop, XY and ColorTemperature in
 // matter.js's all-clusters TH (support/chip-testing/src/AllClustersTestInstance.ts:467-473
-// at effbe2151), FeatureMap 0x1F in chip's (all-clusters-app.matter:8886 at
-// 6170af84) — the light every other CC port lands on.
+// at effbe2151), FeatureMap 0x1F in chip's (all-clusters-common/all-clusters-app.matter:8917 at
+// 043d5633) — the light every other CC port lands on.
 func caseCC64() goCertCase {
 	c := &ccClient{}
 	const (
 		miredsMin = 1      // MIREDS_MIN (TC-CC-6.4.test.ts:19)
-		miredsMax = 0xfeff // MIREDS_MAX (:20)
+		miredsMax = 0xfeff // MIREDS_MAX (TC-CC-6.4.test.ts:20)
 	)
 	var lo, hi uint16
 	have := false
-	// rangeOf is range() (:25-30): the steps after 1 need its range.
+	// rangeOf is range() (TC-CC-6.4.test.ts:25-30): the steps after 1 need its range.
 	rangeOf := func() (uint16, uint16, error) {
 		if !have {
 			return 0, 0, errors.New("step 1 recorded no colour temperature range of the TH to move within")
@@ -278,7 +278,7 @@ func caseCC64() goCertCase {
 				if err != nil {
 					return err
 				}
-				// reasonable (:55-60).
+				// reasonable (TC-CC-6.4.test.ts:55-60).
 				num := func(v spec.Node) bool { return !v.El.IsNull && isUnsigned(v) }
 				if !num(minV) || !num(maxV) || minV.El.Uint < miredsMin || minV.El.Uint >= maxV.El.Uint || maxV.El.Uint > miredsMax {
 					return fmt.Errorf("ColorTempPhysicalMinMireds=%s, ColorTempPhysicalMaxMireds=%s; a range within %d-%d expected",
@@ -289,19 +289,19 @@ func caseCC64() goCertCase {
 				return nil
 			}},
 			{n: "2a", line: 82, title: "MoveToColorTemperature", pics: "CC.C.C0a.Tx", run: c.send("MoveToColorTemperature", colorcontrol.CmdMoveToColorTemperature,
-				func() (spec.Encodable, error) { // :85-88
+				func() (spec.Encodable, error) { // TC-CC-6.4.test.ts:85-88
 					lo, hi, err := rangeOf()
 					return colorcontrol.MoveToColorTemperatureRequest{ColorTemperatureMireds: (lo + hi) / 2, TransitionTime: 0}, err
 				})},
 			{n: "2b", line: 96, title: "read ColorTemperatureMireds", pics: "CC.C.C0a.Tx & CC.C.A0007", run: c.reads(ccColorTemperatureMireds)},
 			{n: "3a", line: 105, title: "MoveColorTemperature", pics: "CC.C.C4b.Tx", run: c.send("MoveColorTemperature", colorcontrol.CmdMoveColorTemperature,
-				func() (spec.Encodable, error) { // :108, rangeArgs :32-35
+				func() (spec.Encodable, error) { // TC-CC-6.4.test.ts:108, rangeArgs :32-35
 					lo, hi, err := rangeOf()
 					return colorcontrol.MoveColorTemperatureRequest{MoveMode: 1, Rate: 10, ColorTemperatureMinimumMireds: lo, ColorTemperatureMaximumMireds: hi}, err
 				})},
 			{n: "3b", line: 116, title: "read ColorTemperatureMireds", pics: "CC.C.C4b.Tx & CC.C.A0007", run: c.reads(ccColorTemperatureMireds)},
 			{n: "4a", line: 125, title: "StepColorTemperature", pics: "CC.C.C4c.Tx", run: c.send("StepColorTemperature", colorcontrol.CmdStepColorTemperature,
-				func() (spec.Encodable, error) { // :128-133
+				func() (spec.Encodable, error) { // TC-CC-6.4.test.ts:128-133
 					lo, hi, err := rangeOf()
 					return colorcontrol.StepColorTemperatureRequest{StepMode: 1, StepSize: 10, TransitionTime: 0, ColorTemperatureMinimumMireds: lo, ColorTemperatureMaximumMireds: hi}, err
 				})},
@@ -320,17 +320,17 @@ func caseCC75() goCertCase {
 		steps: []goStep{
 			{n: "0", line: 14, title: "commission, TH OnOff On, the TH supports EnhancedHue", run: c.setup(ccEnhancedHue)},
 			{n: "1a", line: 23, title: "EnhancedMoveToHue", pics: "CC.C.C40.Tx", run: c.send("EnhancedMoveToHue", colorcontrol.CmdEnhancedMoveToHue,
-				fixed(colorcontrol.EnhancedMoveToHueRequest{EnhancedHue: 10000, Direction: 0, TransitionTime: 0}))}, // :26
+				fixed(colorcontrol.EnhancedMoveToHueRequest{EnhancedHue: 10000, Direction: 0, TransitionTime: 0}))}, // TC-CC-7.5.test.ts:26
 			{n: "1b", line: 33, title: "read EnhancedCurrentHue", pics: "CC.C.C40.Tx & CC.C.A4000", run: c.reads(ccEnhancedCurrentHue)},
 			{n: "2a", line: 42, title: "EnhancedMoveHue", pics: "CC.C.C41.Tx", run: c.send("EnhancedMoveHue", colorcontrol.CmdEnhancedMoveHue,
-				fixed(colorcontrol.EnhancedMoveHueRequest{MoveMode: 1, Rate: 100}))}, // :45
+				fixed(colorcontrol.EnhancedMoveHueRequest{MoveMode: 1, Rate: 100}))}, // TC-CC-7.5.test.ts:45
 			{n: "2b", line: 52, title: "read EnhancedCurrentHue", pics: "CC.C.C41.Tx & CC.C.A4000", run: c.reads(ccEnhancedCurrentHue)},
 			{n: "3a", line: 61, title: "EnhancedStepHue", pics: "CC.C.C42.Tx", run: c.send("EnhancedStepHue", colorcontrol.CmdEnhancedStepHue,
-				fixed(colorcontrol.EnhancedStepHueRequest{StepMode: 1, StepSize: 1000, TransitionTime: 0}))}, // :64
+				fixed(colorcontrol.EnhancedStepHueRequest{StepMode: 1, StepSize: 1000, TransitionTime: 0}))}, // TC-CC-7.5.test.ts:64
 			{n: "3b", line: 71, title: "read EnhancedCurrentHue", pics: "CC.C.C42.Tx & CC.C.A4000", run: c.reads(ccEnhancedCurrentHue)},
 			{n: "4a", line: 80, title: "EnhancedMoveToHueAndSaturation", pics: "CC.C.C43.Tx", run: c.send("EnhancedMoveToHueAndSaturation",
 				colorcontrol.CmdEnhancedMoveToHueAndSaturation,
-				fixed(colorcontrol.EnhancedMoveToHueAndSaturationRequest{EnhancedHue: 20000, Saturation: 100, TransitionTime: 0}))}, // :83-87
+				fixed(colorcontrol.EnhancedMoveToHueAndSaturationRequest{EnhancedHue: 20000, Saturation: 100, TransitionTime: 0}))}, // TC-CC-7.5.test.ts:83-87
 			{
 				n: "4b", line: 94, title: "read EnhancedCurrentHue and CurrentSaturation", pics: "CC.C.C43.Tx & CC.C.A4000 & CC.C.A0001",
 				run: c.reads(ccEnhancedCurrentHue, ccCurrentSaturation),
@@ -347,10 +347,10 @@ func caseCC94() goCertCase {
 	c := &ccClient{}
 	const (
 		hueReads    = 6               // HUE_READS (TC-CC-9.4.test.ts:21)
-		hueInterval = 5 * time.Second // HUE_READ_INTERVAL (:22)
+		hueInterval = 5 * time.Second // HUE_READ_INTERVAL (TC-CC-9.4.test.ts:22)
 	)
-	// COLOR_LOOP (:25-31): update every loop parameter, start from
-	// EnhancedCurrentHue, count up, 30 s per loop.
+	// COLOR_LOOP (TC-CC-9.4.test.ts:25-31): all parameters at once, for a loop
+	// upwards in 30 s, begun at the present hue.
 	loop := colorcontrol.ColorLoopSetRequest{
 		UpdateFlags: colorcontrol.UpdateFlagsUpdateAction | colorcontrol.UpdateFlagsUpdateDirection |
 			colorcontrol.UpdateFlagsUpdateTime | colorcontrol.UpdateFlagsUpdateStartHue,
@@ -366,7 +366,7 @@ func caseCC94() goCertCase {
 			{n: "2c", line: 60, title: "read ColorLoopTime", pics: "CC.C.A4004", run: c.reads(ccColorLoopTime)},
 			{n: "2d", line: 64, title: "read ColorLoopStartEnhancedHue", pics: "CC.C.A4005", run: c.reads(ccColorLoopStartEnhancedHue)},
 			{n: "2e", line: 70, title: "EnhancedCurrentHue every 5 s over 30 s", pics: "CC.C.A4000", run: func(th *goTH) error {
-				// :73-81: the read-th read at start + read*5 s
+				// TC-CC-9.4.test.ts:73-81: the read-th read at start + read*5 s
 				// (sleepUntil, tc-support.ts:2878-2882).
 				start := time.Now()
 				var got []string
@@ -393,7 +393,7 @@ func caseI32() goCertCase {
 	var n *client.Node
 	const (
 		identifyTime = 60 // IDENTIFY_TIME (TC-I-3.2.test.ts:20)
-		stopIdentify = 0  // STOP_IDENTIFY (:21)
+		stopIdentify = 0  // STOP_IDENTIFY (TC-I-3.2.test.ts:21)
 	)
 	ident := func(t uint16) func(th *goTH) error {
 		return func(th *goTH) error {
@@ -405,7 +405,7 @@ func caseI32() goCertCase {
 		}
 	}
 	return goCertCase{
-		// The on/off light at endpoint 1 (:16-17).
+		// The TS's endpoint is 1, its light (TC-I-3.2.test.ts:16-17).
 		tc: "TC-I-3.2", line: 55, pics: []string{"I.C"}, at: "I.S & OO.S",
 		steps: []goStep{
 			{n: "0", line: 56, title: "the DUT commissions the TH", run: func(th *goTH) error {
@@ -419,7 +419,7 @@ func caseI32() goCertCase {
 			{n: "1", line: 59, title: "Identify with IdentifyTime 0x003C", pics: "I.C.C00.Tx", run: ident(identifyTime)},
 			{n: "2", line: 71, title: "Identify with IdentifyTime 0 (Stop)", pics: "I.C.C00.Tx", run: ident(stopIdentify)},
 			{n: "3", line: 82, title: "TriggerEffect Breathe, variant 0", pics: "I.C.C40.Tx", run: func(th *goTH) error {
-				// EFFECT_IDENTIFIER_BREATHE, EFFECT_VARIANT_DEFAULT (:24-25).
+				// EFFECT_IDENTIFIER_BREATHE, EFFECT_VARIANT_DEFAULT (TC-I-3.2.test.ts:24-25).
 				req := identify.TriggerEffectRequest{EffectIdentifier: identify.EffectIdentifierBreathe, EffectVariant: identify.EffectVariantDefault}
 				if _, err := th.invoke(n, cmdPath(th.ep, identify.ClusterID, identify.CmdTriggerEffect), req, false, client.InvokeOptions{}); err != nil {
 					return err
@@ -434,9 +434,10 @@ func caseI32() goCertCase {
 // caseOO32 mirrors TC-OO-3.2: the OnOff commands of a Lighting light.
 func caseOO32() goCertCase {
 	var n *client.Node
+	// ON_TIME and OFF_WAIT_TIME (TC-OO-3.2.test.ts:27-28).
 	const (
-		onTime      = 50 // ON_TIME (TC-OO-3.2.test.ts:27)
-		offWaitTime = 30 // OFF_WAIT_TIME (:28)
+		onTime      = 50
+		offWaitTime = 30
 	)
 	send := func(name string, cmd datatype.CommandID, fields spec.Encodable) func(th *goTH) error {
 		return func(th *goTH) error {
@@ -448,8 +449,7 @@ func caseOO32() goCertCase {
 		}
 	}
 	return goCertCase{
-		// An OnOff cluster with the Lighting feature, which the last three
-		// commands need (:16-17).
+		// Three of the commands need the Lighting feature (TC-OO-3.2.test.ts:16-17).
 		tc: "TC-OO-3.2", line: 60, pics: []string{"OO.C"}, at: "OO.S & OO.S.F00",
 		steps: []goStep{
 			{n: "0", line: 61, title: "the DUT commissions the TH", run: func(th *goTH) error {
@@ -463,12 +463,12 @@ func caseOO32() goCertCase {
 			{n: "1", line: 64, title: "Off", pics: "OO.C.C00.Tx", run: send("Off", onoff.CmdOff, onoff.OffRequest{})},
 			{n: "2", line: 68, title: "On", pics: "OO.C.C01.Tx", run: send("On", onoff.CmdOn, onoff.OnRequest{})},
 			{n: "3", line: 72, title: "Toggle", pics: "OO.C.C02.Tx", run: send("Toggle", onoff.CmdToggle, onoff.ToggleRequest{})},
-			// EFFECT_IDENTIFIER_DYING_LIGHT, EFFECT_VARIANT (:23-24).
+			// EFFECT_IDENTIFIER_DYING_LIGHT, EFFECT_VARIANT (TC-OO-3.2.test.ts:23-24).
 			{n: "4", line: 76, title: "OffWithEffect DyingLight, variant 0", pics: "OO.C.C40.Tx", run: send("OffWithEffect", onoff.CmdOffWithEffect,
 				onoff.OffWithEffectRequest{EffectIdentifier: onoff.EffectIdentifierDyingLight, EffectVariant: 0})},
 			{n: "5", line: 104, title: "OnWithRecallGlobalScene", pics: "OO.C.C41.Tx", run: send("OnWithRecallGlobalScene", onoff.CmdOnWithRecallGlobalScene,
 				onoff.OnWithRecallGlobalSceneRequest{})},
-			// AcceptOnlyWhenOn set (:118, :123).
+			// AcceptOnlyWhenOn set (TC-OO-3.2.test.ts:118, :123).
 			{n: "6", line: 114, title: "OnWithTimedOff", pics: "OO.C.C42.Tx", run: send("OnWithTimedOff", onoff.CmdOnWithTimedOff,
 				onoff.OnWithTimedOffRequest{OnOffControl: onoff.OnOffControlAcceptOnlyWhenOn, OnTime: onTime, OffWaitTime: offWaitTime})},
 		},

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestids
 
@@ -46,14 +46,14 @@ func TestFromNamePolicies(t *testing.T) {
 		{"both attributes", dn(cn, vid, pid), "FFF1", "8000", "", "FFF1", "8000", "", false},
 		{"nothing", dn(cn), "-", "-", "", "-", "-", "", false},
 		{"attribute wins over the commonName", dn(attr(OIDCommonName, "Mvid:0001 Mpid:0002"), vid), "FFF1", "-", "", "FFF1", "-", "", false},
-		{"lowercase VendorID", dn(cn, attr(OIDVendorID, "fff1"), pid), "", "", "Invalid vendorId \"fff1\"", "-", "8000", "", true},
-		{"non-string ProductID", dn(cn, vid, attr(OIDProductID, 5)), "", "", "Invalid productId \"\"", "FFF1", "-", "", true},
-		{"repeated VendorID", dn(cn, vid, pid, vid), "", "", "contains vendorId more than once", "-", "8000", "", true},
-		{"malformed attribute blocks the fallback", dn(attr(OIDCommonName, "Mvid:FFF2"), attr(OIDVendorID, "fff1")), "", "", "Invalid vendorId", "-", "-", "", true},
+		{"lowercase VendorID", dn(cn, attr(OIDVendorID, "fff1"), pid), "", "", "vendorId \"fff1\" is not made", "-", "8000", "", true},
+		{"non-string ProductID", dn(cn, vid, attr(OIDProductID, 5)), "", "", "productId \"\" is not made", "FFF1", "-", "", true},
+		{"repeated VendorID", dn(cn, vid, pid, vid), "", "", "the name has vendorId twice", "-", "8000", "", true},
+		{"malformed attribute blocks the fallback", dn(attr(OIDCommonName, "Mvid:FFF2"), attr(OIDVendorID, "fff1")), "", "", "vendorId \"fff1\" is", "-", "-", "", true},
 		{"commonName fallback", dn(attr(OIDCommonName, "Mvid:FFF1 Mpid:8000")), "FFF1", "8000", "", "FFF1", "8000", "", false},
 		{"first commonName with a value", dn(attr(OIDCommonName, "Mvid:FFF1"), attr(OIDCommonName, "Mvid:FFF2 Mpid:8000")), "FFF1", "-", "", "FFF1", "-", "", false},
 		{"64-byte window", dn(attr(OIDCommonName, strings.Repeat("x", 60)+"Mvid:FFF1")), "-", "-", "", "-", "-", "", false},
-		{"malformed prefix refuses under both", dn(attr(OIDCommonName, "Matter Mpid:"), attr(OIDCommonName, "Mvid:FFF1")), "", "", "not followed by 4 uppercase hex digits", "", "", "not followed by 4 uppercase hex digits", false},
+		{"malformed prefix refuses under both", dn(attr(OIDCommonName, "Matter Mpid:"), attr(OIDCommonName, "Mvid:FFF1")), "", "", "needs 4 uppercase hex digits", "", "", "needs 4 uppercase hex digits", false},
 		{"other attribute types are not read", dn(attr(asn1.ObjectIdentifier{2, 5, 4, 10}, "Mvid:FFF3")), "-", "-", "", "-", "-", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,10 +147,10 @@ func TestFallbackIDAndParseHexID(t *testing.T) {
 	}
 }
 
-// TestOneDefinitionOfTheIDAttributes: no production file outside this
-// package spells the matter-oid-vid or matter-oid-pid OID, so the rule
-// that reads them cannot grow a second copy unnoticed (R2-P5-port-12).
-// Test files that build certificates may.
+// TestOneDefinitionOfTheIDAttributes: the OIDs of the two id attributes stand
+// in this package and in no other production file, so the rule that reads them
+// cannot grow a second copy unnoticed (R2-P5-port-12). Test files that build
+// certificates may.
 func TestOneDefinitionOfTheIDAttributes(t *testing.T) {
 	t.Parallel()
 	root, err := filepath.Abs(filepath.Join("..", ".."))

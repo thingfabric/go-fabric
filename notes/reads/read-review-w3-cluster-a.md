@@ -195,7 +195,7 @@ Total 5709.
 Aliases: `tdef`=spec/thermostat, `tc`=spec/temperaturecontrol, `tsuic`=spec/thermostatuserinterfaceconfiguration, `unitdef`=spec/unitlocalization.
 
 `Mirrors matter.js` comments (verbatim, joined across wrapped lines; paths are wrapped in the source where a space appears inside them):
-- thermo/atomic.go:34: maxAtomicTimeout bounds the hold a BeginWrite asks for. Mirrors matter.js AtomicWriteState.ts:15-16 (MAXIMUM_ALLOWED_TIMEOUT = Seconds(9): "SDK uses 3s for Presets and 9s for Schedules, so just use 9s in general") and
+- thermo/atomic.go:34: maxAtomicTimeout bounds the hold a BeginWrite asks for. Mirrors matter.js AtomicWriteState.ts:15-16 (MAXIMUM_ALLOWED_TIMEOUT = Seconds(9)) and
 - thermo/setpoints.go:16: Mirrors matter.js packages/node/src/behaviors/thermostat/ ThermostatServer.ts — #reconcileSetpoints and its helpers (#fixUserLimits, #fixLimitDeadband, #fixSetpointRange,
 - thermo/setpoints.go:276: hold. Mirrors matter.js packages/node/src/behaviors/thermostat/ ThermostatServer.ts:941-986 at 862ad75f (#setpointViolation, chip Setpoints::Valid()): per served mode, ordered absolute limits, user
 - thermo/setpoints.go:352: violation remains. Mirrors matter.js 0ceb202d packages/node/src/ behaviors/thermostat/ThermostatServer.ts:1015-1042 (#reconcileInitialSetpoints; the unoccupied setpoint of its set is not
@@ -666,7 +666,7 @@ Package doc (lock/doorlock_server.go:1-5): "Package lock contains the DoorLock c
 - lock/credentials.go:272: clearAllCredentialsOfTypeLocked mirrors matter.js DoorLockServer.ts:1456-1470.
 - lock/credentials.go:286: removeCredentialFromUsersLocked mirrors matter.js DoorLockServer.ts:1472-1483.
 - lock/credentials.go:300: clearCredentialsForUserLocked mirrors matter.js DoorLockServer.ts:1447-1454.
-- lock/credentials.go:319: requestMatchesUseCase mirrors matter.js DoorLockServer.ts:1375-1401: of the SetCredential use cases of § 5.2.10.20 only the one that creates a user alongside the credential carries user fields, and the programming
+- lock/credentials.go:319: requestMatchesUseCase mirrors matter.js DoorLockServer.ts:1375-1401: of the SetCredential use cases of § 5.2.10.20 only the one that adds a user together with the credential has user fields, and the programming
 - lock/credentials.go:334: credentialIndexValid mirrors matter.js DoorLockServer.ts:1403-1413: § 5.2.6.24.2 states index 0 for the programming PIN, the one type that indexes into nothing; every other type indexes from 1.
 - lock/credentials.go:344: maxCredentialIndexForType mirrors matter.js DoorLockServer.ts:1415-1427.
 - lock/credentials.go:361: validateCredentialDataLength mirrors matter.js DoorLockServer.ts:1429-1445; a length attribute the selection does not serve admits no data.

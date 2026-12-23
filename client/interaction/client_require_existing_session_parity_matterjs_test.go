@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
 // A port of matter.js packages/node/test/node/ClientRequireExistingSessionTest.ts
-// at db91886c (#4928): ClientRequest.requireExistingSession on the
+// at effbe2151 (#4928): ClientRequest.requireExistingSession on the
 // controller's interaction with a commissioned peer — a read over the
 // session that exists, a read that fails instead of connecting when the
 // peer has none, and the refusal for a sustained subscription.
@@ -16,11 +16,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/im"
 )
 
-// vendorNameRead is the test's vendorName read (:20-23): BasicInformation
+// vendorNameRead is the test's vendorName read
+// (ClientRequireExistingSessionTest.ts:21-24): BasicInformation
 // VendorName on the root endpoint, over an existing session only.
 func vendorNameRead() interaction.ReadRequest {
 	return interaction.ReadRequest{
@@ -49,7 +51,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 
 	t.Run("fails without a session instead of establishing one", func(t *testing.T) {
 		lv := newLive(t)
-		// :48-50: every session of the controller closed.
+		// ClientRequireExistingSessionTest.ts:50-52: every session of the controller closed.
 		for _, s := range lv.peer.Sessions() {
 			s.Close()
 		}
@@ -60,8 +62,8 @@ func TestClientRequireExistingSession(t *testing.T) {
 			return err
 		})
 		// matter.js's SessionClosedError "No existing session to <address>"
-		// (PeerExchangeProvider.ts:116-118 at db91886c) is ErrNoSession.
-		if !errors.Is(err, interaction.ErrNoSession) {
+		// (PeerExchangeProvider.ts:116-118 at effbe2151) is ErrNoSession.
+		if !errors.Is(err, peer.ErrNoSession) {
 			t.Fatalf("read without a session: %v, want ErrNoSession", err)
 		}
 		if s := lv.peer.NewestSession(); s != nil && !s.IsClosed() {
@@ -73,11 +75,11 @@ func TestClientRequireExistingSession(t *testing.T) {
 		lv := newLive(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		// ImplementationError (ClientInteraction.ts:1027-1031 at db91886c) is
+		// ImplementationError (ClientInteraction.ts:1028-1032 at effbe2151) is
 		// ErrMalformedRequest, as the subscription's other request checks.
 		sub, err := lv.c.Subscribe(ctx, interaction.SubscribeRequest{
 			Attributes:    []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}},
-			Sustain:       true,
+			Sustain:       &interaction.SustainOptions{},
 			ClientRequest: interaction.ClientRequest{RequireExistingSession: true},
 		})
 		if !errors.Is(err, interaction.ErrMalformedRequest) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package boolcfg
 
@@ -25,13 +25,14 @@ var _ contract.TestEventTriggerHandler = (*Server)(nil)
 // HandleTestEventTrigger implements [contract.TestEventTriggerHandler]: the
 // server's own two triggers, its endpoint bits cleared first
 // (BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32 at 043d5633).
-// SensorTrigger raises every enabled alarm ([Server.SetAllEnabledAlarmsActive]),
-// SensorUntrigger clears the active and the suppressed alarms
-// ([Server.ClearAllAlarms]), as connectedhomeip's all-clusters app does —
-// the app on its endpoint 1, the server on its own
-// (examples/all-clusters-app/all-clusters-common/src/boolcfg-stub.cpp:
-// 27-49, endpoint 1 at :35 and :40); the app ignores the result of either call and reports the
-// trigger handled, and so does the server. Any other trigger is not its
+// SensorTrigger raises every enabled alarm
+// ([Server.SetAllEnabledAlarmsActive]), SensorUntrigger clears the active and
+// the suppressed alarms ([Server.ClearAllAlarms]), as connectedhomeip's
+// all-clusters app does — the app on its endpoint 1, the server on its own
+// (boolcfg-stub.cpp:27-49, endpoint 1 at :35 and
+// boolcfg-stub.cpp:40); the app ignores the
+// result of either call and reports the trigger handled, and so does the
+// server. Any other trigger is not its
 // ([contract.ErrUnknownTestEventTrigger]).
 func (s *Server) HandleTestEventTrigger(ctx context.Context, trigger uint64) error {
 	switch trigger &^ contract.TestEventTriggerEndpointMask {

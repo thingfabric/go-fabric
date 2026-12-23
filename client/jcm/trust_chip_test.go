@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // The trust verification's types: a port of connectedhomeip
 // src/credentials/tests/jcm/TestTrustVerification.cpp at 043d5633 (3
@@ -12,11 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/client/jcm"
 )
 
-// TestEnumToStringError is :55-69: each result's name.
+// TestEnumToStringError is TestTrustVerification.cpp:55-69: each result's name.
 func TestEnumToStringError(t *testing.T) {
 	for r, want := range map[jcm.Result]string{
 		jcm.Success:                         "SUCCESS",
-		jcm.Async:                           "ASYNC_OPERATION",
 		jcm.InvalidAdministratorEndpointID:  "INVALID_ADMINISTRATOR_ENDPOINT_ID",
 		jcm.InvalidAdministratorFabricIndex: "INVALID_ADMINISTRATOR_FABRIC_INDEX",
 		jcm.InvalidAdministratorCAT:         "INVALID_ADMINISTRATOR_CAT",
@@ -31,7 +30,7 @@ func TestEnumToStringError(t *testing.T) {
 	}
 }
 
-// TestEnumToStringStage is :71-79: each stage's name.
+// TestEnumToStringStage is TestTrustVerification.cpp:71-79: each stage's name.
 func TestEnumToStringStage(t *testing.T) {
 	for s, want := range map[jcm.Stage]string{
 		jcm.StageIdle: "IDLE",
@@ -47,7 +46,7 @@ func TestEnumToStringStage(t *testing.T) {
 	}
 }
 
-// TestTrustVerificationInfoCleanup is :81-115: Cleanup restores the
+// TestTrustVerificationInfoCleanup is TestTrustVerification.cpp:81-115: Cleanup restores the
 // defaults and drops every buffer.
 func TestTrustVerificationInfoCleanup(t *testing.T) {
 	info := jcm.Info{

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest_test
 
@@ -21,7 +21,7 @@ import (
 // TestTagListOverTheWire: a bridged plug built with device.Options.Tags
 // serves its Descriptor TagList as a list of semtag structs (matter.js
 // packages/model/src/standard/elements/descriptor.element.ts:48-51 at
-// db91886c: list, entry semtag), and a
+// effbe2151: list, entry semtag), and a
 // controller's read stores the entries in its image — not the TLV null the
 // bridge's value writer sent for the plain []Semtag slice before the
 // general Encodable-slice rule (G-N4, issue #388). The FixedLabel

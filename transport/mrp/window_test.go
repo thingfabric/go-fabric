@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mrp
 
@@ -56,7 +56,7 @@ func TestNoRolloverWindowRejectsWrappedCounter(t *testing.T) {
 // though the window has never observed it. Mirrors matter.js
 // MessageReceptionStateEncryptedWithoutRollover.initialBitmap (all-1s,
 // packages/protocol/src/protocol/MessageReceptionState.ts) and the
-// Core Spec §4.5.4.1 replay rule for encrypted messages.
+// Core Spec §4.6.5.1 replay rule for encrypted messages.
 func TestNoRolloverWindowSeedsFullBitmap(t *testing.T) {
 	w := newWindowNoRolloverUnanchored()
 	if !w.Accept(100) {
@@ -78,12 +78,11 @@ func TestNoRolloverWindowSeedsFullBitmap(t *testing.T) {
 	}
 }
 
-// TestRolloverWindowSeedsEmptyBitmap — the unsecured / PASE window
-// starts with an empty bitmap, so a legitimately reordered message just
-// below the first counter observed is still accepted. Mirrors matter.js
-// MessageReceptionStateUnencryptedWithRollover.initialBitmap (0):
-// unencrypted duplicate detection is not a security control, and CHIP
-// has never seeded a full window there.
+// TestRolloverWindowSeedsEmptyBitmap — on the unsecured / PASE window a
+// message just below the first counter observed is a reordered one, and
+// accepted. Mirrors matter.js
+// MessageReceptionStateUnencryptedWithRollover.initialBitmap (0), which is
+// chip's behaviour as well.
 func TestRolloverWindowSeedsEmptyBitmap(t *testing.T) {
 	w := NewWindow()
 	if !w.Accept(100) {
@@ -102,9 +101,7 @@ func TestRolloverWindowSeedsEmptyBitmap(t *testing.T) {
 // the peer restarted its free-running counter, so the window rolls back
 // onto the new counter. Mirrors matter.js
 // MessageReceptionStateUnencryptedWithRollover, whose class comment
-// spells this out: "Messages with a counter behind the window are likely
-// caused by a node rebooting and are thus processed as rolling back the
-// window to the current location."
+// spells this out (Core §4.6.5.3).
 func TestRolloverWindowRollsBackOnPeerRestart(t *testing.T) {
 	w := NewWindow()
 	if !w.Accept(1000) {
@@ -207,7 +204,7 @@ func TestWindowEncryptedRollover(t *testing.T) {
 // the 32 counters below it stay acceptable once: a message overtaken at
 // the start of a session is still delivered. Counter 0 itself is the
 // primed maximum and so a duplicate. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:124
+// packages/protocol/src/session/NodeSession.ts:133
 // `messageReceptionState: new MessageReceptionStateEncryptedWithoutRollover(0)`.
 func TestNoRolloverWindowAtZeroAcceptsReorderedFirstMessages(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagrecord
 
@@ -331,5 +331,26 @@ func TestStartRecorder_JoinsCloneOutlivesTheLock(t *testing.T) {
 	<-done
 	if CloneMDNS(nil) != nil {
 		t.Fatal("CloneMDNS(nil) is not nil")
+	}
+}
+
+// TestReportsSpeakTheRespondersWords: a report takes the responder's reach and
+// direction over as they are, so the two packages' constants stay the same.
+func TestReportsSpeakTheRespondersWords(t *testing.T) {
+	t.Parallel()
+	for of, in := range map[mdns.Reach]diagreport.SendReach{
+		mdns.ReachAll: diagreport.SendReachedAll, mdns.ReachSome: diagreport.SendReachedSome,
+		mdns.ReachFailed: diagreport.SendFailed, mdns.ReachNone: diagreport.SendUntried,
+	} {
+		if diagreport.SendReach(of) != in {
+			t.Errorf("the responder's reach %q is %q in a report", of, in)
+		}
+	}
+	for of, in := range map[mdns.InterfaceChange]diagreport.AddressChange{
+		mdns.ChangeGained: diagreport.ChangeGained, mdns.ChangeLost: diagreport.ChangeLost,
+	} {
+		if diagreport.AddressChange(of) != in {
+			t.Errorf("the responder's direction %q is %q in a report", of, in)
+		}
 	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -70,10 +71,8 @@ type compRecorder struct {
 	seeded *compSeed
 	// holders is each endpoint number's last holder (host key), uids each
 	// host key's last UniqueID; both bounded, oldest out first.
-	holders  map[uint16]string
-	holderAt []uint16
-	uids     map[string]string
-	uidAt    []string
+	holders ordered.Map[uint16, string]
+	uids    ordered.Map[string, string]
 	// subs are the live subscriptions: fabric, whether a path has no
 	// endpoint, and the PartsLists the paths cover.
 	subs map[uint32]compSub
@@ -124,7 +123,7 @@ type compUseKey struct {
 func newCompRecorder(n *Node, keep *diagrecord.Keeper) *compRecorder {
 	return &compRecorder{
 		n: n, clk: n.Clock(), keep: keep, log: n.logger,
-		uses: map[compUseKey]*diagreport.EndpointUse{}, holders: map[uint16]string{}, uids: map[string]string{},
+		uses: map[compUseKey]*diagreport.EndpointUse{},
 		subs: map[uint32]compSub{},
 	}
 }
@@ -336,33 +335,29 @@ func (rec *compRecorder) identityLocked(now []diagreport.CompEndpoint) []diagrep
 		if e.Key == "" {
 			continue
 		}
-		if was, ok := rec.holders[e.Endpoint]; ok && was != e.Key {
+		if was, ok := rec.holders.Get(e.Endpoint); ok && was != e.Key {
 			out = append(out, diagreport.IdentityChange{Endpoint: e.Endpoint, Kind: diagreport.IdentityReused, Before: was, After: e.Key})
 		}
-		if !slices.Contains(rec.holderAt, e.Endpoint) {
-			rec.holderAt = append(rec.holderAt, e.Endpoint)
-		}
-		rec.holders[e.Endpoint] = e.Key
+		rec.holders.Set(e.Endpoint, e.Key)
 		if e.UniqueID == "" {
 			continue
 		}
-		if was, ok := rec.uids[e.Key]; ok && was != e.UniqueID {
+		if was, ok := rec.uids.Get(e.Key); ok && was != e.UniqueID {
 			out = append(out, diagreport.IdentityChange{Endpoint: e.Endpoint, Kind: diagreport.IdentityUniqueID, Before: was, After: e.UniqueID})
 		}
-		if _, ok := rec.uids[e.Key]; !ok {
-			rec.uidAt = append(rec.uidAt, e.Key)
-		}
-		rec.uids[e.Key] = e.UniqueID
+		rec.uids.Set(e.Key, e.UniqueID)
 	}
-	for len(rec.holderAt) > compHolders {
-		delete(rec.holders, rec.holderAt[0])
-		rec.holderAt = rec.holderAt[1:]
-	}
-	for len(rec.uidAt) > compHolders {
-		delete(rec.uids, rec.uidAt[0])
-		rec.uidAt = rec.uidAt[1:]
-	}
+	keepNewest(&rec.holders, compHolders)
+	keepNewest(&rec.uids, compHolders)
 	return out
+}
+
+// keepNewest takes the first entries off m until it holds at most n.
+func keepNewest[K comparable, V any](m *ordered.Map[K, V], n int) {
+	for m.Len() > n {
+		k, _, _ := m.First()
+		m.Delete(k)
+	}
 }
 
 // diffComposition is the change from before to after: the endpoints

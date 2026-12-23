@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -20,8 +20,8 @@ import (
 // reliable tracker — no retransmission, no counter→subscription entry —
 // and the peer's ack for it is a no-op. Mirrors matter.js's
 // `disableMrpLogic` (packages/protocol/src/protocol/MessageExchange.ts
-// :799-819 at db91886c), set by sendDataReportMessage for a closed
-// subscription's report (InteractionMessenger.ts:841) (issue 473).
+// :799-819 at effbe2151), set by sendDataReportMessage for a closed
+// subscription's report (InteractionMessenger.ts:854) (issue 473).
 func TestFlushedReportSentOnceUntracked(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -45,9 +45,9 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 			return bridgeSess, datatype.SessionID(id) == sessionID
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
-		target := subTarget{src: peerConn.LocalAddr(), exchangeID: 7, sessionID: sessionID, peerInitiator: true, flush: true}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerConn.LocalAddr()), sessionID: sessionID}, exchangeID: 7, flush: true}
 		report := im.ReportData{
 			HasSubscription: true,
 			SubscriptionID:  0x99,
@@ -67,11 +67,6 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		if n := b.outboundReliable.Pending(); n != 0 {
 			t.Fatalf("the tracker holds %d entries after a flushed report, want 0", n)
 		}
-		owned := 0
-		b.reports.counterOwnerMap().Range(func(any, any) bool { owned++; return true })
-		if owned != 0 {
-			t.Fatalf("%d counter→subscription entries after a flushed report, want 0", owned)
-		}
 
 		if err := peerConn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
@@ -85,7 +80,7 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}

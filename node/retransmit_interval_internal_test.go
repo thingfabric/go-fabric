@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -20,7 +21,7 @@ import (
 // idle, the active one once it was heard within its active threshold —
 // and the spec default for a peer that advertised none. The bridge's
 // outbound tracker sizes every retransmission of a secure session from
-// it (bridge.SessionRetransmitIntervalResolver); before the node wired it,
+// it (bridge.SessionLookup.PeerMRPSchedule); before the node wired it,
 // each one ran on the 500 ms idle default. Mirrors matter.js
 // MessageChannel.ts:268-275 and MRP.ts:181 at effbe2151.
 func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
@@ -36,11 +37,11 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	advertised, err := n.sec.sessions.OpenEstablishing(stake, 1, 2, 3, 0, nil, sigma.SessionKeys{}, &sessionparams.Parameters{
+	advertised, err := n.sec.sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: 1, LocalNodeID: 2, PeerNodeID: 3, PeerParameters: &sessionparams.Parameters{
 		SessionIdleInterval:    uint32(idle / time.Millisecond),
 		SessionActiveInterval:  uint32(active / time.Millisecond),
 		SessionActiveThreshold: uint16(threshold / time.Millisecond),
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,11 +55,11 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 
 	interval := func(id uint16) time.Duration {
 		t.Helper()
-		d, ok := n.sec.lookup.RetransmitBaseInterval(datatype.SessionID(id), clk.Now())
+		s, ok := n.sec.lookup.PeerMRPSchedule(datatype.SessionID(id))
 		if !ok {
 			t.Fatalf("session %d: no retransmission interval", id)
 		}
-		return d
+		return s.BaseInterval()
 	}
 	// The session opens on a message heard from the peer: active.
 	if got := interval(uint16(advertised.SessionID())); got != active {
@@ -75,7 +76,7 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	if got := interval(uint16(silent.SessionID())); got != mrp.SessionIdleIntervalDefault {
 		t.Errorf("a peer that advertised nothing: %v, want the default %v", got, mrp.SessionIdleIntervalDefault)
 	}
-	if _, ok := n.sec.lookup.RetransmitBaseInterval(0xfffe, clk.Now()); ok {
+	if _, ok := n.sec.lookup.PeerMRPSchedule(0xfffe); ok {
 		t.Error("an unknown session answered an interval")
 	}
 }

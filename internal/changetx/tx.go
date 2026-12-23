@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package changetx is the call-scoped collector of one host set: the
 // notifications a cluster server's SetAttributes makes while it applies
@@ -42,6 +42,31 @@ type Notifier interface {
 	ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
 	ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
 }
+
+// Telling is how a server that keeps the order of its changes itself takes
+// them from a specserver.Server: Lock is what orders its stores, and Add gets
+// the telling of a change in the hold of Lock that stored it. It runs the
+// telling later, under no lock, in the order it got them (internal/outbox).
+type Telling struct {
+	Lock sync.Locker
+	Add  func(tell func())
+}
+
+// The stores of a specserver.Server for such a server (cluster/onoff): each
+// advances the data version with the store, and hands the telling over instead
+// of telling. cluster/specserver installs them from its init; this package
+// cannot import it, so the types are in these comments.
+var (
+	// Set is func(*specserver.Server, context.Context, contract.Origin,
+	// map[datatype.AttributeID]any, func(tell func())) error:
+	// Server.SetAttributesFrom. The caller holds its lock.
+	Set any
+	// Write is func(*specserver.Server, context.Context,
+	// datatype.AttributeID, any, Telling) ([]datatype.AttributeID, error):
+	// Server.MatterWrite. It takes Telling.Lock for the store alone, not for
+	// the veto and the Sink before it.
+	Write any
+)
 
 // Tx is the collector of one host set, bound to the [Notifier] of the
 // server whose set it is, and to the context of that set. [Begin] makes one that collects; [Now] one that
@@ -193,9 +218,8 @@ func (t *Tx) After(fn func()) {
 // Close, or one on a [Now] Tx, does nothing.
 //
 // A step that panics does not drop the steps after it: every step runs,
-// and the first panic is raised again once all have. Within one step the
-// listeners are called as cluster.AttributeChanges calls them, so a
-// panicking listener ends that step's own dispatch.
+// and the first panic is raised again once all have. A listener's panic
+// does not get here: cluster.AttributeChanges contains it.
 func (t *Tx) Close() {
 	t.mu.Lock()
 	if !t.open {

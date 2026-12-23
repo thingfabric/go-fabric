@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery_test
 
@@ -100,7 +100,7 @@ type testRace struct {
 	session             *discovery.Session[discovery.Candidate]
 }
 
-// race is TestDiscovery (:98-146): the winner's result is its candidate.
+// race is TestDiscovery (discovery-helpers.ts:121-160): the winner's result is its candidate.
 func race(ctx context.Context, clk *clocktest.Fake, opts discovery.SessionOptions, attempt func(ctx context.Context, win func() bool, index int) error, transports ...discovery.Transport) *testRace {
 	r := &testRace{}
 	opts.Clock = clk
@@ -134,7 +134,7 @@ func outcome[T any](t *testing.T, s *discovery.Session[T], clk *clocktest.Fake) 
 	}
 }
 
-// winner is :60-68: wins at once, runs afterWin, then commissions until
+// winner is DiscoveryCancelTest.ts:62-69: wins at once, runs afterWin, then commissions until
 // commissioned is closed (nil: at once).
 func winner(afterWin func(), commissioned <-chan struct{}) func(context.Context, func() bool, int) error {
 	return func(_ context.Context, win func() bool, _ int) error {
@@ -151,8 +151,8 @@ func winner(afterWin func(), commissioned <-chan struct{}) func(context.Context,
 	}
 }
 
-// lateWinner is :45-58: an attempt that does not notice the abort; its
-// PASE completes when pase is closed and it then asks to win.
+// lateWinner is DiscoveryCancelTest.ts:48-59. It goes on after the race is
+// over: when pase is closed it asks to win.
 type lateWinner struct {
 	started, pase chan struct{}
 	won           chan bool
@@ -910,7 +910,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 	t.Run("reports each device found and lists them when a timeout bounds the search", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// By meaning of ContinuousDiscoveryTest.ts:63-85: two concurrent
+			// By meaning of ContinuousDiscoveryTest.ts:65-85: two concurrent
 			// discoveries each report the device once.
 			clk := newClock()
 			var seen atomic.Int32
@@ -945,7 +945,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 // TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at effbe2151)
 // — the race's winner is the attempt's result, and a race without a
 // device reports one of the discovery outcomes, ErrDiscovery's kinds
-// (DiscoveryError.ts:12-29).
+// (DiscoveryError.ts:13-29).
 func TestPASERaceParity(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -969,7 +969,7 @@ func TestPASERaceParity(t *testing.T) {
 }
 
 // TestSessionDescriptions: a session names what it looks for as matter.js's
-// Discovery.toString does (Discovery.ts:120-161), and Wait gives up with
+// Discovery.toString does (Discovery.ts:123-160), and Wait gives up with
 // its own context while the discovery runs on.
 func TestSessionDescriptions(t *testing.T) {
 	t.Parallel()

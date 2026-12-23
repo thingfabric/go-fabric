@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
@@ -13,8 +13,8 @@ import (
 
 // TestInteractionClientMessengerReportInterruption ports the
 // "reportInterruption" group of matter.js
-// packages/protocol/test/interaction/InteractionClientMessengerTest.ts:837-876
-// at db91886c (#5046) on the rule readDataReports applies to a failed wait
+// packages/protocol/test/interaction/InteractionClientMessengerTest.ts:960-999
+// at effbe2151 (#5046) on the rule readDataReports applies to a failed wait
 // for a chunk: a chunk-missing interruption is recorded when the wait for
 // the next chunk of a report ends without a message, none when no report
 // arrived at all. matter.js stalls a fake exchange after N chunks; the Go

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // sigma2Of is the full handshake's reply of a [Responder.ProcessSigma1]
@@ -81,4 +82,33 @@ func (r *Responder) resumptionIDForTest() []byte {
 		return nil
 	}
 	return append([]byte(nil), r.resumptionID...)
+}
+
+// sessionIDForTest is the local session id the responder announces next, or
+// announced last.
+func (r *Responder) sessionIDForTest() datatype.SessionID {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.sessionID
+}
+
+// identityForTest is the fabric and node the responder answers under.
+func (r *Responder) identityForTest() (fabric datatype.FabricIndex, node datatype.NodeID, ok bool) {
+	fabric, ok = r.Fabric()
+	if !ok {
+		return 0, 0, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return fabric, r.identity.NodeID, true
+}
+
+// peerParamsForTest is what the initiator stated of itself.
+func (r *Responder) peerParamsForTest() (sessionparams.Parameters, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.peerSessionParams == nil {
+		return sessionparams.Parameters{}, false
+	}
+	return *r.peerSessionParams, true
 }

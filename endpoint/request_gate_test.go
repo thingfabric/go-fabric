@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -63,8 +63,8 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 
 // TestRequestGateReachesEveryServer (decision 339): the one request gate
 // sits in the dispatcher in front of every server a wire command reaches
-// ([requestHeld], matter.js ProtocolService.ts:347-350, :671-705 at
-// db91886c), so the servers that ran no gate of their own before — the
+// ([requestHeld], matter.js ProtocolService.ts:340-343, :664-698 at
+// effbe2151), so the servers that ran no gate of their own before — the
 // specserver.HostHandlers-based self-held servers and the hand-written
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before
@@ -118,8 +118,8 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		{"LevelControl Move, undefined MoveMode", level, lvldef.CmdMove, lvldef.MoveRequest{MoveMode: 9, Rate: spec.NullOf[uint8]()}, true, contract.StatusConstraintError},
 		{"ColorControl MoveHue, undefined MoveMode", color, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: 9, Rate: 1}, true, contract.StatusConstraintError},
 		{"ICDManagement RegisterClient, undefined ClientType", icd, icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: make([]byte, 16), ClientType: 9}, true, contract.StatusConstraintError},
-		// TriggerEffect's two enum fields are relaxed (IdentifyServer.ts:162-166
-		// at db91886c): nothing the gate refuses or warns of.
+		// TriggerEffect's two enum fields are relaxed (IdentifyServer.ts:212-216
+		// at effbe2151): nothing the gate refuses or warns of.
 		{"Identify TriggerEffect, undefined EffectIdentifier (relaxed)", identify, identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{EffectIdentifier: 0x42}, false, contract.StatusSuccess},
 		// A request without fields is judged as {}: IdentifyTime is missing.
 		{"Identify Identify, without fields", identify, identifydef.CmdIdentify, nil, true, contract.StatusSuccess},

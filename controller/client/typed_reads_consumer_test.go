@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -73,7 +73,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 	}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{light, thermo}})
 	ctl := site.AddController(fabrictest.ControllerOptions{})
-	cn, err := ctl.CommissionNode(ctx, dev, client.CommissionOptions{})
+	cn, err := ctl.CommissionNode(ctx, dev, client.CommissionOptions{OnAttestationFailure: unjudged})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
 // The session-parameter TCP gate cases of matter.js
-// packages/node/test/node/ClientNodeTcpTest.ts:321-394 at db91886c, which
+// packages/node/test/node/ClientNodeTcpTest.ts:321-394 at effbe2151, which
 // set a peer's reported parameters by hand: Peer.resolveTransports
 // (packages/protocol/src/peer/Peer.ts:365-416) on a harness peer whose
 // descriptor and TXT record the test controls.
@@ -238,8 +238,8 @@ func tcpOwnershipPeer(t *testing.T) (*harness, *Peer, chan *harnessTCP) {
 
 // TestPeerConnectionSocketOwnershipParity is the TCP describe of matter.js
 // packages/protocol/test/peer/PeerConnectionSocketOwnershipTest.ts:90-127
-// at db91886c: a TCP attempt's channel is closed when the pairing fails or
-// is aborted (PeerConnection.ts:574-576, :708-718); the success case — the
+// at effbe2151: a TCP attempt's channel is closed when the pairing fails or
+// is aborted (PeerConnection.ts:574-576, :710-718); the success case — the
 // session adopts the channel — is controller:TestLargeMessageReadOverTCP.
 func TestPeerConnectionSocketOwnershipParity(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -12,9 +12,11 @@ package bridge
 // it is.
 
 import (
+	"context"
 	"time"
 
-	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
@@ -54,12 +56,8 @@ func (s seamBridge) SetPairingSink(sink pairsignal.Sink) {
 	s.br.gate.setPairingSink(sink)
 }
 
-func (s seamBridge) OnWindowTransition(fn func(state any)) (stop func()) {
-	w := s.br.CommissioningWindow()
-	if w == nil || fn == nil {
-		return func() {}
-	}
-	return w.onTransitionState(func(st WindowState) { fn(st) })
+func (s seamBridge) ReopenOwnWindow(ctx context.Context) error {
+	return s.br.CommissioningWindow().openOwnWindow(ctx, 0, nil, true)
 }
 
 func (s seamBridge) CommissionableInstance() string {
@@ -71,9 +69,12 @@ func (s seamBridge) CommissionableInstance() string {
 // seamAdapter is the bridgeseam view of a CASE adapter.
 type seamAdapter struct{ ca *CaseAdapter }
 
-func (s seamAdapter) Responder() *sigma.Responder {
-	if s.ca == nil {
-		return nil
-	}
-	return s.ca.snapshotResponder()
+func (s seamAdapter) StakedSessionID() datatype.SessionID {
+	s.ca.mu.RLock()
+	defer s.ca.mu.RUnlock()
+	return s.ca.staked
+}
+
+func (s seamAdapter) SessionParameters() *sessionparams.Parameters {
+	return s.ca.responder.SessionParameters()
 }

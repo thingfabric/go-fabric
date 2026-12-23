@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -391,7 +391,7 @@ func (b *demoButton) simulateMultiPress(ctx context.Context, position uint8, n i
 
 // simulateIdle returns the button to its idle position, then resets the
 // server's press state. Mirrors matter.js support/chip-testing/src/
-// AllClustersTestInstance.ts:179-185 (simulateSwitchIdle).
+// AllClustersTestInstance.ts:188-194 at effbe2151 (simulateSwitchIdle).
 func (b *demoButton) simulateIdle(ctx context.Context) error {
 	if err := b.execute(ctx, nil, []switchAction{{position: 0}}); err != nil {
 		return err
@@ -512,11 +512,10 @@ func (a *demoAirQualitySensor) device(ctx context.Context, opts device.Options) 
 
 // --- device: a soil moisture sensor -------------------------------------------
 
-// demoSoilLimits are the limits connectedhomeip's all-clusters app gives
-// its soil sensor: 0 to 100 %, one accuracy range over the whole span
-// with PercentMax 10 (examples/all-clusters-app/all-clusters-common/src/
-// soil-measurement-stub.cpp:30-41 at the harness pin 6170af84), the shape
-// TC_SOIL_2_1.py checks (steps 3-10).
+// demoSoilLimits are the limits connectedhomeip's all-clusters app gives its
+// soil sensor: 0 to 100 %, one accuracy range over the whole span with
+// PercentMax 10 (all-clusters-common/src/soil-measurement-stub.cpp:30-41 at
+// the harness pin 043d5633), the shape TC_SOIL_2_1.py checks (steps 3-10).
 func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 	percentMax := uint16(10)
 	return soildef.MeasurementAccuracyStruct{

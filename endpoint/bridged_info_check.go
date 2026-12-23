@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -19,7 +20,7 @@ import (
 // to the generated definition's constraint, the check a controller's write
 // of the attribute meets (specserver.CheckWrite: a string's length in UTF-8
 // bytes, spec.StringLength, as matter.js's constraint.ts:203-206 at
-// db91886c, and its codepoints against cpMax). A value
+// effbe2151, and its codepoints against cpMax). A value
 // beyond it refuses the assembly, naming the endpoint and the attribute:
 // the assembler serves a stated value as stated, never cut (R2-P6-wire-2502,
 // decision 201). device.New refuses the same values earlier, so a device
@@ -46,6 +47,11 @@ func checkBridgedInfo(s *Spec, part bool) error {
 			return fmt.Errorf("endpoint: %s: %w", key, err)
 		}
 	}
+	if st.UniqueId != nil {
+		if err := mattercore.CheckBridgedUniqueID(*st.UniqueId, true); err != nil {
+			return fmt.Errorf("endpoint: %s: %w", key, err)
+		}
+	}
 	values := st.AttributeValues()
 	if _, stated := values[bdbidef.AttrVendorName]; !stated && s.VendorName != "" {
 		values[bdbidef.AttrVendorName] = s.VendorName
@@ -56,6 +62,37 @@ func checkBridgedInfo(s *Spec, part bool) error {
 				key, bdbidef.Definition.Attribute(id).Name, id, err)
 		}
 	}
+	return nil
+}
+
+// ErrUniqueIDShared is the refusal of an assembly in which the UniqueID one
+// bridged endpoint states ([Spec.BridgedBasicInformation]) is also another's,
+// stated or derived from its StableKey: a controller tells the bridged
+// devices of a node apart by it. matter.js refuses it as far as the uniqueId
+// names the endpoint, which it does where the host gave the endpoint no id
+// (packages/node/src/node/server/ServerEndpointInitializer.ts:86-98,
+// packages/node/src/endpoint/properties/EndpointContainer.ts:150-155 at
+// effbe2151).
+var ErrUniqueIDShared = errors.New("endpoint: two bridged endpoints share a UniqueID")
+
+// uniqueIDHolder is the bridged endpoint that serves a UniqueID: its key,
+// and whether the host stated the value.
+type uniqueIDHolder struct {
+	key    SourceKey
+	stated bool
+}
+
+// claimUniqueID enters the UniqueID s's endpoint serves into the assembly
+// and refuses one that is taken ([ErrUniqueIDShared]). Two derived values are
+// not compared: they are equal only for keys of one rendering, which share
+// more than the UniqueID.
+func (r *assemblyRun) claimUniqueID(salt [16]byte, s *Spec) error {
+	stated := s.BridgedBasicInformation.UniqueId
+	uid := s.UniqueID(salt)
+	if held, taken := r.uniqueIDs[uid]; taken && (held.stated || stated != nil) {
+		return fmt.Errorf("%w: %s and %s: %q", ErrUniqueIDShared, held.key, s.StableKey, uid)
+	}
+	r.uniqueIDs[uid] = uniqueIDHolder{key: s.StableKey, stated: stated != nil}
 	return nil
 }
 

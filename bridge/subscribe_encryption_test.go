@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -19,18 +19,8 @@ import (
 // shipped via sendUnsolicitedIM with sessionID > 0 is AES-CCM-sealed
 // correctly: the bytes that hit the wire decrypt cleanly with the
 // peer's complementary keys, the protocol header round-trips
-// (NeedsAck=true, Initiator=false, ExchangeID echoed from the
-// commissioner-opened Subscribe exchange), and the recovered IM
+// (NeedsAck=true, Initiator=true, the target's ExchangeID), and the recovered IM
 // payload equals the input.
-//
-// matter.js's `ServerSubscription.#sendUpdateMessage`
-// (ServerSubscription.ts:931, :938 at db91886c) opens a fresh exchange for
-// every ongoing report; that pattern works against chip-tool but Apple Home's
-// MTRDevice times the subscription out 10 s after SubscribeResponse if
-// no further ReportData lands on the **original** Subscribe exchange
-// (empirically validated). We therefore stay on the
-// commissioner-opened exchange for ongoing reports, matching Apple's
-// expectation.
 //
 // Drives sendUnsolicitedIM through a real udp.Listener so the
 // encryption / counter / wire-framing path is exercised end-to-end.
@@ -87,16 +77,9 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 			}
 			return nil, false
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
-		target := subTarget{
-			src:                 peerAddr,
-			hasPeerSourceNodeID: true,
-			peerSourceNodeID:    peerNodeID,
-			exchangeID:          7,
-			sessionID:           sessionID,
-			peerInitiator:       true,
-		}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: 7}
 
 		payload := []byte{0xDE, 0xAD, 0xBE, 0xEF, 0x42}
 		counter, err := b.sendUnsolicitedIM(target, im.OpcodeReportData, payload)
@@ -134,7 +117,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		}
 
 		body := got[hdrLen:]
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), body)
+		plain, _, err := peerSess.Decrypt(&hdr, body)
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}
@@ -146,11 +129,11 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 			t.Errorf("proto.Opcode = %#x, want %#x (OpcodeReportData)", proto.Opcode, im.OpcodeReportData)
 		}
 		if proto.ExchangeID != target.exchangeID {
-			t.Errorf("proto.ExchangeID = %d, want %d (sendUnsolicitedIM with peerInitiator=true must echo target.exchangeID — that is the event-report path that stays on the peer's Subscribe exchange; attribute ongoing reports go through sendInitiatedReport on a fresh exchange)",
+			t.Errorf("proto.ExchangeID = %d, want %d",
 				proto.ExchangeID, target.exchangeID)
 		}
-		if proto.Initiator {
-			t.Error("proto.Initiator = true; peerInitiator=true target → we are responder on this exchange, want Initiator=false")
+		if !proto.Initiator {
+			t.Error("proto.Initiator = false; the bridge opens the exchange of a report")
 		}
 		if !proto.NeedsAck {
 			t.Error("proto.NeedsAck = false; tracker is wired, want true (reliable mode)")

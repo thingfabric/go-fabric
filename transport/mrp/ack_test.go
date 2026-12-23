@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mrp_test
 
@@ -240,9 +240,10 @@ func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 // TestAckTrackerExpediteDue verifies that ExpediteDue rewrites a pending
 // obligation's DueAt to immediately-due without waiting out the piggyback
 // grace delay, and that it reports false for a (session, exchange) pair with
-// no pending obligation. Mirrors matter.js MessageExchange.ts:428-433, where
-// a duplicate + requiresAck message triggers sendStandaloneAckForMessage
-// without delay rather than through the normal piggyback path.
+// no pending obligation. Mirrors matter.js MessageExchange.ts:514-524 at
+// effbe2151, where a duplicate that requires an acknowledgement gets a
+// standalone one without delay, unless a retransmission of the pending
+// message, which carries it, goes out instead.
 func TestAckTrackerExpediteDue(t *testing.T) {
 	const delay = 200 * time.Millisecond
 	tracker := mrp.NewAckTracker(delay)
@@ -281,9 +282,9 @@ func TestAckTrackerExpediteDue(t *testing.T) {
 // controller drives its own requests on peer-opened ones — and with the
 // role missing from the key the second Owe overwrites the first, so one
 // peer's reliable message never gets its StandaloneAck and retransmits
-// to its cap. Mirrors matter.js ExchangeManager.ts:138, which ORs
-// 0x10000 into the key precisely because "the exchangeID can be the
-// same" for an initiated and a received exchange.
+// to its cap. Mirrors matter.js ExchangeManager.ts:171 at effbe2151, which
+// ORs 0x10000 into the key of an initiated exchange because a received
+// one can carry the same id.
 func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
 	const (
@@ -320,4 +321,33 @@ func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 	if !ok || counter != 444 {
 		t.Fatalf("Discharge(role=responder) = (%d, %v), want (444, true)", counter, ok)
 	}
+}
+
+// TestAckTrackerNextDue: the earliest obligation's time, at once for a
+// displaced or an expedited one, none without one.
+func TestAckTrackerNextDue(t *testing.T) {
+	t.Parallel()
+	tr := mrp.NewAckTracker(200 * time.Millisecond)
+	start := time.Unix(1000, 0)
+	want := func(step string, at time.Time, ok bool) {
+		t.Helper()
+		if gotAt, gotOK := tr.NextDue(); gotOK != ok || !gotAt.Equal(at) {
+			t.Errorf("%s: %v, %v; want %v, %v", step, gotAt, gotOK, at, ok)
+		}
+	}
+	want("nothing owed", time.Time{}, false)
+	first, second := mrp.ExchangeKey{SessionID: 1, ExchangeID: 1}, mrp.ExchangeKey{SessionID: 1, ExchangeID: 2}
+	tr.Owe(second, 7, start.Add(time.Second))
+	tr.Owe(first, 5, start)
+	want("two owed", start.Add(200*time.Millisecond), true)
+	tr.Discharge(first)
+	want("the first discharged", start.Add(1200*time.Millisecond), true)
+	tr.ExpediteDue(second)
+	want("expedited", time.Time{}, true)
+	tr.Discharge(second)
+	tr.Owe(first, 5, start)
+	tr.Owe(first, 6, start)
+	want("one displaced", time.Time{}, true)
+	tr.Due(start)
+	want("the displaced one handed out", start.Add(200*time.Millisecond), true)
 }

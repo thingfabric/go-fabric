@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -39,7 +39,8 @@ func TestCASEResponderRefusesASessionAcrossAnUpdate(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
 	st := fabricStore(t, fx) // holds fabric 1: a record of it could be stored
-	sessions := operational.NewManager(st)
+	fx.ids.resumptions = st
+	sessions := operational.NewManager()
 	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +90,8 @@ func TestCASEInitiatorRefusesASessionAcrossAnUpdate(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
 	st := fabricStore(t, fx) // holds fabric 1: a record of it could be stored
-	sessions := operational.NewManager(st)
+	fx.ids.resumptions = st
+	sessions := operational.NewManager()
 	provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), nil)
 	init, err := provider(context.Background(), 1, fx.peer.NodeID)
 	if err != nil {
@@ -123,9 +125,9 @@ func TestCASEInitiatorRefusesASessionAcrossAnUpdate(t *testing.T) {
 func TestCASEHandshakeWithinOneIdentityIsAdmitted(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	st := testStore(t)
-	sessions := operational.NewManager(st)
-	provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), nil)
+	fx.ids.resumptions = testStore(t)
+	sessions := operational.NewManager()
+	provider := caseInitiatorProvider(fx.ids.resumptions, sessions, fx.ids, slog.New(slog.DiscardHandler), nil)
 	init, err := provider(context.Background(), 1, fx.peer.NodeID)
 	if err != nil {
 		t.Fatal(err)
@@ -146,8 +148,8 @@ func TestCASEHandshakeWithinOneIdentityIsAdmitted(t *testing.T) {
 func TestCASEResponderRefusesASessionWhoseUpdateFollowsItsStake(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	st := testStore(t)
-	sessions := operational.NewManager(st)
+	fx.ids.resumptions = testStore(t)
+	sessions := operational.NewManager()
 	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -198,8 +200,8 @@ func TestCASEResponderRefusesASessionWhoseUpdateFollowsItsStake(t *testing.T) {
 func TestCASEResponderKeepsTheResolutionOfItsAcceptedSigma1(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	st := testStore(t)
-	sessions := operational.NewManager(st)
+	fx.ids.resumptions = testStore(t)
+	sessions := operational.NewManager()
 	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)

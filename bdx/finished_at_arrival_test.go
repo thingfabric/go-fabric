@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bdx_test
 
@@ -110,7 +110,7 @@ func (r *flowEvents) snapshot() []string {
 func serveSenderDrive(ctx context.Context, e *arrivalEnd, data []byte, rec *flowEvents) <-chan error {
 	done := make(chan error, 1)
 	go func() {
-		_, err := bdx.Serve(ctx, bdx.NewMessenger(e, 0), bdx.ServeOptions{
+		_, err := bdx.Serve(ctx, bdx.NewMessenger(e, nil, 0), bdx.ServeOptions{
 			InitType: bdx.MessageReceiveInit,
 			Init: bdx.Init{
 				TransferControl: bdx.TransferControl{Version: bdx.Version, SenderDrive: true},
@@ -173,8 +173,8 @@ func awaitDone(t *testing.T, done <-chan error) error {
 // finished hook has run when the arrival returns, before the ack reached
 // the delivery queue Receive reads (chip TransferFacilitator.cpp:61 at
 // 043d5633, the state step on receive) — after the final progress, as
-// matter.js's processTransfer orders them (flow/Flow.ts:135, :139-141 at
-// db91886c). The flow then takes the queued ack and returns; finished
+// matter.js's processTransfer orders them (flow/Flow.ts:136, :140-142 at
+// effbe2151). The flow then takes the queued ack and returns; finished
 // fires once.
 func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 	t.Parallel()
@@ -211,7 +211,7 @@ func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 // flow waits for the final acknowledgement — still in the BlockEof's send,
 // or reading the BlockAckEof — ends the transfer cancelled, never
 // finished: matter.js's processTransfer reports a closed flow with
-// progressCancelled (flow/Flow.ts:137-138 at db91886c).
+// progressCancelled (flow/Flow.ts:138-139 at effbe2151).
 func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 	t.Parallel()
 	t.Run("in the send", func(t *testing.T) {
@@ -242,7 +242,7 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 			var rec flowEvents
 			done := make(chan error, 1)
 			go func() {
-				_, err := bdx.Serve(ctx, bdx.NewMessenger(a, 0), bdx.ServeOptions{
+				_, err := bdx.Serve(ctx, bdx.NewMessenger(a, nil, 0), bdx.ServeOptions{
 					InitType: bdx.MessageReceiveInit,
 					Init: bdx.Init{
 						TransferControl: bdx.TransferControl{Version: bdx.Version, SenderDrive: true},
@@ -276,7 +276,7 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 // TestWrongBlockAckEOFCounterIsRefused: a BlockAckEof for another counter
 // does not finish the transfer at its arrival; the read refuses it with
 // BadBlockCounter as it always has (flow/OutboundFlow.ts:115-118,
-// Flow.ts:103-111 at db91886c), and the transfer is cancelled.
+// flow/Flow.ts:104-112 at effbe2151), and the transfer is cancelled.
 func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -309,7 +309,7 @@ func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 // provider's ApplyUpdateRequest for a transfer it knows as completed —
 // succeeds. matter.js closes the session in processTransfer's finally and
 // removes it from the active sessions before anything else is dispatched
-// (BdxSession.ts:197-198, BdxProtocol.ts:187-189 at db91886c). The session
+// (BdxSession.ts:204-205, BdxProtocol.ts:288-290 at effbe2151). The session
 // is ended before the finished observers run, so one served meanwhile —
 // an ApplyUpdateRequest on another goroutine — finds it ended too.
 func TestTransferFinishedAtArrivalIsNoLongerActive(t *testing.T) {

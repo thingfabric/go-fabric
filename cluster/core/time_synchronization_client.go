@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -19,6 +19,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp: the steps of the trusted time source's read.
+
 // The node's UTC as a served time source, and the time client after
 // connectedhomeip. matter.js's TimeSynchronizationServer is the generated
 // behaviour with no logic (TimeSynchronizationServer.ts:14 at effbe2151).
@@ -26,7 +29,7 @@ import (
 // connectedhomeip's server takes its time from the platform first, then
 // from the trusted time source's node, then from the default NTP server,
 // and emits TimeFailure when none gives it (AttemptToGetTime,
-// TimeSynchronizationCluster.cpp:541-554 at 6170af84). It sets the system
+// TimeSynchronizationCluster.cpp:543-556 at 043d5633). It sets the system
 // clock; here the host clock is never touched: the node's UTC is the
 // server's clock plus an offset that SetUTCTime, the trusted time source
 // and the NTP fallback set, held in memory (owner decision 2026-11-06).
@@ -35,7 +38,7 @@ import (
 // over a CASE session the node opens to it or already holds. It is
 // connectedhomeip's CASESessionManager::FindOrEstablishSession with a
 // ReadClient on the session (TimeSynchronizationCluster.cpp:401-428,
-// :525-539 at 6170af84). The result holds a value for each requested path
+// :527-541 at 043d5633). The result holds a value for each requested path
 // the report carried one for, keyed by that path; a path answered with a
 // status is absent. The node implements it over its client stack
 // (node.Config.Client). A call ends when its context ends: the server
@@ -47,7 +50,7 @@ type TimePeerReader interface {
 
 // NTPClient asks an NTP server for the current time. It is
 // connectedhomeip's Delegate::UpdateTimeUsingNTPFallback
-// (time-synchronization-delegate.h:86-97 at 6170af84), which sets the
+// (time-synchronization-delegate.h:88-99 at 043d5633), which sets the
 // system clock; here the time it returns becomes the node's UTC. server
 // is the DefaultNTP attribute: an IPv6 address, or a domain name when
 // SupportsDNSResolve is set. A call ends when its context ends: the server
@@ -91,7 +94,7 @@ type timeSyncClient struct {
 }
 
 // errTimeSyncUTCRange is a UTC past what epoch-s holds (connectedhomeip's
-// UpdateUTCTime, TimeSynchronizationCluster.cpp:74-86 at 6170af84), or
+// UpdateUTCTime, TimeSynchronizationCluster.cpp:74-86 at 043d5633), or
 // before the Matter epoch.
 var errTimeSyncUTCRange = errors.New("core: UTC time outside the Matter epoch range")
 
@@ -100,10 +103,10 @@ func (t *TimeSynchronization) now() time.Time { return clock.Or(t.clock.Load()).
 
 // platformTime is the host clock as a time source: the configured
 // PlatformTime, else connectedhomeip's DefaultTimeSyncDelegate
-// (DefaultTimeSyncDelegate.cpp:42-58 at 6170af84) — MixedNTP with
+// (DefaultTimeSyncDelegate.cpp:42-58 at 043d5633) — MixedNTP with
 // milliseconds while the clock reads a real time, none before the Matter
 // epoch (the threshold of GetClock_RealTime,
-// src/platform/Linux/SystemTimeSupport.cpp:53-63 at 6170af84). A
+// src/platform/Linux/SystemTimeSupport.cpp:53-63 at 043d5633). A
 // NoTimeGranularity is no source.
 func (t *TimeSynchronization) platformTime() (timesyncdef.TimeSourceEnum, timesyncdef.GranularityEnum) {
 	if f := t.cfg.PlatformTime; f != nil {
@@ -129,7 +132,7 @@ func (t *TimeSynchronization) quality() timeSyncUTC {
 }
 
 // setUTCLocked is connectedhomeip's SetUTCTime
-// (TimeSynchronizationCluster.cpp:856-872 at 6170af84) over the offset:
+// (TimeSynchronizationCluster.cpp:858-875 at 043d5633) over the offset:
 // the node's UTC becomes utcTime (Matter epoch microseconds) with gran
 // and src, and UTCTime, Granularity and TimeSource are reported. A time
 // whose seconds exceed 32 bits is refused, as UpdateUTCTime refuses it
@@ -184,11 +187,11 @@ func (t *TimeSynchronization) peerReader() TimePeerReader {
 }
 
 // Start is connectedhomeip's server-ready event (OnPlatformEventFn,
-// TimeSynchronizationCluster.cpp:556-569 at 6170af84): without a
+// TimeSynchronizationCluster.cpp:558-571 at 043d5633): without a
 // granularity the server asks for the time — the trusted time source's
 // node, then the default NTP server — and emits TimeFailure when neither
 // gives it. A new trusted time source asks again while the node has no
-// time (SetTrustedTimeSource, :571-593). ctx bounds every attempt until
+// time (SetTrustedTimeSource, :573-595). ctx bounds every attempt until
 // [TimeSynchronization.Stop]; the attempts run in their own goroutine.
 func (t *TimeSynchronization) Start(ctx context.Context) {
 	// The attempts read the trusted time source and DefaultNTP: the stored
@@ -220,7 +223,7 @@ func (t *TimeSynchronization) Stop() {
 }
 
 // requestTime starts an attempt while the node has no time
-// (:561-564, :584-587); one in flight runs once more instead.
+// (TimeSynchronizationCluster.cpp:562-567, TimeSynchronizationCluster.cpp:586-589); one in flight runs once more instead.
 func (t *TimeSynchronization) requestTime() {
 	if t.quality().granularity != timesyncdef.GranularityNoTimeGranularity {
 		return
@@ -259,7 +262,7 @@ func (t *TimeSynchronization) runAttempts(ctx context.Context) {
 
 // attemptToGetTime is connectedhomeip's AttemptToGetTime past the
 // platform source, which [TimeSynchronization.quality] reads live: the
-// trusted time source's node, else the NTP fallback (:541-554).
+// trusted time source's node, else the NTP fallback (TimeSynchronizationCluster.cpp:543-556).
 func (t *TimeSynchronization) attemptToGetTime(ctx context.Context) {
 	if t.timeFromTrustedNode(ctx) {
 		return
@@ -271,16 +274,16 @@ func (t *TimeSynchronization) attemptToGetTime(ctx context.Context) {
 }
 
 // timeFromTrustedNode is connectedhomeip's
-// AttemptToGetTimeFromTrustedNode and its read (:525-539, :401-492): the
+// AttemptToGetTimeFromTrustedNode and its read (TimeSynchronizationCluster.cpp:527-541, TimeSynchronizationCluster.cpp:401-493): the
 // root endpoint's UTCTime and Granularity read from the trusted time
 // source's node and fabric — the root, not the source's endpoint, as chip
-// reads kRootEndpointId (:405-406); a value that does not decode is null
-// or NoTimeGranularity (:445-456). With both, the node's UTC is set with
+// reads kRootEndpointId (TimeSynchronizationCluster.cpp:405-406); a value that does not decode is null
+// or NoTimeGranularity (TimeSynchronizationCluster.cpp:447-458). With both, the node's UTC is set with
 // a conservative granularity — minutes for a minutes or seconds source,
-// seconds for a finer one, for the network delay (:466-477) — and
-// TimeSource NodeTimeCluster (:479). False sends the attempt to the NTP
-// fallback: no TSC feature (:536-537), no source (:535), no reader or a
-// failed read (:430-434), or no usable time (:486-489).
+// seconds for a finer one, for the network delay (ourGranularity, TimeSynchronizationCluster.cpp:470-479) — and
+// TimeSource NodeTimeCluster (TimeSynchronizationCluster.cpp:481). False sends the attempt to the NTP
+// fallback: no TSC feature (TimeSynchronizationCluster.cpp:538-539), no source (TimeSynchronizationCluster.cpp:537), no reader or a
+// failed read (TimeSynchronizationCluster.cpp:430-434), or no usable time (TimeSynchronizationCluster.cpp:488-491).
 func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 	if !t.has(timesyncdef.FeatureTimeSyncClient) {
 		return false
@@ -335,7 +338,7 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 }
 
 // timeSyncRootPath is the concrete request path of a TimeSynchronization
-// attribute on the root endpoint (:405-406).
+// attribute on the root endpoint (readPaths, TimeSynchronizationCluster.cpp:405-406).
 func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: 0, Cluster: timeSyncClusterID, Attribute: attrID,
@@ -344,9 +347,9 @@ func timeSyncRootPath(attrID datatype.AttributeID) im.ConcreteAttributePath {
 }
 
 // fallbackNTP is connectedhomeip's AttemptToGetFallbackNTPTimeFromDelegate
-// and its completion (:379-398, :510-523): no DefaultNTP, no NTPClient
+// and its completion (TimeSynchronizationCluster.cpp:379-398, OnFallbackNTPCompletionFn TimeSynchronizationCluster.cpp:512-525): no DefaultNTP, no NTPClient
 // (the delegate's default answers not implemented,
-// time-synchronization-delegate.h:93-97) or a failed query emits
+// time-synchronization-delegate.h:95-99) or a failed query emits
 // TimeFailure; a time sets the node's UTC with milliseconds and
 // TimeSource NonMatterSNTP. A time before the Matter epoch or past
 // epoch-s counts as a failed query.
@@ -379,7 +382,7 @@ func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 }
 
 // emitTimeFailure is connectedhomeip's EmitTimeFailureEvent
-// (TimeSynchronizationCluster.cpp:143-153 at 6170af84) on the root
+// (TimeSynchronizationCluster.cpp:143-153 at 043d5633) on the root
 // endpoint.
 func (t *TimeSynchronization) emitTimeFailure(ctx context.Context) {
 	t.emit(ctx, timesyncdef.EventTimeFailure, timesyncdef.TimeFailureEvent{})

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package clocktest is the test clock of the module: [Fake], a
 // [clock.Clock] whose time moves only when the test moves it.
@@ -16,6 +16,7 @@ package clocktest
 import (
 	"cmp"
 	"context"
+	"maps"
 	"runtime"
 	"slices"
 	"sync"
@@ -37,12 +38,15 @@ type Fake struct {
 	// [Fake.Monotonic] measures from start; wall is the wall-clock
 	// offset [Fake.StepWall] accumulates, which [Fake.Now] adds and
 	// nothing else sees (MockTime's monotonicMs and wallClockOffsetMs,
-	// packages/testing/src/mocks/time.ts:455-478 at effbe2151).
+	// packages/testing/src/mocks/time.ts:456-478 at effbe2151).
 	now     time.Time
 	start   time.Time
 	wall    time.Duration
 	seq     uint64
 	entries map[*entry]struct{}
+	// sent are the timers and tickers with a time on their channel that may
+	// not be received yet.
+	sent map[*entry]struct{}
 }
 
 var _ clock.Clock = (*Fake)(nil)
@@ -60,7 +64,7 @@ type entry struct {
 
 // New returns a Fake reading start. It arms nothing.
 func New(start time.Time) *Fake {
-	return &Fake{now: start, start: start, entries: make(map[*entry]struct{})}
+	return &Fake{now: start, start: start, entries: make(map[*entry]struct{}), sent: make(map[*entry]struct{})}
 }
 
 // Now is the fake's current wall-clock time: the advanced reading plus
@@ -90,10 +94,9 @@ func (f *Fake) Set(t time.Time) {
 	f.mu.Unlock()
 }
 
-// StepWall moves the wall clock by d, forwards or backwards, as an NTP
-// step or a manual clock set does: [Fake.Now] changes, [Fake.Monotonic]
-// and the armed timers do not — MockTime.stepWallClock
-// (packages/testing/src/mocks/time.ts:472-478 at effbe2151).
+// StepWall tests code against a corrected system time: [Fake.Now] jumps by d,
+// while no timer comes earlier or later for it (MockTime.stepWallClock,
+// packages/testing/src/mocks/time.ts:472-478 at effbe2151).
 func (f *Fake) StepWall(d time.Duration) {
 	f.mu.Lock()
 	f.wall += d
@@ -153,6 +156,15 @@ func (f *Fake) Pending() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.entries)
+}
+
+// Unread is the number of timers and tickers that fired and whose time
+// nobody has received yet: work the clock handed over that has not begun.
+func (f *Fake) Unread() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	maps.DeleteFunc(f.sent, func(e *entry, _ struct{}) bool { return len(e.ch) == 0 })
+	return len(f.sent)
 }
 
 // Next is the deadline of the earliest armed timer or ticker; false when
@@ -284,6 +296,7 @@ func (f *Fake) advanceToLocked(target time.Time) {
 			// It never blocks: a non-blocking send on a 1-buffered channel.
 			select {
 			case e.ch <- at:
+				f.sent[e] = struct{}{}
 			default:
 			}
 		}
@@ -359,7 +372,7 @@ func (t *fakeTimer) Stop() bool {
 	e.f.mu.Lock()
 	defer e.f.mu.Unlock()
 	was := e.f.disarmLocked(e)
-	drain(e.ch)
+	e.f.drainLocked(e)
 	return was
 }
 
@@ -368,7 +381,7 @@ func (t *fakeTimer) Reset(d time.Duration) bool {
 	e.f.mu.Lock()
 	defer e.f.mu.Unlock()
 	was := e.f.disarmLocked(e)
-	drain(e.ch)
+	e.f.drainLocked(e)
 	e.f.armLocked(e, d)
 	return was
 }
@@ -383,7 +396,7 @@ func (t *fakeTicker) Stop() {
 	e.f.mu.Lock()
 	defer e.f.mu.Unlock()
 	e.f.disarmLocked(e)
-	drain(e.ch)
+	e.f.drainLocked(e)
 }
 
 func (t *fakeTicker) Reset(d time.Duration) {
@@ -394,21 +407,19 @@ func (t *fakeTicker) Reset(d time.Duration) {
 	e.f.mu.Lock()
 	defer e.f.mu.Unlock()
 	e.f.disarmLocked(e)
-	drain(e.ch)
+	e.f.drainLocked(e)
 	e.period = d
 	e.f.armLocked(e, d)
 }
 
 func (t *fakeTicker) C() <-chan time.Time { return t.ch }
 
-// drain empties a timer channel so that no stale value is received after
+// drainLocked empties e's channel so that no stale value is received after
 // Stop or Reset — the standard library's guarantee since Go 1.23.
-func drain(ch chan time.Time) {
-	if ch == nil {
-		return
-	}
+func (f *Fake) drainLocked(e *entry) {
+	delete(f.sent, e)
 	select {
-	case <-ch:
+	case <-e.ch: // nil for an AfterFunc: never ready
 	default:
 	}
 }

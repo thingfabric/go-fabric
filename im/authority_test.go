@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -118,7 +118,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	// Fabric 0 without PASE is no grant: the implicit Administer is keyed
 	// on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
-	// db91886c), as on the read, subscribe and dispatcher gates.
+	// effbe2151), as on the read, subscribe and dispatcher gates.
 	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 	if got := probeInvoke(noFabric, &authorityProbe{}); got != contract.StatusUnsupportedAccess {
 		t.Errorf("fabric 0 without PASE and without an ACL source: %v, want a denial", got)
@@ -169,10 +169,10 @@ func TestGroupInvokeReport(t *testing.T) {
 	}
 	// Fields that do not decode: the command fails on each endpoint access
 	// control lets it reach (2, not the denied 3) with the decode status,
-	// and runs nowhere. matter.js CommandInvokeResponse authorises before
-	// it decodes the fields (3e4c88b8, #4526); this expectation used to
-	// be "nothing dispatched", which reported the decode failure as an
-	// access denial.
+	// and runs nowhere. matter.js authorises each target before
+	// #invokeCommand decodes the fields
+	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:378-395,
+	// :484-487 at effbe2151).
 	bad := toggle
 	bad.DecodeStatus = contract.StatusConstraintError
 	invokedBefore := len(d.invoked)

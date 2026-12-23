@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 // Benchmarks for the report-data path — the work a bridge does most of once
 // a controller is paired.
 //
-// buildInitialReport is the function a wildcard Subscribe lands in: it runs
+// The priming source is where a wildcard Subscribe lands: it runs
 // every requested path through the dispatcher, authorizes each result,
 // evaluates the DataVersion filters, sorts the report and formats one
 // diagnostic line per attribute. Apple re-subscribes on every reconnect —
@@ -21,7 +21,8 @@ package bridge
 //
 // Everything expensive — the UDP listener, the assembly, the subscribe
 // request — is built before the timer starts. The timed loop calls only
-// buildInitialReport, which sends nothing over the wire.
+// Bridge.primingReport, the priming report drained whole, which sends
+// nothing over the wire.
 
 import (
 	"context"
@@ -73,13 +74,13 @@ func newBenchBridge(tb testing.TB, snap Snapshotter) *Bridge {
 	return b
 }
 
-// BenchmarkBuildInitialReportWildcard measures the Subscribe-Initial
+// BenchmarkPrimingReportWildcard measures the Subscribe-Initial
 // assembly for the request shape Apple Home sends: a single fully-wildcard
 // attribute path, which expands to every attribute of every endpoint. That
 // expansion is the reason the cost belongs to the fleet size and not to the
 // request, and it is what a regression in the dispatcher, the authorization
 // gate or the per-attribute diagnostic loop would show up in first.
-func BenchmarkBuildInitialReportWildcard(b *testing.B) {
+func BenchmarkPrimingReportWildcard(b *testing.B) {
 	br := newBenchBridge(b, manyTempSensorsSnapshotterForTest())
 	dispatcher := br.Dispatcher()
 	if dispatcher == nil {
@@ -95,13 +96,13 @@ func BenchmarkBuildInitialReportWildcard(b *testing.B) {
 	// One warm-up outside the timed region: the first call populates the
 	// per-endpoint DataVersion trackers the dispatcher lazily creates, and
 	// a running bridge answers its second subscribe against warm ones.
-	if _, matched := br.buildInitialReport(ctx, dispatcher, req); matched == 0 {
+	if _, matched := br.primingReport(ctx, dispatcher, req); matched == 0 {
 		b.Fatal("wildcard subscribe matched no paths — fixture assembles no reportable attributes")
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		report, matched := br.buildInitialReport(ctx, dispatcher, req)
+		report, matched := br.primingReport(ctx, dispatcher, req)
 		benchReport, benchMatched = report, matched
 	}
 }
@@ -118,8 +119,8 @@ func BenchmarkEncodeReportData(b *testing.B) {
 	if dispatcher == nil {
 		b.Fatal("dispatcher nil after Start — topology not assembled")
 	}
-	// A PASE subscriber, as BenchmarkBuildInitialReportWildcard.
-	report, matched := br.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
+	// A PASE subscriber, as BenchmarkPrimingReportWildcard.
+	report, matched := br.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
 		AttributeRequests: []im.ConcreteAttributePath{{}},
 	})
 	if matched == 0 {
@@ -148,8 +149,8 @@ func BenchmarkChunkInitialReportWildcard(b *testing.B) {
 	if dispatcher == nil {
 		b.Fatal("dispatcher nil after Start — topology not assembled")
 	}
-	// A PASE subscriber, as BenchmarkBuildInitialReportWildcard.
-	report, matched := br.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
+	// A PASE subscriber, as BenchmarkPrimingReportWildcard.
+	report, matched := br.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
 		AttributeRequests: []im.ConcreteAttributePath{{}},
 	})
 	if matched == 0 {

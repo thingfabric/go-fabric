@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package endpointtest provides the endpoint-level scaffolding a test needs
 // to stand a bridge up: an in-memory [endpoint.Store] and a snapshotter over

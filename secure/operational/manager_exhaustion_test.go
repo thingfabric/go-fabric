@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -16,12 +16,12 @@ import (
 // live sessions hold every id — one fabric's administrator can open them for
 // as many node ids as it issues NOCs — a handshake still gets an id: the
 // least recently active session is closed and its id reused, as matter.js
-// does (packages/protocol/src/session/SessionManager.ts:636-644,
+// does (packages/protocol/src/session/SessionManager.ts:637-644,
 // findOldestInactiveSession :610-618, #leastRecentlyUsedSession :599-608
-// at db91886c); review II, R2-P3-admin-05.
+// at effbe2151); review II, R2-P3-admin-05.
 func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	keys := lifecycleKeys(1)
 	sess, err := channel.New(channel.Config{EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:], LocalNodeID: 1, PeerNodeID: 2})
 	if err != nil {
@@ -75,7 +75,7 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 // rest. The id comes from fabric 1, and fabric 2 loses nothing.
 func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	keys := lifecycleKeys(1)
 	sess, err := channel.New(channel.Config{EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:], LocalNodeID: 1, PeerNodeID: 2})
 	if err != nil {

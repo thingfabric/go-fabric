@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mattercert
 
@@ -17,7 +17,7 @@ import (
 // P-256 public key, no attributes, signed ecdsa-with-SHA256 — matter.js
 // Certificate.createCertificateSigningRequest
 // (packages/protocol/src/certificate/kinds/Certificate.ts:259-272 at
-// db91886c). The commissioner's CA ignores the subject and issues the
+// effbe2151). The commissioner's CA ignores the subject and issues the
 // operational subject DN of its own. rnd is the signature's randomness;
 // nil is crypto/rand.
 func CreateCSR(key *ecdsa.PrivateKey, rnd io.Reader) ([]byte, error) {

@@ -1,94 +1,189 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 )
 
-// failSafeParticipant is a cluster server of an endpoint whose commands
-// run under the node's fail-safe: the Thread Border Router Management
-// server (cluster/threadbr) and the Thread NetworkCommissioning server
-// (cluster/core) — connectedhomeip hands them the FailSafeContext and the
-// BreadCrumbTracker and the kFailSafeTimerExpired and
-// kCommissioningComplete platform events (ThreadBorderRouterManagementCluster.cpp
-// :117-136, :297-323 at 6170af84). The node wires each as its endpoint
-// joins the topology and calls it after the root's own fail-safe hooks.
-type failSafeParticipant interface {
-	// AttachFailSafe hands the participant the node's fail-safe port —
-	// armed, and for which fabric ([core.GeneralCommissioning.FailSafeFabric])
-	// — so a command can require the window of its accessing fabric
-	// (connectedhomeip FailSafeContext::IsFailSafeArmed(accessingFabricIndex),
-	// src/app/FailSafeContext.h:76-79 at 6170af84).
+// FailSafeParticipant is a cluster server whose commands run under the
+// node's fail-safe: what they change is undone when it expires and kept when
+// the commissioning completes. The node finds one on any endpoint of its
+// topology by this interface, a host's own server among them; the root's
+// Wi-Fi NetworkCommissioning is one too.
+//
+// connectedhomeip hands its cluster of this kind the state of the fail-safe
+// at construction and both ends as platform events
+// (ThreadBorderRouterManagementCluster.cpp:130-150, :368-379 at 043d5633).
+type FailSafeParticipant interface {
+	// AttachFailSafe hands the participant the fail-safe — armed, and for
+	// which fabric ([core.GeneralCommissioning.FailSafeFabric]), so a command
+	// can require the one of its accessing fabric ([core.FailSafeArmedFor])
+	// — and the writer of the Breadcrumb. The node calls it before it serves
+	// the endpoint, again with each topology the endpoint is part of.
 	AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64))
-	OnFailSafeExpired(ctx context.Context)
-	OnCommissioningComplete(ctx context.Context)
+	// OnFailSafeExpired and OnCommissioningComplete are the two ends of a
+	// fail-safe; fabricIndex is the fabric it was for, 0 for one armed over
+	// PASE that no AddNOC gave a fabric. An expiry comes after the node's
+	// credentials are rolled back and before its PASE sessions close.
+	OnFailSafeExpired(ctx context.Context, fabricIndex datatype.FabricIndex)
+	OnCommissioningComplete(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
 
-// failSafeSync is the topology's participants.
-type failSafeSync struct {
+// FailSafeCommitPreparer is a [FailSafeParticipant] with something to store
+// before the commissioning is committed. PrepareCommit runs inside
+// CommissioningComplete, ahead of the commit of the fabric, which is its
+// last write: an error fails the command with nothing committed and the
+// fail-safe still armed, and undo takes the write back when a later one
+// fails. The Wi-Fi server stores its networks here, so no fabric is
+// committed on a node that lost its network.
+//
+// It runs while the node holds off every other command of the
+// commissioning: it writes its store and calls nothing of the node. A panic
+// of it fails the command as an error does; a nil undo has nothing to take
+// back.
+type FailSafeCommitPreparer interface {
+	PrepareCommit(ctx context.Context) (undo func(ctx context.Context), err error)
+}
+
+// The module's participants: the node finds them by type assertion, which a
+// changed signature would fail without a word.
+var (
+	_ FailSafeParticipant    = (*core.WiFiNetworkCommissioning)(nil)
+	_ FailSafeCommitPreparer = (*core.WiFiNetworkCommissioning)(nil)
+	_ FailSafeParticipant    = (*core.ThreadNetworkCommissioning)(nil)
+	_ FailSafeParticipant    = (*threadbr.ManagementServer)(nil)
+	_ FailSafeParticipant    = (*jointfabric.Administrator)(nil)
+)
+
+// failSafeParticipants are the node's: the root's own, fixed when the root
+// is built, and the topology's, replaced with it. What a commissioning did
+// is kept root first and undone root last.
+type failSafeParticipants struct {
 	mu           sync.Mutex
-	participants []failSafeParticipant
+	root         []FailSafeParticipant
+	participants []FailSafeParticipant
 }
 
-// attachFailSafe wires the topology's fail-safe participants to the
-// root's GeneralCommissioning: whether the fail-safe is armed, and the
-// Breadcrumb a completed command writes.
-func (n *Node) attachFailSafe(ctx context.Context, t *endpoint.Topology) {
-	gc := n.root.GeneralCommissioning
-	if gc == nil {
+// all is every participant in the order of a commit.
+func (s *failSafeParticipants) all() []FailSafeParticipant {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Concat(s.root, s.participants)
+}
+
+// attachRoot makes srv, a server of the root under construction, a
+// participant of gc's fail-safe when it is one.
+func (s *failSafeParticipants) attachRoot(ctx context.Context, gc *GeneralCommissioningServer, srv contract.ClusterServer) {
+	p, ok := srv.(FailSafeParticipant)
+	if !ok {
 		return
 	}
-	var participants []failSafeParticipant
+	attachFailSafeTo(ctx, gc, p)
+	s.mu.Lock()
+	s.root = append(s.root, p)
+	s.mu.Unlock()
+}
+
+// attachTopology replaces the topology's participants by those of t; one of
+// the root's own stays the root's.
+func (s *failSafeParticipants) attachTopology(ctx context.Context, gc *GeneralCommissioningServer, t *endpoint.Topology) {
+	s.mu.Lock()
+	root := s.root
+	s.mu.Unlock()
+	var found []FailSafeParticipant
 	for _, ep := range t.Endpoints {
 		if ep == nil {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			p, ok := srv.(failSafeParticipant)
-			if !ok {
+			p, ok := srv.(FailSafeParticipant)
+			if !ok || slices.Contains(root, p) {
 				continue
 			}
-			p.AttachFailSafe(gc.FailSafeFabric, func(v uint64) {
-				_, _ = gc.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
-			})
-			participants = append(participants, p)
+			attachFailSafeTo(ctx, gc, p)
+			found = append(found, p)
 		}
 	}
-	n.failSafe.mu.Lock()
-	n.failSafe.participants = participants
-	n.failSafe.mu.Unlock()
+	s.mu.Lock()
+	s.participants = found
+	s.mu.Unlock()
 }
 
-func (n *Node) failSafeParticipants() []failSafeParticipant {
-	n.failSafe.mu.Lock()
-	defer n.failSafe.mu.Unlock()
-	return append([]failSafeParticipant(nil), n.failSafe.participants...)
+// attachFailSafeTo hands p the fail-safe of gc and the Breadcrumb a
+// completed command writes.
+func attachFailSafeTo(ctx context.Context, gc *GeneralCommissioningServer, p FailSafeParticipant) {
+	p.AttachFailSafe(gc.FailSafeFabric, func(v uint64) {
+		_, _ = gc.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
+	})
 }
 
-// failSafeExpired reverts every participant after the root's rollback
-// (kFailSafeTimerExpired). The PASE sessions are terminated by the bridge,
-// which owns them: it has its own hook in the root's fail-safe expiry
-// (the contract.GeneralCommissioningServer closer AttachRootClusters wires) and runs
-// after this one — matter.js
-// packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
-// (rollback step 1: closePaseSession with the current exchange).
-func (n *Node) failSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
-	for _, p := range n.failSafeParticipants() {
-		p.OnFailSafeExpired(ctx)
+// prepareCommit has every participant store what it must before the fabric
+// is committed. undo takes all of it back; an error has done so already.
+// The credentials and the fail-safe are locked around it, so a panic of a
+// participant — a host's code — is its error here, and one of an undo is
+// logged and the next still runs.
+func (s *failSafeParticipants) prepareCommit(ctx context.Context) (undo func(ctx context.Context), err error) {
+	var undos []func(ctx context.Context)
+	undo = func(ctx context.Context) {
+		for _, u := range slices.Backward(undos) {
+			obs.Contain(nil, "node.failsafe.undo_panic", "prepare_commit_undo", func() { u(ctx) })
+		}
+	}
+	for _, p := range s.all() {
+		c, ok := p.(FailSafeCommitPreparer)
+		if !ok {
+			continue
+		}
+		u, err := prepareOne(ctx, c)
+		if err != nil {
+			undo(context.WithoutCancel(ctx))
+			return nil, err
+		}
+		if u != nil {
+			undos = append(undos, u)
+		}
+	}
+	return undo, nil
+}
+
+// prepareOne is c's PrepareCommit, a panic of it an error.
+func prepareOne(ctx context.Context, c FailSafeCommitPreparer) (undo func(ctx context.Context), err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			undo, err = nil, fmt.Errorf("node: PrepareCommit of %T panicked: %v", c, r)
+		}
+	}()
+	return c.PrepareCommit(ctx)
+}
+
+// completed commits every participant, the root's first.
+func (s *failSafeParticipants) completed(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	for _, p := range s.all() {
+		p.OnCommissioningComplete(ctx, fabricIndex)
 	}
 }
 
-// failSafeCommitted commits every participant at CommissioningComplete
-// (kCommissioningComplete).
-func (n *Node) failSafeCommitted(ctx context.Context) {
-	for _, p := range n.failSafeParticipants() {
-		p.OnCommissioningComplete(ctx)
+// expired reverts every participant, the topology's in its order and the
+// root's after them.
+func (s *failSafeParticipants) expired(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	s.mu.Lock()
+	ps := slices.Concat(s.participants, s.root)
+	s.mu.Unlock()
+	for _, p := range ps {
+		p.OnFailSafeExpired(ctx, fabricIndex)
 	}
 }

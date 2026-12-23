@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package peer
 
@@ -200,7 +200,7 @@ func (r *rig507) attempting(p *Peer, addr string) bool {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.attempts[attemptKey{ap: addressOf(udpAddr(addr)).AddrPort()}] != nil
+	return c.candidates.attempts.Has(attemptKey{ap: addressOf(udpAddr(addr)).AddrPort()})
 }
 
 // state is the process's attempts, pending addresses and fallback, for
@@ -213,15 +213,15 @@ func (r *rig507) state(p *Peer) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var ks, ps []string
-	for k := range c.attempts {
+	for k := range c.candidates.attempts.Keys() {
 		ks = append(ks, k.ap.String())
 	}
-	for _, x := range c.pending {
-		ps = append(ps, x.addr.String())
+	for k := range c.candidates.queue.Keys() {
+		ps = append(ps, k.ap.String())
 	}
 	fb := ""
-	if c.fallback != nil {
-		fb = c.fallback.String()
+	if c.candidates.fallback() != nil {
+		fb = c.candidates.fallback().String()
 	}
 	return fmt.Sprintf("attempts=%v pending=%v fallback=%q", ks, ps, fb)
 }
@@ -410,7 +410,7 @@ func TestIssue507_OnlyAttemptSurvivesTheFlip(t *testing.T) {
 				pc := process(p)
 				key := attemptKey{ap: addressOf(udpAddr(addr1)).AddrPort()}
 				pc.mu.Lock()
-				first := pc.attempts[key]
+				first, _ := pc.candidates.attempts.Get(key)
 				pc.mu.Unlock()
 				if first == nil {
 					t.Fatalf("no attempt at the ULA; %s", r.state(p))
@@ -420,7 +420,7 @@ func TestIssue507_OnlyAttemptSurvivesTheFlip(t *testing.T) {
 				flip := r.now()
 				r.advance(30 * time.Second)
 				pc.mu.Lock()
-				same := pc.attempts[key] == first
+				same := attemptUnder(pc, key) == first
 				pc.mu.Unlock()
 				if !same {
 					t.Fatalf("the ULA's attempt did not go on; %s", r.state(p))

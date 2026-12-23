@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -26,7 +26,7 @@ func (d *statusDispatcher) Read(_ context.Context, subject contract.Subject, p C
 
 // TestReachesWriteGates: a write's DataVersion is judged on an attribute
 // the node serves and writes, and left to the dispatcher's own answer
-// otherwise (matter.js AttributeWriteResponse.ts:228-264 at db91886c).
+// otherwise (matter.js AttributeWriteResponse.ts:228-264 at effbe2151).
 func TestReachesWriteGates(t *testing.T) {
 	t.Parallel()
 	const basicInformation = 0x0028
@@ -56,7 +56,7 @@ func TestReachesWriteGates(t *testing.T) {
 }
 
 // TestWriteTransactionRelease: Release ends every hold of an abandoned
-// chunked write (InteractionServer.ts:474 at db91886c).
+// chunked write (InteractionServer.ts:474 at effbe2151).
 func TestWriteTransactionRelease(t *testing.T) {
 	t.Parallel()
 	holds := &WriteHolds{}
@@ -79,7 +79,7 @@ func TestWriteTransactionRelease(t *testing.T) {
 
 // TestWriteRequestSuppressResponseType: a SuppressResponse that is not a
 // boolean fails the decode, and the request is answered
-// (SuppressResponseTest.ts:399-403 at db91886c, UNREADABLE_SUPPRESS_RESPONSE).
+// (SuppressResponseTest.ts:399-403 at effbe2151, UNREADABLE_SUPPRESS_RESPONSE).
 func TestWriteRequestSuppressResponseType(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
@@ -96,7 +96,7 @@ func TestWriteRequestSuppressResponseType(t *testing.T) {
 }
 
 // TestWriteRequestDecodeRefusals: the WriteRequest decoder refuses what
-// TlvWriteRequest.ts:16-32 at db91886c does not describe — a top level that
+// TlvWriteRequest.ts:16-32 at effbe2151 does not describe — a top level that
 // is no struct, a WriteRequests that is no array, an AttributeDataIB that
 // is no struct, a message cut short — and skips a field it does not know.
 func TestWriteRequestDecodeRefusals(t *testing.T) {

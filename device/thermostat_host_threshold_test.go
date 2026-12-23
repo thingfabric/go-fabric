@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device_test
 
@@ -74,9 +74,9 @@ func newThermostatHost(t *testing.T, key string, features thermostatdef.Feature,
 // server's Host (owner decision 2026-11-21). The threshold decides which
 // change of LocalTemperature the LocalTemperatureChange event reports;
 // with the event (TEVT without LTNE) 0 is refused, without it accepted.
-// Mirrors matter.js ThermostatServer.ts:2187-2188 at db91886c
+// Mirrors matter.js ThermostatServer.ts:2179-2180 at effbe2151
 // (the threshold checked on every change) and
-// ThermostatServer.ts:2194-2200 at db91886c
+// ThermostatServer.ts:2186-2192 at effbe2151
 // (#assertLocalTemperatureChangeThreshold).
 func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 	t.Parallel()

@@ -61,8 +61,8 @@ Port the 7 cases as `threaddir_chip_test.go`.
 ## 3 ThreadNetworkDiagnostics — the provisional attributes after matter.js
 
 `packages/node/test/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsProvisionalTest.ts`
-at the pin (37 lines): ExtAddress (0x3f) and Rloc16 (0x40) are provisional
-("P, M") in Matter 1.6 and absent until the application supplies a value
+at the pin (37 lines): the attributes 0x3f (ExtAddress) and 0x40
+(Rloc16) have the conformance "P, M", provisional, and are absent until the application supplies a value
 (:11-31, two cases). Check what the generated
 `cluster/spec/threadnetworkdiagnostics` server does with provisional
 attributes today (`spec.Server`, conformance "P"); make the two cases pass

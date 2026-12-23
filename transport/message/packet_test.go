@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package message
 
@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// TestMarshalPacketGroupConstraint pins matter.js MessageCodec.ts:481-488:
-// a group-session header encodes only with a destination group id and a
-// source node id, and never with a destination node id.
+// TestMarshalPacketGroupConstraint: [ErrGroupHeader], which matter.js
+// encodePacketHeader has too (MessageCodec.ts:492-499 at effbe2151).
 func TestMarshalPacketGroupConstraint(t *testing.T) {
 	t.Parallel()
 	good := Header{
@@ -27,7 +26,7 @@ func TestMarshalPacketGroupConstraint(t *testing.T) {
 		t.Errorf("MarshalPacket % X != Marshal % X", b, good.marshal())
 	}
 	// Message Flags S|DSIZ=group, Security Flags P|Group (matter.js
-	// encodePacketHeader :490-495).
+	// encodePacketHeader MessageCodec.ts:490-495).
 	if b[0] != 0x06 || b[3] != 0x81 || len(b) != 18 {
 		t.Errorf("group header % X: flags %#x, security flags %#x, %d bytes", b, b[0], b[3], len(b))
 	}

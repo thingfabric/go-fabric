@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 package controller
 
@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"runtime"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -33,38 +32,19 @@ func (q *queueConn) Send([]byte) error                    { return nil }
 func (q *queueConn) Responses() <-chan mdns.QueryResponse { return q.out }
 func (q *queueConn) Close() error                         { return nil }
 
-// stackHolds reports whether one goroutine's stack holds every frame.
-func stackHolds(frames ...string) bool {
-	buf := make([]byte, 1<<20)
-	buf = buf[:runtime.Stack(buf, true)]
-	for g := range strings.SplitSeq(string(buf), "\n\n") {
-		all := true
-		for _, f := range frames {
-			if !strings.Contains(g, f) {
-				all = false
-				break
-			}
-		}
-		if all {
-			return true
-		}
-	}
-	return false
-}
-
 // TestDiagnoseMDNSHoldsNoGateAcrossTheCache (review II, R2-P2-dr-ctl-01):
-// DiagnoseMDNS waits for the DNS-SD cache's goroutine without holding the
-// closed gate. The cache goroutine runs an observer of a discovery event
-// that reads DiagnosticEvents, as OnDiagnosticEvent allows; DiagnoseMDNS
-// waits for that goroutine and a Close waits for the gate's write lock.
-// Before, DiagnoseMDNS held the gate's read lock across the wait, the
-// observer's read lock queued behind the waiting Close, and none of the
-// three returned.
+// DiagnoseMDNS holds the closed gate across no wait. An observer of a
+// discovery event is busy, on the goroutine that delivers the DNS-SD
+// cache's callbacks, and then reads DiagnosticEvents, as OnDiagnosticEvent
+// allows. DiagnoseMDNS returns meanwhile, and a Close that waits for the
+// observer leaves the gate open to it, so all three return.
 func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	conn := &queueConn{out: make(chan mdns.QueryResponse, 4)}
+	// The compressed fabric id of connectedhomeip's
+	// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 	cfid := [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
 	c := &Controller{
 		diagRing: diagevent.NewRing(diag.DefaultDiagnosticsCapacity),
@@ -90,8 +70,7 @@ func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 		})
 	})
 
-	// An operational record of the fabric's node 1: the watch records it
-	// on the cache goroutine.
+	// An operational record of the fabric's node 1, which the watch records.
 	host := "0011223344556677.local."
 	instance := "87E1B004E235A130-0000000000000001._matter._tcp.local."
 	m := new(dns.Msg)
@@ -111,17 +90,15 @@ func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 		t.Fatal("the discovery event did not reach the observer")
 	}
 
-	// DiagnoseMDNS, until it waits for the cache goroutine.
 	diagnosed := make(chan struct{})
 	go func() {
 		defer close(diagnosed)
 		_ = c.DiagnoseMDNS()
 	}()
-	for !stackHolds("(*Controller).DiagnoseMDNS", "(*loop).call") {
-		if ctx.Err() != nil {
-			t.Fatal("DiagnoseMDNS never waited for the cache goroutine")
-		}
-		runtime.Gosched()
+	select {
+	case <-diagnosed:
+	case <-ctx.Done():
+		t.Fatal("DiagnoseMDNS waits for the observer")
 	}
 
 	// Close, until it waits for the gate's write lock or holds it.
@@ -143,7 +120,7 @@ func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 	}
 
 	close(release)
-	for what, done := range map[string]chan struct{}{"DiagnoseMDNS": diagnosed, "Close": closed, "the observer": observed} {
+	for what, done := range map[string]chan struct{}{"Close": closed, "the observer": observed} {
 		select {
 		case <-done:
 		case <-ctx.Done():

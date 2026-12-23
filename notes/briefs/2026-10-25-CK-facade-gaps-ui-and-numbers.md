@@ -71,8 +71,8 @@ token rules.
 
 matter.js reserves an endpoint number per endpoint store: `ServerEndpointStores.assignNumber`
 (`packages/node/src/storage/server/ServerEndpointStores.ts:20-22, 109-132`
-at `862ad75f`: "Each number is reserved for one store. An installed endpoint
-keeps its number", `__nextNumber__` persisted `:13, :37-43`) and a closed
+at `862ad75f`: one store owns a number, and what is
+installed does not lose it; `__nextNumber__` persisted `:13, :37-43`) and a closed
 endpoint keeps its reservation (`ServerEndpointInitializer.ts:68`); only
 `eraseStoreForEndpoint` (`:64`) frees it. go-fabric's Aggregator gives a
 removed stable key's number away and numbers a re-added device anew.

@@ -49,3 +49,6 @@ examples/reference-bridge/reference-bridge
 
 # the API-break guard builds its own copy in a temporary directory (script/apidiff)
 /apidiff
+
+# Local working files, diagnostic reports among them.
+/tmp/

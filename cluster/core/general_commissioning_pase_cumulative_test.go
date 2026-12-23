@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -24,8 +24,8 @@ import (
 // commissioner's ArmFailSafe, keeps it armed past the limit.
 // connectedhomeip FailSafeContext::ArmFailSafe starts the max-cumulative
 // timer whenever it arms from disarmed (src/app/FailSafeContext.cpp:112-115
-// at 6170af84), which the arm on PASE establishment is
-// (src/app/server/CommissioningWindowManager.cpp:236); matter.js builds a
+// at 043d5633), which the arm on PASE establishment is
+// (src/app/server/CommissioningWindowManager.cpp:275); matter.js builds a
 // new ServerNodeFailsafeContext with maxCumulativeFailsafe when none is
 // armed (GeneralCommissioningServer.ts:101-107 at effbe2151), whose timer
 // starts in its constructor (packages/protocol/src/common/FailsafeTimer.ts:33-35).

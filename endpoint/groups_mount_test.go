@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -293,9 +293,9 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 // TestScenesMountWiresOnOffScenesPort pins the OnOff server's scenes port:
 // mounting ScenesManagement hands it the endpoint's server (matter.js
 // OnOffServer reaches ScenesManagementServer through its agent,
-// OnOffServer.ts:116, :161-164, :180-183), and the endpoint then leaves the
+// OnOffServer.ts:117, :161-164, :180-183), and the endpoint then leaves the
 // invalidation after OnOff commands to that server, which invalidates only
-// on a change of OnOff (:97-100, :119-122); another OnOff server keeps the
+// on a change of OnOff (:98-101, :120-123); another OnOff server keeps the
 // endpoint's invalidation after every command.
 func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	t.Parallel()
@@ -327,7 +327,7 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	}
 	valid := func() bool {
 		v, _ := scenes.MatterRead(ctx, 0x0002)
-		si, _ := v.([]mattercore.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	if !valid() {
@@ -356,7 +356,7 @@ func (oneFabricGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, e
 // concrete path does, for a server that does not invalidate itself.
 // matter.js runs a wildcard or group invoke per endpoint through the same
 // command as a concrete one (CommandInvokeResponse.ts:330-358), and the
-// invalidation sits in the command (OnOffServer.ts:97-100, :115-122).
+// invalidation sits in the command (OnOffServer.ts:98-101, :115-122).
 func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 	t.Parallel()
 	for _, wildcard := range []bool{false, true} {
@@ -382,7 +382,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		}
 		valid := func() bool {
 			v, _ := scenes.MatterRead(ctx, 0x0002)
-			si, _ := v.([]mattercore.SceneInfoStruct)
+			si, _ := v.([]scenesdef.SceneInfoStruct)
 			return len(si) == 1 && si[0].SceneValid
 		}
 		if !valid() {

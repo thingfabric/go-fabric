@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -24,10 +24,10 @@ import (
 // Mirrors matter.js packages/model/src/standard/elements/base.element.ts:46-47
 // at effbe2151 (`Requirement({ name: "FixedLabel", id: 0x40, conformance:
 // "O", element: "serverCluster" })`, UserLabel likewise): the Base
-// requirements apply to every endpoint that lists a device type
+// requirements hold wherever a device type of any kind is listed
 // (ModelLookups.baseDeviceTypes; schema.BaseDeviceTypes). Read from the
-// snapshot, not hand-coded, so a regeneration that moves them moves the
-// rule. Descriptor (mandatory, the assembler's) and Binding (`Simple &
+// snapshot, not hand-coded, so a regeneration that moves them moves the rule.
+// Descriptor (mandatory, the assembler's) and Binding (`Simple &
 // Client`, :45 — a condition the kit does not evaluate here) are not
 // plain optional and stay out.
 var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
@@ -55,7 +55,7 @@ var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 func withBaseOptional(t *Type, s *settings) *Type {
 	var extra []ClusterRequirement
 	for _, r := range baseOptionalServers() {
-		if _, listed := t.Server(r.ID); listed || !s.names(r.ID) {
+		if _, listed := t.Server(r.ID); listed || !s.at(r.ID).names() {
 			continue
 		}
 		extra = append(extra, r)
@@ -71,7 +71,7 @@ func withBaseOptional(t *Type, s *settings) *Type {
 // ConditionBridgedPowerSourceInfo is the Base device type's condition a
 // bridged device states when it carries power-source information
 // (matter.js packages/model/src/standard/elements/base.element.ts:40 at
-// db91886c, `Condition({ name: "BridgedPowerSourceInfo" })`). The kit
+// effbe2151, `Condition({ name: "BridgedPowerSourceInfo" })`). The kit
 // states it for a device whose declarations mount PowerSource through the
 // BridgedNode rule ([withBridgedPowerSource]).
 const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
@@ -83,10 +83,10 @@ const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
 // node's Aggregator serves lists BridgedNode beside its own device type
 // (endpoint listedDeviceTypes), so a bridged device of any type may carry
 // them; the type's own list does not name them. Under the condition both
-// are mandatory: a trailing "D" announces a future deprecation and the
-// terms before it decide (matter.js packages/model/src/aspects/Conformance.ts:937-940
-// at effbe2151), so the device-type validator demands
-// PowerSourceConfiguration wherever the condition holds.
+// are mandatory: the "D" at the end only announces a deprecation and does not
+// count (matter.js packages/model/src/aspects/Conformance.ts:937-940 at
+// effbe2151), so the device-type validator demands PowerSourceConfiguration
+// wherever the condition holds.
 //
 // Mirrors matter.js packages/model/src/standard/elements/bridged-node.element.ts:22-23
 // at effbe2151. Read from the generated BridgedNode type, not hand-coded.
@@ -115,7 +115,7 @@ var bridgedPowerSourceServers = sync.OnceValue(func() []ClusterRequirement {
 func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 	var stated bool
 	for _, r := range bridgedPowerSourceServers() {
-		if _, listed := t.Server(r.ID); !listed && r.Conformance == ConditionBridgedPowerSourceInfo && s.names(r.ID) {
+		if _, listed := t.Server(r.ID); !listed && r.Conformance == ConditionBridgedPowerSourceInfo && s.at(r.ID).names() {
 			stated = true
 		}
 	}
@@ -129,7 +129,7 @@ func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 		}
 		if r.Conformance != ConditionBridgedPowerSourceInfo {
 			r.Mandatory = true
-		} else if !s.names(r.ID) {
+		} else if !s.at(r.ID).names() {
 			continue
 		}
 		extra = append(extra, r)
@@ -137,15 +137,6 @@ func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 	eff := *t
 	eff.Servers = append(slices.Clone(t.Servers), extra...)
 	return &eff, true
-}
-
-// names reports whether a declaration states anything about cluster id: a
-// typed declaration, an opt-in, a server, initial values or elements.
-func (s *settings) names(id datatype.ClusterID) bool {
-	_, server := s.servers[id]
-	_, initial := s.initial[id]
-	_, elements := s.elements[id]
-	return s.typed[id] || s.optional[id] || server || initial || elements
 }
 
 // FixedLabel is the device's typed FixedLabel server — a cluster the Base

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -111,13 +111,14 @@ type Patch interface {
 // [AttributeSetter]. ctx is the host's, entered here
 // (internal/hostcall.Enter) before srv sees it, so an [AttributeSetter]
 // that is no [*Server] — a self-held server — receives it masked too
-// (owner decision K1).
+// (owner decision K1); one that tells a command's change by the context the
+// command handed the host still can (internal/hostcall.EnterSet).
 func SetPatch(ctx context.Context, srv contract.ClusterServer, patch Patch) error {
 	setter, ok := srv.(AttributeSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
 	}
-	return setter.SetAttributes(hostcall.Enter(ctx), patch)
+	return setter.SetAttributes(hostcall.EnterSet(ctx), patch)
 }
 
 // EmitEvent emits eventID with data through srv's [EventEmitting]

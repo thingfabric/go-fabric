@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -34,7 +34,7 @@ func decodeStatusResponsePayload(t *testing.T, payload []byte) contract.Status {
 // TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted pins the
 // hard acceptance ceiling on read paths: matter.js
 // InteractionServer.ts:93 MAX_READ_PATHS = 10 000, rejected at
-// :375-381 at db91886c with a top-level StatusResponse(PathsExhausted) before any
+// :375-381 at effbe2151 with a top-level StatusResponse(PathsExhausted) before any
 // path is expanded.
 func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
@@ -70,7 +70,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 
 // TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted is
 // the Subscribe twin (InteractionServer.ts:94 MAX_SUBSCRIBE_PATHS,
-// :640-646 at db91886c).
+// :645-651 at effbe2151).
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -108,10 +108,11 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 
 // TestSubscribeCountsItsPathsBeforeValidatingThem: a Subscribe over the
 // path ceiling of which one path is illegal is PathsExhausted — matter.js
-// InteractionServer.handleSubscribeRequest at db91886c checks the count
-// (:635-641) before it validates the paths (validateReadPaths, :699). A
-// Read validates first (:373, then :375-381) and answers the same request
-// InvalidAction (im's TestValidateReadPaths_IllegalPathWinsOverCeiling).
+// InteractionServer.handleSubscribeRequest at effbe2151 checks the count
+// (InteractionServer.ts:645-651) before it validates the paths
+// (validateReadPaths, :709). A Read validates first (:373, then :375-381) and
+// answers the same request InvalidAction (im's
+// TestValidateReadPaths_IllegalPathWinsOverCeiling).
 func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -151,7 +152,7 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 // peer never answers ends the interaction instead of releasing the
 // next chunk: matter.js's per-chunk waitForSuccess runs under the
 // exchange timeout and a missing answer throws PeerMessageMissingError
-// (MessageExchange.ts:894-920 at db91886c), abandoning the read. Falling through
+// (MessageExchange.ts:894-920 at effbe2151), abandoning the read. Falling through
 // instead lets a silent peer hold one dispatch slot for every chunk of
 // the whole report.
 func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
@@ -159,7 +160,6 @@ func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 81
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		// The wildcard read must be authorized to fill more than one chunk:
 		// without a fabric the session has to be PASE (the IM ACL gate fails
@@ -180,7 +180,7 @@ func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 		if extra, _, got := readOneIMDatagram(t, peerConn, peerSess, time.Second); got {
 			t.Errorf("a further datagram (opcode %#x) followed an unanswered chunk; the read must be aborted", extra.Opcode)
 		}
-		if err, _ := recvWithin(t, done, 2*time.Second, "read dispatch still running after the first chunk went unanswered"); err == nil {
+		if err, _ := recvWithin(t, done, b.chunkStatusResponseTimeout(peerAddr, sessionID), "read dispatch still running after the first chunk went unanswered"); err == nil {
 			t.Error("dispatch returned nil for a read the peer never acknowledged; want the abort surfaced")
 		}
 	})

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -164,7 +164,7 @@ func TestAdoptFabricRefusesAFabricTheNodeDoesNotHold(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(mustSessionLookup(t, noSession, paseIs5, SessionResolvers{}))
+	b.AttachSessionLookup(mustSessionLookup(t, noSession, paseIs5))
 	sess := commissioningSession{b: b, sessionID: 5}
 	if err := sess.AdoptFabric(3); !errors.Is(err, errFabricNotHeld) {
 		t.Fatalf("adopt without a root OperationalCredentials: %v, want errFabricNotHeld", err)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // OccupancySensing: a port of connectedhomeip
 // src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp
@@ -102,7 +102,8 @@ func occupancyEvents(e *events) []occdef.OccupancyBitmap {
 	return out
 }
 
-// TestOccupancyHoldTimeAttribute ports TestHoldTimeAttribute (:139-210).
+// TestOccupancyHoldTimeAttribute ports TestHoldTimeAttribute
+// (TestOccupancySensingCluster.cpp:139-210).
 func TestOccupancyHoldTimeAttribute(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{
 		Features: occdef.FeaturePassiveInfrared | occdef.FeatureUltrasonic | occdef.FeaturePhysicalContact,
@@ -150,7 +151,8 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 }
 
 // TestOccupancyAliasNotifications ports TestAliasAttributeNotifications
-// (:212-239): a write of the alias reports the alias and HoldTime.
+// (TestOccupancySensingCluster.cpp:212-239): a write of the alias reports the
+// alias and HoldTime.
 func TestOccupancyAliasNotifications(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{
 		Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
@@ -169,7 +171,8 @@ func TestOccupancyAliasNotifications(t *testing.T) {
 }
 
 // TestOccupancyHoldTimeLimitsConstraints ports TestHoldTimeLimitsConstraints
-// (:469-540): the limits are sanitised as chip's SetHoldTimeLimits does.
+// (TestOccupancySensingCluster.cpp:469-540): the limits are sanitised as
+// chip's SetHoldTimeLimits does.
 func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 	for _, c := range []struct {
 		in, want *occdef.HoldTimeLimitsStruct
@@ -189,7 +192,8 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 
 // TestOccupancyAttributeList ports TestAttributeListMandatoryOnly,
 // TestAttributeListWithOptionalAttributes and the PIR case of
-// TestAttributeListWithFeatureSpecificOptionalAttributes (:542-600).
+// TestAttributeListWithFeatureSpecificOptionalAttributes
+// (TestOccupancySensingCluster.cpp:542-600).
 func TestOccupancyAttributeList(t *testing.T) {
 	ids := func(o *sensing.Occupancy) []uint32 {
 		var out []uint32
@@ -218,7 +222,8 @@ func TestOccupancyAttributeList(t *testing.T) {
 	}
 }
 
-// TestOccupancySetOccupancy ports TestSetOccupancy (:659-684).
+// TestOccupancySetOccupancy ports TestSetOccupancy
+// (TestOccupancySensingCluster.cpp:659-684).
 func TestOccupancySetOccupancy(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{Clock: newFake()})
 	if occupied(t, o) {
@@ -234,9 +239,10 @@ func TestOccupancySetOccupancy(t *testing.T) {
 	}
 }
 
-// TestOccupancyChangedEvent ports TestOccupancyChangedEvent (:686-714) on
-// the OccupancyEvent feature, and TestOccupancyChangedEventAlwaysGenerated
-// (:716-746) as matter.js decides it: without the feature no event.
+// TestOccupancyChangedEvent ports TestOccupancyChangedEvent
+// (TestOccupancySensingCluster.cpp:686-714) on the OccupancyEvent feature,
+// and TestOccupancyChangedEventAlwaysGenerated (:716-746) as matter.js
+// decides it: without the feature no event.
 func TestOccupancyChangedEvent(t *testing.T) {
 	o, em := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Clock: newFake()})
 	setOccupied(t, o, true)
@@ -253,7 +259,8 @@ func TestOccupancyChangedEvent(t *testing.T) {
 	}
 }
 
-// TestOccupancyHoldTime ports TestOccupancyHoldTime (:813-841) and
+// TestOccupancyHoldTime ports TestOccupancyHoldTime
+// (TestOccupancySensingCluster.cpp:813-841) and
 // TestOccupancyHoldTimeRetrigger (:843-881).
 func TestOccupancyHoldTime(t *testing.T) {
 	clk := newFake()
@@ -299,7 +306,8 @@ func TestOccupancyHoldTime(t *testing.T) {
 }
 
 // TestOccupancyHoldTimeChangeWithActiveTimer ports
-// TestHoldTimeDecreaseWithActiveTimer (:911-939) and
+// TestHoldTimeDecreaseWithActiveTimer
+// (TestOccupancySensingCluster.cpp:911-939) and
 // TestHoldTimeIncreaseWithActiveTimer (:941-978).
 func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 	clk := newFake()
@@ -336,11 +344,12 @@ func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 }
 
 // TestOccupancyConstructorHoldsHoldTimeToTheLimits ports
-// TestConstructorClampsInitialHoldTime (:980-1005) as matter.js decides
-// it: chip clamps a configured HoldTime outside the limits, matter.js
-// refuses to initialize with it (DotQualifiedConstraintTest.ts:189 at
-// db91886c), so construction fails with CONSTRAINT_ERROR; no HoldTime
-// starts at HoldTimeDefault.
+// TestConstructorClampsInitialHoldTime
+// (TestOccupancySensingCluster.cpp:980-1005) as matter.js decides it: chip
+// clamps a configured HoldTime outside the limits, matter.js refuses to
+// initialize with it (DotQualifiedConstraintTest.ts:189 at db91886c), so
+// construction fails with CONSTRAINT_ERROR; no HoldTime starts at
+// HoldTimeDefault.
 func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 	for _, h := range []uint16{5, 25} {
 		_, err := sensing.NewOccupancy(sensing.OccupancyConfig{
@@ -362,7 +371,7 @@ func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 }
 
 // TestOccupancyShutdownCancelsTimer ports TestShutdownCancelsTimer
-// (:1082-1103).
+// (TestOccupancySensingCluster.cpp:1082-1104).
 func TestOccupancyShutdownCancelsTimer(t *testing.T) {
 	clk := newFake()
 	o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 200, 100), Clock: clk})

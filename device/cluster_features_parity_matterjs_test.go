@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts
-// at db91886c, its "published behaviors" cases (:194-308) on the device
+// at effbe2151, its "published behaviors" cases (:194-308) on the device
 // kit: which features a cluster's default server serves, which elements a
 // selection leaves out, and that a selection breaking the FeatureMap
 // conformance is refused when the device is built. The with()/for()/
@@ -38,7 +38,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }
 
 	// "LevelControl enables nothing, though the spec assigns OnOff a
-	// fallback of 1" (:195-201) and "do not serve Lighting elements on an
+	// fallback of 1" (ClusterBehaviorFeaturesTest.ts:195-201) and "do not serve Lighting elements on an
 	// endpoint" (:235-248): a Speaker's LevelControl — a type that selects
 	// no LevelControl feature — serves CurrentLevel and none of the
 	// Lighting attributes.
@@ -64,7 +64,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	})
 
 	// "are rejected on an endpoint when the selection violates FeatureMap
-	// conformance" (:250-275): PowerSource needs one of Wired or Battery and
+	// conformance" (ClusterBehaviorFeaturesTest.ts:250-275): PowerSource needs one of Wired or Battery and
 	// takes not both; Wired alone builds.
 	t.Run("a selection breaking the FeatureMap conformance is refused", func(t *testing.T) {
 		t.Parallel()
@@ -85,10 +85,11 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	})
 
 	// "enable only features matter.js implements unconditionally"
-	// (:310-340) with its INTENTIONALLY_ENABLED table (:28-38):
-	// BooleanStateServer enables ChangeEvent (:30;
+	// (ClusterBehaviorFeaturesTest.ts:310-340) with its
+	// INTENTIONALLY_ENABLED table (:28-38): BooleanStateServer enables
+	// ChangeEvent (:30;
 	// packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:11-13
-	// at db91886c), so a device that declares nothing about BooleanState
+	// at effbe2151), so a device that declares nothing about BooleanState
 	// serves the feature and lists StateChange.
 	t.Run("BooleanState serves ChangeEvent by default", func(t *testing.T) {
 		t.Parallel()
@@ -107,7 +108,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	})
 
 	// "publish nothing of what their base implementation enables"
-	// (:203-229): a Thermostat device selects only what its device type
+	// (ClusterBehaviorFeaturesTest.ts:203-229): a Thermostat device selects only what its device type
 	// mandates — Heating or Cooling is the type's choice, not all of the
 	// base server's AutoMode, Occupancy and Presets.
 	t.Run("a default selects no base-implementation feature", func(t *testing.T) {
@@ -122,7 +123,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "drops the default the schema selected" (:123-126, #5057):
+	// "drops the default the schema selected" (ClusterBehaviorFeaturesTest.ts:123-126, #5057):
 	// ThermostatRunningMode ("TEVT & AUTO, [AUTO]") is served, Off, with
 	// AutoMode and Events; with AutoMode alone it is optional and not
 	// served — a Go selection has no derivation chain, so no default of a

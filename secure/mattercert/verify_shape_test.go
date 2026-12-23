@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert_test
 
@@ -110,7 +110,7 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 		{"ICAC fabric id 0", func(o *verifyTestCertOpts) { o.subjectFabricID = 0 }, nil, mattercert.ErrMalformed},
 		{"ICAC subjectKeyIdentifier not 160 bit", func(o *verifyTestCertOpts) { o.extSKID = []byte{9} }, nil, mattercert.ErrMalformed},
 		{"NOC with a nested CAT-free chain and an oversized ICAC", func(o *verifyTestCertOpts) { o.extSKID = bytes.Repeat([]byte{0xAA}, 20) }, func(o *verifyTestCertOpts) { o.extAKID = bytes.Repeat([]byte{0xAA}, 20) }, nil},
-		// W1-sec-03: the authority key identifier — Noc.ts:163-184, Icac.ts:151-157.
+		// W1-sec-03: the authority key identifier — Noc.ts:167-188, Icac.ts:151-157.
 		{"NOC without authorityKeyIdentifier", nil, func(o *verifyTestCertOpts) { o.noAKID = true }, mattercert.ErrMalformed},
 		{"NOC authorityKeyIdentifier not 160 bit", nil, func(o *verifyTestCertOpts) { o.extAKID = []byte{1, 2} }, mattercert.ErrMalformed},
 		{"NOC authorityKeyIdentifier names neither root nor ICAC", func(o *verifyTestCertOpts) { o.extSKID = bytes.Repeat([]byte{0xAA}, 20) }, func(o *verifyTestCertOpts) { o.extAKID = bytes.Repeat([]byte{0xBB}, 20) }, mattercert.ErrChainBroken},
@@ -185,6 +185,52 @@ func TestVerify_ShapePredicateThatFires(t *testing.T) {
 			_, err := v.Verify(noc, icac)
 			if !errors.Is(err, tc.wantErr) || !strings.Contains(fmt.Sprint(err), tc.wantMsg) {
 				t.Fatalf("err = %v, want %v from the predicate %q", err, tc.wantErr, tc.wantMsg)
+			}
+		})
+	}
+}
+
+// TestVerifyRefusesANOCWhoseIssuerNamesNoCA: a NOC whose issuer has neither a
+// matter-icac-id nor a matter-rcac-id is refused, behind an ICAC of id 0,
+// which a missing id reads as, and straight under the root.
+func TestVerifyRefusesANOCWhoseIssuerNamesNoCA(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		direct, named bool
+	}{
+		"under an ICAC of id 0":              {direct: false},
+		"under the root":                     {direct: true},
+		"under an ICAC of id 0, which named": {direct: false, named: true},
+		"under the root, which named":        {direct: true, named: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			now := nowEpoch()
+			rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			caPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			nocPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			icac := buildSignedCert(t, verifyTestCertOpts{
+				notBefore: now - 100, issuerRCACID: 1, subjectHasICACID: true, subjectICACID: 0, pubKey: marshalPub(caPriv),
+			}, rootPriv)
+			opts := verifyTestCertOpts{
+				notBefore: now - 100, issuerNoRCACID: true, issuerRCACID: 1,
+				subjectHasNodeID: true, subjectNodeID: 0xAAAA, subjectHasFabricID: true, subjectFabricID: 0xBBBB,
+				pubKey: marshalPub(nocPriv),
+			}
+			signer := caPriv
+			if tc.direct {
+				icac, signer = nil, rootPriv
+				opts.issuerNoRCACID = !tc.named
+			} else {
+				opts.issuerHasICACID = tc.named
+			}
+			v, err := mattercert.NewVerifier(marshalPub(rootPriv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = v.Verify(buildSignedCert(t, opts, signer), icac)
+			if tc.named && err != nil || !tc.named && !errors.Is(err, mattercert.ErrMalformed) {
+				t.Errorf("Verify = %v, the issuer names its CA: %t", err, tc.named)
 			}
 		})
 	}

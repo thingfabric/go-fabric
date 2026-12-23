@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest
 
@@ -52,8 +52,9 @@ func TestStep(t *testing.T) {
 }
 
 // TestCountedWorkHoldsTheClock: work a host counts holds Settle until it
-// is finished; work that stands with nothing moving holds it for
-// holdBudget, is logged and no longer holds it, until more is counted.
+// is finished; work that stands with nothing moving holds it for idleBudget
+// in an idle process, for holdBudget at most, is logged and no longer holds
+// it, until more is counted.
 func TestCountedWorkHoldsTheClock(t *testing.T) {
 	t.Parallel()
 	rec := &recordingTB{TB: t}
@@ -83,7 +84,7 @@ func TestCountedWorkHoldsTheClock(t *testing.T) {
 	if err := site.Settle(pacingCtx(t)); err != nil {
 		t.Fatal(err)
 	}
-	if time.Since(start) < holdBudget || rec.logs.Load() != 1 {
+	if d := time.Since(start); d < idleBudget || rec.logs.Load() != 1 {
 		t.Fatalf("stuck work: Settle after %v, %d logs; want the hold budget and one log", time.Since(start), rec.logs.Load())
 	}
 	start = time.Now()
@@ -191,5 +192,106 @@ func TestBuildHoldsTheClockPastTheBudget(t *testing.T) {
 	}
 	if !ended.Load() {
 		t.Fatal("drain returned with another host's build in hand")
+	}
+}
+
+// TestAFarStepWaitsForAWorkingGoroutine: while a goroutine of the process
+// works, a step to a far deadline waits longer than one to a near deadline,
+// so what the goroutine arms meanwhile fires first; an idle process steps to
+// the far one at once.
+func TestAFarStepWaitsForAWorkingGoroutine(t *testing.T) { //nolint:paralleltest // it reads the process's goroutine states, which another test's work would change
+	site := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler)})
+	const far = time.Minute // a grace of 12 s
+	start := site.Fake().Now()
+	reached := func(at time.Duration) func() bool {
+		return func() bool { return site.Fake().Now().Sub(start) >= at }
+	}
+	site.Fake().AfterFunc(far, func() {})
+	near := make(chan time.Duration, 1)
+	go func() {
+		for began := time.Now(); time.Since(began) < 4*busyGrace; { //nolint:revive // it works
+		}
+		site.Fake().AfterFunc(time.Second, func() { near <- site.Fake().Now().Sub(start) })
+	}()
+	began := time.Now()
+	if err := site.Eventually(pacingCtx(t), "the far deadline", reached(far)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case at := <-near:
+		if at != time.Second {
+			t.Errorf("the working goroutine's timer of 1 s fired at %v", at)
+		}
+	default:
+		t.Error("the site stepped past the working goroutine to the far deadline")
+	}
+	if d := time.Since(began); d >= far/busyRate {
+		t.Errorf("the idle process waited %v for the far step", d)
+	}
+}
+
+// TestStoreCallsAndUnreadTimersHoldTheClock: a transaction on a controller's
+// store holds the site's clock past holdBudget, without a log line; so does a
+// timer whose time nobody received, up to the budget.
+func TestStoreCallsAndUnreadTimersHoldTheClock(t *testing.T) {
+	t.Parallel()
+	rec := &recordingTB{TB: t}
+	site := NewSite(rec, Options{Logger: slog.New(slog.DiscardHandler)})
+	db, err := site.openControllerDB(9, site.newGroup("controller 9"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const long = holdBudget + 200*time.Millisecond
+	ended := make(chan error, 1)
+	time.AfterFunc(long, func() { ended <- tx.Rollback() })
+	start := time.Now()
+	if err := site.Settle(pacingCtx(t)); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d < long || rec.logs.Load() != 0 {
+		t.Errorf("settled after %v with %d logs, want the transaction's %v and none", d, rec.logs.Load(), long)
+	}
+	if err := <-ended; err != nil {
+		t.Fatal(err)
+	}
+
+	timer := site.Fake().NewTimer(time.Second)
+	defer timer.Stop()
+	if err := site.Step(pacingCtx(t), time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if rec.logs.Load() != 1 {
+		t.Errorf("%d logs for a timer nobody reads, want 1", rec.logs.Load())
+	}
+	if s := site.inflightString(); !strings.Contains(s, "not received") {
+		t.Errorf("in flight %q", s)
+	}
+}
+
+// TestAdvance: Advance reaches a deadline a timer within d arms and leaves the
+// clock at the end of d; without a fake clock it fails.
+func TestAdvance(t *testing.T) {
+	t.Parallel()
+	site := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler)})
+	var chained atomic.Int64
+	site.Fake().AfterFunc(time.Second, func() {
+		site.Fake().AfterFunc(time.Second, func() { chained.Store(int64(site.Fake().Monotonic())) })
+	})
+	if err := site.Advance(pacingCtx(t), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if at := time.Duration(chained.Load()); at != 2*time.Second {
+		t.Errorf("the timer the first one started fired at %v", at)
+	}
+	if now := site.Fake().Monotonic(); now != time.Minute {
+		t.Errorf("the clock stands at %v", now)
+	}
+	wall := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler), Clock: clock.System{}})
+	if err := wall.Advance(pacingCtx(t), time.Second); err == nil {
+		t.Error("Advance on a wall-clock site did not fail")
 	}
 }

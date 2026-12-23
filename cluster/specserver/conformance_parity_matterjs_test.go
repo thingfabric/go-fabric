@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js
 // packages/node/test/behavior/state/validation/conformanceTest.ts at
@@ -12,7 +12,7 @@
 // (validation-test-utils.ts:73-113 validate); the Go subject is a struct
 // value the definition types — the test's fields are the struct "Test" of
 // the cluster's attribute "Record", judged by specserver.Elements.CheckConformance.
-// The generated cases, testValidation over AllTests (:49-1140), run as a
+// The generated cases, testValidation over AllTests (conformanceTest.ts:49-1140), run as a
 // table over testdata/conformance_matterjs.json: the tree flattened by a
 // node script at the pin, one entry per `it` with its describe path, the
 // fields, features, selection, record and the error the case expects.
@@ -22,8 +22,9 @@
 // null, so absence and null are told apart as matter.js tells undefined
 // from null. A case expecting an error asserts its kind (the sentinel of
 // ConformanceError, EnumValueConformanceError or UnknownEnumValueError)
-// and the message matter.js prints after its "Validating Test.<field>: "
-// path, which the Go message carries after its own.
+// and the content of matter.js's message: the field, the conformance or
+// choice, the counts and the enum member, in the words of this module
+// ([ownWords]).
 package specserver_test
 
 import (
@@ -31,6 +32,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -65,10 +67,10 @@ type confCase struct {
 
 // specConformance parses text with matter.js's grammar into the tree the
 // spec package evaluates.
-func specConformance(t *testing.T, text string) spec.Conformance {
+func specConformance(t *testing.T, text string) schema.Conformance {
 	t.Helper()
 	if text == "" {
-		return spec.Conformance{}
+		return schema.Conformance{}
 	}
 	c, err := chipdm.ParseConformance(text)
 	if err != nil {
@@ -81,18 +83,18 @@ func specConformance(t *testing.T, text string) spec.Conformance {
 	return out
 }
 
-func toSpecConformance(c *chipdm.Conf) spec.Conformance {
+func toSpecConformance(c *chipdm.Conf) schema.Conformance {
 	if c == nil {
-		return spec.Conformance{}
+		return schema.Conformance{}
 	}
-	out := spec.Conformance{Op: schema.ConformanceOp(c.Op), Rev: c.Rev}
+	out := schema.Conformance{Op: schema.ConformanceOp(c.Op), Rev: c.Rev}
 	switch c.Op {
 	case "name":
 		out.Name = c.Atom
 	case "value":
 		out.Value = c.Atom
 	case "choice":
-		out.Choice = &spec.Choice{Name: c.Choice, Num: c.ChoiceNum, OrMore: c.OrMore, OrLess: c.OrLess}
+		out.Choice = &schema.ConformanceChoice{Name: c.Choice, Num: c.ChoiceNum, OrMore: c.OrMore, OrLess: c.OrLess}
 	}
 	for _, a := range c.Args {
 		out.Args = append(out.Args, toSpecConformance(a))
@@ -224,10 +226,10 @@ func confCluster(t *testing.T, features []struct{ Name, Title string }, fields [
 	}
 	def := &spec.Cluster{
 		ID: 0xFFF1FC01, Name: "Test", Revision: 1,
-		Attributes: []spec.Attribute{{ID: 0, Name: "Record", Conformance: spec.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Name: "Test", Kind: spec.KindStruct, Struct: s}}},
+		Attributes: []spec.Attribute{{ID: 0, Name: "Record", Conformance: schema.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Name: "Test", Kind: spec.KindStruct, Struct: s}}},
 	}
 	for i, f := range features {
-		def.Features = append(def.Features, spec.Feature{Name: f.Name, Title: f.Title, Bit: uint(i), Conformance: spec.Conformance{Op: schema.ConfOptional}})
+		def.Features = append(def.Features, spec.Feature{Name: f.Name, Title: f.Title, Bit: uint(i), Conformance: schema.Conformance{Op: schema.ConfOptional}})
 	}
 	if extra != nil {
 		extra(def)
@@ -261,8 +263,32 @@ func judge(t *testing.T, def *spec.Cluster, features uint32, record map[string]a
 	return inst.CheckConformance(0, recordOf(t, def.Attributes[0].Type.Struct, record), peers)
 }
 
-// expectError holds err to the error a case expects: its kind and the
-// message matter.js prints after the record path.
+// messageForms pairs each form of matter.js's messages with this module's.
+var messageForms = []struct {
+	theirs *regexp.Regexp
+	ours   string
+}{
+	{regexp.MustCompile(`Matter requires you to set this attribute$`), "the value has to be there and is absent"},
+	{regexp.MustCompile(`Matter does not allow you to set this attribute$`), "a value is there and must be absent"},
+	{regexp.MustCompile(`Matter does not allow enum value (.+) here$`), "the enum member $1 must not be used"},
+	{regexp.MustCompile(`Matter does not define the enum value (\d+) for (\S+)$`), "$1 has no member in $2"},
+	{regexp.MustCompile(`Too few fields present \((\d+) of min (\d+)\)$`), "$1 chosen, at least $2 needed"},
+	{regexp.MustCompile(`Too many fields present \((\d+) of max (\d+)\)$`), "$1 chosen, at most $2 accepted"},
+}
+
+// ownWords is matter.js's message in the words of this module, false for one
+// of a form [messageForms] does not hold.
+func ownWords(message string) (string, bool) {
+	for _, f := range messageForms {
+		if f.theirs.MatchString(message) {
+			return f.theirs.ReplaceAllString(message, f.ours), true
+		}
+	}
+	return "", false
+}
+
+// expectError holds err to the error a case expects: its kind, the field
+// matter.js names and what its message says ([ownWords]).
 func expectError(t *testing.T, err error, kind, message string) {
 	t.Helper()
 	sentinel := map[string]error{
@@ -286,8 +312,12 @@ func expectError(t *testing.T, err error, kind, message string) {
 			}
 		}
 	}
-	if !strings.Contains(err.Error(), rest) {
-		t.Errorf("message %q does not carry %q", err.Error(), rest)
+	want, ok := ownWords(rest)
+	if !ok {
+		t.Fatalf("message %q has no form in messageForms", rest)
+	}
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("message %q does not carry %q", err.Error(), want)
 	}
 }
 
@@ -328,7 +358,7 @@ func TestConformanceParityMatterJS(t *testing.T) {
 		// counterpart of outerResolve is the cluster's attribute ExtValue,
 		// read through peers.
 		def := confCluster(t, nil, []confField{{Name: "Dependent", Type: "uint8", Conformance: "ExtValue"}}, func(def *spec.Cluster) {
-			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfOptional}})
+			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfOptional}})
 		})
 		extValue := func(v any, ok bool) specserver.Siblings {
 			return func(attrID datatype.AttributeID) (any, bool) {

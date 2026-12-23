@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package message
 
@@ -135,6 +135,26 @@ func TestHeaderSecurityFlagsMatchesTheWireByte(t *testing.T) {
 	} {
 		if got, want := h.SecurityFlags(), h.marshal()[3]; got != want {
 			t.Errorf("%+v: SecurityFlags() = 0x%02X, wire byte 3 = 0x%02X", h, got, want)
+		}
+	}
+}
+
+// TestHeaderSecurityFlagsBits holds the value of each bit, which the
+// comparison with the encoder above cannot: both use the same constants.
+func TestHeaderSecurityFlagsBits(t *testing.T) {
+	for _, tc := range []struct {
+		h    Header
+		want uint8
+	}{
+		{Header{}, 0x00},
+		{Header{SessionType: SessionGroup}, 0x01},
+		{Header{SessionType: 3}, 0x03},
+		{Header{HasExtension: true}, 0x20},
+		{Header{Control: true}, 0x40},
+		{Header{Privacy: true}, 0x80},
+	} {
+		if got := tc.h.SecurityFlags(); got != tc.want {
+			t.Errorf("%+v: SecurityFlags() = 0x%02X, want 0x%02X", tc.h, got, tc.want)
 		}
 	}
 }
@@ -361,7 +381,7 @@ func TestProtocolHeaderTruncatedAckCounter(t *testing.T) {
 	}
 }
 
-// --- Extensions (Core Spec §4.4.1.8 message / §4.4.2.1 secured) ---
+// --- Extensions (Core Spec §4.4.1.7 message / §4.4.3.7 secured) ---
 
 // TestHeaderMessageExtensionRoundTrip locks the message-extension block
 // through encode/decode. The block is reserved in Matter 1.x but is part

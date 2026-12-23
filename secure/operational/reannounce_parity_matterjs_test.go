@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
@@ -23,14 +23,14 @@ import (
 
 func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 	t.Run("resumes commissioning advertisement when a PASE session closes", func(t *testing.T) {
-		m := NewManager(nil)
+		m := NewManager()
 		var fired atomic.Int32
 		var fabric atomic.Int32
 		fabric.Store(-1)
-		m.SetReannounceTrigger(func(fabricIndex datatype.FabricIndex) {
+		own(m, Owner{Reannounce: func(fabricIndex datatype.FabricIndex) {
 			fired.Add(1)
 			fabric.Store(int32(fabricIndex))
-		})
+		}})
 		entry, err := openPaseFresh(m, 0xB0B, 0, 0x2222, []byte("shared-secret"))
 		if err != nil {
 			t.Fatal(err)
@@ -46,9 +46,9 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 		}
 	})
 	t.Run("does NOT resume commissioning advertisement when a CASE session for a deleted fabric closes", func(t *testing.T) {
-		m := NewManager(nil)
+		m := NewManager()
 		var fired atomic.Int32
-		m.SetReannounceTrigger(func(datatype.FabricIndex) { fired.Add(1) })
+		own(m, Owner{Reannounce: func(datatype.FabricIndex) { fired.Add(1) }})
 		var keys sigma.SessionKeys
 		for i := range keys.I2RKey {
 			keys.I2RKey[i] = byte(i)

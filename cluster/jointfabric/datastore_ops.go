@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to src/app/server/JointFabricDatastore.cpp (connectedhomeip) — pin lifts are followed function by function.
 
 package jointfabric
 
@@ -15,10 +17,16 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The datastore's operations, connectedhomeip's JointFabricDatastore.cpp
-// at 6170af84. Each is a change under the lock that collects its pushes;
-// the host method runs them before it returns, the command after it
-// answered (see [Datastore]).
+// Parts of this file are ported from connectedhomeip:
+//   - src/app/server/JointFabricDatastore.cpp: the operations.
+
+// The datastore's operations. The rules are connectedhomeip's
+// JointFabricDatastore.cpp at 043d5633; the line numbers here are that
+// commit's. Each operation checks everything it can refuse — the sync
+// queues' room included — before it changes anything, then changes the
+// tables under the lock and collects the syncs; the host method runs them
+// before it returns, the command after it answered (see [Datastore] and
+// [syncPlan]).
 
 const (
 	statePending       = dsdef.DatastoreStatePending
@@ -27,19 +35,18 @@ const (
 	stateCommitFailed  = dsdef.DatastoreStateCommitFailed
 )
 
-// nodeIndexLocked is IsNodeIDInDatastore (:1140-1152).
+// nodeIndexLocked is the node's position in NodeList, -1 for none.
 func (d *Datastore) nodeIndexLocked(nodeID datatype.NodeID) int {
 	return slices.IndexFunc(d.t.Nodes, func(e dsdef.DatastoreNodeInformationEntryStruct) bool { return e.NodeId == nodeID })
 }
 
-// groupIndexLocked is IsGroupIDInDatastore (:1609-1621).
+// groupIndexLocked is the group's position in GroupList, -1 for none.
 func (d *Datastore) groupIndexLocked(groupID datatype.GroupID) int {
 	return slices.IndexFunc(d.t.Groups, func(e dsdef.DatastoreGroupInformationEntryStruct) bool { return e.GroupId == uint64(groupID) })
 }
 
-// hasEndpointLocked is IsNodeIdAndEndpointInEndpointInformationEntries
-// (:1651-1664): ConstraintError for an endpoint the datastore does not
-// hold.
+// hasEndpointLocked is a ConstraintError for an endpoint the datastore
+// does not hold.
 func (d *Datastore) hasEndpointLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) error {
 	if slices.ContainsFunc(d.t.Endpoints, func(e dsdef.DatastoreEndpointEntryStruct) bool {
 		return e.NodeId == nodeID && e.EndpointId == endpointID
@@ -49,37 +56,46 @@ func (d *Datastore) hasEndpointLocked(nodeID datatype.NodeID, endpointID datatyp
 	return constraintError("endpoint %d of node 0x%016X is not in the datastore", endpointID, nodeID)
 }
 
-// setNodeLocked is SetNode (:1132-1138).
-func (d *Datastore) setNodeLocked(nodeID datatype.NodeID, state dsdef.DatastoreStateEnum) error {
+// setNodeLocked sets the node's state. UpdateTimestamp is the time of the
+// change while the node has one, else what it was; a FailureCode is
+// CommitFailed's alone (SetNode, JointFabricDatastore.cpp:1715-1736).
+func (d *Datastore) setNodeLocked(nodeID datatype.NodeID, state dsdef.DatastoreStateEnum, now uint32, timed bool) error {
 	i := d.nodeIndexLocked(nodeID)
 	if i < 0 {
 		return ErrNotFound
 	}
-	d.t.Nodes[i].CommissioningStatusEntry.State = state
+	st := &d.t.Nodes[i].CommissioningStatusEntry
+	st.State = state
+	if state != stateCommitFailed {
+		st.FailureCode = 0
+	}
+	if timed {
+		st.UpdateTimestamp = now
+	}
 	d.markLocked(dsdef.AttrNodeList)
 	return nil
 }
 
-// AddPendingNode adds a node, Pending: a full NodeList is refused, a node
-// already present is a ConstraintError. Mirrors :181-199.
+// AddPendingNode adds a node, Pending: node id 0 and a node already present
+// are ConstraintErrors, then a full NodeList is refused (JointFabricDatastore.cpp:364-399).
 func (d *Datastore) AddPendingNode(ctx context.Context, nodeID datatype.NodeID, name string) error {
-	return d.update(ctx, func() error { return d.addPendingNodeLocked(nodeID, name) })
+	return d.update(ctx, func() error {
+		switch {
+		case nodeID == 0:
+			return constraintError("node id 0")
+		case d.nodeIndexLocked(nodeID) >= 0:
+			return constraintError("node 0x%016X is already in the datastore", nodeID)
+		case len(d.t.Nodes) >= MaxNodes:
+			return ErrNoMemory
+		}
+		d.t.Nodes = append(d.t.Nodes, dsdef.DatastoreNodeInformationEntryStruct{NodeId: nodeID, FriendlyName: friendlyName(name), CommissioningStatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
+		d.markLocked(dsdef.AttrNodeList)
+		return nil
+	})
 }
 
-func (d *Datastore) addPendingNodeLocked(nodeID datatype.NodeID, name string) error {
-	if len(d.t.Nodes) >= MaxNodes { // :183
-		return ErrNoMemory
-	}
-	if d.nodeIndexLocked(nodeID) >= 0 { // :185-188
-		return constraintError("node 0x%016X is already in the datastore", nodeID)
-	}
-	d.t.Nodes = append(d.t.Nodes, dsdef.DatastoreNodeInformationEntryStruct{NodeId: nodeID, FriendlyName: friendlyName(name), CommissioningStatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
-	d.markLocked(dsdef.AttrNodeList)
-	return nil
-}
-
-// UpdateNode renames a node; a node not present is a ConstraintError.
-// Mirrors :201-219.
+// UpdateNode renames a node; a node not present is a ConstraintError
+// (JointFabricDatastore.cpp:401-413).
 func (d *Datastore) UpdateNode(ctx context.Context, nodeID datatype.NodeID, name string) error {
 	return d.update(ctx, func() error {
 		i := d.nodeIndexLocked(nodeID)
@@ -93,8 +109,8 @@ func (d *Datastore) UpdateNode(ctx context.Context, nodeID datatype.NodeID, name
 }
 
 // RemoveNode removes a node; a node not present is a ConstraintError. Its
-// endpoints, groups, bindings and ACLs stay, as connectedhomeip keeps them.
-// Mirrors :221-239.
+// endpoints, groups, bindings and ACLs stay, as connectedhomeip keeps them
+// (JointFabricDatastore.cpp:415-449).
 func (d *Datastore) RemoveNode(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		i := d.nodeIndexLocked(nodeID)
@@ -107,18 +123,19 @@ func (d *Datastore) RemoveNode(ctx context.Context, nodeID datatype.NodeID) erro
 	})
 }
 
-// copyKeySet is CopyGroupKeySetWithOwnedSpans (:38-61): an epoch key over
-// 16 bytes is a ConstraintError before anything changes; a null key stays
-// null, a null start time leaves the destination's. The multicast policy
-// is not copied, as connectedhomeip copies it not.
+// copyKeySet copies a key set into its stored form: an epoch key that is
+// neither null nor 16 bytes is a ConstraintError before anything changes —
+// a node refuses it for good; a null key stays null, a null start time
+// leaves the destination's. The multicast policy is not copied
+// (CopyGroupKeySetWithOwnedSpans, JointFabricDatastore.cpp:99-121, IsValidEpochKey, :41-46).
 func copyKeySet(src dsdef.DatastoreGroupKeySetStruct, dst *dsdef.DatastoreGroupKeySetStruct) error {
-	for _, k := range []spec.Nullable[[]byte]{src.EpochKey0, src.EpochKey1, src.EpochKey2} { // :43-45
-		if !k.Null && len(k.Value) > epochKeySize {
-			return constraintError("group key set %d: epoch key over %d bytes", src.GroupKeySetId, epochKeySize)
+	for _, k := range []spec.Nullable[[]byte]{src.EpochKey0, src.EpochKey1, src.EpochKey2} {
+		if !k.Null && len(k.Value) != epochKeySize {
+			return constraintError("group key set %d: an epoch key of %d bytes", src.GroupKeySetId, len(k.Value))
 		}
 	}
 	dst.GroupKeySetId, dst.GroupKeySecurityPolicy = src.GroupKeySetId, src.GroupKeySecurityPolicy
-	copyKey := func(s spec.Nullable[[]byte], d *spec.Nullable[[]byte]) { // :119-134
+	copyKey := func(s spec.Nullable[[]byte], d *spec.Nullable[[]byte]) {
 		if s.Null {
 			*d = spec.Nullable[[]byte]{Null: true}
 			return
@@ -128,7 +145,7 @@ func copyKeySet(src dsdef.DatastoreGroupKeySetStruct, dst *dsdef.DatastoreGroupK
 	copyKey(src.EpochKey0, &dst.EpochKey0)
 	copyKey(src.EpochKey1, &dst.EpochKey1)
 	copyKey(src.EpochKey2, &dst.EpochKey2)
-	copyTime := func(s spec.Nullable[uint64], d *spec.Nullable[uint64]) { // CopyNullableValue, JointFabricDatastore.h
+	copyTime := func(s spec.Nullable[uint64], d *spec.Nullable[uint64]) {
 		if !s.Null {
 			*d = s
 		}
@@ -150,24 +167,28 @@ func (d *Datastore) keySetIndexLocked(id uint16) int {
 	return slices.IndexFunc(d.t.GroupKeySets, func(k dsdef.DatastoreGroupKeySetStruct) bool { return k.GroupKeySetId == id })
 }
 
-// IsGroupKeySetEntryPresent reports whether the key set is held (:1169-1180).
+// IsGroupKeySetEntryPresent reports whether the key set is held.
 func (d *Datastore) IsGroupKeySetEntryPresent(id uint16) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.keySetIndexLocked(id) >= 0
 }
 
-// AddGroupKeySetEntry adds a key set: a duplicate is a ConstraintError, a
-// full list is refused. Mirrors :1154-1167.
+// AddGroupKeySetEntry adds a key set: a duplicate, an unknown security
+// policy and an epoch key of another length than 16 bytes are
+// ConstraintErrors, a full list is refused (JointFabricDatastore.cpp:1739-1754).
 func (d *Datastore) AddGroupKeySetEntry(ctx context.Context, ks dsdef.DatastoreGroupKeySetStruct) error {
 	return d.update(ctx, func() error { return d.addKeySetLocked(ks) })
 }
 
 func (d *Datastore) addKeySetLocked(ks dsdef.DatastoreGroupKeySetStruct) error {
-	if d.keySetIndexLocked(ks.GroupKeySetId) >= 0 { // :1158
+	if d.keySetIndexLocked(ks.GroupKeySetId) >= 0 {
 		return constraintError("group key set %d is already in the datastore", ks.GroupKeySetId)
 	}
-	if len(d.t.GroupKeySets) >= MaxGroupKeySet { // :1159
+	if !validSecurityPolicy(ks.GroupKeySecurityPolicy) {
+		return constraintError("group key set %d: security policy %d", ks.GroupKeySetId, ks.GroupKeySecurityPolicy)
+	}
+	if len(d.t.GroupKeySets) >= MaxGroupKeySet {
 		return ErrNoMemory
 	}
 	stored := newKeySet()
@@ -180,120 +201,76 @@ func (d *Datastore) addKeySetLocked(ks dsdef.DatastoreGroupKeySetStruct) error {
 }
 
 // RemoveGroupKeySetEntry removes a key set: id 0 is a ConstraintError, one
-// not held NotFound. Mirrors :1182-1197.
+// not held NotFound (JointFabricDatastore.cpp:1769-1784).
 func (d *Datastore) RemoveGroupKeySetEntry(ctx context.Context, id uint16) error {
-	return d.update(ctx, func() error { return d.removeKeySetLocked(id) })
+	return d.update(ctx, func() error {
+		if id == 0 {
+			return constraintError("group key set 0 is not removable")
+		}
+		i := d.keySetIndexLocked(id)
+		if i < 0 {
+			return notFoundStatus("group key set %d is not in the datastore", id)
+		}
+		d.t.GroupKeySets = slices.Delete(d.t.GroupKeySets, i, i+1)
+		d.markLocked(dsdef.AttrGroupKeySetList)
+		return nil
+	})
 }
 
-func (d *Datastore) removeKeySetLocked(id uint16) error {
-	if id == 0 { // :1184
-		return constraintError("group key set 0 is not removable")
-	}
-	i := d.keySetIndexLocked(id)
-	if i < 0 {
-		return notFoundStatus("group key set %d is not in the datastore", id) // :1196
-	}
-	d.t.GroupKeySets = slices.Delete(d.t.GroupKeySets, i, i+1)
-	d.markLocked(dsdef.AttrGroupKeySetList)
-	return nil
-}
-
-// UpdateGroupKeySetEntry replaces a held key set: each node's key set entry
-// of it is pushed the new key set first (an invalid security policy marks
-// the entry CommitFailed); an invalid policy is then a ConstraintError,
-// a key set not held ErrNotFound. Mirrors :1199-1220 with
-// UpdateNodeKeySetList :1295-1338.
+// UpdateGroupKeySetEntry replaces a held key set and syncs it to every node
+// with an entry of it, except where the entry is being removed. A key set
+// not held is ErrNotFound; an unknown security policy or an epoch key of
+// another length than 16 bytes is a ConstraintError, a full sync queue BUSY,
+// and neither changes anything (JointFabricDatastore.cpp:1787-1819, :1894-1919).
 func (d *Datastore) UpdateGroupKeySetEntry(ctx context.Context, ks dsdef.DatastoreGroupKeySetStruct) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.updateKeySetLocked(ks, p) })
+	return d.do(ctx, func(p *syncPlan) error { return d.updateKeySetLocked(ks, p) })
 }
 
 func validSecurityPolicy(p dsdef.DatastoreGroupKeySecurityPolicyEnum) bool {
 	return p == dsdef.DatastoreGroupKeySecurityPolicyTrustFirst
 }
 
-func (d *Datastore) updateKeySetLocked(ks dsdef.DatastoreGroupKeySetStruct, p *[]pushFn) error {
+func (d *Datastore) updateKeySetLocked(ks dsdef.DatastoreGroupKeySetStruct, p *syncPlan) error {
 	i := d.keySetIndexLocked(ks.GroupKeySetId)
 	if i < 0 {
-		return ErrNotFound // :1219
+		return ErrNotFound
 	}
-	d.updateNodeKeySetListLocked(ks, p)                  // :1207, its error only logged
-	if !validSecurityPolicy(ks.GroupKeySecurityPolicy) { // :1209-1211
+	if !validSecurityPolicy(ks.GroupKeySecurityPolicy) {
 		return constraintError("group key set %d: security policy %d", ks.GroupKeySetId, ks.GroupKeySecurityPolicy)
 	}
-	if err := copyKeySet(ks, &d.t.GroupKeySets[i]); err != nil { // :1213
+	var holders []*nodeKeySetEntry
+	counts := map[datatype.NodeID]int{}
+	if d.sync != nil {
+		for i := range d.t.NodeKeySets {
+			if e := &d.t.NodeKeySets[i]; e.GroupKeySetId == ks.GroupKeySetId && !removing(e) {
+				holders = append(holders, e)
+				counts[e.NodeId]++
+			}
+		}
+	}
+	if err := d.roomForLocked(counts); err != nil {
+		return err
+	}
+	if err := copyKeySet(ks, &d.t.GroupKeySets[i]); err != nil {
 		return err
 	}
 	d.markLocked(dsdef.AttrGroupKeySetList)
+	for _, e := range holders {
+		requestSync(e, d.nextRevLocked())
+		d.markLocked(dsdef.AttrNodeKeySetList)
+		p.add(e.NodeId, d.keySetSync(e.NodeId, e.GroupKeySetId))
+	}
 	return nil
 }
 
-// updateNodeKeySetListLocked is UpdateNodeKeySetList (:1295-1338).
-func (d *Datastore) updateNodeKeySetListLocked(ks dsdef.DatastoreGroupKeySetStruct, p *[]pushFn) {
-	if d.sync == nil { // :1298
-		return
-	}
-	for i := range d.t.NodeKeySets {
-		e := &d.t.NodeKeySets[i]
-		if e.GroupKeySetId != ks.GroupKeySetId {
-			continue
-		}
-		if !validSecurityPolicy(ks.GroupKeySecurityPolicy) { // :1329-1333
-			e.StatusEntry.State = stateCommitFailed
-			d.markLocked(dsdef.AttrNodeKeySetList)
-			return
-		}
-		*p = append(*p, d.pushKeySet(e.NodeId, ks.Clone()))
-	}
-}
-
-// pushKeySet pushes a key set to a node and commits the node's key set
-// entry of it (:1311-1322, :841-853).
-func (d *Datastore) pushKeySet(nodeID datatype.NodeID, ks dsdef.DatastoreGroupKeySetStruct) pushFn {
-	return func(ctx context.Context) error {
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.sync.SyncGroupKeySet(ctx, nodeID, ks); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			if markCommitted(d.t.NodeKeySets, nodeKeySetStatus, func(e dsdef.DatastoreNodeKeySetEntryStruct) bool {
-				return e.NodeId == nodeID && e.GroupKeySetId == ks.GroupKeySetId
-			}) {
-				d.markLocked(dsdef.AttrNodeKeySetList)
-			}
-		})
-	}
-}
-
-func nodeKeySetStatus(e *dsdef.DatastoreNodeKeySetEntryStruct) *dsdef.DatastoreStatusEntryStruct {
-	return &e.StatusEntry
-}
-
-func endpointGroupStatus(e *dsdef.DatastoreEndpointGroupIDEntryStruct) *dsdef.DatastoreStatusEntryStruct {
-	return &e.StatusEntry
-}
-
-func bindingStatus(e *dsdef.DatastoreEndpointBindingEntryStruct) *dsdef.DatastoreStatusEntryStruct {
-	return &e.StatusEntry
-}
-func aclStatus(e *aclEntry) *dsdef.DatastoreStatusEntryStruct { return &e.StatusEntry }
-func sameEndpointGroup(a, b dsdef.DatastoreEndpointGroupIDEntryStruct) bool {
-	return a.NodeId == b.NodeId && a.EndpointId == b.EndpointId && a.GroupId == b.GroupId
-}
-
-func sameNodeKeySet(nodeID datatype.NodeID, id uint16) func(dsdef.DatastoreNodeKeySetEntryStruct) bool {
-	return func(e dsdef.DatastoreNodeKeySetEntryStruct) bool { return e.NodeId == nodeID && e.GroupKeySetId == id }
-}
-
 // AddAdmin adds an administrator: a duplicate is a ConstraintError, a full
-// list is refused. Mirrors :1222-1238.
+// list is refused (JointFabricDatastore.cpp:1822-1837).
 func (d *Datastore) AddAdmin(ctx context.Context, a dsdef.DatastoreAdministratorInformationEntryStruct) error {
 	return d.update(ctx, func() error {
-		if slices.ContainsFunc(d.t.Admins, func(e dsdef.DatastoreAdministratorInformationEntryStruct) bool { return e.NodeId == a.NodeId }) { // :1226
+		if slices.ContainsFunc(d.t.Admins, func(e dsdef.DatastoreAdministratorInformationEntryStruct) bool { return e.NodeId == a.NodeId }) {
 			return constraintError("administrator 0x%016X is already in the datastore", a.NodeId)
 		}
-		if len(d.t.Admins) >= MaxAdminNodes { // :1227
+		if len(d.t.Admins) >= MaxAdminNodes {
 			return ErrNoMemory
 		}
 		a.Icac = slices.Clone(a.Icac)
@@ -304,7 +281,7 @@ func (d *Datastore) AddAdmin(ctx context.Context, a dsdef.DatastoreAdministrator
 }
 
 // UpdateAdmin changes an administrator's friendly name and ICAC, each when
-// given; one not held is ErrNotFound. Mirrors :1253-1278.
+// given; one not held is ErrNotFound (JointFabricDatastore.cpp:1852-1877).
 func (d *Datastore) UpdateAdmin(ctx context.Context, nodeID datatype.NodeID, name *string, icac *[]byte) error {
 	return d.update(ctx, func() error {
 		i := slices.IndexFunc(d.t.Admins, func(e dsdef.DatastoreAdministratorInformationEntryStruct) bool { return e.NodeId == nodeID })
@@ -322,8 +299,8 @@ func (d *Datastore) UpdateAdmin(ctx context.Context, nodeID datatype.NodeID, nam
 	})
 }
 
-// RemoveAdmin removes an administrator; one not held is ErrNotFound.
-// Mirrors :1280-1293.
+// RemoveAdmin removes an administrator; one not held is ErrNotFound
+// (JointFabricDatastore.cpp:1879-1892).
 func (d *Datastore) RemoveAdmin(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		i := slices.IndexFunc(d.t.Admins, func(e dsdef.DatastoreAdministratorInformationEntryStruct) bool { return e.NodeId == nodeID })
@@ -336,8 +313,8 @@ func (d *Datastore) RemoveAdmin(ctx context.Context, nodeID datatype.NodeID) err
 	})
 }
 
-// validPrivilege is a privilege of the enum — connectedhomeip's decoder
-// makes any other kUnknownEnumValue (:1510-1512).
+// validPrivilege is a privilege of the enum; UpdateGroup takes another for
+// none given (JointFabricDatastore.cpp:1991-2018).
 func validPrivilege(p dsdef.DatastoreAccessControlEntryPrivilegeEnum) bool {
 	for i := range dsdef.DatastoreAccessControlEntryPrivilegeEnumDef.Values {
 		if dsdef.DatastoreAccessControlEntryPrivilegeEnumDef.Values[i].Value == uint64(p) {
@@ -355,28 +332,40 @@ func reservedCAT(cat spec.Nullable[uint16]) bool {
 	return v == AdminCATIdentifier || v == AnchorCATIdentifier
 }
 
+// maxCATVersion is the highest GroupCATVersion AddGroup takes.
+const maxCATVersion = 0xFFFE
+
+// assignableCAT is a CAT a command may give a group: null, or any but 0 and
+// the administrator and anchor CATs (IsAssignableGroupCat, JointFabricDatastore.cpp:66-70).
+func assignableCAT(cat spec.Nullable[uint16]) bool {
+	return cat.Null || (cat.Value != 0 && !reservedCAT(cat))
+}
+
 // AddGroup adds a group: a group id already held, or the administrator or
 // anchor CAT, is a ConstraintError; a GroupList at MaxGroups is refused
 // (ErrNoMemory), as the datastore's other lists are — the module's bound
-// (R2-P6-bound-1113). Mirrors :1360-1385 otherwise.
+// (R2-P6-bound-1113). CAT 0, a CAT version of 0 and one over 65534 are
+// ConstraintErrors too (JointFabricDatastore.cpp:1941-1966).
 func (d *Datastore) AddGroup(ctx context.Context, req dsdef.AddGroupRequest) error {
 	return d.update(ctx, func() error { return d.addGroupLocked(req, true) })
 }
 
-// ForceAddGroup adds a group of any CAT — the administrator's own groups
-// of the administrator and anchor CATs, which AddGroup refuses. Mirrors
-// ForceAddGroup (:1387-1407), which the administrator application calls
-// (examples/jf-admin-app/linux/JFAManager.cpp:185-197 at 6170af84).
+// ForceAddGroup adds a group of any CAT: the administrator application's
+// own groups have the CATs AddGroup reserves (JointFabricDatastore.cpp:1969-1988; the administrator application calls it as it sets the
+// datastore up, examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp:405-468).
 func (d *Datastore) ForceAddGroup(ctx context.Context, req dsdef.AddGroupRequest) error {
 	return d.update(ctx, func() error { return d.addGroupLocked(req, false) })
 }
 
 func (d *Datastore) addGroupLocked(req dsdef.AddGroupRequest, checkCAT bool) error {
-	if d.groupIndexLocked(req.GroupId) >= 0 { // :1364-1365, :1392-1393
+	if d.groupIndexLocked(req.GroupId) >= 0 {
 		return constraintError("group %d is already in the datastore", req.GroupId)
 	}
-	if checkCAT && reservedCAT(req.GroupCat) { // :1367-1371
-		return constraintError("group %d: the administrator and anchor CATs are reserved", req.GroupId)
+	if checkCAT && !assignableCAT(req.GroupCat) {
+		return constraintError("group %d: CAT 0x%04X is not assignable", req.GroupId, req.GroupCat.Value)
+	}
+	if v := req.GroupCatVersion; checkCAT && !v.Null && (v.Value == 0 || v.Value > maxCATVersion) {
+		return constraintError("group %d: CAT version %d", req.GroupId, v.Value)
 	}
 	if len(d.t.Groups) >= MaxGroups {
 		return ErrNoMemory
@@ -389,134 +378,276 @@ func (d *Datastore) addGroupLocked(req dsdef.AddGroupRequest, checkCAT bool) err
 	return nil
 }
 
-// UpdateGroup changes a group's fields that are not null: a new friendly
-// name marks every endpoint's membership of the group Pending and pushes
-// it; a new key set adds the members' key set entries (and removes the
-// old one's); a changed CAT, CAT version or permission marks every ACL
-// entry whose subjects name the group Pending with the group's permission
-// and pushes it. A group not held, or one of the administrator or anchor
-// CAT, is a ConstraintError. Mirrors :1409-1583.
+// UpdateGroup changes a group's fields that are not null and brings the
+// change to the nodes: a new friendly name syncs every membership of the
+// group; a new key set gives each member an entry of it and removes the old
+// one's; a changed CAT or CAT version rewrites the group's CAT subjects in
+// the ACL entries, and a changed permission gives those entries the new
+// privilege.
+//
+// A group not held, one of the administrator or anchor CAT, and a change
+// that would leave the group with a CAT or version it cannot have are
+// ConstraintErrors. An ACL list without room for the entries the change
+// splits is RESOURCE_EXHAUSTED, a full sync queue BUSY. A refused update
+// changes nothing (JointFabricDatastore.cpp:1991-2293).
 func (d *Datastore) UpdateGroup(ctx context.Context, req dsdef.UpdateGroupRequest) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.updateGroupLocked(req, p) })
+	return d.do(ctx, func(p *syncPlan) error { return d.updateGroupLocked(req, p) })
 }
 
-func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *[]pushFn) error {
-	if d.sync == nil { // :1412
+func (d *Datastore) updateGroupLocked(req dsdef.UpdateGroupRequest, p *syncPlan) error {
+	if d.sync == nil {
 		return ErrNoSync
 	}
 	gi := d.groupIndexLocked(req.GroupId)
-	if gi < 0 { // :1416
+	if gi < 0 {
 		return constraintError("group %d is not in the datastore", req.GroupId)
 	}
 	g := &d.t.Groups[gi]
-	// Mirrors connectedhomeip src/app/server/JointFabricDatastore.cpp:1418-1423
-	// and :1491-1500 at 6170af84: UpdateGroup refuses a group whose stored
-	// CAT is the Administrator or the Anchor CAT, and takes the request's
-	// GroupCAT unchecked (AddGroup, :1367, checks the request's).
-	if reservedCAT(g.GroupCat) { // :1418-1423
-		return constraintError("group %d: the administrator and anchor CATs are reserved", req.GroupId)
+	acls, err := planGroupACLs(*g, req, d.t.ACLs)
+	if err != nil {
+		return err
 	}
-	keySetChanged := !req.GroupKeySetId.Null && (g.GroupKeySetId.Null || g.GroupKeySetId.Value != req.GroupKeySetId.Value)
+	keySetChanged := !req.GroupKeySetId.Null && !nullEqual(g.GroupKeySetId, req.GroupKeySetId)
+	renamed := !req.FriendlyName.Null && g.FriendlyName != req.FriendlyName.Value
+	if err := d.groupUpdateRoomLocked(req.GroupId, renamed, keySetChanged, acls); err != nil {
+		return err
+	}
 	if keySetChanged {
-		// Before anything changes: the tables keep what an error leaves.
 		if err := d.nodeKeySetRoomLocked(req.GroupId, req.GroupKeySetId.Value); err != nil {
 			return err
 		}
 	}
+
 	d.markLocked(dsdef.AttrGroupList)
-	if !req.FriendlyName.Null && g.FriendlyName != req.FriendlyName.Value { // :1426-1471
-		for i := range d.t.EndpointGroupIDs {
-			e := &d.t.EndpointGroupIDs[i]
-			if uint64(e.GroupId) != uint64(req.GroupId) {
-				continue
-			}
-			e.StatusEntry.State = statePending
-			d.markLocked(dsdef.AttrEndpointGroupIdList)
-			*p = append(*p, d.pushEndpointGroup(e.NodeId, *e))
-		}
+	if renamed {
 		g.FriendlyName = req.FriendlyName.Value
-	}
-	if keySetChanged { // :1473-1487
-		if err := d.addNodeKeySetEntryLocked(req.GroupId, req.GroupKeySetId.Value, p); err != nil {
-			return err
+		for i := range d.t.EndpointGroupIDs {
+			if e := &d.t.EndpointGroupIDs[i]; e.GroupId == req.GroupId && !removing(e) {
+				requestSync(e, d.nextRevLocked())
+				d.markLocked(dsdef.AttrEndpointGroupIdList)
+				p.add(e.NodeId, d.groupSync(e.NodeId, e.EndpointId, e.GroupId, nil))
+			}
 		}
+	}
+	if keySetChanged {
+		// The members have the new key set before they lose the old one.
+		d.addNodeKeySetEntryLocked(req.GroupId, req.GroupKeySetId.Value, p)
 		if !g.GroupKeySetId.Null {
-			_ = d.removeNodeKeySetEntryLocked(req.GroupId, g.GroupKeySetId.Value, p) // logged only
+			d.removeNodeKeySetEntryLocked(req.GroupId, g.GroupKeySetId.Value, p)
 		}
 		g.GroupKeySetId = req.GroupKeySetId
 	}
-	catChanged := false // :1489-1520
-	if !req.GroupCat.Null {
-		catChanged = catChanged || g.GroupCat.Null || g.GroupCat.Value != req.GroupCat.Value
-		g.GroupCat = req.GroupCat
-	}
-	if !req.GroupCatVersion.Null {
-		catChanged = catChanged || g.GroupCatVersion.Null || g.GroupCatVersion.Value != req.GroupCatVersion.Value
-		g.GroupCatVersion = req.GroupCatVersion
-	}
-	if !req.GroupPermission.Null && validPrivilege(req.GroupPermission.Value) {
-		catChanged = catChanged || g.GroupPermission != req.GroupPermission.Value
-		g.GroupPermission = req.GroupPermission.Value
-	}
-	if !catChanged {
-		return nil
-	}
-	for i := range d.t.ACLs { // :1522-1580
-		a := &d.t.ACLs[i]
-		if !slices.Contains(a.Subjects, uint64(req.GroupId)) {
-			continue
-		}
-		a.Privilege = g.GroupPermission
-		a.StatusEntry.State = statePending
-		d.markLocked(dsdef.AttrNodeAclList)
-		*p = append(*p, d.pushACL(a.NodeID, a.encode()))
+	g.GroupCat, g.GroupCatVersion, g.GroupPermission = acls.cat, acls.version, acls.permission
+	for _, c := range acls.changes {
+		d.applyGroupACLLocked(c, p)
 	}
 	return nil
 }
 
-// pushEndpointGroup pushes a membership and commits it (:1447-1457).
-func (d *Datastore) pushEndpointGroup(nodeID datatype.NodeID, e dsdef.DatastoreEndpointGroupIDEntryStruct) pushFn {
-	return func(ctx context.Context) error {
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.sync.SyncEndpointGroupID(ctx, nodeID, e); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			if markCommitted(d.t.EndpointGroupIDs, endpointGroupStatus, func(x dsdef.DatastoreEndpointGroupIDEntryStruct) bool { return sameEndpointGroup(x, e) }) {
-				d.markLocked(dsdef.AttrEndpointGroupIdList)
+// groupUpdateRoomLocked is BUSY when the update's syncs do not fit their
+// nodes' queues. A replaced key set counts two syncs for each member, the new
+// set's and the old one's, at least what it queues (JointFabricDatastore.cpp:2104-2130).
+func (d *Datastore) groupUpdateRoomLocked(groupID datatype.GroupID, renamed, keySetChanged bool, acls groupACLs) error {
+	counts := map[datatype.NodeID]int{}
+	if renamed {
+		for i := range d.t.EndpointGroupIDs {
+			if e := &d.t.EndpointGroupIDs[i]; e.GroupId == groupID {
+				counts[e.NodeId]++
 			}
-		})
+		}
+	}
+	if keySetChanged {
+		for _, n := range d.groupMembersLocked(groupID) {
+			counts[n] += 2
+		}
+	}
+	for _, c := range acls.changes {
+		counts[c.node]++
+		if c.split != nil {
+			counts[c.node]++
+		}
+	}
+	return d.roomForLocked(counts)
+}
+
+// groupACLs is what an UpdateGroup makes of the group's CAT, version and
+// permission, and of the ACL entries that name the group.
+type groupACLs struct {
+	cat, version spec.Nullable[uint16]
+	permission   dsdef.DatastoreAccessControlEntryPrivilegeEnum
+	changes      []groupACLChange
+}
+
+// groupACLChange is one ACL entry's new value; split is the entry the
+// group's subjects move to when the others keep their privilege.
+type groupACLChange struct {
+	node   datatype.NodeID
+	listID uint16
+	value  aclValue
+	split  *aclValue
+}
+
+// planGroupACLs works the update out without changing anything (JointFabricDatastore.cpp:1999-2102).
+func planGroupACLs(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGroupRequest, acls []aclEntry) (groupACLs, error) {
+	plan, err := groupAfter(g, req)
+	if err != nil {
+		return plan, err
+	}
+	// catChanged is a CAT to write into the entries, not one without a
+	// version yet.
+	catChanged := !plan.cat.Null && !plan.version.Null && (!nullEqual(plan.cat, g.GroupCat) || !nullEqual(plan.version, g.GroupCatVersion))
+	if catChanged && plan.version.Value == 0 { // ForceAddGroup stores any version
+		return plan, constraintError("group %d: the stored CAT version is 0", req.GroupId)
+	}
+	if !catChanged && plan.permission == g.GroupPermission {
+		return plan, nil
+	}
+	splits := 0
+	for i := range acls {
+		if c, ok := plan.changeOf(&acls[i], req.GroupId, g, catChanged); ok {
+			plan.changes = append(plan.changes, c)
+			if c.split != nil {
+				splits++
+			}
+		}
+	}
+	if splits > 0 && len(acls)+splits > MaxACLs {
+		return plan, spec.Errorf(contract.StatusResourceExhausted, "JointFabricDatastore: NodeACLList has no room for %d entries", splits)
+	}
+	return plan, nil
+}
+
+// groupAfter is the group's CAT, version and permission after the update,
+// or the ConstraintError of one it cannot have.
+func groupAfter(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGroupRequest) (groupACLs, error) {
+	after := groupACLs{cat: g.GroupCat, version: g.GroupCatVersion, permission: g.GroupPermission}
+	if reservedCAT(g.GroupCat) {
+		return after, constraintError("group %d: the administrator and anchor CATs are reserved", req.GroupId)
+	}
+	if !assignableCAT(req.GroupCat) {
+		return after, constraintError("group %d: CAT 0x%04X is not assignable", req.GroupId, req.GroupCat.Value)
+	}
+	if !req.GroupCatVersion.Null && req.GroupCatVersion.Value == 0 {
+		return after, constraintError("group %d: CAT version 0", req.GroupId)
+	}
+	if !req.GroupCat.Null {
+		after.cat = req.GroupCat
+	}
+	if !req.GroupCatVersion.Null {
+		after.version = req.GroupCatVersion
+	}
+	if !req.GroupPermission.Null && validPrivilege(req.GroupPermission.Value) {
+		after.permission = req.GroupPermission.Value
+	}
+	return after, nil
+}
+
+// changeOf is what the update makes of an ACL entry, false for nothing. An
+// entry names the group by its group id in a Group entry, in a CASE
+// entry by its CAT, whichever the version. An entry on its way out is left alone: its value
+// is what finds it on the node (JointFabricDatastore.cpp:2037-2090).
+func (p groupACLs) changeOf(a *aclEntry, group datatype.GroupID, before dsdef.DatastoreGroupInformationEntryStruct, catChanged bool) (groupACLChange, bool) {
+	if removing(a) {
+		return groupACLChange{}, false
+	}
+	rewrite := catChanged && a.AuthMode == dsdef.DatastoreAccessControlEntryAuthModeCase
+	regrant := p.permission != before.GroupPermission && a.Privilege != p.permission
+	var subjects, groups, others []uint64
+	for _, s := range a.Subjects {
+		if namesGroup(a.AuthMode, s, group, before.GroupCat) {
+			if rewrite {
+				s = catSubject(p.cat.Value, p.version.Value)
+			}
+			groups = append(groups, s)
+		} else {
+			others = append(others, s)
+		}
+		subjects = append(subjects, s)
+	}
+	if len(groups) == 0 || (!rewrite && !regrant) {
+		return groupACLChange{}, false
+	}
+	value := func(privilege dsdef.DatastoreAccessControlEntryPrivilegeEnum, subjects []uint64) aclValue {
+		return aclValue{Privilege: privilege, AuthMode: a.AuthMode, Subjects: withoutRepeats(subjects), Targets: slices.Clone(a.Targets)}
+	}
+	c := groupACLChange{node: a.NodeID, listID: a.ListID}
+	switch {
+	case !regrant:
+		c.value = value(a.Privilege, subjects)
+	case len(others) == 0:
+		c.value = value(p.permission, subjects)
+	default:
+		c.value, c.split = value(a.Privilege, others), new(value(p.permission, groups))
+	}
+	return c, true
+}
+
+// withoutRepeats keeps the first of each subject: two versions of one CAT
+// become the same subject.
+func withoutRepeats(subjects []uint64) []uint64 {
+	var out []uint64
+	for _, s := range subjects {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// applyGroupACLLocked gives an ACL entry its new value and queues its sync;
+// a split-off entry follows it: between the two writes the node grants less,
+// not more.
+func (d *Datastore) applyGroupACLLocked(c groupACLChange, p *syncPlan) {
+	a := find(d.t.ACLs, aclAt(c.node, c.listID))
+	if a.Superseded == nil {
+		// The node has the committed value until an update reaches it,
+		// however many updates follow each other.
+		a.Superseded = new(a.aclValue)
+	}
+	a.aclValue = c.value
+	requestSync(a, d.nextRevLocked())
+	d.markLocked(dsdef.AttrNodeAclList)
+	p.add(c.node, d.aclSync(c.node, c.listID))
+	if c.split != nil {
+		id := d.nextListIDLocked()
+		d.t.ACLs = append(d.t.ACLs, aclEntry{NodeID: c.node, ListID: id, aclValue: *c.split, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
+		p.add(c.node, d.aclSync(c.node, id))
 	}
 }
 
-// pushACL pushes an ACL entry and commits it (:1568-1578, :2169-2185).
-func (d *Datastore) pushACL(nodeID datatype.NodeID, e dsdef.DatastoreACLEntryStruct) pushFn {
-	return func(ctx context.Context) error {
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.sync.SyncACL(ctx, nodeID, e); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			if markCommitted(d.t.ACLs, aclStatus, func(x aclEntry) bool { return x.NodeID == e.NodeId && x.ListID == e.ListId }) {
-				d.markLocked(dsdef.AttrNodeAclList)
-			}
-		})
+// catSubjects is the subject range of the CASE Authenticated Tags: the
+// CAT identifier and its version are the subject's low 32 bits.
+const catSubjects uint64 = 0xFFFFFFFD_0000_0000
+
+func catSubject(cat, version uint16) uint64 {
+	return catSubjects | uint64(cat)<<16 | uint64(version)
+}
+
+// namesGroup reports whether a subject is the group: its id in a Group
+// entry, its CAT in a CASE entry.
+func namesGroup(mode dsdef.DatastoreAccessControlEntryAuthModeEnum, subject uint64, group datatype.GroupID, cat spec.Nullable[uint16]) bool {
+	if mode == dsdef.DatastoreAccessControlEntryAuthModeGroup {
+		return subject == uint64(group)
 	}
+	return mode == dsdef.DatastoreAccessControlEntryAuthModeCase && !cat.Null && subject>>16 == catSubjects>>16|uint64(cat.Value)
+}
+
+func nullEqual[T comparable](a, b spec.Nullable[T]) bool {
+	if a.Null || b.Null {
+		return a.Null == b.Null
+	}
+	return a.Value == b.Value
 }
 
 // RemoveGroup removes a group: one not held, or of the administrator or
-// anchor CAT, is a ConstraintError. Mirrors :1585-1607.
+// anchor CAT, is a ConstraintError (JointFabricDatastore.cpp:2296-2317).
 func (d *Datastore) RemoveGroup(ctx context.Context, groupID datatype.GroupID) error {
 	return d.update(ctx, func() error {
 		i := d.groupIndexLocked(groupID)
 		if i < 0 {
 			return constraintError("group %d is not in the datastore", groupID)
 		}
-		if reservedCAT(d.t.Groups[i].GroupCat) { // :1596-1600
+		if reservedCAT(d.t.Groups[i].GroupCat) {
 			return constraintError("group %d: the administrator and anchor CATs are reserved", groupID)
 		}
 		d.t.Groups = slices.Delete(d.t.Groups, i, i+1)
@@ -526,7 +657,7 @@ func (d *Datastore) RemoveGroup(ctx context.Context, groupID datatype.GroupID) e
 }
 
 // UpdateEndpointForNode renames a node's endpoint; one not held is a
-// ConstraintError. Mirrors :1637-1649.
+// ConstraintError (JointFabricDatastore.cpp:2341-2353).
 func (d *Datastore) UpdateEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, name string) error {
 	return d.update(ctx, func() error {
 		i := slices.IndexFunc(d.t.Endpoints, func(e dsdef.DatastoreEndpointEntryStruct) bool {
@@ -542,135 +673,144 @@ func (d *Datastore) UpdateEndpointForNode(ctx context.Context, nodeID datatype.N
 }
 
 // AddGroupIDToEndpointForNode makes a node's endpoint a member of a group,
-// Pending: an endpoint or group not held is a ConstraintError, a
-// membership already held succeeds unchanged, a full list is refused.
-// When the node lacks the group's key set, a Pending key set entry is
-// added and pushed first; the membership is pushed and committed after.
-// Mirrors :1666-1757.
+// Pending until the node has it: an endpoint or group not held is a
+// ConstraintError, a full list is refused, a full sync queue BUSY. A
+// membership held succeeds unchanged; one being removed is added again.
+// The group's key set goes to the node first when it lacks it or is losing
+// it (JointFabricDatastore.cpp:2370-2452).
 func (d *Datastore) AddGroupIDToEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.addGroupIDToEndpointLocked(nodeID, endpointID, groupID, p) })
+	return d.do(ctx, func(p *syncPlan) error { return d.addGroupIDToEndpointLocked(nodeID, endpointID, groupID, p) })
 }
 
-func (d *Datastore) addGroupIDToEndpointLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID, p *[]pushFn) error {
-	if d.sync == nil { // :1668
+func (d *Datastore) addGroupIDToEndpointLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID, p *syncPlan) error {
+	if d.sync == nil {
 		return ErrNoSync
 	}
-	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil { // :1671
+	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil {
 		return err
 	}
 	gi := d.groupIndexLocked(groupID)
-	if gi < 0 { // :1673
+	if gi < 0 {
 		return constraintError("group %d is not in the datastore", groupID)
 	}
-	entry := dsdef.DatastoreEndpointGroupIDEntryStruct{NodeId: nodeID, EndpointId: endpointID, GroupId: groupID, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}}
-	if slices.ContainsFunc(d.t.EndpointGroupIDs, func(e dsdef.DatastoreEndpointGroupIDEntryStruct) bool { return sameEndpointGroup(e, entry) }) { // :1676-1682
+	at := groupAt(nodeID, endpointID, groupID)
+	held := find(d.t.EndpointGroupIDs, at)
+	if held != nil && !removing(held) {
 		return nil
 	}
-	if len(d.t.EndpointGroupIDs) >= MaxGroups { // :1684
+	if held == nil && len(d.t.EndpointGroupIDs) >= MaxGroups {
 		return ErrNoMemory
 	}
-	if g := d.t.Groups[gi]; !g.GroupKeySetId.Null && len(d.t.NodeKeySets) >= maxNodeKeySets &&
-		!slices.ContainsFunc(d.t.NodeKeySets, sameNodeKeySet(nodeID, g.GroupKeySetId.Value)) {
-		return fmt.Errorf("%w: NodeKeySetList is full", ErrNoMemory)
-	}
-	d.t.EndpointGroupIDs = append(d.t.EndpointGroupIDs, entry)
-	d.markLocked(dsdef.AttrEndpointGroupIdList)
-	if g := d.t.Groups[gi]; !g.GroupKeySetId.Null { // :1697-1746
-		ks := g.GroupKeySetId.Value
-		if !slices.ContainsFunc(d.t.NodeKeySets, sameNodeKeySet(nodeID, ks)) {
-			nks := dsdef.DatastoreNodeKeySetEntryStruct{NodeId: nodeID, GroupKeySetId: ks, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}}
-			d.t.NodeKeySets = append(d.t.NodeKeySets, nks)
-			d.markLocked(dsdef.AttrNodeKeySetList)
-			groupPush := d.pushEndpointGroup(nodeID, entry)
-			*p = append(*p, func(ctx context.Context) error {
-				if err := d.live(ctx); err != nil {
-					return err
-				}
-				// The key set entry stays Pending: the refresh finalises it
-				// (:1726-1727); the membership is pushed once it is there.
-				if err := d.sync.SyncNodeKeySet(ctx, nodeID, nks); err != nil {
-					return err
-				}
-				return groupPush(ctx)
-			})
-			return nil
+	var needs *uint16 // the key set the node gets with the membership
+	if ks := d.t.Groups[gi].GroupKeySetId; !ks.Null {
+		e := find(d.t.NodeKeySets, keySetAt(nodeID, ks.Value))
+		if e == nil && len(d.t.NodeKeySets) >= maxNodeKeySets {
+			return fmt.Errorf("%w: NodeKeySetList is full", ErrNoMemory)
+		}
+		if e == nil || removing(e) {
+			needs = new(ks.Value)
 		}
 	}
-	*p = append(*p, d.pushEndpointGroup(nodeID, entry)) // :1748-1756
-	return nil
-}
-
-// RemoveGroupIDFromEndpointForNode ends a node's endpoint's membership: it
-// goes DeletePending and is pushed, then erased; the node's key set entry
-// of the group's key set goes the same way. An endpoint not held is a
-// ConstraintError, a membership not held NotFound. Mirrors :1759-1827.
-func (d *Datastore) RemoveGroupIDFromEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.removeGroupIDFromEndpointLocked(nodeID, endpointID, groupID, p) })
-}
-
-func (d *Datastore) removeGroupIDFromEndpointLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID, p *[]pushFn) error {
-	if d.sync == nil { // :1761
-		return ErrNoSync
+	syncs := 1
+	if needs != nil {
+		syncs++
 	}
-	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil { // :1764
+	if err := d.roomLocked(nodeID, syncs); err != nil {
 		return err
 	}
-	key := dsdef.DatastoreEndpointGroupIDEntryStruct{NodeId: nodeID, EndpointId: endpointID, GroupId: groupID}
-	i := slices.IndexFunc(d.t.EndpointGroupIDs, func(e dsdef.DatastoreEndpointGroupIDEntryStruct) bool { return sameEndpointGroup(e, key) })
-	if i < 0 {
-		return notFoundStatus("group %d is not on endpoint %d of node 0x%016X", groupID, endpointID, nodeID) // :1826
+	if needs != nil {
+		d.addKeySetToNodeLocked(nodeID, *needs, p)
 	}
-	d.t.EndpointGroupIDs[i].StatusEntry.State = stateDeletePending // :1770
+	if held != nil {
+		requestSync(held, d.nextRevLocked())
+	} else {
+		var e groupEntry
+		e.NodeId, e.EndpointId, e.GroupId, e.StatusEntry.State = nodeID, endpointID, groupID, statePending
+		d.t.EndpointGroupIDs = append(d.t.EndpointGroupIDs, e)
+	}
+	drop(&d.t.GroupTombstones, at)
 	d.markLocked(dsdef.AttrEndpointGroupIdList)
-	e := d.t.EndpointGroupIDs[i]
-	*p = append(*p, func(ctx context.Context) error { // :1774-1789
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.sync.SyncEndpointGroupID(ctx, nodeID, e); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			if j := slices.IndexFunc(d.t.EndpointGroupIDs, func(x dsdef.DatastoreEndpointGroupIDEntryStruct) bool { return sameEndpointGroup(x, e) }); j >= 0 {
-				d.t.EndpointGroupIDs = slices.Delete(d.t.EndpointGroupIDs, j, j+1)
-				d.markLocked(dsdef.AttrEndpointGroupIdList)
-			}
-		})
-	})
-	if gi := d.groupIndexLocked(groupID); gi >= 0 && !d.t.Groups[gi].GroupKeySetId.Null { // :1791-1820
+	p.add(nodeID, d.groupSync(nodeID, endpointID, groupID, needs))
+	return nil
+}
+
+// addKeySetToNodeLocked gives the node a Pending entry of the key set, or
+// ends the removal of the one it has, and queues its sync.
+func (d *Datastore) addKeySetToNodeLocked(nodeID datatype.NodeID, ks uint16, p *syncPlan) {
+	at := keySetAt(nodeID, ks)
+	if held := find(d.t.NodeKeySets, at); held != nil {
+		requestSync(held, d.nextRevLocked())
+	} else {
+		var e nodeKeySetEntry
+		e.NodeId, e.GroupKeySetId, e.StatusEntry.State = nodeID, ks, statePending
+		d.t.NodeKeySets = append(d.t.NodeKeySets, e)
+	}
+	drop(&d.t.NodeKeySetTombstones, at)
+	d.markLocked(dsdef.AttrNodeKeySetList)
+	p.add(nodeID, d.keySetSync(nodeID, ks))
+}
+
+// RemoveGroupIDFromEndpointForNode ends a node's endpoint's membership and
+// takes the group's key set from the node after it, unless another of the
+// node's memberships uses it: both entries go DeletePending and are erased
+// once the node lost them. connectedhomeip takes the key set in every case
+// (src/app/server/JointFabricDatastore.cpp:2466-2481 at 043d5633). An endpoint not
+// held is a ConstraintError, a membership not held NotFound, a full sync
+// queue BUSY (JointFabricDatastore.cpp:2454-2501).
+func (d *Datastore) RemoveGroupIDFromEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID) error {
+	return d.do(ctx, func(p *syncPlan) error { return d.removeGroupIDFromEndpointLocked(nodeID, endpointID, groupID, p) })
+}
+
+func (d *Datastore) removeGroupIDFromEndpointLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, groupID datatype.GroupID, p *syncPlan) error {
+	if d.sync == nil {
+		return ErrNoSync
+	}
+	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil {
+		return err
+	}
+	held := find(d.t.EndpointGroupIDs, groupAt(nodeID, endpointID, groupID))
+	if held == nil {
+		return notFoundStatus("group %d is not on endpoint %d of node 0x%016X", groupID, endpointID, nodeID)
+	}
+	var keySet *nodeKeySetEntry
+	if gi := d.groupIndexLocked(groupID); gi >= 0 && !d.t.Groups[gi].GroupKeySetId.Null {
 		ks := d.t.Groups[gi].GroupKeySetId.Value
-		if j := slices.IndexFunc(d.t.NodeKeySets, sameNodeKeySet(nodeID, ks)); j >= 0 {
-			d.t.NodeKeySets[j].StatusEntry.State = stateDeletePending
-			d.markLocked(dsdef.AttrNodeKeySetList)
-			nks := d.t.NodeKeySets[j]
-			*p = append(*p, d.pushNodeKeySetRemoval(nodeID, nks, nks.NodeId, nks.GroupKeySetId))
+		if !d.keySetUsedLocked(nodeID, ks, func(e *groupEntry) bool { return e != held }) {
+			keySet = find(d.t.NodeKeySets, keySetAt(nodeID, ks))
 		}
+	}
+	syncs := 1
+	if keySet != nil {
+		syncs++
+	}
+	if err := d.roomLocked(nodeID, syncs); err != nil {
+		return err
+	}
+	requestRemoval(held)
+	d.markLocked(dsdef.AttrEndpointGroupIdList)
+	p.add(nodeID, d.groupSync(nodeID, endpointID, groupID, nil))
+	if keySet != nil {
+		requestRemoval(keySet)
+		d.markLocked(dsdef.AttrNodeKeySetList)
+		p.add(nodeID, d.keySetSync(nodeID, keySet.GroupKeySetId))
 	}
 	return nil
 }
 
-// pushNodeKeySetRemoval pushes the removal of a node's key set entry and
-// erases it (:1801-1815, :2307-2319).
-func (d *Datastore) pushNodeKeySetRemoval(nodeID datatype.NodeID, sent dsdef.DatastoreNodeKeySetEntryStruct, eraseNode datatype.NodeID, eraseID uint16) pushFn {
-	return func(ctx context.Context) error {
-		if err := d.live(ctx); err != nil {
-			return err
+// keySetUsedLocked reports whether a membership of the node among those
+// other matches, none on its way out, is of a group with the key set.
+func (d *Datastore) keySetUsedLocked(node datatype.NodeID, ks uint16, other func(*groupEntry) bool) bool {
+	return find(d.t.EndpointGroupIDs, func(e *groupEntry) bool {
+		if e.NodeId != node || removing(e) || !other(e) {
+			return false
 		}
-		if err := d.sync.SyncNodeKeySet(ctx, nodeID, sent); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			n := len(d.t.NodeKeySets)
-			d.t.NodeKeySets = slices.DeleteFunc(d.t.NodeKeySets, sameNodeKeySet(eraseNode, eraseID))
-			if len(d.t.NodeKeySets) != n {
-				d.markLocked(dsdef.AttrNodeKeySetList)
-			}
-		})
-	}
+		gi := d.groupIndexLocked(e.GroupId)
+		return gi >= 0 && nullEqual(d.t.Groups[gi].GroupKeySetId, spec.ValueOf(ks))
+	}) != nil
 }
 
 // nextListIDLocked is one above the highest list id of the bindings and
-// the ACL entries (GenerateAndAssignAUniqueListID, :1829-1851); when the
+// the ACL entries (JointFabricDatastore.cpp:2504-2525). When the
 // highest is 0xFFFF, the lowest id no entry holds — one always exists,
 // the two lists together hold at most MaxGroups + MaxACLs entries. The
 // fallback is the module's: max+1 would wrap to 0, which an entry may
@@ -703,275 +843,153 @@ func (d *Datastore) nextListIDLocked() uint16 {
 	return id
 }
 
-func optEqual[T comparable](a, b *T) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-	return *a == *b
-}
-
-// bindingMatches is BindingMatches (:1853-1906): node, group, endpoint and
-// cluster each absent on both or present and equal.
-func bindingMatches(a, b dsdef.DatastoreBindingTargetStruct) bool {
-	return optEqual(a.Node, b.Node) && optEqual(a.Group, b.Group) && optEqual(a.Endpoint, b.Endpoint) && optEqual(a.Cluster, b.Cluster)
-}
-
 // AddBindingToEndpointForNode adds a binding to a node's endpoint, Pending
-// with a new list id, pushes it and commits it: an endpoint not held is a
-// ConstraintError, a matching binding succeeds unchanged, a full list
-// (MaxGroups, as connectedhomeip bounds it) is refused. Mirrors
-// :1908-1953.
+// with a new list id until the node has it: an endpoint not held is a
+// ConstraintError, a full list (MaxGroups, as connectedhomeip bounds it) is
+// refused, a full sync queue BUSY. A binding of the same target succeeds
+// unchanged; one being removed is added again (JointFabricDatastore.cpp:2619-2670).
 func (d *Datastore) AddBindingToEndpointForNode(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, binding dsdef.DatastoreBindingTargetStruct) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.addBindingLocked(nodeID, endpointID, binding, p) })
+	return d.do(ctx, func(p *syncPlan) error { return d.addBindingLocked(nodeID, endpointID, binding, p) })
 }
 
-func (d *Datastore) addBindingLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, binding dsdef.DatastoreBindingTargetStruct, p *[]pushFn) error {
-	if d.sync == nil { // :1913
+func (d *Datastore) addBindingLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, binding dsdef.DatastoreBindingTargetStruct, p *syncPlan) error {
+	if d.sync == nil {
 		return ErrNoSync
 	}
-	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil { // :1916
+	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil {
 		return err
 	}
-	if slices.ContainsFunc(d.t.Bindings, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool { // :1919-1928
-		return e.NodeId == nodeID && e.EndpointId == endpointID && bindingMatches(e.Binding, binding)
-	}) {
+	with := bindingWith(nodeID, endpointID, binding)
+	held := find(d.t.Bindings, with)
+	if held != nil && !removing(held) {
 		return nil
 	}
-	if len(d.t.Bindings) >= MaxGroups { // :1930
-		return ErrNoMemory
+	if err := d.roomLocked(nodeID, 1); err != nil {
+		return err
 	}
-	entry := dsdef.DatastoreEndpointBindingEntryStruct{NodeId: nodeID, EndpointId: endpointID, Binding: binding.Clone(), ListId: d.nextListIDLocked(), StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}}
-	d.t.Bindings = append(d.t.Bindings, entry)
+	var listID uint16
+	if held != nil {
+		listID = held.ListId
+		requestSync(held, d.nextRevLocked())
+	} else {
+		if len(d.t.Bindings) >= MaxGroups {
+			return ErrNoMemory
+		}
+		listID = d.nextListIDLocked()
+		var e bindingEntry
+		e.NodeId, e.EndpointId, e.ListId, e.Binding, e.StatusEntry.State = nodeID, endpointID, listID, binding.Clone(), statePending
+		d.t.Bindings = append(d.t.Bindings, e)
+	}
+	drop(&d.t.BindingTombstones, with)
 	d.markLocked(dsdef.AttrEndpointBindingList)
-	*p = append(*p, func(ctx context.Context) error { // :1943-1952
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.pushBinding(ctx, nodeID, entry); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			if markCommitted(d.t.Bindings, bindingStatus, func(e dsdef.DatastoreEndpointBindingEntryStruct) bool {
-				return e.NodeId == nodeID && e.EndpointId == endpointID && e.ListId == entry.ListId
-			}) {
-				d.markLocked(dsdef.AttrEndpointBindingList)
-			}
-		})
-	})
+	p.add(nodeID, d.bindingSync(nodeID, endpointID, listID))
 	return nil
 }
 
 // RemoveBindingFromEndpointForNode removes a node's endpoint's binding: it
-// goes DeletePending, is pushed, then erased. An endpoint not held is a
-// ConstraintError, a binding not held ErrNotFound. Mirrors :1955-1986.
+// goes DeletePending and is erased once the node lost it
+// (JointFabricDatastore.cpp:2673-2692). An endpoint not held is a
+// ConstraintError, a binding not held ErrNotFound, a full sync queue BUSY.
 func (d *Datastore) RemoveBindingFromEndpointForNode(ctx context.Context, listID uint16, nodeID datatype.NodeID, endpointID datatype.EndpointNumber) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.removeBindingLocked(listID, nodeID, endpointID, p) })
+	return d.do(ctx, func(p *syncPlan) error { return d.removeBindingLocked(listID, nodeID, endpointID, p) })
 }
 
-func (d *Datastore) removeBindingLocked(listID uint16, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, p *[]pushFn) error {
-	if d.sync == nil { // :1958
+func (d *Datastore) removeBindingLocked(listID uint16, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, p *syncPlan) error {
+	if d.sync == nil {
 		return ErrNoSync
 	}
-	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil { // :1961
+	if err := d.hasEndpointLocked(nodeID, endpointID); err != nil {
 		return err
 	}
-	match := func(e dsdef.DatastoreEndpointBindingEntryStruct) bool {
-		return e.NodeId == nodeID && e.ListId == listID && e.EndpointId == endpointID
+	held := find(d.t.Bindings, bindingAt(nodeID, endpointID, listID))
+	if held == nil {
+		return ErrNotFound
 	}
-	i := slices.IndexFunc(d.t.Bindings, match)
-	if i < 0 {
-		return ErrNotFound // :1985
+	if err := d.roomLocked(nodeID, 1); err != nil {
+		return err
 	}
-	d.t.Bindings[i].StatusEntry.State = stateDeletePending // :1967
+	requestRemoval(held)
 	d.markLocked(dsdef.AttrEndpointBindingList)
-	e := d.t.Bindings[i]
-	*p = append(*p, func(ctx context.Context) error { // :1970-1981
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.pushBinding(ctx, nodeID, e); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			n := len(d.t.Bindings)
-			d.t.Bindings = slices.DeleteFunc(d.t.Bindings, match)
-			if len(d.t.Bindings) != n {
-				d.markLocked(dsdef.AttrEndpointBindingList)
-			}
-		})
-	})
+	p.add(nodeID, d.bindingSync(nodeID, endpointID, listID))
 	return nil
 }
 
-// pushBinding carries one binding entry to its node as the endpoint's
-// whole list (SyncEndpointBindings), merged as connectedhomeip's
-// jf-admin-app delegate merges the one entry chip's datastore hands it
-// (examples/jf-admin-app/linux/JFADatastoreSync.cpp:1706-1757 at
-// 6170af84): the endpoint's current bindings are fetched (:1717-1719), a
-// DeletePending entry removes the entries whose target matches
-// (:1731-1741, the fields BindingMatches compares), any other entry is
-// appended (:1744 — unconditionally there; here not when the list holds a
-// matching one already, see below), and the list is written (:1747). A fetch that fails is
-// the push's error, so the entry stays Pending or DeletePending for the
-// next RefreshNode — jf-admin-app writes the one entry over an empty list
-// instead (:1726-1730 at 6170af84), which would drop the node's other
-// bindings. chip's datastore pushes the one entry through the delegate's
-// single-entry overload (JointFabricDatastore.cpp:1944, :1970 at
-// 6170af84) and leaves the merge to the delegate; here the module merges,
-// so every host writes a list and the port has no single-entry write
-// (owner decision 2026-11-06). The fetch, the merge and the write run
-// under the node's binding lock, so two pushes to one endpoint — a host
-// call beside a command's push, or two commands' — cannot both merge into
-// the list read before the other wrote, and neither can a push and the
-// refresh's whole-list write (syncBindingsOfNode); jf-admin-app's
-// fetch-then-write has the same race in principle, two SyncNode calls in
-// flight each fetching before either wrote (JFADatastoreSync.cpp:1706-1757
-// at 6170af84).
-func (d *Datastore) pushBinding(ctx context.Context, nodeID datatype.NodeID, e dsdef.DatastoreEndpointBindingEntryStruct) error {
-	unlock, err := d.lockNodeBindings(ctx, nodeID)
-	if err != nil {
-		return fmt.Errorf("binding list of node %d endpoint %d: %w", nodeID, e.EndpointId, err)
-	}
-	defer unlock()
-	if err := d.live(ctx); err != nil { // the push waited behind the lock across a wipe
-		return err
-	}
-	current, err := d.sync.FetchEndpointBindingList(ctx, nodeID, e.EndpointId)
-	if err != nil {
-		return fmt.Errorf("FetchEndpointBindingList: %w", err)
-	}
-	merged := make([]dsdef.DatastoreEndpointBindingEntryStruct, 0, len(current)+1)
-	if e.StatusEntry.State == stateDeletePending {
-		for _, c := range current {
-			if !bindingMatches(c.Binding, e.Binding) {
-				merged = append(merged, c)
-			}
-		}
-	} else {
-		// A refresh the push waited behind on the lock may have written
-		// the entry with the node's whole list already: the push is then
-		// done, and appending would hold it twice (review II,
-		// R2-P1-dr-rest-04).
-		if slices.ContainsFunc(current, func(c dsdef.DatastoreEndpointBindingEntryStruct) bool { return bindingMatches(c.Binding, e.Binding) }) {
-			return nil
-		}
-		merged = append(append(merged, current...), e)
-	}
-	if err := d.sync.SyncEndpointBindings(ctx, nodeID, e.EndpointId, merged); err != nil {
-		return fmt.Errorf("SyncEndpointBindings: %w", err)
-	}
-	return nil
-}
-
-func nullEqual[T comparable](a, b spec.Nullable[T]) bool {
-	if a.Null || b.Null {
-		return a.Null == b.Null
-	}
-	return a.Value == b.Value
-}
-
-// aclTargetMatches is ACLTargetMatches (:1988-2029).
-func aclTargetMatches(a, b dsdef.DatastoreAccessControlTargetStruct) bool {
-	return nullEqual(a.Cluster, b.Cluster) && nullEqual(a.Endpoint, b.Endpoint) && nullEqual(a.DeviceType, b.DeviceType)
-}
-
-// aclMatches is ACLMatches (:2031-2100): privilege, auth mode, and the
-// subjects and targets in order, a null list as an empty one.
-func aclMatches(a aclEntry, b dsdef.DatastoreAccessControlEntryStruct) bool {
-	if a.Privilege != b.Privilege || a.AuthMode != b.AuthMode {
-		return false
-	}
-	var subjects []uint64
-	if !b.Subjects.Null {
-		subjects = b.Subjects.Value
-	}
-	if !slices.Equal(a.Subjects, subjects) {
-		return false
-	}
-	var targets []dsdef.DatastoreAccessControlTargetStruct
-	if !b.Targets.Null {
-		targets = b.Targets.Value
-	}
-	return slices.EqualFunc(a.Targets, targets, aclTargetMatches)
-}
-
-// AddACLToNode adds an ACL entry to a node, Pending with a new list id,
-// pushes it and commits it: a node not held is a ConstraintError, a
-// matching entry succeeds unchanged, a full list is refused. Mirrors
-// :2102-2186.
+// AddACLToNode adds an ACL entry to a node, Pending with a new list id
+// until the node has it: a node not held is a ConstraintError, a full list
+// is refused, a full sync queue BUSY. An entry of the same value — subjects
+// and targets in any order, as the node matches it — succeeds unchanged;
+// one being removed is added again (JointFabricDatastore.cpp:3107-3187).
 func (d *Datastore) AddACLToNode(ctx context.Context, nodeID datatype.NodeID, entry dsdef.DatastoreAccessControlEntryStruct) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.addACLLocked(nodeID, entry, p) })
+	return d.do(ctx, func(p *syncPlan) error { return d.addACLLocked(nodeID, entry, p) })
 }
 
-func (d *Datastore) addACLLocked(nodeID datatype.NodeID, entry dsdef.DatastoreAccessControlEntryStruct, p *[]pushFn) error {
-	if d.sync == nil { // :2106
+func (d *Datastore) addACLLocked(nodeID datatype.NodeID, entry dsdef.DatastoreAccessControlEntryStruct, p *syncPlan) error {
+	if d.sync == nil {
 		return ErrNoSync
 	}
-	if d.nodeIndexLocked(nodeID) < 0 { // :2109, IsNodeIdInNodeInformationEntries :1623-1635
+	if d.nodeIndexLocked(nodeID) < 0 {
 		return constraintError("node 0x%016X is not in the datastore", nodeID)
 	}
-	if slices.ContainsFunc(d.t.ACLs, func(a aclEntry) bool { return a.NodeID == nodeID && aclMatches(a, entry) }) { // :2112-2120
+	value := aclValueOf(entry)
+	held := find(d.t.ACLs, func(e *aclEntry) bool { return e.NodeID == nodeID && e.equal(value) })
+	if held != nil && !removing(held) {
 		return nil
 	}
-	if len(d.t.ACLs) >= MaxACLs { // :2122
-		return ErrNoMemory
+	if err := d.roomLocked(nodeID, 1); err != nil {
+		return err
 	}
-	a := aclEntry{NodeID: nodeID, Privilege: entry.Privilege, AuthMode: entry.AuthMode, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}}
-	if !entry.Subjects.Null {
-		a.Subjects = slices.Clone(entry.Subjects.Value)
+	var listID uint16
+	if held != nil {
+		listID = held.ListID
+		requestSync(held, d.nextRevLocked())
+	} else {
+		if len(d.t.ACLs) >= MaxACLs {
+			return ErrNoMemory
+		}
+		listID = d.nextListIDLocked()
+		d.t.ACLs = append(d.t.ACLs, aclEntry{NodeID: nodeID, ListID: listID, aclValue: value, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}})
 	}
-	if !entry.Targets.Null {
-		a.Targets = slices.Clone(entry.Targets.Value)
-	}
-	a.ListID = d.nextListIDLocked() // :2151
-	d.t.ACLs = append(d.t.ACLs, a)
+	drop(&d.t.ACLTombstones, func(t *aclEntry) bool { return t.NodeID == nodeID && t.stands(value) })
 	d.markLocked(dsdef.AttrNodeAclList)
-	*p = append(*p, d.pushACL(nodeID, a.encode())) // :2157-2185
+	p.add(nodeID, d.aclSync(nodeID, listID))
 	return nil
 }
 
-// RemoveACLFromNode removes a node's ACL entry: it goes DeletePending, its
-// ids are pushed with that state, then it is erased. A node not held is a
-// ConstraintError, an entry not held ErrNotFound. Mirrors :2188-2223.
-func (d *Datastore) RemoveACLFromNode(ctx context.Context, listID uint16, nodeID datatype.NodeID) error {
-	return d.do(ctx, func(p *[]pushFn) error { return d.removeACLLocked(listID, nodeID, p) })
+// stands reports whether v is the entry's value or the one it supersedes.
+func (e *aclEntry) stands(v aclValue) bool {
+	return e.equal(v) || (e.Superseded != nil && e.Superseded.equal(v))
 }
 
-func (d *Datastore) removeACLLocked(listID uint16, nodeID datatype.NodeID, p *[]pushFn) error {
-	if d.sync == nil { // :2190
+// RemoveACLFromNode removes a node's ACL entry: it goes DeletePending and is
+// erased once the node lost it (JointFabricDatastore.cpp:3189-3206). A node
+// not held is a ConstraintError, an entry not held ErrNotFound, a full sync
+// queue BUSY.
+func (d *Datastore) RemoveACLFromNode(ctx context.Context, listID uint16, nodeID datatype.NodeID) error {
+	return d.do(ctx, func(p *syncPlan) error { return d.removeACLLocked(listID, nodeID, p) })
+}
+
+func (d *Datastore) removeACLLocked(listID uint16, nodeID datatype.NodeID, p *syncPlan) error {
+	if d.sync == nil {
 		return ErrNoSync
 	}
-	if d.nodeIndexLocked(nodeID) < 0 { // :2193
+	if d.nodeIndexLocked(nodeID) < 0 {
 		return constraintError("node 0x%016X is not in the datastore", nodeID)
 	}
-	match := func(a aclEntry) bool { return a.NodeID == nodeID && a.ListID == listID }
-	i := slices.IndexFunc(d.t.ACLs, match)
-	if i < 0 {
-		return ErrNotFound // :2222
+	held := find(d.t.ACLs, aclAt(nodeID, listID))
+	if held == nil {
+		return ErrNotFound
 	}
-	d.t.ACLs[i].StatusEntry.State = stateDeletePending // :2199
+	if err := d.roomLocked(nodeID, 1); err != nil {
+		return err
+	}
+	requestRemoval(held)
 	d.markLocked(dsdef.AttrNodeAclList)
-	sent := dsdef.DatastoreACLEntryStruct{NodeId: nodeID, ListId: listID, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateDeletePending}} // :2203-2206
-	*p = append(*p, func(ctx context.Context) error {
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.sync.SyncACL(ctx, nodeID, sent); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			n := len(d.t.ACLs)
-			d.t.ACLs = slices.DeleteFunc(d.t.ACLs, match)
-			if len(d.t.ACLs) != n {
-				d.markLocked(dsdef.AttrNodeAclList)
-			}
-		})
-	})
+	p.add(nodeID, d.aclSync(nodeID, listID))
 	return nil
 }
 
 // groupMembersLocked are the nodes of the group's memberships, ascending
-// (connectedhomeip collects them in an unordered_set, :2230-2237).
+// (connectedhomeip leaves the order open, JointFabricDatastore.cpp:3223-3234).
 func (d *Datastore) groupMembersLocked(groupID datatype.GroupID) []datatype.NodeID {
 	var nodes []datatype.NodeID
 	for _, e := range d.t.EndpointGroupIDs {
@@ -989,7 +1007,7 @@ func (d *Datastore) groupMembersLocked(groupID datatype.GroupID) []datatype.Node
 func (d *Datastore) nodeKeySetRoomLocked(groupID datatype.GroupID, ks uint16) error {
 	n := len(d.t.NodeKeySets)
 	for _, nodeID := range d.groupMembersLocked(groupID) {
-		if !slices.ContainsFunc(d.t.NodeKeySets, sameNodeKeySet(nodeID, ks)) {
+		if find(d.t.NodeKeySets, keySetAt(nodeID, ks)) == nil {
 			n++
 		}
 	}
@@ -999,69 +1017,46 @@ func (d *Datastore) nodeKeySetRoomLocked(groupID datatype.GroupID, ks uint16) er
 	return nil
 }
 
-// addNodeKeySetEntryLocked gives each member of the group without one a
-// Pending key set entry of ks and pushes it. Mirrors AddNodeKeySetEntry
-// (:2225-2280).
-func (d *Datastore) addNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16, p *[]pushFn) error {
-	if d.sync == nil { // :2227
-		return ErrNoSync
-	}
+// addNodeKeySetEntryLocked gives each member of the group the key set,
+// except one that has it and is not losing it (JointFabricDatastore.cpp:3236-3270).
+func (d *Datastore) addNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16, p *syncPlan) {
 	for _, nodeID := range d.groupMembersLocked(groupID) {
-		if slices.ContainsFunc(d.t.NodeKeySets, sameNodeKeySet(nodeID, ks)) {
+		if held := find(d.t.NodeKeySets, keySetAt(nodeID, ks)); held == nil || removing(held) {
+			d.addKeySetToNodeLocked(nodeID, ks, p)
+		}
+	}
+}
+
+// removeNodeKeySetEntryLocked takes the key set from every member of the
+// group that has it (JointFabricDatastore.cpp:3272-3289) and has no membership of another group with
+// it, which connectedhomeip leaves to the caller
+// (src/app/server/JointFabricDatastore.cpp:3274 at 043d5633).
+func (d *Datastore) removeNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16, p *syncPlan) {
+	for _, nodeID := range d.groupMembersLocked(groupID) {
+		held := find(d.t.NodeKeySets, keySetAt(nodeID, ks))
+		if held == nil || d.keySetUsedLocked(nodeID, ks, func(e *groupEntry) bool { return e.GroupId != groupID }) {
 			continue
 		}
-		e := dsdef.DatastoreNodeKeySetEntryStruct{NodeId: nodeID, GroupKeySetId: ks, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: statePending}}
-		d.t.NodeKeySets = append(d.t.NodeKeySets, e)
+		requestRemoval(held)
 		d.markLocked(dsdef.AttrNodeKeySetList)
-		*p = append(*p, d.pushNodeKeySet(nodeID, e))
+		p.add(nodeID, d.keySetSync(nodeID, ks))
 	}
-	return nil
-}
-
-// pushNodeKeySet pushes a node's key set entry and commits it (:2268-2275).
-func (d *Datastore) pushNodeKeySet(nodeID datatype.NodeID, e dsdef.DatastoreNodeKeySetEntryStruct) pushFn {
-	return func(ctx context.Context) error {
-		if err := d.live(ctx); err != nil {
-			return err
-		}
-		if err := d.sync.SyncNodeKeySet(ctx, nodeID, e); err != nil {
-			return err
-		}
-		return d.commit(ctx, func() {
-			if markCommitted(d.t.NodeKeySets, nodeKeySetStatus, sameNodeKeySet(nodeID, e.GroupKeySetId)) {
-				d.markLocked(dsdef.AttrNodeKeySetList)
-			}
-		})
-	}
-}
-
-// removeNodeKeySetEntryLocked pushes the removal of the first key set entry
-// of ks that a member of the group holds, a zero entry, and erases it once
-// pushed; none is ErrNotFound. Mirrors RemoveNodeKeySetEntry (:2282-2327).
-func (d *Datastore) removeNodeKeySetEntryLocked(groupID datatype.GroupID, ks uint16, p *[]pushFn) error {
-	members := d.groupMembersLocked(groupID)
-	for _, e := range d.t.NodeKeySets {
-		if e.GroupKeySetId == ks && slices.Contains(members, e.NodeId) {
-			*p = append(*p, d.pushNodeKeySetRemoval(e.NodeId, dsdef.DatastoreNodeKeySetEntryStruct{}, e.NodeId, ks))
-			return nil
-		}
-	}
-	return ErrNotFound
 }
 
 // ForceAddNodeKeySetEntry adds a Committed key set entry for a node — the
-// administrator's own (ForceAddNodeKeySetEntry :2364-2373, called by the
-// administrator application, JFAManager.cpp:182).
+// administrator's own (JointFabricDatastore.cpp:3319-3328).
 func (d *Datastore) ForceAddNodeKeySetEntry(ctx context.Context, ks uint16, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
-		d.t.NodeKeySets = append(d.t.NodeKeySets, dsdef.DatastoreNodeKeySetEntryStruct{NodeId: nodeID, GroupKeySetId: ks, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}})
+		var e nodeKeySetEntry
+		e.NodeId, e.GroupKeySetId, e.StatusEntry.State = nodeID, ks, stateCommitted
+		d.t.NodeKeySets = append(d.t.NodeKeySets, e)
 		d.markLocked(dsdef.AttrNodeKeySetList)
 		return nil
 	})
 }
 
 // addEndpointEntry adds a node's endpoint (TestAddEndpointEntry,
-// :2352-2362); the refresh adds them otherwise.
+// JointFabricDatastore.cpp:3307-3317); the refresh adds them otherwise.
 func (d *Datastore) addEndpointEntry(ctx context.Context, endpointID datatype.EndpointNumber, nodeID datatype.NodeID, name string) {
 	_ = d.update(ctx, func() error {
 		d.t.Endpoints = append(d.t.Endpoints, dsdef.DatastoreEndpointEntryStruct{EndpointId: endpointID, NodeId: nodeID, FriendlyName: name})
@@ -1072,7 +1067,7 @@ func (d *Datastore) addEndpointEntry(ctx context.Context, endpointID datatype.En
 
 // commandError is the status a command answers for an operation's error:
 // an IM status as it is, any other FAILURE (ClusterStatusCode(CHIP_ERROR),
-// StatusCode.cpp:41-62; joint-fabric-datastore-server.cpp :307-311 and
+// src/protocols/interaction_model/StatusCode.cpp:41-63; joint-fabric-datastore-server.cpp:309-312 and
 // the like).
 func commandError(err error) error {
 	if err == nil {

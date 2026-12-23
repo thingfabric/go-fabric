@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/boolean-state/BooleanStateServerTest.ts
-// at 862ad75f, "enables the ChangeEvent feature by default"; the emission
+// at effbe2151, "enables the ChangeEvent feature by default"; the emission
 // is bridge:TestBooleanStateChangeEvent and TestSourcedServersEmitOncePerChange.
 //
 // matter.js adds a ContactSensorDevice and finds the StateChange event on
@@ -22,7 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestBooleanStateServerParityMatterJS ports :12-17.
+// TestBooleanStateServerParityMatterJS ports BooleanStateServerTest.ts:12-17.
 func TestBooleanStateServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("enables the ChangeEvent feature by default", func(t *testing.T) {

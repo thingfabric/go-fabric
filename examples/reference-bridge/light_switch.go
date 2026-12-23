@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to support/chip-testing/src/LightSwitchTestInstance.ts (matter.js) — pin lifts are followed function by function.
 
 package main
 
@@ -27,12 +29,12 @@ import (
 // --light-switch (TESTING ONLY): an On/Off Light Switch for the binding
 // certification cases (TC-BIND-2.1, TC-BIND-2.3), after matter.js's cert
 // light switch (support/chip-testing/src/LightSwitchTestInstance.ts at
-// db91886c): the device type with its Binding server and OnOff client,
+// effbe2151): the device type with its Binding server and OnOff client,
 // whose entries the node's binding manager resolves (node.Node.Bindings),
 // and the app-pipe command SendOnOffToBindings that has it send OnOff On or
 // Off to every target its Binding attribute names — matter.js's
 // backchannel sendOnOffToBindings (packages/testing/src/device/
-// backchannel.ts:172-176), which the cases' trigger(dut, "on"|"off")
+// backchannel.ts:182-186), which the cases' trigger(dut, "on"|"off")
 // sends (support/chip-testing/test/cert/tc-bind-support.ts:600-606).
 //
 // The flag turns on the node's client stack (node.Config.Client) the
@@ -41,9 +43,8 @@ import (
 // composition — and the PICS slices and goldens the chip-tool leg holds it
 // to — does not move.
 
-// lightSwitchResolutionTimeout is how long a binding entry may take to
-// resolve before a send through it fails (RESOLUTION_TIMEOUT,
-// LightSwitchTestInstance.ts:38-39).
+// lightSwitchResolutionTimeout bounds the wait of a send for binding entries
+// still without a peer (RESOLUTION_TIMEOUT, LightSwitchTestInstance.ts:38-39).
 const lightSwitchResolutionTimeout = 30 * time.Second
 
 // lightSwitchResolutionPoll is the poll of an unresolved entry
@@ -88,7 +89,7 @@ func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID datatype.End
 		return errors.New("the light switch has no endpoint yet")
 	}
 	if endpointID != ep {
-		return fmt.Errorf("the light switch sends bound commands from endpoint %d, not %d", ep, endpointID)
+		return fmt.Errorf("endpoint %d is the light switch, not %d", ep, endpointID)
 	}
 	var cmd spec.RequestPayload
 	switch command {
@@ -112,7 +113,7 @@ func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID datatype.End
 		}
 	}
 	if len(failures) > 0 {
-		return fmt.Errorf("OnOff.%s failed for %d of %d binding targets: %w", command, len(failures), len(targets), errors.Join(failures...))
+		return fmt.Errorf("OnOff.%s: %d failures among %d targets: %w", command, len(failures), len(targets), errors.Join(failures...))
 	}
 	return nil
 }
@@ -176,7 +177,7 @@ func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep datatype.Endpoi
 			return targets, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("binding entries %s did not resolve within %s", strings.Join(unresolved, ", "), lightSwitchResolutionTimeout)
+			return nil, fmt.Errorf("no peer for the binding entries %s after %s", strings.Join(unresolved, ", "), lightSwitchResolutionTimeout)
 		}
 		select {
 		case <-ctx.Done():
@@ -186,10 +187,9 @@ func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep datatype.Endpoi
 	}
 }
 
-// entryKey identifies a binding entry by every field that makes it a
-// distinct target (entryKey, LightSwitchTestInstance.ts:65-68): fabric,
-// node, group, endpoint and cluster, an absent field empty
-// ([mattercore.BindingKey]).
+// entryKey makes two binding entries equal that lead to one target: the key
+// has fabric, node, group, endpoint and cluster, empty where an entry has none
+// ([mattercore.BindingKey]; entryKey, LightSwitchTestInstance.ts:65-68).
 func entryKey(e bindingdef.TargetStruct) string { return mattercore.BindingKey(e) }
 
 // attachLightSwitch observes the node's binding manager for the switch,
@@ -211,7 +211,7 @@ func attachLightSwitch(s *demoLightSwitch, n *node.Node) {
 		k := resolutionKey{r.SourceEndpoint, entryKey(r.Entry)}
 		s.mu.Lock()
 		// Only the resolution it replaced: a later one for the same entry
-		// stays (:152-157); a group resolution carries no peer to tell.
+		// stays (LightSwitchTestInstance.ts:152-157); a group resolution carries no peer to tell.
 		if cur, ok := s.resolved[k]; ok && cur.Kind == r.Kind && cur.Peer == r.Peer {
 			delete(s.resolved, k)
 		}

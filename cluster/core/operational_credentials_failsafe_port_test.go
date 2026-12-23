@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -27,7 +27,7 @@ import (
 // until #64 it answered FailsafeRequired, and AddNOC's re-stamp was a
 // second port a host could leave out. chip's guard is unconditional —
 // OperationalCredentialsCluster.cpp:341 (CSRRequest), :472 (AddNOC), :640
-// (UpdateNOC), :760 (AddTrustedRootCertificate) at 6170af84,
+// (UpdateNOC), :760 (AddTrustedRootCertificate) at 043d5633,
 // `VerifyOrExit(failSafeContext.IsFailSafeArmed(…), … Status::FailsafeRequired)`.
 func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 	t.Parallel()
@@ -119,5 +119,27 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 				t.Fatalf("%s with a disarmed fail-safe port = %v, want FailsafeRequired (0xCA)", tc.name, err)
 			}
 		})
+	}
+}
+
+// TestZeroFailSafeControlArmsNothing: a control no server made never says it
+// armed a fail-safe. The node keeps a PASE session only when its arm
+// succeeded, so a silent nil would leave one without a fail-safe
+// (R2-P3-pase-03).
+func TestZeroFailSafeControlArmsNothing(t *testing.T) {
+	t.Parallel()
+	for name, arm := range map[string]func(c *core.FailSafeControl) error{
+		"ArmOnPaseSession": func(c *core.FailSafeControl) error { return c.ArmOnPaseSession(context.Background(), 1) },
+		"ArmFailSafeFor":   func(c *core.FailSafeControl) error { return c.ArmFailSafeFor(context.Background(), 60, 0) },
+	} {
+		var err error
+		panicked := func() (p bool) {
+			defer func() { p = recover() != nil }()
+			err = arm(&core.FailSafeControl{})
+			return false
+		}()
+		if !panicked && err == nil {
+			t.Errorf("%s of a zero control succeeded", name)
+		}
 	}
 }

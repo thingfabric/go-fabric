@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package netinfra_test
 
@@ -20,8 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The chip cases of src/app/clusters/wifi-network-management-server/tests/
-// TestWiFiNetworkManagementCluster.cpp at 043d5633, ported by meaning: the
+// A port of connectedhomeip src/app/clusters/wifi-network-management-server/tests/
+// TestWiFiNetworkManagementCluster.cpp at 043d5633, by meaning: the
 // cluster is the server built by NewWiFiManagement, chip's ClusterTester
 // reads become MatterRead, its dirty list the change reports, its subject
 // descriptor the request context.
@@ -48,7 +48,7 @@ func readNullable(t *testing.T, s *netinfra.WiFiManagementServer, attrID datatyp
 	return v
 }
 
-// TestWiFiNetworkManagementCluster_AttributeListTest is :58-65.
+// TestWiFiNetworkManagementCluster_AttributeListTest is TestWiFiNetworkManagementCluster.cpp:58-65.
 func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 	t.Parallel()
 	got := clusterAttributes(newWiFi(t))
@@ -57,7 +57,7 @@ func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 	}
 }
 
-// TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest is :67-76.
+// TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest is TestWiFiNetworkManagementCluster.cpp:67-76.
 func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -76,7 +76,7 @@ func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	}
 }
 
-// TestWiFiNetworkManagementCluster_InitialStateHasNoCredentials is :78-91.
+// TestWiFiNetworkManagementCluster_InitialStateHasNoCredentials is TestWiFiNetworkManagementCluster.cpp:78-91.
 func TestWiFiNetworkManagementCluster_InitialStateHasNoCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -91,7 +91,7 @@ func TestWiFiNetworkManagementCluster_InitialStateHasNoCredentials(t *testing.T)
 	}
 }
 
-// TestWiFiNetworkManagementCluster_SetNetworkCredentials is :93-120.
+// TestWiFiNetworkManagementCluster_SetNetworkCredentials is TestWiFiNetworkManagementCluster.cpp:93-120.
 func TestWiFiNetworkManagementCluster_SetNetworkCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -117,7 +117,7 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentials(t *testing.T) {
 	}
 }
 
-// TestWiFiNetworkManagementCluster_ClearNetworkCredentials is :122-157.
+// TestWiFiNetworkManagementCluster_ClearNetworkCredentials is TestWiFiNetworkManagementCluster.cpp:122-157.
 func TestWiFiNetworkManagementCluster_ClearNetworkCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -149,7 +149,7 @@ func TestWiFiNetworkManagementCluster_ClearNetworkCredentials(t *testing.T) {
 }
 
 // TestWiFiNetworkManagementCluster_SetNetworkCredentialsValidation is
-// :159-189.
+// TestWiFiNetworkManagementCluster.cpp:159-189.
 func TestWiFiNetworkManagementCluster_SetNetworkCredentialsValidation(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -181,7 +181,7 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentialsValidation(t *testing
 }
 
 // TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChange
-// is :191-211, with the real-time rule of WiFiNetworkManagementCluster.cpp:
+// is TestWiFiNetworkManagementCluster.cpp:191-211, with the real-time rule of WiFiNetworkManagementCluster.cpp:
 // 94-99: one past the last surrogate, or the real time in milliseconds when
 // that is later.
 func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChange(t *testing.T) {
@@ -214,7 +214,7 @@ func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChan
 }
 
 // TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCaseSession
-// is :213-228; a group message is not CASE either.
+// is TestWiFiNetworkManagementCluster.cpp:213-228; a group message is not CASE either.
 func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCaseSession(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -228,7 +228,7 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCaseSessio
 }
 
 // TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCredentials
-// is :230-241.
+// is TestWiFiNetworkManagementCluster.cpp:230-241.
 func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
@@ -238,7 +238,7 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCredential
 }
 
 // TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess is
-// :243-261.
+// TestWiFiNetworkManagementCluster.cpp:243-261.
 func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)

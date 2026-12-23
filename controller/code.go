@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller
 
@@ -25,7 +25,7 @@ var ErrPairingCode = errors.New("controller: pairing code")
 // PairingCode is a decoded onboarding payload: a QR code ("MT:…") or a
 // manual pairing code (11 or 21 digits) — matter.js's QrCodeData and
 // ManualPairingData (packages/types/src/schema/PairingCodeSchema.ts:106-116,
-// :409-421 at db91886c).
+// :409-421 at effbe2151).
 type PairingCode struct {
 	// Manual is true for a manual pairing code, false for a QR code.
 	Manual bool
@@ -69,7 +69,7 @@ func ValidatePasscode(passcode uint32) error {
 // pairing code (11 or 21 digits; other characters are ignored), with
 // matter.js's validation: QrPairingCodeCodec.decode and
 // ManualPairingCodeCodec.decode (PairingCodeSchema.ts:330-345, :461-493 at
-// db91886c), each validating the passcode and the vendor and product
+// effbe2151), each validating the passcode and the vendor and product
 // identity. A code it refuses is [ErrPairingCode].
 func ParsePairingCode(code string) (PairingCode, error) {
 	code = strings.TrimSpace(code)
@@ -96,7 +96,7 @@ func ParsePairingCode(code string) (PairingCode, error) {
 // Identifier is the DNS-SD (or BLE) selector of the device the code names:
 // its long discriminator for a QR code, its short one for a manual code —
 // the identifier matter.js's commissionNode discovers by
-// (CommissioningController.ts:465-503 at db91886c).
+// (CommissioningController.ts:465-503 at effbe2151).
 func (p PairingCode) Identifier() DiscoveryIdentifier {
 	if p.Manual {
 		return discovery.ByShortDiscriminator(uint8(p.Discriminator)) //nolint:gosec // a manual code's 4-bit discriminator
@@ -106,7 +106,7 @@ func (p PairingCode) Identifier() DiscoveryIdentifier {
 
 // DefaultDiscoveryTimeout bounds [Controller.Discover] when its timeout is
 // 0 — matter.js discoverCommissionableDevices' Minutes(15)
-// (CommissioningController.ts:918-922 at db91886c).
+// (CommissioningController.ts:918-922 at effbe2151).
 const DefaultDiscoveryTimeout = 15 * time.Minute
 
 // Discover searches DNS-SD for the commissionable devices id selects
@@ -115,7 +115,7 @@ const DefaultDiscoveryTimeout = 15 * time.Minute
 // each once, in the order they answered — matter.js
 // CommissioningController.discoverCommissionableDevices
 // (CommissioningController.ts:918-931, runDiscoverCommissionableDevices
-// :84-116 at db91886c; a ContinuousDiscovery, Peers.discover,
+// :84-116 at effbe2151; a ContinuousDiscovery, Peers.discover,
 // packages/node/src/node/client/Peers.ts:210-212). The end of the
 // search's time or of ctx is no error; a closed controller is.
 func (c *Controller) Discover(ctx context.Context, id DiscoveryIdentifier, timeout time.Duration) ([]client.Device, error) {
@@ -129,7 +129,7 @@ type DiscoverOptions struct {
 	// Peers.locate, whose InstanceDiscovery takes the first node found as
 	// its result and stops (packages/node/src/node/client/Peers.ts:195-200,
 	// packages/node/src/behavior/system/controller/discovery/
-	// InstanceDiscovery.ts:25-31 at db91886c), as commissionNode's
+	// InstanceDiscovery.ts:25-31 at effbe2151), as commissionNode's
 	// discovery by identifier stops at the first device
 	// (CommissioningController.ts:465-503). None before timeout is an
 	// empty result, as for a full search.

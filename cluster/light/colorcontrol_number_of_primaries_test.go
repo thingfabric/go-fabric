@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package light_test
 
@@ -17,7 +17,7 @@ import (
 // TestColorControlServer_NumberOfPrimaries_Null verifies that
 // ColorControlServer.MatterRead for NumberOfPrimaries (0x0010) returns
 // (nil, true) — i.e. a null value with present=true. NumberOfPrimaries is
-// mandatory per Matter §3.2.6.6 with Quality X (nullable); a CT-only device
+// mandatory per Matter §3.2.7.24 with Quality X (nullable); a CT-only device
 // has no primary colours so the spec-correct encoding is null.
 func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 	t.Parallel()

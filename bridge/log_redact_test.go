@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -184,7 +184,7 @@ func TestValueLogsRedactSecrets(t *testing.T) {
 			attrReport(onoffdef.ClusterID, onoffdef.AttrOnTime, im.AttributeValue{Value: uint16(31337)}),
 			attrReport(dldef.ClusterID, dldef.AttrNumberOfTotalUsersSupported, im.AttributeValue{Value: uint16(31337)}),
 			// A cluster no definition describes: no model, no redaction
-			// (SecretRedaction.redact without a model, :33).
+			// (packages/model/src/logic/SecretRedaction.ts:33 at effbe2151).
 			attrReport(0xFFF1FC00, 0, im.AttributeValue{Value: uint16(31337)}),
 		} {
 			for _, site := range redactLogSites {

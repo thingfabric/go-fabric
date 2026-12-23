@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -48,6 +49,7 @@ const otaCutLimit = 10 * time.Second
 // goroutine.
 type otaRecorder struct {
 	c    *Controller
+	clk  Clock // the controller's clock, which bounds a cut; nil is the system clock
 	book *diagrecord.OTABook
 	// report cuts and keeps k's report ([Controller.updateReport]).
 	report func(ctx context.Context, k diagrecord.OTAKey) error
@@ -62,7 +64,7 @@ type otaRecorder struct {
 }
 
 func newOTARecorder(c *Controller) *otaRecorder {
-	rec := &otaRecorder{c: c, pending: map[diagrecord.OTAKey]bool{}}
+	rec := &otaRecorder{c: c, clk: c.clock, pending: map[diagrecord.OTAKey]bool{}}
 	rec.report = func(ctx context.Context, k diagrecord.OTAKey) error {
 		_, err := c.updateReport(ctx, k, nil, diagreport.TriggerUpdateEnded)
 		if err != nil && !errors.Is(err, diagreport.ErrNoRecord) {
@@ -100,7 +102,7 @@ func (rec *otaRecorder) event(_ context.Context, ev softwareupdate.UpdateEvent) 
 	e := diagreport.OTAEvent{Version: ev.Target.TargetSoftwareVersion}
 	switch ev.Kind {
 	case softwareupdate.UpdateStatus:
-		rec.book.Status(k, ev.Status.String(), ev.Version)
+		rec.book.Status(k, ev.Status, ev.Version)
 		return
 	case softwareupdate.UpdateQueued:
 		e.Kind = diagreport.OTAEventQueued
@@ -154,7 +156,7 @@ func (rec *otaRecorder) cut(k diagrecord.OTAKey) {
 	go func() {
 		defer rec.wg.Done()
 		for {
-			ctx, cancel := context.WithTimeout(rec.c.lifeValues(), otaCutLimit)
+			ctx, cancel := clock.WithTimeout(rec.c.lifeValues(), rec.clk, otaCutLimit)
 			_ = rec.report(ctx, k)
 			cancel()
 			rec.mu.Lock()

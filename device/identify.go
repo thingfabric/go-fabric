@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -24,9 +24,9 @@ import (
 // [Device.Identify] registers or replaces the handlers at run time.
 //
 // matter.js's application overrides IdentifyServer's identify and
-// triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139
-// at db91886c) and states identifyType in the behavior's initial state,
-// which initialize keeps (:37-40).
+// triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:145-147,
+// :157-180 at effbe2151) and states identifyType in the behavior's initial
+// state, which initialize keeps (:37-39).
 
 var _ contract.IdentifyHandler = (*Device)(nil)
 
@@ -41,7 +41,7 @@ func (s *settings) declareIdentify(d Declaration, decl specserver.ClusterDeclara
 	case *identifydef.Declare:
 		o = *v // a typed nil is refused before (declare)
 	}
-	if o.OnWrite != nil || decl.Server != nil || decl.HasFeatures || o.Initial.IdentifyTime != nil || hasPorts(decl.Ports) ||
+	if o.OnWrite != nil || decl.Server != nil || decl.HasFeatures || o.Initial.IdentifyTime != nil || decl.KitOnly ||
 		len(decl.Elements.Attributes)+len(decl.Elements.Events) > 0 {
 		return fmt.Errorf("%w: the endpoint assembler mounts Identify (0x0003) itself; its declaration takes HandleIdentify, HandleTriggerEffect and Initial.IdentifyType only", ErrConfiguration)
 	}

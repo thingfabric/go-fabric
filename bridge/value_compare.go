@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -22,9 +22,9 @@ import (
 // when the committed value is neither identical to the old one nor
 // isDeepEqual to it
 // (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
-// db91886c). isDeepEqual compares content, not identity, so a fresh object
+// effbe2151). isDeepEqual compares content, not identity, so a fresh object
 // of equal content is no change
-// (packages/general/src/util/DeepEqual.ts:23-89 at db91886c). The Go value
+// (packages/general/src/util/DeepEqual.ts:23-93 at effbe2151). The Go value
 // is compared in its wire form, the TLV element the bridge writes for it:
 // that is the value a subscriber sees, and it erases what the Go value
 // carries beyond it — a pointer's address, a nil slice against an empty

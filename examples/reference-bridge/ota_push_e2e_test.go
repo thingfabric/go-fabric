@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -76,7 +76,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	var paired interface{ SubscriptionActive() bool }
 	var peer exchange.PeerAddress
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		cn, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		cn, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		if err != nil {
 			return err
 		}

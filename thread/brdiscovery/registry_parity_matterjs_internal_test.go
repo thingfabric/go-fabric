@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package brdiscovery
 
@@ -80,7 +80,7 @@ func newTestRegistry(t *testing.T) (*Registry, *stubNames, *clocktest.Fake) {
 func (r *Registry) sourcesOf(xa string) []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if rec, ok := r.entries[xa]; ok {
+	if rec, ok := r.entries.Get(xa); ok {
 		return slices.Clone(rec.sources)
 	}
 	return nil
@@ -89,7 +89,7 @@ func (r *Registry) sourcesOf(xa string) []string {
 func makeXA(i int) string { return fmt.Sprintf("%016X", 0xAA00000000000000+uint64(i)) }
 
 // TestBorderRouterRegistryParityMatterJS ports matter.js
-// packages/thread-br-client/test/BorderRouterRegistryTest.ts at db91886c by
+// packages/thread-br-client/test/BorderRouterRegistryTest.ts at effbe2151 by
 // meaning, for the fields this registry keeps: TXT parsing, the TREL
 // fallback, merging, the meshcop precedence, source loss, expiry,
 // eviction and the events. The address, port and TXT-version cases have
@@ -97,7 +97,7 @@ func makeXA(i int) string { return fmt.Sprintf("%016X", 0xAA00000000000000+uint6
 func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :23-25, :56-62.
+	// BorderRouterRegistryTest.ts:23-25, :56-62.
 	t.Run("starts empty; get misses an unknown xa and folds case", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -116,7 +116,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :77-118 for the fields kept.
+	// BorderRouterRegistryTest.ts:77-118 for the fields kept.
 	t.Run("creates a meshcop entry with parsed fields", func(t *testing.T) {
 		t.Parallel()
 		r, stub, clk := newTestRegistry(t)
@@ -131,7 +131,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :120-137.
+	// BorderRouterRegistryTest.ts:120-137.
 	t.Run("creates a trel-only entry without naming fields", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -160,7 +160,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :139-164.
+	// BorderRouterRegistryTest.ts:139-164.
 	t.Run("merges meshcop and trel for the same xa", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -175,7 +175,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :166-185, and :430-453 for the host name.
+	// BorderRouterRegistryTest.ts:166-185, and :430-453 for the host name.
 	t.Run("meshcop wins over trel for xp and the host", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -187,7 +187,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :187-226.
+	// BorderRouterRegistryTest.ts:187-226.
 	t.Run("retains the entry across single- and full-source loss", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -204,7 +204,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :287-297.
+	// BorderRouterRegistryTest.ts:287-297.
 	t.Run("skips an instance without an xa", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -215,7 +215,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :299-336.
+	// BorderRouterRegistryTest.ts:299-336.
 	t.Run("evicts the oldest entry past 256", func(t *testing.T) {
 		t.Parallel()
 		r, stub, clk := newTestRegistry(t)
@@ -233,7 +233,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		if _, ok := r.Get(makeXA(257)); !ok {
 			t.Fatal("the new entry is missing")
 		}
-		// :345-402: the evicted instance is ignored until it goes and
+		// BorderRouterRegistryTest.ts:345-402: the evicted instance is ignored until it goes and
 		// comes back.
 		evicted := makeXA(0) + "._meshcop._udp.local"
 		stub.discover(t, evicted, txt{"xa": makeXA(0)}, "")
@@ -247,7 +247,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :602-654 and :685-753.
+	// BorderRouterRegistryTest.ts:602-654 and :685-753.
 	t.Run("eviction prefers a stale entry, even a newer one", func(t *testing.T) {
 		t.Parallel()
 		r, stub, clk := newTestRegistry(t)
@@ -275,7 +275,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :539-566, :656-683.
+	// BorderRouterRegistryTest.ts:539-566, :656-683.
 	t.Run("prunes a stale entry 24 h after it was last seen, its LastSeen frozen", func(t *testing.T) {
 		t.Parallel()
 		r, stub, clk := newTestRegistry(t)
@@ -296,7 +296,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :568-600.
+	// BorderRouterRegistryTest.ts:568-600.
 	t.Run("resets the retention clock when a stale entry is rediscovered", func(t *testing.T) {
 		t.Parallel()
 		r, stub, clk := newTestRegistry(t)
@@ -317,7 +317,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :755-782.
+	// BorderRouterRegistryTest.ts:755-782.
 	t.Run("rediscovers a stale entry from the other source", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -328,13 +328,13 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		if e.NetworkName != "MyNet" || !slices.Equal(r.sourcesOf(brXA), []string{"trel"}) {
 			t.Fatalf("entry %+v, sources %v", e, r.sourcesOf(brXA))
 		}
-		// The meshcop instance gone, trel may set the host (:391-401).
+		// The meshcop instance gone, trel may set the host (BorderRouterRegistryTest.ts:392-401).
 		if e.HostName != "br.local" {
 			t.Fatalf("host %q", e.HostName)
 		}
 	})
 
-	// :515-537, :784-800.
+	// BorderRouterRegistryTest.ts:515-537, :784-800.
 	t.Run("Close clears the registry and stops watching", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)

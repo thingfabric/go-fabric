@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -32,7 +32,7 @@ func TestPairTimeoutBoundsTheSearchOnly(t *testing.T) {
 	var once sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(context.WithoutCancel(ctx), manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			Progress: func(_ context.Context, s controller.PairingStep) {
 				// CommissioningComplete has disarmed the fail-safe and the
 				// flow is not over (Subscribe follows): let the search's

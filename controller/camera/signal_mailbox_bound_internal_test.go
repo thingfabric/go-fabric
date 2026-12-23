@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -97,7 +97,7 @@ func (b *boundFixture) overflowed(t *testing.T) {
 	if got := b.endSessions(); len(got) != 1 || got[0].Reason != endReasonUserHangup {
 		t.Fatalf("EndSessions = %+v, want one with UserHangup", got)
 	}
-	if _, ok := b.x.s.m.sessions.get(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); ok {
+	if _, ok := b.x.s.m.sessions.get(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}); ok {
 		t.Error("the registry still tracks the overflowed session")
 	}
 	b.x.s.mu.Lock()

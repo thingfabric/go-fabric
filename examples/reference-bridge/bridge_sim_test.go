@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -21,14 +21,14 @@ import (
 )
 
 // bridgeSimCommands are the five backchannel names
-// (packages/testing/src/device/backchannel.ts:154-161 at db91886c).
+// (packages/testing/src/device/backchannel.ts:164-171 at effbe2151).
 var bridgeSimCommands = []string{
 	"toggleBridgedLights", "warmBridgedTemperatureSensors", "renameBridgedLights", "addBridgedLight", "removeBridgedLight",
 }
 
 // TestBridgeSimFlag: with --bridge-sim the node bridges matter.js's bridge
 // test instance's devices after every other device
-// (BridgeTestInstance.ts:148-172 at db91886c). They mount free of
+// (BridgeTestInstance.ts:148-172 at effbe2151). They mount free of
 // device-type violations — the composed sensors tell each other apart by
 // their CommonNumberTag (:306-317); the composed
 // device lists Bridged Node and then Power Source (:330-335), its sensors are its own

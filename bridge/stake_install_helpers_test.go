@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -16,7 +16,7 @@ import (
 // CompleteEstablishment. There is no install of an established responder
 // session (review wave B, #75).
 func openStaked(m *operational.Manager, s operational.Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
-	e, err := m.OpenEstablishing(s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, nil)
+	e, err := m.OpenEstablishing(s, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, PeerCATs: peerCATs, Keys: keys})
 	if err != nil {
 		return nil, err
 	}
@@ -46,5 +46,5 @@ func openPaseFresh(m *operational.Manager, localNodeID, peerNodeID datatype.Node
 	if err != nil {
 		return nil, err
 	}
-	return m.OpenFromPase(s, localNodeID, peerNodeID, peerSessionID, sharedSecret, nil)
+	return m.OpenFromPase(s, operational.PASESession{LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, SharedSecret: sharedSecret})
 }

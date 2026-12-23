@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/icd/IcdCheckInBackOff.ts (matter.js) — pin lifts are followed function by function.
 
 package icd
 
@@ -18,10 +20,9 @@ type ClientKey struct {
 	CheckInNodeID datatype.NodeID
 }
 
-// CheckInBackOff is the per-client Check-In back-off the device consults
-// once per idle→active wake for each Permanent registration (Core §9.15.1,
-// §9.16.6.10). Mirrors matter.js IcdCheckInBackOff.ts:15-26
-// (IcdCheckInBackOff).
+// CheckInBackOff decides, for a client that does not answer, which wakes go
+// without a Check-In (Core §9.15.1, §9.16.6.10). Only Permanent registrations
+// get one. Mirrors matter.js IcdCheckInBackOff.ts:15-26 (IcdCheckInBackOff).
 type CheckInBackOff interface {
 	// ShouldSend reports a Check-In due for the client this wake and
 	// advances the per-wake countdown: call it exactly once per wake.
@@ -43,10 +44,8 @@ type backOffState struct {
 	cyclesUntilNextSend int
 }
 
-// DoublingBackOff sends on a wake, then skips a doubling number of idle
-// cycles (1, 2, 4, …), capped so the interval never exceeds the maximum
-// Check-In back-off. When the maximum equals the idle duration the cap is
-// one cycle: a Check-In every wake. Safe for concurrent use.
+// DoublingBackOff skips more wakes the longer a client stays silent: 1, 2, 4
+// and so on, until the pause is the maximum back-off. Safe for concurrent use.
 //
 // Mirrors matter.js IcdCheckInBackOff.ts:38-84 (DoublingCheckInBackOff).
 type DoublingBackOff struct {
@@ -104,8 +103,7 @@ func (b *DoublingBackOff) RecordSent(k ClientKey) {
 	st.cyclesUntilNextSend = gap - 1
 }
 
-// RecordAnswered drops the state, so the next wake sends
-// (IcdCheckInBackOff.ts:72-75).
+// RecordAnswered forgets the client's count (IcdCheckInBackOff.ts:72-75).
 func (b *DoublingBackOff) RecordAnswered(k ClientKey) { b.Forget(k) }
 
 // ResetAll is IcdCheckInBackOff.ts:77-79.

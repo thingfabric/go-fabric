@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
 // InteractionModelProtocolID is the Matter Protocol ID under which
-// IM messages travel (Matter Core Spec §10.5 Table 17). The
+// IM messages travel (Matter Core Spec §10.2.1). The
 // Secure-Channel layer routes datagrams whose ProtocolHeader carries
 // this ProtocolID into the IM dispatcher.
 const InteractionModelProtocolID uint16 = 0x0001
 
-// IM message opcodes per Matter Core Spec §10.5 Table 18. These are
+// IM message opcodes per Matter Core Spec §10.2.1. These are
 // the values the ProtocolHeader.Opcode field takes when ProtocolID
 // is [InteractionModelProtocolID]. Receivers fan out by opcode into
 // [HandleReadRequest] / [HandleWrite] / [HandleInvokeRequest]; a

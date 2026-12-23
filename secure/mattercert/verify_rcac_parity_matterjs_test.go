@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mattercert_test
 
@@ -19,7 +19,7 @@ import (
 
 // A verifier built from the root certificate checks the authorityKeyIdentifier
 // of a NOC the root signs directly against the root's subjectKeyIdentifier:
-// matter.js Noc.ts:174-188 at db91886c picks the issuer by
+// matter.js Noc.ts:174-188 at effbe2151 picks the issuer by
 // `Bytes.areEqual(authorityKeyIdentifier, root.cert.extensions.subjectKeyIdentifier)`
 // and throws a CertificateError when neither the root nor an ICA matches. A
 // verifier built from the root's public key alone cannot, and keeps
@@ -66,7 +66,7 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 }
 
 // With an ICAC, the ICAC's authorityKeyIdentifier must name the root
-// (matter.js Icac.ts:154-158 at db91886c), checked once the root
+// (matter.js Icac.ts:154-158 at effbe2151), checked once the root
 // certificate is known.
 func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 	t.Parallel()
@@ -107,10 +107,10 @@ func TestNewVerifierFromRCACRefusesANonRoot(t *testing.T) {
 
 // A self-signed root whose basic constraints say is-ca = false is refused,
 // with or without a path length. Both references refuse it: connectedhomeip
-// src/credentials/CHIPCert.cpp:1135 at 6170af84,
+// src/credentials/CHIPCert.cpp:1137 at 043d5633,
 // `VerifyOrReturnError(certData.mCertFlags.Has(CertFlags::kIsCA), CHIP_ERROR_CERT_USAGE_NOT_ALLOWED);`,
 // and matter.js packages/protocol/src/certificate/kinds/Rcac.ts:38-40 at
-// db91886c ("Root certificate must be a CA."). R2-C2-par-0150.
+// effbe2151 ("Root certificate must be a CA."). R2-C2-par-0150.
 func TestValidateRCACRefusesARootThatIsNotACAParityMatterJS(t *testing.T) {
 	t.Parallel()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -150,9 +150,9 @@ func TestValidateRCACRefusesARootThatIsNotACAParityMatterJS(t *testing.T) {
 
 // A self-signed root whose subject carries an icac-id, a fabric id of 0
 // or CATs is refused: both references refuse them (connectedhomeip
-// src/credentials/CHIPCert.cpp:1129, ChipDN::GetCertType :606-687 at
-// 6170af84; matter.js packages/protocol/src/certificate/kinds/Rcac.ts:69-71,
-// :74-76, :84-86 at db91886c). A firmware-signing-id stays admitted, as
+// src/credentials/CHIPCert.cpp:1131, ChipDN::GetCertType CHIPCert.cpp:607-689 at
+// 043d5633; matter.js packages/protocol/src/certificate/kinds/Rcac.ts:69-71,
+// :74-76, :84-86 at effbe2151). A firmware-signing-id stays admitted, as
 // matter.js admits it, and so does a fabric id other than 0.
 // R2-C2-par-0150, decision 516.
 func TestValidateRCACRefusesARootSubjectOfAnotherKindParityMatterJS(t *testing.T) {
@@ -197,10 +197,10 @@ func TestValidateRCACRefusesARootSubjectOfAnotherKindParityMatterJS(t *testing.T
 
 // A self-signed root whose subjectKeyIdentifier and authorityKeyIdentifier
 // are not 20 bytes each is refused. matter.js
-// packages/protocol/src/certificate/kinds/Rcac.ts:112-126 at db91886c
+// packages/protocol/src/certificate/kinds/Rcac.ts:112-126 at effbe2151
 // requires both present and of byteLength 20; connectedhomeip refuses the
-// same at decode (src/credentials/CHIPCert.cpp:143-144,
-// src/lib/core/TLVReader.h:481, src/credentials/CHIPCert.h:50 at 6170af84).
+// same at decode (src/credentials/CHIPCert.cpp:144-145,
+// src/lib/core/TLVReader.h:481, src/credentials/CHIPCert.h:50 at 043d5633).
 // The TLV decoder refuses another length already; the DER decoder does
 // not, so the root here comes through DecodeDER, signed over its rebuilt
 // TBS so that only the key-id rule can refuse it. R2-C2-par-0150,
@@ -227,7 +227,7 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 				t.Fatalf("Decode: %v", err)
 			}
 			id := bytes.Repeat([]byte{0xA5}, tc.n)
-			c.Extensions.SubjectKeyID, c.Extensions.AuthorityKeyID = id, append([]byte(nil), id...)
+			c.Extensions = c.Extensions.With(mattercert.SubjectKeyID(id)).With(mattercert.AuthorityKeyID(id))
 			c.TBSDER = nil
 			tbs, err := mattercert.TBSToDER(c)
 			if err != nil {
@@ -247,8 +247,8 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 			if err != nil {
 				t.Fatalf("DecodeDER: %v", err)
 			}
-			if len(back.Extensions.SubjectKeyID) != tc.n {
-				t.Fatalf("DecodeDER kept a %d-byte subjectKeyIdentifier, want %d", len(back.Extensions.SubjectKeyID), tc.n)
+			if len(back.Extensions.SubjectKeyID()) != tc.n {
+				t.Fatalf("DecodeDER kept a %d-byte subjectKeyIdentifier, want %d", len(back.Extensions.SubjectKeyID()), tc.n)
 			}
 			err = mattercert.ValidateRCAC(back)
 			if tc.ok {
@@ -266,9 +266,9 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 
 // A self-signed root that carries an extendedKeyUsage extension is
 // refused, as matter.js refuses it: packages/protocol/src/certificate/kinds/Rcac.ts:107-110
-// at db91886c ("The extended key usage extension SHALL NOT be present.",
+// at effbe2151 (a SHALL NOT, Core §6.5.12;
 // `if (extensions.extendedKeyUsage !== undefined)` throws). connectedhomeip's
-// ValidateChipRCAC (src/credentials/CHIPCert.cpp:1116-1144 at 6170af84)
+// ValidateChipRCAC (src/credentials/CHIPCert.cpp:1118-1146 at 043d5633)
 // reads no extendedKeyUsage; matter.js decides (decision 539). The root
 // is re-signed over its rebuilt TBS, so that only the extendedKeyUsage
 // rule can refuse it.
@@ -280,12 +280,12 @@ func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		eku  []uint8
+		eku  mattercert.ExtendedKeyUsage
 		ok   bool
 	}{
 		{"no extendedKeyUsage (control)", nil, true},
-		{"clientAuth", []uint8{2}, false},
-		{"serverAuth and clientAuth", []uint8{1, 2}, false},
+		{"clientAuth", mattercert.ExtendedKeyUsage{2}, false},
+		{"serverAuth and clientAuth", mattercert.ExtendedKeyUsage{1, 2}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -294,13 +294,8 @@ func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 				t.Fatalf("Decode: %v", err)
 			}
 			if tc.eku != nil {
-				c.Extensions.HasExtendedKeyUsage, c.Extensions.ExtendedKeyUsage = true, tc.eku
-				// The encoding order: extendedKeyUsage (3) after keyUsage (2).
-				i := slices.Index(c.Extensions.Order, 2)
-				if i < 0 {
-					t.Fatalf("no keyUsage in the extension order %v", c.Extensions.Order)
-				}
-				c.Extensions.Order = slices.Insert(c.Extensions.Order, i+1, 3)
+				// The encoding order: behind the key usage.
+				c.Extensions = slices.Insert(c.Extensions, 2, mattercert.Extension(tc.eku))
 			}
 			c.TBSDER = nil
 			tbs, err := mattercert.TBSToDER(c)
@@ -321,8 +316,8 @@ func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatalf("DecodeDER: %v", err)
 			}
-			if back.Extensions.HasExtendedKeyUsage != (tc.eku != nil) {
-				t.Fatalf("DecodeDER extendedKeyUsage present %v, want %v", back.Extensions.HasExtendedKeyUsage, tc.eku != nil)
+			if _, has := back.Extensions.ExtendedKeyUsage(); has != (tc.eku != nil) {
+				t.Fatalf("DecodeDER extendedKeyUsage present %v, want %v", has, tc.eku != nil)
 			}
 			err = mattercert.ValidateRCAC(back)
 			if tc.ok {

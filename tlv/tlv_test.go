@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tlv
 
@@ -471,7 +471,7 @@ func TestSignedNegativeRoundTripIsExact(t *testing.T) {
 // --- PutInt*Bounded sentinel rejection ---
 
 // TestPutInt8Bounded_SentinelRejected verifies that PutInt8Bounded
-// rejects −128, the Matter §6.6.4.5 Table 26 nullable-int8 sentinel.
+// rejects −128, the Matter §7.19.1.4 nullable-int8 sentinel.
 // Callers must encode null via PutNull; sending −128 as a value would
 // cause commissioners to read the attribute as null.
 // Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt8 sentinel.
@@ -506,7 +506,7 @@ func TestPutInt8Bounded_ValidValue(t *testing.T) {
 }
 
 // TestPutInt16Bounded_SentinelRejected verifies that PutInt16Bounded
-// rejects −32768, the Matter §6.6.4.5 Table 26 nullable-int16 sentinel.
+// rejects −32768, the Matter §7.19.1.4 nullable-int16 sentinel.
 // Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt16 sentinel.
 func TestPutInt16Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
@@ -538,7 +538,7 @@ func TestPutInt16Bounded_ValidValue(t *testing.T) {
 }
 
 // TestPutInt32Bounded_SentinelRejected verifies that PutInt32Bounded
-// rejects −2147483648, the Matter §6.6.4.5 Table 26 nullable-int32 sentinel.
+// rejects −2147483648, the Matter §7.19.1.4 nullable-int32 sentinel.
 // Mirrors matter.js packages/types/src/tlv/TlvNumber.ts TlvInt32 sentinel.
 func TestPutInt32Bounded_SentinelRejected(t *testing.T) {
 	t.Parallel()
@@ -656,7 +656,7 @@ func TestPutUTF8Bounded_OverflowMultibyteTrimsAtRuneBoundary(t *testing.T) {
 
 // --- PutUint*Bounded sentinel rejection ---
 // These tests mirror the signed-int sentinel tests above for the
-// unsigned side. See Matter §6.6.4.5 Table 26; matter.js
+// unsigned side. See Matter §7.19.1.3; matter.js
 // packages/types/src/tlv/TlvNullable.ts:37-44 at effbe2151
 // (NullableSchema shrinks max from baseTypeMax to baseTypeMax-1 for
 // nullable unsigned types).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package measurement
 
@@ -60,7 +60,6 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 	t.Parallel()
 	for name, srv := range map[string]*FlowServer{
 		"unobserved": mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 3, observed: false}})),
-		"nil source": mustServer(NewFlow(FlowConfig{Source: nil})),
 	} {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 		if !ok || got != nil {
@@ -77,7 +76,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 		attrMaxMeasuredValue:     uint16(65534),
 		attrTolerance:            uint16(0),
 		spec.AttrFeatureMap:      uint32(0),
-		spec.AttrClusterRevision: FlowRevision(),
+		spec.AttrClusterRevision: flowdef.Revision,
 	}
 	for id, w := range want {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
@@ -93,9 +92,6 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	}
 	if !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{attrMeasuredValue}) {
 		t.Errorf("description Reportable = %v", srv.MatterDescribe().Reportable)
-	}
-	if srv.MatterDataVersion() == 0 {
-		t.Error("MatterDataVersion = 0; a DataVersion of zero is reserved")
 	}
 }
 

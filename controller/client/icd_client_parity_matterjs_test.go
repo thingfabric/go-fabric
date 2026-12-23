@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/icd/IcdClientTest.ts
-// at 862ad75f: the controller's ICD client against a fabrictest device with
+// at effbe2151: the controller's ICD client against a fabrictest device with
 // node.Config.ICD — registration, the LIT auto-registration, Check-In
 // receipt, the key refresh, unregister, forget, stay-active, the feature
 // getters, the restore after a controller restart, availability, the awake
@@ -66,6 +66,8 @@ func icdLITConfig(dsls bool) node.ICDConfig {
 type icdPair struct {
 	*clientPair
 	reg *client.Registry
+	// commands are the ICD commands the device was sent.
+	commands *icdCommands
 }
 
 type icdPairOptions struct {
@@ -82,12 +84,13 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 	t.Helper()
 	site := quietSite(t)
 	cp := &clientPair{site: site}
-	cfg := o.cfg
+	cfg, commands := o.cfg, &icdCommands{}
 	topo := fabrictest.Topology{
 		Configure: func(c *node.Config) {
 			if !o.noICD {
 				c.ICD = &cfg
 			}
+			commands.watch(t, c)
 			if o.configure != nil {
 				o.configure(c)
 			}
@@ -101,15 +104,16 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 		},
 	}
 	cp.pair = site.UncommissionedPair(fabrictest.PairOptions{Device: topo, Controller: o.controller})
+	o.commission.OnAttestationFailure = unjudged
 	n, err := cp.pair.Controller.CommissionNode(parityCtx(t), cp.pair.Device, o.commission)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cp.node = n
-	if o.commission.AutoSubscribe == nil || *o.commission.AutoSubscribe {
+	if o.commission.AutoSubscribe != client.AutoSubscribeOff {
 		cp.eventually(t, "the default subscription", n.SubscriptionActive)
 	}
-	return &icdPair{clientPair: cp, reg: cp.pair.Controller.Registry()}
+	return &icdPair{clientPair: cp, reg: cp.pair.Controller.Registry(), commands: commands}
 }
 
 // litOperatingPair is IcdClientTest.ts:73-83: a DSLS device forced into LIT
@@ -179,11 +183,9 @@ func (p *icdPair) register(t *testing.T, o client.ICDRegisterOptions) {
 	}
 }
 
-func subject(s uint64) *uint64 { return &s }
-
 // uncovered is the monitored subject IcdClientTest registers under so the
-// device's suppression does not fire (:165-173, 0xabcd).
-var uncovered = client.ICDRegisterOptions{MonitoredSubject: subject(0xabcd)}
+// device's suppression does not fire (IcdClientTest.ts:166-173, 0xabcd).
+var uncovered = client.ICDRegisterOptions{MonitoredSubject: 0xabcd}
 
 func (p *icdPair) device() *node.Node { return p.pair.Device.Node() }
 
@@ -228,13 +230,19 @@ func (p *icdPair) silence(silent bool) {
 // candidate 5).
 func icdReRegister(t *testing.T, p *icdPair) {
 	t.Helper()
+	icdReRegisterWith(t, p, func(ctx context.Context) error { return p.icd().Register(ctx, uncovered) })
+}
+
+// icdReRegisterWith is icdReRegister over the given Register.
+func icdReRegisterWith(t *testing.T, p *icdPair, register func(ctx context.Context) error) {
+	t.Helper()
 	const rounds = 5
 	for range rounds {
 		p.eventually(t, "no ICD registration in flight", func() bool { return !client.ICDRegistering(p.icd()) })
 		if err := p.do(t, func(ctx context.Context) error { return p.icd().Unregister(ctx) }); err != nil {
 			t.Fatal(err)
 		}
-		err := p.do(t, func(ctx context.Context) error { return p.icd().Register(ctx, uncovered) })
+		err := p.do(t, register)
 		if err == nil {
 			return
 		}
@@ -354,8 +362,7 @@ func TestIcdClientParity(t *testing.T) {
 			}
 		})
 		t.Run("refuses register() without an established subscription", func(t *testing.T) {
-			off := false
-			p := newICDPair(t, icdPairOptions{commission: client.CommissionOptions{AutoSubscribe: &off}})
+			p := newICDPair(t, icdPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 			err := p.do(t, func(ctx context.Context) error { return p.icd().Register(ctx, client.ICDRegisterOptions{}) })
 			if !errors.Is(err, client.ErrICDOperation) || p.icd().Registered() {
 				t.Fatalf("Register = %v", err)
@@ -738,12 +745,12 @@ func TestIcdClientParity(t *testing.T) {
 		})
 		t.Run("has no nextExpectedCheckin while subscribed", func(t *testing.T) {
 			p := litOperatingPair(t)
-			// Let the subscription recreated for the registration establish:
-			// ten awaited 200 ms advances (IcdClientTest.ts:2272-2276), each
-			// one a Step that waits for the site to go quiet, so the
-			// recreate's exchanges finish between the clock moves. One 2 s
-			// step fired the timers in a row and the assertion saw the gap
-			// between the released and the new hold.
+			// The registration recreates the subscription; ten awaited 200 ms
+			// advances bring it up (IcdClientTest.ts:2272-2276), each one a
+			// Step that waits for the site to go quiet, so the recreate's
+			// exchanges finish between the clock moves. One 2 s step fired
+			// the timers in a row and the assertion saw the gap between the
+			// released and the new hold.
 			for range 10 {
 				p.advance(t, 200*time.Millisecond)
 			}
@@ -767,7 +774,7 @@ func TestIcdClientParity(t *testing.T) {
 			}
 		})
 		t.Run("exposes nextExpectedCheckin on the wall clock once no subscription is held", func(t *testing.T) {
-			// IcdClientTest.ts:2281-2293 at db91886c: a step of the wall clock
+			// IcdClientTest.ts:2281-2293 at effbe2151: a step of the wall clock
 			// alone leaves the deadline at least the idle mode duration ahead
 			// of the stepped now — the wakefulness runs on the monotonic
 			// reading, nextExpectedCheckin converts (IcdClient.ts:83-87).
@@ -978,9 +985,8 @@ func containsVendor(vs []datatype.VendorID, v datatype.VendorID) bool {
 	return false
 }
 
-// requestRefreshOnNextCheckIn pulls the baseline back by 2^31 so the next
-// Check-In asks for a key refresh (IcdClientTest.ts:188-194); it returns
-// the pulled-back counter start.
+// requestRefreshOnNextCheckIn sets the counter start 2^31 lower, which makes
+// a refresh due (IcdClientTest.ts:188-194); it returns the lowered start.
 func (p *icdPair) requestRefreshOnNextCheckIn(t *testing.T) uint32 {
 	t.Helper()
 	start := p.fedPeer(t).CounterStart - 0x80000000
@@ -988,7 +994,8 @@ func (p *icdPair) requestRefreshOnNextCheckIn(t *testing.T) uint32 {
 	return start
 }
 
-// deviceKey is the key the device holds for the controller (IcdClientTest.ts:209-212).
+// deviceKey is the device's side of the shared key
+// (IcdClientTest.ts:209-212).
 func (p *icdPair) deviceKey(t *testing.T) []byte {
 	t.Helper()
 	regs := p.deviceServerRegistrations(t)
@@ -1028,7 +1035,7 @@ func forceSIT(t *testing.T, p *icdPair) {
 // options in progress"); the helper waits for it to end and replaces it
 // under the uncovered subject. The automatic registration is stood in for
 // by a Register with its options (AllowMultiAdmin, IcdClient.ts:217-272 as
-// cited in icd.go), started from the Register seam, its RegisterClient
+// cited in icd.go), started once the Register's checks passed, its RegisterClient
 // held on the way to the device until the site's clock moves.
 func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 	t.Parallel()
@@ -1045,7 +1052,7 @@ func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 	})
 	var first atomic.Bool
 	var auto atomic.Pointer[started]
-	client.OnRegisterChecked(p.icd(), func() {
+	checked := func() {
 		if !first.CompareAndSwap(false, true) {
 			return
 		}
@@ -1063,14 +1070,16 @@ func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 			}
 		}
 		hold.Store(false)
+	}
+	icdReRegisterWith(t, p, func(ctx context.Context) error {
+		return client.RegisterChecked(ctx, p.icd(), uncovered, checked)
 	})
-	icdReRegister(t, p)
 	if !first.Load() {
-		t.Fatal("the Register seam did not run")
+		t.Fatal("the Register's checks did not run")
 	}
 	p.eventually(t, "the stand-in registration's end", func() bool { return auto.Load().done.Load() })
 	r, ok := p.icd().Registration()
-	if !ok || r.MonitoredSubject != *uncovered.MonitoredSubject {
-		t.Fatalf("registration %+v (%v), want one under subject %#x", r, ok, *uncovered.MonitoredSubject)
+	if !ok || r.MonitoredSubject != uncovered.MonitoredSubject {
+		t.Fatalf("registration %+v (%v), want one under subject %#x", r, ok, uncovered.MonitoredSubject)
 	}
 }

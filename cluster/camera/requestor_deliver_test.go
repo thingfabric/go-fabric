@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The order of a signal's delivery against its session's End, and a held
 // signal whose session is registered and removed again before it looks

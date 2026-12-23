@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction_test
 
@@ -65,9 +65,9 @@ var onOff = im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: 0,
 // TestSubscribe: the SubscribeRequest's shape (TlvSubscribeRequest:
 // keepSubscriptions, the intervals in seconds, the paths, fabric-filtered),
 // the priming report in two chunks, each acknowledged, handed to Updated
-// once merged (CI:1039-1048, InteractionMessenger.ts:938-972), the
+// once merged (ClientInteraction.ts:1099, InteractionMessenger.ts:1038-1075), the
 // SubscribeResponse, and the subscription registered by (peer, id)
-// (CI:1051-1063).
+// (ClientInteraction.ts:1117-1131).
 func TestSubscribe(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -109,7 +109,7 @@ func TestSubscribe(t *testing.T) {
 		if sub.ID() != 0x0101_0101 || sub.MaxInterval() != 30*time.Second || sub.Peer() != (exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}) {
 			t.Fatalf("subscription %d, %v, %+v", sub.ID(), sub.MaxInterval(), sub.Peer())
 		}
-		if reg.GetPeer(sub.Peer(), sub.ID()) != sub || len(reg.Active()) != 1 {
+		if interaction.PeerSubscription(reg, sub.Peer(), sub.ID()) != sub || len(reg.Active()) != 1 {
 			t.Fatal("not registered")
 		}
 		r := <-updates
@@ -122,7 +122,7 @@ func TestSubscribe(t *testing.T) {
 		sub.Close()
 		sub.Close()
 		<-sub.Done()
-		if reg.GetPeer(sub.Peer(), sub.ID()) != nil || len(reg.Active()) != 0 {
+		if interaction.PeerSubscription(reg, sub.Peer(), sub.ID()) != nil || len(reg.Active()) != 0 {
 			t.Fatal("a closed subscription stays registered")
 		}
 	})
@@ -130,10 +130,11 @@ func TestSubscribe(t *testing.T) {
 
 // TestSubscriptionLiveness: the registry's one timer runs for the earliest
 // deadline, the maximum interval plus twice the maximum peer response time
-// of a 10 s processing time (PeerSubscription.ts:38-40, CI:1061); a
-// subscription past it closes (ClientSubscriptions.ts:224-277,
-// PeerSubscription.ts:42-53); CloseForPeer closes the peer's
-// subscriptions (:160-171); Close closes everything (:197-219).
+// of a 10 s processing time (PeerSubscription.ts:43-45,
+// ClientInteraction.ts:1127); a subscription past it closes
+// (ClientSubscriptions.ts:224-277, PeerSubscription.ts:47-58); CloseForPeer
+// closes the peer's subscriptions (ClientSubscriptions.ts:160-171 at
+// effbe2151); Close closes everything (ClientSubscriptions.ts:200-222).
 func TestSubscriptionLiveness(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -158,7 +159,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 			t.Fatal("the subscription did not time out")
 		}
 		<-closed
-		if reg.GetPeer(sub.Peer(), 1) != nil {
+		if interaction.PeerSubscription(reg, sub.Peer(), 1) != nil {
 			t.Fatal("a timed-out subscription stays registered")
 		}
 
@@ -170,7 +171,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 			t.Fatal(err)
 		}
 		<-third.Done()
-		if !reg.IsBlocked() {
+		if !interaction.Blocked(reg) {
 			t.Fatal("a closed registry is not blocked")
 		}
 	})
@@ -178,7 +179,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 
 // TestSubscribeReplaces: ReplaceSubscriptions sends keepSubscriptions
 // false and closes our earlier subscription with the peer first
-// (CI:996-1008, Subscribe.ts:44).
+// (ClientInteraction.ts:1044-1056, Subscribe.ts:44).
 func TestSubscribeReplaces(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -205,8 +206,9 @@ func TestSubscribeReplaces(t *testing.T) {
 	})
 }
 
-// TestSubscribeRefused: the requests matter.js refuses (CI:981-994,
-// :1015-1021, Subscribe.ts:46-60) and a registry-less interaction.
+// TestSubscribeRefused: the requests matter.js refuses
+// (ClientInteraction.ts:1024-1032, :1063-1069, Subscribe.ts:46-60) and a
+// registry-less interaction.
 func TestSubscribeRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -239,8 +241,8 @@ func TestSubscribeRefused(t *testing.T) {
 // first is closed — its Closed runs, a sustained one re-establishes —
 // instead of being left outside the liveness timer, where no report and no
 // timeout would reach it. connectedhomeip's subscription that loses its id
-// still ends at its own liveness timeout (src/app/ReadClient.cpp:976-993
-// at 6170af84); matter.js replaces the entry silently
+// still ends at its own liveness timeout (src/app/ReadClient.cpp:1026-1043
+// at 043d5633); matter.js replaces the entry silently
 // (ClientSubscriptions.ts:140 at effbe2151) (review II, R2-P6-fsm-2105).
 func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 	t.Parallel()
@@ -264,7 +266,7 @@ func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 			t.Fatal("the subscription that took the id was closed")
 		default:
 		}
-		if got := reg.GetPeer(first.Peer(), 5); got != second {
+		if got := interaction.PeerSubscription(reg, first.Peer(), 5); got != second {
 			t.Fatalf("the registry holds %p under the id, want the second subscription %p", got, second)
 		}
 	})
@@ -306,7 +308,7 @@ func TestSubscribeClosedBeforeReturnLeavesNothingActive(t *testing.T) {
 		})
 		sub := subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 0x0202)
 		<-sub.Done()
-		if reg.GetPeer(peer, 0x0202) != nil {
+		if interaction.PeerSubscription(reg, peer, 0x0202) != nil {
 			t.Fatal("a closed subscription stays registered under (peer, id)")
 		}
 		for _, a := range reg.Active() {

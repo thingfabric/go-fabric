@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/aclrule"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -30,12 +31,8 @@ type ServerConfig struct {
 	// over the role's tree, with its ACL lister set. It is also the
 	// [im.ACLChecker] the handlers consult.
 	Dispatcher im.Dispatcher
-	// Qualities answers the wildcard-read path flags for the served
-	// clusters; nil skips no Diagnostics cluster and knows no Fixed
-	// attribute beyond the globals.
-	Qualities im.ElementQualities
 	// MaxPathsPerInvoke bounds the invokes of one InvokeRequest
-	// (InteractionServer.ts:970-1021); 0 is 1, the Matter default.
+	// (InteractionServer.ts:1022-1027); 0 is 1, the Matter default.
 	MaxPathsPerInvoke int
 	// FieldsReader, FieldsWriter and ValueWriter are the codecs of the
 	// served clusters; nil is the application codec of the generated
@@ -47,39 +44,54 @@ type ServerConfig struct {
 	ValueWriter  im.AttributeValueWriter
 	// ValueReader decodes a written value; nil is [wire.AttributeValueReader].
 	ValueReader im.AttributeValueReader
-	// Dispatch, when set, returns the dispatcher of each request in place of
-	// Dispatcher: a role whose endpoint tree is re-assembled serves the tree
-	// of the moment (a node's bridge, whose dispatcher each assembly
-	// replaces). A nil answer — no tree yet — answers the request Failure.
-	Dispatch func() im.Dispatcher
-	// RequestContext, when set, adds the role's own facts of the session to
-	// each request's context — what the role's own server stamps for a
-	// session of its own — on top of the server's fabric, subject, node id
-	// and qualities; the timed and Large Message stamps follow it.
+	// RequestContext, when set, adds what the role's own servers read of the
+	// session s a request came on to the request's context: the OTA
+	// provider compares a query's session with a transfer's
+	// (cluster/core.WithInvokeSessionID). Serve does without it.
 	RequestContext func(ctx context.Context, s *exchange.Session) context.Context
+	// Serve, when set, serves a request a peer opens an exchange with on one
+	// of the sessions: opcode and payload are its first message, as it
+	// arrived on x. It decodes it, answers on x — a refusal included — reads
+	// what else the interaction has on x, and returns once it is over; the
+	// server closes x then. Its error is logged and answered with nothing
+	// more. The server has refused a session without a CASE subject before
+	// the call, as for every request. A node hands its bridge's server in;
+	// nil leaves the requests to the handlers below, over Dispatcher, and
+	// answers a SubscribeRequest InvalidAction: the role's endpoints publish
+	// no subscription.
+	Serve func(ctx context.Context, x *exchange.Exchange, opcode uint8, payload []byte) error
 }
 
 // Server is the Interaction Model server the client stack serves on
 // endpoints of its own — matter.js's one InteractionServer on a node that
 // is also a controller. There Peers installs a ClientSubscriptionHandler
 // through the server's clientHandler setter (Peers.ts:594-595,
-// InteractionServer.ts:302-304 at db91886c). Its onNewExchange hands a
+// InteractionServer.ts:302-304 at effbe2151). Its onNewExchange hands a
 // first ReportData to that client handler when one is installed and
 // keeps every other first message (InteractionServer.ts:246-250). Here
 // the client handler is the [Subscriptions] the server is built over,
 // and [NewServer] refuses to build one without it, so a first ReportData
-// never stays with the server. Unlike matter.js's, the server serves no
-// SubscribeRequest: it goes to the registry with every other first
-// message the server does not serve and is answered InvalidAction there,
-// the status matter.js gives a message type it does not know
-// (InteractionMessenger.ts:416-420). The controller role composes the
+// never stays with the server.
+//
+// Who serves a request is the role's. A node has a bridge, whose server
+// serves the requests of the sessions the bridge keeps; it hands in the same
+// server for the sessions the node opened ([ServerConfig].Serve), so a
+// request is served alike whichever side opened the session, as matter.js's
+// onNewExchange keeps it on every session (InteractionServer.ts:240-268). A
+// controller has no bridge: its few endpoints are served by the handlers of
+// this type, which know Read, Write, Invoke and Timed. A SubscribeRequest
+// goes to the registry there with every other first message the server does
+// not serve, answered InvalidAction, the status matter.js gives a message
+// type it does not know (InteractionMessenger.ts:429-433).
+//
+// The controller role composes the
 // endpoints (a camera controller's WebRtcTransportRequestor, an OTA
 // provider), builds the server over its registry with [NewServer] and
 // installs it in place of the registry's report-only handler with
 // [Server.Register]; a camera then reaches the requestor over the
 // session the controller opened, as chip's camera-app attaches to the
-// newest live session with its peer (OperationalSessionSetup.cpp:75-96
-// at 6170af84). It is safe for concurrent use.
+// live session its peer used last (OperationalSessionSetup.cpp:75-96
+// at 043d5633). It is safe for concurrent use.
 type Server struct {
 	cfg     ServerConfig
 	reports *Subscriptions
@@ -90,16 +102,15 @@ type Server struct {
 // NewServer returns the server of cfg over reports, the registry its
 // reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
 // InvokeRequest or TimedRequest that opens an exchange is served by cfg's
-// dispatcher; a SubscribeRequest stays InvalidAction (the served endpoints
-// publish no subscription). It logs and keeps time with reports' logger
-// and clock. A nil reports, or a cfg with neither Dispatcher nor Dispatch,
-// is an error.
+// dispatcher, a SubscribeRequest InvalidAction, unless cfg has a Serve. It
+// logs and keeps time with reports' logger and clock. A nil reports, or a cfg
+// with neither Dispatcher nor Serve, is an error.
 func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if reports == nil {
 		return nil, errors.New("interaction: NewServer needs the Subscriptions its reports go to")
 	}
-	if cfg.Dispatcher == nil && cfg.Dispatch == nil {
-		return nil, errors.New("interaction: ServerConfig needs a Dispatcher or Dispatch")
+	if cfg.Dispatcher == nil && cfg.Serve == nil {
+		return nil, errors.New("interaction: ServerConfig needs a Dispatcher or Serve")
 	}
 	if cfg.MaxPathsPerInvoke <= 0 {
 		cfg.MaxPathsPerInvoke = 1
@@ -129,29 +140,31 @@ func (s *Server) Register(mgr *exchange.Manager) {
 
 // serves reports whether the server serves a request that opens an
 // exchange with opcode.
-func serves(opcode uint8) bool {
+func (s *Server) serves(opcode uint8) bool {
 	switch opcode {
 	case im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest:
 		return true
+	case im.OpcodeSubscribeRequest:
+		return s.cfg.Serve != nil
 	}
 	return false
 }
 
 // HandleExchange handles an IM exchange a peer opened with first. A first
 // ReportData goes to the client handler, the server's [Subscriptions]
-// (InteractionServer.ts:246-250 at db91886c). So does a first message the
+// (InteractionServer.ts:246-250 at effbe2151). So does a first message the
 // server does not serve — go-fabric's own cut, matter.js's server keeps
 // those — which the registry answers InvalidAction. A request the server
 // serves is served.
 func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
-	if !serves(first.Opcode) {
+	if !s.serves(first.Opcode) {
 		s.reports.HandleExchange(x, first)
 		return
 	}
 	r := s.reports
 	ctx := r.readingCtx
 	// Once new activity is blocked, matter.js's InteractionServer ignores
-	// anything newly incoming (InteractionServer.ts:241-244 at db91886c),
+	// anything newly incoming (InteractionServer.ts:241-244 at effbe2151),
 	// and an exchange it serves is tracked as node activity (:257-260), so
 	// the request is closed unanswered here and counted with the report
 	// reads BlockNewActivity waits for (review II, R2-P1-net-04).
@@ -162,15 +175,10 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 		return
 	}
 	defer done()
-	// Only a CASE session carries the fabric and subject the request
-	// context is built from (Server.requestContext): a request on any
-	// other — a commissionee's PASE session, which has no fabric — is
-	// refused before it is decoded or dispatched, as the access check
-	// would refuse it for want of an accessing fabric (review II,
-	// R2-P6-acl-2108) — and a request on a session that names no peer
-	// node, which has no CASE subject either (provider.go's
-	// PeerAddress asks the same).
-	if x.Session().FabricIndex() == 0 || x.Session().PeerNodeID() == 0 {
+	// A request on a session without a subject ([requestSubject]) is refused
+	// before it is decoded or dispatched, as the access check would refuse it
+	// (review II, R2-P6-acl-2108).
+	if !requestSubject(x).IsPeer() {
 		s.log.DebugContext(ctx, "matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
 		r.sendStatus(ctx, &messenger{x: x, maxReport: r.maxReport}, contract.StatusUnsupportedAccess)
 		x.Close()
@@ -183,10 +191,10 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // InteractionServerMessenger.handleRequest: the message is decoded and
 // dispatched by type, and a request that fails is answered with the status
 // its error carries, FAILURE otherwise
-// (packages/protocol/src/interaction/InteractionMessenger.ts:345, :432-436 at
-// db91886c), sent unless the request asked to suppress its response
-// (:459-461, :318-323; the flag read from a request whose other fields do
-// not decode, :334-343, :154-163); the exchange is closed afterwards. The
+// (packages/protocol/src/interaction/InteractionMessenger.ts:358, :445-449 at
+// effbe2151), sent unless the request asked to suppress its response
+// (:472-474, :331-336; the flag read from a request whose other fields do
+// not decode, :347-356, :167-176); the exchange is closed afterwards. The
 // bridge answers an undecodable request the same way
 // (bridge.replyDecodeError); review II, R2-P6-par-0701.
 //
@@ -195,6 +203,14 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // announces.
 func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
 	defer x.Close()
+	if s.cfg.Serve != nil {
+		// The role's server answers it, a request that does not decode
+		// included, under a span of its own.
+		if err := s.cfg.Serve(ctx, x, first.Opcode, first.Payload); err != nil {
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.serve", slog.Int("opcode", int(first.Opcode)), slog.Any("err", err))
+		}
+		return
+	}
 	tr := served{ctx: ctx}
 	defer tr.abandon()
 	status := s.serve(ctx, x, first, false, &tr)
@@ -274,7 +290,7 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.read_decode", slog.Any("err", err))
-			return decodeFailure(err)
+			return im.StatusOf(err)
 		}
 		if tr.sp.Recording() {
 			tr.sp.SetAttributes(
@@ -317,25 +333,14 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.timed_decode", slog.Any("err", err))
-			return decodeFailure(err)
+			return im.StatusOf(err)
 		}
 		return s.timedInteraction(ctx, x, req, tr)
 	}
 	return contract.StatusInvalidAction
 }
 
-// decodeFailure is the status a request that does not decode is answered
-// with: the one its error carries ([im.StatusCodeError]), FAILURE
-// otherwise ([Server.handle]).
-func decodeFailure(err error) contract.Status {
-	var sce im.StatusCodeError
-	if errors.As(err, &sce) {
-		return sce.MatterStatusCode()
-	}
-	return contract.StatusFailure
-}
-
-// decodeFailureOf is [decodeFailure] for a Write or Invoke request, whose
+// decodeFailureOf is [im.StatusOf] for a Write or Invoke request, whose
 // SuppressResponse is read from payload on its own
 // ([im.SuppressResponseOf]): a suppressed request is answered with nothing
 // (Success: [Server.handle] sends no status).
@@ -343,54 +348,39 @@ func decodeFailureOf(payload []byte, err error) contract.Status {
 	if im.SuppressResponseOf(payload) {
 		return contract.StatusSuccess
 	}
-	return decodeFailure(err)
+	return im.StatusOf(err)
 }
 
-// dispatcher is the dispatcher a request is served by
-// ([ServerConfig].Dispatch, else Dispatcher); nil when the role has no tree.
-func (s *Server) dispatcher() im.Dispatcher {
-	if s.cfg.Dispatch != nil {
-		return s.cfg.Dispatch()
-	}
-	return s.cfg.Dispatcher
-}
-
-// requestSubject is the subject a served request acts for, as the
-// device-side bridge states it (bridge/receive_dispatch.go): only a CASE
-// session reaches it (HandleExchange refuses any other), so the CASE auth
-// mode with the session's fabric, peer node and CATs; our node id on the
-// session's fabric, so a path that names another node is answered as the
-// device side answers it (UnsupportedNode for a concrete path, nothing for
-// a wildcard; review II, R2-P3-ctl-dev-03; matter.js
-// AttributeReadResponse.ts:160-162 and :205-208 at db91886c); the
-// session's largest payload; whether the session carries Large Messages —
-// exactly when it is bound to a TCP channel; and the request's
-// FabricFiltered flag and timed interaction.
-func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.Subject {
+// requestSubject is the subject a request on x acts for
+// ([aclrule.SubjectOfSession], as for a request on the bridge's own sessions). The
+// sessions of the client stack that serve requests are CASE's; one of another
+// kind, a commissionee's PASE session say, names no fabric or no peer node, and
+// so has no subject. Our own node id on the session's fabric is part of it: a
+// path that names another node is answered as the device side answers it:
+// nothing for a wildcard, whose nodeId matter.js compares and leaves
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:160-162 at
+// effbe2151), and UnsupportedNode for a concrete path (:205-208 there; review
+// II, R2-P3-ctl-dev-03).
+func requestSubject(x *exchange.Exchange) contract.Subject {
 	sess := x.Session()
-	return contract.Subject{
-		AuthMode:       datatype.AuthModeCASE,
-		Fabric:         sess.FabricIndex(),
-		NodeID:         sess.PeerNodeID(),
-		CATs:           sess.CaseAuthenticatedTags(),
-		LocalNodeID:    sess.NodeID(),
-		FabricFiltered: fabricFiltered,
-		Timed:          timed,
-		LargeMessage:   sess.Transport() == route.TransportTCP,
-		MaxPayload:     sess.MaxPayloadSize(),
-	}
+	return aclrule.SubjectOfSession(aclrule.Session{
+		AuthMode: datatype.AuthModeCASE,
+		Fabric:   sess.FabricIndex(),
+		Peer:     sess.PeerNodeID(),
+		CATs:     sess.CaseAuthenticatedTags(),
+		Local:    sess.NodeID(),
+		// A session carries Large Messages when it is bound to a TCP channel.
+		LargeMessage: sess.Transport() == route.TransportTCP,
+		MaxPayload:   sess.MaxPayloadSize(),
+	})
 }
 
-// requestContext is the context a served request runs under: the
-// wildcard-read qualities when configured and the role's own facts of the
-// session ([ServerConfig.RequestContext]).
+// requestContext is the context a served request runs under: with the role's
+// facts of the session
+// ([ServerConfig].RequestContext).
 func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
-	sess := x.Session()
-	if s.cfg.Qualities != nil {
-		ctx = im.WithElementQualities(ctx, s.cfg.Qualities)
-	}
 	if s.cfg.RequestContext != nil {
-		ctx = s.cfg.RequestContext(ctx, sess)
+		ctx = s.cfg.RequestContext(ctx, x.Session())
 	}
 	return ctx
 }
@@ -398,7 +388,7 @@ func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) conte
 // read is InteractionServer.handleReadRequest (InteractionServer.ts:335-390):
 // the paths validated (a wildcard cluster is InvalidAction, :133), the
 // report generated and sent as sendDataReport sends it
-// (InteractionMessenger.ts:471-798 at db91886c): chunk by chunk in the session's
+// (InteractionMessenger.ts:484-811 at effbe2151): chunk by chunk in the session's
 // payload size, every chunk but the last answered by the peer's
 // StatusResponse before the next is generated — the reports pulled from
 // [im.NewReadReports] through the chunker the device side uses
@@ -408,14 +398,13 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return status
 	}
-	d := s.dispatcher()
-	if d == nil {
-		return contract.StatusFailure
-	}
+	d := s.cfg.Dispatcher
 	rctx := s.requestContext(ctx, x)
+	subject := requestSubject(x)
+	subject.FabricFiltered = req.FabricFiltered
 	budget := x.Session().MaxPayloadSize()
 	write := reportchunk.Writer(s.cfg.ValueWriter)
-	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, requestSubject(x, req.FabricFiltered, false), req)), nil, s.encodeFailed)
+	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, subject, req)), nil, s.encodeFailed)
 	for {
 		chunk, ok, err := chunker.Next()
 		if err == nil && !ok {
@@ -442,9 +431,9 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 }
 
 // awaitChunkStatus reads the StatusResponse a peer owes for a chunk that
-// announced more (`sendAndResetReport`, InteractionMessenger.ts:510-517 at
-// db91886c: each chunk goes out through `sendDataReportMessage`, which
-// reads the status, :800-847); a status other than Success, or anything
+// announced more (`sendAndResetReport`, InteractionMessenger.ts:523-530 at
+// effbe2151: each chunk goes out through `sendDataReportMessage`, which
+// reads the status, :813-860); a status other than Success, or anything
 // else, ends the report.
 func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) bool {
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{})
@@ -455,24 +444,23 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 	return err == nil && st.Status == contract.StatusSuccess
 }
 
-// write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-606
-// at db91886c): the timed flag must match the exchange's timed interaction
+// write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-611
+// at effbe2151): the timed flag must match the exchange's timed interaction
 // (TimedRequestMismatch, :436-441), then the writes run and the response goes
 // back unless suppressed. An interaction that ended at a data element
 // ([im.WriteResponse.Status]) is answered with that status in a
 // StatusResponse instead, unless suppressed: matter.js throws it out of
 // AttributeWriteResponse.process
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73 at
-// db91886c) and the messenger answers it
-// (packages/protocol/src/interaction/InteractionMessenger.ts:459-461),
-// sending no status for a request that suppressed its response (:318-323).
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:62-96) and the
+// messenger answers it
+// (packages/protocol/src/interaction/InteractionMessenger.ts:472-474), sending
+// no status for a request that suppressed its response (:331-336).
 //
 // A chunked write (MoreChunkedMessages) is refused whole with FAILURE
 // before any of it is applied: this server answers one WriteRequest per
 // exchange and would apply the first chunk alone — an ACL replace would
-// leave the list at its first chunk. It fails closed until ADR 0032's
-// single session layer serves these sessions with the bridge's server
-// (review II, F-db021da0-51).
+// leave the list at its first chunk (review II, decision 242). A node's
+// chunked writes are its bridge's ([ServerConfig].Serve).
 func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
@@ -480,12 +468,11 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	if req.MoreChunkedMessages {
 		return contract.StatusFailure
 	}
-	d := s.dispatcher()
-	if d == nil {
-		return contract.StatusFailure
-	}
+	d := s.cfg.Dispatcher
 	wctx := s.requestContext(ctx, x)
-	resp := im.HandleWrite(wctx, d, requestSubject(x, false, timed), req).Response
+	subject := requestSubject(x)
+	subject.Timed = timed
+	resp := im.HandleWrite(wctx, d, subject, req).Response
 	if !resp.Status.IsSuccess() && !req.SuppressResponse {
 		return resp.Status
 	}
@@ -505,12 +492,13 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	return contract.StatusSuccess
 }
 
-// invoke is InteractionServer.handleInvokeRequest (InteractionServer.ts:970-1025):
+// invoke is InteractionServer.handleInvokeRequest (InteractionServer.ts:975-1205):
 // the timed flag must match the exchange's timed interaction
-// (TimedRequestMismatch, :999-1003), the batch is bounded by
-// maxPathsPerInvoke (InvalidAction, :1017-1021), the invokes run, each
+// (TimedRequestMismatch, :1004-1008), the batch is bounded by
+// maxPathsPerInvoke (InvalidAction, :1022-1027), the invokes run, each
 // response names its own command, and the response goes back in chunks of
-// the session's payload size unless suppressed.
+// the session's payload size unless suppressed; a response alone in its
+// message may exceed it ([reportchunk.SplitInvoke]).
 func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.InvokeRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
@@ -522,11 +510,10 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	after := &im.AfterResponse{}
 	defer after.Run()
 	ictx = im.WithAfterResponse(ictx, after)
-	d := s.dispatcher()
-	if d == nil {
-		return contract.StatusFailure
-	}
-	resp := im.HandleInvokeRequest(ictx, d, requestSubject(x, false, timed), req)
+	d := s.cfg.Dispatcher
+	subject := requestSubject(x)
+	subject.Timed = timed
+	resp := im.HandleInvokeRequest(ictx, d, subject, req)
 	for i := range resp.Responses {
 		wire.ResponseCommandOf(&resp.Responses[i])
 	}
@@ -537,10 +524,18 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	// encoded answers FAILURE for its command (#625).
 	resp = reportchunk.ResolveInvoke(req, resp, s.cfg.FieldsWriter, s.invokeEncodeFailed)
 	write := reportchunk.CommandWriter(s.cfg.FieldsWriter)
-	chunks := s.chunkInvokeResponse(resp, x.Session().MaxPayloadSize(), write)
+	budget := x.Session().MaxPayloadSize()
+	hardCap := budget
+	if x.Session().Channel() == nil {
+		hardCap = reportchunk.UDPHardCap
+	}
+	chunks, err := reportchunk.SplitInvoke(resp, budget, hardCap, write)
+	if err != nil {
+		s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_encode", slog.Any("err", err))
+		return contract.StatusFailure
+	}
 	for i, chunk := range chunks {
 		last := i == len(chunks)-1
-		chunk.MoreChunkedMessages = !last
 		enc := tlv.NewEncoder()
 		chunk.MarshalTLV(enc, write)
 		body, err := enc.Bytes()
@@ -560,48 +555,12 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	return contract.StatusSuccess
 }
 
-// chunkInvokeResponse splits a response whose encoding exceeds budget one
-// entry at a time; an entry above the budget on its own becomes a
-// ResourceExhausted status for its path (bridge/receive_dispatch.go
-// chunkInvokeResponse).
-func (s *Server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write im.CommandFieldsWriter) []im.InvokeResponse {
-	size := func(r im.InvokeResponse) int {
-		enc := tlv.NewEncoder()
-		r.MarshalTLV(enc, write)
-		b, _ := enc.Bytes()
-		return len(b)
-	}
-	if size(resp) <= budget {
-		return []im.InvokeResponse{resp}
-	}
-	var chunks []im.InvokeResponse
-	cur := im.InvokeResponse{SuppressResponse: resp.SuppressResponse}
-	for _, ent := range resp.Responses {
-		one := im.InvokeResponse{SuppressResponse: resp.SuppressResponse, Responses: []im.InvokeResponseEntry{ent}, MoreChunkedMessages: true}
-		if size(one) > budget {
-			ent = im.InvokeResponseEntry{
-				Path: ent.Path, CommandRef: ent.CommandRef, HasCommandRef: ent.HasCommandRef,
-				IsStatus: true, Status: im.StatusIB{Status: contract.StatusResourceExhausted},
-			}
-		}
-		trial := cur
-		trial.Responses = append(append([]im.InvokeResponseEntry(nil), cur.Responses...), ent)
-		trial.MoreChunkedMessages = true
-		if size(trial) > budget && len(cur.Responses) > 0 {
-			chunks = append(chunks, cur)
-			cur = im.InvokeResponse{SuppressResponse: resp.SuppressResponse}
-		}
-		cur.Responses = append(cur.Responses, ent)
-	}
-	return append(chunks, cur)
-}
-
 // timedInteraction is handleTimedRequest as the messenger runs it
-// (InteractionMessenger.ts:401-415 at db91886c): the request is answered Success and
-// the exchange waits for the write or invoke it announces, which must
-// arrive before the timeout — a message after it is answered Timeout, as
-// an expired timed interaction is (InteractionServer.ts:994-997) — and
-// must carry the timed flag (:999-1003, checked by invoke and write).
+// (InteractionMessenger.ts:414-428 at effbe2151): the request is answered
+// Success and the exchange waits for the write or invoke it announces, which
+// must arrive before the timeout — a message after it is answered Timeout, as
+// an expired timed interaction is (InteractionServer.ts:999-1002) — and
+// must carry the timed flag (:1004-1009, checked by invoke and write).
 func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req im.TimedRequest, tr *served) contract.Status {
 	s.sendStatus(ctx, x, contract.StatusSuccess, nil)
 	window := time.Duration(req.TimeoutMs) * time.Millisecond

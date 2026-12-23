@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -192,9 +192,6 @@ func TestKitOptionsAndPorts(t *testing.T) {
 	for _, o := range []Declaration{withOptional(6), mountServer(&hostServer{id: 0xFFF1_FC00}), WithChangeNotifier(nil)} {
 		_ = o.ClusterID()
 		_ = o.ClusterDeclaration()
-	}
-	if hasPorts(nil) || hasPorts(3) {
-		t.Error("a non-struct carries a port")
 	}
 	if v, ok := consume(map[datatype.AttributeID]any{1: int64(5)}, 1); !ok || v != 5 {
 		t.Errorf("consume int64: %d, %v", v, ok)

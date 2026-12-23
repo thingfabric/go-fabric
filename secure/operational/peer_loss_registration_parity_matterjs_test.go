@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// :1128-1240 at db91886c, describe "peer loss by registration order", on the
+// :1128-1240 at effbe2151, describe "peer loss by registration order", on the
 // device side's session table. matter.js's handlePeerShutdown(peer, keep)
 // and sessionsRegisteredSince(session) have no device-side subject (the
 // device never shuts a peer down by a session it keeps); their cases run by
@@ -13,10 +13,10 @@ package operational
 // (SessionManager.ts:733-734). The controller's port is
 // client/exchange:TestSessionManagerPeerLossByRegistrationOrder.
 //
-// :1208, "keeps the sessions created at or after a deprecated timestamp
+// SessionManagerTest.ts:1208, "keeps the sessions created at or after a deprecated timestamp
 // given to peer shutdown", is not ported: the module does not offer
 // matter.js's deprecated asOf form
-// (packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c;
+// (packages/protocol/src/peer/PeerLossContext.ts:42-48 at effbe2151;
 // matter.js still implements it, SessionManager.ts:832-834). See
 // notes/parity/by_design.md.
 
@@ -175,7 +175,7 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 	sigmaID := sessionManagerOpen(t, m, 0x0300, registrationPeer, 0x0300, false)
-	paseID, err := m.openFromPase(0x0400, nil, 0, 0, 0x11, []byte{2}, nil)
+	paseID, err := openBarePASE(m, 0x0400, PASESession{PeerSessionID: 0x11, SharedSecret: []byte{2}})
 	if err != nil {
 		t.Fatal(err)
 	}

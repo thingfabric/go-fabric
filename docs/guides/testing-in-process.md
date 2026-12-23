@@ -255,7 +255,7 @@ _ = site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.Ne
 defer site.Run(ctx, c.Close)
 code, _ := setup.ManualCode(dev.Discriminator(), dev.Passcode())
 _ = site.Run(ctx, func(ctx context.Context) error {
-	_, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+	_, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 	return err
 })
 ```
@@ -264,8 +264,8 @@ A node that fails to load — the registry keeps it unavailable, with its
 stored address and its cause (`client.Node.LoadError`, wrapping
 `client.ErrLoadFailed`) — comes from `fabrictest.FailNodeLoad(t, cfg, id)`.
 Called between `Close` and the next `controller.New` on the same
-configuration, it replaces one field of the stored node's record with a
-value that does not decode and leaves its peer address as it was; the
+configuration, it damages one field of the stored node's record beyond
+decoding and leaves its peer address as it was; the
 next start finds the node by `Registry().GetByAddress`, not commissioned,
 and `Registry().Forget` drops it. With a `Sealer` on the configuration it
 opens the store sealed, as `controller.New` does; an id the database does
@@ -370,8 +370,9 @@ responder announces every record, longer than a test.
 
 ### The pacing model
 
-The site is quiet once, for the settle period (`Options.Settle`, default
-10 ms, on the wall clock), nothing moved, and:
+The site is quiet once, for the settle period (`Options.Settle`, on the
+wall clock; default 3 ms on the in-memory network with a fake clock, 10 ms
+otherwise), nothing moved, and:
 
 - no datagram waits unread on the in-memory network;
 - no host holds counted work. Each device and controller has its own
@@ -390,8 +391,9 @@ The site is quiet once, for the settle period (`Options.Settle`, default
   A component counts work it accepted and finishes on its own, never a
   wait on its peer or on the clock: the peer may need the clock to move
   (a standalone acknowledgement's timer, a retransmission after a loss).
-  Counted work that holds the clock for a second with nothing moving no
-  longer holds it, and the site logs it — matter.js MockTime abandons a
+  Counted work that holds the clock for a second with nothing moving —
+  on an in-memory site 100 ms, when the whole process was idle that long —
+  no longer holds it, and the site logs it — matter.js MockTime abandons a
   host operation after `MAX_HOST_ASYNC_MS` the same way. A `node.build`
   is exempt: it waits on no clock, and under the race detector on a
   loaded machine it can take longer than the second;

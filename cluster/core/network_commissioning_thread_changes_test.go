@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -80,7 +80,7 @@ func TestThreadNetworkCommissioningReportsChangesOutsideACommand(t *testing.T) {
 			t.Fatal(err)
 		}
 		heard.take() // the commands' own changes the bridge reports
-		n.OnFailSafeExpired(ctx)
+		n.OnFailSafeExpired(ctx, 0)
 		if got := heard.take(); !hasAll(got, netcommAttrNetworks, netcommAttrInterfaceEnabled,
 			netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue) {
 			t.Errorf("the expiry's revert to an empty backup reported %v, want Networks, InterfaceEnabled and the three Last… attributes", got)

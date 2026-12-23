@@ -1,0 +1,42 @@
+{
+ "carriedRuns": {
+  "notes/parity/matterjs_tests.md": [
+   {
+    "hash": "28030bd7874fe21d",
+    "words": 12,
+    "source": "matter.js",
+    "file": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
+    "windows": "66ea0d6241e3f673588d5165"
+   }
+  ],
+  "schema/clusters.go": [
+   {
+    "hash": "6940b074a4ff0baf",
+    "words": 11,
+    "source": "connectedhomeip",
+    "file": "examples/tv-casting-app/tv-casting-common/Accessors-override.cpp",
+    "windows": "5b94f5c662519425"
+   }
+  ],
+  "schema/devicetype_requirements_gen.go": [
+   {
+    "hash": "6940b074a4ff0baf",
+    "words": 11,
+    "source": "connectedhomeip",
+    "file": "examples/tv-casting-app/tv-casting-common/Accessors-override.cpp",
+    "windows": "5b94f5c662519425"
+   }
+  ],
+  "wifi/wpasupplicant/THIRD-PARTY-NOTICES.md": [
+   {
+    "hash": "9dc075ab69740df1",
+    "words": 14,
+    "source": "connectedhomeip",
+    "file": "src/platform/Linux/ConnectivityManagerImpl.cpp",
+    "windows": "33e3449e16f1504c43fcb84f26e5d8c5a703bf77"
+   }
+  ]
+ },
+ "carriedShort": {},
+ "carriedTexts": {}
+}

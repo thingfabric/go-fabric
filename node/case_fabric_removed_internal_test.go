@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -99,7 +99,7 @@ func newCaseFabricFixture(t *testing.T) caseFabricFixture {
 func TestCASEResponderRefusesASessionOfARemovedFabric(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestCASEResponderRefusesASessionOfARemovedFabric(t *testing.T) {
 func TestCASEInitiatorRefusesASessionOfARemovedFabric(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	provider := caseInitiatorProvider(testStore(t), sessions, fx.ids, slog.New(slog.DiscardHandler), nil)
 	init, err := provider(context.Background(), 1, fx.peer.NodeID)
 	if err != nil {
@@ -192,7 +192,7 @@ func TestCASEInitiatorRefusesASessionOfARemovedFabric(t *testing.T) {
 func TestAdmitSessionClosesASessionWhoseFabricWentWhileItOpened(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])

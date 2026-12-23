@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -138,7 +138,7 @@ func TestBasicInfo_RestoreNodeLabelIsSilent(t *testing.T) {
 // TestBasicInfo_UnchangedWriteCommitsNothing (issue 414): writing the value
 // a label already has succeeds and commits nothing — no DataVersion
 // advance, no persistence, no report — as matter.js's #noteIfChanged
-// skips an unchanged property (Datasource.ts:1693-1711 at db91886c); the
+// skips an unchanged property (Datasource.ts:1693-1711 at effbe2151); the
 // host's write and a controller's alike, NodeLabel and Location alike.
 func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 	t.Parallel()
@@ -175,7 +175,7 @@ func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 // what a controller's write is refused, with its status — a Location that
 // is not two characters — and keep the served value. A NodeLabel over its
 // 32 bytes is cut to them instead, as matter.js's datasource cuts a stored
-// string over its numeric maximum (Datasource.ts:149-165 at db91886c,
+// string over its numeric maximum (Datasource.ts:149-165 at effbe2151,
 // #4995; TestBasicInfo_RestoreNodeLabelTooLong).
 func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 	t.Parallel()
@@ -204,7 +204,7 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 // store refuses the value, the write fails and nothing served changes — no
 // value, no DataVersion advance, no report — as matter.js rolls the
 // transaction back when its store write fails (Datasource.ts:1424-1469,
-// :1539-1550 at db91886c). The host gets the store's error; a controller's
+// :1539-1550 at effbe2151). The host gets the store's error; a controller's
 // write gets an error with no IM status, which the dispatcher answers
 // FAILURE.
 func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {

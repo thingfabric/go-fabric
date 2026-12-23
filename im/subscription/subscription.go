@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -26,7 +26,8 @@ const maxSendInterval = 2 * time.Minute
 
 // Subscription is one active commissioner-side subscription. The
 // manager keeps these in a map keyed by ID; engine.Tick walks the
-// map to drive reports.
+// map to drive reports. This file ports parts of matter.js
+// packages/node/src/node/server/ServerSubscription.ts.
 type Subscription struct {
 	// reporting is set while a report for this subscription is on the
 	// wire: the engine starts no second one until it completes, as
@@ -39,21 +40,20 @@ type Subscription struct {
 	// R2-P6-bound-0517). Guarded by mu.
 	reportEnded chan struct{}
 	// ID is the bridge-allocated 32-bit subscription identifier
-	// returned in SubscribeResponse (Matter §8.5.5).
+	// returned in SubscribeResponse (Matter §8.5.3.1).
 	ID uint32
 	// FabricIndex scopes the subscription to one fabric.
 	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the commissioner node that owns the subscription.
 	PeerNodeID datatype.NodeID
-	// sessionID is the operational session id this subscription reports
-	// on ([Subscription.CurrentSessionID]). [Manager.CloseSession] tears
-	// down every subscription with a matching id. It changes when a newer
-	// session of the subscriber supersedes it ([Manager.MoveSession]); it
-	// is written under the manager's and the subscription's lock.
+	// sessionID is where reports go now ([Subscription.CurrentSessionID]);
+	// [Manager.CloseSession] ends the subscription with it.
+	// [Manager.MoveSession] changes it. Written under the manager's and the
+	// subscription's lock.
 	sessionID datatype.SessionID
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
-	// (Matter §10.6.9). The negotiated cadence the bridge advertises
+	// (Matter §8.5.2.1). The negotiated cadence the bridge advertises
 	// is min == MinIntervalFloor, max == MaxIntervalCeiling clamped
 	// to manager limits.
 	MinIntervalFloor   uint16
@@ -64,15 +64,18 @@ type Subscription struct {
 	// AttributePaths the subscription covers. Wildcards are honored
 	// by the engine via expansion at evaluation time.
 	AttributePaths []im.ConcreteAttributePath
-	// EventPaths the subscription is interested in (Matter §10.6.9
+	// EventPaths the subscription is interested in (Matter §10.7.4.1
 	// EventRequests). Wildcards work via Has* flags. Empty slice = no
 	// event fan-out for this subscription.
 	EventPaths []im.ConcreteEventPath
+	// State is the reporting side's, given at the admission and never changed;
+	// nil for none.
+	State State
 
 	// admitted orders the subscriptions by admission: the manager's
 	// count when it admitted this one, so the lowest is a fabric's
 	// oldest (connectedhomeip's GetTransactionStartGeneration,
-	// src/app/InteractionModelEngine.cpp:1224 at 6170af84). Guarded by
+	// src/app/InteractionModelEngine.cpp:1241 at 043d5633). Guarded by
 	// the manager's mu.
 	admitted uint64
 
@@ -104,11 +107,12 @@ type Subscription struct {
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
 	// they do not ask for (review II, F-db021da0-3).
 	owedPaths map[im.ConcreteAttributePath]struct{}
-	// failedUpdates counts the requeues of failed updates: a flush that
+	// failedRequeues moves with every requeue of a failed update, twice for one
+	// that carried events; the count of failed updates is the sender's. A flush that
 	// waited for a report in flight sees whether it failed. An aborted
 	// report's requeue ([Subscription.RequeueAbortedAttributes],
 	// [Subscription.RequeueAbortedEvents]) does not count.
-	failedUpdates uint64
+	failedRequeues uint64
 	// The events the subscription owes are one number, not a queue: the
 	// lowest unreported event number (eventsMin, valid while
 	// eventsPending) and whether one of them asks for a report
@@ -118,8 +122,8 @@ type Subscription struct {
 	// the occurrences from the event log at drain time, so an event storm
 	// under a long MinIntervalFloor costs a subscription nothing and the
 	// log's own bound bounds it. Mirrors matter.js
-	// packages/node/src/node/server/ServerSubscription.ts:391-394
-	// (#handleAddedEvents keeps #outstandingEventsMinNumber) and :541-542
+	// packages/node/src/node/server/ServerSubscription.ts:393-397
+	// (#handleAddedEvents keeps #outstandingEventsMinNumber) and :546
 	// (#sendUpdate takes it and reads the log).
 	eventsPending bool
 	eventsMin     datatype.EventNumber
@@ -134,11 +138,11 @@ type Subscription struct {
 	// subscription was priming ([Subscription.PrimedEvents]).
 	primingEventsMax datatype.EventNumber
 	closed           bool
-	// leftSessionRequeue is set when the data of a report sent on a session
-	// the subscription has left since ([Manager.MoveSession]) is owed again
-	// uncounted ([Subscription.RequeueAbortedAttributes],
-	// [Subscription.RequeueAbortedEvents]): the engine resends at once on
-	// the new session ([Subscription.takeLeftSessionResend]).
+	// leftSessionRequeue: a report failed after [Manager.MoveSession] had
+	// taken the subscription to a new session. Its data is owed again and the
+	// failure not counted ([Subscription.RequeueAbortedAttributes],
+	// [Subscription.RequeueAbortedEvents]); the engine resends at once on the
+	// new session ([Subscription.takeLeftSessionResend]).
 	leftSessionRequeue bool
 	// keepAliveOwed: the report that failed on the session the
 	// subscription left was the send interval's, so its resend goes out
@@ -147,51 +151,38 @@ type Subscription struct {
 	keepAliveOwed bool
 }
 
-// CurrentSessionID returns the id of the operational session the
-// subscription reports on. It changes when a newer session of the
-// subscriber supersedes that session ([Manager.MoveSession]). Mirrors
-// matter.js packages/node/src/node/server/ServerSubscription.ts:214-219 at
-// db91886c (the session getter).
+// CurrentSessionID changes with [Manager.MoveSession], so do not keep the
+// answer.
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:217-219
+// at effbe2151 (the session getter).
 func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sessionID
 }
 
-// revokeReport undoes the report time work's pass stamped: the pass sent
-// nothing, so it is no report. A stamp somebody else set meanwhile stays.
-func (s *Subscription) revokeReport(work dueWork) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.lastReport.Equal(work.stamped) {
-		s.lastReport = work.prev
+// covered is which of the changed paths the subscription asked for.
+func (s *Subscription) covered(changed []im.ConcreteAttributePath) []im.ConcreteAttributePath {
+	var out []im.ConcreteAttributePath
+	for _, path := range changed {
+		if slices.ContainsFunc(s.AttributePaths, func(p im.ConcreteAttributePath) bool { return pathMatches(p, path) }) {
+			out = append(out, path)
+		}
 	}
-}
-
-// markDirty records that an attribute path has a pending change. The
-// engine's tick finds it; nothing needs waking.
-func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return
-	}
-	if s.pendingDirty == nil {
-		s.pendingDirty = make(map[im.ConcreteAttributePath]struct{})
-	}
-	s.pendingDirty[path] = struct{}{}
+	return out
 }
 
 // maxReportLinks bounds the links one report keeps
-// ([Subscription.markDirtyLinked]): the first changes since the last
+// ([Subscription.markDirty]): the first changes since the last
 // report, so a burst of changes costs a bounded span, not one link each
 // (concept v16 §E).
 const maxReportLinks = 8
 
-// markDirtyLinked is [Subscription.markDirty] for every path of one
-// change, made under link: link is kept for the next report's span while
-// fewer than [maxReportLinks] are. A nil link is kept by none.
-func (s *Subscription) markDirtyLinked(link context.Context, paths []im.ConcreteAttributePath) {
+// markDirty records that the paths of one change have a value to report. Each of
+// links, the contexts the change was made under, is kept for the next report's
+// span while fewer than [maxReportLinks] are. The caller wakes the engine
+// ([Manager.wake]).
+func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -203,8 +194,10 @@ func (s *Subscription) markDirtyLinked(link context.Context, paths []im.Concrete
 	for _, p := range paths {
 		s.pendingDirty[p] = struct{}{}
 	}
-	if link != nil && len(s.pendingLinks) < maxReportLinks {
-		s.pendingLinks = append(s.pendingLinks, link)
+	for _, link := range links {
+		if link != nil && len(s.pendingLinks) < maxReportLinks {
+			s.pendingLinks = append(s.pendingLinks, link)
+		}
 	}
 }
 
@@ -212,7 +205,7 @@ func (s *Subscription) markDirtyLinked(link context.Context, paths []im.Concrete
 // Caller must hold s.mu.
 //
 // Mirrors matter.js's `#determineSendingIntervals` formula in
-// `packages/node/src/node/server/ServerSubscription.ts:273-295` at db91886c
+// `packages/node/src/node/server/ServerSubscription.ts:273-295` at effbe2151
 //
 //	sendInterval = maxInterval / 2           // ideally half
 //	if sendInterval < 60 s:
@@ -230,22 +223,11 @@ func (s *Subscription) markDirtyLinked(link context.Context, paths []im.Concrete
 // IM:StatusResponse wait applied separately; every chunk's StatusResponse
 // resets the exchange's MRP timer.
 //
-// Randomisation window (by-design):
-// matter.js adds `subscriptionRandomizationWindow * Math.random()` to
-// the max interval the send interval is taken from
-// (`packages/node/src/node/server/ServerSubscription.ts:329-346` at
-// db91886c, the term at :341; the send interval at :281) to
-// distribute heartbeat traffic across a fleet of subscriptions that
-// share the same JS event loop. chip (`src/app/ReadHandler.cpp:769`)
-// does NOT apply any randomisation — it uses the negotiated
-// MaxInterval directly. go-fabric follows the chip model: each
-// subscription runs in an independent Go goroutine path and the
-// shared-ticker architecture already provides natural phase scatter
-// (subscriptions are created at different wall-clock offsets, so
-// their lastReport stamps diverge organically). Per-subscription
-// randomisation is therefore unnecessary and its omission is
-// unobservable by any Matter commissioner. Documented in
-// `notes/parity/by_design.md` §"Systematic Parity Run #02".
+// The MaxInterval it follows from has no random part. matter.js adds one, up to
+// 10 s by default, to the value it grants, so that devices powered on together
+// do not report at the same instant
+// (packages/node/src/node/server/ServerSubscription.ts:329-346 at effbe2151, the
+// term at :341, the reason at :93-97; notes/parity/by_design.md, L10-D09).
 func (s *Subscription) sendIntervalLocked() time.Duration {
 	if s.sendIntervalOverride > 0 {
 		return s.sendIntervalOverride
@@ -267,8 +249,10 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 		floor := time.Duration(s.MinIntervalFloor) * time.Second
 		send = max(floor, eighty)
 	}
-	// Upper clamp — a deliberate divergence from matter.js, which has no
-	// cap because it never evicts idle operational sessions. This daemon
+	// Upper clamp, which matter.js does not have: the MaxInterval it grants
+	// is at most three minutes and ten seconds by default (ServerSubscription.ts
+	// :71, :109, :329-346 at effbe2151), so its send interval is 95 s at most,
+	// unless the subscriber's floor is higher. This daemon
 	// runs a 5-minute idle reaper on the operational session manager, and
 	// on an otherwise quiet CASE session the heartbeat report (plus the
 	// controller's ack) is the only thing that refreshes session
@@ -282,7 +266,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 	}
 	// Final clamp: never below the requested MinIntervalFloor
 	// (commissioner-side rate limit) and never below matter.js's minimum
-	// interval of 2 s (ServerSubscription.ts:288-293 at db91886c,
+	// interval of 2 s (ServerSubscription.ts:288-293 at effbe2151,
 	// #determineSendingIntervals; review II, R2-P4-imread-11).
 	floor := time.Duration(s.MinIntervalFloor) * time.Second
 	if send < floor {
@@ -296,7 +280,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 
 // minGrantedIntervalSeconds is the shortest MaxInterval a subscription is
 // granted and the shortest interval its reports are sent at: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:72 at db91886c,
+// packages/node/src/node/server/ServerSubscription.ts:72 at effbe2151,
 // MIN_INTERVAL = Seconds(2).
 const minGrantedIntervalSeconds = 2
 
@@ -368,14 +352,14 @@ func (s *Subscription) touchLastReport(now time.Time) {
 // initial report afterwards (ServerSubscription.ts: the subscription is
 // activated only once the initial report completed — activate() (:415)
 // sets #sendUpdatesActivated,
-// packages/node/src/node/server/ServerSubscription.ts:433 at db91886c).
+// packages/node/src/node/server/ServerSubscription.ts:433 at effbe2151).
 // The events fired in that window go with them, urgent or not: matter.js
 // sends whatever is outstanding at activation, attribute changes and
-// events alike (ServerSubscription.ts:447-449 at db91886c). There they
+// events alike (ServerSubscription.ts:447-449 at effbe2151). There they
 // go at once; here they wait for MinIntervalFloor, as connectedhomeip
 // holds the floor from the establishment: the priming done, the handler
 // is registered with the scheduler at now (src/app/ReadHandler.cpp:249-259,
-// reporting/ReportSchedulerImpl.cpp:93-111 at 6170af84), its
+// reporting/ReportSchedulerImpl.cpp:93-111 at 043d5633), its
 // mMinTimestamp = now + minInterval (reporting/ReportScheduler.h:141-147),
 // it is reportable only from then (:120-125), a dirty handler inside the
 // floor is scheduled for its end (ReportSchedulerImpl.cpp:190-204), and an
@@ -391,16 +375,13 @@ func (s *Subscription) EndPriming(now time.Time) {
 	s.mu.Unlock()
 }
 
-// PrimedEvents records latest, the highest event number the priming
-// report carried; called before [Subscription.EndPriming]. An event that
-// fired while the subscription was priming and was read into that report
-// is not owed again: what is owed starts after latest, and nothing is
-// owed when no later event fired. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:435-441 at db91886c
-// (activate: the outstanding number corrected to the latest seeded one
-// plus one, or cleared — "We already sent out the latest event number").
-// A priming report that carried no event does not call it. Review II,
-// R2-P1-req2-03.
+// PrimedEvents records latest, the highest event number the priming report
+// carried; called before [Subscription.EndPriming]. Events up to it that fired
+// during the priming would otherwise go out twice. Without a later one nothing
+// is owed.
+// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:435-441
+// at effbe2151 (activate). A priming report that carried no event does not
+// call it. Review II, R2-P1-req2-03.
 func (s *Subscription) PrimedEvents(latest datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -447,9 +428,6 @@ type dueWork struct {
 	// keepAlive: the send interval has elapsed since the last report, so
 	// a report goes out even when it carries nothing.
 	keepAlive bool
-	// stamped is the time of the last report this pass set, prev the one
-	// it replaced ([Subscription.revokeReport]).
-	stamped, prev time.Time
 	// sentOn is the session the subscription reported on when the pass
 	// took its data: the session the report goes out on.
 	sentOn datatype.SessionID
@@ -462,32 +440,30 @@ type dueWork struct {
 // event.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts at
-// db91886c:
+// effbe2151:
 //
-//   - A report is asked for by an attribute change (:380-382) or by an
-//     event an urgent path of the subscriber covers (:396-398); an event
-//     no urgent path covers is owed and asks for nothing.
+//   - A report is asked for by an attribute change
+//     (ServerSubscription.ts:383-385) or by an event an urgent path of the
+//     subscriber covers (ServerSubscription.ts:399-401); an event no urgent
+//     path covers is owed and asks for nothing.
 //   - What was asked for waits for max(lastUpdateTime + minIntervalFloor,
-//     deferredUntil) (#prepareDataUpdate, :464-473) — an urgent event as
-//     an attribute change, whatever the event's priority.
-//   - The send interval's pass (#startSendInterval, :480-485) sends
-//     without being asked: what is owed, or a keep-alive when nothing is.
+//     deferredUntil) (#prepareDataUpdate, ServerSubscription.ts:458-482) — an
+//     urgent event as an attribute change, whatever the event's priority.
+//   - The send interval's pass (#startSendInterval,
+//     ServerSubscription.ts:484-489) sends without being asked: what is owed,
+//     or a keep-alive when nothing is.
 //   - One pass takes the attribute changes and the events' minimum number
 //     together and stamps the time of the last report once (#sendUpdate,
-//     :539-551).
+//     ServerSubscription.ts:543-555).
 //
-// flush takes everything whatever the intervals, for the report of a
-// fabric that leaves (#flush, :753-763); it sends no keep-alive.
+// flush takes everything whatever the intervals, for the report of a fabric
+// that leaves (#flush, ServerSubscription.ts:773-783); it sends no keep-alive.
 //
 // A pass that was asked for by an urgent event alone and finds no event
 // to send — no source, the event gone from the log, none of the
 // subscription's paths — is not a report: the time of the last report
 // stays, so a dirty attribute past its floor and the keep-alive are not
-// held back by a report that was never sent. The same holds for a pass
-// whose data a sender filters down to nothing and does not send, which
-// only the sender can see: [NothingForSubscriber] and
-// [Subscription.revokeReport]. The bridge's sender sends the empty report
-// instead and the pass counts (owner decision 169).
+// held back by a report that was never sent.
 func (s *Subscription) drainDue(now time.Time, src EventSource, flush bool) (work dueWork, due bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -495,6 +471,25 @@ func (s *Subscription) drainDue(now time.Time, src EventSource, flush bool) (wor
 		return dueWork{}, false
 	}
 	return s.drainLocked(now, src, flush, false)
+}
+
+// dueIn is how long from now drainDue has nothing to send, by its rules. A
+// subscription the engine passes over for the moment — its priming or a report
+// of it is under way — is due now: what it owes after that is asked again at
+// the next tick.
+func (s *Subscription) dueIn(now time.Time) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.priming || s.reporting.Load() || s.keepAliveOwed || s.lastReport.IsZero() {
+		return 0
+	}
+	since := now.Sub(s.lastReport)
+	due := s.sendIntervalLocked() - since
+	if len(s.pendingDirty) > 0 || (s.eventsPending && s.eventsUrgent) {
+		floor := time.Duration(s.MinIntervalFloor)*time.Second - since
+		due = min(due, max(floor, s.deferredUntil.Sub(now)))
+	}
+	return due
 }
 
 // drainLocked is [Subscription.drainDue] under s.mu. resend is the pass
@@ -534,21 +529,19 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 	// flight (takeLeftSessionResend): one this pass starts.
 	s.leftSessionRequeue = false
 	work.sentOn = s.sessionID
-	work.stamped, work.prev = now, s.lastReport
 	s.lastReport = now
 	return work, true
 }
 
-// takeLeftSessionResend decides, after the report work was sent, whether
-// it failed on a session the subscription has left since — its data owed
-// again uncounted while the subscription reports on another session — and
-// takes the report that resends it at once on the new one. A report that
+// takeLeftSessionResend is asked after each send: did it fail only because the
+// subscription moved to another session meanwhile (leftSessionRequeue)? Then
+// it
 // carried the keep-alive owes it to the resend. The resend is held by a
 // deferral as any report is: then the owed data asks for the report the
 // deferral's end lets through.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :569-577 at db91886c (sentOn !== this.session: #requeueUpdate,
+// :569-577 at effbe2151 (sentOn !== this.session: #requeueUpdate,
 // #keepAliveOwed ||= !onlyWithData, #sendNextUpdateImmediately, no error
 // count) and :612-624 (the loop sends the next update at once unless
 // #deferredUntil holds it, onlyWithData = !#keepAliveOwed).
@@ -596,7 +589,7 @@ func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 // matter.js builds every update by running the subscription's request
 // through AttributeSubscriptionResponse with the changed paths as a filter
 // (packages/node/src/node/server/ServerSubscription.ts:898-906 at
-// db91886c): the request's paths in order
+// effbe2151): the request's paths in order
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:88-100),
 // each walked as the priming report walks it — a deterministic order, the
 // priming report's (review II, R2-P4-imread-10).
@@ -651,7 +644,7 @@ func (s *Subscription) requestPathIndex(p im.ConcreteAttributePath) int {
 // queueEvent records that the event numbered number is owed to the
 // subscriber: it lowers the watermark to number and, when urgent — an
 // urgent path of the subscriber covers the event — asks for a report.
-// Mirrors matter.js ServerSubscription.ts:388-402 at db91886c
+// Mirrors matter.js ServerSubscription.ts:388-402 at effbe2151
 // (#handleAddedEvents: the number is kept for every event, :395-397, and
 // #prepareDataUpdate runs only for an urgent one, :399-401); the minimum
 // rather than the first number keeps a firing that lost a race to a later
@@ -679,7 +672,7 @@ func (s *Subscription) queueEvent(number datatype.EventNumber, urgent bool) {
 
 // eventUrgency reports whether one of the subscription's event paths
 // covers path, and whether one that does is urgent. Mirrors matter.js
-// ServerSubscription.ts:404-412 at db91886c (#sendEventUrgently: some
+// ServerSubscription.ts:404-412 at effbe2151 (#sendEventUrgently: some
 // request path with isUrgent whose endpoint, cluster and event are each
 // absent or equal to the event's); the event's priority is not read.
 func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent bool) {
@@ -700,7 +693,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // them could not be sent. The events are owed, not due: they leave with
 // the next report another cause starts — a change, an urgent event, the
 // send interval — as [Subscription.RequeueAttributes]'s paths do.
-// Mirrors matter.js at db91886c: after a failed update it puts the
+// Mirrors matter.js at effbe2151: after a failed update it puts the
 // attribute filter back through #addOutstandingAttributes, which only
 // fills the set (packages/node/src/node/server/ServerSubscription.ts:630-640,
 // :349-360), sets the event number back (:641-643) and schedules nothing
@@ -718,7 +711,7 @@ func (s *Subscription) RequeueEvents(fromNumber datatype.EventNumber) {
 	if s.closed {
 		return
 	}
-	s.failedUpdates++
+	s.failedRequeues++
 	s.requeueEventsLocked(fromNumber)
 }
 
@@ -754,11 +747,11 @@ func (s *Subscription) requeueEventsLocked(fromNumber datatype.EventNumber) {
 	}
 }
 
-// failedUpdateCount is the number of failed updates requeued so far.
-func (s *Subscription) failedUpdateCount() uint64 {
+// failedRequeueCount is how often data of a failed update was requeued so far.
+func (s *Subscription) failedRequeueCount() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.failedUpdates
+	return s.failedRequeues
 }
 
 // RequeueAttributes owes paths to the next report again: the reporter
@@ -775,7 +768,7 @@ func (s *Subscription) RequeueAttributes(paths []im.ConcreteAttributePath) {
 	if s.closed {
 		return
 	}
-	s.failedUpdates++
+	s.failedRequeues++
 	s.requeueAttributesLocked(paths)
 }
 
@@ -809,7 +802,7 @@ func (s *Subscription) requeueAttributesLocked(paths []im.ConcreteAttributePath)
 // takeEventsLocked hands out the events the subscription owes: it takes
 // the watermark and reads the subscription's events from src. Number
 // order and timestamps are the log's, the same as a Read answers
-// (matter.js ServerSubscription.ts:912-925 at db91886c reads the
+// (matter.js ServerSubscription.ts:912-925 at effbe2151 reads the
 // occurrences from the events' minimum number on). Caller must hold s.mu.
 func (s *Subscription) takeEventsLocked(src EventSource) []im.EventReport {
 	if !s.eventsPending {
@@ -829,20 +822,9 @@ func (s *Subscription) takeEventsLocked(src EventSource) []im.EventReport {
 	s.eventsHaveReported = true
 	out := make([]im.EventReport, 0, len(records))
 	for _, rec := range records {
-		path := im.ConcreteEventPath{
-			HasEndpoint: true, HasCluster: true, HasEvent: true,
-			Endpoint: rec.Endpoint, Cluster: rec.Cluster, Event: rec.EventID,
+		if report := rec.Report(); s.selectsEvent(report.Path) {
+			out = append(out, report)
 		}
-		if !s.selectsEvent(path) {
-			continue
-		}
-		out = append(out, im.EventReport{
-			Path:      path,
-			Number:    rec.Number,
-			Priority:  rec.Priority,
-			Timestamp: rec.EpochMS,
-			Data:      im.AttributeValue{Value: rec.Payload},
-		})
 	}
 	return out
 }
@@ -862,11 +844,10 @@ func (s *Subscription) selectsEvent(path im.ConcreteEventPath) bool {
 // the latest: matter.js ServerSubscription SEND_DELAY.
 const deferSendSlack = 50 * time.Millisecond
 
-// DeferReports holds the subscription's next report off by delay, once:
-// matter.js ServerSubscription.deferReports, which an InvokeRequest's
-// DelayReportData triggers. A deferral that is still running is only ever
-// shortened, and none holds a report past the send interval after the
-// last report (the keep-alive due then).
+// DeferReports holds the next report back until now + delay, but not past a
+// deferral that runs already, nor past the end of the send interval, when a
+// keep-alive is due (matter.js ServerSubscription.deferReports, for an
+// InvokeRequest's DelayReportData).
 func (s *Subscription) DeferReports(now time.Time, delay time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

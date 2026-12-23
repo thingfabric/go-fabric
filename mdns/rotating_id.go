@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2019-2020 Google LLC, Copyright 2018 Nest Labs, Inc, Apache-2.0.
 
 package mdns
 
@@ -10,11 +10,11 @@ import (
 	"fmt"
 )
 
-// RotatingIDUniqueIDLength is the least byte length of the Unique-ID input
-// of the rotating-device-id derivation: connectedhomeip's
-// CHIP_DEVICE_CONFIG_ROTATING_DEVICE_ID_UNIQUE_ID_LENGTH 16, "The value
-// should be 16-bytes or longer" (src/include/platform/CHIPDeviceConfig.h:380-384
-// at 6170af84), and its kMinRotatingDeviceIDUniqueIDLength
+// RotatingIDUniqueIDLength is the least byte length of the Unique-ID input of
+// the rotating-device-id derivation: connectedhomeip's
+// CHIP_DEVICE_CONFIG_ROTATING_DEVICE_ID_UNIQUE_ID_LENGTH 16
+// (src/include/platform/CHIPDeviceConfig.h:380-384 at 043d5633), and its
+// kMinRotatingDeviceIDUniqueIDLength
 // (src/include/platform/ConfigurationManager.h:80-81). The node draws it
 // at random once and keeps it in its store
 // (node.Commissioning.RotatingDeviceID).
@@ -35,7 +35,7 @@ const rotatingIDSuffixLength = 16
 // (generateRotatingDeviceIdAsBinary): the identifier is the 2-byte
 // lifetime counter followed by the last 16 bytes of SHA-256(unique id ‖
 // counter, little-endian); the TXT value RI is those 18 bytes as 36
-// uppercase hex characters (:113-127). It is the `RI` TXT key of the
+// uppercase hex characters (AdditionalDataPayloadGenerator.cpp:113-127). It is the `RI` TXT key of the
 // `_matterc._udp` commissionable record.
 //
 // uniqueID must be at least [RotatingIDUniqueIDLength] bytes; the
@@ -47,7 +47,7 @@ const rotatingIDSuffixLength = 16
 //     (generateRotatingDeviceIdAsBinary)
 //   - chip `src/setup_payload/AdditionalDataPayloadGenerator.cpp:113`
 //     (generateRotatingDeviceIdAsHexString)
-//   - Matter Core Spec §5.4.2.4 "Rotating Device Identifier"
+//   - Matter Core Spec §5.4.2.4.4.1 "Rotating Device Identifier"
 func GenerateRotatingID(uniqueID []byte, lifetimeCounter uint16) string {
 	if len(uniqueID) < RotatingIDUniqueIDLength {
 		return ""

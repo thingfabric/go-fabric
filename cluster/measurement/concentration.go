@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package measurement
 
@@ -27,15 +27,15 @@ import (
 // Bq/m³, the unit the model carries for radon.
 const concUnitBecquerelPerCubicMeter = uint8(radondef.MeasurementUnitBqm3)
 
-// Each server keeps its DataVersion in concentrationServer ([contract.DataVersionTracker]).
+// Each server forwards its source's notifier through concentrationServer.
 var (
-	_ contract.ClusterDataVersion = (*COConcentrationServer)(nil)
-	_ contract.ClusterDataVersion = (*NO2ConcentrationServer)(nil)
-	_ contract.ClusterDataVersion = (*OzoneConcentrationServer)(nil)
-	_ contract.ClusterDataVersion = (*FormaldehydeConcentrationServer)(nil)
-	_ contract.ClusterDataVersion = (*PM1ConcentrationServer)(nil)
-	_ contract.ClusterDataVersion = (*TVOCConcentrationServer)(nil)
-	_ contract.ClusterDataVersion = (*RadonConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*COConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*NO2ConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*OzoneConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*FormaldehydeConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*PM1ConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*TVOCConcentrationServer)(nil)
+	_ contract.ChangeNotifier = (*RadonConcentrationServer)(nil)
 )
 
 // COConcentrationServer projects a [contract.FloatMeasurementSource] onto

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -22,7 +22,7 @@ import (
 // names no transport — is searched for over DNS-SD and BLE at once, the
 // device answers on both, and the first transport to establish PASE wins
 // (matter.js CommissioningDiscovery over ParallelPaseDiscovery,
-// packages/node/src/behavior/system/controller/discovery/ at 862ad75f).
+// packages/node/src/behavior/system/controller/discovery/ at effbe2151).
 // Each transport reports its sub-step of Discovery 2.1: started, then
 // succeeded for the winner and skipped for the other; PASE 2.2 is reported
 // once, and the node is commissioned once.
@@ -38,7 +38,7 @@ func TestPairRaceOverBLEAndIP(t *testing.T) {
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
 			BLE: bletest.NewCentral(dev.BLE()), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-			OnAttestationFailure: attestation.Accept(), Progress: l.add,
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add,
 		})
 		return err
 	}); err != nil {

@@ -7,8 +7,8 @@ and drives other nodes. It follows
 [matter.js](https://github.com/matter-js/matter.js) as its reference
 implementation: defaults, constraints, wire shapes and behaviours are
 mirrored from it, and standing tests hold the module to it
-([why go-fabric](why-go-fabric.md)). It is **not certified** by the Connectivity Standards
-Alliance, and nothing built on it may be described as certified.
+([why go-fabric](why-go-fabric.md)). It has **no certification** from the Connectivity
+Standards Alliance, and nothing built on it may be described as certified.
 
 ## Where to start
 
@@ -39,7 +39,8 @@ Alliance, and nothing built on it may be described as certified.
   module's node in-repo. The [certifiability report](certifiability.md)
   lists every family and its status.
 - **Licence:** Apache-2.0 (since `v0.5.0`); see the
-  [NOTICE](https://github.com/thingfabric/go-fabric/blob/main/NOTICE) for what is derived from matter.js.
+  [NOTICE](https://github.com/thingfabric/go-fabric/blob/main/NOTICE) for what is derived from matter.js,
+  connectedhomeip and matterjs-server.
 
 The Go API reference is on
 [pkg.go.dev](https://pkg.go.dev/thingfabric.dev/go-fabric).

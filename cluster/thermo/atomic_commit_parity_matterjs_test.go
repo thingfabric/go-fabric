@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the "CommitWrite of more than one attribute (§7.15.6.4.2)"
 // cases of matter.js packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts
-// at db91886c (:416-540), on a thermostat serving Presets and Schedules
+// at effbe2151 (:416-540), on a thermostat serving Presets and Schedules
 // (createPresetsAndSchedulesNode, :184-214).
 //
 // matter.js stages each value through AtomicWriteHandler.writeAttribute
-// (stageAs, :93-101), which checks a Schedules value no further than its
-// schema at commit; the port stages Presets and a valid Schedules list
-// through the server's write (MatterWrite, the peer's context) and the
-// one value the write would refuse — a TransitionTime of 1440 — on the
-// atomic-write state directly, which is why the port runs in the package.
+// (stageAs, AtomicWriteHandlerTest.ts:96-103), which checks a Schedules value
+// no further than its schema at commit; the port stages Presets and a valid
+// Schedules list through the server's write (MatterWrite, the peer's context)
+// and the one value the write would refuse — a TransitionTime of 1440 — on
+// the atomic-write state directly, which is why the port runs in the package.
 //
 // "validates an attribute once the other pending attributes are staged"
 // observes, in matter.js, that a presets$AtomicChanged observer reads the
 // Schedules staged in the same unit; the Go server has no such observer,
 // and the commit's reading of the staged Schedules is the Presets
-// $AtomicChanged check (#validatePresetCommit, ThermostatServer.ts:2024-2072; its schedules half :2040-2057
-// at db91886c, atomicChanged): a preset the stored schedule names may go
-// when the unit's staged Schedules no longer name it, and may not when
-// they do — then the staged Schedules themselves, validated against the
-// unit's Presets, are refused too (SchedulesAtomicWriteTest.ts:514-533).
+// $AtomicChanged check (#validatePresetCommit, ThermostatServer.ts:2016-2064,
+// its schedules half :2032-2049, at effbe2151): a preset the stored
+// schedule names may go when the unit's staged Schedules no longer name it,
+// and may not when they do — then the staged Schedules themselves,
+// validated against the unit's Presets, are refused too
+// (SchedulesAtomicWriteTest.ts:514-533 at effbe2151).
 package thermo
 
 import (
@@ -77,7 +78,8 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 }
 
 // peerContext is the request context of node 1 on fabric 1 with every
-// privilege, invoking on endpoint 1 — matter.js invokeAs (:126-140).
+// privilege, invoking on endpoint 1 — matter.js invokeAs
+// (AtomicWriteHandlerTest.ts:114-129).
 func peerContext() context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
@@ -89,7 +91,7 @@ func peerContext() context.Context {
 func atomicAs(t *testing.T, s *ThermostatServer, requestType tdef.AtomicRequestTypeEnum, attrs []datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	req := tdef.AtomicRequestRequest{RequestType: requestType, AttributeRequests: attrs}
-	if requestType == atomicBeginWrite {
+	if requestType == tdef.AtomicRequestTypeBeginWrite {
 		timeout := uint16(5000)
 		req.Timeout = &timeout
 	}
@@ -100,7 +102,8 @@ func atomicAs(t *testing.T, s *ThermostatServer, requestType tdef.AtomicRequestT
 	return v.(tdef.AtomicResponse)
 }
 
-// scheduleAt is matter.js's schedule(transitionTime) (:103-110).
+// scheduleAt is matter.js's schedule(transitionTime)
+// (AtomicWriteHandlerTest.ts:105-112).
 func scheduleAt(minute uint16) tdef.ScheduleStruct {
 	heat := int16(2000)
 	return tdef.ScheduleStruct{
@@ -163,10 +166,10 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("applies every pending write when all of them succeed", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		presets := s.Presets()
 		if len(presets) != 2 || len(presets[1].PresetHandle.Value) != 16 || presets[1].BuiltIn.Value {
 			t.Errorf("presets %+v, want the added one with a 16-byte handle, not built in", presets)
@@ -178,9 +181,9 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("reports an attribute the peer did not write as SUCCESS, in the CommitWrite request's order", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), contract.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), contract.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d, want 1 and 1", len(s.Presets()), len(s.Schedules()))
 		}
@@ -200,20 +203,20 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 		// The staged Schedules no longer name preset 02: it goes.
 		s := presetsAndSchedulesServer(t, withPresetSchedules)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, withoutPreset2(s))
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleWithHandle1(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 || s.Schedules()[0].Transitions[0].PresetHandle != nil {
 			t.Errorf("presets %+v schedules %+v, want preset 02 gone with its reference", s.Presets(), s.Schedules())
 		}
 
 		// The staged Schedules still name it: both refused.
 		s = presetsAndSchedulesServer(t, withPresetSchedules)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{usesPreset2()})
 		stage(t, s, presetsAttr, withoutPreset2(s))
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			tdef.AtomicAttributeStatusStruct{AttributeId: presetsAttr, StatusCode: contract.StatusInvalidInState},
 			tdef.AtomicAttributeStatusStruct{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 2 || len(s.Schedules()) != 1 {
@@ -223,11 +226,10 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("discards a valid Schedules write when the Presets write fails", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
-		// Removing the built-in preset is refused on CommitWrite, not when staged.
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, []tdef.PresetStruct{})
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			tdef.AtomicAttributeStatusStruct{AttributeId: presetsAttr, StatusCode: contract.StatusConstraintError}, ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))
@@ -236,14 +238,13 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 
 	t.Run("discards a valid Presets write when the Schedules write fails", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
-		atomicAs(t, s, atomicBeginWrite, both)
+		atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		// TransitionTime is limited to 1439, the last minute of the day; the
-		// write refuses it, so it is staged on the state as matter.js's
-		// stageAs does.
+		// 1440 by the state, as matter.js's stageAs does: the server's own
+		// write would refuse it.
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
-		st.stage(schedulesAttr, []tdef.ScheduleStruct{scheduleAt(1440)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+		st.stageSchedules([]tdef.ScheduleStruct{scheduleAt(1440)})
+		wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 			ok(presetsAttr), tdef.AtomicAttributeStatusStruct{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))

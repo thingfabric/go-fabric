@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -82,7 +82,7 @@ func otaTestPayload(size int) []byte {
 // serving the provider, the answers a case scripts per requestor, and the
 // record of what the provider answered and what its BDX transfers carried
 // — matter.js's RecordingOtaProviderServer and OtaExchangeRecording
-// (InProcessControllerAdapter.ts:632-942 at db91886c).
+// (InProcessControllerAdapter.ts:632-942 at effbe2151).
 type otaTH struct {
 	th       *goTH
 	ctrl     *gocontroller.Controller
@@ -166,7 +166,7 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 func (o *otaTH) commission(code string) (*client.Node, exchange.PeerAddress, error) {
 	ctx, cancel := context.WithTimeout(o.th.ctx, 2*time.Minute)
 	defer cancel()
-	n, err := o.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
+	n, err := o.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 	if err != nil {
 		return nil, exchange.PeerAddress{}, fmt.Errorf("commission: %w", err)
 	}
@@ -182,7 +182,7 @@ func (o *otaTH) commission(code string) (*client.Node, exchange.PeerAddress, err
 
 // script installs a requestor's scripted answers, replacing earlier ones:
 // one entry per command, in order; a spent list lets the provider answer
-// for itself (scriptOtaProvider, InProcessControllerAdapter.ts:1906-1917).
+// for itself (scriptOtaProvider, InProcessControllerAdapter.ts:1903-1914).
 func (o *otaTH) script(p exchange.PeerAddress, queries []controllerseam.QueryImageScript, applies []controllerseam.ApplyUpdateScript) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -399,8 +399,8 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // update manager push it (forceUpdate: the consent and the announcement)
 // and waits for the transfer, the apply decision and the notification —
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
-// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2204-2289
-// at db91886c).
+// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2205-2290
+// at effbe2151).
 func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
 	if err != nil {
@@ -448,8 +448,9 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 		return finished || closed
 	})
 	if !done || t == nil {
-		// Anything but a completed transfer leaves the update queued
-		// (:2221-2243 at db91886c): the consent goes.
+		// The queued update would stay, and keep a later one from starting
+		// (InProcessControllerAdapter.ts:2261-2288 at effbe2151): the consent
+		// goes.
 		mgr.RemoveConsent(p, version)
 		if t == nil {
 			return nil, fmt.Errorf("node %d did not take the offered OTA image within %s — it opened no BDX transfer at all", p.NodeID, budget)
@@ -466,7 +467,7 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 		if at == 0 {
 			at = otaApplyTimeout
 		}
-		// awaitApplyDecision (:884-891): the last answer that is not an
+		// awaitApplyDecision (InProcessControllerAdapter.ts:884-891): the last answer that is not an
 		// AwaitNextAction decides.
 		waitFor(o.th.ctx, at, func() bool {
 			for _, x := range o.since(p, mark).apply {
@@ -523,8 +524,8 @@ type announced struct {
 
 // announce sends AnnounceOTAProvider to the requestor — this TH's provider
 // unless opts names another — and waits for its QueryImage
-// (announceOtaProvider, InProcessControllerAdapter.ts:1919-1981; the
-// default reason UpdateAvailable, :1988-1990).
+// (announceOtaProvider, InProcessControllerAdapter.ts:1916-1978; the
+// default reason UpdateAvailable, :1985-1987).
 func (o *otaTH) announce(n *client.Node, p exchange.PeerAddress, opts announceOpts) (*announced, error) {
 	reason := opts.reason
 	req := otar.AnnounceOtaProviderRequest{
@@ -571,7 +572,7 @@ func (th *goTH) updateState(n *client.Node) (uint64, error) {
 	return v.El.Uint, err
 }
 
-// requestorIdle is requestorIdleCheck (tc-su-support.ts:572-581).
+// requestorIdle is requestorIdleCheck (tc-su-support.ts:567-576).
 func (th *goTH) requestorIdle(n *client.Node) error {
 	s, err := th.updateState(n)
 	if err != nil {
@@ -585,7 +586,7 @@ func (th *goTH) requestorIdle(n *client.Node) error {
 }
 
 // stateChange is one StateTransition event: its number and NewState
-// (requestorStateChanges, tc-su-support.ts:525-544).
+// (requestorStateChanges, tc-su-support.ts:526-544).
 type stateChange struct {
 	number   uint64
 	newState uint64
@@ -612,7 +613,7 @@ func (th *goTH) stateChanges(n *client.Node, after uint64) ([]stateChange, error
 	return out, nil
 }
 
-// latestStateChange is latestRequestorStateChange (tc-su-support.ts:553-559).
+// latestStateChange is latestRequestorStateChange (tc-su-support.ts:548-554).
 func (th *goTH) latestStateChange(n *client.Node) (uint64, error) {
 	c, err := th.stateChanges(n, 0)
 	if err != nil || len(c) == 0 {
@@ -653,7 +654,7 @@ type suRun struct {
 }
 
 // precondition is the SU cases' step 0: the TH commissions the DUT and the
-// requestor is Idle (recordRequestorIdle, tc-su-support.ts:584-586).
+// requestor is Idle (recordRequestorIdle, tc-su-support.ts:579-581).
 func (r *suRun) precondition(th *goTH) error {
 	var err error
 	if r.o, err = th.otaProvider("th"); err != nil {
@@ -731,7 +732,7 @@ func caseSU11() goCertCase {
 				providerDaemon = th.device(1, "--ota-provider")
 				ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 				defer cancel()
-				pn, err := o.ctrl.Pair(ctx, providerDaemon.info.manualCode, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
+				pn, err := o.ctrl.Pair(ctx, providerDaemon.info.manualCode, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 				if err != nil {
 					return fmt.Errorf("commission OTA-P/TH2: %w", err)
 				}
@@ -748,7 +749,7 @@ func caseSU11() goCertCase {
 				if a.req.ProviderNodeId != pp.NodeID || a.req.AnnouncementReason != otar.AnnouncementReasonSimpleAnnouncement {
 					return fmt.Errorf("the announcement %+v does not name the OTA-P/TH2 (node %d) as a SimpleAnnouncement", a.req, pp.NodeID)
 				}
-				// The endpoint against what the OTA-P/TH2 publishes (:125-147).
+				// The endpoint against what the OTA-P/TH2 publishes (TC-SU-2.1.test.ts:125-147).
 				servers, err := th.readValue(pn, attrPath(datatype.EndpointNumber(ep), descriptor.ClusterID, descriptor.AttrServerList))
 				if err != nil {
 					return err
@@ -757,7 +758,7 @@ func caseSU11() goCertCase {
 					return fmt.Errorf("the announced endpoint %d's ServerList %s lacks the OTA provider", ep, describeNode(servers))
 				}
 				// What the requestor received, from its log, as the TS reads
-				// the OTA-R/TH's (announcementLines, tc-su-support.ts:302-326).
+				// the OTA-R/TH's (announcementLines, tc-su-support.ts:297-321).
 				want := fmt.Sprintf("msg=matter.ota.provider_announced reason=0 fabric_index=%d provider=%d endpoint=%d vendor_id=%d",
 					requestorPeer.FabricIndex, pp.NodeID, ep, a.req.VendorId)
 				if !waitFor(th.ctx, 15*time.Second, func() bool { return strings.Contains(th.dut.snapshotStderr()[offset:], want) }) {
@@ -881,7 +882,7 @@ func caseSU21() goCertCase {
 					if err := r.ready(); err != nil {
 						return err
 					}
-					r.o.script(r.peer, []controllerseam.QueryImageScript{busy(1)}, nil) // BUSY_DELAYED_ACTION_TIME (:44)
+					r.o.script(r.peer, []controllerseam.QueryImageScript{busy(1)}, nil) // BUSY_DELAYED_ACTION_TIME (TC-SU-2.1.test.ts:44)
 					a, err := r.o.announce(r.n, r.peer, announceOpts{reason: otar.AnnouncementReasonUpdateAvailable, timeout: suSpacedTimeout, observe: suQueryWindow + suRetryMargin})
 					if err != nil {
 						return err
@@ -971,7 +972,7 @@ func caseSU22() goCertCase {
 			return noQueryWithin(th, a.ex, want, suQueryWindow)
 		}
 	}
-	// recordNoTransferOf (:254-303): an offer the requestor must turn down.
+	// recordNoTransferOf (TC-SU-2.2.test.ts:254-303): an offer the requestor must turn down.
 	noTransfer := func(offer func(th *goTH) (*provdef.QueryImageResponse, error), offered func(resp provdef.QueryImageResponse) error) func(th *goTH) error {
 		return func(th *goTH) error {
 			if err := r.ready(); err != nil {
@@ -986,7 +987,7 @@ func caseSU22() goCertCase {
 				return err
 			}
 			r.o.script(r.peer, []controllerseam.QueryImageScript{{Response: resp}, status(provdef.StatusNotAvailable)}, nil)
-			a, err := r.o.announce(r.n, r.peer, announceOpts{reason: otar.AnnouncementReasonUpdateAvailable, timeout: suSpacedTimeout, observe: 30 * time.Second}) // REFUSAL_WINDOW (:66)
+			a, err := r.o.announce(r.n, r.peer, announceOpts{reason: otar.AnnouncementReasonUpdateAvailable, timeout: suSpacedTimeout, observe: 30 * time.Second}) // REFUSAL_WINDOW (TC-SU-2.2.test.ts:66)
 			if err != nil {
 				return err
 			}
@@ -1024,7 +1025,7 @@ func caseSU22() goCertCase {
 			{
 				n: "2", line: 368, long: "the plan watches the DUT for two minutes after a Busy answer (TC-SU-2.2.test.ts:373)", title: "QueryImageResponse Busy, 60 s",
 				run: noQuery(busy(60), provdef.StatusBusy),
-			}, // STEP_2_DELAYED_ACTION_TIME (:57)
+			}, // STEP_2_DELAYED_ACTION_TIME (TC-SU-2.2.test.ts:57)
 			{
 				n: "3", line: 379, long: "the plan watches the DUT for two minutes after a NotAvailable answer (TC-SU-2.2.test.ts:384)", title: "QueryImageResponse NotAvailable",
 				run: noQuery(status(provdef.StatusNotAvailable), provdef.StatusNotAvailable),
@@ -1033,7 +1034,7 @@ func caseSU22() goCertCase {
 				if err := r.ready(); err != nil {
 					return err
 				}
-				r.o.script(r.peer, []controllerseam.QueryImageScript{busy(180)}, nil) // STEP_4_DELAYED_ACTION_TIME (:60)
+				r.o.script(r.peer, []controllerseam.QueryImageScript{busy(180)}, nil) // STEP_4_DELAYED_ACTION_TIME (TC-SU-2.2.test.ts:60)
 				s, err := r.o.serve(r.n, r.peer, serveOpts{budget: suSpacedTimeout + 270*time.Second})
 				if err != nil {
 					return err
@@ -1076,7 +1077,7 @@ func caseSU22() goCertCase {
 				if err != nil {
 					return nil, err
 				}
-				return unheld(th, id.version+1, "bdx://not-a-node-id/ota/image"), nil // INVALID_IMAGE_URI (:69)
+				return unheld(th, id.version+1, "bdx://not-a-node-id/ota/image"), nil // INVALID_IMAGE_URI (TC-SU-2.2.test.ts:69)
 			}, func(resp provdef.QueryImageResponse) error {
 				if resp.ImageUri == nil || strings.HasPrefix(*resp.ImageUri, "bdx://") && len(*resp.ImageUri) > 22 && isHex16((*resp.ImageUri)[6:22]) {
 					return fmt.Errorf("the TH offered ImageURI %v, whose authority is a node id", deref(resp.ImageUri))
@@ -1099,10 +1100,11 @@ func isHex16(s string) bool {
 	return true
 }
 
-// unheldUpdate is #unheldUpdate (InProcessControllerAdapter.ts:724-745):
-// an UpdateAvailable for an image the provider does not hold, its open
-// fields filled as the provider fills its own — version, an "ota/unheld-<v>"
-// BDX URI naming the provider, a 32-byte token (:941).
+// unheldUpdate is #unheldUpdate (InProcessControllerAdapter.ts:728-749): an
+// UpdateAvailable made up by the script, no such image being in the store.
+// What the script leaves open is what the provider would send: version, a BDX
+// URI "ota/unheld-<v>" naming the provider, a 32-byte token
+// (InProcessControllerAdapter.ts:945).
 func (o *otaTH) unheldUpdate(version uint32, uri string) *provdef.QueryImageResponse {
 	if uri == "" {
 		uri = bdx.FileDesignator(fmt.Sprintf("ota/unheld-%d", version)).BdxURI(o.nodeID)
@@ -1181,7 +1183,7 @@ func caseSU23() goCertCase {
 				if q.Response.Status != provdef.StatusUpdateAvailable {
 					return fmt.Errorf("the TH answered %d", q.Response.Status)
 				}
-				if bs := s.transfer.init.MaxBlockSize; bs == 0 || bs > 1024 { // MAX_NON_TCP_BLOCK_SIZE (tc-su-support.ts:338)
+				if bs := s.transfer.init.MaxBlockSize; bs == 0 || bs > 1024 { // MAX_NON_TCP_BLOCK_SIZE (tc-su-support.ts:333)
 					return fmt.Errorf("the DUT proposed %d bytes per block, against the plan's 1024 over a non-TCP transport", bs)
 				}
 				th.note("the DUT proposed %d bytes per block", s.transfer.init.MaxBlockSize)
@@ -1486,7 +1488,7 @@ func caseSU26() goCertCase {
 				if err := r.ready(); err != nil {
 					return err
 				}
-				s, err := r.o.serve(r.n, r.peer, serveOpts{notifyTimeout: 30 * time.Second}) // NOTIFY_APPLIED_TIMEOUT (:38)
+				s, err := r.o.serve(r.n, r.peer, serveOpts{notifyTimeout: 30 * time.Second}) // NOTIFY_APPLIED_TIMEOUT (TC-SU-2.6.test.ts:38)
 				if err != nil {
 					return err
 				}
@@ -1585,7 +1587,7 @@ func caseSU27() goCertCase {
 	}
 	saw := func(th *goTH, states ...otar.UpdateStateEnum) error {
 		for _, s := range states {
-			if !waitFor(th.ctx, 45*time.Second, func() bool { return slices.Contains(seen(), uint64(s)) }) { // EVENT_WAIT (:46)
+			if !waitFor(th.ctx, 45*time.Second, func() bool { return slices.Contains(seen(), uint64(s)) }) { // EVENT_WAIT (TC-SU-2.7.test.ts:46)
 				return fmt.Errorf("the subscriber was told of %v, where this step is about %d", seen(), s)
 			}
 		}
@@ -1593,9 +1595,9 @@ func caseSU27() goCertCase {
 		return nil
 	}
 	update := func(th *goTH) (*otaServed, error) {
-		return r.o.serve(r.n, r.peer, serveOpts{applyTimeout: 180 * time.Second, notifyTimeout: 30 * time.Second, budget: 210 * time.Second}) // UPDATE_TIMEOUT, NOTIFY_APPLIED_TIMEOUT (:52-55)
+		return r.o.serve(r.n, r.peer, serveOpts{applyTimeout: 180 * time.Second, notifyTimeout: 30 * time.Second, budget: 210 * time.Second}) // UPDATE_TIMEOUT, NOTIFY_APPLIED_TIMEOUT (TC-SU-2.7.test.ts:52-55)
 	}
-	busyDelay := uint32(60) // BUSY_DELAYED_ACTION_TIME (:64)
+	busyDelay := uint32(60) // BUSY_DELAYED_ACTION_TIME (TC-SU-2.7.test.ts:64)
 	return goCertCase{
 		tc: "TC-SU-2.7", line: 359, pics: suPICS, native: true,
 		steps: []goStep{
@@ -1613,7 +1615,7 @@ func caseSU27() goCertCase {
 				if err := saw(th, otar.UpdateStateQuerying, otar.UpdateStateDownloading, otar.UpdateStateApplying); err != nil {
 					return err
 				}
-				// Idle is optional (:161-181).
+				// Idle is optional (TC-SU-2.7.test.ts:161-181).
 				waitFor(th.ctx, 45*time.Second, func() bool { return slices.Contains(seen(), uint64(otar.UpdateStateIdle)) })
 				return nil
 			}},
@@ -1843,7 +1845,7 @@ func caseSU32() goCertCase {
 					if r.n == nil {
 						return errors.New("the TH was not commissioned")
 					}
-					delay := uint32(180) // PLAN_DELAYED_ACTION_TIME (tc-su-support.ts:415)
+					delay := uint32(180) // PLAN_DELAYED_ACTION_TIME (tc-su-support.ts:410)
 					r.o.script(r.peer, []controllerseam.QueryImageScript{busy(delay)}, nil)
 					s, err := r.o.serve(r.n, r.peer, serveOpts{budget: time.Duration(delay+90) * time.Second})
 					if err != nil {
@@ -1863,7 +1865,7 @@ func caseSU32() goCertCase {
 	}
 }
 
-// bdxImageURIFindings is tc-su-support.ts:220-281.
+// bdxImageURIFindings is tc-su-support.ts:215-276.
 func bdxImageURIFindings(uri string, provider uint64) []string {
 	var f []string
 	if !strings.HasPrefix(uri, "bdx://") {
@@ -1979,7 +1981,7 @@ func caseSU33() goCertCase {
 	}
 }
 
-// blockSizeConforms is tc-su-support.ts:361-373.
+// blockSizeConforms is tc-su-support.ts:356-368.
 func blockSizeConforms(proposed, granted uint16) bool {
 	if granted < 1 || granted > proposed {
 		return false
@@ -2051,7 +2053,7 @@ func caseSU34() goCertCase {
 					return errors.New("the TH was not commissioned")
 				}
 				r.o.script(r.peer, nil, []controllerseam.ApplyUpdateScript{applyAnswer(provdef.ApplyUpdateActionDiscontinue, nil)})
-				refused, err := r.o.serve(r.n, r.peer, serveOpts{applyTimeout: 5 * time.Second}) // REFUSED_APPLY_BUDGET (:83)
+				refused, err := r.o.serve(r.n, r.peer, serveOpts{applyTimeout: 5 * time.Second}) // REFUSED_APPLY_BUDGET (TC-SU-3.4.test.ts:83)
 				if err != nil {
 					return err
 				}
@@ -2090,7 +2092,7 @@ func caseSU41() goCertCase {
 		requestE uint16
 	)
 	const (
-		th2Node, th3Node, th4Node = 1, 3, 4 // TH2_NODE_ID … TH4_NODE_ID (:29-31)
+		th2Node, th3Node, th4Node = 1, 3, 4 // TH2_NODE_ID … TH4_NODE_ID (TC-SU-4.1.test.ts:29-31)
 	)
 	providers := func(role string, ids ...uint64) spec.Encodable {
 		out := make([]otar.ProviderLocation, 0, len(ids))
@@ -2142,7 +2144,7 @@ func caseSU41() goCertCase {
 				if requestE, err = th.endpointServing(n1, otar.ClusterID); err != nil {
 					return err
 				}
-				w, err := n1.OpenCommissioningWindow(th.ctx, 180*time.Second, client.WindowOptions{}) // COMMISSIONING_WINDOW_SECONDS (:35)
+				w, err := n1.OpenCommissioningWindow(th.ctx, 180*time.Second, client.WindowOptions{}) // COMMISSIONING_WINDOW_SECONDS (TC-SU-4.1.test.ts:35)
 				if err != nil {
 					return err
 				}

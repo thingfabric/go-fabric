@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
-// Package forward holds the switches of Matter behaviour implemented
-// ahead of a released specification revision — matter.js
-// Specification.ForwardFeature and isForwardFeatureEnabled
-// (packages/model/src/common/Specification.ts:77-106): off in
-// every release, with no supported configuration or API to change them;
-// matter.js's tests enable one feature through the MatterHooks harness
-// hook, this module's through [Enable], which only its own tests reach
-// (the package is internal).
-//
-// A guarded feature that ships in a released revision loses its guards
-// and its name here.
+// Package forward has the switches of behaviour that is written before the
+// specification revision it belongs to is out. Only this module's tests turn
+// one on, by [Enable]. A release acts as if the code were not there, and with
+// the revision the switch goes. Mirrors matter.js Specification.ForwardFeature
+// and isForwardFeatureEnabled
+// (packages/model/src/common/Specification.ts:77-106), where the MatterHooks
+// harness hook enables a feature.
 package forward
 
 import "sync"
 
-// Feature names a forward feature (Specification.ForwardFeature, :95).
+// Feature names a forward feature (Specification.ForwardFeature,
+// packages/model/src/common/Specification.ts:95).
 type Feature string
 
 // The forward features this module guards. matter.js names two more:
@@ -27,7 +24,7 @@ type Feature string
 // (#5044); its register row BD-chip-Thermostat-Schedules closed with the
 // lift to db91886c, and the ID is no extension any more.
 const (
-	// PQCPhase1 admits ML-DSA-44 and ML-DSA-65 in attestation
+	// PQCPhase1 admits the two ML-DSA keys, 44 and 65, in attestation
 	// certificates (controller/attestation).
 	PQCPhase1 Feature = "pqc-phase-1"
 )

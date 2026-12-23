@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package onoff_test
 
@@ -79,23 +79,24 @@ func TestParityMatterJS_OnOffSnapshot(t *testing.T) {
 // OnWithTimedOff inside the guard period that only lowers OffWaitTime.
 //
 // Mirrors matter.js packages/node/src/behaviors/on-off/OnOffServer.ts
-// onWithTimedOff (:198-225), #timedOnTick (:239-253), off (:119-139) and
-// #delayedOffTick (:312-324).
+// onWithTimedOff (:199-226), #timedOnTick (:240-254), off (:120-140) and
+// #delayedOffTick (:311-323).
 func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{})
-	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20)) // :216-224
+	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 10, 20))
 	f.want(lt{OnOff: true, GSC: true, OnTime: 10, OffWaitTime: 20})
 
-	f.clock.Advance(time.Second) // :245-251: OnTime reaches 0 → off, OffWaitTime 0
+	f.clock.Advance(time.Second) // OnTime reaches 0 → off, OffWaitTime 0
 	f.want(lt{GSC: true})
 
-	// A plain Off with OffWaitTime enters the guard period (:131-137).
+	// A plain Off with OffWaitTime enters the guard period
+	// (OnOffServer.ts:131-137).
 	if _, err := f.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
 	f.mustInvoke(onoffdef.CmdOn, nil)
-	// On with OnTime 0 clears OffWaitTime (:105-110).
+	// On with OnTime 0 clears OffWaitTime (OnOffServer.ts:105-110).
 	f.want(lt{OnOff: true, GSC: true})
 	if _, err := f.srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
@@ -104,7 +105,8 @@ func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	f.clock.Advance(500 * time.Millisecond)
 	f.want(lt{GSC: true, OffWaitTime: 15})
 
-	// Inside the guard period OnWithTimedOff only lowers OffWaitTime (:203-213).
+	// Inside the guard period OnWithTimedOff only lowers OffWaitTime
+	// (OnOffServer.ts:204-214).
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 5))
 	f.want(lt{GSC: true, OffWaitTime: 5})
 	f.clock.Advance(time.Second)
@@ -133,12 +135,12 @@ func (r *recScenes) RecallGlobalScene(ctx context.Context, fabric datatype.Fabri
 
 // TestParityMatterJS_OnOffScenePaths holds one row per scene path of
 // matter.js OnOffServer.ts against the scenes port: the invalidation only
-// on a change of OnOff (:97-100, :114-117, :119-122), the global-scene
+// on a change of OnOff (:98-101, :115-118, :120-123), the global-scene
 // store of OffWithEffect while GlobalSceneControl is true and only for an
 // accessing fabric (:159-165), the recall of OnWithRecallGlobalScene while
-// it is false (:171-184), and the scene apply with and without a
-// transition time (:267-310, the pending value dropped by a change of
-// OnOff, :62).
+// it is false (:172-185), and the scene apply with and without a
+// transition time (:268-309, the pending value dropped by a change of
+// OnOff, :63).
 func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	t.Parallel()
 	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -204,29 +206,29 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		sc := &recScenes{}
 		f.srv.SetScenes(sc)
 		ctx := context.Background()
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 2}, 0) // not a boolean (:273)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 2}, 0) // not a boolean
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{}, 0)                      // no OnOff value
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // equals OnOff
 		f.want(lt{})
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 0) // :277-281 at once
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 0) // applied at once
 		f.want(lt{OnOff: true, GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 1500) // :283-288 delayed
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 1500) // applied delayed
 		f.clock.Advance(1400 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.clock.Advance(100 * time.Millisecond) // :299-309
+		f.clock.Advance(100 * time.Millisecond)
 		f.want(lt{GSC: true})
 
 		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 1000)
-		f.mustInvoke(onoffdef.CmdOn, nil) // OnOff changes: the pending value goes (:62)
+		f.mustInvoke(onoffdef.CmdOn, nil) // OnOff changes: the pending value goes
 		f.mustInvoke(onoffdef.CmdOff, nil)
 		f.clock.Advance(2 * time.Second)
 		f.want(lt{GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 200) // delayed on (:305-306)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 200) // delayed on
 		f.clock.Advance(200 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // off at once (:281)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 0}, 0) // off at once
 		f.want(lt{GSC: true})
 		if want := slices.Repeat([]string{"invalidate"}, 6); !slices.Equal(sc.calls, want) {
 			t.Errorf("scenes calls %v, want %v", sc.calls, want)

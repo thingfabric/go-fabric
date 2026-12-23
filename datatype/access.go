@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package datatype
 
@@ -63,7 +63,7 @@ func (p Privilege) IsRequirement() bool {
 // AuthMode is how a subject was authenticated. PASE 1, CASE 2 and Group 3
 // are the wire enum AccessControlEntryAuthModeEnum (Mirrors matter.js
 // packages/model/src/standard/elements/access-control.element.ts:159-164 at
-// db91886c); 0 is no authentication, as matter.js's AuthModeNone
+// effbe2151); 0 is no authentication, as matter.js's AuthModeNone
 // (packages/protocol/src/interaction/FabricAccessControl.ts:48-50).
 // AuthModeInternal has no matter.js value: there the local actor is a
 // session without a subject

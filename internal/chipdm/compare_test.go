@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package chipdm
 
@@ -462,12 +462,11 @@ func TestCompareRules(t *testing.T) {
 	}
 }
 
-// TestCompareComposition: the device types a composed device type contains
-// are compared where CHIP lists them — every instance of the snapshot's,
-// the cluster requirements CHIP states, their conformance — and what the
-// snapshot states beyond CHIP is counted, not compared (R2-P6-test-2850).
-// A key the snapshot holds twice where one is meant is reported
-// (R2-P6-test-2818).
+// TestCompareComposition: of a composed device type its component device types
+// are compared where CHIP lists them — every instance of the snapshot's, the
+// cluster requirements CHIP states, their conformance — and what the snapshot
+// states beyond CHIP is counted, not compared (R2-P6-test-2850). A key the
+// snapshot holds twice where one is meant is reported (R2-P6-test-2818).
 func TestCompareComposition(t *testing.T) {
 	t.Parallel()
 	m := func(text string) *Conf {

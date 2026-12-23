@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strconv"
 	"strings"
@@ -37,10 +38,11 @@ func sum256(b []byte) string {
 }
 
 // TestOTAVersions: the highest applicable version above the current one
-// (#queryDclForUpdate :228-270) — present with its checksum; a version
-// that is not valid, has no https URL or whose range excludes the
-// current one is skipped (#isVersionApplicable :786-819); a vendor the
-// ledger does not know has none; a targeted version alone is checked.
+// (DclOtaUpdateService.ts:234-287 at effbe2151) — present
+// with its checksum; a version that is not valid, has no https URL or whose
+// range excludes the current one is skipped (#isVersionApplicable, :807-840);
+// a vendor the ledger does not know has none; a targeted version alone is
+// checked.
 func TestOTAVersions(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -61,26 +63,26 @@ func TestOTAVersions(t *testing.T) {
 	f.bytes("/img/3", img)
 	o := &OTAVersions{Client: f.client()}
 
-	u, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, nil))
+	u, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1))
 	if !ok || u.SoftwareVersion.SoftwareVersion != 3 || u.Source != SourceProduction || u.OTAChecksum != sum256(img) {
 		t.Fatalf("CheckForUpdate %+v %v", u, ok)
 	}
-	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 6, nil)); ok {
+	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 6)); ok {
 		t.Fatal("an update over the newest version")
 	}
-	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8001, 1, nil)); ok {
+	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8001, 1)); ok {
 		t.Fatal("an update for an unknown product")
 	}
 	target := uint32(3)
-	if u, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target)); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
+	if u, ok := found(o.CheckForVersion(ctx, 0xFFF1, 0x8000, 1, target)); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
 		t.Fatalf("targeted %+v %v", u, ok)
 	}
 	target = 4
-	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target)); ok {
+	if _, ok := found(o.CheckForVersion(ctx, 0xFFF1, 0x8000, 1, target)); ok {
 		t.Fatal("a targeted version outside its range")
 	}
 	target = 9
-	if _, ok := found(o.CheckForUpdate(ctx, 0xFFF1, 0x8000, 1, &target)); ok {
+	if _, ok := found(o.CheckForVersion(ctx, 0xFFF1, 0x8000, 1, target)); ok {
 		t.Fatal("an unknown targeted version")
 	}
 
@@ -96,9 +98,9 @@ func TestOTAVersions(t *testing.T) {
 		t.Fatal("a lookup without a client")
 	}
 
-	// Download and verify.
-	// The ledger's URLs are https; the fake serves plain http, which
-	// Download admits (:679-684).
+	// Download and verify. The ledger's URLs are https; the fake serves plain
+	// http, which Download admits (DclOtaUpdateService.ts:700-705 at
+	// effbe2151).
 	var buf bytes.Buffer
 	dl := u.SoftwareVersion
 	dl.OTAURL = f.url("/img/3")
@@ -110,8 +112,9 @@ func TestOTAVersions(t *testing.T) {
 	}
 }
 
-// TestOTATestNet: the test-net ledger is asked too and the higher version
-// wins (checkForUpdate :348-385); a failing ledger finds nothing.
+// TestOTATestNet: the test-net ledger is asked too and the higher version wins
+// (checkForUpdate, DclOtaUpdateService.ts:299-383 at effbe2151); a failing
+// ledger finds nothing.
 func TestOTATestNet(t *testing.T) {
 	t.Parallel()
 	prod, test := newFakeDCL(t), newFakeDCL(t)
@@ -124,32 +127,33 @@ func TestOTATestNet(t *testing.T) {
 		f.json(fmt.Sprintf("/dcl/model/versions/65521/32768/%d", v), 200, map[string]any{"modelVersion": r})
 	}
 	o := &OTAVersions{Client: prod.client(), TestClient: test.client()}
-	u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil))
+	u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1))
 	if !ok || u.SoftwareVersion.SoftwareVersion != 3 || u.Source != SourceTest {
 		t.Fatalf("%+v %v", u, ok)
 	}
 	target := uint32(2)
-	if u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, &target)); !ok || u.Source != SourceProduction {
+	if u, ok := found(o.CheckForVersion(context.Background(), 0xFFF1, 0x8000, 1, target)); !ok || u.Source != SourceProduction {
 		t.Fatalf("targeted %+v %v", u, ok)
 	}
 	prod.mu.Lock()
 	prod.failPath["/dcl/model/versions/65521/32768"] = 500
 	prod.mu.Unlock()
-	if u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil)); !ok || u.Source != SourceTest {
+	if u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1)); !ok || u.Source != SourceTest {
 		t.Fatal("a failing production ledger hid the test-net update")
 	}
-	// A version record that answers another version (:735-740).
+	// A version record that answers another version
+	// (DclOtaUpdateService.ts:756-761 at effbe2151).
 	test.json("/dcl/model/versions/65521/32768/3", 200, map[string]any{"modelVersion": versionRecord(4, "https://x", "1", "", 0)})
 	// With the production ledger failing as well, the check is a failure,
 	// not "no update" (review #6).
-	if u, err := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1, nil); err == nil || errors.Is(err, ErrNotFound) {
+	if u, err := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1); err == nil || errors.Is(err, ErrNotFound) {
 		t.Fatalf("a mismatching record: %+v, %v; want a failure", u, err)
 	}
 }
 
-// TestVerifyImage: #verifyUpdate (:388-424) — the whole-file checksum of
-// the stated type, the ledger's file size unless the checksum matched,
-// and the header's vendor, product and version.
+// TestVerifyImage: #verifyUpdate (DclOtaUpdateService.ts:409-445 at effbe2151)
+// — the whole-file checksum of the stated type, the ledger's file size unless
+// the checksum matched, and the header's vendor, product and version.
 func TestVerifyImage(t *testing.T) {
 	t.Parallel()
 	img := otaImage(t, 3)
@@ -172,12 +176,12 @@ func TestVerifyImage(t *testing.T) {
 		mutate func(*SoftwareVersion)
 		want   string
 	}{
-		"checksum":     {func(u *SoftwareVersion) { u.OTAChecksum = "AAAA" }, "checksum mismatch"},
+		"checksum":     {func(u *SoftwareVersion) { u.OTAChecksum = "AAAA" }, "checksum is to be"},
 		"type":         {func(u *SoftwareVersion) { u.OTAChecksumType = 2 }, "Unsupported OTA checksum type: 2"},
-		"size":         {func(u *SoftwareVersion) { u.OTAChecksum, u.OTAFileSize = "", 5 }, "size mismatch"},
-		"vendor":       {func(u *SoftwareVersion) { u.VID = 1 }, "vendor ID mismatch"},
-		"product":      {func(u *SoftwareVersion) { u.PID = 1 }, "product ID mismatch"},
-		"version":      {func(u *SoftwareVersion) { u.SoftwareVersion = 4 }, "software version mismatch"},
+		"size":         {func(u *SoftwareVersion) { u.OTAChecksum, u.OTAFileSize = "", 5 }, "the file is to have"},
+		"vendor":       {func(u *SoftwareVersion) { u.VID = 1 }, "the update is of vendor"},
+		"product":      {func(u *SoftwareVersion) { u.PID = 1 }, "the update is for product"},
+		"version":      {func(u *SoftwareVersion) { u.SoftwareVersion = 4 }, "the update is to software version"},
 		"not an image": {func(*SoftwareVersion) {}, "identifier"},
 	} {
 		u := good
@@ -198,8 +202,9 @@ func TestVerifyImage(t *testing.T) {
 	}
 }
 
-// TestOTADownload: only http and https URLs are fetched (:667-684); a
-// failing server is an OTAError.
+// TestOTADownload: only http and https URLs are fetched
+// (DclOtaUpdateService.ts:688-705 at effbe2151); a failing server is an
+// OTAError.
 func TestOTADownload(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -207,10 +212,10 @@ func TestOTADownload(t *testing.T) {
 	ctx := context.Background()
 	var oe *OTAError
 	for url, want := range map[string]string{
-		"":                 "No OTA URL",
-		"ftp://x.invalid/": `Unsupported protocol "ftp:"`,
+		"":                 "the update has no OTA URL",
+		"ftp://x.invalid/": `the scheme "ftp"`,
 		"not a url":        "Invalid OTA URL",
-		f.url("/missing"):  "Failed to download OTA image: 404",
+		f.url("/missing"):  "no download from the OTA URL: 404",
 	} {
 		err := o.Download(ctx, SoftwareVersion{OTAURL: url}, &bytes.Buffer{})
 		if !errors.As(err, &oe) || !strings.Contains(err.Error(), want) {
@@ -309,7 +314,7 @@ func TestOTADownloadBoundedByMaxImageSize(t *testing.T) {
 
 // TestOTAVersionWithoutMaximum (W4-ctlint-06): a ledger record without
 // maxApplicableSoftwareVersion has no upper bound — matter.js checks the
-// maximum only when it is defined (DclOtaUpdateService.ts:811-816); a
+// maximum only when it is defined (DclOtaUpdateService.ts:832-837); a
 // stated maximum still applies.
 func TestOTAVersionWithoutMaximum(t *testing.T) {
 	t.Parallel()
@@ -323,11 +328,11 @@ func TestOTAVersionWithoutMaximum(t *testing.T) {
 	delete(r, "maxApplicableSoftwareVersion")
 	f.json("/dcl/model/versions/65521/32768/3", 200, map[string]any{"modelVersion": r})
 	o := &OTAVersions{Client: f.client()}
-	u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 2, nil))
+	u, ok := found(o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 2))
 	if !ok || u.SoftwareVersion.SoftwareVersion != 3 || u.MaxApplicableSoftwareVersion != math.MaxUint32 {
 		t.Fatalf("CheckForUpdate %+v %v, want version 3 with an unbounded maximum", u, ok)
 	}
-	if !o.IsApplicable(SoftwareVersion{SoftwareVersionValid: true, OTAURL: "https://x", MaxApplicableSoftwareVersion: 1}, 2) {
+	if !isApplicable(SoftwareVersion{SoftwareVersionValid: true, OTAURL: "https://x", MaxApplicableSoftwareVersion: 1}, 2, slog.New(slog.DiscardHandler)) {
 		return
 	}
 	t.Fatal("a stated maximum of 1 applied to version 2")

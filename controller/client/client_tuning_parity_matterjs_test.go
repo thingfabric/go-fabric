@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The network-profile cases of matter.js
-// packages/node/test/node/ClientTuningTest.ts at 862ad75f: a commissioned
+// packages/node/test/node/ClientTuningTest.ts at effbe2151: a commissioned
 // peer's profile follows its medium, its sessions carry the medium's MRP
 // margin, configured profiles reach the controller's NetworkProfiles and
 // the own profile sets the sender-side margin. The site's devices are
@@ -38,8 +38,8 @@ func TestClientTuningParity(t *testing.T) {
 			t.Fatalf("the device reports no Ethernet: %+v", props)
 		}
 		p := onlyPeer(t, cp)
-		if n := p.Network(); n.ID != peer.NetworkFast || n.AdditionalMrpDelay != 0 {
-			t.Errorf("profile %s margin %v, want fast 0", n.ID, n.AdditionalMrpDelay)
+		if n := p.Network(); n.ID != peer.NetworkFast || n.Margins.Messaging != 0 {
+			t.Errorf("profile %s margin %v, want fast 0", n.ID, n.Margins.Messaging)
 		}
 		// ClientTuningTest.ts:82-91 with the fast medium: the session's
 		// margin is the medium's.
@@ -64,11 +64,9 @@ func TestClientTuningParity(t *testing.T) {
 	})
 	t.Run("custom profiles propagate to NetworkProfiles", func(t *testing.T) {
 		t.Parallel()
-		one, three, hundred := 1, 3, 100
-		five := 5 * time.Second
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Networks: &peer.ProfilesConfig{
-			Conservative: &peer.PartialLimits{Connect: &peer.PartialConcreteLimits{Exchanges: &one, Timeout: &five}},
-			Fast:         &peer.PartialLimits{PartialConcreteLimits: peer.PartialConcreteLimits{Exchanges: &hundred}, Connect: &peer.PartialConcreteLimits{Exchanges: &three}},
+			Conservative: peer.ProfileOverride{Connect: peer.LimitsOverride{Exchanges: peer.To(1), Timeout: peer.To(5 * time.Second)}},
+			Fast:         peer.ProfileOverride{LimitsOverride: peer.LimitsOverride{Exchanges: peer.To(100)}, Connect: peer.LimitsOverride{Exchanges: peer.To(3)}},
 		}}})
 		profiles := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Networks()
 		conservative, _ := profiles.Get(peer.NetworkConservative)
@@ -79,25 +77,24 @@ func TestClientTuningParity(t *testing.T) {
 		if fast.ID != "fast" || fast.Connect == nil || fast.Connect.ID != "fast:connect" {
 			t.Errorf("fast %s connect %+v", fast.ID, fast.Connect)
 		}
-		if fast.AdditionalMrpDelay != 0 || conservative.AdditionalMrpDelay != 1500*time.Millisecond {
-			t.Errorf("margins fast %v conservative %v", fast.AdditionalMrpDelay, conservative.AdditionalMrpDelay)
+		if fast.Margins.Messaging != 0 || conservative.Margins.Messaging != 1500*time.Millisecond {
+			t.Errorf("margins fast %v conservative %v", fast.Margins.Messaging, conservative.Margins.Messaging)
 		}
 	})
 	t.Run("a configured bdxAdditionalMrpDelay propagates to NetworkProfiles", func(t *testing.T) {
 		t.Parallel()
-		three, two := 3*time.Second, 2*time.Second
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Networks: &peer.ProfilesConfig{
-			Thread: &peer.PartialLimits{BDXAdditionalMrpDelay: &three},
-			WiFi:   &peer.PartialLimits{BDXAdditionalMrpDelay: &two},
+			Thread: peer.ProfileOverride{BDXAdditionalMrpDelay: peer.To(3 * time.Second)},
+			WiFi:   peer.ProfileOverride{BDXAdditionalMrpDelay: peer.To(2 * time.Second)},
 		}}})
 		profiles := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Networks()
 		thread, _ := profiles.Get(peer.NetworkThread)
 		wifi, _ := profiles.Get(peer.NetworkWiFi)
 		conservative, _ := profiles.Get(peer.NetworkConservative)
-		if thread.Margins.BDX != 3*time.Second || thread.AdditionalMrpDelay != 1500*time.Millisecond {
+		if thread.Margins.BDX != 3*time.Second || thread.Margins.Messaging != 1500*time.Millisecond {
 			t.Errorf("thread %+v", thread.Margins)
 		}
-		if wifi.Margins.BDX != 2*time.Second || wifi.AdditionalMrpDelay != time.Second {
+		if wifi.Margins.BDX != 2*time.Second || wifi.Margins.Messaging != time.Second {
 			t.Errorf("wifi %+v", wifi.Margins)
 		}
 		if conservative.Margins.BDX != 1500*time.Millisecond {
@@ -106,9 +103,7 @@ func TestClientTuningParity(t *testing.T) {
 	})
 	t.Run("connect concurrency 1 serializes peer connections", func(t *testing.T) {
 		t.Parallel()
-		one := 1
-		five := 5 * time.Second
-		limit := &peer.PartialLimits{Connect: &peer.PartialConcreteLimits{Exchanges: &one, Timeout: &five}}
+		limit := peer.ProfileOverride{Connect: peer.LimitsOverride{Exchanges: peer.To(1), Timeout: peer.To(5 * time.Second)}}
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Networks: &peer.ProfilesConfig{
 			Fast: limit, Conservative: limit, Thread: limit,
 		}}})

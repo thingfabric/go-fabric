@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package softwareupdate
 
@@ -92,8 +92,9 @@ func createOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uin
 	return b
 }
 
-// ledgerUpdate is an update of the production ledger whose image is at
-// url — the cases' updateInfo literals (e.g. :771-784, :1847-1861).
+// ledgerUpdate is an update of the production ledger whose image is at url —
+// the cases' updateInfo literals (DclOtaUpdateServiceTest.ts:780-793 at
+// effbe2151 and DclOtaUpdateServiceTest.ts:1857-1871, for two).
 func ledgerUpdate(url string, vid datatype.VendorID, pid uint16, version uint32, size int, spec uint32) UpdateInfo {
 	v := dcl.SoftwareVersion{
 		VID: vid, PID: pid, SoftwareVersion: version, SoftwareVersionString: fmt.Sprintf("v%d.0.0", version),
@@ -101,8 +102,8 @@ func ledgerUpdate(url string, vid datatype.VendorID, pid uint16, version uint32,
 		MinApplicableSoftwareVersion: version - 1, MaxApplicableSoftwareVersion: version - 1, SpecificationVersion: spec,
 	}
 	return UpdateInfo{
-		VendorID: uint16(vid), ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
-		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, ledger: &v,
+		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
+		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, origin: originLedger, record: v,
 	}
 }
 
@@ -186,7 +187,7 @@ func mustDownload(t *testing.T, imgs *Images, info UpdateInfo, force bool) strin
 func TestImagesDownloadUpdateParity(t *testing.T) {
 	t.Parallel()
 
-	// :768-806
+	// DclOtaUpdateServiceTest.ts:777-815 at effbe2151
 	t.Run("reuses existing valid OTA file instead of re-downloading", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
@@ -203,7 +204,7 @@ func TestImagesDownloadUpdateParity(t *testing.T) {
 		}
 	})
 
-	// :1260-1296
+	// DclOtaUpdateServiceTest.ts:1269-1305 at effbe2151
 	t.Run("re-downloads file when force is true", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
@@ -223,8 +224,9 @@ func TestImagesDownloadUpdateParity(t *testing.T) {
 	})
 }
 
-// deleteFixture is the delete cases' beforeEach (:1113-1155): two prod
-// images of vendor fff1, products 8000 (v3) and 8001 (v2).
+// deleteFixture is the delete cases' beforeEach
+// (DclOtaUpdateServiceTest.ts:1122-1164 at effbe2151): two prod images of
+// vendor fff1, products 8000 (v3) and 8001 (v2).
 func deleteFixture(t *testing.T) (*Images, *MemoryBlobs, *fetchMock) {
 	t.Helper()
 	f := newFetchMock(t)
@@ -241,7 +243,6 @@ func TestImagesDeleteParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
-	yes := true
 	remainingIs8001 := func(t *testing.T, imgs *Images) {
 		t.Helper()
 		if r := imgs.Find(ctx, FindOptions{}); len(r) != 1 || r[0].ProductID != 0x8001 {
@@ -249,21 +250,21 @@ func TestImagesDeleteParity(t *testing.T) {
 		}
 	}
 
-	// :1172-1180
+	// DclOtaUpdateServiceTest.ts:1181-1189 at effbe2151
 	t.Run("deletes specific product file", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
-		if _, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product, IsProduction: &yes}); err != nil {
+		if _, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil {
 			t.Fatal(err)
 		}
 		remainingIs8001(t, imgs)
 	})
 
-	// :1182-1190
+	// DclOtaUpdateServiceTest.ts:1191-1199 at effbe2151
 	t.Run("deletes all files for a vendor", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, IsProduction: &yes}); err != nil || n != 2 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: VendorProducts(vendor), Modes: ModesOf(ModeProd)}); err != nil || n != 2 {
 			t.Fatalf("Delete = %d, %v, want 2", n, err)
 		}
 		if r := imgs.Find(ctx, FindOptions{}); len(r) != 0 {
@@ -271,7 +272,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1192-1196
+	// DclOtaUpdateServiceTest.ts:1201-1205 at effbe2151
 	t.Run("does not throw error when file not found with correct pattern", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
@@ -280,7 +281,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1198-1202
+	// DclOtaUpdateServiceTest.ts:1207-1211 at effbe2151
 	t.Run("throws error when file not found with invalid pattern", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
@@ -289,17 +290,17 @@ func TestImagesDeleteParity(t *testing.T) {
 		}
 	})
 
-	// :1204-1208
+	// DclOtaUpdateServiceTest.ts:1213-1217 at effbe2151
 	t.Run("throws no error when specific product not found", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
 		other := uint16(0x9999)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &other, IsProduction: &yes}); err != nil || n != 0 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, other), Modes: ModesOf(ModeProd)}); err != nil || n != 0 {
 			t.Fatalf("Delete = %d, %v, want 0", n, err)
 		}
 	})
 
-	// :1210-1219
+	// DclOtaUpdateServiceTest.ts:1219-1228 at effbe2151
 	t.Run("deletes specific version by filename", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
@@ -309,7 +310,7 @@ func TestImagesDeleteParity(t *testing.T) {
 		remainingIs8001(t, imgs)
 	})
 
-	// :1221-1256
+	// DclOtaUpdateServiceTest.ts:1230-1265 at effbe2151
 	t.Run("deletes all versions for a mode", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, f := deleteFixture(t)
@@ -318,22 +319,22 @@ func TestImagesDeleteParity(t *testing.T) {
 		if r := imgs.Find(ctx, FindOptions{}); len(r) != 3 {
 			t.Fatalf("stored %v, want 3", filenames(r))
 		}
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product, Mode: ModeProd}); err != nil || n != 2 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil || n != 2 {
 			t.Fatalf("Delete = %d, %v, want 2", n, err)
 		}
 		remainingIs8001(t, imgs)
 	})
 
-	// delete's own contract (:1245-1247): a pattern without the vendor is
-	// refused; and a product narrows a delete without a mode too
-	// (BD-Matter-OtaImages-DeleteProductWithoutMode).
+	// delete's own contract (DclOtaUpdateService.ts:1266-1268 at effbe2151): a
+	// pattern without the vendor is refused; and a product narrows a delete
+	// without a mode too (BD-Matter-OtaImages-DeleteProductWithoutMode).
 	t.Run("refuses a pattern without a vendor and narrows by product without a mode", func(t *testing.T) {
 		t.Parallel()
 		imgs, _, _ := deleteFixture(t)
-		if _, err := imgs.Delete(ctx, DeleteOptions{ProductID: &product}); !errors.Is(err, ErrOTA) {
+		if _, err := imgs.Delete(ctx, DeleteOptions{Modes: ModesOf(ModeProd)}); !errors.Is(err, ErrOTA) {
 			t.Fatalf("Delete without vendor = %v", err)
 		}
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product}); err != nil || n != 1 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product)}); err != nil || n != 1 {
 			t.Fatalf("Delete = %d, %v, want 1", n, err)
 		}
 		remainingIs8001(t, imgs)
@@ -344,7 +345,7 @@ func TestImagesOpenParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	// :1300-1329
+	// DclOtaUpdateServiceTest.ts:1309-1338 at effbe2151
 	t.Run("returns file designator for existing file", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
@@ -361,7 +362,7 @@ func TestImagesOpenParity(t *testing.T) {
 		}
 	})
 
-	// :1331-1337
+	// DclOtaUpdateServiceTest.ts:1340-1346 at effbe2151
 	t.Run("throws error for non-existent file with invalid pattern", func(t *testing.T) {
 		t.Parallel()
 		_, err := offlineImages(nil).Open(ctx, "nonexistent")
@@ -370,7 +371,7 @@ func TestImagesOpenParity(t *testing.T) {
 		}
 	})
 
-	// :1339-1343
+	// DclOtaUpdateServiceTest.ts:1348-1352 at effbe2151
 	t.Run("throws error for non-existent file with valid pattern", func(t *testing.T) {
 		t.Parallel()
 		_, err := offlineImages(nil).Open(ctx, "0.0.test.1")
@@ -385,7 +386,8 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	ctx := context.Background()
 	const meta = "fff1.8000.prod.3" + metaSuffix
 	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
-	// storedUpdate (:1347-1366): the v3 image served by the mock.
+	// storedUpdate (DclOtaUpdateServiceTest.ts:1356-1375 at effbe2151): the v3
+	// image served by the mock.
 	storedUpdate := func(t *testing.T, spec uint32) (UpdateInfo, *fetchMock) {
 		t.Helper()
 		f := newFetchMock(t)
@@ -394,14 +396,14 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	}
 	entry := func(t *testing.T, imgs *Images) StoredImage {
 		t.Helper()
-		found := imgs.Find(ctx, FindOptions{VendorID: &vendor, ProductID: &product})
+		found := imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)})
 		if len(found) != 1 {
 			t.Fatalf("found %v, want one image", filenames(found))
 		}
 		return found[0]
 	}
 
-	// :1368-1386
+	// DclOtaUpdateServiceTest.ts:1377-1395 at effbe2151
 	t.Run("keeps the specification version of a stored image", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0x01040200)
@@ -410,14 +412,13 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		if got := entry(t, imgs).SpecificationVersion; got != 0x01040200 {
 			t.Fatalf("specification version %#x", got)
 		}
-		yes := true
-		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true, IsProduction: &yes}))
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(), Ledgers: ProductionLedger}))
 		if !ok || u.SoftwareVersion != 3 || u.SpecificationVersion != 0x01040200 {
 			t.Fatalf("update %+v (%v)", u, ok)
 		}
 	})
 
-	// :1388-1397
+	// DclOtaUpdateServiceTest.ts:1397-1406 at effbe2151
 	t.Run("drops the specification version when an image is stored again without one", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0x01040200)
@@ -431,7 +432,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1399-1408
+	// DclOtaUpdateServiceTest.ts:1408-1417 at effbe2151
 	t.Run("records the specification version when an already stored image is reused", func(t *testing.T) {
 		t.Parallel()
 		info, f := storedUpdate(t, 0)
@@ -448,7 +449,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1410-1417
+	// DclOtaUpdateServiceTest.ts:1419-1426 at effbe2151
 	t.Run("does not store an invalid specification version", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0)
@@ -459,7 +460,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1419-1440
+	// DclOtaUpdateServiceTest.ts:1428-1449 at effbe2151
 	t.Run("removes unreadable metadata when reading it", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0x01040200)
@@ -477,7 +478,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1442-1454
+	// DclOtaUpdateServiceTest.ts:1451-1463 at effbe2151
 	t.Run("removes the specification version when a forced download replaces the image and fails", func(t *testing.T) {
 		t.Parallel()
 		info, f := storedUpdate(t, 0x01040200)
@@ -485,9 +486,9 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
 		broken := info
-		v := *info.ledger
+		v := info.record
 		v.OTAURL = f.url("/broken.bin")
-		broken.ledger = &v
+		broken.record = v
 		if _, err := imgs.DownloadUpdate(ctx, broken, true); !errors.Is(err, ErrOTA) {
 			t.Fatalf("DownloadUpdate of a missing image = %v", err)
 		}
@@ -496,7 +497,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1456-1468
+	// DclOtaUpdateServiceTest.ts:1465-1477 at effbe2151
 	t.Run("removes the specification version with the stored image", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0x01040200)
@@ -514,14 +515,14 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1470-1479
+	// DclOtaUpdateServiceTest.ts:1479-1488 at effbe2151
 	t.Run("removes the specification version when all versions of a mode are deleted", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0x01040200)
 		b := &MemoryBlobs{}
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor, ProductID: &product, Mode: ModeProd}); err != nil || n != 1 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: OneProduct(vendor, product), Modes: ModesOf(ModeProd)}); err != nil || n != 1 {
 			t.Fatalf("Delete = %d, %v", n, err)
 		}
 		if hasBlob(t, b, meta) {
@@ -529,14 +530,14 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1481-1490
+	// DclOtaUpdateServiceTest.ts:1490-1499 at effbe2151
 	t.Run("removes the specification version when all files of a vendor are deleted", func(t *testing.T) {
 		t.Parallel()
 		info, _ := storedUpdate(t, 0x01040200)
 		b := &MemoryBlobs{}
 		imgs := onlineImages(b)
 		mustDownload(t, imgs, info, true)
-		if n, err := imgs.Delete(ctx, DeleteOptions{VendorID: &vendor}); err != nil || n != 1 {
+		if n, err := imgs.Delete(ctx, DeleteOptions{Products: VendorProducts(vendor)}); err != nil || n != 1 {
 			t.Fatalf("Delete = %d, %v", n, err)
 		}
 		if hasBlob(t, b, meta) {
@@ -544,7 +545,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		}
 	})
 
-	// :1492-1510
+	// DclOtaUpdateServiceTest.ts:1501-1519 at effbe2151
 	t.Run("takes the specification version for a local image from the options", func(t *testing.T) {
 		t.Parallel()
 		img := createOtaImage(t, 0xfff1, 0x8000, 3)
@@ -565,9 +566,9 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	})
 }
 
-// flakyBlobs fails the next read of a stored image (not of its record) —
-// the cases' failNextRead (:1949-1956), which fails the next openBlob of a
-// PersistedFileDesignator.
+// flakyBlobs is a blob store with one failing image read; reads of the record
+// beside the image do not use it up (failNextRead,
+// DclOtaUpdateServiceTest.ts:1958-1965 at effbe2151).
 type flakyBlobs struct {
 	MemoryBlobs
 	mu   sync.Mutex
@@ -599,7 +600,8 @@ func TestImagesOfflineParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
-	// storedV3Service (:1873-1879): v3 stored as prod, offline unless asked.
+	// storedV3Service (DclOtaUpdateServiceTest.ts:1882-1888 at effbe2151): v3
+	// stored as prod, offline unless asked.
 	storedV3 := func(t *testing.T, f *fetchMock, b Blobs, offline bool) (*Images, UpdateInfo) {
 		t.Helper()
 		img := createOtaImage(t, 0xfff1, 0x8000, 3)
@@ -614,21 +616,21 @@ func TestImagesOfflineParity(t *testing.T) {
 		return imgs, info
 	}
 	storedNames := func(imgs *Images) []string {
-		return filenames(imgs.Find(ctx, FindOptions{VendorID: &vendor, ProductID: &product}))
+		return filenames(imgs.Find(ctx, FindOptions{Products: OneProduct(vendor, product)}))
 	}
 	badChecksum := func(info UpdateInfo) UpdateInfo {
-		v := *info.ledger
+		v := info.record
 		v.OTAChecksum, v.OTAChecksumType = "x", 99
-		info.ledger = &v
+		info.record = v
 		return info
 	}
 
-	// :1881-1901
+	// DclOtaUpdateServiceTest.ts:1890-1910 at effbe2151
 	t.Run("asks the DCL nothing and finds only stored updates", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, _ := storedV3(t, f, nil, true)
-		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(ModeTest, ModeLocal)}))
 		if !ok || u.SoftwareVersion != 3 || u.Source != dcl.SourceProduction {
 			t.Fatalf("stored update %+v (%v)", u, ok)
 		}
@@ -640,7 +642,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		}
 	})
 
-	// :1903-1913
+	// DclOtaUpdateServiceTest.ts:1912-1922 at effbe2151
 	t.Run("serves a stored image and downloads none it lacks", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
@@ -658,12 +660,12 @@ func TestImagesOfflineParity(t *testing.T) {
 		}
 	})
 
-	// :1915-1927
+	// DclOtaUpdateServiceTest.ts:1924-1936 at effbe2151
 	t.Run("keeps a stored image when a forced download is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, info := storedV3(t, f, nil, true)
-		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "stored image is kept") {
+		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "the stored one stays") {
 			t.Fatalf("forced DownloadUpdate = %v", err)
 		}
 		if got := storedNames(imgs); !slices.Equal(got, []string{"fff1.8000.prod.3"}) {
@@ -674,13 +676,13 @@ func TestImagesOfflineParity(t *testing.T) {
 		}
 	})
 
-	// :1929-1942
+	// DclOtaUpdateServiceTest.ts:1938-1951 at effbe2151
 	t.Run("removes a stored image that fails validation and downloads none", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, info := storedV3(t, f, nil, true)
 		_, err := imgs.DownloadUpdate(ctx, badChecksum(info), false)
-		want := "no valid OTA image fff1.8000.prod.3 (v3.0.0) is stored and the service is offline, so none is downloaded"
+		want := "offline, and the store has no valid image fff1.8000.prod.3 (v3.0.0)"
 		if !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), want) {
 			t.Fatalf("DownloadUpdate = %v", err)
 		}
@@ -692,7 +694,8 @@ func TestImagesOfflineParity(t *testing.T) {
 		}
 	})
 
-	// :1944-2010, once per kind of read error.
+	// DclOtaUpdateServiceTest.ts:1953-2019 at effbe2151, once per kind of read
+	// error.
 	for _, kind := range []struct {
 		name string
 		err  error
@@ -700,7 +703,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		{"storage error", errors.New("read failed")},
 		{"I/O error", io.ErrUnexpectedEOF},
 	} {
-		// :1958-1978
+		// DclOtaUpdateServiceTest.ts:1967-1987 at effbe2151
 		t.Run("keeps a stored image it cannot read ("+kind.name+")", func(t *testing.T) {
 			t.Parallel()
 			f := newFetchMock(t)
@@ -708,7 +711,7 @@ func TestImagesOfflineParity(t *testing.T) {
 			imgs, info := storedV3(t, f, b, true)
 			b.failNextRead(kind.err)
 			_, err := imgs.DownloadUpdate(ctx, info, false)
-			want := "cannot read stored OTA image fff1.8000.prod.3 (v3.0.0) to validate it and the service is offline; the stored image is kept"
+			want := "offline, and stored image fff1.8000.prod.3 (v3.0.0) is unreadable, it stays stored"
 			if !errors.Is(err, ErrOTA) || !errors.Is(err, kind.err) || !strings.Contains(err.Error(), want) {
 				t.Fatalf("DownloadUpdate = %v", err)
 			}
@@ -720,7 +723,7 @@ func TestImagesOfflineParity(t *testing.T) {
 			}
 		})
 
-		// :1980-1994
+		// DclOtaUpdateServiceTest.ts:1989-2003 at effbe2151
 		t.Run("online, replaces a stored image it cannot read ("+kind.name+")", func(t *testing.T) {
 			t.Parallel()
 			f := newFetchMock(t)
@@ -736,7 +739,7 @@ func TestImagesOfflineParity(t *testing.T) {
 			}
 		})
 
-		// :1996-2009
+		// DclOtaUpdateServiceTest.ts:2005-2018 at effbe2151
 		t.Run("online, removes a stored image it cannot read even when no replacement arrives ("+kind.name+")", func(t *testing.T) {
 			t.Parallel()
 			f := newFetchMock(t)
@@ -752,12 +755,12 @@ func TestImagesOfflineParity(t *testing.T) {
 		})
 	}
 
-	// :2012-2027
+	// DclOtaUpdateServiceTest.ts:2021-2036 at effbe2151
 	t.Run("keeps a stored image that fails validation when forced", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, info := storedV3(t, f, nil, true)
-		if _, err := imgs.DownloadUpdate(ctx, badChecksum(info), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "stored image is kept") {
+		if _, err := imgs.DownloadUpdate(ctx, badChecksum(info), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "the stored one stays") {
 			t.Fatalf("DownloadUpdate = %v", err)
 		}
 		if got := storedNames(imgs); !slices.Equal(got, []string{"fff1.8000.prod.3"}) {
@@ -768,7 +771,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		}
 	})
 
-	// :2029-2041
+	// DclOtaUpdateServiceTest.ts:2038-2050 at effbe2151
 	t.Run("reads no image from a URL", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
@@ -781,9 +784,10 @@ func TestImagesOfflineParity(t *testing.T) {
 		}
 	})
 
-	// createUpdateInfoFromFile online (:924-981): the image's header is the
-	// update, of the local source, and DownloadUpdate fetches it from the
-	// URL into the local mode; another scheme is refused.
+	// createUpdateInfoFromFile online (DclOtaUpdateService.ts:945-1002 at
+	// effbe2151): the image's header is the update, of the local source, and
+	// DownloadUpdate fetches it from the URL into the local mode; another
+	// scheme is refused.
 	t.Run("reads a local update from a URL online and downloads it", func(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
@@ -802,7 +806,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		if name := mustDownload(t, imgs, info, false); name != "fff1.8000.local.3" {
 			t.Fatalf("designator %q", name)
 		}
-		if got := imgs.Find(ctx, FindOptions{Mode: ModeLocal}); len(got) != 1 || got[0].SpecificationVersion != 0x01060100 {
+		if got := imgs.Find(ctx, FindOptions{Modes: ModesOf(ModeLocal)}); len(got) != 1 || got[0].SpecificationVersion != 0x01060100 {
 			t.Fatalf("stored %+v", got)
 		}
 	})

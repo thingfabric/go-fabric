@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests locking in the acceptance side of the Subscribe
 // matched-path gate (subscribe.go handleSubscribeRequest,
-// subscribe_dispatch.go buildInitialReport): a Subscribe that matches
+// subscribe_dispatch.go newPrimingSource): a Subscribe that matches
 // at least one path establishes normally (initial ReportData +
 // SubscribeResponse, subscription registered), and — the regression
 // this file exists to guard — an all-cached re-subscribe (every
 // matched cluster suppressed by a DataVersionFilter) still establishes
 // rather than being misclassified as "matched nothing". The matched
-// count buildInitialReport returns is taken BEFORE DataVersionFilter
-// suppression specifically so this case does not misfire; see
-// subscribe_dispatch.go:26-29 and matter.js
-// ServerSubscription.ts:727-731 at db91886c. Companion to subscribe_reject_test.go
+// count ([primingSource.matched]) is taken BEFORE DataVersionFilter
+// suppression specifically so this case does not misfire; see matter.js
+// ServerSubscription.ts:727-731 at effbe2151. Companion to subscribe_reject_test.go
 // (the rejection side of the same gate).
 
 package bridge
@@ -30,14 +29,15 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // answerReportChunks does what a real controller does with each
 // Subscribe-Initial ReportData chunk: it answers with an IM
 // StatusResponse(Success). Since the chunk loop abandons the
 // interaction when a chunk goes unanswered (matter.js
-// InteractionMessenger.ts:840-845 waitForSuccess →
-// MessageExchange.ts:894-920 at db91886c), a peer that only reads never reaches the
+// InteractionMessenger.ts:853-858 waitForSuccess →
+// MessageExchange.ts:894-920 at effbe2151), a peer that only reads never reaches the
 // SubscribeResponse — so the reader and the request must run
 // concurrently. The returned channel carries the opcodes the peer saw,
 // in order, and closes when the peer's read deadline expires.
@@ -56,7 +56,7 @@ func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 			}
 			opcodes <- rproto.Opcode
 			if rproto.Opcode == im.OpcodeReportData {
-				b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
+				b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: rproto.ExchangeID, Initiator: rproto.Initiator}, contract.StatusSuccess)
 			}
 		}
 	}()
@@ -82,7 +82,7 @@ func readSubscribeReply(b *Bridge, peerConn deadlineConn, d time.Duration) (mess
 	pase, isPASE := b.sessions.(paseTestLookup)
 	b.mu.RUnlock()
 	if isPASE {
-		plain, _, err := pase.peer.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
+		plain, _, err := pase.peer.Decrypt(&hdr, got[hdrLen:])
 		if err != nil {
 			return message.Header{}, message.ProtocolHeader{}, err
 		}
@@ -130,7 +130,9 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 			t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X)", op, im.OpcodeReportData)
@@ -154,11 +156,11 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 // notes/parity/pin-lifts.md records for matter.js #4777 — and the
 // Subscribe ends there: the handler returns the rejection, no
 // SubscribeResponse follows the chunk, and the subscription admitted for
-// the priming is gone. Mirrors matter.js InteractionMessenger.ts:844,
+// the priming is gone. Mirrors matter.js InteractionMessenger.ts:858,
 // where the chunk's status is awaited with `waitForSuccess` (it throws on
-// any status but Success), and InteractionServer.ts:828-834, where a
-// failed sendInitialReport closes the subscription and rethrows, so the
-// SubscribeResponse is never sent.
+// any status but Success), and InteractionServer.ts:834-840, both at
+// effbe2151, where a failed sendInitialReport closes the subscription and
+// rethrows, so the SubscribeResponse is never sent.
 func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -176,7 +178,9 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 		}
 
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
 		if err != nil {
@@ -188,7 +192,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 		if n := mgr.Active(); n != 1 {
 			t.Fatalf("mgr.Active() = %d while the priming report is out, want 1 (admitted before its data is read)", n)
 		}
-		b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, contract.StatusInvalidSubscription)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: chunkHdr.SessionID, ExchangeID: chunk.ExchangeID, Initiator: chunk.Initiator}, contract.StatusInvalidSubscription)
 
 		if err := <-done; !errors.Is(err, errChunkRejected) {
 			t.Fatalf("handleSubscribeRequest = %v, want the chunk's rejection", err)
@@ -207,12 +211,12 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 
 // TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes
 // is the regression guard for the "matched BEFORE suppression" ordering
-// in buildInitialReport: a Subscribe whose only matched path is fully
+// in the priming source: a Subscribe whose only matched path is fully
 // suppressed by a DataVersionFilter (the controller's cached version
 // equals the cluster's current version, so the attribute is omitted
 // from the initial report) must still establish — an all-cached
 // re-subscribe is legitimate, not a "matches nothing" Subscribe.
-// Mirrors matter.js ServerSubscription.ts:727-731 at db91886c: the matched-path
+// Mirrors matter.js ServerSubscription.ts:727-731 at effbe2151: the matched-path
 // count that gates rejection is computed from path resolution, not from
 // what survives DataVersionFilter filtering.
 //
@@ -240,7 +244,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 		dv := results[0].DataVersion
 		// contract.DataVersionTracker seeds a uniformly-random non-zero
 		// uint32 (see pkg/hmtypes/dataversion.go); the DataVersionFilter
-		// suppression guard in buildInitialReport only fires for
+		// suppression guard of the priming source only fires for
 		// DataVersion > 1 (the sentinel floor for clusters without
 		// per-instance tracking). A value <= 1 here would mean the random
 		// seed degenerated or AccessControl stopped tracking its own
@@ -265,11 +269,13 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		// Must still be ReportData (suppressed to zero AttributeReports) then
 		// SubscribeResponse — NOT StatusResponse(InvalidAction). If
-		// buildInitialReport's matched count were computed AFTER suppression
+		// the priming source's matched count were computed AFTER suppression
 		// instead of before, this all-cached re-subscribe would misfire into
 		// rejectSubscribeInvalidAction here.
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {

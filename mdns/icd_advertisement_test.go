@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns_test
 
@@ -12,7 +12,7 @@ import (
 
 // TestBuildOperationalService_ICD holds the operational record of an ICD:
 // the ICD key, the threshold as SAT, and no SII for a LIT ICD (matter.js
-// IcdManagementServer.ts:482-495, MdnsAdvertisement.ts:209-211).
+// IcdManagementServer.ts:482-495, MdnsAdvertisement.ts:217-219).
 func TestBuildOperationalService_ICD(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -25,8 +25,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// labels is labels of ClientChunkedWriteTest.ts:19-25: each label encodes
-// to about 40 bytes, so 50 need more than one UDP message.
+// labels is labels of ClientChunkedWriteTest.ts:20-25; a label takes some 40
+// bytes on the wire, and 50 of them do not fit one UDP message.
 func labels(count int) []userlabeldef.LabelStruct {
 	out := make([]userlabeldef.LabelStruct, count)
 	for i := range out {
@@ -35,9 +35,9 @@ func labels(count int) []userlabeldef.LabelStruct {
 	return out
 }
 
-// chunkedPair is withPair (:31-57): a light with a UserLabel, and a
-// network that drops — and records — a datagram larger than one UDP
-// message, which a real network or peer would drop.
+// chunkedPair is withPair (ClientChunkedWriteTest.ts:31-59): a light with a
+// UserLabel, and a network that drops — and records — a datagram larger than
+// one UDP message, which a real network or peer would drop.
 func chunkedPair(t *testing.T) (cp *clientPair, oversized func() []int) {
 	t.Helper()
 	cp = newClientPair(t, clientPairOptions{lightDecls: []device.Declaration{userlabeldef.Declare{}}})
@@ -59,9 +59,9 @@ func chunkedPair(t *testing.T) (cp *clientPair, oversized func() []int) {
 	}
 }
 
-// writeLabels is writeLabels (:59-90): the LabelList written, with the
-// version of the image's UserLabel cluster version(current) when version
-// is set; it returns the statuses and the device's LabelList.
+// writeLabels is writeLabels (ClientChunkedWriteTest.ts:61-73): the LabelList
+// written, with the version of the image's UserLabel cluster version(current)
+// when version is set; it returns the statuses and the device's LabelList.
 func writeLabels(t *testing.T, value []userlabeldef.LabelStruct, opts client.WriteOptions, version func(uint32) uint32) (interaction.WriteStatuses, []userlabeldef.LabelStruct) {
 	t.Helper()
 	cp, oversized := chunkedPair(t)
@@ -101,9 +101,9 @@ func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want [
 }
 
 // TestClientChunkedWriteParity ports matter.js's ClientChunkedWriteTest
-// (packages/node/test/node/ClientChunkedWriteTest.ts at 862ad75f) on
+// (packages/node/test/node/ClientChunkedWriteTest.ts at effbe2151) on
 // fabrictest: the write chunking of sendWriteCommand
-// (InteractionMessenger.ts:1326-1512 at db91886c) against the module's device.
+// (InteractionMessenger.ts:1344-1551) against the module's device.
 func TestClientChunkedWriteParity(t *testing.T) {
 	t.Parallel()
 
@@ -176,8 +176,7 @@ func TestClientChunkedWriteParity(t *testing.T) {
 			t.Fatalf("%d statuses of the stale write, want 51", len(failed))
 		}
 		for i, s := range failed {
-			// Only the REPLACE reached the device; the client made up the
-			// status of each ADD.
+			// The ADDs were never sent: their statuses are the client's own.
 			if s.Status != contract.StatusDataVersionMismatch || s.Received != (i == 0) {
 				t.Fatalf("status %d: %+v; want DataVersionMismatch, received %v", i, s, i == 0)
 			}

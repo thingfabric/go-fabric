@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -47,8 +47,9 @@ func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 // byte cases of review 2026-11 W2-wire-02: a StatusResponse, a response
 // opcode or an unassigned opcode as the first message of an exchange is
 // answered StatusResponse(InvalidAction). matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:415-419,
-// :431-461; chip src/app/InteractionModelEngine.cpp:1095-1099, :1112-1115.
+// packages/protocol/src/interaction/InteractionMessenger.ts:429-433, :439-474
+// at effbe2151; chip src/app/InteractionModelEngine.cpp:1121-1125, :1141-1144
+// at 043d5633 (an empty ReportData at :1026).
 func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -84,7 +85,7 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 // StatusResponse(InvalidAction) — matter.js declares both mandatory
 // (TlvField, packages/types/src/protocol/types/TlvCommandPath.ts:17-18
 // at effbe2151) and connectedhomeip answers InvalidAction
-// (src/app/CommandHandlerImpl.cpp:282, :340-341 at 6170af84). It was
+// (src/app/CommandHandlerImpl.cpp:282, :343-344 at 043d5633). It was
 // FAILURE before.
 func TestInvokePathWithoutClusterOrCommandIsInvalidAction(t *testing.T) {
 	t.Parallel()

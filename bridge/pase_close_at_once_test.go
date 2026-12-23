@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -81,7 +81,7 @@ func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.D
 		if !ok {
 			t.Fatalf("a datagram on session %d, which the commissioner does not hold (%s)", hdr.SessionID, strayDatagram(conn, src, from, buf[:n]))
 		}
-		plain, _, err := peer.Decrypt(&hdr, securityFlagsByte(&hdr), append([]byte(nil), buf[hdrLen:n]...))
+		plain, _, err := peer.Decrypt(&hdr, append([]byte(nil), buf[hdrLen:n]...))
 		if err != nil {
 			t.Fatalf("Decrypt on session %d: %v (%s)", hdr.SessionID, err, strayDatagram(conn, src, from, buf[:n]))
 		}
@@ -94,10 +94,10 @@ func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.D
 }
 
 // TestCommissioningCompleteClearsThePASESessionAtOnce pins Matter
-// §11.10.6.6 step 4 as matter.js performs it — the PASE session is closed
+// §11.10.7.6 step 4 as matter.js performs it — the PASE session is closed
 // inside the command, before the response is built, silently and with no
 // timer (FailsafeContext.ts:156-157, :191-196,
-// Session.ts:331-344, NodeSession.ts:450-453 at db91886c) — on a bridge
+// Session.ts:331-344, NodeSession.ts:450-453 at effbe2151) — on a bridge
 // with a real session table: after a CommissioningComplete answered OK
 // over CASE, (a) the PASE session AddNOC adopted onto the fabric is gone
 // without the clock moving, (b) a request on its id is dropped as an
@@ -141,7 +141,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 		// The session table, wired as a host wires it (node/security.go).
-		mgr := operational.NewManager(nil)
+		mgr := operational.NewManager()
 		mgr.SetClock(clk)
 		b.AttachSessionRegistry(mgr)
 		get := func(id uint16) (*operational.Entry, bool) {
@@ -158,7 +158,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				return entryDescriptor(e), true
 			}
 			return SessionDescriptor{}, false
-		}, SessionResolvers{}))
+		}))
 
 		// The commissioning's PASE session, adopted onto the fabric by AddNOC,
 		// and the CASE session CommissioningComplete arrives on.
@@ -168,7 +168,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		paseSession := paseStake.ID
-		if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret, nil); err != nil {
+		if _, err := mgr.OpenFromPase(paseStake, operational.PASESession{LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID + 1, PeerSessionID: datatype.SessionID(pasePeerSession), SharedSecret: secret}); err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
 		if err := mgr.AdoptFabricIndex(paseSession, fabric); err != nil {
@@ -207,7 +207,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		peers := map[datatype.SessionID]*channel.Session{datatype.SessionID(pasePeerSession): pasePeer, datatype.SessionID(casePeerSession): casePeer}
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 		exchange := uint16(0x5000)
 		send := func(peer *channel.Session, session uint16, payload []byte) error {
 			exchange++

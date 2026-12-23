@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for two dormant-capability wirings:
 //
@@ -81,10 +81,11 @@ func newAssembledDeviceBridge(t *testing.T) (*Bridge, *endpointpkg.Endpoint) {
 // endpoint's BridgedDeviceBasicInformation server with
 // ReachableNewValue=false at priority info, and that setting the value it
 // already holds fires nothing. Mirrors matter.js
-// BridgedDeviceBasicInformationServer.ts:37, :100-102 at db91886c (the
+// BridgedDeviceBasicInformationServer.ts:37 and
+// BridgedDeviceBasicInformationServer.ts:100-102 at effbe2151 (the
 // event from the change of the server's own reachable state, payload
 // { reachableNewValue }) and bridged-device-basic-information.element.ts:55
-// (priority info); reachable defaults to true (:129-132).
+// (priority info); reachable defaults to true (BridgedDeviceBasicInformationServer.ts:130-131).
 func TestSetReachable_FiresReachableChanged(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -254,7 +255,7 @@ func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	b.sc.putRecord(onExchange(99), sigma1Record{hash: [32]byte{0xCD}})
 	b.mu.Unlock()
 
-	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
+	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{}) })
 	provider.OnEvict(b.ForgetSigma1Replied)
 	// Allocate an entry for exchange 99, then Reset evicts every entry and
 	// fires the eviction observers for each — exercising the same path the TTL

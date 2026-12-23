@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package chiptool
 
@@ -21,10 +21,10 @@ import (
 // to set an event's PICS code where the endpoint's device type, not only
 // the cluster's own conformance, requires it: CHIP's spec parser carries
 // no event overrides for device types (matter/testing/spec_parsing.py
-// XmlDeviceTypeClusterRequirements, feature / attribute / command only, at
-// the harness pin 6170af8461b10b1766044122ac83332c6d00ab20), so
+// :287-295 XmlDeviceTypeClusterRequirements, feature / attribute / command
+// only, at the harness pin 043d5633), so
 // derive_base_pics_facts_from_device_wildcard's mandatory_events_by_cluster
-// (matter/testing/pics.py:276-300) misses OperationCompletion on a
+// (matter/testing/pics.py:305-326) misses OperationCompletion on a
 // LaundryWasher or RoboticVacuumCleaner.
 func deviceTypeEvents() map[string]map[string][]uint32 {
 	out := map[string]map[string][]uint32{}

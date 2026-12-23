@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package errprefix guards the error-text convention of ADR 0026 P11: an error
 // built with errors.New or fmt.Errorf from a string literal starts with

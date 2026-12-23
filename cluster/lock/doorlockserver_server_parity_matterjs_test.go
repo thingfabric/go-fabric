@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db91886c: the `it` cases directly in describe("DoorLockServer")
+// at effbe2151: the `it` cases directly in describe("DoorLockServer")
 // (:340-845) — SetCredential's statuses, the next credential index, the
 // use cases of § 5.2.10.20 and the programming PIN — on createLock
 // (DoorLockServerTest.ts:96-100). matter.js invokes on the lock's local
@@ -31,9 +31,10 @@ const (
 )
 
 func TestDoorLockServerParity(t *testing.T) {
-	// :315-338 at db91886c: ClearCredential's onValidationError
-	// (DoorLockServer.ts:1512) answers a CredentialType the enum does not
-	// define, nested in the Credential struct, with INVALID_COMMAND.
+	// DoorLockServerTest.ts:315-338 at effbe2151: ClearCredential's
+	// onValidationError (DoorLockServer.ts:1512) answers a CredentialType
+	// that is none of the enum's, nested in the Credential struct, with
+	// INVALID_COMMAND.
 	t.Run("answers ClearCredential with a CredentialType the enum does not define with INVALID_COMMAND", func(t *testing.T) {
 		f := createLock(t, nil)
 		req := lockdef.ClearCredentialRequest{Credential: spec.ValueOf(lockdef.CredentialStruct{CredentialType: lockdef.CredentialTypeEnum(9), CredentialIndex: 1})}
@@ -44,8 +45,8 @@ func TestDoorLockServerParity(t *testing.T) {
 
 	t.Run("refuses SetCredential naming an OperationType its constraint omits", func(t *testing.T) {
 		f := createLock(t, nil)
-		// The request creates its own user, so it does not depend on a
-		// seeded record any particular fabric owns (:314).
+		// UserIndex null: SetCredential adds a user
+		// (DoorLockServerTest.ts:343).
 		req := addPin(2, "9876", noUser)
 
 		req.OperationType = lockdef.DataOperationTypeClear
@@ -141,8 +142,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		if refused.Status != statusInvalidCommand {
 			t.Errorf("refused %d, want INVALID_COMMAND", refused.Status)
 		}
-		// Nothing follows the last supported index, so there is no next
-		// index to report (:534-535).
+		// The lock under test has 10 PIN users (DoorLockServerTest.ts:75-76).
 		if n := nextIndex(refused.NextCredentialIndex); n != nil || refused.NextCredentialIndex == nil {
 			t.Errorf("next %v (present %v), want null", n, refused.NextCredentialIndex != nil)
 		}
@@ -264,8 +264,7 @@ func TestDoorLockServerParity(t *testing.T) {
 	t.Run("reports DUPLICATE ahead of a malformed user field", func(t *testing.T) {
 		f := createLock(t, nil)
 		f.setCredential(addPin(1, "1234", user1))
-		// The CHIP SDK scans for duplicates before it validates the user
-		// fields (:782).
+		// Both rules are broken here (DoorLockServerTest.ts:811).
 		both := addPin(2, "1234", user1)
 		both.UserStatus = spec.ValueOf(lockdef.UserStatusOccupiedEnabled)
 		if got := f.setCredential(both); got.Status != statusDuplicate {
@@ -278,12 +277,12 @@ func TestDoorLockServerParity(t *testing.T) {
 		// matter.js calls the local agent, whose request skips the command's
 		// constraint, and refuses the user type 99 where the user is stored
 		// (packages/node/test/behaviors/door-lock/DoorLockServerTest.ts:823-845
-		// at db91886c, its comment :829, the message :843).
+		// at effbe2151, its comment :829, the message :843).
 		req := addPin(1, "1234", noUser)
 		req.UserType = spec.ValueOf(lockdef.UserTypeEnum(99))
 		_, err := f.srv.MatterInvoke(withPairFabric(), lockdef.CmdSetCredential, req)
-		if err == nil || !strings.Contains(err.Error(), "does not define the enum value 99") {
-			t.Fatalf("local SetCredential: %v, want \"does not define the enum value 99\"", err)
+		if err == nil || !strings.Contains(err.Error(), "99 is no value of") {
+			t.Fatalf("local SetCredential: %v, want \"99 is no value of\"", err)
 		}
 		var se *spec.StatusError
 		if !errors.As(err, &se) || se.Status != contract.StatusConstraintError || !errors.Is(err, specserver.ErrUnknownEnumValue) {
@@ -302,7 +301,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		}
 		// A peer's request is refused by the command's constraint ahead of
 		// the server (decision 339, endpoint.TopologyDispatcher, as matter.js
-		// ProtocolService.ts:347-350 at db91886c): INVALID_COMMAND, the
+		// ProtocolService.ts:340-343 at effbe2151): INVALID_COMMAND, the
 		// command's stated refusal.
 		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("over the wire 0x%02X, want INVALID_COMMAND", se.Status)

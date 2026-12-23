@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -40,7 +40,7 @@ func onboardingNode(t *testing.T, st Store, mode uint8) (*Node, *bytes.Buffer) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.updateRecord(func(r *Record) {
+	n.updateRecord(context.Background(), func(r *Record) {
 		v, p, d := datatype.VendorID(onbVendor), uint16(onbProduct), uint16(onbDiscriminator)
 		r.PeerAddress = &exchange.PeerAddress{FabricIndex: 1, NodeID: 7}
 		r.VendorID, r.ProductID, r.Discriminator, r.CommissioningMode = &v, &p, &d, mode
@@ -199,7 +199,7 @@ func TestOnboardingCodeChecksOnlyWhatIsKnown(t *testing.T) {
 	}
 
 	bare, _ := onboardingNode(t, &MemoryStore{}, 0)
-	bare.updateRecord(func(r *Record) { r.VendorID, r.ProductID, r.Discriminator = nil, nil, nil })
+	bare.updateRecord(context.Background(), func(r *Record) { r.VendorID, r.ProductID, r.Discriminator = nil, nil, nil })
 	c, err = bare.SetOnboardingCode(manualOf(t, 0x100))
 	if err != nil || c.Checks != 0 {
 		t.Fatalf("nothing known: checks %b, err %v", c.Checks, err)
@@ -256,7 +256,7 @@ func TestOnboardingCodeOfANodePairedByAddress(t *testing.T) {
 	// The device of controller.DeviceAt: addresses and nothing else.
 	d := device("", "[fd00::2]:5540")
 	d.D, d.CM = 0, 0
-	n.updateRecord(func(r *Record) {
+	n.updateRecord(context.Background(), func(r *Record) {
 		r.applyDevice(&d, n.clock.Now())
 		r.PeerAddress = &exchange.PeerAddress{FabricIndex: 1, NodeID: 7}
 	})
@@ -437,7 +437,7 @@ func TestSecretCodeIsRedactedEverywhere(t *testing.T) {
 func TestOnboardingChecksNameWhatRan(t *testing.T) {
 	t.Parallel()
 	n, _ := onboardingNode(t, &MemoryStore{}, commissioningModeEnhanced)
-	n.updateRecord(func(r *Record) { r.ProductID = nil })
+	n.updateRecord(context.Background(), func(r *Record) { r.ProductID = nil })
 	if vendor, product := n.identityIDs(n.Record()); vendor == nil || product != nil {
 		t.Fatalf("the premise moved: vendor %v product %v", vendor, product)
 	}

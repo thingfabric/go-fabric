@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -44,7 +45,7 @@ var errServiceType = errors.New("discovery: browse: empty service type")
 // closes.
 //
 // matter.js browses no foreign service type: its DnssdNames
-// (packages/general/src/net/dns-sd/DnssdNames.ts at db91886c) is generic,
+// (packages/general/src/net/dns-sd/DnssdNames.ts at effbe2151) is generic,
 // and MdnsService narrows it to Matter's types
 // (packages/protocol/src/mdns/MdnsService.ts:27, :107-111). Browse widens
 // the same cache for one type by an ingress filter, as the commissionable
@@ -55,40 +56,40 @@ func (n *Names) Browse(ctx context.Context, serviceType string) ([]Instance, err
 		return nil, errServiceType
 	}
 	b := &browse{n: n, st: st, instances: newOmap[string, *browsed](), hosts: map[string]bool{}}
-	if err := n.loop.call(b.start); err != nil {
-		return nil, err
+	if !n.turn(b.start) {
+		return nil, ErrClosed
 	}
 	select {
 	case <-ctx.Done():
-	case <-n.loop.done:
+	case <-n.done:
 		return nil, ErrClosed
 	}
 	var out []Instance
-	if err := n.loop.call(func() {
+	if !n.turn(func() {
 		out = b.collect()
 		b.stop()
-	}); err != nil {
-		return nil, err
+	}) {
+		return nil, ErrClosed
 	}
 	return out, nil
 }
 
-// browse is one running [Names.Browse]; loop-owned.
+// browse is one running [Names.Browse]; its functions run in a turn.
 type browse struct {
 	n         *Names
 	st        string
 	filter    *ingressFilter
 	ptr       *Name
-	ptrObs    *nameObserver
+	ptrHold   *nameHold
 	instances *omap[string, *browsed]
 	hosts     map[string]bool
-	cancel    func()
+	asking    *discovery
 }
 
 // browsed is one instance a browse follows.
 type browsed struct {
-	svc *Service
-	obs *nameObserver
+	svc  *Service
+	hold *nameHold
 }
 
 func (b *browse) matches(r *Record) bool {
@@ -99,10 +100,9 @@ func (b *browse) matches(r *Record) bool {
 func (b *browse) start() {
 	b.filter = b.n.addFilter(b.matches)
 	b.ptr = b.n.get(b.st)
-	b.ptrObs = &nameObserver{fn: func(Changes) { b.follow() }}
-	b.ptr.on(b.ptrObs)
+	b.ptrHold = b.ptr.observe(func(Changes) { b.follow() })
 	b.follow()
-	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, nil)
+	b.asking = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, fabricclock.RetrySchedule{})
 }
 
 // follow opens a view of every instance the type's PTR records name and
@@ -128,7 +128,7 @@ func (b *browse) follow() {
 		}
 		in, _ := b.instances.get(key)
 		b.instances.del(key)
-		in.svc.name.off(in.obs)
+		in.hold.release()
 		in.svc.close()
 		dropped = true
 	}
@@ -164,8 +164,7 @@ func (b *browse) track(qname string) {
 	}
 	in := &browsed{svc: newService(b.n, qname, false)}
 	nm := in.svc.name
-	in.obs = &nameObserver{fn: func(c Changes) { b.resolveHosts(c.Name) }}
-	nm.on(in.obs)
+	in.hold = nm.observe(func(c Changes) { b.resolveHosts(c.Name) })
 	b.instances.set(key, in)
 	hasSRV, hasTXT := false, false
 	for _, r := range nm.records.values() {
@@ -245,11 +244,11 @@ func (b *browse) collect() []Instance {
 }
 
 func (b *browse) stop() {
-	b.cancel()
+	b.asking.leave()
 	b.n.deleteFilter(b.filter)
 	for _, in := range b.instances.values() {
-		in.svc.name.off(in.obs)
+		in.hold.release()
 		in.svc.close()
 	}
-	b.ptr.off(b.ptrObs)
+	b.ptrHold.release()
 }

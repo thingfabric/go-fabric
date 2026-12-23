@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -95,7 +95,7 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 // with none open. A chunk whose handling overlapped the close gives back
 // what it took when it ends. matter.js releases the holds when
 // handleWriteRequest leaves its scope (InteractionServer.ts:465-474 at
-// db91886c), which the session's force-close ends.
+// effbe2151), which the session's force-close ends.
 func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 	t.Parallel()
 	attr := func(i uint32) im.ConcreteAttributePath {
@@ -123,7 +123,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 						MoreChunkedMessages: more,
 						Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 					}).Response
-					b.routing.endWriteChunk(key, tx, more)
+					b.routing.endWriteChunk(key, tx, more, monoOf(now))
 					if len(resp.Responses) != 1 {
 						t.Fatalf("responses %+v, want one", resp.Responses)
 					}
@@ -144,7 +144,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 					MoreChunkedMessages: true,
 					Writes:              []im.AttributeWrite{{Path: attr(100), Value: im.AttributeValue{Value: "x"}}},
 				})
-				b.routing.endWriteChunk(late, lateTx, true)
+				b.routing.endWriteChunk(late, lateTx, true, monoOf(now))
 
 				for i := range uint32(maxChunkedWritesPerSession) {
 					if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: datatype.ExchangeID(0x100 + i)}, attr(i), false); s != contract.StatusSuccess {

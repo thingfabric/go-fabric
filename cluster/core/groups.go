@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -21,10 +21,8 @@ import (
 // Groups cluster (0x0004) identifiers: the generated definition's
 // (cluster/spec/groups, ADR 0013, from matter.js groups.element.ts). The
 // attribute and command lists, FeatureMap, ClusterRevision, the invoke
-// privileges and the statuses of a refused write come from it as well. The
-// requests keep the bridge's hand-written decoders into the request
-// structs below (notes/parity/by_design.md BD-Matter-Groups-HandDecoders);
-// the group table is the groups.Manager's.
+// privileges, the requests, the responses and the statuses of a refused write
+// come from it as well; the group table is the groups.Manager's.
 const (
 	groupsAttrNameSupport = groupsdef.AttrNameSupport
 
@@ -44,33 +42,6 @@ const (
 	// groupsCapacityBase is the 0xFE matter.js reports Capacity against.
 	groupsCapacityBase = 0xFE
 )
-
-// AddGroupResponse is Groups AddGroupResponse (Matter §1.3.7.7).
-type AddGroupResponse struct {
-	Status  contract.Status
-	GroupID datatype.GroupID
-}
-
-// ViewGroupResponse is Groups ViewGroupResponse (Matter §1.3.7.8).
-type ViewGroupResponse struct {
-	Status    contract.Status
-	GroupID   datatype.GroupID
-	GroupName string
-}
-
-// GetGroupMembershipResponse is Groups GetGroupMembershipResponse (Matter
-// §1.3.7.9). Capacity is nullable on the wire; this server always reports
-// a value, as matter.js does.
-type GetGroupMembershipResponse struct {
-	Capacity  uint8
-	GroupList []datatype.GroupID
-}
-
-// RemoveGroupResponse is Groups RemoveGroupResponse (Matter §1.3.7.10).
-type RemoveGroupResponse struct {
-	Status  contract.Status
-	GroupID datatype.GroupID
-}
 
 // A Groups command answers with a status (spec.Errorf) when matter.js
 // throws a StatusResponseError instead of returning a response.
@@ -229,22 +200,22 @@ func nameLength(name string) int { return spec.StringLength(name) }
 // UnsupportedAccess, a fabric at MaxGroupsPerFabric ResourceExhausted.
 func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, name string) (any, error) {
 	if groupID < 1 || nameLength(name) > groupsMaxNameLength {
-		return AddGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
+		return groupsdef.AddGroupResponse{Status: contract.StatusConstraintError, GroupId: groupID}, nil
 	}
 	mapped, err := s.groups.HasKeyMapping(ctx, fabric, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("core: Groups.AddGroup: %w", err)
 	}
 	if !mapped {
-		return AddGroupResponse{Status: contract.StatusUnsupportedAccess, GroupID: groupID}, nil
+		return groupsdef.AddGroupResponse{Status: contract.StatusUnsupportedAccess, GroupId: groupID}, nil
 	}
 	if err := s.groups.AddEndpointForGroup(ctx, fabric, groupID, s.endpoint, &name); err != nil {
 		if errors.Is(err, groups.ErrResourceExhausted) {
-			return AddGroupResponse{Status: contract.StatusResourceExhausted, GroupID: groupID}, nil
+			return groupsdef.AddGroupResponse{Status: contract.StatusResourceExhausted, GroupId: groupID}, nil
 		}
 		return nil, fmt.Errorf("core: Groups.AddGroup: %w", err)
 	}
-	return AddGroupResponse{Status: contract.StatusSuccess, GroupID: groupID}, nil
+	return groupsdef.AddGroupResponse{Status: contract.StatusSuccess, GroupId: groupID}, nil
 }
 
 // viewGroup mirrors GroupsServer.viewGroup: a group without a name (one
@@ -252,7 +223,7 @@ func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, grou
 // effbe2151, groupEntry.groupName ?? "").
 func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
-		return ViewGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
+		return groupsdef.ViewGroupResponse{Status: contract.StatusConstraintError, GroupId: groupID}, nil
 	}
 	table, err := s.groups.GroupTable(ctx, fabric)
 	if err != nil {
@@ -264,14 +235,14 @@ func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, gro
 			if e.GroupName != nil {
 				name = *e.GroupName
 			}
-			return ViewGroupResponse{Status: contract.StatusSuccess, GroupID: groupID, GroupName: name}, nil
+			return groupsdef.ViewGroupResponse{Status: contract.StatusSuccess, GroupId: groupID, GroupName: name}, nil
 		}
 	}
-	return ViewGroupResponse{Status: contract.StatusNotFound, GroupID: groupID}, nil
+	return groupsdef.ViewGroupResponse{Status: contract.StatusNotFound, GroupId: groupID}, nil
 }
 
 // getGroupMembership mirrors GroupsServer.getGroupMembership: an empty
-// GroupList asks for every group of the endpoint, a non-empty one for the
+// GroupList is answered with all groups of the endpoint, a non-empty one with the
 // listed groups the endpoint is in (in request order); Capacity is 0xFE
 // minus the endpoint's group count. A listed group id 0 violates the
 // model's "all[min 1]" constraint, which this command keeps.
@@ -291,7 +262,7 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricI
 	}
 	capacity := uint8(groupsCapacityBase - min(len(member), groupsCapacityBase)) //nolint:gosec // bounded to 0..0xFE
 	if len(list) == 0 {
-		return GetGroupMembershipResponse{Capacity: capacity, GroupList: member}, nil
+		return groupsdef.GetGroupMembershipResponse{Capacity: spec.ValueOf(capacity), GroupList: member}, nil
 	}
 	filtered := make([]datatype.GroupID, 0, len(list))
 	for _, gid := range list {
@@ -299,7 +270,7 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricI
 			filtered = append(filtered, gid)
 		}
 	}
-	return GetGroupMembershipResponse{Capacity: capacity, GroupList: filtered}, nil
+	return groupsdef.GetGroupMembershipResponse{Capacity: spec.ValueOf(capacity), GroupList: filtered}, nil
 }
 
 // removeGroup mirrors GroupsServer.removeGroup. The scenes of the group go
@@ -307,20 +278,19 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricI
 // attached.
 func (s *Groups) removeGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
-		return RemoveGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
+		return groupsdef.RemoveGroupResponse{Status: contract.StatusConstraintError, GroupId: groupID}, nil
 	}
 	existed, err := s.groups.RemoveEndpoint(ctx, fabric, s.endpoint, groupID, false)
 	if err != nil {
 		return nil, fmt.Errorf("core: Groups.RemoveGroup: %w", err)
 	}
 	if !existed {
-		return RemoveGroupResponse{Status: contract.StatusNotFound, GroupID: groupID}, nil
+		return groupsdef.RemoveGroupResponse{Status: contract.StatusNotFound, GroupId: groupID}, nil
 	}
 	if s.scenes != nil {
-		_, err := s.scenes.removeScenesForGroup(ctx, false, fabric, groupID)
-		s.scenes.logConsequence("the removal of a group's scenes", fabric, err)
+		s.scenes.removeScenesForGroup(ctx, fabric, groupID)
 	}
-	return RemoveGroupResponse{Status: contract.StatusSuccess, GroupID: groupID}, nil
+	return groupsdef.RemoveGroupResponse{Status: contract.StatusSuccess, GroupId: groupID}, nil
 }
 
 // removeAllGroups mirrors GroupsServer.removeAllGroups.
@@ -346,7 +316,7 @@ func (s *Groups) addGroupIfIdentifying(ctx context.Context, fabric datatype.Fabr
 	if err != nil {
 		return nil, err
 	}
-	if r, ok := resp.(AddGroupResponse); ok && r.Status != contract.StatusSuccess {
+	if r, ok := resp.(groupsdef.AddGroupResponse); ok && r.Status != contract.StatusSuccess {
 		return nil, spec.Errorf(r.Status, "core: Groups: failed to add group %d", groupID)
 	}
 	return nil, nil

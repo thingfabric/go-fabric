@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/endpoints/LargeBridgeTest.ts at
-// 862ad75f: a bridge with many bridged lights instantiates and closes, and
+// effbe2151: a bridge with many bridged lights instantiates and closes, and
 // a commissioned controller reads it whole in bounded time.
 //
 // matter.js builds an AggregatorEndpoint with NODE_COUNT BridgedLightDevice
-// parts (:17-37; its TODO asks for 1000+) and reads every attribute over
-// interaction.read (:46-53); the port adds NODE_COUNT device-kit on/off
+// parts (LargeBridgeTest.ts:17-39; its TODO asks for 1000+) and reads every attribute over
+// interaction.read (:47-54); the port adds NODE_COUNT device-kit on/off
 // lights to the node's Aggregator on a fabrictest site and reads the whole
 // node with a wildcard read over the wire. The time bound is the test's
 // deadline: matter.js's "reasonable amount of time" is its test timeout.
@@ -63,7 +63,7 @@ func TestLargeBridgeParityMatterJS(t *testing.T) {
 		defer cancel()
 		start := time.Now()
 		// The whole node: every attribute of every endpoint, as
-		// interaction.read with no path reads it (:51).
+		// interaction.read with no path reads it (LargeBridgeTest.ts:51).
 		rep, err := fabrictest.ReadWith(ctx, pair, client.ReadRequest{Attributes: []client.AttributePath{{}}})
 		if err != nil {
 			t.Fatal(err)

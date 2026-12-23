@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 //go:build linux
 
@@ -89,8 +89,8 @@ func TestNewPeripheralNeedsTheAdapter(t *testing.T) {
 }
 
 // TestPeripheralRegistersApplication: the GATT application connectedhomeip
-// registers (src/platform/Linux/bluez/BluezEndpoint.cpp:448-534 at
-// 6170af84) — service 0xFFF6, primary; C1 "write" through AcquireWrite, C2
+// registers (src/platform/Linux/bluez/BluezEndpoint.cpp:490-576 at
+// 043d5633) — service 0xFFF6, primary; C1 "write" through AcquireWrite, C2
 // "indicate" through AcquireNotify, C3 "read" with the additional data —
 // registered with GattManager1.RegisterApplication under its
 // ObjectManager root by RegisterService, unregistered and withdrawn when
@@ -166,10 +166,10 @@ func TestPeripheralRegistersApplication(t *testing.T) {
 }
 
 // TestPeripheralAdvertisement: the LEAdvertisement1 connectedhomeip
-// registers (BluezAdvertisement.cpp:43-90, :144-189 at 6170af84) —
+// registers (BluezAdvertisement.cpp:43-90, BluezAdvertisement.cpp:144-189 at 043d5633) —
 // peripheral, the service UUID, the service data, Discoverable, the name
-// MATTER-<discriminator> (BLEManagerImpl.cpp:377), the interval — and a
-// second Advertise that changes it in place (:144-152), then the
+// MATTER-<discriminator> (src/platform/Linux/BLEManagerImpl.cpp:379), the interval — and a
+// second Advertise that changes it in place (BluezAdvertisement.cpp:144-152), then the
 // unregistration.
 func TestPeripheralAdvertisement(t *testing.T) {
 	p, b := newTestPeripheral(t)
@@ -256,12 +256,12 @@ func (a *acceptedConn) conn(t *testing.T) contract.BLEConnection {
 
 // TestPeripheralConnectionEvents: a central's first AcquireWrite accepts
 // its connection with its address; C1 writes arrive over the socket in
-// order (chip WriteHandlerCallback, BluezConnection.cpp:172-192); a
+// order (chip WriteHandlerCallback, BluezConnection.cpp:175-195); a
 // subscription that bluetoothd reports before the handshake write was
 // read is held until it was (the central's order); the end of the C2
 // socket is the unsubscription; an indication waits for its confirmation
 // — a byte 1 on the socket (BlueZ 5.80) or C2's Confirm (up to 5.73)
-// (BluezConnection.cpp:210-238, BluezEndpoint.cpp:207-217).
+// (BluezConnection.cpp:213-241, BluezEndpoint.cpp:211-218).
 func TestPeripheralConnectionEvents(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	a := &acceptedConn{}
@@ -342,8 +342,8 @@ func TestPeripheralConnectionEvents(t *testing.T) {
 }
 
 // TestPeripheralDisconnect: Connected=false on the central's device ends
-// its connection (chip UpdateConnectionTable, BluezEndpoint.cpp:296-323);
-// Disconnect asks BlueZ to drop the device (BluezConnection.cpp:148-160);
+// its connection (chip UpdateConnectionTable, BluezEndpoint.cpp:297-324);
+// Disconnect asks BlueZ to drop the device (BluezConnection.cpp:148-163);
 // an indication waiting for its confirmation returns when the link goes.
 func TestPeripheralDisconnect(t *testing.T) {
 	p, b := newTestPeripheral(t)
@@ -756,7 +756,7 @@ func acquiredSignals(b *fakeBus) []string {
 // TestPeripheralAcquiredFlags: a granted AcquireWrite and AcquireNotify
 // set WriteAcquired and NotifyAcquired true, announced as
 // PropertiesChanged, as connectedhomeip's peripheral sets them
-// (BluezEndpoint.cpp:129, :186 at 6170af84); the end of a socket sets its
+// (BluezEndpoint.cpp:130, :187 at 043d5633); the end of a socket sets its
 // flag back, so the next central acquires its own; a second AcquireWrite
 // that replaces the socket keeps C1 acquired.
 func TestPeripheralAcquiredFlags(t *testing.T) {

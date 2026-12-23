@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Parity tests for the wired CompressedFabricID HKDF derivation
 // (computeCompressedFabricID, used by the Operational Credentials cluster
@@ -46,12 +46,12 @@ func fabricParityRootPubKey(t *testing.T) []byte {
 func TestParityMatterJS_CompressedFabricID_HKDF(t *testing.T) {
 	t.Parallel()
 
-	// TEST_ROOT_PUBLIC_KEY_3 from matter.js FabricTest.ts line 27.
+	// TEST_ROOT_PUBLIC_KEY_3 from matter.js FabricTest.ts line 28 at effbe2151.
 	// Uncompressed P-256 public key (65 bytes, starts with 0x04).
 	const rootPubKeyHex = "04d89eb7e3f3226d0918f4b85832457bb9981bca7aaef58c18fb5ec07525e472b" +
 		"2bd1617fb75ee41bd388f94ae6a6070efc896777516a5c54aff74ec0804cdde9d"
 
-	// TEST_FABRIC_ID_3 from FabricTest.ts line 25: FabricId(0x0000000000000001).
+	// TEST_FABRIC_ID_3 from FabricTest.ts line 26: FabricId(0x0000000000000001).
 	const fabricID = uint64(0x0000000000000001)
 
 	// Expected output: HKDF-SHA256(rootPublicKey[1:], BE8(fabricID), "CompressedFabric", 8).

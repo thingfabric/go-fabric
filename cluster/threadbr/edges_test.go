@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package threadbr_test
 
@@ -15,6 +15,7 @@ import (
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -27,8 +28,7 @@ func (failingBorderRouter) CommitActiveDataset(context.Context) error { return e
 func (failingBorderRouter) RevertActiveDataset(context.Context) error { return errors.New("revert") }
 
 // The server's edges: a commit and a revert that fail are logged and
-// change nothing else (LogErrorOnFailure, :321; (void) RevertActiveDataset,
-// :309); a dataset that does not frame has no timestamp; a refresh after a
+// change nothing else; a dataset that does not frame has no timestamp; a refresh after a
 // command that fails is logged; the accessor names the border router.
 func TestManagementEdges(t *testing.T) {
 	t.Parallel()
@@ -41,15 +41,26 @@ func TestManagementEdges(t *testing.T) {
 	if s.BorderRouter() == nil {
 		t.Error("no border router")
 	}
-	f, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: failingBorderRouter{newFake()}})
-	mustT(t, err)
-	f.OnCommissioningComplete(context.Background())
-	f.OnFailSafeExpired(context.Background())
+	for _, end := range []func(*threadbr.ManagementServer){
+		func(f *threadbr.ManagementServer) { f.OnCommissioningComplete(context.Background(), 0) },
+		func(f *threadbr.ManagementServer) { f.OnFailSafeExpired(context.Background(), 0) },
+	} {
+		none := newFake()
+		none.notFound = true
+		f, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: failingBorderRouter{none}})
+		mustT(t, err)
+		f.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 1, true }, nil)
+		if _, st := invoke(f, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
+			t.Fatalf("SetActiveDatasetRequest = %v", st)
+		}
+		end(f)
+	}
 	// A pending dataset set while the border router stops answering is
 	// answered, and the refresh after it logs.
+	br.active = chipDataset
 	p := newManagement(t, br, tbrm.FeaturePanChange, false, nil)
 	br.set(func(f *fakeBorderRouter) { f.agentErr = errors.New("down") })
-	if _, st := invoke(p, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != contract.StatusSuccess {
+	if _, st := invoke(p, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: pendingDataset(7)}); st != contract.StatusSuccess {
 		t.Errorf("SetPendingDatasetRequest = %v", st)
 	}
 	if err := p.SetAttributes(context.Background(), specbase.Values{tbrm.AttrInterfaceEnabled: true}); err != nil {

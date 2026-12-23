@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 // White-box reproducers for the wrong-passcode PASE brute-force gap: a
 // Pake3 key-confirmation mismatch (the on-wire symptom of a wrong
 // setup passcode) MUST count toward the PASE brute-force cap, exactly
-// as matter.js counts every PASE pairing failure toward
-// PASE_COMMISSIONING_MAX_ERRORS (packages/protocol/src/session/pase/
-// PaseServer.ts:94-95,178-181). Previously the PaseAdapter swallowed
-// the confirmation error into its own StatusReport and returned a nil
-// Go error, so handlePase's recordFailedAttempt path never ran — leaving
-// an open commissioning window open to unlimited passcode guessing.
+// as matter.js counts every PASE pairing failure that established no session
+// toward the cap of the window (packages/protocol/src/session/pase/
+// PaseServer.ts:102-103, :118-120, :185-188 at effbe2151). Previously the
+// PaseAdapter swallowed the confirmation error into its own StatusReport and
+// returned a nil Go error, so handlePase's recordFailedAttempt path never ran
+// — leaving an open commissioning window open to unlimited passcode guessing.
 //
 // Lives in package bridge (not bridge_test) so it can reach the
 // unexported PaseAdapter internals, dispatchSecureChannel, and the
@@ -52,8 +52,8 @@ func wrongPasscodeTestSalt() []byte { return []byte("SPAKE2P Key Salt") }
 func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	t.Helper()
 	salt := wrongPasscodeTestSalt()
-	a.SetPBKDFParams(wrongPasscodeTestIterations, salt, 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a.setPBKDFParams(wrongPasscodeTestIterations, salt, 1)
+	a.rand = fixedRandom{0x11}
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -86,11 +86,11 @@ func wrongConfirmationTag() []byte { return bytes.Repeat([]byte{0xAB}, spake2.Co
 // StatusReport and count the attempt toward the brute-force cap.
 func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	primePaseAdapterToPake1(t, a)
 
 	var cbCalled atomic.Bool
-	a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		cbCalled.Store(true)
 		return nil
 	})
@@ -122,9 +122,9 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 		b := newStartedBridge(t)
 		w := openedWindow(t, b)
 
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
+		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		// Pre-built, reusable wire payloads for the three handshake steps.
@@ -142,15 +142,15 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 
 		const exchangeID = uint16(7)
 		drive := func() {
-			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), reqBytes); err != nil {
+			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0)}, reqBytes); err != nil {
 				t.Fatalf("dispatch PBKDFParamRequest: %v", err)
 			}
-			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), pake1Payload); err != nil {
+			if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0)}, pake1Payload); err != nil {
 				t.Fatalf("dispatch Pake1: %v", err)
 			}
 			// Wrong-passcode Pake3: dispatch returns the confirmation error
 			// (handlePase already emitted the StatusReport + counted it).
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(exchangeID), false, 0), pake3Payload)
+			_ = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake3, datatype.ExchangeID(exchangeID), false, 0)}, pake3Payload)
 		}
 
 		for range paseMaxErrors - 1 {
@@ -173,9 +173,9 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 
 // TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter
 // captures the StatusReport the bridge ships on a wrong-passcode Pake3
-// and asserts it carries FAILURE + InvalidParameter. matter.js answers
-// every PASE pairing failure with SecureChannelStatusCode.InvalidParam
-// (PaseServer.ts:207-212 cancelPairing → sendError); NoSharedTrustRoots
+// and asserts it carries FAILURE + InvalidParameter. matter.js answers such a
+// failure with SecureChannelStatusCode.InvalidParam (PaseServer.ts:215-220 at
+// effbe2151, cancelPairing → sendError); NoSharedTrustRoots
 // is a CASE-only code and must not ride a PASE failure.
 func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
@@ -184,13 +184,13 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 		peer := memPeer(t, nw)
 		src := peer.UDPAddr()
 
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		primePaseAdapterToPake1(t, a)
 		b.attachSharedPaseHandler(a)
 		beginPase(t, b, scKey(7))
 
 		// The bridge ships its StatusReport to `src` (our peer socket).
-		_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, 7, false, 0), spake2.EncodePake3(wrongConfirmationTag()))
+		_ = b.dispatchSecureChannel(inbound{src: routeOf(src), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake3, 7, false, 0)}, spake2.EncodePake3(wrongConfirmationTag()))
 
 		_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
 		buf := make([]byte, 1500)
@@ -213,12 +213,12 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 // regression of the success path: a correct Pake3 still fires the
 // session-established callback exactly once and closes the handshake
 // with StatusReport(SUCCESS, SESSION_ESTABLISHMENT_SUCCESS) — Matter
-// §4.13.4 step 11.
+// §4.14.1.2, PakeFinished.
 func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	var cbCalls atomic.Int32
-	a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		cbCalls.Add(1)
 		return nil
 	})
@@ -253,9 +253,10 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 // once the session's keys are derived).
 func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	var seen [][]byte
-	a.SetOnSessionEstablished(func(ke []byte, _ datatype.SessionID) error {
+	a.setOnEstablished(func(est PaseEstablished) error {
+		ke := est.SharedSecret
 		if len(ke) != 16 || bytes.Equal(ke, make([]byte, 16)) {
 			t.Errorf("the callback was handed Ke = %x, want 16 bytes that are not all zero", ke)
 		}
@@ -277,7 +278,7 @@ func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 // decodeStatusReportCodes strips the message + protocol headers off a
 // captured Secure-Channel datagram and returns the StatusReport general
 // + protocol codes (little-endian uint16s at body offsets 0 and 6 per
-// Matter §4.10.1.1).
+// Matter §4.11.1.2).
 func decodeStatusReportCodes(t *testing.T, datagram []byte) (general mrp.GeneralStatusCode, protocol mrp.SecureChannelStatusCode) {
 	t.Helper()
 	_, n1, err := message.UnmarshalHeader(datagram)

@@ -44,8 +44,8 @@ diagnostics over CoAP/DTLS-EC-JPAKE, "read-only Thread diagnostics", with
 the mutating OTBR operations exposed but never triggered by the library.
 `OtbrRestClient.ts` (847 lines) wraps `/node`, `/node/state`,
 `/node/network-name`, `/node/rloc`, `/node/ext-address`, `/node/ext-panid`,
-`/node/ba-id`, `/node/leader-data`, `/node/dataset/active` and
-`/node/dataset/pending` (GET, and PUT in `setActiveDataset` :424 /
+`/node/ba-id`, `/node/leader-data` and the two of `/node/dataset/`, `active` and
+`pending` (GET, and PUT in `setActiveDataset` :424 /
 `setPendingDataset` :440), `/diagnostics` (:246), `/api/actions` (:582),
 `setState` (:410), `factoryReset` (:457), `setCommissionerState` (:467);
 `OtbrRestCapability.ts:8-30` probes the key casing (`pascal` on older
@@ -65,7 +65,7 @@ finds only the model, the types and the device type).
 **What chip has at the harness pin (`6170af84`).** The CSA reference serves
 the cluster with logic, and `CLAUDE.md` makes chip the authority where
 matter.js models nothing.
-`src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp`
+`ThreadBorderRouterManagementCluster.cpp`
 (330 lines) over `ThreadBorderRouterManagementDelegate.h` (109 lines), with
 `src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp` (233 lines)
 as the in-process OpenThread delegate of `examples/thread-br-app`. The rules,
@@ -95,8 +95,8 @@ attached (:41-45), `CommitActiveDataset`, `RevertActiveDataset`,
 RCP for its tests (`.github/workflows/tests.yaml:345-346`).
 
 **The device type couples two clusters.** `thread-border-router.ts:36-39`:
-ThreadBorderRouterManagement and NetworkCommissioning "shall reflect the
-same underlying network configuration", `MaxNetworks` is 1. The module's
+ThreadBorderRouterManagement and NetworkCommissioning have to show one and the
+same network, and `MaxNetworks` is 1. The module's
 NetworkCommissioning has an Ethernet base and a Wi-Fi variant
 (`cluster/core/network_commissioning.go`, `network_commissioning_wifi.go`);
 a Thread variant does not exist yet.
@@ -169,8 +169,8 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
    `/node/state` until the role leaves `disabled`/`detached`, bounded by
    the fail-safe. The adapter exposes the mutating operations only
    through the cluster's fail-safe-guarded path; `factoryReset` and
-   `setCommissionerState` are not wrapped (the thread-br-client README's
-   own warning: they "can silently partition or brick a network").
+   `setCommissionerState` are not wrapped (the thread-br-client README itself
+   warns of the damage they can do to a network).
    The REST link is plaintext HTTP, as ot-br-posix serves it and as
    matter.js's `OtbrRestClient` builds its URLs: the operational dataset
    with its network key and PSKc crosses it in clear, so the border router

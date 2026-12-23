@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -52,7 +52,7 @@ const toggleExpect = "!"
 // the module's own per-command knowledge (fact note §E.4: where the
 // target is unknown, no verdict is drawn); the reference servers set the
 // state in the command itself (matter.js
-// packages/node/src/behaviors/on-off/OnOffServer.ts:97-101 at db91886c).
+// packages/node/src/behaviors/on-off/OnOffServer.ts:98-102 at effbe2151).
 //
 //nolint:unparam // OnOff's OnOff and LevelControl's CurrentLevel are both attribute 0; the table names it per cluster
 func commandTarget(cluster datatype.ClusterID, command datatype.CommandID, fields any) (datatype.AttributeID, string, bool) {
@@ -199,7 +199,7 @@ var errNotEncodable = errors.New("bridge: payload not encodable")
 // payloadSummary is the summary of an encoded payload of cluster by its
 // model: the top-level field names, its size, and — redacted by the model
 // (matter.js isSecret, at any depth: spec.Redact, mirroring
-// packages/model/src/logic/SecretRedaction.ts:13-37, :62-73 at db91886c)
+// packages/model/src/logic/SecretRedaction.ts:13-37, :62-73 at effbe2151)
 // and by the module's own list ([diagSecrets]) — its encoded form and its
 // untyped JSON. Without a model only the size is kept: what a value holds
 // cannot be told without one.

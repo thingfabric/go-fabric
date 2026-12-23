@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation
 
@@ -21,7 +21,7 @@ import (
 )
 
 // Matter Attestation Certificate Subject DN attributes
-// (Matter §6.5.6.1).
+// (Matter §6.2.2.2).
 //
 // Both attributes are UTF8String holding the upper-case 4-hex-character
 // representation of the unsigned 16-bit ID. Commissioners parse them
@@ -37,9 +37,8 @@ var (
 // certificate: a CommonName plus the matter-oid-vid attribute and
 // optionally matter-oid-pid for DAC subjects.
 //
-// crypto/x509 only consults `ExtraNames` (not `Names`) when emitting
-// a fresh DN — `Names` is the parsed surface. ExtraNames is therefore
-// the single source of truth for the encoded order: CN, VID, [PID].
+// The attributes are in ExtraNames, in the order of the encoding: CN, VID,
+// [PID]. crypto/x509 encodes only those; `Names` is what a parse fills.
 func matterAttCertName(cn string, vid datatype.VendorID, pid uint16, includePID bool) pkix.Name {
 	extra := []pkix.AttributeTypeAndValue{
 		{Type: oidCommonName, Value: cn},
@@ -66,7 +65,7 @@ var oidCommonName = attestids.OIDCommonName
 // The exact bytes are fixed by chip's certificate generator, which
 // hashes the P256PublicKey's raw uncompressed point
 // (connectedhomeip/src/credentials/GenerateChipX509Cert.cpp:103
-// EncodeSubjectKeyIdentifierExtension, and :75 for the matching AKI).
+// EncodeSubjectKeyIdentifierExtension, and GenerateChipX509Cert.cpp:75 for the matching AKI).
 // Both suppressions below keep this an exact reproduction of that
 // input.
 func computeSKID(pub *ecdsa.PublicKey) []byte {
@@ -103,11 +102,10 @@ type Chain struct {
 }
 
 // BuildTestChain returns a fresh DAC + PAI rooted at the embedded
-// CSA Test PAA (VID 0xFFF1). The PAI is generated once per call with
+// CSA test PAA without a vendor id (see [BuildTestChainAt]). The PAI is generated once per call with
 // a random key and the requested vendor ID; the DAC is generated
 // from a freshly-minted P-256 key with the given (vendor, product)
-// pair. Apple Home, Google Home, and chip-tool all accept this chain
-// without operator-supplied attestation material.
+// pair.
 //
 // The returned PAI key is discarded — only the certificate ships;
 // signing capability stays with the bridge via the DAC key.
@@ -131,14 +129,14 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 	// The PAI is rooted at the VID-less CSA test PAA, never at the
 	// VID-0xFFF1 one: the attestation validator compares the PAA's
 	// subject VID with the PAI's when the PAA carries one (matter.js
-	// DeviceAttestationValidator.ts:328-334 VendorIdMismatch, Matter
+	// DeviceAttestationValidator.ts:468-475 at effbe2151, Matter
 	// §6.2.3.1 step 4), so a PAI whose subject VID is the operator's
 	// vendor id under the FFF1 PAA fails attestation for every
 	// vendor_id != 0xFFF1 — exactly the value a production operator is
 	// told to set. matter.js's own device-side generator roots every PAI
-	// at the NoVID PAA for this reason (AttestationCertificateManager.ts:
-	// 38-44 #paaKeyPair / #paaKeyIdentifier, :121-123 issuer without
-	// vendorId, :136-139 signed by the NoVID key).
+	// at the NoVID PAA too (AttestationCertificateManager.ts:37-44
+	// #paaKeyPair / #paaKeyIdentifier, :120-122 issuer without vendorId,
+	// :141-144 signed by the NoVID key, at effbe2151).
 	paaCert, err := x509.ParseCertificate(TestPAANoVIDCert)
 	if err != nil {
 		return nil, fmt.Errorf("parse PAA: %w", err)
@@ -190,11 +188,10 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 		NotBefore:    notBefore,
 		NotAfter:     notAfter,
 		KeyUsage:     x509.KeyUsageDigitalSignature,
-		// Matter §6.2.2.1 mandates Extended Key Usage = clientAuth on
-		// the DAC. chip's DefaultDeviceAttestationVerifier verifies it
-		// strictly in 2026; Apple's verifier currently tolerates the
-		// absence but logs the gap. Mirror the spec to stay future-
-		// proof against strict-mode controllers.
+		// Extended Key Usage is optional on a DAC (Core §6.2.2.3); clientAuth
+		// is set here. connectedhomeip's format check does not look at it
+		// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1385-1462) and matter.js's DAC
+		// has none.
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 		BasicConstraintsValid: true,
 		IsCA:                  false,

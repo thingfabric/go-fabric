@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -18,12 +18,7 @@ import (
 
 // subTargetCount counts the bridge's stored subscription routing targets.
 func subTargetCount(b *Bridge) int {
-	n := 0
-	b.reports.targetMap().Range(func(_, _ any) bool {
-		n++
-		return true
-	})
-	return n
+	return b.plantedTargets()
 }
 
 // closeSessionOnFirstAdd makes m close the session of the first
@@ -33,7 +28,7 @@ func subTargetCount(b *Bridge) int {
 // reaper, a fabric removal, a per-peer eviction, Stop).
 func closeSessionOnFirstAdd(m *subscription.Manager) {
 	var fired atomic.Bool // the close fires the hook again
-	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) {
+	m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) {
 		if fired.CompareAndSwap(false, true) {
 			m.CloseSession(id)
 		}
@@ -67,7 +62,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 		path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 		req := im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}}
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: datatype.SessionID(sess)}, proto, req)
+		_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: &message.Header{SessionID: datatype.SessionID(sess)}, proto: proto}, req)
 
 		if n := len(mgr.Snapshot()); n != 0 {
 			t.Fatalf("%d subscriptions live; the session's close should have taken it", n)

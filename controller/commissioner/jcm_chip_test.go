@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // Joint Commissioning: a port of connectedhomeip
-// src/controller/tests/jcm/TestJCMCommissioner.cpp at 043d5633 (7
-// TEST_F), by meaning. chip's MockClusterStateCache (:106-224) is a read
-// report of a device that administers the JF-B fabric (a 3-tier fabric of
-// controller/ca, its NOC with the administrator CAT, on endpoint 1); its
-// TestVendorIDVerificationDataModel (:261-329) is jfbSigner, the device's
-// SignVIDVerificationRequest; MockTrustVerificationDelegate (:67-104) is
-// the JointFabricOptions' Progress and Consent with an anchor lookup that
-// returns the fabric's root.
+// src/controller/tests/jcm/TestJCMCommissioner.cpp at 043d5633 (7 TEST_F), by
+// meaning. Its attribute cache is a read report of a device that administers
+// the fabric JF-B (a 3-tier fabric of controller/ca, its NOC with the
+// administrator CAT, on endpoint 1), its data model for the signing jfbSigner,
+// its delegate the Progress and Consent of JointFabricOptions with an anchor
+// lookup that returns the fabric's root.
 package commissioner
 
 import (
@@ -28,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -81,7 +80,7 @@ func nodeOf(t *testing.T, fn func(e *tlv.Encoder)) spec.Node {
 	return n
 }
 
-// report is MockClusterStateCache::SetUp (:117-178).
+// report is what the device reports (TestJCMCommissioner.cpp:117-178).
 func (f *jfbFabric) report(t *testing.T) *interaction.Report {
 	t.Helper()
 	anon := tlv.AnonymousTag()
@@ -104,7 +103,8 @@ func (f *jfbFabric) report(t *testing.T) *interaction.Report {
 	}}
 }
 
-// jfbSigner is the device's SignVIDVerificationRequest on JF-B (:275-325)
+// jfbSigner is the device's SignVIDVerificationRequest on JF-B
+// (TestJCMCommissioner.cpp:275-325)
 // over the commissioning session's challenge.
 type jfbSigner struct {
 	f         *jfbFabric
@@ -116,7 +116,7 @@ func (s jfbSigner) SignVIDVerification(_ context.Context, fabricIndex datatype.F
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err
 	}
-	tbs, err := jcm.ToBeSigned(fabricIndex, client, s.challenge, rcac.PublicKey, s.f.fabricID, s.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: s.f.fabricID, VendorID: s.f.vendorID}.ToBeSigned(client, s.challenge, fabricIndex, nil)
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err
 	}
@@ -131,7 +131,7 @@ func (s jfbSigner) SignVIDVerification(_ context.Context, fabricIndex datatype.F
 	return opcredsdef.SignVidVerificationResponse{FabricIndex: fabricIndex, FabricBindingVersion: 1, Signature: sig}, s.challenge, nil
 }
 
-// delegate is MockTrustVerificationDelegate (:67-104).
+// delegate is the host (TestJCMCommissioner.cpp:67-104).
 type delegate struct {
 	progress     int
 	lastStage    jcm.Stage
@@ -158,7 +158,7 @@ func (d *delegate) options() *JointFabricOptions {
 
 var errLookup = jcm.ErrNoTrustAnchor
 
-// newTrust is the fixture of :383-412: a commissioner trust verification
+// newTrust is the fixture of TestJCMCommissioner.cpp:383-412: a commissioner trust verification
 // over the JF-B device, the anchor lookup answering the fabric's root.
 func newTrust(t *testing.T, d *delegate) (*jcmTrust, *jfbFabric) {
 	t.Helper()
@@ -170,48 +170,61 @@ func newTrust(t *testing.T, d *delegate) (*jcmTrust, *jfbFabric) {
 		d.lookedUp = true
 		return f.rcac, nil
 	}
-	return &jcmTrust{opts: opts, info: jcm.NewInfo(), challenge: challenge, signer: jfbSigner{f: f, challenge: challenge}}, f
+	return &jcmTrust{opts: opts, info: jcm.NewInfo(), signer: jfbSigner{f: f, challenge: challenge}}, f
 }
 
-// TestTrustVerificationStageFinishedProgressesThroughStages is :444-468.
+// TestTrustVerificationStageFinishedProgressesThroughStages is
+// TestJCMCommissioner.cpp:444-468.
 func TestTrustVerificationStageFinishedProgressesThroughStages(t *testing.T) {
 	d := &delegate{consent: true}
 	tr, f := newTrust(t, d)
 	if err := tr.parse(f.report(t)); err != nil {
 		t.Fatal(err)
 	}
-	tr.start(t.Context(), jcm.StageIdle)
+	if err := tr.run(t.Context()); err != nil {
+		t.Fatalf("the verification: %v", err)
+	}
 	if d.progress != 5 || d.lastStage != jcm.StageComplete || d.lastResult != jcm.Success || !d.asked || !d.lookedUp || d.lastVendorID != 0xFFF1 {
 		t.Fatalf("delegate %+v", d)
 	}
-	if !tr.done || tr.failure.Result != jcm.Success {
-		t.Fatalf("completion %v %+v", tr.done, tr.failure)
-	}
 }
 
-// TestTrustVerificationStageFinishedHandlesUserConsent is :470-487.
+// TestTrustVerificationStageFinishedHandlesUserConsent is
+// TestJCMCommissioner.cpp:470-487.
 func TestTrustVerificationStageFinishedHandlesUserConsent(t *testing.T) {
 	d := &delegate{consent: false}
-	tr, _ := newTrust(t, d)
-	tr.info.AdminFabricIndex, tr.info.AdminEndpointID = 1, 1
-	tr.start(t.Context(), jcm.StagePerformingVendorIDVerification)
-	if !d.asked || d.progress != 2 || d.lastStage != jcm.StageAskingUserForConsent || d.lastResult != jcm.UserDeniedConsent {
+	tr, f := newTrust(t, d)
+	if err := tr.parse(f.report(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.run(t.Context()); err == nil {
+		t.Fatal("a refused consent verified")
+	}
+	if !d.asked || d.progress != 4 || d.lastStage != jcm.StageAskingUserForConsent || d.lastResult != jcm.UserDeniedConsent {
 		t.Fatalf("delegate %+v", d)
 	}
 }
 
-// TestTrustVerificationStageFinishedHandlesError is :489-506: without the
-// parsed information the vendor id verification fails.
+// TestTrustVerificationStageFinishedHandlesError is
+// TestJCMCommissioner.cpp:489-506: without the fabric's root the vendor id
+// verification fails.
 func TestTrustVerificationStageFinishedHandlesError(t *testing.T) {
 	d := &delegate{consent: true}
-	tr, _ := newTrust(t, d)
-	tr.start(t.Context(), jcm.StageVerifyingAdministratorInformation)
-	if d.progress != 2 || d.lastStage != jcm.StagePerformingVendorIDVerification || d.lastResult != jcm.VendorIDVerificationFailed {
+	tr, f := newTrust(t, d)
+	if err := tr.parse(f.report(t)); err != nil {
+		t.Fatal(err)
+	}
+	tr.info.AdminRCAC = nil
+	if err := tr.run(t.Context()); err == nil {
+		t.Fatal("a fabric without a root verified")
+	}
+	if d.asked || d.progress != 3 || d.lastStage != jcm.StagePerformingVendorIDVerification || d.lastResult != jcm.VendorIDVerificationFailed {
 		t.Fatalf("delegate %+v", d)
 	}
 }
 
-// TestParseAdminFabricIndexAndEndpointId is :508-517.
+// TestParseAdminFabricIndexAndEndpointId is
+// TestJCMCommissioner.cpp:508-517.
 func TestParseAdminFabricIndexAndEndpointId(t *testing.T) {
 	tr, f := newTrust(t, &delegate{})
 	if err := tr.parseAdminFabricIndexAndEndpointID(f.report(t)); err != nil {
@@ -222,7 +235,8 @@ func TestParseAdminFabricIndexAndEndpointId(t *testing.T) {
 	}
 }
 
-// TestParseOperationalCredentials is :519-540.
+// TestParseOperationalCredentials is
+// TestJCMCommissioner.cpp:519-540.
 func TestParseOperationalCredentials(t *testing.T) {
 	tr, f := newTrust(t, &delegate{})
 	r := f.report(t)
@@ -238,7 +252,8 @@ func TestParseOperationalCredentials(t *testing.T) {
 	}
 }
 
-// TestParseTrustedRoot is :542-568.
+// TestParseTrustedRoot is
+// TestJCMCommissioner.cpp:542-568.
 func TestParseTrustedRoot(t *testing.T) {
 	tr, f := newTrust(t, &delegate{})
 	r := f.report(t)
@@ -256,7 +271,8 @@ func TestParseTrustedRoot(t *testing.T) {
 	}
 }
 
-// TestParseExtraCommissioningInfo is :570-590.
+// TestParseExtraCommissioningInfo is
+// TestJCMCommissioner.cpp:570-590.
 func TestParseExtraCommissioningInfo(t *testing.T) {
 	tr, f := newTrust(t, &delegate{})
 	if err := tr.parse(f.report(t)); err != nil {

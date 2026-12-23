@@ -91,7 +91,7 @@ compiler did not check.
      and `udp.NewFromConn` for a host-owned `PacketConn`.
    - **Establishing sessions.** `(*operational.Manager).OpenEstablishing(stake, …)`,
      `CompleteEstablishment(*Entry) bool` and
-     `(*bridge.CaseAdapter).SetOnEstablishmentCompletion(fn)`, so a host on
+     `bridge.CaseConfig.OnCompletion`, so a host on
      `bridge` and `secure/operational` without `node` builds the CASE
      responder; the behaviour is unchanged (`plan-pr-b.md` §1.1 states
      the reference lines the methods' docs carry).

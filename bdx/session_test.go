@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
@@ -183,8 +183,9 @@ func receiverAccept(length *uint64) bdx.ReceiveAccept {
 
 // TestReceive_ReceiverDrive_DrivingReceivingFlow mirrors matter.js
 // flow/DrivingReceivingFlow.ts: BlockQuery per block, BlockAckEof with the
-// last counter; the ReceiveInit offers what OtaSoftwareUpdateRequestorServer
-// #handleBdxDownload asks (:971-977: ReceiverDrive only, 1024 bytes).
+// last counter. The ReceiveInit offers what #handleBdxDownload asks
+// (OtaSoftwareUpdateRequestorServer.ts:968-991 at effbe2151: ReceiverDrive
+// only, 1024 bytes).
 func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -196,7 +197,7 @@ func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 
 	sink := &memSink{}
 	var progress []uint64
-	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{
 		TransferFileDesignator: bdx.FileDesignator("fff1-8001-v2.ota"),
 		Sink:                   sink,
 		PreferredDriverModes:   []bdx.DriverMode{bdx.ReceiverDrive},
@@ -219,7 +220,7 @@ func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 	if res.Transferred != 3000 || res.Mode != bdx.ReceiverDrive || res.BlockSize != 1024 {
 		t.Fatalf("result %+v", res)
 	}
-	// Flow.ts:121-147: 0 after negotiation, after each non-final block,
+	// Flow.ts:122-148: 0 after negotiation, after each non-final block,
 	// and once more at the end.
 	want := []uint64{0, 1024, 2048, 3000}
 	if len(progress) != len(want) {
@@ -244,7 +245,7 @@ func TestReceive_SenderDrive_FollowingSendingFlow(t *testing.T) {
 	s := newSender(t, b, acc, data)
 	go s.serve(ctx)
 	sink := &memSink{}
-	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +260,7 @@ func TestReceive_SenderDrive_FollowingSendingFlow(t *testing.T) {
 }
 
 // TestReceive_BlockSizeCappedToTransport mirrors
-// bdx-session-initiator.ts:19-27 + :155-165: the offered block size is the
+// bdx-session-initiator.ts:20-27 + :160-170: the offered block size is the
 // payload size minus the block counter, lowered to a configured maximum,
 // and an accepted larger size is capped to the transport.
 func TestReceive_BlockSizeCappedToTransport(t *testing.T) {
@@ -269,7 +270,7 @@ func TestReceive_BlockSizeCappedToTransport(t *testing.T) {
 	a, b := newPipe(504)
 	s := newSender(t, b, bdx.ReceiveAccept{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 500}, testData(100))
 	go s.serve(ctx)
-	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}, MaxBlockSize: 1024})
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}, MaxBlockSize: 1024})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,8 +291,8 @@ func expectBdxError(t *testing.T, err error, code bdx.StatusCode) *bdx.Error {
 	return be
 }
 
-// TestReceive_BadBlockCounter mirrors Flow.validateCounter (Flow.ts:103-111):
-// BadBlockCounter, reported to the peer (BdxSession.ts:188-191), the sink
+// TestReceive_BadBlockCounter mirrors Flow.validateCounter (Flow.ts:104-112):
+// BadBlockCounter, reported to the peer (BdxSession.ts:190-198), the sink
 // discarded.
 func TestReceive_BadBlockCounter(t *testing.T) {
 	t.Parallel()
@@ -307,7 +308,7 @@ func TestReceive_BadBlockCounter(t *testing.T) {
 	}
 	go s.serve(ctx)
 	sink := &memSink{}
-	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink, PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
+	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink, PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
 	be := expectBdxError(t, err, bdx.StatusBadBlockCounter)
 	if be.BytesTransferred != 1024 {
 		t.Fatalf("bytes transferred %d", be.BytesTransferred)
@@ -335,7 +336,7 @@ func TestReceive_LengthMismatch(t *testing.T) {
 		a, b := newPipe(1178)
 		s := newSender(t, b, receiverAccept(u64(tc.announced)), testData(3000))
 		go s.serve(ctx)
-		_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
+		_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 		be := expectBdxError(t, err, tc.code)
 		if be.TotalBytesLength == nil || *be.TotalBytesLength != tc.announced {
 			t.Fatalf("total %v", be.TotalBytesLength)
@@ -357,7 +358,7 @@ func TestReceive_OverrunNotWritten(t *testing.T) {
 	s := newSender(t, b, receiverAccept(u64(2000)), testData(3000))
 	go s.serve(ctx)
 	sink := &memSink{}
-	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
+	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
 	expectBdxError(t, err, bdx.StatusLengthMismatch)
 	if n := sink.buf.Len(); n > 2000 {
 		t.Fatalf("the sink took %d bytes of a 2000-byte transfer", n)
@@ -381,7 +382,7 @@ func TestReceive_EmptyBlock(t *testing.T) {
 		return t, blk
 	}
 	go s.serve(ctx)
-	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
+	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 	expectBdxError(t, err, bdx.StatusBadMessageContent)
 }
 
@@ -396,7 +397,7 @@ func TestReceive_AsynchronousRefused(t *testing.T) {
 	a, b := newPipe(1178)
 	s := newSender(t, b, bdx.ReceiveAccept{TransferControl: bdx.TransferControl{AsynchronousTransfer: true}, MaxBlockSize: 100}, testData(10))
 	go s.serve(ctx)
-	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
+	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 	expectBdxError(t, err, bdx.StatusTransferMethodNotSupported)
 	if sr := <-s.gotStatus; bdx.StatusCode(sr.Protocol) != bdx.StatusTransferMethodNotSupported {
 		t.Fatalf("StatusReport %+v", sr)
@@ -404,7 +405,7 @@ func TestReceive_AsynchronousRefused(t *testing.T) {
 }
 
 // TestReceive_PeerStatusReport mirrors throwIfErrorStatusReport
-// (BdxMessenger.ts:274-296): the peer's failure ends the transfer with a
+// (BdxMessenger.ts:320-342): the peer's failure ends the transfer with a
 // StatusResponseError and no StatusReport back.
 func TestReceive_PeerStatusReport(t *testing.T) {
 	t.Parallel()
@@ -418,7 +419,7 @@ func TestReceive_PeerStatusReport(t *testing.T) {
 		_ = b.Send(ctx, bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: bdx.ProtocolID, Protocol: uint16(bdx.StatusFileDesignatorUnknown)}.Encode())
 	}()
 	sink := &memSink{}
-	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
+	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
 	var sre *bdx.StatusResponseError
 	if !errors.As(err, &sre) || sre.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sre.GeneralStatus != mrp.GeneralStatusFailure {
 		t.Fatalf("err = %v", err)
@@ -434,7 +435,7 @@ func TestReceive_PeerStatusReport(t *testing.T) {
 }
 
 // TestReceive_UnexpectedMessage mirrors BdxMessenger.nextMessage
-// (:95-98): a wrong message type is not a BDX error and sends nothing.
+// (BdxMessenger.ts:140-145): a message of another type ends the transfer.
 func TestReceive_UnexpectedMessage(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -446,18 +447,18 @@ func TestReceive_UnexpectedMessage(t *testing.T) {
 		}
 		_ = b.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockAck), bdx.CounterOnly{}.Encode())
 	}()
-	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
+	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 	if !errors.Is(err, bdx.ErrUnexpectedMessage) {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 // TestReceive_IdleTimeout: the messenger gives up after its message
-// timeout (BdxMessenger.ts:37, :89).
+// timeout (BdxMessenger.ts:38, :114-126).
 func TestReceive_IdleTimeout(t *testing.T) {
 	t.Parallel()
 	a, _ := newPipe(1178)
-	_, err := bdx.Receive(context.Background(), bdx.NewMessenger(a, 20*time.Millisecond), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
+	_, err := bdx.Receive(context.Background(), bdx.NewMessenger(a, nil, 20*time.Millisecond), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v", err)
 	}
@@ -467,14 +468,14 @@ func TestReceive_IdleTimeout(t *testing.T) {
 }
 
 // TestReadBlockQuery_AckThenQuery mirrors BdxMessenger.readBlockQuery
-// (:212-236), the sender-side reader kept for the message set.
+// (BdxMessenger.ts:258-282), the sender-side reader kept for the message set.
 func TestReadBlockQuery_AckThenQuery(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	a, b := newPipe(1178)
 	_ = b.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockAck), bdx.CounterOnly{BlockCounter: 3}.Encode())
 	_ = b.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), bdx.CounterOnly{BlockCounter: 4}.Encode())
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if typ, v, err := m.ReadBlockQuery(ctx); err != nil || typ != bdx.MessageBlockQuery || v.(bdx.CounterOnly).BlockCounter != 4 {
 		t.Fatalf("%v %v %v", typ, v, err)
 	}
@@ -541,10 +542,10 @@ func TestFileSink(t *testing.T) {
 }
 
 // TestReceive_BlockSizeAtMost16Bit ports "Proposes at most a 16-bit
-// maxBlockSize on a channel with a larger payload size" (BdxTest.ts:337-358
-// at db91886c, matter.js #4793): an exchange carrying more than 65539
+// maxBlockSize on a channel with a larger payload size" (BdxTest.ts:343-364
+// at effbe2151, matter.js #4793): an exchange carrying more than 65539
 // bytes offers 0xFFFF, where the offer failed before
-// (bdx-session-initiator.ts:155). matter.js sends; the receiving side is
+// (bdx-session-initiator.ts:160). matter.js sends; the receiving side is
 // the same computation.
 func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
 	t.Parallel()
@@ -553,7 +554,7 @@ func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
 	a, b := newPipe(100_000)
 	s := newSender(t, b, bdx.ReceiveAccept{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 0xFFFF}, testData(2048))
 	go s.serve(ctx)
-	if _, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}}); err != nil {
+	if _, err := bdx.Receive(ctx, bdx.NewMessenger(a, nil, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}}); err != nil {
 		t.Fatal(err)
 	}
 	if init := <-s.gotInit; init.MaxBlockSize != 0xFFFF {
@@ -571,7 +572,7 @@ func TestReceive_CancelReasonIsNotWritten(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	a, b := newPipe(1178)
-	m := bdx.NewMessenger(a, 0)
+	m := bdx.NewMessenger(a, nil, 0)
 	reason := &bdx.Error{Code: bdx.StatusTransferFailedUnknownError, Msg: "cancelled"}
 	s := newSender(t, b, receiverAccept(nil), testData(3000))
 	s.tamper = func(n int, t bdx.MessageType, blk bdx.Block) (bdx.MessageType, bdx.Block) {

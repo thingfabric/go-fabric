@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package otbr_test
 
@@ -16,7 +16,7 @@ import (
 )
 
 // liveDataset is the dataset of connectedhomeip's
-// TestThreadBorderRouterManagementCluster.cpp:303-308 at 6170af84
+// TestThreadBorderRouterManagementCluster.cpp:313-318 at 043d5633
 // (Channel 11, "OpenThread", PAN ID 0xc115).
 var liveDataset = []byte{
 	0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x0b, 0x35, 0x06,
@@ -29,8 +29,8 @@ var liveDataset = []byte{
 
 // TestLiveOTBR runs the adapter against a real otbr-agent — the virtual
 // one of .github/workflows/otbr-virtual.yml (an otbr-agent on the
-// simulation RCP, as connectedhomeip's CI builds it, tests.yaml:327-359 at
-// 6170af84), or a lab border router — named by GOFABRIC_OTBR_URL
+// simulation RCP, as connectedhomeip's CI builds it, tests.yaml:329-360 at
+// 043d5633), or a lab border router — named by GOFABRIC_OTBR_URL
 // ("http://127.0.0.1:8081"). Skipped without it. The border router must
 // have no active dataset: the test forms chip's test network, reads it
 // back, and reverts it.
@@ -46,8 +46,8 @@ func TestLiveOTBR(t *testing.T) {
 	port, _ := strconv.Atoi(u.Port())
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	capability, err := otbr.Probe(ctx, otbr.Config{Host: u.Hostname(), Port: port, Timeout: 5 * time.Second})
-	if err != nil || capability == nil {
+	capability, ok, err := otbr.Probe(ctx, otbr.Config{Host: u.Hostname(), Port: port, Timeout: 5 * time.Second})
+	if err != nil || !ok {
 		t.Fatalf("probe: %+v, %v", capability, err)
 	}
 	t.Logf("capability: key format %s, diagnostics %s", capability.KeyFormat, capability.DiagnosticsAPI)

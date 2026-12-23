@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -84,7 +84,7 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 	t.Parallel()
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
-	m := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	m := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	def := &spec.Cluster{
 		ID: 0xFFF1FC0D, Name: "QuietProbe", Revision: 1,
 		Attributes: []spec.Attribute{

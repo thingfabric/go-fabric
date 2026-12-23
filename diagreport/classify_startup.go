@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -194,7 +194,7 @@ func sendsFailed(sends []StartSend) bool {
 		return false
 	}
 	for _, s := range sends {
-		if s.Reach != "failed" {
+		if s.Reach != SendFailed {
 			return false
 		}
 	}

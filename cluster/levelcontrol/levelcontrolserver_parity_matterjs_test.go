@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/LevelControlServerTest.ts
 // at 862ad75f: the cases the register listed as missing — the transition
@@ -46,7 +46,7 @@ func TestParityMatterJS_LevelControlServerTest(t *testing.T) {
 	t.Run("works with anonymous class and downlevel features", testAnonymousClass)
 }
 
-// testStopsTimersWhenDestroyed is LevelControlServerTest.ts:134-163.
+// testStopsTimersWhenDestroyed is LevelControlServerTest.ts:306-335.
 func testStopsTimersWhenDestroyed(t *testing.T) {
 	clk := clocktest.New(fabrictest.DefaultStart)
 	// No timers initially.
@@ -61,7 +61,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 		clk.Advance(99 * time.Millisecond)
 	}
 	// The transition timer and the deferred emit timer (expectTimers(1),
-	// :180-183, for each name).
+	// LevelControlServerTest.ts:352-357, for each name).
 	if armed := clk.Armed(); len(armed) != 2 {
 		t.Fatalf("armed timers %v, want the transition's and the deferred report's", armed)
 	}
@@ -81,7 +81,7 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 	}
 }
 
-// testAnonymousClass is LevelControlServerTest.ts:165-177: a DimmableLight
+// testAnonymousClass is LevelControlServerTest.ts:166-177: a DimmableLight
 // whose LevelControl server is an anonymous subclass with the Lighting
 // feature alone. The Go form of an anonymous subclass is an unnamed struct
 // type embedding the server; the Go server always serves OnOff (OO), so

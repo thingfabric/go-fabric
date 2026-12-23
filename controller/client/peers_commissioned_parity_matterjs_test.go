@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -24,11 +24,11 @@ func TestPeersCommissionedParity(t *testing.T) {
 	if !ok {
 		t.Fatal("not commissioned")
 	}
-	group, err := reg.ForAddress(client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0xFFFF_FFFF_FFFF_0001}, "")
+	group, err := reg.ForAddress(t.Context(), client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0xFFFF_FFFF_FFFF_0001}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	operational, err := reg.ForAddress(client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0x99}, "")
+	operational, err := reg.ForAddress(t.Context(), client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0x99}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

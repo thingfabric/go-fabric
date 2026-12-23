@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -77,7 +77,7 @@ func TestJointWindowIsCommissioningMode3(t *testing.T) {
 	// uncompressed), as spake2.NewVerifierFromValue reads it.
 	verifier := append(vc.W0.FillBytes(make([]byte, spake2.VerifierW0Size)), l...)
 	p := core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true, JointFabric: true,
+		CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true, Kind: core.WindowKindJointFabric,
 		PAKEPasscodeVerifier: verifier, Iterations: 1000, Salt: salt,
 	}
 	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, p); err != nil {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -24,7 +24,7 @@ func newPaseClaimRig(t *testing.T) (*unsecuredRig, *clocktest.Fake) {
 	r := newUnsecuredRigOn(t, clk)
 	provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 		a := newPaseAdapterWithVerifier(t)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 		return a
 	})
 	provider.SetClock(clk)
@@ -112,7 +112,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 // acknowledged, not processed — and the pairing goes on: matter.js throws
 // "Previous message ack is missing" before the message reaches the PASE
 // server (packages/protocol/src/protocol/MessageExchange.ts:534-538 at
-// db91886c; review II, phase 7, decision 277).
+// effbe2151; review II, phase 7, decision 277).
 func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 	for _, acked := range []bool{true, false} {
 		t.Run(map[bool]string{true: "the response acknowledged", false: "the response unacknowledged"}[acked], func(t *testing.T) {
@@ -205,14 +205,14 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
-		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
+		_ = b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: proto}, failure)
 		b.routes.lock()
 		_, held := r.handshakes[key.ExchangeID]
 		b.routes.unlock()
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
-		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
+		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil, nil), nil)
 		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routes.unlock()
@@ -220,7 +220,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 			t.Fatal("a step of another initiator's handshake released the hold")
 		}
 		hdr.SourceNodeID = uint64(key.InitiatorNodeID)
-		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
+		_ = b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: proto}, failure)
 		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routes.unlock()
@@ -289,4 +289,63 @@ func TestPASEClaimHeldUntilItsTimeoutPasses(t *testing.T) {
 	if got := b.claimPase(second); got != paseClaimTaken {
 		t.Fatalf("a second handshake past the timeout: claim %v, want taken", got)
 	}
+}
+
+// TestExpiredPaseClaimDropsItsReplies: what a pairing sent is retransmitted
+// no longer once its claim ran out, whether or not another commissioner takes
+// the slot — also a reply younger than the claim, which its own lifetime
+// would keep. The replies of a pairing that ended before, and so holds no
+// claim, stay. Mirrors matter.js
+// packages/protocol/src/session/pase/PaseServer.ts:129-138 at effbe2151: the
+// pairing timer closes the exchange with a cause.
+func TestExpiredPaseClaimDropsItsReplies(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// between runs after the late reply was tracked.
+		between func(b *Bridge, key HandshakeKey)
+		pending int
+	}{
+		{"nobody takes the slot", func(*Bridge, HandshakeKey) {}, 0},
+		{"the pairing ended before", func(b *Bridge, key HandshakeKey) { b.releasePaseInFlight(key) }, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inBubble(t, func(t *testing.T) {
+				r, clk := newPaseClaimRig(t)
+				key := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: 0x0101}
+				if got := r.b.claimPase(key); got != paseClaimTaken {
+					t.Fatalf("claimPase = %v, want taken", got)
+				}
+				tracker := r.b.outboundReliable
+				clk.Advance(pasePairingTimeout - 5*time.Second)
+				tracker.trackUnsecured(7, key, []byte{1}, loopbackSrc(), clk.Now(), newHandshakePeerTiming(parkedPeer.params, clk.Now()))
+				tc.between(r.b, key)
+				r.b.tickOutboundReliable(tracker, clk.Now().Add(5*time.Second))
+				if got := tracker.Pending(); got != 1 {
+					t.Fatalf("%d replies pending as the claim's time ends, want 1", got)
+				}
+				r.b.tickOutboundReliable(tracker, clk.Now().Add(6*time.Second))
+				if got := tracker.Pending(); got != tc.pending {
+					t.Fatalf("%d replies pending after the claim's time, want %d", got, tc.pending)
+				}
+			})
+		})
+	}
+	t.Run("another takes the slot", func(t *testing.T) {
+		inBubble(t, func(t *testing.T) {
+			r, clk := newPaseClaimRig(t)
+			tracker := r.b.outboundReliable
+			old, next := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: 0x0101}, HandshakeKey{InitiatorNodeID: 0x600D, ExchangeID: 0x0202}
+			_ = r.b.claimPase(old)
+			// Tracked at a time ahead of the claim's, so that the pump, which
+			// runs on the bridge's clock, leaves the reply to the claim.
+			tracker.trackUnsecured(7, old, []byte{1}, loopbackSrc(), clk.Now().Add(pasePairingTimeout), newHandshakePeerTiming(parkedPeer.params, clk.Now()))
+			clk.Set(clk.Now().Add(pasePairingTimeout + time.Millisecond))
+			if got := r.b.claimPase(next); got != paseClaimTaken {
+				t.Fatalf("claimPase of another after the claim ran out = %v, want taken", got)
+			}
+			if got := tracker.pendingOnHandshake(old); len(got) != 0 {
+				t.Fatalf("the expired pairing still retransmits %v after another took its slot", got)
+			}
+		})
+	})
 }

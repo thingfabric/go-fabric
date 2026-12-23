@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -44,7 +44,7 @@ func (f *wireNTP) QueryTime(_ context.Context, server string) (time.Time, error)
 }
 
 // The time client on the wire (brief 39 §2.3, after connectedhomeip's
-// TimeSynchronizationCluster.cpp:379-593 at 6170af84): a controller sets
+// TimeSynchronizationCluster.cpp:379-571 at 043d5633): a controller sets
 // the source node's UTC with SetUTCTime, which moves its offset (the host
 // clock stays); a node whose host clock is no time source, told the source
 // as its trusted time source, reads the source's UTCTime and Granularity

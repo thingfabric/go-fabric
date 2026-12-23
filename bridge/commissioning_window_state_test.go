@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -71,7 +72,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	check := func(t *testing.T, w *CommissioningWindow, open func() error) {
 		t.Helper()
 		hooks := 0
-		w.OnTransition(func() { hooks++ })
+		w.OnTransition(func(WindowState) { hooks++ })
 		if err := open(); !errors.Is(err, ErrStopped) || errors.Is(err, ErrCommissioningBlocked) {
 			t.Fatalf("open = %v, want ErrStopped alone", err)
 		}
@@ -135,12 +136,31 @@ func TestStoppedWindowReadsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	hooks := 0
-	w.OnTransition(func() { hooks++ })
+	w.OnTransition(func(WindowState) { hooks++ })
 	w.stopTimer()
 	if w.IsOpen(context.Background()) || w.IsOwnWindow() {
 		t.Fatalf("after the stop: open=%v own=%v, want closed", w.IsOpen(context.Background()), w.IsOwnWindow())
 	}
 	if hooks != 0 {
 		t.Fatalf("the stop ran %d transition hooks, want none", hooks)
+	}
+}
+
+// TestWindowTimingIsTheSnapshots: Timing names the open window's timing as
+// Snapshot does, and nothing while none is open.
+func TestWindowTimingIsTheSnapshots(t *testing.T) {
+	t.Parallel()
+	w := NewDisarmedWindowForTest()
+	if err := w.OpenOwnWindow(t.Context(), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	st := w.Snapshot()
+	openedAt, deadline, timeout := w.Timing()
+	if openedAt.IsZero() || openedAt != st.OpenedAt || deadline != st.Deadline || timeout != time.Minute || timeout != st.Timeout {
+		t.Errorf("Timing = %v, %v, %v; Snapshot %+v", openedAt, deadline, timeout, st)
+	}
+	w.CloseFor(WindowClosedByHost)
+	if openedAt, deadline, timeout := w.Timing(); !openedAt.IsZero() || !deadline.IsZero() || timeout != 0 {
+		t.Errorf("Timing of a closed window = %v, %v, %v", openedAt, deadline, timeout)
 	}
 }

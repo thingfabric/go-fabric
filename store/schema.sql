@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Copyright (C) 2026 SukramJ.
+-- Copyright (C) 2026 The go-fabric Authors.
 --
 -- The DDL for the matter_* tables this package reads and writes. It is
 -- embedded into the package and reachable as store.Schema(), so a host does
@@ -33,7 +33,7 @@
 -- 65-byte EC-P256 public key instead makes a controller discard the whole
 -- Subscribe-Initial ReportData stream. root_public_key is kept alongside it
 -- as a cache: it is extractable from root_cert but is read on every Sigma1
--- lookup and on the CompressedFabricID HKDF (Matter §4.13.2.4).
+-- lookup and on the CompressedFabricID HKDF (Matter §4.3.2.2).
 --
 -- pending is the row's commit state (v8, store.FabricPending): 0 committed,
 -- 1 installed by an AddNOC that CommissioningComplete has not committed,
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS matter_fabrics (
     prior_vvsc BLOB
 );
 
--- (fabric_id, root_public_key) is unique per Matter §11.18.5: the same
+-- (fabric_id, root_public_key) is unique per Matter §11.18.4.5: the same
 -- root MAY NOT add the same fabric twice.
 CREATE UNIQUE INDEX IF NOT EXISTS matter_fabrics_id_root
     ON matter_fabrics(fabric_id, root_public_key);
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS matter_node_identities (
 );
 
 -- matter_group_keys persists the EpochKey triples per
--- (fabric, group_key_set_id) per Matter §11.2.10. epoch_key_1 and
+-- (fabric, group_key_set_id) per Matter §11.2.5.4. epoch_key_1 and
 -- epoch_key_2 are optional (nullable) — the active key may rotate
 -- without filling all three slots.
 CREATE TABLE IF NOT EXISTS matter_group_keys (
@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS matter_group_keys (
 );
 
 -- matter_group_key_map binds GroupID -> GroupKeySetID per fabric
--- (Matter §11.2.10.4 GroupKeyMap attribute).
+-- (Matter §11.2.6.1 GroupKeyMap attribute).
 --
 -- group_key_set_id deliberately carries no foreign key to
 -- matter_group_keys: a GroupKeyMap entry may name a key set that is not
@@ -180,7 +180,7 @@ CREATE TABLE IF NOT EXISTS matter_groupcast_groups (
 );
 
 -- matter_acl_entries persists the per-fabric AccessControl list
--- (Matter §11.2.12). Subjects + Targets are JSON-encoded inline because
+-- (Matter §9.10.6.3). Subjects + Targets are JSON-encoded inline because
 -- they are short list-of-records and the access path is always
 -- "load whole ACL for fabric" — relational normalisation buys nothing
 -- here. position orders entries; the Matter spec evaluates ACEs in
@@ -243,7 +243,7 @@ CREATE TABLE IF NOT EXISTS matter_resumption (
     FOREIGN KEY(fabric_index) REFERENCES matter_fabrics(fabric_index) ON DELETE CASCADE
 );
 
--- Resumption ID is globally unique (Matter §4.13.2.4: 16-byte random
+-- Resumption ID is globally unique (Matter §4.14.2.3: 16-byte random
 -- with negligible collision probability). Index lets the responder
 -- look up by ID alone when the initiator's NodeID is unknown until
 -- decode.
@@ -280,7 +280,7 @@ INSERT OR IGNORE INTO matter_metadata (key, value) VALUES ('next_fabric_index', 
 
 -- matter_settings is a key-value store for per-process Matter strings
 -- that must survive restarts (writable cluster attributes such as
--- BasicInformation.NodeLabel / Location per Matter §11.1.6.6 "N"
+-- BasicInformation.NodeLabel / Location per Matter §11.1.5 "N"
 -- quality). Kept separate from matter_metadata, whose value column is
 -- INTEGER for counters.
 CREATE TABLE IF NOT EXISTS matter_settings (

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -36,9 +36,9 @@ func TestPairTermsRequired(t *testing.T) {
 	var refused error
 	var n *client.Node
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		_, refused = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		_, refused = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			TermsAndConditions:   &commissioner.TermsAndConditionsAcknowledgement{Version: 1, Acknowledgements: 1},
 		})
 		return err

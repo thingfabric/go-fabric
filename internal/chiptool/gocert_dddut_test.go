@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -27,12 +27,12 @@ import (
 // --discriminator). The helpers mirror tc-dd-support.ts at effbe2151:
 //
 //   - a refusal counts only as a refusal of the payload itself
-//     (CommissioningRefusals.requireRefusal :788, isPayloadRefusal :1028):
+//     (CommissioningRefusals.requireRefusal tc-dd-support.ts:788, isPayloadRefusal :1028):
 //     Pair returns gocontroller.ErrPairingCode within REFUSAL_TIMEOUT
 //     (:94), and the daemon logged no PASE attempt — ParsePairingCode runs
 //     before any network step (controller/controller.go Pair);
-//   - a well-formed code naming a device that is not there ends in a
-//     give-up within ABSENT_DEVICE_GIVE_UP (:928; requireGiveUp :837,
+//   - a code in good order for a device that does not exist ends in a give-up
+//     within ABSENT_DEVICE_GIVE_UP (tc-dd-support.ts:928; requireGiveUp :837,
 //     isCommissioningGiveUp :1486): Pair returns gocontroller.ErrNoDevice
 //     when its context, set to that bound, ends with no attempt
 //     (controller/pair_race.go pairDiscovered), the TH having been seen
@@ -50,21 +50,21 @@ func init() {
 
 // The budgets and constants of tc-dd-support.ts.
 const (
-	ddRefusalTimeout        = 15 * time.Second // REFUSAL_TIMEOUT :93
+	ddRefusalTimeout        = 15 * time.Second // REFUSAL_TIMEOUT tc-dd-support.ts:94
 	ddVendorOutcomeTimeout  = 20 * time.Second // TC-DD-3.17.test.ts VENDOR_OUTCOME_TIMEOUT :31
-	ddDiscriminatorMSB      = 0x100            // DISCRIMINATOR_MSB :1152
-	ddShortDiscriminatorBit = 8                // SHORT_DISCRIMINATOR_SHIFT :1146
-	ddOnNetworkOnly         = 1 << 2           // ON_NETWORK_ONLY :360
+	ddDiscriminatorMSB      = 0x100            // DISCRIMINATOR_MSB tc-dd-support.ts:1153
+	ddShortDiscriminatorBit = 8                // SHORT_DISCRIMINATOR_SHIFT tc-dd-support.ts:1147
+	ddOnNetworkOnly         = 1 << 2           // ON_NETWORK_ONLY tc-dd-support.ts:361
 	ddBLEOnly               = 1 << 1           // DiscoveryCapabilitiesSchema {ble}
 	ddWiFiPAFOnly           = 1 << 3           // DiscoveryCapabilitiesSchema {wifiPublicActionFrame}
-	ddStandardFlow          = 0                // STANDARD_FLOW :378
-	ddUserIntentFlow        = 1                // USER_INTENT_FLOW :381
-	ddCustomFlow            = 2                // CUSTOM_FLOW :384
+	ddStandardFlow          = 0                // STANDARD_FLOW tc-dd-support.ts:379
+	ddUserIntentFlow        = 1                // USER_INTENT_FLOW tc-dd-support.ts:382
+	ddCustomFlow            = 2                // CUSTOM_FLOW tc-dd-support.ts:385
 )
 
 // ddInvalidPasscodes are the trivial passcodes the plans list
-// (INVALID_PASSCODES :107-109); ddTestVendorIDs the test vendor ids
-// (TEST_VENDOR_IDS :112).
+// (INVALID_PASSCODES tc-dd-support.ts:108-110); ddTestVendorIDs the test vendor ids
+// (TEST_VENDOR_IDS :113).
 var (
 	ddInvalidPasscodes = []int{0, 11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888, 99999999, 12345678, 87654321}
 	ddTestVendorIDs    = []int{0xfff1, 0xfff2, 0xfff3, 0xfff4}
@@ -88,11 +88,11 @@ func (d *dutRun) setup(th *goTH) error {
 
 // pair is the DUT's commission(target): with the registry's default
 // subscription, as matter.js's adapter commissions with autoSubscribe
-// (InProcessControllerAdapter.ts:3132-3143), and test devices' attestation
+// (InProcessControllerAdapter.ts:3117-3128), and test devices' attestation
 // accepted, as its judgeAttestation does without an attestation option
 // (:3186-3188).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
-	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
+	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 }
 
 // mark is where the TH's log stands now.
@@ -138,7 +138,7 @@ func (d *dutRun) refuse(th *goTH, code, what string) error {
 	return nil
 }
 
-// refuseEach is requireEachRefused (:807-825): every code is tried and
+// refuseEach is requireEachRefused (tc-dd-support.ts:808-826): every code is tried and
 // recorded before the step fails.
 func (d *dutRun) refuseEach(th *goTH, codes, whats []string) error {
 	var failures []string
@@ -153,9 +153,9 @@ func (d *dutRun) refuseEach(th *goTH, codes, whats []string) error {
 	return nil
 }
 
-// advertising is recordCommissionable (:1227-1233): the TH's
+// advertising is recordCommissionable (tc-dd-support.ts:1228-1234): the TH's
 // commissionable record, under the instance its own log names
-// (commissionableCheck :1218-1221, [goTH.commissionableOf]), so a give-up
+// (commissionableCheck :1219-1222, [goTH.commissionableOf]), so a give-up
 // is about the code, not about a TH that is not there.
 func (d *dutRun) advertising(th *goTH) error {
 	if _, err := th.commissionableOf(th.dut); err != nil {
@@ -164,10 +164,9 @@ func (d *dutRun) advertising(th *goTH) error {
 	return nil
 }
 
-// giveUp is requireGiveUp (:836-873): the TH is seen advertising, then a
-// well-formed code naming a device that is not there ends in
+// giveUp is requireGiveUp (tc-dd-support.ts:837-874): the TH advertises, code
+// is in order and for another device, and Pair has to return
 // gocontroller.ErrNoDevice once ABSENT_DEVICE_GIVE_UP passes; a payload
-// refusal is no give-up. Stricter than requireGiveUp: a candidate tried
 // and failed (DiscoveryAggregateError, tc-dd-support.ts:1486-1496) is not
 // accepted, and the TH must log no PASE attempt, which the TS does not
 // check.
@@ -206,9 +205,9 @@ func (d *dutRun) giveUp(th *goTH, code, what string) error {
 	return nil
 }
 
-// honored is recordDiscriminatorHonored (:986-1013): the TH's own QR code
+// honored is recordDiscriminatorHonored (tc-dd-support.ts:987-1014): the TH's own QR code
 // with a discriminator no device of the run advertises
-// (absentDiscriminator :949-959, the TH's XOR 0xFFF) ends in a give-up.
+// (absentDiscriminator :950-960, the TH's XOR 0xFFF) ends in a give-up.
 func (d *dutRun) honored(th *goTH) error {
 	absent := int(th.dut.info.discriminator ^ 0xFFF)
 	code, err := qrPayloadWith(th.dut.info.qrCode, map[string]int{"discriminator": absent})
@@ -218,7 +217,7 @@ func (d *dutRun) honored(th *goTH) error {
 	return d.giveUp(th, code, fmt.Sprintf("DUT commissions the device its code names (discriminator %d replaced by %d)", th.dut.info.discriminator, absent))
 }
 
-// restore is restoreCommissioningMode (:1742-1760): a TH an earlier step
+// restore is restoreCommissioningMode (tc-dd-support.ts:1751-1769): a TH an earlier step
 // commissioned is decommissioned and seen back in commissioning mode —
 // its log opens its own window again, and its commissionable record is
 // back (recordBackInCommissioningMode :1679-1733).
@@ -240,14 +239,14 @@ func (d *dutRun) restore(th *goTH) (bool, error) {
 }
 
 // offering is a per-transport leg's claim on a parse (PayloadOffering
-// :295-299): the capability bit and the flow.
+// tc-dd-support.ts:295-299): the capability bit and the flow.
 type offering struct {
 	bit  int
 	name string
 	flow int
 }
 
-// parse is recordParse (:311-340): the DUT reads the payload — its own
+// parse is recordParse (tc-dd-support.ts:312-341): the DUT reads the payload — its own
 // parse, not the harness's — as the TH's discriminator and passcode, and,
 // for a leg, as offering the leg's capability over its flow
 // (offeringCheck :416-445).
@@ -271,9 +270,9 @@ func (d *dutRun) parse(th *goTH, payload string, o *offering) error {
 	return nil
 }
 
-// manualParse is recordManualParse (:1110-1143): the DUT reads the code as
-// the TH's short discriminator and passcode and the vendor and product
-// the code carries.
+// manualParse is recordManualParse (tc-dd-support.ts:1111-1144):
+// ParsePairingCode gets the TH's values out of code, with the short form of
+// the discriminator, and the ids code was made with.
 func (d *dutRun) manualParse(th *goTH, code string) error {
 	p, err := gocontroller.ParsePairingCode(code)
 	if err != nil {
@@ -297,9 +296,9 @@ func (d *dutRun) manualParse(th *goTH, code string) error {
 	return nil
 }
 
-// commission is commissionByTarget (:1795-1822): the TH back in
+// commission is commissionByTarget (tc-dd-support.ts:1804-1831): the TH back in
 // commissioning mode if an earlier step commissioned it, the DUT's parse
-// of the code, then commissionChecked (:137-162) — the DUT's result
+// of the code, then commissionChecked (:138-163) — the DUT's result
 // naming the node, and the TH's own line that a commissioning completed
 // (its CommissioningComplete answered, bridge's matter.gencomm.cmd_ok).
 func (d *dutRun) commission(th *goTH, code string) error {
@@ -336,10 +335,10 @@ func (d *dutRun) commission(th *goTH, code string) error {
 	return nil
 }
 
-// vendorOutcome is recordVendorOutcome (:1515-1600): either outcome
-// passes — a give-up, or the TH onboarded with the user aware of the
-// risk — but only a give-up counts as termination, and the TH is seen
-// advertising first.
+// vendorOutcome is recordVendorOutcome (tc-dd-support.ts:1516-1601). The plan
+// leaves a choice for a foreign vendor id, to stop or to go on after a
+// warning, so a give-up passes and an onboarded TH does too; the note says
+// which it was. The TH is seen advertising first.
 func (d *dutRun) vendorOutcome(th *goTH, code string, vendorID, thVendorID int) error {
 	if err := d.setup(th); err != nil {
 		return err
@@ -387,7 +386,7 @@ func (d *dutRun) finalize(th *goTH) {
 }
 
 // generated records a harness-built QR payload (recordGeneratedPayload
-// :722-729).
+// tc-dd-support.ts:722-729).
 func generated(th *goTH, payload string, stated map[string]string, from string) error {
 	detail, err := checkGeneratedPayload(payload, stated, from)
 	if err != nil {
@@ -398,7 +397,7 @@ func generated(th *goTH, payload string, stated map[string]string, from string) 
 }
 
 // generatedManual records a harness-built manual code
-// (recordGeneratedManualCode :2035-2042).
+// (recordGeneratedManualCode tc-dd-support.ts:2044-2051).
 func generatedManual(th *goTH, code string, stated map[string]string, unchangedFrom, differsFrom string) error {
 	detail, err := checkGeneratedManualCode(code, stated, unchangedFrom, differsFrom)
 	if err != nil {
@@ -410,7 +409,7 @@ func generatedManual(th *goTH, code string, stated map[string]string, unchangedF
 
 func itoa(v int) string { return strconv.Itoa(v) }
 
-// thQR is thQrPayload (:274-292): the TH's own QR code.
+// thQR is thQrPayload (tc-dd-support.ts:275-293): the TH's own QR code.
 func thQR(th *goTH) string { return th.dut.info.qrCode }
 
 // qrWithFields is qrPayloadWith over the TH's QR code; a failure is the
@@ -423,12 +422,12 @@ func qrWithFields(th *goTH, fields map[string]int) string {
 	return code
 }
 
-// thElevenDigitParts is thElevenDigitCodeParts (:1064-1071).
+// thElevenDigitParts is thElevenDigitCodeParts (tc-dd-support.ts:1064-1071).
 func thElevenDigitParts(th *goTH) manualParts {
 	return manualParts{discriminator: int(th.dut.info.discriminator), passcode: int(th.dut.info.passcode)}
 }
 
-// thCodeParts is thCodeParts (:1081-1102): the 21-digit form's parts,
+// thCodeParts is thCodeParts (tc-dd-support.ts:1082-1103): the 21-digit form's parts,
 // with the vendor and product the TH's QR code names, which must be set.
 func thCodeParts(th *goTH) (manualParts, error) {
 	f, err := qrPayloadFields(thQR(th))
@@ -475,12 +474,12 @@ func noRadio(transport, cite string) string {
 
 // --- the cases -------------------------------------------------------------------
 
-// planTLVData is TC-DD-1.8's own example TLV data (:25, PLAN_TLV_DATA):
-// an anonymous structure carrying serial number "1234567890" under
-// context tag 0.
+// planTLVData is the example of TC-DD-1.8's plan (TC-DD-1.8.test.ts:25,
+// PLAN_TLV_DATA), a structure with the serial number "1234567890" as its field
+// 0.
 var planTLVData = []byte{0x15, 0x2c, 0x00, 0x0a, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 0x18}
 
-// largeTLVData is TC-DD-1.8's large TLV data (:54-60, largeTlvData): one
+// largeTLVData is TC-DD-1.8's large TLV data (TC-DD-1.8.test.ts:54-60, largeTlvData): one
 // UTF-8 string of 135 characters under manufacturer tag 0x82, which fills
 // the payload to the plan's 255 characters (:28, :35).
 func largeTLVData() []byte {
@@ -489,7 +488,7 @@ func largeTLVData() []byte {
 	return append(b, 0x18)
 }
 
-// withTLVData is the TH's QR code with TLV data appended (:49-51,
+// withTLVData is the TH's QR code with TLV data appended (TC-DD-1.8.test.ts:49-51,
 // withTlvData through QrPairingCodeCodec.encode).
 func withTLVData(th *goTH, tlv []byte) (string, error) {
 	p, err := setup.DecodeQRCode(thQR(th))
@@ -500,7 +499,7 @@ func withTLVData(th *goTH, tlv []byte) (string, error) {
 	return setup.QRCode(p)
 }
 
-// largeQR is :62-70 largeQrPayload: exactly 255 characters.
+// largeQR is TC-DD-1.8.test.ts:62-70 largeQrPayload: exactly 255 characters.
 func largeQR(th *goTH) (string, error) {
 	code, err := withTLVData(th, largeTLVData())
 	if err == nil && len(code) != 255 {
@@ -550,7 +549,7 @@ func caseDD18() goCertCase {
 
 // caseDD311 is TC-DD-3.11: Standard-flow QR codes offering BLE, Wi-Fi PAF
 // and the IP network; each parsed, only the IP network one commissioned
-// (:190-202).
+// (TC-DD-3.11.test.ts:190-202).
 func caseDD311() goCertCase {
 	d := &dutRun{}
 	leg := func(bits int) map[string]int { return map[string]int{"discoveryCapabilities": bits} }
@@ -595,17 +594,17 @@ func caseDD311() goCertCase {
 // ddFlowSupport is the support file the flow cases' steps are defined in.
 const ddFlowSupport = "tc-dd-flow-support.ts"
 
-// ddUserIntentTHArgs is USER_INTENT_TH_ARGS (tc-dd-flow-support.ts:46),
-// the TH's arguments in both flow cases, TC-DD-3.13 included; the flow the
-// DUT reads is written into the payload anyway.
+// ddUserIntentTHArgs is USER_INTENT_TH_ARGS (tc-dd-flow-support.ts:46), the
+// TH's arguments in both flow cases. TC-DD-3.13 is about flow 2, but only the
+// payload's flow matters to it.
 //
 // Under --custom-flow 1 the daemon opens no commissioning window until the
 // app pipe's UserIntentCommissioningStart (examples/reference-bridge,
 // decision 96).
 var ddUserIntentTHArgs = []string{"--custom-flow", "1"}
 
-// notCommissionable is recordNotCommissionable (tc-dd-support.ts:1330-1338):
-// the TH's own log is the witness, not DNS-SD — the browse cache outlives
+// notCommissionable is recordNotCommissionable (tc-dd-support.ts:1330-1338).
+// It goes by the TH's log and not by DNS-SD, whose browse cache outlives
 // the run's earlier daemons, which advertised the same discriminator. The
 // TH logged its decision at start to open no window
 // (commissioning.window_on_demand, node.Start), and no line of its log says
@@ -677,7 +676,8 @@ func flowCase(tc string, flow int, flowPICS string) goCertCase {
 	var steps []goStep
 	for _, leg := range legs {
 		fields := map[string]int{"discoveryCapabilities": leg.bits, "flowType": flow}
-		// Both .b and .c parse the code, so both carry the scan gate (:102-103).
+		// A scan gate on .b and on .c, as each reads the code anew
+		// (tc-dd-flow-support.ts:102-103).
 		scanGate := "MCORE.DD.SCAN_QR_CODE"
 		if leg.pics != "" {
 			scanGate += " & " + leg.pics
@@ -731,8 +731,8 @@ func caseDD313() goCertCase {
 // another prefix refused; OnNetwork-only payloads commissioned.
 func caseDD314() goCertCase {
 	d := &dutRun{}
-	const invalidVersion = 0b010 // INVALID_VERSION (:26)
-	const invalidPrefix = "AB:"  // INVALID_PREFIX (:29)
+	const invalidVersion = 0b010 // INVALID_VERSION (TC-DD-3.14.test.ts:26)
+	const invalidPrefix = "AB:"  // INVALID_PREFIX (TC-DD-3.14.test.ts:29)
 	onNetwork := func(th *goTH) string {
 		return qrWithFields(th, map[string]int{"discoveryCapabilities": ddOnNetworkOnly})
 	}
@@ -785,7 +785,7 @@ func caseDD314() goCertCase {
 				return nil
 			}},
 			// 5.b refuses each in turn, the first acceptance failing the step
-			// (:177-195, a for loop over requireRefusal).
+			// (TC-DD-3.14.test.ts:177-195, a for loop over requireRefusal).
 			{n: "5.b", line: 177, title: "the DUT refuses each", run: func(th *goTH) error {
 				for _, pc := range ddInvalidPasscodes {
 					if err := d.refuse(th, qrWithFields(th, map[string]int{"passcode": pc}), fmt.Sprintf("payload carrying passcode %d refused", pc)); err != nil {
@@ -800,7 +800,7 @@ func caseDD314() goCertCase {
 			// Pair takes the code as one string and reads one without the MT:
 			// prefix as a manual code, its other characters dropped
 			// (controller.ParsePairingCode) — as matter.js's own commission
-			// does with a pairingCode string (CommissioningClient.ts:1468-1469,
+			// does with a pairingCode string (CommissioningClient.ts:1474-1475,
 			// ManualPairingCodeCodec.decode); its cert adapter hands the
 			// payload to the QR decoder instead, as the target names it a QR
 			// code (InProcessControllerAdapter.ts:1232-1241). Refused before
@@ -822,7 +822,7 @@ func caseDD315() goCertCase {
 		if err != nil {
 			return "", parts, err
 		}
-		// twentyOneDigitCode (:32-39): the codec's own 21-digit form.
+		// twentyOneDigitCode (TC-DD-3.15.test.ts:32-39): the codec's own 21-digit form.
 		code, err := setup.ManualCodeLong(th.dut.info.discriminator, th.dut.info.passcode, datatype.VendorID(*parts.vendorID), uint16(*parts.productID)) //nolint:gosec // 16-bit ids read off the QR code
 		return code, parts, err
 	}
@@ -861,7 +861,7 @@ func caseDD315() goCertCase {
 	}
 }
 
-// wrongCheckDigit is TC-DD-3.16's wrongCheckDigit (:52-54).
+// wrongCheckDigit is TC-DD-3.16's wrongCheckDigit (TC-DD-3.16.test.ts:52-54).
 func wrongCheckDigit(code string) int {
 	n, _ := strconv.Atoi(code[len(code)-1:])
 	return (n + 1) % 10
@@ -948,7 +948,7 @@ func caseDD317() goCertCase {
 	noVP := func(p *manualParts) { p.vidPidPresent = false }
 	wrongDisc := func(p *manualParts) { p.discriminator ^= ddDiscriminatorMSB }
 	pid0 := func(p *manualParts) { p.productID = intp(0) }
-	// checkDigitCodes (:341-347).
+	// checkDigitCodes (TC-DD-3.17.test.ts:341-347).
 	wrong := func(th *goTH) string {
 		return code(th, func(p *manualParts) { p.checkDigit = intp(wrongCheckDigit(src(th))) })
 	}
@@ -999,7 +999,7 @@ func caseDD317() goCertCase {
 				}
 				return nil
 			}},
-			// The plan's "unless" branch (:237-241): each code's outcome is
+			// The plan's "unless" branch (TC-DD-3.17.test.ts:237-241): each code's outcome is
 			// recorded, not asserted, every code tried before the step fails.
 			{n: "6.b", line: 232, title: "the DUT terminates or onboards with the user aware of the risk", run: func(th *goTH) error {
 				var failures []string

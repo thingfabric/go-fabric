@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tlv
 
@@ -20,9 +20,9 @@ const markInline = 8
 // to it. A Mark is a value; taking one allocates only when more than
 // eight containers are open.
 type Mark struct {
-	n, open, depth int
-	inline         [markInline]ElementType
-	spill          []ElementType
+	n, depth int
+	inline   [markInline]ElementType
+	spill    []ElementType
 }
 
 // Mark returns the encoder's current point, for [Encoder.Rewind]: a
@@ -30,7 +30,7 @@ type Mark struct {
 // mark first, and on the failure rewinds and writes something else in the
 // value's place.
 func (e *Encoder) Mark() Mark {
-	m := Mark{n: len(e.buf), open: e.openCont, depth: len(e.containerStack)}
+	m := Mark{n: len(e.buf), depth: len(e.containerStack)}
 	if m.depth <= markInline {
 		copy(m.inline[:], e.containerStack)
 	} else {
@@ -56,7 +56,6 @@ func (e *Encoder) Rewind(m Mark) error {
 		return ErrMarkAhead
 	}
 	e.buf = e.buf[:m.n]
-	e.openCont = m.open
 	stack := m.spill
 	if stack == nil {
 		stack = m.inline[:m.depth]

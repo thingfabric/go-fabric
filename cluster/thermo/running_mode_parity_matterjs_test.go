@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo_test
 
@@ -16,8 +16,8 @@ import (
 // changes to Off, Heat or Cool sets ThermostatRunningMode to the same
 // mode when the attribute is served, by a controller's write and by the
 // host's SetSystemMode alike, and emits RunningModeChange; Auto leaves it
-// — matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1653,
-// :1661-1673 at db91886c (#handleSystemModeChange; W3-clua1-01).
+// — matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1645,
+// :1653-1665 at effbe2151 (#handleSystemModeChange; W3-clua1-01).
 func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

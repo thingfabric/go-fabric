@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -24,7 +24,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	// Another service's resolution named the host first, in lower case.
-	onLoop(t, n, func() { n.get("host.local") })
+	inTurn(t, n, func() { n.get("host.local") })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "HOST.local", 5540, 120, false)})
 	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
@@ -33,7 +33,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	go func() { _, err := s.Resolve(ctx); done <- err }()
 	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	discovering := func() (ok bool) {
-		onLoop(t, n, func() { _, ok = n.solicitor.discovering[n.get("host.local")] })
+		inTurn(t, n, func() { _, ok = n.solicitor.discovering[n.get("host.local")] })
 		return ok
 	}
 	if !discovering() {
@@ -41,7 +41,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	}
 	// Any change of the service re-reads its targets.
 	deliver(t, n, 0, []dns.RR{txtRR(opQ, 4500, false, "SII=5000")})
-	onLoop(t, n, func() {})
+	inTurn(t, n, func() {})
 	if !discovering() {
 		t.Fatal("the host discovery stopped after a change although the SRV still targets the host (spelling differs only in case)")
 	}
@@ -53,7 +53,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 
 // TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup: a
 // resolution stopped because the service became reachable with no attempt
-// outstanding clears its handle only in a cleanup posted to the loop. An
+// outstanding clears its handle only in a later turn, its cleanup. An
 // attempt on a service unreachable again before that cleanup runs found
 // the handle still set and started nothing; the cleanup now restarts the
 // resolution when the status still asks for one (review II, R4-conc-4552).
@@ -63,23 +63,21 @@ func TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup(t *testing.T) 
 	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	defer svc.Close()
 	st := svc.Status()
-	rejected := make(chan bool)
-	st.Connecting(rejected)
-	close(rejected)
+	st.Connecting()(false, errors.New("no route"))
 	eventually(t, "the rejected attempt", func() bool { return !st.IsConnecting() })
 	if !st.IsResolving() {
 		t.Fatal("an unreachable service is not resolving")
 	}
-	var stopped chan struct{}
-	onLoop(t, n, func() {
-		stopped = svc.status.resolving
+	var stopped *statusResolution
+	inTurn(t, n, func() {
+		stopped = svc.status.running
 		svc.setReachable(true) // no attempt outstanding: stops the resolution
-		svc.status.connecting[new(int)] = struct{}{}
+		svc.status.attempts++
 		svc.setReachable(false) // the cleanup has not run yet
 	})
 	eventually(t, "the stopped resolution's cleanup", func() bool {
-		var cur chan struct{}
-		onLoop(t, n, func() { cur = svc.status.resolving })
+		var cur *statusResolution
+		inTurn(t, n, func() { cur = svc.status.running })
 		return cur != stopped
 	})
 	if !st.IsResolving() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -8,61 +8,63 @@ import (
 	"log/slog"
 )
 
-// Policy decides whether commissioning proceeds on attestation findings —
-// matter.js DeviceAttestationValidator.OnAttestationFailure (DAV:252-266
-// at db91886c) as ControllerCommissioningFlow applies it
-// (ControllerCommissioningFlow.ts:
-// 129-151, #resolveAttestationFindings :1461-1488 at db91886c). The
-// commissioner applies it; [Validate] does not.
-//
-// The zero Policy is matter.js's undefined: every finding is accepted with
-// a warning — the backward-compatible default matter.js marks for removal
-// (:149, :1355).
+// OnFindings is what a [Policy] without a function decides about a device
+// whose attestation has findings, whatever their level.
+type OnFindings uint8
+
+const (
+	// Reject ends the commissioning. It is the zero value, so a policy left
+	// unset never lets a device pass.
+	Reject OnFindings = iota
+	// Accept goes on: the host knows the findings do not matter to it.
+	Accept
+	// AcceptUnjudged goes on as well, with a warning for each finding: the
+	// host did not judge them. It is what matter.js does when no
+	// onAttestationFailure is set, a default its source marks for removal
+	// (ControllerCommissioningFlow.ts:129-151 at effbe2151); here a host
+	// states it.
+	AcceptUnjudged
+)
+
+// Policy decides whether a commissioning proceeds when the attestation of the
+// device has findings; a device without any is not asked about. The
+// commissioner applies it ([Policy.Resolve]), [Validate] does not. The zero
+// Policy rejects.
 type Policy struct {
-	// OnFailure is the boolean form: true proceeds (each finding logged as
-	// accepted), false rejects. Nil is undefined.
-	OnFailure *bool
-	// Decide is the function form; when set it alone decides (:1344-1350):
-	// proceed true proceeds; otherwise a non-empty reason rejects with a
-	// commissioning error of that message caused by the underlying error,
-	// an empty one rejects with the underlying error; a non-nil err rejects
-	// with err verbatim. ctx is the commissioning's, with its
+	// On is the decision for every finding, unread when Decide is set.
+	On OnFindings
+	// Decide, when set, decides alone. It gets every finding at once, the
+	// failure that ended the validation last. proceed true goes on; false
+	// rejects, with the failure as the error or, when reason is not empty,
+	// with an error of that text around it. A non-nil err is the
+	// commissioning's error as it is. ctx is the commissioning's, with its
 	// cancellation: a provider whose answer the commissioning waits for
 	// — a decision that asks a user or a service ends with the pairing.
 	Decide func(ctx context.Context, findings []Finding) (proceed bool, reason string, err error)
 }
 
-// Accept is the policy `true`.
-func Accept() Policy { t := true; return Policy{OnFailure: &t} }
-
-// Reject is the policy `false`.
-func Reject() Policy { f := false; return Policy{OnFailure: &f} }
-
-// Resolve applies the policy to findings — matter.js
-// ControllerCommissioningFlow.#resolveAttestationFindings
-// (ControllerCommissioningFlow.ts:1461-1488 at db91886c): the function form
-// decides alone (:1464-1470); otherwise each finding is logged — a warning
-// under the undefined policy, info under true and false — and the
-// commissioning proceeds unless the policy is false (:1472-1487). err is
-// the function's own error, to be returned verbatim. ctx is the
-// commissioning's; Decide gets it.
+// Resolve applies the policy to findings, of which there is at least one, and
+// returns Decide's answer or On's with no reason. On's decision is logged once
+// for each finding. Mirrors matter.js ControllerCommissioningFlow.ts:1461-1488
+// at effbe2151 (#resolveAttestationFindings) but for the zero value
+// (BD-Matter-AttestationPolicy-ZeroRejects).
 func (p Policy) Resolve(ctx context.Context, findings []Finding, log *slog.Logger) (proceed bool, reason string, err error) {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
 	if p.Decide != nil {
 		return p.Decide(ctx, findings)
 	}
-	for _, f := range findings {
-		attrs := []any{slog.String("check", string(f.Check)), slog.String("message", f.Message)}
-		switch {
-		case p.OnFailure == nil:
-			log.WarnContext(ctx, "matter.controller.attestation.finding_accepted_for_backward_compatibility", attrs...)
-		case *p.OnFailure:
-			log.InfoContext(ctx, "matter.controller.attestation.finding_accepted_by_policy", attrs...)
-		default:
-			log.InfoContext(ctx, "matter.controller.attestation.finding_rejecting", attrs...)
-		}
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
 	}
-	return p.OnFailure == nil || *p.OnFailure, "", nil
+	level, event := slog.LevelInfo, "matter.controller.attestation.finding_rejecting"
+	switch p.On {
+	case Accept:
+		proceed, event = true, "matter.controller.attestation.finding_accepted_by_policy"
+	case AcceptUnjudged:
+		proceed, level, event = true, slog.LevelWarn, "matter.controller.attestation.finding_accepted_for_backward_compatibility"
+	case Reject:
+	}
+	for _, f := range findings {
+		log.Log(ctx, level, event, slog.String("check", string(f.Check)), slog.String("message", f.Message))
+	}
+	return proceed, "", nil
 }

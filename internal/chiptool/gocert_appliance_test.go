@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -23,8 +23,8 @@ import (
 
 // The appliance cases: matter.js's TS files whose DUT is a ModeSelect,
 // Thermostat, WindowCovering or DoorLock client, read mirrored onto the
-// reference daemon's servers. Their line citations were read at
-// [goCertReadAt], the snapshot's pin b25ed960.
+// reference daemon's servers. Their line citations are those of effbe2151;
+// the case files are the same at [goCertReadAt].
 //
 // Each TS step sends one command through tc-support.ts sendCommand
 // (:1825-1838): the invoke must succeed, a response that carries a Status
@@ -44,9 +44,9 @@ func init() {
 	}
 }
 
-// commandSucceeds invokes a command and, where the response carries a
-// Status field, holds it to 0 — invokeWithResponseChecks
-// (tc-support.ts:1663-1682), which finds the field by name; statusTag is
+// commandSucceeds invokes a command that must succeed, by its Status field too
+// if its response has one — invokeWithResponseChecks
+// (tc-support.ts:1633-1685), which finds the field by name; statusTag is
 // its context tag in the generated response type, -1 for a response
 // without one. A command whose model is timed goes as a timed invoke with
 // a 2 s timeout (TC-DRLK-3.2.test.ts:59, :69).
@@ -88,7 +88,7 @@ func caseMOD22() goCertCase {
 				if err != nil {
 					return err
 				}
-				// modeNumbers (:32-45): a non-empty list whose every entry has
+				// modeNumbers (TC-MOD-2.2.test.ts:32-45): a non-empty list whose every entry has
 				// a numeric Mode (ModeOptionStruct field 1).
 				if v.El.IsNull || !v.El.IsContainer || len(v.Children) == 0 {
 					return fmt.Errorf("SupportedModes is %s, not a non-empty list", describeNode(v))
@@ -108,7 +108,7 @@ func caseMOD22() goCertCase {
 				if len(modes) == 0 {
 					return errors.New("step 1 recorded no supported modes")
 				}
-				// Any listed mode, one that is not 0 where there is one (:99-100).
+				// Any listed mode, one that is not 0 where there is one (TC-MOD-2.2.test.ts:99-100).
 				newMode := modes[0]
 				for _, m := range modes {
 					if m != 0 {
@@ -131,7 +131,7 @@ func caseMOD22() goCertCase {
 // 1 °C in Heat mode.
 func caseTSTAT32() goCertCase {
 	var n *client.Node
-	// MODE_HEAT and AMOUNT (:17-21).
+	// MODE_HEAT and AMOUNT (TC-TSTAT-3.2.test.ts:17-21).
 	const (
 		modeHeat = thermostat.SetpointRaiseLowerModeHeat
 		amount   = 10
@@ -213,14 +213,14 @@ func caseWNCV61() goCertCase {
 			{
 				n: "0", line: 26, title: "the DUT commissions the TH, which supports Lift and/or Tilt",
 				run: wncvPreconditions(&n, func(_ *goTH, fm uint64) string {
-					// :29-31.
+					// TC-WNCV-6.1.test.ts:29-31.
 					if hasFeatures(fm, windowcovering.FeatureLift) || hasFeatures(fm, windowcovering.FeatureTilt) {
 						return ""
 					}
 					return "the TH supports neither Lift nor Tilt"
 				}),
 			},
-			// sendsCommand (:14-23): no parameters.
+			// sendsCommand (TC-WNCV-6.1.test.ts:14-23): no parameters.
 			{n: "1a", line: 38, title: "DUT sends UpOrOpen command to TH", pics: "WNCV.C.C00.Tx", run: wncvSends(&n, "UpOrOpen", windowcovering.CmdUpOrOpen, windowcovering.UpOrOpenRequest{})},
 			{n: "2a", line: 42, title: "DUT sends DownOrClose command to TH", pics: "WNCV.C.C01.Tx", run: wncvSends(&n, "DownOrClose", windowcovering.CmdDownOrClose, windowcovering.DownOrCloseRequest{})},
 			{n: "3a", line: 46, title: "DUT sends a StopMotion command to TH", pics: "WNCV.C.C02.Tx", run: wncvSends(&n, "StopMotion", windowcovering.CmdStopMotion, windowcovering.StopMotionRequest{})},
@@ -231,9 +231,10 @@ func caseWNCV61() goCertCase {
 // caseWNCV71 mirrors TC-WNCV-7.1: GoToLiftPercentage and
 // GoToTiltPercentage to 50 %.
 //
-// Step 0's TS requires both position-aware axes (:43-47), stricter than the
-// plan's "and/or" because the TS's THs are fixed and the plan defines no
-// outcome for the other axis's command (:41-42). Read mirrored, a step
+// Step 0's TS requires both position-aware axes (TC-WNCV-7.1.test.ts:43-47),
+// stricter than the plan's "and/or": its THs are fixed, and what should happen
+// on an axis the TH does not have is left open by the plan
+// (TC-WNCV-7.1.test.ts:41-42). Read mirrored, a step
 // whose axis the daemon does not serve is gated by its mirrored PICS
 // (WNCV.S.C05.Rsp, WNCV.S.C08.Rsp) and recorded skipped, so the outcome is
 // defined for every step that runs: the port holds each axis whose
@@ -241,7 +242,7 @@ func caseWNCV61() goCertCase {
 // features, and at least one axis to be there.
 func caseWNCV71() goCertCase {
 	var n *client.Node
-	const halfOpen = 5000 // HALF_OPEN (:11-12)
+	const halfOpen = 5000 // HALF_OPEN (TC-WNCV-7.1.test.ts:11-12)
 	return goCertCase{
 		tc: "TC-WNCV-7.1", line: 37, pics: []string{"WNCV.C"}, at: "WNCV.S",
 		steps: []goStep{
@@ -292,7 +293,7 @@ func caseWNCV71() goCertCase {
 func caseDRLK32() goCertCase {
 	var n *client.Node
 	// USER_INDEX, SECOND_USER_INDEX, SCHEDULE_INDEX, LOCAL_START_TIME,
-	// LOCAL_END_TIME, PIN, PIN_CREDENTIAL (:21-37).
+	// LOCAL_END_TIME, PIN, PIN_CREDENTIAL (TC-DRLK-3.2.test.ts:21-37).
 	const (
 		userIndex       = 1
 		secondUserIndex = 2
@@ -302,7 +303,7 @@ func caseDRLK32() goCertCase {
 	)
 	pin := []byte("123456")
 	pinCredential := doorlock.CredentialStruct{CredentialType: doorlock.CredentialTypePin, CredentialIndex: 1}
-	// addUser (:40-50).
+	// addUser (TC-DRLK-3.2.test.ts:40-50).
 	addUser := func(idx uint16) doorlock.SetUserRequest {
 		return doorlock.SetUserRequest{
 			OperationType:  doorlock.DataOperationTypeAdd,
@@ -314,7 +315,7 @@ func caseDRLK32() goCertCase {
 			CredentialRule: spec.ValueOf(doorlock.CredentialRuleSingle),
 		}
 	}
-	// sendsLockCommand (:58-74); statusTag is the Status field's tag in
+	// sendsLockCommand (TC-DRLK-3.2.test.ts:58-74); statusTag is the Status field's tag in
 	// the command's response (definition_gen.go's response types), -1
 	// for a status-only answer or a response without one.
 	sends := func(name string, cmd datatype.CommandID, fields spec.Encodable, statusTag int) func(th *goTH) error {
@@ -366,8 +367,9 @@ func caseDRLK32() goCertCase {
 				run: sends("ClearWeekDaySchedule", doorlock.CmdClearWeekDaySchedule,
 					doorlock.ClearWeekDayScheduleRequest{WeekDayIndex: scheduleIndex, UserIndex: userIndex}, -1),
 			},
-			// The plan gates steps 7 to 12 on WDSCH (F04); the commands belong
-			// to YDSCH (F0a) and HDSCH (F0b) (TC-DRLK-3.2.test.ts:126).
+			// The plan has steps 7 to 12 under F04, week day schedules; their
+			// commands are those of year days (F0a) and holidays (F0b), whose
+			// codes are used here (TC-DRLK-3.2.test.ts:126).
 			{
 				n: "7", line: 127, title: "DUT sends SetYearDaySchedule command to TH", pics: "DRLK.C.F0a & DRLK.C.C0e.Tx",
 				run: sends("SetYearDaySchedule", doorlock.CmdSetYearDaySchedule, doorlock.SetYearDayScheduleRequest{
@@ -412,8 +414,8 @@ func caseDRLK32() goCertCase {
 				run: sends("ClearUser", doorlock.CmdClearUser, doorlock.ClearUserRequest{UserIndex: secondUserIndex}, -1),
 			},
 			{
-				// A credential added to an existing user carries a null
-				// UserStatus and UserType (:188).
+				// The user exists already, so UserStatus and UserType are null
+				// (TC-DRLK-3.2.test.ts:188).
 				n: "16", line: 185, title: "DUT sends SetCredential command to TH", pics: "DRLK.C.F08 & DRLK.C.C22.Tx",
 				run: sends("SetCredential", doorlock.CmdSetCredential, doorlock.SetCredentialRequest{
 					OperationType: doorlock.DataOperationTypeAdd, Credential: pinCredential, CredentialData: pin,

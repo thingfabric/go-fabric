@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // TlsCertificateManagement: a port of connectedhomeip
-// src/app/clusters/tls-certificate-management-server/tests/
-// TestTLSCertificateManagementCluster.cpp at 6170af84, by meaning. chip's
-// ClusterTester invokes on the test fabric (151, :471); here the server's
+// src/app/clusters/tls-certificate-management-server/tests/TestTLSCertificateManagementCluster.cpp,
+// by meaning. chip's ClusterTester invokes on the test fabric (151,
+// TestTLSCertificateManagementCluster.cpp:468-470); here the server's
 // MatterInvoke runs on a peer context of that fabric. chip's
-// MockTLSCertificateManagementDelegate and MockCertificateTable (:72-468)
-// hold the tables in the test; here the server holds them, and mockKeys is
-// the CertificatePort. The mock hands out ids from 1 (:229-230); the
-// server's ids are chip's IncrementingIdHelper's, from 0.
+// MockTLSCertificateManagementDelegate and MockCertificateTable hold the
+// tables in the test; here the server holds them, and mockKeys is the
+// CertificatePort. The mock hands out ids from 1 (:218-219); the server's ids
+// are chip's IncrementingIdHelper's, from 0.
 package tls_test
 
 import (
@@ -36,7 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The fixture (:42-44, :471).
+// The fixture (TestTLSCertificateManagementCluster.cpp:44-46, :468).
 const (
 	testFabric    uint8  = 151
 	testMaxRoot          = 10
@@ -45,9 +45,9 @@ const (
 	otherFabric   uint8  = 152
 )
 
-// mockKeys is the CertificatePort: dummy CSRs and signatures as chip's
-// mock GenerateClientCsr (:282-305), every certificate valid, every key a
-// match, the removed keys recorded.
+// mockKeys is the CertificatePort: dummy CSRs and signatures as chip's mock
+// GenerateClientCsr (TestTLSCertificateManagementCluster.cpp:326-350), every
+// certificate valid, every key a match, the removed keys recorded.
 type mockKeys struct {
 	mu      sync.Mutex
 	invalid map[string]bool
@@ -86,7 +86,7 @@ func (m *mockKeys) RemoveClientKey(_ context.Context, _ datatype.FabricIndex, cc
 	m.mu.Unlock()
 }
 
-// testCertificate is chip's GenerateTestCertificate (:46-70): a
+// testCertificate is chip's GenerateTestCertificate: a
 // self-signed certificate valid from the CHIP epoch on, with a serial
 // that makes each one distinct.
 func testCertificate(tb testing.TB, serial int64) []byte {
@@ -191,7 +191,6 @@ func clientCSR(t *testing.T, c *tls.CertificateManagement) tcmdef.ClientCsrRespo
 	return resp
 }
 
-// TestReadMaxRootCertificates (:493-498).
 func TestReadMaxRootCertificates(t *testing.T) {
 	c, _ := newCerts(t)
 	if got := readAs[uint8](t, specserver.LocalRead(c), tcmdef.AttrMaxRootCertificates); got != testMaxRoot {
@@ -199,7 +198,6 @@ func TestReadMaxRootCertificates(t *testing.T) {
 	}
 }
 
-// TestReadMaxClientCertificates (:500-505).
 func TestReadMaxClientCertificates(t *testing.T) {
 	c, _ := newCerts(t)
 	if got := readAs[uint8](t, specserver.LocalRead(c), tcmdef.AttrMaxClientCertificates); got != testMaxClient {
@@ -207,7 +205,6 @@ func TestReadMaxClientCertificates(t *testing.T) {
 	}
 }
 
-// TestReadClusterRevision (:507-512).
 func TestReadClusterRevision(t *testing.T) {
 	c, _ := newCerts(t)
 	if got := readAs[uint16](t, specserver.LocalRead(c), 0xFFFD); got != tcmdef.Revision {
@@ -215,7 +212,6 @@ func TestReadClusterRevision(t *testing.T) {
 	}
 }
 
-// TestReadFeatureMap (:514-519).
 func TestReadFeatureMap(t *testing.T) {
 	c, _ := newCerts(t)
 	if got := readAs[uint32](t, specserver.LocalRead(c), 0xFFFC); got != 0 {
@@ -223,7 +219,6 @@ func TestReadFeatureMap(t *testing.T) {
 	}
 }
 
-// TestReadProvisionedRootCertificatesEmpty (:521-528).
 func TestReadProvisionedRootCertificatesEmpty(t *testing.T) {
 	c, _ := newCerts(t)
 	if got := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates); len(got) != 0 {
@@ -231,7 +226,6 @@ func TestReadProvisionedRootCertificatesEmpty(t *testing.T) {
 	}
 }
 
-// TestReadProvisionedClientCertificatesEmpty (:530-537).
 func TestReadProvisionedClientCertificatesEmpty(t *testing.T) {
 	c, _ := newCerts(t)
 	if got := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates); len(got) != 0 {
@@ -239,8 +233,8 @@ func TestReadProvisionedClientCertificatesEmpty(t *testing.T) {
 	}
 }
 
-// TestProvisionRootCertificateSuccess (:539-578): the certificate is
-// stored under the first CAID.
+// TestProvisionRootCertificateSuccess: the certificate is stored under the
+// first CAID.
 func TestProvisionRootCertificateSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	cert := testCertificate(t, 1)
@@ -253,7 +247,6 @@ func TestProvisionRootCertificateSuccess(t *testing.T) {
 	}
 }
 
-// TestFindRootCertificateSuccess (:580-615).
 func TestFindRootCertificateSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	cert := testCertificate(t, 1)
@@ -266,14 +259,12 @@ func TestFindRootCertificateSuccess(t *testing.T) {
 	}
 }
 
-// TestFindRootCertificateNotFound (:617-628).
 func TestFindRootCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf[uint16](999)})
 	wantStatus(t, "FindRootCertificate", err, contract.StatusNotFound)
 }
 
-// TestRemoveRootCertificateSuccess (:630-662).
 func TestRemoveRootCertificateSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	caid := provisionRoot(t, c, testCertificate(t, 1))
@@ -284,30 +275,28 @@ func TestRemoveRootCertificateSuccess(t *testing.T) {
 	}
 }
 
-// TestRemoveRootCertificateNotFound (:664-675).
 func TestRemoveRootCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: 999})
 	wantStatus(t, "RemoveRootCertificate", err, contract.StatusNotFound)
 }
 
-// TestGenerateClientCsrSuccess (:677-692): a CSR, a signature and the
-// first CCDID.
+// TestGenerateClientCsrSuccess: a CSR, a signature and the first CCDID.
 func TestGenerateClientCsrSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	resp := clientCSR(t, c)
 	if len(resp.Csr) == 0 || len(resp.NonceSignature) == 0 || resp.Ccdid != 0 {
 		t.Fatalf("ClientCsrResponse %+v", resp)
 	}
-	// A CSR-only entry lists empty intermediates (instance :107-124;
-	// TC_TLSCERT_2_8.py reads their length).
+	// A CSR-only entry lists empty intermediates
+	// (tls-certificate-management-instance.cpp:107-124; TC_TLSCERT_2_8.py
+	// reads their length).
 	got, ok := c.ClientCertificate(datatype.FabricIndex(testFabric), resp.Ccdid)
 	if !ok || got.IntermediateCertificates == nil || len(*got.IntermediateCertificates) != 0 {
 		t.Fatalf("CSR-only entry %+v %v, want an empty intermediates list", got, ok)
 	}
 }
 
-// TestProvisionClientCertificateSuccess (:694-730).
 func TestProvisionClientCertificateSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	ccdid := clientCSR(t, c).Ccdid
@@ -321,7 +310,6 @@ func TestProvisionClientCertificateSuccess(t *testing.T) {
 	}
 }
 
-// TestFindClientCertificateSuccess (:732-776).
 func TestFindClientCertificateSuccess(t *testing.T) {
 	c, _ := newCerts(t)
 	ccdid := clientCSR(t, c).Ccdid
@@ -337,21 +325,21 @@ func TestFindClientCertificateSuccess(t *testing.T) {
 		t.Fatalf("FindClientCertificateResponse %+v", resp)
 	}
 	// The empty intermediates are an empty list, not an absent field
-	// (instance :107-124; TC_TLSCERT_2_11.py reads its length).
+	// (tls-certificate-management-instance.cpp:107-124; TC_TLSCERT_2_11.py
+	// reads its length).
 	if inter := resp.CertificateDetails[0].IntermediateCertificates; inter == nil || len(*inter) != 0 {
 		t.Fatalf("IntermediateCertificates %v, want an empty list", inter)
 	}
 }
 
-// TestFindClientCertificateNotFound (:778-789).
 func TestFindClientCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdFindClientCertificate, tcmdef.FindClientCertificateRequest{Ccdid: spec.ValueOf[uint16](999)})
 	wantStatus(t, "FindClientCertificate", err, contract.StatusNotFound)
 }
 
-// TestRemoveClientCertificateSuccess (:791-832): the entry leaves and the
-// port drops its key.
+// TestRemoveClientCertificateSuccess: the entry leaves and the port drops its
+// key.
 func TestRemoveClientCertificateSuccess(t *testing.T) {
 	c, keys := newCerts(t)
 	ccdid := clientCSR(t, c).Ccdid
@@ -368,7 +356,6 @@ func TestRemoveClientCertificateSuccess(t *testing.T) {
 	}
 }
 
-// TestRemoveClientCertificateNotFound (:834-845).
 func TestRemoveClientCertificateNotFound(t *testing.T) {
 	c, _ := newCerts(t)
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveClientCertificate, tcmdef.RemoveClientCertificateRequest{Ccdid: 999})

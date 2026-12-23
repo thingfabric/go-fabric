@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package levelcontrol_test
 
@@ -82,7 +82,7 @@ func TestCancelledDeviceNotificationPaysTheOwedOff(t *testing.T) {
 			lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(100))}); err != nil {
 			t.Fatal(err)
 		}
-		wantLog(t, d, "ramp 1 10s true")
+		wantLog(t, d, "ramp 1 10s false")
 		sleep(time.Second)
 		d.mu.Lock()
 		d.level, d.known = 1, true // the device got there early

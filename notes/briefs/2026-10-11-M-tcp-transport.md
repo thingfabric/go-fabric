@@ -5,7 +5,7 @@ Owner: Fable. Implementer: Opus. Branch `wave5/tcp`, pushed, **no PR**.
 ## Sources (read, transcribe, cite file:line; derive nothing)
 
 - matter.js `packages/protocol/src/transport/tcp/TcpChannel.ts` (325 lines):
-  each message is prefixed with a 4-byte little-endian uint32 length
+  framing: a uint32 of four bytes, little-endian, gives a message's length and goes ahead of it
   (:37-41); `FRAMING_HEADER_SIZE = 4` (:28), `MAX_RECEIVE_BUFFER_FACTOR = 2`
   (:32, the receive buffer may hold twice `maxPayloadSize` before the
   connection is closed), `maxMessageSize = maxPayloadSize - 4` (:114-116), a
@@ -15,9 +15,9 @@ Owner: Fable. Implementer: Opus. Branch `wave5/tcp`, pushed, **no PR**.
 - `TcpTransport.ts` (238 lines): `MAX_CONNECTIONS_PER_PEER_IP = 3` (:27-28),
   `NEW_CONNECTION_IDLE_TIMEOUT = Seconds(10)` for the first byte of an
   inbound connection (:30-31), server and client roles in one transport
-  with a connection registry (:45-50), "each connection is 1:1 with a
-  session; when the session on a connection is closed, the connection is
-  closed by that layer" (:47-48).
+  a connection registry (:45-50) with one
+  session per connection, whose close
+  takes the connection down (:47-48).
 - `packages/protocol/src/protocol/ExchangeManager.ts:628-655`: a dropped TCP
   connection evicts every session whose channel is that connection and
   closes their exchanges ("Mimics CHIP SDK behavior"); `#sessionsOnChannel`

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -22,7 +22,7 @@ import (
 // nothing from then on, and the subscription's other paths go on being
 // reported. matter.js drops a removed endpoint from the protocol
 // collections only (packages/node/src/node/integration/ProtocolService.ts
-// :225-229 at db91886c, deleteEndpoint, called at :314); a subscription is
+// :230-234 at effbe2151, deleteEndpoint, called at :316); a subscription is
 // closed by the peer, its session or its failed updates, never by the
 // removal of an endpoint it names.
 func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {

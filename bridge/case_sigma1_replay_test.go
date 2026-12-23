@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -36,11 +36,13 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		established := 0
 		next := uint16(0x2001)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(next))
 			next++
-			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-			a := NewCaseAdapter(responder)
-			a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
+			responder := sigma.ResponderConfig{
+				Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(next),
+				Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+			}
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
+			a.setOnEstablished(func(sigma.Established) error { established++; return nil })
 			return a
 		})
 		provider.OnEvict(r.b.ForgetSigma1Replied)
@@ -100,7 +102,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -110,7 +112,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	}
 	for i := range maxCaseHandshakes {
 		clk.Advance(time.Millisecond)
-		p.Resolve(key(i)).(*CaseAdapter).sigma1BeganHandshake()
+		p.Resolve(key(i)).(*CaseAdapter).place.began()
 	}
 	// A Sigma1 that begins nothing: its adapter is judged and leaves.
 	clk.Advance(time.Millisecond)
@@ -124,7 +126,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	}
 	// One that begins a handshake takes the least recently used place.
 	clk.Advance(time.Millisecond)
-	p.Resolve(key(maxCaseHandshakes + 1)).(*CaseAdapter).sigma1BeganHandshake()
+	p.Resolve(key(maxCaseHandshakes + 1)).(*CaseAdapter).place.began()
 	if got := p.Active(); got != maxCaseHandshakes || len(evicted) != 2 || evicted[1] != key(0) {
 		t.Fatalf("after a Sigma1 that began a handshake: %d adapters, evictions %v; want %d and the oldest gone", got, evicted, maxCaseHandshakes)
 	}
@@ -138,17 +140,17 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 	t.Parallel()
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 	})
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
-	p.Resolve(k).(*CaseAdapter).sigma1BeganHandshake()
+	p.Resolve(k).(*CaseAdapter).place.began()
 	for range 5 {
 		clk.Advance(20 * time.Second)
 		p.Resolve(k)
 	}
-	p.reapLocked(time.Minute)
+	p.reap(time.Minute)
 	if got := p.Active(); got != 0 {
 		t.Fatalf("an adapter Resolve kept for 100 s past its handshake's start survived a 60 s reap: %d adapters", got)
 	}
@@ -162,7 +164,7 @@ func TestCaseProviderForgetReportsTheEviction(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}

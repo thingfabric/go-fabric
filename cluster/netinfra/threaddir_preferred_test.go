@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package netinfra_test
 
@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -21,7 +22,7 @@ import (
 // TestThreadDirectoryPreferredRoundTrip: the preferred network is saved
 // through the store on a controller's write and the host's Set and loaded
 // at start, as chip keeps it in attribute storage
-// (ThreadNetworkDirectoryCluster.cpp:113, :150 at 6170af84); a saved one
+// (ThreadNetworkDirectoryCluster.cpp:113, :150 at 043d5633); a saved one
 // wins over the configuration's, which serves only when the store saved
 // none, and a veto's refusal puts the store back.
 func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
@@ -86,6 +87,36 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	mustT(t, err)
 	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("a saved null served as %X", v)
+	}
+}
+
+// TestThreadDirectoryNamesNetworksByTimestampAndPANID: AddNetwork refuses a
+// dataset without its Active Timestamp or Extended PAN ID and stores nothing,
+// and a network the host replaced in the store is reported by its new
+// timestamp, the number of networks being the same.
+func TestThreadDirectoryNamesNetworksByTimestampAndPANID(t *testing.T) {
+	t.Parallel()
+	s, store := newDirectory(t, 4)
+	for name, ds := range map[string][]byte{
+		"no Active Timestamp": dataset1[10:],
+		"no Extended PAN ID":  slices.Concat(dataset1[:21], dataset1[31:]),
+	} {
+		if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: ds}); st != contract.StatusConstraintError {
+			t.Errorf("%s: %v, want CONSTRAINT_ERROR", name, st)
+		}
+	}
+	if stored, err := store.LoadNetworks(context.Background()); err != nil || len(stored) != 0 {
+		t.Fatalf("%d networks stored (%v), want none", len(stored), err)
+	}
+	storeDirectly(t, s, store, exPanID1, dataset1)
+	dirty := watch(s)
+	mustT(t, s.ReloadNetworks(context.Background()))
+	if !dirty.empty() {
+		t.Error("a reload of the same networks reported a change")
+	}
+	storeDirectly(t, s, store, exPanID1, dataset1Updated)
+	if !dirty.has(uint32(tdir.AttrThreadNetworks)) {
+		t.Error("the replaced network was not reported")
 	}
 }
 

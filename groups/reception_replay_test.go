@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package groups
 
 // The reception state of group messages is one replay window per
 // operational key and source node id, as matter.js keeps it
-// (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at db91886c:
+// (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at effbe2151:
 // a Map per operational key, one entry set per source node id, removed by
 // forgetReceptionState :97-99 alone), bounded per key without eviction
 // (decision 133, maxGroupSendersPerKey). These cases pin what that buys,
@@ -16,9 +16,9 @@ package groups
 // entry. matter.js has no test of either to port.
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"testing"
@@ -32,7 +32,11 @@ import (
 func receptionEntries(m *Manager, key []byte) int {
 	m.receptionMu.Lock()
 	defer m.receptionMu.Unlock()
-	return len(m.reception[hex.EncodeToString(key)])
+	r, ok := m.reception[opKey(key)]
+	if !ok {
+		return 0
+	}
+	return len(r.windows)
 }
 
 // TestRecordedGroupMessageStaysADuplicate is the scenario of R2-P0-rv-B01:
@@ -119,7 +123,7 @@ func TestReceptionStateOfOneKeyIsNotAnothers(t *testing.T) {
 	ctx := context.Background()
 	op, sid := opKeyOf(t, 0xA1)
 	m, _ := newTestManager(t)
-	other := []byte{9, 9, 9}
+	other := bytes.Repeat([]byte{9}, keySize)
 	if !window(m, other, 1).Accept(1000) {
 		t.Fatal("precondition: the first counter under the other key was refused")
 	}
@@ -151,7 +155,7 @@ func TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState(t *testing.T) {
 		defer m.receptionMu.Unlock()
 		n := 0
 		for _, perKey := range m.reception {
-			n += len(perKey)
+			n += len(perKey.windows)
 		}
 		return n
 	}
@@ -232,7 +236,7 @@ func TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState(t *testing.T) {
 
 	// A mapped key that opens a message for a group GroupKeyMap does not
 	// map to it fails as a candidate (matter.js GroupSession.ts:432-434 at
-	// db91886c) before the reception state is touched.
+	// effbe2151) before the reception state is touched.
 	t.Run("a mapped key for a group it is not mapped to", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager(t)

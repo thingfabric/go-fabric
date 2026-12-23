@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -18,7 +18,7 @@ func TestEventLog_AppendMonotonic(t *testing.T) {
 	log := NewEventLog()
 
 	for i := range 5 {
-		num := log.AppendRecord(EventRecord{
+		num := appended(log, EventRecord{
 			Priority: EventPriorityCritical,
 			Endpoint: 0,
 			Cluster:  0x0028,
@@ -228,9 +228,9 @@ func TestEventLog_HarvestDropsCriticalOnlyWhenNothingElseRemains(t *testing.T) {
 // TestEventLog_QueryEventMinIsInclusive pins the EventFilterIB.EventMin
 // semantics: minNumber is an INCLUSIVE lower bound, so Query(minNumber=10)
 // returns the record whose Number == 10 as well as every later one. Mirrors
-// matter.js OccurrenceManager.ts #findMinEventNumberIndex ("first event number
-// that is greater than or equal to eventMin") and chip EventManagement.cpp
-// IncludeEventInReport (drops only Number < mStartingEventNumber). A controller
+// matter.js OccurrenceManager.ts #findMinEventNumberIndex and chip
+// EventManagement.cpp IncludeEventInReport (drops only Number <
+// mStartingEventNumber). A controller
 // following the chip convention sends EventMin = lastSeen+1, so an exclusive
 // (>) bound would silently drop the event whose Number == EventMin.
 func TestEventLog_QueryEventMinIsInclusive(t *testing.T) {
@@ -309,7 +309,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 				{}, // full wildcard
 			},
 		}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		if len(got) != 3 {
 			t.Fatalf("wildcard: got %d EventReports, want 3", len(got))
 		}
@@ -322,7 +322,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 				{Cluster: 0x0028, HasCluster: true},
 			},
 		}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		if len(got) != 1 {
 			t.Fatalf("concrete cluster: got %d EventReports, want 1", len(got))
 		}
@@ -334,7 +334,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 	t.Run("nil_log_returns_nil", func(t *testing.T) {
 		t.Parallel()
 		req := ReadRequest{EventRequests: []ConcreteEventPath{{}}}
-		got := buildEventReports(req.EventRequests, nil, req.EventFilters)
+		got := buildEventReports(req.EventRequests, nil, eventFloor(req.EventFilters, 0))
 		if got != nil {
 			t.Errorf("nil log: expected nil, got %v", got)
 		}
@@ -343,7 +343,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 	t.Run("no_event_requests_returns_nil", func(t *testing.T) {
 		t.Parallel()
 		req := ReadRequest{}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		if got != nil {
 			t.Errorf("no event requests: expected nil, got %v", got)
 		}
@@ -358,7 +358,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 				{Cluster: 0x0028, HasCluster: true, Event: 0x00, HasEvent: true}, // exact match for record 1
 			},
 		}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		// Should be 3, not 4 (no duplicate for record 1).
 		if len(got) != 3 {
 			t.Fatalf("overlapping: got %d EventReports, want 3 (no dups)", len(got))
@@ -370,14 +370,14 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 
 // TestEventLog_SeedNumber_AdvancesCounter verifies that SeedNumber raises
 // the event-number counter so the next Append is assigned base+1 — used at
-// boot to resume numbering past the persisted ceiling (Matter §7.14.2.1
+// boot to resume numbering past the persisted ceiling (Matter §7.14.1.1
 // monotonicity).
 func TestEventLog_SeedNumber_AdvancesCounter(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
 	log.SeedNumber(1000)
 
-	num := log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+	num := appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	if num != 1001 {
 		t.Fatalf("Append after SeedNumber(1000): Number=%d, want 1001", num)
 	}
@@ -393,7 +393,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 	// Advance the counter to 5 via five appends.
 	var last datatype.EventNumber
 	for range 5 {
-		last = log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+		last = appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 	if last != 5 {
 		t.Fatalf("setup: last Number=%d, want 5", last)
@@ -401,7 +401,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 
 	log.SeedNumber(3) // below current counter — must be ignored
 
-	num := log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+	num := appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	if num != 6 {
 		t.Fatalf("Append after SeedNumber(3) (below current): Number=%d, want 6 (counter must not move backwards)", num)
 	}
@@ -438,7 +438,7 @@ func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing
 
 	const n = 40
 	for range n {
-		lastNumber = log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+		lastNumber = appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 
 	if len(calls) == 0 {
@@ -499,7 +499,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// persisted ceiling (17, from the first append) and the last
 	// number actually handed out (16).
 	for range 16 {
-		lastHandedOut = log1.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+		lastHandedOut = appended(log1, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 	if lastCeiling == 0 {
 		t.Fatal("setup: persist fn was never called")
@@ -509,7 +509,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// last persisted ceiling survives.
 	log2 := NewEventLog()
 	log2.SeedNumber(datatype.EventNumber(lastCeiling))
-	next := log2.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+	next := appended(log2, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 
 	if next <= lastHandedOut {
 		t.Fatalf("log2 handed out Number=%d, which is <= log1's last handed-out Number=%d — reuse after crash-restart", next, lastHandedOut)

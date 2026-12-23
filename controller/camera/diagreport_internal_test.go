@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
@@ -118,7 +119,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 	}
 	run := func(id uint16, mode Mode, answer bool) *diagreport.Report {
 		t.Helper()
-		k := sessionKey{7, 1, id}
+		k := sessionKey{target{7, 1}, id}
 		rec := r.begin(StartRequest{})
 		life := &lifecycle{}
 		r.bind(k, rec, life)
@@ -128,7 +129,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		}
 		fire[len(fire)-1]()
 		r.signal(k, controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Candidates: []wrdef.ICECandidateStruct{{Candidate: "candidate:1 1 udp 1 192.0.2.1 9 typ host"}}})
-		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, nodeID: 7, endpointID: 1, webRTCSessionID: id})
+		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, sessionKey: sessionKey{target{7, 1}, id}})
 		r.wg.Wait()
 		mu.Lock()
 		defer mu.Unlock()
@@ -151,7 +152,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 	// The camera's Answer may arrive between bind and started: started
 	// arms no timeout for a signal already received.
 	{
-		k := sessionKey{7, 1, 14}
+		k := sessionKey{target{7, 1}, 14}
 		rec := r.begin(StartRequest{})
 		life := &lifecycle{}
 		r.bind(k, rec, life)
@@ -161,7 +162,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		if len(fire) != armed {
 			t.Error("started armed the timeout for an answer already received")
 		}
-		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, nodeID: 7, endpointID: 1, webRTCSessionID: 14})
+		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, sessionKey: sessionKey{target{7, 1}, 14}})
 		r.wg.Wait()
 		mu.Lock()
 		early := kept[len(kept)-1]
@@ -178,7 +179,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		stopped := false
 		after := r.after
 		r.after = func(time.Duration, func()) func() bool { return func() bool { stopped = true; return true } }
-		k := sessionKey{7, 1, 15}
+		k := sessionKey{target{7, 1}, 15}
 		rec := r.begin(StartRequest{})
 		r.bind(k, rec, &lifecycle{})
 		r.started(k, rec, &startResult{sessionID: 15, mode: ModeSolicitOffer})
@@ -190,10 +191,10 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		}
 	}
 	// A late end of an older session under the id leaves the record alone.
-	k := sessionKey{7, 1, 13}
+	k := sessionKey{target{7, 1}, 13}
 	rec := r.begin(StartRequest{})
 	r.bind(k, rec, &lifecycle{})
-	r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "peer"}, life: &lifecycle{}, nodeID: 7, endpointID: 1, webRTCSessionID: 13})
+	r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "peer"}, life: &lifecycle{}, sessionKey: sessionKey{target{7, 1}, 13}})
 	r.mu.Lock()
 	_, live := r.live[k]
 	r.mu.Unlock()
@@ -231,5 +232,27 @@ func TestCameraCutUnderServiceLifetime(t *testing.T) {
 	r.wg.Wait()
 	if k := <-got; k.value != "daemon" || k.err != nil {
 		t.Fatalf("kept under value %q, err %v; want the lifetime's %q and no end", k.value, k.err, "daemon")
+	}
+}
+
+// TestCameraCutBoundOnTheControllersClock: the bound of a cut report's keep runs
+// on the controller's clock.
+func TestCameraCutBoundOnTheControllersClock(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC))
+	under := make(chan context.Context)
+	r := &camRecorder{
+		clk: clk, now: clk.Now, live: map[sessionKey]*camRecord{},
+		keep: func(ctx context.Context, _ *diagreport.Report) { under <- ctx; <-ctx.Done() },
+	}
+	r.cut(r.begin(StartRequest{}), diagreport.OutcomeFailed)
+	ctx := <-under
+	if armed := clk.Armed(); !slices.Contains(armed, camCutLimit) {
+		t.Fatalf("the clock holds %v, want the bound of %v", armed, camCutLimit)
+	}
+	clk.Advance(camCutLimit)
+	r.wg.Wait()
+	if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("at the bound: %v", err)
 	}
 }

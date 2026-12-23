@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdPeerWakefulnessTest.ts at
-// 862ad75f: a LIT peer's awake and available state on a fake clock
+// effbe2151: a LIT peer's awake and available state on a fake clock
 // (MockTime.advance is Fake.Advance), subscriptions held, the default wait,
 // the operating-mode flips, suspend and close. matter.js's observables are
 // the On… registrations; `awake.value` is Awake. MockTime.stepWallClock, of

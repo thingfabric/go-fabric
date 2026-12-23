@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -7,7 +7,6 @@ import (
 	"context"
 	"runtime"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -105,31 +104,29 @@ func TestDefaultSubscriptionActiveBeforeAdoption(t *testing.T) {
 			}
 			return s, err
 		})
-		// Between the adoption and its announcement a Stop starts, and the
-		// adoption goes on once the Stop is about to take the owner's
-		// announce lock — or has announced the end, as it did while the
-		// enders did not take that lock.
+		// While the adoption tells its status a Stop starts and takes the
+		// subscription; the end it announces waits its turn.
 		stopped := make(chan error, 1)
-		client.OnAdoptAnnouncing(fp.node, func() {
-			var lockOnce, endOnce sync.Once
-			locking, ended := make(chan struct{}), make(chan struct{})
-			client.OnSubOwnerLocking(fp.node, func() { lockOnce.Do(func() { close(locking) }) })
-			stopEnded := fp.node.OnSubscriptionStatusChanged(func(_ context.Context, active bool) {
-				if !active {
-					endOnce.Do(func() { close(ended) })
-				}
-			})
-			defer stopEnded()
-			go func() { stopped <- fp.node.Stop(context.Background()) }()
-			select {
-			case <-locking:
-			case <-ended:
+		telling := false
+		defer fp.node.OnSubscriptionStatusChanged(func(_ context.Context, active bool) {
+			if telling {
+				t.Error("a status was told while another one was")
 			}
-		})
+			if !active {
+				return
+			}
+			telling = true
+			go func() { stopped <- fp.node.Stop(context.Background()) }()
+			for deadline := time.Now().Add(30 * time.Second); client.HoldsDefaultSubscription(fp.node); runtime.Gosched() {
+				if time.Now().After(deadline) {
+					t.Error("the Stop did not take the subscription")
+					break
+				}
+			}
+			telling = false
+		})()
 		fp.setAuto(t, true)
 		client.InterceptSubscribe(fp.node, nil)
-		client.OnAdoptAnnouncing(fp.node, nil)
-		client.OnSubOwnerLocking(fp.node, nil)
 		var err error
 		fp.eventually(t, "the stop", func() bool {
 			select {

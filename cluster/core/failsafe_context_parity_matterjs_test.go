@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
 // A port of matter.js packages/protocol/test/common/FailsafeContextTest.ts at
-// 862ad75f: the fail-safe context's admin subject check when it builds the
+// effbe2151: the fail-safe context's admin subject check when it builds the
 // fabric.
 //
 // matter.js calls FailsafeContext.buildFabric; the Go fabric is built by the
@@ -56,7 +56,7 @@ func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) opcredsde
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	noc, ok := resp.(core.NOCResponse)
+	noc, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response %T, want NOCResponse", resp)
 	}

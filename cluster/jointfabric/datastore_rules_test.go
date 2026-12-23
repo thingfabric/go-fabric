@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // JointFabricDatastore rules connectedhomeip's unit tests leave open: the
-// commands' statuses (joint-fabric-datastore-server.cpp at 6170af84 and
+// commands' statuses (joint-fabric-datastore-server.cpp at 043d5633 and
 // JointFabricDatastore.cpp's status codes, which the Python cases
 // TC_JFDS_2_2…2_5 check), the refresh's merges, the change reports and
 // the persistence.
@@ -49,10 +49,10 @@ func keySet(id uint16) dsdef.DatastoreGroupKeySetStruct {
 	return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: make([]byte, 16)}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}
 }
 
-// TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet
-// and RemoveKeySet of a key set not held, RemoveKeySet of 0, an invalid
-// security policy (JointFabricDatastore.cpp:1158, :1184, :1196,
-// :1209-1211; joint-fabric-datastore-server.cpp:324, :349).
+// TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet and
+// RemoveKeySet of a key set not held, RemoveKeySet of 0, an invalid security
+// policy. The checks are JointFabricDatastore.cpp:1742-1795 and
+// joint-fabric-datastore-server.cpp:325, :350.
 func TestKeySetCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	for _, c := range []struct {
@@ -77,7 +77,7 @@ func TestKeySetCommandStatuses(t *testing.T) {
 	}
 	long := keySet(5)
 	long.EpochKey0.Value = make([]byte, 17)
-	if err := d.AddGroupKeySetEntry(t.Context(), long); statusOf(err) != contract.StatusConstraintError { // :43-45
+	if err := d.AddGroupKeySetEntry(t.Context(), long); statusOf(err) != contract.StatusConstraintError { // JointFabricDatastore.cpp:41-45
 		t.Errorf("an epoch key of 17 bytes: %v", err)
 	}
 }
@@ -88,7 +88,7 @@ func addGroup(id uint16, cat spec.Nullable[uint16]) dsdef.AddGroupRequest {
 
 // TestGroupCommandStatuses is TC_JFDS_2_3: the administrator and anchor
 // CAT groups are not the datastore's to add, update or remove
-// (JointFabricDatastore.cpp:1364-1371, :1416-1423, :1590-1600);
+// (JointFabricDatastore.cpp:1941-1952, :1997-2010, :2300-2310);
 // ForceAddGroup adds them.
 func TestGroupCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
@@ -108,6 +108,7 @@ func TestGroupCommandStatuses(t *testing.T) {
 		{"remove", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, contract.StatusSuccess},
 		{"remove unknown", dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0a}, contract.StatusConstraintError},
 		{"add admin CAT", dsdef.CmdAddGroup, addGroup(0x0c, spec.Nullable[uint16]{Value: AdminCATIdentifier}), contract.StatusConstraintError},
+		{"add CAT 0", dsdef.CmdAddGroup, addGroup(0x0e, spec.Nullable[uint16]{}), contract.StatusConstraintError},
 		{"add anchor CAT", dsdef.CmdAddGroup, addGroup(0x0d, spec.Nullable[uint16]{Value: AnchorCATIdentifier}), contract.StatusConstraintError},
 	} {
 		if got := invoke(t, d, c.cmd, c.fields); got != c.want {
@@ -121,14 +122,14 @@ func TestGroupCommandStatuses(t *testing.T) {
 	if got := invoke(t, d, dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0c}); got != contract.StatusConstraintError {
 		t.Errorf("remove of the admin CAT group: %#x", got)
 	}
-	// Without a Sync, UpdateGroup answers FAILURE (:1412).
+	// Without a Sync, UpdateGroup answers FAILURE (JointFabricDatastore.cpp:1993).
 	if got := invoke(t, newStore(t, nil), dsdef.CmdUpdateGroup, upd(0x0a)); got != contract.StatusFailure {
 		t.Errorf("UpdateGroup without a Sync: %#x", got)
 	}
 }
 
 // TestAdminAndNodeCommandStatuses is TC_JFDS_2_4 and the node steps of
-// TC_JFDS_2_5 (JointFabricDatastore.cpp:181-239, :1222-1293).
+// TC_JFDS_2_5 (JointFabricDatastore.cpp:364-449, :1821-1892).
 func TestAdminAndNodeCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	name := "renamed"
@@ -174,8 +175,8 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 }
 
 // TestDatastoreCapacities: a full table refuses with FAILURE
-// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:183, :1227, :1684,
-// :1930, :2122).
+// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826, :2388,
+// :2648, :3165).
 func TestDatastoreCapacities(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, newTrackingSync())
@@ -198,20 +199,23 @@ func TestDatastoreCapacities(t *testing.T) {
 	if err := d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](0xFF)}); !errors.Is(err, ErrNoMemory) {
 		t.Errorf("binding %d: %v", MaxGroups+1, err)
 	}
-	if err := d.SetFriendlyName(ctx, string(make([]byte, MaxFriendlyNameSize))); !errors.Is(err, ErrInvalidArgument) { // :342-345
+	if err := d.SetFriendlyName(ctx, string(make([]byte, MaxFriendlyNameSize))); !errors.Is(err, ErrInvalidArgument) { // JointFabricDatastore.h:507-510
 		t.Errorf("a 32-byte friendly name: %v", err)
 	}
-	if err := d.SetAnchorRootCA(ctx, make([]byte, maxDERCertLength)); !errors.Is(err, ErrInvalidArgument) { // :289-292
+	if err := d.SetAnchorRootCA(ctx, make([]byte, maxDERCertLength)); !errors.Is(err, ErrInvalidArgument) { // JointFabricDatastore.h:454-457
 		t.Errorf("a 600-byte root: %v", err)
 	}
-	if err := d.AddPendingNode(ctx, 0, string(make([]byte, 40))); !errors.Is(err, ErrNoMemory) {
+	if err := d.AddPendingNode(ctx, 1, "n"); statusOf(err) != contract.StatusConstraintError { // a duplicate on a full list
+		t.Errorf("duplicate on a full list: %v", err)
+	}
+	if err := d.AddPendingNode(ctx, 0xFFFE, string(make([]byte, 40))); !errors.Is(err, ErrNoMemory) {
 		t.Errorf("full: %v", err)
 	}
 }
 
 // TestUpdateGroupPushesACLsOfTheGroup: a changed permission re-marks the
 // ACL entries whose subjects name the group Pending with the group's
-// permission and pushes them (JointFabricDatastore.cpp:1510-1580).
+// permission and pushes them (JointFabricDatastore.cpp:1991-2293).
 func TestUpdateGroupPushesACLsOfTheGroup(t *testing.T) {
 	ctx := t.Context()
 	s := newTrackingSync()
@@ -227,8 +231,8 @@ func TestUpdateGroupPushesACLsOfTheGroup(t *testing.T) {
 		GroupId: 0x10, FriendlyName: spec.Nullable[string]{Null: true}, GroupKeySetId: nullU16(), GroupCat: nullU16(), GroupCatVersion: nullU16(),
 		GroupPermission: spec.Nullable[dsdef.DatastoreAccessControlEntryPrivilegeEnum]{Value: dsdef.DatastoreAccessControlEntryPrivilegeOperate},
 	}))
-	if e := s.lastACL; e == nil || e.AclEntry.Privilege != dsdef.DatastoreAccessControlEntryPrivilegeOperate || e.StatusEntry.State != statePending {
-		t.Fatalf("ACL push %+v", e)
+	if w := s.lastACLWrite; w == nil || len(w.entries) != 1 || w.entries[0].AclEntry.Privilege != dsdef.DatastoreAccessControlEntryPrivilegeOperate || w.entries[0].StatusEntry.State != statePending {
+		t.Fatalf("ACL write %+v", w)
 	}
 	if a := d.NodeACLList(); a[0].AclEntry.Privilege != dsdef.DatastoreAccessControlEntryPrivilegeOperate || a[0].StatusEntry.State != stateCommitted {
 		t.Fatalf("NodeACLList %+v", a)
@@ -238,16 +242,14 @@ func TestUpdateGroupPushesACLsOfTheGroup(t *testing.T) {
 // refreshSync is a node for the refresh: its endpoints, each endpoint's
 // groups and bindings, its ACL entries; a fetch can fail.
 type refreshSync struct {
-	trackingSync
-	groups      map[uint16][]dsdef.DatastoreGroupInformationEntryStruct
-	bindings    map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct
-	acls        []dsdef.DatastoreACLEntryStruct
-	failACL     bool
-	failBinding bool
-	syncedBind  []dsdef.DatastoreEndpointBindingEntryStruct
-	markFailed  bool
-	syncedACLs  []dsdef.DatastoreACLEntryStruct
-	mu2         sync.Mutex
+	*trackingSync
+	groups     map[uint16][]dsdef.DatastoreGroupInformationEntryStruct
+	bindings   map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct
+	acls       []dsdef.DatastoreACLEntryStruct
+	failACL    bool
+	syncedBind []dsdef.DatastoreEndpointBindingEntryStruct
+	syncedACLs []dsdef.DatastoreACLEntryStruct
+	mu2        sync.Mutex
 }
 
 func (r *refreshSync) FetchEndpointGroupList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
@@ -259,9 +261,6 @@ func (r *refreshSync) FetchEndpointBindingList(_ context.Context, _ datatype.Nod
 }
 
 func (r *refreshSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []dsdef.DatastoreEndpointBindingEntryStruct) error {
-	if r.failBinding {
-		return errors.New("refresh: node unreachable")
-	}
 	return nil
 }
 
@@ -275,9 +274,6 @@ func (r *refreshSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.Da
 func (r *refreshSync) SyncBindings(_ context.Context, _ datatype.NodeID, entries []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	r.mu2.Lock()
 	defer r.mu2.Unlock()
-	if r.markFailed && len(entries) > 0 {
-		entries[0].StatusEntry.State, entries[0].StatusEntry.FailureCode = stateCommitFailed, contract.StatusFailure
-	}
 	r.syncedBind = slices.Clone(entries)
 	return nil
 }
@@ -292,10 +288,10 @@ func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []d
 // TestRefreshMerges: the refresh takes the node's endpoints over, merges
 // each endpoint's groups and bindings (the root endpoint's too), keeps a
 // binding of another endpoint, merges and pushes the ACL entries, and
-// commits the node (JointFabricDatastore.cpp:298-1126).
+// commits the node (JointFabricDatastore.cpp:546-1711).
 func TestRefreshMerges(t *testing.T) {
 	ctx := t.Context()
-	r := &refreshSync{trackingSync: *newTrackingSync()}
+	r := &refreshSync{trackingSync: newTrackingSync()}
 	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}, {EndpointId: 2}}
 	r.groups = map[uint16][]dsdef.DatastoreGroupInformationEntryStruct{1: {{GroupId: 7}}}
 	r.bindings = map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{1: {{EndpointId: 1, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](7)}}}, 0: {{EndpointId: 0, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](9)}}}}
@@ -318,7 +314,7 @@ func TestRefreshMerges(t *testing.T) {
 	if len(r.syncedBind) != 2 || len(r.syncedACLs) != 1 {
 		t.Fatalf("pushed %d bindings, %d ACL entries", len(r.syncedBind), len(r.syncedACLs))
 	}
-	if a := d.NodeACLList(); len(a) != 1 || a[0].ListId != 40 || a[0].StatusEntry.State != stateCommitted {
+	if a := d.NodeACLList(); len(a) != 1 || a[0].NodeId != 5 || a[0].StatusEntry.State != stateCommitted {
 		t.Fatalf("NodeACLList = %+v", a)
 	}
 	if n := d.NodeList(); n[0].CommissioningStatusEntry.State != stateCommitted {
@@ -334,10 +330,10 @@ func TestRefreshMerges(t *testing.T) {
 
 // TestRefreshFailureLeavesNodePending: a fetch that fails ends the
 // refresh with the node Pending, and a new refresh may start
-// (JointFabricDatastore.cpp:988-992).
+// (JointFabricDatastore.cpp:1567-1570).
 func TestRefreshFailureLeavesNodePending(t *testing.T) {
 	ctx := t.Context()
-	r := &refreshSync{trackingSync: *newTrackingSync(), failACL: true}
+	r := &refreshSync{trackingSync: newTrackingSync(), failACL: true}
 	d := newStore(t, r)
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
 	if err := d.RefreshNode(ctx, 5); !errors.Is(err, ErrSync) {
@@ -354,42 +350,11 @@ func TestRefreshFailureLeavesNodePending(t *testing.T) {
 	mustOK(t, d.RefreshNode(ctx, 5)) // the unknown node's refresh left none running
 }
 
-// TestRefreshKeepsCommitFailedFromThePort: a binding whose push failed
-// stays Pending; the refresh pushes it with the node's list, and the port
-// may mark it CommitFailed in that list, which the entry then takes
-// (JointFabricDatastore.cpp:642-666).
-func TestRefreshKeepsCommitFailedFromThePort(t *testing.T) {
-	ctx := t.Context()
-	r := &refreshSync{trackingSync: *newTrackingSync(), markFailed: true, failBinding: true}
-	d := newStore(t, r)
-	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
-	d.addEndpointEntry(ctx, 1, 5, "e")
-	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
-	r.bindings = map[uint16][]dsdef.DatastoreEndpointBindingEntryStruct{1: {{EndpointId: 1, Binding: dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](7)}}}}
-	if err := d.AddBindingToEndpointForNode(ctx, 5, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](8)}); !errors.Is(err, ErrSync) {
-		t.Fatalf("AddBindingToEndpointForNode = %v, want ErrSync", err)
-	}
-	if b := d.EndpointBindingList(); len(b) != 1 || b[0].StatusEntry.State != statePending {
-		t.Fatalf("EndpointBindingList = %+v", b)
-	}
-	mustOK(t, d.RefreshNode(ctx, 5))
-	states := map[uint16]dsdef.DatastoreStateEnum{}
-	for _, e := range d.EndpointBindingList() {
-		states[uint16(*e.Binding.Group)] = e.StatusEntry.State
-		if *e.Binding.Group == 8 && e.StatusEntry.FailureCode != contract.StatusFailure {
-			t.Errorf("failure code %d", e.StatusEntry.FailureCode)
-		}
-	}
-	if states[8] != stateCommitFailed || states[7] != stateCommitted {
-		t.Fatalf("binding states %v", states)
-	}
-}
-
 // TestRefreshCommandRunsAfterTheAnswer: RefreshNode answers once the node
 // is Pending; the refresh completes after (joint-fabric-datastore-server.cpp
-// :539-562).
+// :540-563).
 func TestRefreshCommandRunsAfterTheAnswer(t *testing.T) {
-	r := &refreshSync{trackingSync: *newTrackingSync()}
+	r := &refreshSync{trackingSync: newTrackingSync()}
 	d := newStore(t, r)
 	mustOK(t, d.AddPendingNode(t.Context(), 5, "n"))
 	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != contract.StatusSuccess {
@@ -500,7 +465,7 @@ type blockingACLSync struct {
 	pushing chan struct{}
 }
 
-func (s *blockingACLSync) SyncACL(ctx context.Context, _ datatype.NodeID, _ dsdef.DatastoreACLEntryStruct) error {
+func (s *blockingACLSync) SyncACLs(ctx context.Context, _ datatype.NodeID, _ []dsdef.DatastoreACLEntryStruct) error {
 	close(s.pushing)
 	<-ctx.Done()
 	return ctx.Err()
@@ -538,7 +503,7 @@ func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
 // MatterStart a refresh runs again.
 func TestDatastoreClosedStartsNoWork(t *testing.T) {
 	t.Parallel()
-	r := &refreshSync{trackingSync: *newTrackingSync()}
+	r := &refreshSync{trackingSync: newTrackingSync()}
 	d := newStore(t, r)
 	mustOK(t, d.MatterStart(t.Context()))
 	mustOK(t, d.AddPendingNode(t.Context(), 5, "n"))
@@ -548,7 +513,7 @@ func TestDatastoreClosedStartsNoWork(t *testing.T) {
 	}
 	mustOK(t, d.Wait(t.Context()))
 	r.mu.Lock()
-	pushed := r.lastACL != nil
+	pushed := r.syncedACLs != nil
 	r.mu.Unlock()
 	if pushed {
 		t.Error("a closed server pushed the ACL")

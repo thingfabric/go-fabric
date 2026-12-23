@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -23,7 +23,7 @@ import (
 )
 
 // The --jointfabric-sim administrator (jointfabric.go) after
-// connectedhomeip's jf-admin-app at the harness pin 6170af84.
+// connectedhomeip's jf-admin-app at the harness pin 043d5633.
 
 // csrKey parses a PKCS#10 request, checks its signature and returns its
 // P-256 key.
@@ -43,7 +43,7 @@ func csrKey(t *testing.T, der []byte) *ecdsa.PublicKey {
 // TestJointFabricSimKeepsItsAdministratorKey: the administrator hands the
 // CSR of one P-256 key, kept in the settings across a restart — the key
 // a joint-fabric controller checks the CSR against
-// (examples/jf-admin-app/linux/JFAManager.cpp:393-406 at 6170af84,
+// (examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp:780-794 at 043d5633,
 // OnSendICACSRRequestResponse: VerifyCertificateSigningRequest, then the
 // key must match the peer administrator's ICAC key).
 func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
@@ -158,7 +158,6 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 		"SyncNodeKeySet":       s.SyncNodeKeySet(ctx, 7, jfdsdef.DatastoreNodeKeySetEntryStruct{}),
 		"SyncBindings":         s.SyncBindings(ctx, 7, nil),
 		"SyncEndpointBindings": s.SyncEndpointBindings(ctx, 7, 1, nil),
-		"SyncACL":              s.SyncACL(ctx, 7, jfdsdef.DatastoreACLEntryStruct{}),
 		"SyncACLs":             s.SyncACLs(ctx, 7, nil),
 		"SyncGroupKeySet":      s.SyncGroupKeySet(ctx, 7, jfdsdef.DatastoreGroupKeySetStruct{}),
 	} {

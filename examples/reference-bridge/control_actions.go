@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -15,7 +15,7 @@ import (
 // The app-pipe commands of the soil sensor and the node clusters, kept
 // out of control.go's dispatch table until that table takes them. The
 // CHIP Actions cases (Test_TC_ACT_2_1/2_2/3_2.yaml at the harness pin
-// 6170af84) are manual end to end — every step is `disabled: true` — so
+// 043d5633) are manual end to end — every step is `disabled: true` — so
 // they drive no pipe command; the soil cases do.
 
 // soilKey is the soil sensor's StableKey (fleet.go endpoints).

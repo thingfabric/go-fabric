@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -28,7 +28,7 @@ import (
 
 // TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies that
 // AddNOC rejects a NOC minted over a key other than the pending CSR key
-// with NodeOperationalCertStatusInvalidPublicKey. Mirrors matter.js Fabric.ts:623-625 at db91886c
+// with NodeOperationalCertStatusInvalidPublicKey. Mirrors matter.js Fabric.ts:623-625 at effbe2151
 // (PublicKeyError → InvalidPublicKey) and chip FabricTable.cpp:890
 // `existingOpKey->Pubkey().Matches(nocPubKey)`.
 func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
@@ -59,7 +59,7 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidPublicKey (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidPublicKey)
@@ -69,7 +69,7 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 // TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict verifies
 // that installing a second NOC for the same (FabricID, RootPublicKey)
 // pair is rejected with NodeOperationalCertStatusFabricConflict, even from a fresh
-// FailSafe/CSR cycle. Mirrors matter.js FailsafeContext.ts:244-248
+// FailSafe/CSR cycle. Mirrors matter.js FailsafeContext.ts:247-251
 // (globalId hash over fabricId + root public key) and chip's
 // pre-AddFabric duplicate check.
 func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
@@ -107,7 +107,7 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC (round 2): %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusFabricConflict {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusFabricConflict (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusFabricConflict)
@@ -121,7 +121,7 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 // FailsafeContext.ts:220-226 buildUpdatedFabric → Fabric.ts:588-590
 // updateOperationalCert, which verifies the NOC against the fabric's own
 // root (#verifyOperationalCert, :607-636), the error mapped to InvalidNoc
-// (OperationalCredentialsServer.ts:185-194), all at db91886c; and chip
+// (OperationalCredentialsServer.ts:185-194), all at effbe2151; and chip
 // FabricTable.cpp:854-882 at 043d5633.
 func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	t.Parallel()
@@ -147,7 +147,7 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidNoc (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNoc)
@@ -157,8 +157,9 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 // TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies
 // that UpdateNOC rejects a NOC minted over a key other than the pending
 // IsForUpdateNOC CSR key, even when correctly signed by the fabric's
-// real root. Mirrors matter.js Fabric.ts:623-625 at db91886c
-// (#verifyOperationalCert, PublicKeyError) and chip FabricTable.cpp:890.
+// real root. Mirrors matter.js Fabric.ts:623-625 at effbe2151
+// (#verifyOperationalCert, PublicKeyError) and chip FabricTable.cpp:890, :900
+// at 043d5633.
 func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -198,7 +199,7 @@ func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidPublicKey {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidPublicKey (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidPublicKey)
@@ -230,7 +231,7 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("StatusCode = %d (%s), want NodeOperationalCertStatusInvalidNoc (%d)",
 			nr.StatusCode, nr.DebugText, opcredsdef.NodeOperationalCertStatusInvalidNoc)
@@ -243,7 +244,7 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 // and (b) fires onFabricWithdraw with the OLD (CompressedID, NodeID) so
 // the stale mDNS operational instance is retracted. Mirrors matter.js
 // Fabric.ts:611-614, :645 (nodeId lifted from the new NOC) +
-// DeviceAdvertiser.ts:80-107 at db91886c (close the fabric's advertisement
+// DeviceAdvertiser.ts:80-107 at effbe2151 (close the fabric's advertisement
 // when nodeId changed, then re-advertise).
 func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 	t.Parallel()
@@ -283,7 +284,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("UpdateNOC StatusCode = %d (%s), want OK", nr.StatusCode, nr.DebugText)
 	}
@@ -318,7 +319,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 // TestRemoveFabric_WithdrawsTheRemovedFabricOnly verifies that
 // RemoveFabric fires onFabricWithdraw once, with the removed fabric's
 // (CompressedID, NodeID), and republishes nothing else. Mirrors matter.js
-// DeviceAdvertiser.ts:109-111 at db91886c (fabrics.events.deleting →
+// DeviceAdvertiser.ts:109-111 at effbe2151 (fabrics.events.deleting →
 // Advertisement.cancelAll of that fabric's operational advertisements;
 // no reannounce of the remaining set — review 2026-11 W6-reg-08 retired
 // the OnMDNSReannounce hook that did one).
@@ -355,7 +356,7 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	nr := resp.(core.NOCResponse)
+	nr := nocAnswer(resp)
 	if nr.StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("RemoveFabric StatusCode = %d, want OK", nr.StatusCode)
 	}
@@ -425,7 +426,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		t.Helper()
 		nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, nodeID)
 		resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
-		if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+		if err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 			t.Fatalf("UpdateNOC: %v %+v", err, resp)
 		}
 	}
@@ -438,7 +439,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	oc.OnFailSafeExpiry(ctx, fabricIndex)
-	if v, _ := oc.MatterRead(fabCtx, 0x0001); v.([]core.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
+	if v, _ := oc.MatterRead(fabCtx, 0x0001); v.([]opcredsdef.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
 		t.Error("a statement set under the expired update survived it")
 	}
 	if changes != 1 {

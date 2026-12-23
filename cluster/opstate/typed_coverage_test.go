@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package opstate_test
 
@@ -62,7 +62,7 @@ func TestSetAttributesRefusesWhatTheDefinitionOrTheRulesRefuse(t *testing.T) {
 		{"an error state with an invalid label", map[datatype.AttributeID]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{
 			ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateDetails: &badUTF8,
 		}}, opstate.ErrTooLong},
-		{"a phase list as an array", map[datatype.AttributeID]any{opdef.AttrPhaseList: [1]string{"wash"}}, specserver.ErrInvalidValue},
+		{"a phase list that is a string", map[datatype.AttributeID]any{opdef.AttrPhaseList: "wash"}, specserver.ErrInvalidValue},
 		{"a phase list a phase beyond the current one", map[datatype.AttributeID]any{
 			opdef.AttrPhaseList: []string{"a"}, opdef.AttrCurrentPhase: uint8(3),
 		}, opstate.ErrCurrentPhase},
@@ -123,6 +123,10 @@ func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	err = srv.SetAttributes(context.Background(), specbase.Values{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
 	if !errors.Is(err, opstate.ErrPhaseNotAllowed) {
 		t.Errorf("a phase outside the cluster's: %v, want ErrPhaseNotAllowed", err)
+	}
+	// The setter follows the same rule.
+	if err := srv.SetPhaseList(context.Background(), []string{"baking"}, new(uint8(0))); !errors.Is(err, opstate.ErrPhaseNotAllowed) {
+		t.Errorf("SetPhaseList of a phase outside the cluster's: %v, want ErrPhaseNotAllowed", err)
 	}
 	err = srv.SetAttributes(context.Background(), specbase.Values{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
 	if err != nil {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -20,8 +20,8 @@ import (
 // Bug-pattern: AttributeReport.marshal previously emitted AttributeDataIB
 // without a DataVersion field (context tag 0). chip-tool's ClusterStateCache
 // surfaces CHIP_ERROR_KEY_NOT_FOUND on every read because it expects tag 0 to
-// exist unconditionally (Matter §10.6.1.4 makes DataVersion mandatory inside
-// AttributeDataIB).
+// exist unconditionally (Matter §8.9.2.8 makes DataVersion mandatory in a
+// report's AttributeDataIB).
 //
 // The test encodes a non-status AttributeReport and walks the raw TLV to verify
 // that at least one context-tag-0 element exists inside the AttributeDataIB
@@ -63,7 +63,7 @@ func TestAttributeReport_DataVersionPresent(t *testing.T) {
 
 	// Walk the raw TLV stream and locate the DataVersion field.
 	//
-	// Expected structure (Matter §10.6.6 / §10.6.1.4):
+	// Expected structure (Matter §10.7.3 / §10.6.4.1):
 	//   Structure (anonymous)                ← ReportDataMessage
 	//     [1] Array AttributeReports
 	//       Structure (anonymous)            ← AttributeReportIB

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
+
+// Structure: parallel to src/controller/jcm/DeviceCommissioner.cpp (connectedhomeip) — pin lifts are followed function by function.
 
 package commissioner
 
@@ -21,37 +23,36 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
-// Joint Commissioning (JCM): when the device is a Joint Fabric
-// administrator of its own fabric, the commissioner verifies that
-// administrator before it issues the device's NOC — its
-// AdministratorFabricIndex and endpoint, that fabric's root, NOC and
-// ICAC, the administrator CAT, its vendor id — and asks the host for
-// consent. A port of connectedhomeip src/controller/jcm
-// (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 6170af84;
-// matter.js's commissioning flow has no such step
-// (ControllerCommissioningFlow.ts:565-685 at effbe2151). The trust
-// verification's stage machine and the Vendor ID Verification are
-// client/jcm's.
+// Joint Commissioning (JCM): the device is itself the administrator of a Joint
+// Fabric, and the commissioner checks that administrator before it issues the
+// device's NOC: where its AdministratorFabricIndex points, the root, the NOC
+// and the ICAC of that fabric, the administrator CAT, the vendor id; last the
+// host's consent. A port of connectedhomeip src/controller/jcm
+// (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 043d5633; matter.js's
+// commissioning flow has no such step (ControllerCommissioningFlow.ts:565-685
+// at effbe2151). client/jcm has what both roles share: the run of the stages
+// and the Vendor ID Verification.
 
 // JointFabricOptions turns on Joint Commissioning ([Options].JointFabric).
 type JointFabricOptions struct {
-	// Consent is asked, after the administrator and its vendor id
-	// verified, whether to commission it onto the fabric; false aborts
-	// with UserDeniedConsent, nil with TrustVerificationDelegateNotSet
-	// (AskUserForConsent, DeviceCommissioner.cpp:430-441;
-	// ContinueAfterUserConsent :63-73), an error with InternalError and
-	// the error as the step's cause.
+	// Consent is asked, once the administrator and its vendor id verified,
+	// whether to commission it onto the fabric. false ends the
+	// commissioning with UserDeniedConsent, an error with InternalError and
+	// that error as the cause, a nil Consent with
+	// TrustVerificationDelegateNotSet (DeviceCommissioner.cpp:63-73 and
+	// DeviceCommissioner.cpp:430-441 at 043d5633).
 	//
 	// It may take as long as a person needs: the flow extends the
 	// fail-safe before the call and keeps re-arming it while Consent runs
 	// (every [BTPIdleAliveInterval], or half the device's fail-safe when
-	// that is shorter). At the device's cumulative fail-safe limit or
-	// after a re-arm fails, the stage fails at once with that cause.
-	// ctx is Commission's: when it ends the stage fails
-	// at once with the context's error, whether or not Consent has
-	// returned; a Consent that ignores ctx runs on until it returns and
-	// its answer is dropped (review II, R2-P6-fsm-1860, owner decision
-	// 215).
+	// that is shorter).
+	//
+	// Consent must return when ctx ends. ctx ends with Commission's, whose
+	// error is then the stage's cause, and when the fail-safe can be kept
+	// no longer (the device's cumulative limit, a re-arm that failed), with
+	// that as the cause. The stage fails at once either way: a Consent that
+	// does not return runs on by itself, and its answer is dropped and
+	// logged (review II, R2-P6-fsm-1860, owner decision 215).
 	Consent func(ctx context.Context, info jcm.Info) (bool, error)
 	// TrustAnchors finds the globally trusted root of the administrator's
 	// vendor (the DCL's Operational Trust Anchors). nil fails the Vendor ID
@@ -60,12 +61,13 @@ type JointFabricOptions struct {
 	// must not turn the verification into the device vouching for itself.
 	// [jcm.SelfAnchored] is that vouching as an explicit opt-in — the
 	// administrator's own RCAC, connectedhomeip's example placeholder
-	// (examples/jf-control-app/commands/pairing/PairingCommand.cpp:935-946
-	// at 6170af84) — for tests and the example controller (review II,
+	// (examples/jf-control-app/commands/pairing/PairingCommand.cpp:1346-1357
+	// at 043d5633) — for tests and the example controller (review II,
 	// R2-P6-sec-1850, owner decision 190).
 	TrustAnchors jcm.TrustAnchorLookup
-	// Progress hears each trust verification stage's result
-	// (TrustVerificationDelegate::OnProgressUpdate). ctx is the Joint
+	// Progress hears each stage of the trust verification as it ends, with
+	// its result: StageIdle at the start, the stages up to the one that
+	// failed, StageComplete when none did ([jcm.Run]). ctx is the Joint
 	// Commissioning's without its cancellation.
 	Progress func(ctx context.Context, stage jcm.Stage, result jcm.Result)
 }
@@ -79,15 +81,17 @@ var ErrJointFabric = errors.New("commissioner: joint commissioning failed")
 // "OperationalCredentials.DeviceAttestation" 10.1 and before
 // "OperationalCredentials.Certificates" 11.1, where connectedhomeip runs
 // kJCMTrustVerification after kAttestationRevocationCheck and before
-// kSendOpCertSigningRequest (AutoCommissioner.cpp:522-531).
+// kSendOpCertSigningRequest (src/controller/AutoCommissioner.cpp:534-543 at
+// 043d5633).
 const StepJointFabric = "JointFabric.TrustVerification"
 
-// kAdminCATIdentifier (CASEAuthTag.h:35).
+// adminCATIdentifier is the upper half of an administrator CAT
+// (src/lib/core/CASEAuthTag.h:35 at 043d5633, kAdminCATIdentifier).
 const adminCATIdentifier uint16 = 0xFFFF
 
-// The read paths of a JCM commissioning (jcm/AutoCommissioner.h:56-66):
-// AdministratorFabricIndex on every endpoint, the root's Fabrics, NOCs
-// and TrustedRootCertificates.
+// jcmReadPaths are the attributes the step reads: AdministratorFabricIndex of
+// every endpoint, and the root's Fabrics, NOCs and TrustedRootCertificates
+// (src/controller/jcm/AutoCommissioner.h:56-66 at 043d5633).
 func jcmReadPaths() []im.ConcreteAttributePath {
 	return []im.ConcreteAttributePath{
 		{Cluster: jfadef.ClusterID, Attribute: jfadef.AttrAdministratorFabricIndex, HasCluster: true, HasAttribute: true},
@@ -97,52 +101,47 @@ func jcmReadPaths() []im.ConcreteAttributePath {
 	}
 }
 
-// jointFabricTrustVerification is the JCM step: the read, the parse
-// (ParseExtraCommissioningInfo, DeviceCommissioner.cpp:330-365) and the
-// trust verification (StartJCMTrustVerification :45-61,
-// OnTrustVerificationComplete :503-520).
+// jointFabricTrustVerification is the JCM step: it reads the device's
+// administrator information unfiltered, takes from it what the trust
+// verification needs, and runs that. A report that lacks something and a
+// verification that fails are [ErrJointFabric], which ends the commissioning
+// before the device gets a NOC.
 func (f *flow) jointFabricTrustVerification(ctx context.Context) (stepResult, error) {
 	ia := f.interaction()
 	report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: jcmReadPaths(), NoFabricFilter: true})
 	if err != nil {
 		return 0, f.channelLoss(ia, err)
 	}
-	t := &jcmTrust{opts: f.opts.JointFabric, info: jcm.NewInfo(), challenge: f.challenge, signer: flowSigner{f}, keepArmed: f.keepFailsafeArmed, log: f.log}
+	t := &jcmTrust{opts: f.opts.JointFabric, info: jcm.NewInfo(), signer: flowSigner{f}, keepArmed: f.keepFailsafeArmed, log: f.log}
 	if err := t.parse(report); err != nil {
 		return 0, newError(ErrJointFabric, err.Error(), err)
 	}
-	if r := t.run(ctx); r.Result != jcm.Success {
-		return 0, newError(ErrJointFabric, r.Error(), errors.Join(r, t.cause))
+	if err := t.run(ctx); err != nil {
+		message := err.Error()
+		var failure jcm.Failure
+		if errors.As(err, &failure) {
+			message = failure.Error()
+		}
+		return 0, newError(ErrJointFabric, message, err)
 	}
 	return stepSuccess, nil
 }
 
-// jcmTrust is the commissioner's trust verification: chip's
-// JCM::DeviceCommissioner as a TrustVerificationStateMachine.
+// jcmTrust is the commissioner's trust verification of one device.
 type jcmTrust struct {
-	opts      *JointFabricOptions
-	info      jcm.Info
-	challenge []byte
-	signer    jcm.Signer
-	machine   *jcm.Machine
-	failure   jcm.Failure
-	// cause is the error behind a failed stage, joined to the step's
-	// error.
-	cause error
+	opts   *JointFabricOptions
+	info   jcm.Info
+	signer jcm.Signer
 	// keepArmed keeps the fail-safe armed while Consent runs; stop ends
 	// that, and lapsed receives the cause when the fail-safe can be kept
 	// no longer (the cumulative limit, a failed re-arm). nil keeps nothing
 	// armed (a test of the stages).
 	keepArmed func(ctx context.Context) (stop func(), lapsed <-chan error, err error)
 	// log receives a reported value skipped for its shape; nil discards.
-	log  *slog.Logger
-	done bool
-	// perform replaces a stage in tests.
-	perform func(ctx context.Context, stage jcm.Stage)
+	log *slog.Logger
 }
 
-// errJCMParse is ParseExtraCommissioningInfo's refusal: chip's
-// CHIP_ERROR_NOT_FOUND, KEY_NOT_FOUND, CERT_NOT_FOUND and CANCELLED.
+// errJCMParse is a device whose report does not say who its administrator is.
 var errJCMParse = errors.New("commissioner: the device's administrator information is incomplete")
 
 // logger is t.log, or a discarding one.
@@ -153,10 +152,12 @@ func (t *jcmTrust) logger() *slog.Logger {
 	return t.log
 }
 
-// parse is ParseExtraCommissioningInfo's JCM half (:343-362). Every
-// reported value is decoded by its shape, one that does not decode absent
-// (F-db021da0-15, reportedValue); a value the trust cannot do without is
-// then the parse's own "no …" refusal.
+// parse takes the administrator information from the report: the endpoint and
+// its index, then that fabric's credentials, then its root
+// (DeviceCommissioner.cpp:330-365 at 043d5633, ParseExtraCommissioningInfo).
+// A value of another shape than its attribute's counts as absent
+// (reportedValue, F-db021da0-15), and one the trust cannot do without is then
+// refused by name.
 func (t *jcmTrust) parse(r *interaction.Report) error {
 	if err := t.parseAdminFabricIndexAndEndpointID(r); err != nil {
 		return err
@@ -167,9 +168,12 @@ func (t *jcmTrust) parse(r *interaction.Report) error {
 	return t.parseTrustedRoot(r)
 }
 
-// parseAdminFabricIndexAndEndpointID takes the endpoint whose
-// AdministratorFabricIndex is set; a null or undefined one refuses
-// (ParseAdminFabricIndexAndEndpointId :87-136).
+// parseAdminFabricIndexAndEndpointID takes the AdministratorFabricIndex and the
+// endpoint it is on, the last one where several have it; an index that is null
+// or 0 is refused (DeviceCommissioner.cpp:87-136 at 043d5633,
+// ParseAdminFabricIndexAndEndpointId). An index that does not decode is passed
+// over for the next endpoint's; connectedhomeip ends the parse there
+// (DeviceCommissioner.cpp:97 at 043d5633).
 func (t *jcmTrust) parseAdminFabricIndexAndEndpointID(r *interaction.Report) error {
 	for i := range r.Attributes {
 		a := &r.Attributes[i]
@@ -180,21 +184,22 @@ func (t *jcmTrust) parseAdminFabricIndexAndEndpointID(r *interaction.Report) err
 		if !ok {
 			continue
 		}
-		if isNull || idx == 0 { // :99-109
+		if isNull || idx == 0 {
 			return fmt.Errorf("%w: AdministratorFabricIndex is null", errJCMParse)
 		}
 		t.info.AdminFabricIndex, t.info.AdminEndpointID = idx, a.Path.Endpoint
 	}
-	if t.info.AdminFabricIndex == 0 || t.info.AdminEndpointID == jcm.InvalidEndpointID { // :121-131
+	if t.info.AdminFabricIndex == 0 || t.info.AdminEndpointID == jcm.InvalidEndpointID {
 		return fmt.Errorf("%w: no JointFabricAdministrator with an AdministratorFabricIndex", errJCMParse)
 	}
 	return nil
 }
 
-// parseOperationalCredentials takes the administrator fabric's root
-// public key, vendor id and fabric id from Fabrics and its NOC and ICAC
-// from NOCs; a VIDVerificationStatement is refused, as is a fabric
-// without an ICAC (ParseOperationalCredentials :138-256).
+// parseOperationalCredentials takes the administrator fabric's root public
+// key, vendor id and fabric id from Fabrics, and its NOC and ICAC from NOCs. A
+// fabric without an ICAC is refused, and so is a VID Verification Statement on
+// any entry up to the administrator's; the entries after it are not read
+// (DeviceCommissioner.cpp:138-256 at 043d5633, ParseOperationalCredentials).
 func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 	log := t.logger()
 	fabricDef := opcredsdef.FabricDescriptorStructDef
@@ -206,10 +211,10 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 	if ok {
 		found := false
 		for _, fd := range fabrics {
-			if vvs, has := field(fabricDef, fd, "VidVerificationStatement"); has && vvs != nil { // :158-164
-				return fmt.Errorf("%w: a VID Verification Statement is not supported, Joint Fabric requires an ICA", errJCMParse)
+			if vvs, has := field(fabricDef, fd, "VidVerificationStatement"); has && vvs != nil {
+				return fmt.Errorf("%w: this commissioner takes no fabric that has a VID Verification Statement", errJCMParse)
 			}
-			if idx, has := fieldUint[datatype.FabricIndex](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex { // :166-181
+			if idx, has := fieldUint[datatype.FabricIndex](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex {
 				rootKey, _ := fieldBytes(fabricDef, fd, "RootPublicKey")
 				if len(rootKey) != 65 {
 					return fmt.Errorf("%w: root public key of %d bytes", errJCMParse, len(rootKey))
@@ -221,7 +226,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 				break
 			}
 		}
-		if !found { // :183-186
+		if !found {
 			return fmt.Errorf("%w: no fabric %d", errJCMParse, t.info.AdminFabricIndex)
 		}
 	}
@@ -232,7 +237,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 		nocs, ok = reportedStructList(log, "NOCs", nocDef, v)
 	}
 	if ok {
-		for _, n := range nocs { // :195-217
+		for _, n := range nocs {
 			if idx, has := fieldUint[datatype.FabricIndex](nocDef, n, "FabricIndex"); !has || idx != t.info.AdminFabricIndex {
 				continue
 			}
@@ -247,7 +252,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 			break
 		}
 	}
-	switch { // :235-253
+	switch {
 	case len(t.info.RootPublicKey) == 0:
 		return fmt.Errorf("%w: no root public key", errJCMParse)
 	case len(t.info.AdminNOC) == 0:
@@ -258,8 +263,9 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 	return nil
 }
 
-// parseTrustedRoot takes the trusted root whose public key is the
-// administrator fabric's (ParseTrustedRoot :258-328).
+// parseTrustedRoot takes the trusted root whose public key is the administrator
+// fabric's; without one the index is forgotten as well
+// (DeviceCommissioner.cpp:258-328 at 043d5633, ParseTrustedRoot).
 func (t *jcmTrust) parseTrustedRoot(r *interaction.Report) error {
 	v, ok := r.Value(rootEndpoint, opCredsCluster, opcredsdef.AttrTrustedRootCertificates)
 	var roots []any
@@ -271,179 +277,133 @@ func (t *jcmTrust) parseTrustedRoot(r *interaction.Report) error {
 	if ok {
 		for _, entry := range roots {
 			root, _ := entry.([]byte)
-			c, err := mattercert.Decode(root) // :279
+			c, err := mattercert.Decode(root)
 			if err != nil {
 				return fmt.Errorf("%w: trusted root: %w", errJCMParse, err)
 			}
-			if len(root) > 0 && bytes.Equal(c.PublicKey, t.info.RootPublicKey) { // :291-297
+			if len(root) > 0 && bytes.Equal(c.PublicKey, t.info.RootPublicKey) {
 				t.info.AdminRCAC = slices.Clone(root)
 				break
 			}
 		}
 	}
-	if len(t.info.AdminRCAC) == 0 { // :315-320
+	if len(t.info.AdminRCAC) == 0 {
 		t.info.AdminFabricIndex = 0
 		return fmt.Errorf("%w: no trusted root of the administrator fabric", errJCMParse)
 	}
 	return nil
 }
 
-// run performs the stages to their end (StartJCMTrustVerification
-// :45-61) and returns the failure, Success when none.
-func (t *jcmTrust) run(ctx context.Context) jcm.Failure {
-	t.start(ctx, jcm.StageIdle)
-	if !t.done {
-		return jcm.Failure{Stage: jcm.StageError, Result: jcm.InternalError}
-	}
-	return t.failure
-}
-
-// start builds the machine and finishes the completed stage — chip's
-// TrustVerificationStageFinished(kIdle) at the start (:53).
-func (t *jcmTrust) start(ctx context.Context, completed jcm.Stage) {
-	last := completed
-	t.machine = &jcm.Machine{
-		Next: nextJCMStage,
-		Progress: func(s jcm.Stage, r jcm.Result) {
-			last = s
-			if t.opts != nil && t.opts.Progress != nil {
-				t.opts.Progress(context.WithoutCancel(ctx), s, r)
-			}
-		},
-		Complete: func(r jcm.Result) { t.done, t.failure = true, jcm.Failure{Stage: last, Result: r} },
-	}
-	t.machine.Perform = func(s jcm.Stage) {
-		if t.perform != nil {
-			t.perform(ctx, s)
-			return
-		}
-		t.performStage(ctx, s)
-	}
-	t.machine.Finished(completed, jcm.Success)
-}
-
-// nextJCMStage is GetNextTrustVerificationStage (:476-501).
-func nextJCMStage(s jcm.Stage) jcm.Stage {
-	switch s {
-	case jcm.StageIdle:
-		return jcm.StageVerifyingAdministratorInformation
-	case jcm.StageVerifyingAdministratorInformation:
-		return jcm.StagePerformingVendorIDVerification
-	case jcm.StagePerformingVendorIDVerification:
-		return jcm.StageAskingUserForConsent
-	case jcm.StageAskingUserForConsent:
-		return jcm.StageComplete
-	default:
-		return jcm.StageError
-	}
-}
-
-// performStage is PerformTrustVerificationStage (:443-474).
-func (t *jcmTrust) performStage(ctx context.Context, s jcm.Stage) {
-	t.machine.Run(s, func() jcm.Result {
-		switch s {
-		case jcm.StageVerifyingAdministratorInformation:
-			return t.verifyAdministratorInformation()
-		case jcm.StagePerformingVendorIDVerification:
-			return t.performVendorIDVerification(ctx)
-		case jcm.StageAskingUserForConsent:
-			return t.askUserForConsent(ctx)
-		case jcm.StageComplete:
-			return jcm.Success
-		default:
-			return jcm.InternalError
+// run verifies the administrator parse found: its own information, its vendor
+// id, the host's consent, in connectedhomeip's order
+// (DeviceCommissioner.cpp:476-501 at 043d5633, GetNextTrustVerificationStage).
+// The error is [jcm.Run]'s.
+func (t *jcmTrust) run(ctx context.Context) error {
+	return jcm.Run(ctx, []jcm.Step{
+		{Stage: jcm.StageVerifyingAdministratorInformation, Do: t.verifyAdministratorInformation},
+		{Stage: jcm.StagePerformingVendorIDVerification, Do: t.performVendorIDVerification},
+		{Stage: jcm.StageAskingUserForConsent, Do: t.askUserForConsent},
+	}, func(s jcm.Stage, r jcm.Result) {
+		if t.opts.Progress != nil {
+			t.opts.Progress(context.WithoutCancel(ctx), s, r)
 		}
 	})
 }
 
-// verifyAdministratorInformation: a valid endpoint and fabric index and a
-// NOC with the administrator CAT (VerifyAdministratorInformation
-// :367-398).
-func (t *jcmTrust) verifyAdministratorInformation() jcm.Result {
+// verifyAdministratorInformation checks the endpoint, the fabric index and that
+// the NOC carries an administrator CAT, in that order
+// (DeviceCommissioner.cpp:367-398 at 043d5633, VerifyAdministratorInformation).
+func (t *jcmTrust) verifyAdministratorInformation(context.Context) (jcm.Result, error) {
 	switch {
-	case t.info.AdminEndpointID == jcm.InvalidEndpointID: // :371-375
-		return jcm.InvalidAdministratorEndpointID
-	case t.info.AdminFabricIndex == 0: // :377-381
-		return jcm.InvalidAdministratorFabricIndex
+	case t.info.AdminEndpointID == jcm.InvalidEndpointID:
+		return jcm.InvalidAdministratorEndpointID, nil
+	case t.info.AdminFabricIndex == 0:
+		return jcm.InvalidAdministratorFabricIndex, nil
 	}
-	noc, err := mattercert.Decode(t.info.AdminNOC) // :383-390
-	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags, func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
-		return jcm.InvalidAdministratorCAT
+	noc, err := mattercert.Decode(t.info.AdminNOC)
+	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags(), func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
+		return jcm.InvalidAdministratorCAT, nil //nolint:nilerr // the result says what the NOC lacks, whether it decodes or not
 	}
-	return jcm.Success
+	return jcm.Success, nil
 }
 
-// performVendorIDVerification verifies the administrator fabric's vendor
-// id (PerformVendorIDVerificationProcedure :416-428,
-// ContinueAfterVendorIDVerification :75-85).
-func (t *jcmTrust) performVendorIDVerification(ctx context.Context) jcm.Result {
-	var lookup jcm.TrustAnchorLookup
-	if t.opts != nil {
-		lookup = t.opts.TrustAnchors
+// performVendorIDVerification verifies the administrator fabric's vendor id
+// (DeviceCommissioner.cpp:416-428 at 043d5633,
+// PerformVendorIDVerificationProcedure). Without a trust anchor lookup it
+// fails closed, before the device is asked to sign (R2-P6-sec-1850).
+func (t *jcmTrust) performVendorIDVerification(ctx context.Context) (jcm.Result, error) {
+	if t.opts.TrustAnchors == nil {
+		return jcm.VendorIDVerificationFailed, jcm.ErrNoTrustAnchor
 	}
-	if lookup == nil {
-		// Fail closed, before the device is asked to sign (R2-P6-sec-1850).
-		t.cause = jcm.ErrNoTrustAnchor
-		return jcm.VendorIDVerificationFailed
+	if err := jcm.VerifyVendorID(ctx, t.signer, &t.info, t.opts.TrustAnchors, nil); err != nil {
+		return jcm.VendorIDVerificationFailed, err
 	}
-	if err := jcm.VerifyVendorID(ctx, t.signer, &t.info, lookup, nil); err != nil {
-		t.cause = err
-		return jcm.VendorIDVerificationFailed
-	}
-	return jcm.Success
+	return jcm.Success, nil
 }
 
-// askUserForConsent asks the host (AskUserForConsent :430-441,
-// ContinueAfterUserConsent :63-73).
-func (t *jcmTrust) askUserForConsent(ctx context.Context) jcm.Result {
-	if t.opts == nil || t.opts.Consent == nil {
-		return jcm.TrustVerificationDelegateNotSet
+// consentAnswer is what the host's Consent returned.
+type consentAnswer struct {
+	ok  bool
+	err error
+}
+
+// result is what the answer makes of the stage.
+func (a consentAnswer) result() (jcm.Result, error) {
+	switch {
+	case a.err != nil:
+		return jcm.InternalError, a.err
+	case !a.ok:
+		return jcm.UserDeniedConsent, nil
+	}
+	return jcm.Success, nil
+}
+
+// askUserForConsent asks the host (DeviceCommissioner.cpp:430-441 at 043d5633,
+// AskUserForConsent) with the fail-safe kept armed. It ends with the first of
+// the host's answer, the end of ctx and the end of the fail-safe: a fail-safe
+// that can be kept no longer fails this stage, not a later step.
+//
+// Consent runs on a goroutine, so that the stage ends at once even when it does
+// not; its context ends with the stage, and an answer after that is logged and
+// dropped.
+func (t *jcmTrust) askUserForConsent(ctx context.Context) (jcm.Result, error) {
+	if t.opts.Consent == nil {
+		return jcm.TrustVerificationDelegateNotSet, nil
 	}
 	var lapsed <-chan error
 	if t.keepArmed != nil {
 		stop, l, err := t.keepArmed(ctx)
 		if err != nil {
-			t.cause = err
-			return jcm.InternalError
+			return jcm.InternalError, err
 		}
 		defer stop()
 		lapsed = l
 	}
-	// Consent runs on a goroutine of its own, so the stage ends with ctx
-	// even when the host's function does not; its late answer is dropped.
-	type answer struct {
-		ok  bool
-		err error
-	}
-	answered := make(chan answer, 1)
+	asked, end := context.WithCancel(ctx)
+	defer end()
+	answered := make(chan consentAnswer)
 	go func() {
-		ok, err := t.opts.Consent(ctx, t.info)
-		answered <- answer{ok, err}
+		ok, err := t.opts.Consent(asked, t.info)
+		answer := consentAnswer{ok, err}
+		select {
+		case answered <- answer:
+		case <-asked.Done():
+			late, _ := answer.result()
+			t.logger().InfoContext(asked, "matter.controller.commissioning.consent_dropped", slog.String("result", late.String()), slog.Any("err", err))
+		}
 	}()
 	select {
 	case a := <-answered:
-		switch {
-		case a.err != nil:
-			t.cause = a.err
-			return jcm.InternalError
-		case !a.ok:
-			return jcm.UserDeniedConsent
-		}
-		return jcm.Success
+		return a.result()
 	case <-ctx.Done():
-		t.cause = ctx.Err()
-		return jcm.InternalError
+		return jcm.InternalError, ctx.Err()
 	case err := <-lapsed:
-		// The fail-safe can be kept no longer: the stage fails now, not a
-		// later step (Fable read F5).
-		t.cause = err
-		return jcm.InternalError
+		return jcm.InternalError, err
 	}
 }
 
-// flowSigner sends SignVIDVerificationRequest over the commissioning
-// session; the session's attestation challenge is the flow's
-// (VendorIdVerificationClient.cpp:145-162, :178-179).
+// flowSigner sends SignVIDVerificationRequest over the commissioning session,
+// whose attestation challenge the flow holds.
 type flowSigner struct{ f *flow }
 
 // SignVIDVerification implements [jcm.Signer].

@@ -17,9 +17,9 @@
 #     the chip-tool suite over one interactive session. The Go-TH leg
 #     (TestGoCertificationCases) is left to the gocert job.
 #   - gocert: the Go-TH leg (`make chiptool-gocert`), matter.js's cert cases
-#     with the Go controller as TH and as DUT, in three groups by family
-#     (GOFABRIC_GOCERT): gocert-cadmin, gocert-dd and gocert-rest, one
-#     runner each — the cases share the daemon's fixed port, so they run
+#     with the Go controller as TH and as DUT, in four groups
+#     (GOFABRIC_GOCERT): gocert-cadmin, gocert-dd and gocert-rest by family,
+#     and gocert-image, the cases that need the CHIP image, one runner each — the cases share the daemon's fixed port, so they run
 #     in parallel only across runners. TestWorkflowGoCertGroups holds the
 #     groups to a partition of the golden file's families.
 #   - chiptool-control: the CONTROL LEG. The same image, the same runner
@@ -334,7 +334,7 @@ jobs:
             "core-su=SU"
             "core-idm=IDM"
             "core-ace=ACE,ACL,OPCREDS,CGEN"
-            "core-rest=DESC,BINFO,BRBINFO,GRPKEY,DT,RR,SM,TIMESYNC,TIMESYNCFULL,DLOG,ICDM,ICDB,BDX,BIND,FLABEL,ULABEL,LCFG,LTIME,LUNIT,DGSW,DGETH,DGWIFI,ACT,PSCFG,ECOINFO,MESS"
+            "core-rest=DESC,BINFO,BRBINFO,GRPKEY,DT,RR,SM,TIMESYNC,TIMESYNCFULL,DLOG,ICDM,ICDB,BDX,BIND,FLABEL,ULABEL,LCFG,LTIME,LUNIT,DGSW,DGETH,DGWIFI,ACT,PSCFG,MESS"
             "commissioning=SC,DA,DD,CNET,CNETWIFI,CGENTC,G,GC"
             "commissioning-cadmin=CADMIN"
             "app-lights=OO,LVL,I,S,SWTCH,BOOL,BOOLCFG,OCC,ILL,PRS,ACS,TMP,RH,FLW,CDOCONC,CMOCONC,FLDCONC,NDOCONC,OZCONC,PMHCONC,RNCONC,TVOCCONC,AIRQUAL,PMICONC,PMKCONC,SOIL"
@@ -346,6 +346,7 @@ jobs:
             "app-tls=TLSCERT,TLSCLIENT"
             "app-camera=WEBRTCP,WebRTCP,AVSM,AVSUM,ZONEMGMT,PAVST,PAVSTI,CHIME"
             "app-jointfabric=JFADMIN,JFDS"
+            "app-fabricsync=ECOINFO,CCTRL,MCORE_FS"
             "long=DGGEN"
             "thread=TBRM,DGTHREAD,THNETDIR"
           )
@@ -537,15 +538,20 @@ jobs:
   # the Go controller as TH, read mirrored, and as DUT. Each case starts a
   # fresh reference daemon on the fixed port 5540, so the cases of one
   # runner run one after the other, and the leg is split across runners by
-  # family (GOFABRIC_GOCERT, gocert_test.go). The three groups, measured
+  # family (GOFABRIC_GOCERT, gocert_test.go). The groups by family, measured
   # on a runner (run 43707934752, 2026-11-15): CADMIN 1134 s, whose cases
   # wait out commissioning windows; DD, SC, BDX and BIND 586 s; the rest
   # 733 s. The rest group is an exclusion, so a new family joins it without
-  # an edit here; TestWorkflowGoCertGroups holds the three to a partition
-  # of the golden file's families. A matrix job cannot be a required check
+  # an edit here. gocert-image has the cases whose TH or script is chip's own
+  # (goCertCase.image; TC-DA-1.4 alone commissions a hundred apps, one after
+  # the other); it is not measured yet. TestWorkflowGoCertGroups holds the
+  # four to a partition of the leg's cases, TestGoCertImageGroup the last to
+  # the cases that need the image. A matrix job cannot be a required check
   # (its check names are the expanded ones); the gate below holds it.
   gocert:
-    name: Go-TH certification cases (${{ matrix.group }})
+    # update_fixtures: the counts are written instead of checked, so the jobs
+    # of such a run carry a name of their own, as chip-families' do.
+    name: Go-TH certification cases (${{ matrix.group }})${{ github.event.inputs.update_fixtures == 'true' && ' (fixture update)' || '' }}
     needs: changes
     # A release pull request in release shape reads this job's verdict on
     # its base commit instead (job long-on-base, issue 632).
@@ -564,9 +570,11 @@ jobs:
           - group: gocert-cadmin
             families: "CADMIN"
           - group: gocert-dd
-            families: "DD,SC,BDX,BIND"
+            families: "DD,SC,BDX,BIND,-SC/3.5"
           - group: gocert-rest
-            families: "-CADMIN,-DD,-SC,-BDX,-BIND"
+            families: "-CADMIN,-DD,-SC,-BDX,-BIND,-CAMERA-GO,-WEBRTCR,-DA/1.4,-DA/1.8,-DA/1.9"
+          - group: gocert-image
+            families: "CAMERA-GO,WEBRTCR,DA/1.4,DA/1.8,DA/1.9,SC/3.5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -593,10 +601,10 @@ jobs:
           grep -q '^deny-interfaces=docker0$' /etc/avahi/avahi-daemon.conf
           sudo systemctl restart avahi-daemon
           systemctl is-active dbus avahi-daemon
-      # CAMERA-GO starts CHIP's camera app from the harness image
-      # (gocert_camera_test.go); its family is in the rest group.
+      # The group's cases start chip's apps and scripts from the harness
+      # image.
       - name: pull the pinned CHIP image
-        if: matrix.group == 'gocert-rest'
+        if: matrix.group == 'gocert-image'
         run: make chiptool-image
       # A skip is a case not run, and in CI it would be a silent green, so
       # the run is checked for every one: the leg's own (no multicast for
@@ -611,6 +619,8 @@ jobs:
       - name: Go-TH cases
         env:
           GOFABRIC_GOCERT: ${{ matrix.families }}
+          # Read by the make target: the run rewrites the counts of its cases.
+          GOCERT_ARGS: ${{ github.event.inputs.update_fixtures == 'true' && '-update-chip-cases' || '' }}
         run: |
           set -o pipefail
           make chiptool-gocert CHIPTOOL_TIMEOUT=40m 2>&1 | tee /tmp/gocert.log
@@ -623,12 +633,30 @@ jobs:
             echo "::error::the Go-TH certification leg reported no PASS line; no case ran"
             exit 1
           fi
+      # As the chip-families job uploads its groups', for
+      # `make chiptool-fixtures-apply`: the golden file of the cases that passed.
+      - name: name the commit the fixtures were made at
+        if: always() && github.event.inputs.update_fixtures == 'true'
+        run: |
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
+            '{commit: $commit, run: $run}' > internal/chiptool/testdata/fixture-run.json
+      - name: upload rewritten fixtures
+        if: always() && github.event.inputs.update_fixtures == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-fixtures-${{ matrix.group }}
+          path: |
+            internal/chiptool/testdata/chip-cases.golden.json
+            internal/chiptool/testdata/fixture-run.json
+          if-no-files-found: error
       - name: upload logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gocert-logs-${{ matrix.group }}
-          path: /tmp/gocert.log
+          path: |
+            /tmp/gocert.log
+            bin/chip-harness/logs
           if-no-files-found: ignore
 
   chiptool-control:
@@ -829,6 +857,12 @@ jobs:
             echo "::error::the certification families skipped themselves; the harness was not usable"
             exit 1
           fi
+      # What `make chiptool-fixtures-apply` compares the artefact with.
+      - name: name the commit the fixtures were made at
+        if: always() && github.event.inputs.update_fixtures == 'true'
+        run: |
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" \
+            '{commit: $commit, run: $run}' > internal/chiptool/testdata/fixture-run.json
       - name: upload rewritten fixtures
         if: always() && github.event.inputs.update_fixtures == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -841,6 +875,7 @@ jobs:
             internal/chiptool/testdata/pics
             internal/chiptool/testdata/pics-*
             internal/chiptool/testdata/chip-cases.golden.json
+            internal/chiptool/testdata/fixture-run.json
             docs/certifiability.md
           if-no-files-found: error
       - name: upload case logs
@@ -1037,6 +1072,7 @@ jobs:
               "Go-TH certification cases (gocert-cadmin)"
               "Go-TH certification cases (gocert-dd)"
               "Go-TH certification cases (gocert-rest)"
+              "Go-TH certification cases (gocert-image)"
             )
             while IFS= read -r group; do
               if [ "$group" = "long" ]; then continue; fi

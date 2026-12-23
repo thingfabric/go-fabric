@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -9,8 +9,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestParseTCPFlag mirrors matter.js NetworkServer.ts:261-272
-// resolveTcpConfig: true → both, false / unset → none, else the roles.
+// TestParseTCPFlag mirrors matter.js NetworkServer.ts:276-291
+// resolveTcpConfig (at effbe2151): true → both, false / unset → none, else the roles.
 func TestParseTCPFlag(t *testing.T) {
 	cases := map[string]node.TCPConfig{
 		"true":               {Incoming: true, Outgoing: true},

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -20,13 +20,13 @@ import (
 // R2-P3-lan-dev-02). matter.js routes only a PBKDFParamRequest or a Sigma1
 // that opens an exchange to its PASE and CASE servers
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :132 at
-// db91886c) and reserves no id before the session
+// effbe2151) and reserves no id before the session
 // (SessionManager.ts:627-644).
 //
 // Such a message is acknowledged and no more: no StatusReport, no counted
 // PASE failure (review II, R2-P4-cert-02, owner decision 70). matter.js hands
 // every other opening message to the base handler, which throws
-// (SecureChannelProtocol.ts:138-139, :36-51 at db91886c), and the exchange
+// (SecureChannelProtocol.ts:138-139, :36-51 at effbe2151), and the exchange
 // manager only logs the error (ExchangeManager.ts:485-489, :547-558): no
 // report, and the standalone acknowledgement follows from the ack timer the
 // exchange armed when it took the message (MessageExchange.ts:566-573,
@@ -54,7 +54,7 @@ func TestCASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 		var built atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			built.Add(1)
-			return NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 1))
+			return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 1}})
 		})
 		r.b.AttachCaseHandlerProvider(provider)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
@@ -109,7 +109,7 @@ func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnASharedHandler(t *test
 		r := newUnsecuredRig(t)
 		var made atomic.Int32
 		factory := newVerifierFactory(t, &made)
-		a := NewPaseAdapterWithFactory(factory)
+		a := NewPaseAdapter(PaseConfig{Verifier: factory})
 		r.b.attachSharedPaseHandler(a)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 		_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
@@ -156,8 +156,8 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 		t.Parallel()
 		var rec releaseRecorder
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2001))
-			a.SetOnUnfinished(rec.release)
+			a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+			a.setOnUnfinished(rec.release)
 			return a
 		})
 		var evicted []HandshakeKey
@@ -178,8 +178,8 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 		t.Parallel()
 		var rec releaseRecorder
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2002))
-			a.SetOnUnfinished(rec.release)
+			a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 0x2002}})
+			a.setOnUnfinished(rec.release)
 			return a
 		})
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 8}
@@ -193,10 +193,10 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 	t.Run("an established session keeps its id", func(t *testing.T) {
 		t.Parallel()
 		var rec releaseRecorder
-		a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2003))
-		a.SetOnUnfinished(rec.release)
+		a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Verifier: caseTestVerifier{}, SessionID: 0x2003}})
+		a.setOnUnfinished(rec.release)
 		a.mu.Lock()
-		a.established, a.establishedSessionID = true, 0x2003
+		a.stage, a.session = caseEstablished, 0x2003
 		a.mu.Unlock()
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 9}
@@ -213,8 +213,8 @@ func TestPASEAdapterReturnsItsSessionIDWhenItsProviderDropsIt(t *testing.T) {
 	var rec releaseRecorder
 	provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 		a := newPaseAdapterWithVerifier(t)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 0x3001)
-		a.SetOnUnfinished(rec.release)
+		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 0x3001)
+		a.setOnUnfinished(rec.release)
 		return a
 	})
 	key := HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: 7}

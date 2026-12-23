@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
 import (
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -29,23 +32,24 @@ func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
 		gencommdef.SetRegulatoryConfigResponse{},
 		gencommdef.CommissioningCompleteResponse{DebugText: "ok"},
 		opcredsdef.AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: make([]byte, 64)},
-		core.CertificateChainResponse{Certificate: []byte{1}},
+		opcredsdef.CertificateChainResponse{Certificate: []byte{1}},
 		opcredsdef.CsrResponse{NocsrElements: []byte{1}, AttestationSignature: make([]byte, 64)},
-		core.NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: 1},
-		core.SignVidVerificationResponse{FabricIndex: 1, FabricBindingVersion: 1, Signature: make([]byte, 64)},
-		core.KeySetReadResponse{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 1, EpochStartTime0: start, EpochKey0: make([]byte, 16)}},
-		core.KeySetReadAllIndicesResponse{GroupKeySetIDs: []uint16{0, 1}},
-		core.AddGroupResponse{GroupID: 1},
-		core.ViewGroupResponse{GroupID: 1, GroupName: "Kitchen"},
-		core.GetGroupMembershipResponse{Capacity: 3, GroupList: []datatype.GroupID{1}},
-		core.RemoveGroupResponse{GroupID: 1},
-		core.LeaveGroupResponse{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}},
-		core.SceneStatusResponse{Command: scenesdef.CmdAddSceneResponse, GroupID: 1, SceneID: 2},
-		core.SceneStatusResponse{Command: scenesdef.CmdStoreSceneResponse, GroupID: 1, SceneID: 2},
-		core.ViewSceneResponse{GroupID: 1, SceneID: 2, SceneName: "evening"},
-		core.RemoveAllScenesResponse{GroupID: 1},
-		core.GetSceneMembershipResponse{GroupID: 1, HasList: true, SceneList: []uint8{2}},
-		core.CopySceneResponse{GroupFrom: 1, SceneFrom: 2},
+		opcredsdef.NocResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: ptrTo(datatype.FabricIndex(1))},
+		opcredsdef.SignVidVerificationResponse{FabricIndex: 1, FabricBindingVersion: 1, Signature: make([]byte, 64)},
+		gkmdef.KeySetReadResponse{GroupKeySet: gkmdef.GroupKeySetStruct{GroupKeySetId: 1, EpochKey0: spec.NullOf[[]byte](), EpochStartTime0: spec.ValueOf(start), EpochKey1: spec.NullOf[[]byte](), EpochStartTime1: spec.NullOf[uint64](), EpochKey2: spec.NullOf[[]byte](), EpochStartTime2: spec.NullOf[uint64]()}},
+		gkmdef.KeySetReadAllIndicesResponse{GroupKeySetIds: []uint16{0, 1}},
+		groupsdef.AddGroupResponse{GroupId: 1},
+		groupsdef.ViewGroupResponse{GroupId: 1, GroupName: "Kitchen"},
+		groupsdef.GetGroupMembershipResponse{Capacity: spec.ValueOf(uint8(3)), GroupList: []datatype.GroupID{1}},
+		groupsdef.RemoveGroupResponse{GroupId: 1},
+		groupcastdef.LeaveGroupResponse{GroupId: 1, Endpoints: []datatype.EndpointNumber{1}},
+		scenesdef.AddSceneResponse{GroupId: 1, SceneId: 2},
+		scenesdef.RemoveSceneResponse{GroupId: 1, SceneId: 2},
+		scenesdef.StoreSceneResponse{GroupId: 1, SceneId: 2},
+		scenesdef.ViewSceneResponse{GroupId: 1, SceneId: 2, TransitionTime: ptrTo(uint32(0)), SceneName: ptrTo("evening"), ExtensionFieldSetStructs: &[]scenesdef.ExtensionFieldSetStruct{}},
+		scenesdef.RemoveAllScenesResponse{GroupId: 1},
+		scenesdef.GetSceneMembershipResponse{GroupId: 1, Capacity: spec.NullOf[uint8](), SceneList: &[]uint8{2}},
+		scenesdef.CopySceneResponse{GroupIdentifierFrom: 1, SceneIdentifierFrom: 2},
 	} {
 		cluster, cmdID := r.ResponseCommand()
 		def := spec.Lookup(cluster)

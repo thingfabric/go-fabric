@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dclfetch
 
@@ -63,13 +63,13 @@ func TestFetch(t *testing.T) {
 		case strings.HasPrefix(r.URL.Path, "/dcl/pki/certificates/A/"):
 			body = map[string]any{"approvedCertificates": map[string]any{
 				"subject": "A", "subjectKeyId": colons(paaSKID), "schemaVersion": 0,
-				"certs": []map[string]any{{"pemCert": pemOf(secattestation.TestPAAFFF1Cert), "subjectKeyId": colons(paaSKID), "isRoot": true}},
+				"certs": []map[string]any{{"schemaVersion": 0, "pemCert": pemOf(secattestation.TestPAAFFF1Cert), "subjectKeyId": colons(paaSKID), "isRoot": true}},
 			}}
 		case strings.HasPrefix(r.URL.Path, "/dcl/pki/certificates/B/"):
 			// A root whose DER is not the stated key identifier's.
 			body = map[string]any{"approvedCertificates": map[string]any{
 				"subject": "B", "subjectKeyId": colons(strings.Repeat("AB", 20)), "schemaVersion": 0,
-				"certs": []map[string]any{{"pemCert": pemOf(secattestation.TestPAANoVIDCert), "subjectKeyId": colons(strings.Repeat("AB", 20)), "isRoot": true}},
+				"certs": []map[string]any{{"schemaVersion": 0, "pemCert": pemOf(secattestation.TestPAANoVIDCert), "subjectKeyId": colons(strings.Repeat("AB", 20)), "isRoot": true}},
 			}}
 		case r.URL.Path == "/dcl/vendorinfo/vendors":
 			body = map[string]any{"vendorInfo": []map[string]any{
@@ -78,7 +78,7 @@ func TestFetch(t *testing.T) {
 		case r.URL.Path == "/dcl/pki/all-certificates":
 			body = map[string]any{"certificates": []map[string]any{{
 				"schemaVersion": 0, "subjectKeyId": colons(cdSKID),
-				"certs": []map[string]any{{"pemCert": pemOf(cdDER), "subjectKeyId": colons(cdSKID)}},
+				"certs": []map[string]any{{"schemaVersion": 0, "pemCert": pemOf(cdDER), "subjectKeyId": colons(cdSKID)}},
 			}}}
 		default:
 			http.NotFound(w, r)

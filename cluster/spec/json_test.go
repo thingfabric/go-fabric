@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spec_test
 
@@ -233,11 +233,11 @@ func TestJSONRoundTripEveryDefinition(t *testing.T) {
 }
 
 // TestJSONChipToolFixtures: literal arguments of the CHIP YAML suites at
-// 6170af84 encode as their types say.
+// 043d5633 encode as their types say.
 func TestJSONChipToolFixtures(t *testing.T) {
 	t.Parallel()
 	binding := spec.AttributeField(bindingdef.Definition.Attribute(bindingdef.AttrBinding))
-	// src/app/tests/suites/TestBinding.yaml:65-70 (keys as the YAML spells them).
+	// src/app/tests/suites/TestBinding.yaml:65-70 at 043d5633 (keys as the YAML spells them).
 	n, err := spec.EncodeJSON(binding, json.RawMessage(`[
 		{"FabricIndex": 0, "Group": 1},
 		{"FabricIndex": 0, "Node": 1, "Endpoint": 1, "Cluster": 6},
@@ -309,8 +309,8 @@ func TestJSONRejects(t *testing.T) {
 		}
 	}
 	// A mandatory struct field: chip-tool's EnsureMemberExist message.
-	st := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 0, Name: "GroupKeySetID", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}}}}}
-	if _, err := spec.EncodeJSON(st, json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), `GroupKeySetID is required. Should be provided as {"groupKeySetID": value}`) {
+	st := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{{ID: 0, Name: "GroupKeySetID", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}}}}}
+	if _, err := spec.EncodeJSON(st, json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), `no GroupKeySetID; its key is "groupKeySetID"`) {
 		t.Errorf("missing member: %v", err)
 	}
 	// Decoding refuses a node of the wrong shape.

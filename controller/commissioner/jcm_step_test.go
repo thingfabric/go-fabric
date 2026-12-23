@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -146,7 +146,6 @@ func TestJointFabricStep(t *testing.T) {
 	fl, _ := newTestFlow(t, (&jfbDevice{f: f}).handle)
 	fl.opts.JointFabric = &JointFabricOptions{}
 	fl.initializeSteps()
-	fl.sortSteps()
 	names := make([]string, 0, len(fl.steps))
 	for _, s := range fl.steps {
 		names = append(names, s.name)

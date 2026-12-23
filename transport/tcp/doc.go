@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package tcp implements the Matter TCP transport: the length-framed
 // stream Matter uses for large payloads (Matter Core Specification
-// §4.3). A port of matter.js
+// §4.15). Its behaviour is that of matter.js
 // packages/protocol/src/transport/tcp/TcpChannel.ts (the per-connection
 // framing) and TcpTransport.ts (the listener, the dialer and the
 // connection registry).
 //
 // Framing: every Matter message is preceded by its length as a 4-byte
 // little-endian uint32 (TcpChannel.ts:31-36, FRAMING_HEADER_SIZE = 4 at
-// :29 at db91886c). The configured maximum payload size is MAX_TCP_MESSAGE_SIZE,
+// :29 at effbe2151). The configured maximum payload size is MAX_TCP_MESSAGE_SIZE,
 // the length prefix not counted, so a message may carry MaxPayloadSize
-// bytes (TcpChannel.ts:37-41 at db91886c); a larger send is refused
+// bytes (TcpChannel.ts:37-41 at effbe2151); a larger send is refused
 // (:116-120) and a larger announced length, or a zero one, closes the
-// connection (:241-256). The received bytes have no cap of their own: the
+// connection (:242-256). The received bytes have no cap of their own: the
 // header check bounds an incomplete message (:204).
 //
 // Listener (TcpTransport.ts:78-110): at most three connections per peer
@@ -28,7 +28,7 @@
 // timeout — and an accept that fails is retried rather than ending Serve.
 //
 // A connection is reliable ([Conn.Reliable] is true): the layers above
-// do not run MRP over it (matter.js Session.ts:355-356). Each
+// do not run MRP over it (matter.js Session.ts:368-370 at effbe2151). Each
 // connection's messages are handed to the handler in arrival order,
 // one at a time, each starting once its predecessor returned or
 // released its turn — the same contract as transport/udp ServeOrdered,

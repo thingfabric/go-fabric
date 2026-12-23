@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -22,7 +22,7 @@ import (
 
 // TestStoredNodeLabelParityMatterJS ports
 // packages/node/test/behaviors/basic-information/StoredNodeLabelTest.ts at
-// db91886c (#4995): a NodeLabel stored while the bound counted UTF-16 code
+// effbe2151 (#4995): a NodeLabel stored while the bound counted UTF-16 code
 // units — 11 × "日", 33 bytes — starts the node, is served cut to the 32
 // bytes it may hold, and is stored cut with the next write.
 func TestStoredNodeLabelParityMatterJS(t *testing.T) {
@@ -55,7 +55,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 // bytes) no longer stop node.New — the restore cuts the Label to its 16
 // bytes, as matter.js's datasource cuts a stored string at load
 // (packages/node/src/behavior/state/managed/Datasource.ts:149-165 at
-// db91886c, #4995) — and the list is served cut.
+// effbe2151, #4995) — and the list is served cut.
 func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

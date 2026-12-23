@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -296,12 +296,10 @@ func flatAt(raw json.RawMessage, depth int) bool {
 const termsAndConditionsRow = "BD-chip-GeneralCommissioning-TermsAndConditions"
 
 // termsAndConditions is node.Commissioning.TermsAndConditions under
-// --tc-required: version 1 with acknowledgement bit 1 required, the
-// values connectedhomeip's terms-and-conditions app is started with for
-// the CGEN cases (--tc-min-required-version 1
-// --tc-required-acknowledgements 1, TC_CGEN_2_5.py's CI arguments at
-// 043d5633) and the cases read back as PIXIT.CGEN.TCRevision and
-// PIXIT.CGEN.RequiredTCAcknowledgements. nil without the flag.
+// --tc-required: revision 1 and acknowledgement bit 0, what the CGEN cases
+// expect as PIXIT.CGEN.TCRevision and PIXIT.CGEN.RequiredTCAcknowledgements
+// (connectedhomeip's app in TC_CGEN_2_5.py's CI arguments at 043d5633). nil
+// without the flag.
 func termsAndConditions(f flags) *node.TermsAndConditions {
 	if !f.tcRequired {
 		return nil

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert_test
 
@@ -8,20 +8,20 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The DN rules of the matter.js pin db021da0 at the decoder: a
-// single-valued Matter attribute occurs at most once
-// (DistinguishedName.ts:242-246, :261-283 at db91886c — "Distinguished name
-// contains … more than once"), matter-vvs-id (tag 23) is decoded in every
-// operational certificate (definitions/operational.ts:64), so the NOC,
-// ICAC and RCAC checks can refuse it, and matter-firmware-signing-id (tag
-// 18) is decoded and counted as an RDN (OperationalCertificateVerifyTest.ts
-// :864-879 round-trips it).
+// The DN rules of matter.js at the decoder: a single-valued Matter
+// attribute occurs at most once (DistinguishedName.ts:242-246, :261-283 at
+// effbe2151 — "Distinguished name contains … more than once"), matter-vvs-id
+// (tag 23) is decoded in every operational certificate
+// (definitions/operational.ts:64), so the NOC, ICAC and RCAC checks can
+// refuse it, and matter-firmware-signing-id (tag 18) is decoded and counted
+// as an RDN (OperationalCertificateVerifyTest.ts :864-879 round-trips it).
 func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 	t.Parallel()
 	build := func(subject func(e *tlv.Encoder)) []byte {
@@ -60,7 +60,7 @@ func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !c.Subject.HasVVSID || c.Subject.MatterVVSID != 0x77 || len(c.Subject.Order) != 1 || c.Subject.Order[0] != 23 {
+		if !slices.Equal(c.Subject, mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 0x77}}) {
 			t.Fatalf("subject = %+v", c.Subject)
 		}
 	})
@@ -73,7 +73,7 @@ func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !c.Subject.HasFirmwareSigningID || c.Subject.MatterFirmwareSigningID != 0xFFFF_FFFF_FFFF_FFFF || len(c.Subject.Order) != 2 || c.Subject.Order[1] != 18 {
+		if !slices.Equal(c.Subject, mattercert.DistinguishedName{{Tag: mattercert.DNNodeID, ID: 1}, {Tag: mattercert.DNFirmwareSigningID, ID: 0xFFFF_FFFF_FFFF_FFFF}}) {
 			t.Fatalf("subject = %+v", c.Subject)
 		}
 	})

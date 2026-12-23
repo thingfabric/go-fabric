@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription_test
 
 // How a subscription reports events, held against matter.js
-// packages/node/src/node/server/ServerSubscription.ts at db021da0 (review
-// II, W2-conc-05 and W2-conc-04). matter.js has no test of its own for
-// these clauses at that commit (ServerSubscriptionTest.ts emits no event),
-// so each case names the source lines it holds:
+// packages/node/src/node/server/ServerSubscription.ts at effbe2151 (review
+// II, W2-conc-05 and W2-conc-04). ServerSubscriptionTest.ts covers events
+// where a failed update is sent again (:1775-1825); for the other clauses
+// each case names the source lines it holds:
 //
-//   - :401-409 #sendEventUrgently — urgency is the isUrgent flag of a
+//   - :404-412 #sendEventUrgently — urgency is the isUrgent flag of a
 //     request path that covers the event, wildcards included; the event's
 //     priority is not read.
-//   - :385-399 #handleAddedEvents — every event is owed (the lowest
+//   - :388-402 #handleAddedEvents — every event is owed (the lowest
 //     outstanding number); only an urgent one calls #prepareDataUpdate.
-//   - :454-478 #prepareDataUpdate — an update waits for
+//   - :458-482 #prepareDataUpdate — an update waits for
 //     max(lastUpdateTime + minIntervalFloor, deferredUntil).
-//   - :480-485 #startSendInterval — the send interval's pass takes what is
+//   - :484-489 #startSendInterval — the send interval's pass takes what is
 //     owed.
-//   - :539-555 #sendUpdate — the changed attributes and the owed events
-//     leave in one report; :569-584 a failed one owes both again.
+//   - :538-562 #sendUpdate — the changed attributes and the owed events
+//     leave in one report; :584-585, :629-644 a failed one owes both again.
 
 import (
 	"context"
@@ -53,10 +53,6 @@ type eventReportBench struct {
 	mu      sync.Mutex
 	now     time.Duration
 	reports []reportCall
-	// filtered makes the event reporter find nothing left to send for the
-	// subscriber, as the bridge's does when its access check drops every
-	// event: it sends nothing and says so.
-	filtered bool
 }
 
 // newEventReportBench subscribes with args. takePaths makes the event
@@ -71,7 +67,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 		b.reports = append(b.reports, reportCall{at: b.now, hook: "attribute", paths: paths})
 	}, nil)
 	b.m.SetEventSource(b.log)
-	subscription.HooksOf(b.m).SetEventsWithPaths(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
+	subscription.HooksOf(b.m).SetEventsWithPaths(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
 		call := reportCall{hook: "event"}
 		for _, ev := range events {
 			call.events = append(call.events, uint64(ev.Number))
@@ -84,13 +80,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		call.at = b.now
-		outcome := subscription.Sent
-		if b.filtered {
-			call.hook = "event, nothing sent"
-			outcome = subscription.NothingForSubscriber
-		}
 		b.reports = append(b.reports, call)
-		return outcome
 	})
 	sub, err := b.m.Subscribe(args)
 	if err != nil {
@@ -103,7 +93,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 
 // emit appends an event to the log and fans it out, as the bridge does.
 func (b *eventReportBench) emit(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, priority im.EventPriority) datatype.EventNumber {
-	n := b.log.AppendRecord(im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)}).Number
+	n := appended(b.log, im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)}).Number
 	b.m.OnEventFired(subscription.EventFiring{Path: mkEventPath(endpoint, cluster, event), Number: n, Priority: priority})
 	return n
 }

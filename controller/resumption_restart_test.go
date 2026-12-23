@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -24,7 +24,7 @@ import (
 // resumption records in its database, one per peer, so a controller
 // restarted on the same database resumes with a node instead of running a
 // full CASE (review II, R2-P5-port-06, F-db021da0-19; matter.js keeps one
-// persisted record per peer, SessionManager.ts:263, :988-1000 at db91886c).
+// persisted record per peer, SessionManager.ts:263, :988-1000 at effbe2151).
 func TestControllerResumesAcrossARestart(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})
@@ -46,7 +46,7 @@ func TestControllerResumesAcrossARestart(t *testing.T) {
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
 	var addr peer.Descriptor
 	run(func(ctx context.Context) error {
-		n, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		if err != nil {
 			return err
 		}

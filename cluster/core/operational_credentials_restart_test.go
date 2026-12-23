@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -84,11 +84,11 @@ func (c *crashingStore) SetSetting(ctx context.Context, key mstore.SettingKey, v
 	return c.write(func() error { return c.restartStore.SetSetting(ctx, key, value) })
 }
 
-func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	var idx datatype.FabricIndex
 	err := c.write(func() error {
 		var err error
-		idx, err = c.restartStore.AddFabric(ctx, rec)
+		idx, err = c.restartStore.AddFabric(ctx, rec, held...)
 		return err
 	})
 	return idx, err
@@ -170,7 +170,7 @@ func addNOCWrites(t *testing.T, open func(*testing.T) restartStore) int {
 // fail-safe would have rolled back. Both references keep the new fabric
 // pending until CommissioningComplete (matter.js FailsafeContext.ts:145-147
 // at effbe2151, completeCommission → persistFabrics; chip
-// OperationalCredentialsCluster.cpp:507 at 6170af84,
+// OperationalCredentialsCluster.cpp:507 at 043d5633,
 // AddNewPendingFabricWithOperationalKeystore).
 func TestOpcreds_RestartBeforeCommissioningComplete_RevertsAddNOC(t *testing.T) {
 	t.Parallel()
@@ -512,7 +512,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			}
 			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fab.FabricIndex, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || nocAnswer(resp).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 			}
 			commitForTest(t, oc) // the upgrade marked the row committed

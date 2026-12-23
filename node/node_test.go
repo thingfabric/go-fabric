@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -25,11 +26,12 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
+	"thingfabric.dev/go-fabric/internal/storeimage"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -38,11 +40,18 @@ import (
 
 const testPasscode = 20202021
 
+// nodeDB is a node's database with its schemas (node.New).
+var nodeDB = storeimage.NewTemplate(store.Apply, sqlitestore.Apply)
+
 // openDB opens a file-backed SQLite database with the module's opener, as
-// the node opens its own file (node/store_path.go).
+// the node opens its own file (node/store_path.go), without waiting for the
+// disk. A new file has the node's tables already.
 func openDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	db, err := store.OpenSQLite(path)
+	if err := nodeDB.Create(path); err != nil && !errors.Is(err, fs.ErrExist) {
+		t.Fatal(err)
+	}
+	db, err := store.OpenSQLite(path, "synchronous(OFF)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,8 +150,8 @@ func uintList(v bridgetest.TLV) []uint64 {
 // holds a subscription over the CASE session that reports an Aggregator
 // change (the subscription manager, Reassemble). The subscription rides
 // CASE because a controller subscribes only to a commissioned peer
-// (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1038-1041
-// at db91886c).
+// (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1039-1042
+// at effbe2151).
 func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -294,12 +303,12 @@ func TestRunStopsWithTheContext(t *testing.T) {
 // (BD-Matter-EndpointID-Persistent); one removed keeps its reservation
 // across the restart and gets its number back, as a closed matter.js
 // endpoint does (packages/node/src/node/server/ServerEndpointInitializer.ts:
-// 67-69 at 862ad75f); one forgotten and added again gets a fresh one, as
+// 67-69 at effbe2151); one forgotten and added again gets a fresh one, as
 // the allocator never reissues a released number
 // (BD-Matter-EndpointNumber-Monotonic).
 //
 // matter.js's delete() erases the endpoint's storage
-// (packages/node/src/endpoint/Endpoint.ts:987-992).
+// (packages/node/src/endpoint/Endpoint.ts:961-966).
 func TestAggregatorAcrossRestart(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")
@@ -527,7 +536,7 @@ func TestConfigValidate(t *testing.T) {
 // TestEmptyNodeLabelIsTheProductName: a node configured without a
 // NodeLabel starts and serves its ProductName as the NodeLabel. Mirrors
 // matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts:68 at db91886c — setDefault("nodeLabel",
+// BasicInformationServer.ts:68 at effbe2151 — setDefault("nodeLabel",
 // state.productName).
 func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 	t.Parallel()
@@ -566,7 +575,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
 // erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
-// load, :109-130 assignNumber at db91886c). It replaces TestMarkComplete:
+// load, :109-130 assignNumber at effbe2151). It replaces TestMarkComplete:
 // v0.13.0 removed Aggregator.MarkComplete and the collection it enabled.
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()
@@ -605,9 +614,9 @@ func TestStoredNumbersSurviveAbsence(t *testing.T) {
 
 // TestBootReason: the node reports the configured BootReason, Unspecified
 // when unset as matter.js's (GeneralDiagnosticsServer.ts:417-420 at
-// db91886c); a start into the version the node's OTA requestor recorded as
+// effbe2151); a start into the version the node's OTA requestor recorded as
 // the update in progress is SoftwareUpdateCompleted, which keeps a lighting
-// OnOff server from applying StartUpOnOff (OnOffServer.ts:33-37, :324-329).
+// OnOff server from applying StartUpOnOff (OnOffServer.ts:33-39, :325-330).
 func TestBootReason(t *testing.T) {
 	t.Parallel()
 	startUpApplied := func(t *testing.T, n *node.Node) bool {
@@ -741,7 +750,7 @@ func TestAggregatorConcurrentAdds(t *testing.T) {
 
 // TestStartFailureLeavesTheNodeStartable: a Start that fails — its UDP
 // port held by another socket — leaves the node startable, as matter.js's
-// Node.start does (packages/node/src/node/Node.ts:113-128 at db91886c:
+// Node.start does (packages/node/src/node/Node.ts:114-129 at effbe2151:
 // the target state back to "offline", the error rethrown): the store New
 // opened stays usable, the Aggregator takes a device, and once the port
 // is free the second Start succeeds; an explicit Stop then makes a later
@@ -824,28 +833,28 @@ func TestAggregatorAfterStop(t *testing.T) {
 // GeneralDiagnostics NetworkInterfaces carries the root's network type —
 // Ethernet, WiFi for a Wi-Fi node: matter.js's fallback for an interface
 // the platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// db91886c), which every entry takes here, the module having no platform
+// effbe2151), which every entry takes here, the module having no platform
 // mapping (matter.js's Node.js platform types every interface Ethernet
 // unless configured, NodeJsNetwork.ts:195-202) — and IsOperational holds
 // for the interfaces the node's advertiser is restricted to, every
-// interface without a restriction (:496-503). Read over the host's own
+// interface without a restriction (GeneralDiagnosticsServer.ts:496-503). Read over the host's own
 // interfaces.
 func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 	t.Parallel()
-	read := func(t *testing.T, n *node.Node) []mattercore.NetworkInterfaceStruct {
+	read := func(t *testing.T, n *node.Node) spec.List[gendiagdef.NetworkInterface] {
 		t.Helper()
 		v, ok := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
-		return v.([]mattercore.NetworkInterfaceStruct)
+		return v.(spec.List[gendiagdef.NetworkInterface])
 	}
 	t.Run("an Ethernet node without a restriction", func(t *testing.T) {
 		t.Parallel()
 		n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
 		for _, e := range read(t, n) {
-			if e.InterfaceType != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
-				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.InterfaceType, e.IsOperational)
+			if e.Type != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
+				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.Type, e.IsOperational)
 			}
 		}
 	})
@@ -856,8 +865,8 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 		cfg.Network.MDNS = node.MDNSResponder{Interfaces: []string{"gf-absent0"}} // the node's own advertiser
 		n := newNode(t, cfg)
 		for _, e := range read(t, n) {
-			if e.InterfaceType != gendiagdef.InterfaceTypeWiFi || e.IsOperational {
-				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, not operational", e.Name, e.InterfaceType, e.IsOperational)
+			if e.Type != gendiagdef.InterfaceTypeWiFi || e.IsOperational {
+				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, not operational", e.Name, e.Type, e.IsOperational)
 			}
 		}
 	})

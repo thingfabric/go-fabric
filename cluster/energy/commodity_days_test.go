@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy_test
 
@@ -23,11 +23,11 @@ func undatedEntry(id uint32, start uint16) ct.DayEntryStruct {
 	return ct.DayEntryStruct{DayEntryId: id, StartTime: start, RandomizationOffset: ptrTo(int16(0)), RandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone)}
 }
 
-// TestCommodityTariffDays covers the day lookups the presets do not
-// reach: an individual day on today's date, a calendar period starting
-// today, day entries without a duration (up to the next entry, across
-// midnight, to the end of the day), and GetTariffComponent joining the
-// labels of several periods (Server.cpp:669-798, :1128-1181).
+// TestCommodityTariffDays covers the day lookups the presets do not reach: an
+// individual day on today's date, a calendar period starting today, day
+// entries without a duration (up to the next entry, across midnight, to the
+// end of the day), and GetTariffComponent joining the labels of several
+// periods (commodity-tariff-server.cpp:669-798, :1128-1181).
 func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	t.Parallel()
 	srv, clock := newTariff(t)
@@ -65,7 +65,8 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 		t.Errorf("CurrentDayEntry at 02:00 %+v", e)
 	}
 	// NextDayEntryDate is CurrentDayEntryDate plus the minutes the current
-	// entry has left from now (Server.cpp:1067): 01:00 + 8 h, not 10:00.
+	// entry has left from now (commodity-tariff-server.cpp:1067): 01:00 + 8
+	// h, not 10:00.
 	if read(t, srv, ct.AttrNextDayEntryDate) != today+10+(60+480)*60 {
 		t.Errorf("NextDayEntryDate %v", read(t, srv, ct.AttrNextDayEntryDate))
 	}
@@ -76,9 +77,10 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 20 {
 		t.Errorf("CurrentDayEntry at 23:30 %+v", e)
 	}
-	// The labels of the periods holding component 10, joined and cut at
-	// 128 characters; the day entry ids of the periods reached before the
-	// label filled up, sorted (the third period's are not: :1161-1165).
+	// The labels of the periods holding component 10, joined and cut at 128
+	// characters; the day entry ids of the periods reached before the label
+	// filled up, sorted (the third period's are not:
+	// commodity-tariff-server.cpp:1161-1165).
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	if err != nil {
 		t.Fatal(err)

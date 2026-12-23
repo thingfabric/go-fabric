@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
@@ -51,24 +51,18 @@ func TestEcdsaSignatureDERParityMatterJS(t *testing.T) {
 // certificate's DER form carries, tbs_der.go).
 func TestX509ExtensionsParityMatterJS(t *testing.T) {
 	t.Parallel()
-	if oids, err := mapEKU(nil); err != nil || len(oids) != 0 {
-		t.Errorf("no extended key usage: %v, %v", oids, err)
-	}
-	if _, err := buildExtendedKeyUsage(&CertificateExtensions{ExtendedKeyUsage: []uint8{1, 2}}); err != nil {
-		t.Errorf("known extended key usages: %v", err)
-	}
-	if _, err := buildExtendedKeyUsage(&CertificateExtensions{ExtendedKeyUsage: []uint8{99}}); err == nil {
-		t.Error("extended key usage 99 accepted")
-	}
-	for _, ext := range []CertificateExtensions{
-		{BasicConstraintsIsCA: true, BasicConstraintsHasPathLen: true, BasicConstraintsPathLen: 1},
-		{BasicConstraintsIsCA: false},
+	for _, x := range []Extension{
+		ExtendedKeyUsage(nil),
+		ExtendedKeyUsage{KeyPurposeServerAuth, KeyPurposeClientAuth},
+		BasicConstraints{IsCA: true, HasPathLen: true, PathLen: 1},
+		BasicConstraints{},
+		KeyUsageDigitalSignature,
 	} {
-		if _, err := buildBasicConstraints(&ext); err != nil {
-			t.Errorf("basic constraints %+v: %v", ext, err)
+		if _, err := x.derValue(); err != nil {
+			t.Errorf("%T%+v: %v", x, x, err)
 		}
 	}
-	if _, err := buildKeyUsage(&CertificateExtensions{KeyUsage: 0x01}); err != nil {
-		t.Errorf("key usage: %v", err)
+	if _, err := (ExtendedKeyUsage{99}).derValue(); err == nil {
+		t.Error("extended key usage 99 accepted")
 	}
 }

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package setup encodes Matter Onboarding Payloads per Matter Core
-// Specification 1.5.1 §5.1 (Manual Pairing Code) and §5.7 (QR Code
-// Onboarding Payload).
+// Specification 1.6.1 §5.1.4 (Manual Pairing Code) and §5.1.3 (QR
+// Code).
 //
 // Two outputs:
 //
 //   - [QRCode] returns the "MT:..." string. The bytes are a 88-bit
 //     little-endian struct (version, vendor_id, product_id,
 //     custom_flow, discovery_caps, discriminator, passcode,
-//     padding) base38-encoded with the alphabet from §5.7.4.
+//     padding) base38-encoded with the alphabet from §5.1.3.1.
 //
 //   - [ManualCode] returns the 11-digit decimal code with a Verhoeff
 //     check digit at position 11. The 4-bit upper discriminator and
@@ -28,7 +28,7 @@ import (
 )
 
 // DiscoveryCaps is the bitmap exposed in the QR onboarding payload
-// (Matter §5.7.4 RendezvousInformation). A node advertises ON_NETWORK
+// (Matter §5.1.1.4). A node advertises ON_NETWORK
 // (bit 2), and BLE (bit 1) beside it when it has a BLE radio
 // (node.Network.GATT, ADR 0031); Soft-AP is not served.
 type DiscoveryCaps uint8
@@ -45,7 +45,7 @@ const (
 )
 
 // Payload is the input to [QRCode]. Field bit-widths match Matter
-// §5.1.4.1.
+// §5.1.3.1.
 type Payload struct {
 	// Version is the onboarding payload format version. Matter 1.x
 	// defines exactly one (0); reserved 3 bits.
@@ -101,14 +101,14 @@ func (p Payload) Validate() error {
 // spelling there would be a copy of this package's own bit-width rule.
 const MaxDiscriminator = 0x0FFF
 
-// base38Alphabet is the 38-character set from Matter §5.7.4.
+// base38Alphabet is the 38-character set from Matter §5.1.3.1.
 const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 
 // QRCode encodes p into the "MT:..." onboarding string per Matter
-// §5.7. Errors out when p fails Validate, and refuses what matter.js's
+// §5.1.3.1. Errors out when p fails Validate, and refuses what matter.js's
 // encoder refuses: a version other than 0 and an invalid passcode
 // (QrPairingCodeSchema.validate, PairingCodeSchema.ts:279-286 at
-// db91886c, INVALID_PASSCODES :160-162). The vendor/product identity rules
+// effbe2151, INVALID_PASSCODES :160-162). The vendor/product identity rules
 // bind a code being read only (validateDecoded, :288-293): [DecodeQRCode]
 // applies them, the encoder does not.
 func QRCode(p Payload) (string, error) {
@@ -136,7 +136,7 @@ func qrCode(p Payload, check bool) (string, error) {
 
 // qrEncode packs a validated payload.
 func qrEncode(p Payload) (string, error) {
-	// Pack into a single 88-bit big.Int per §5.1.4.1, low-bit-first
+	// Pack into a single 88-bit big.Int per §5.1.3.1, low-bit-first
 	// allocation order (matches connectedhomeip's reference implementation
 	// `QRCodeSetupPayloadGenerator::payloadBase38Representation`).
 	bits := new(big.Int)
@@ -172,7 +172,7 @@ func qrEncode(p Payload) (string, error) {
 	}
 	code := qrPrefix + base38Encode(raw)
 	if len(code) > MaxQRCodeLength {
-		return "", fmt.Errorf("setup: encoded pairing code is too long: %d characters (max %d)", len(code), MaxQRCodeLength)
+		return "", fmt.Errorf("setup: the QR code has %d characters, at most %d are allowed", len(code), MaxQRCodeLength)
 	}
 	return code, nil
 }
@@ -184,9 +184,8 @@ func extraLen(e *Extra) int {
 	return len(e.Raw)
 }
 
-// base38Encode encodes b into Matter base38 per §5.7.4. Each pair of
-// input bytes produces 3 output characters; a trailing single byte
-// produces 2; an empty trailer produces nothing.
+// base38Encode encodes b into Matter base38 per §5.1.3.1. Three bytes
+// give 5 characters, two give 4, one gives 2.
 func base38Encode(b []byte) string {
 	var sb strings.Builder
 	// Process in groups of 3 bytes → 5 base38 characters.
@@ -227,7 +226,7 @@ func base38Encode(b []byte) string {
 // versionFlag is 0 here (vendor + product not embedded); [ManualCodeLong]
 // writes the 21-digit form that carries them. A trivial passcode is
 // refused, as matter.js's encoder refuses it (ManualPairingCodeSchema.validate,
-// PairingCodeSchema.ts:429-430 at db91886c).
+// PairingCodeSchema.ts:429-430 at effbe2151).
 func ManualCode(discriminator uint16, passcode uint32) (string, error) {
 	return manualCode(discriminator, passcode, nil, true)
 }
@@ -236,7 +235,7 @@ func ManualCode(discriminator uint16, passcode uint32) (string, error) {
 // the vendor and product id after the 10 digits of the short form and
 // sets the VID_PID_PRESENT bit of the first digit. Mirrors matter.js
 // ManualPairingCodeSchema.encodeInternal (PairingCodeSchema.ts:440-454 at
-// db91886c): the first digit is (discriminator >> 10) | 1 << 2, the vendor
+// effbe2151): the first digit is (discriminator >> 10) | 1 << 2, the vendor
 // and product id are five digits each, and the Verhoeff check digit
 // closes the code.
 func ManualCodeLong(discriminator uint16, passcode uint32, vendorID datatype.VendorID, productID uint16) (string, error) {
@@ -286,9 +285,8 @@ func manualCode(discriminator uint16, passcode uint32, vendorProduct *[2]uint16,
 	return tenDigits + string(rune('0'+check)), nil //nolint:gosec // G115: see above.
 }
 
-// verhoeffTable_d, verhoeffTable_p, verhoeffTable_inv are the permutation,
-// dihedral-multiplication, and inverse tables of the Verhoeff scheme
-// (Wikipedia: Verhoeff algorithm).
+// The tables of the Verhoeff scheme: D is the multiplication of the dihedral
+// group D5, P the permutation by position, Inv the inverse in D5.
 var (
 	verhoeffTableD = [10][10]int{
 		{0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
@@ -331,7 +329,7 @@ func verhoeffCheck(digits string) (int, error) {
 }
 
 // trivialPINs lists passcodes that are explicitly forbidden because they are
-// trivially guessable. Mirrors chip src/crypto/CHIPCryptoPAL.cpp
+// trivially guessable. Mirrors chip src/setup_payload/SetupPayload.cpp:83
 // IsValidSetupPIN repeated-digit and sequential-digit checks.
 var trivialPINs = [...]uint32{
 	0o0000000,
@@ -356,13 +354,14 @@ const passcodeRule = "zero, above 99999998 or one of the disallowed values"
 // text is logged and travels into a controller's diagnostics, and a
 // passcode on the disallowed list is still the passcode of a device that
 // ships with it. matter.js prints the value
-// (packages/types/src/schema/PairingCodeSchema.ts:183 at db91886c,
+// (packages/types/src/schema/PairingCodeSchema.ts:183 at effbe2151,
 // `Invalid passcode ${passcode}`); the departure is this text only.
 var errInvalidPasscode = errors.New("setup: invalid passcode: " + passcodeRule)
 
 // IsValidSetupPIN returns true when passcode is a legal Matter Setup PIN:
 // non-zero, within the 27-bit range 1..99999998, and not in the trivial-code
-// blacklist. Mirrors chip src/crypto/CHIPCryptoPAL.cpp IsValidSetupPIN.
+// blacklist. Mirrors chip PayloadContents::IsValidSetupPIN
+// (src/setup_payload/SetupPayload.cpp:83).
 func IsValidSetupPIN(passcode uint32) bool {
 	if passcode == 0 || passcode > 99999998 {
 		return false

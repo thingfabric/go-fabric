@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -22,7 +22,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -68,7 +67,7 @@ func decodeReportDataSuppressResponse(body []byte) (value, present bool, err err
 // — nothing dirty, or every dirty path was dropped by the ACL gate),
 // ships a ReportData with SuppressResponse present and false. Mirrors
 // matter.js packages/node/src/node/server/ServerSubscription.ts:947-958 at
-// db91886c (`suppressResponse: false` at :952); what the bridge does with
+// effbe2151 (`suppressResponse: false` at :952); what the bridge does with
 // the answer is TestKeepAliveStatusParity.
 func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 	t.Parallel()
@@ -110,21 +109,19 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		}))
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		const subID uint32 = 4242
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    peerNodeID,
-			exchangeID:          9,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		// Empty paths: no attribute survived the dirty-set / ACL gate, so
 		// report.Reports stays empty — the keepalive branch under test.
-		b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, nil)
+		b.reportSubscription(context.Background(), b.subscriptionByID(subID), nil)
 
 		if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
@@ -140,7 +137,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
+		plain, _, err := peerSess.Decrypt(&hdr, got[hdrLen:])
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}

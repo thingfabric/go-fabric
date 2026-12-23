@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright Project CHIP Authors, Apache-2.0.
 
 package jointfabric
 
@@ -48,7 +48,7 @@ func peerOf(fabric datatype.FabricIndex) context.Context {
 // command added later.
 func TestDatastoreCommandsAreTheAnchorFabrics(t *testing.T) {
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
-	d := newStore(t, &refreshSync{trackingSync: *newTrackingSync()})
+	d := newStore(t, &refreshSync{trackingSync: newTrackingSync()})
 	for id := range d.commandTable() {
 		if _, err := d.MatterInvoke(peerOf(2), id, nil); statusOf(err) != contract.StatusUnsupportedAccess {
 			t.Errorf("command 0x%02X without an anchor: %v", id, err)
@@ -106,7 +106,7 @@ func (p *keySetSync) FetchEndpointList(ctx context.Context, n datatype.NodeID) (
 func TestRefreshKeepsTheDatastoresKeys(t *testing.T) {
 	ctx := t.Context()
 	null := spec.Nullable[[]byte]{Null: true}
-	p := &keySetSync{refreshSync: &refreshSync{trackingSync: *newTrackingSync()}, ids: []uint16{5, 600}}
+	p := &keySetSync{refreshSync: &refreshSync{trackingSync: newTrackingSync()}, ids: []uint16{5, 600}}
 	p.keySet = func(id uint16) dsdef.DatastoreGroupKeySetStruct {
 		if id == 5 {
 			return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, EpochKey0: null, EpochKey1: null, EpochKey2: null}
@@ -116,7 +116,7 @@ func TestRefreshKeepsTheDatastoresKeys(t *testing.T) {
 	d := newStore(t, p)
 	key := make([]byte, 16)
 	key[0] = 0xAA
-	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
 	mustOK(t, d.AddPendingNode(ctx, 7, "n"))
 	mustOK(t, d.RefreshNode(ctx, 7))
 	list := d.GroupKeySetList()
@@ -133,7 +133,7 @@ func TestRefreshKeepsTheDatastoresKeys(t *testing.T) {
 // wiped tables.
 func TestRefreshAfterTheWipe(t *testing.T) {
 	ctx := t.Context()
-	p := &keySetSync{refreshSync: &refreshSync{trackingSync: *newTrackingSync()}, ids: []uint16{7}}
+	p := &keySetSync{refreshSync: &refreshSync{trackingSync: newTrackingSync()}, ids: []uint16{7}}
 	p.keySet = func(id uint16) dsdef.DatastoreGroupKeySetStruct {
 		return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: []byte("0123456789abcdef")}}
 	}
@@ -189,7 +189,7 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: anchor.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("AdministratorFabricIndex %d", got)
 	}
@@ -205,7 +205,7 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), next.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 5: {NOC: next.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 5 || d.AnchorFabricIndex() != 5 {
 		t.Fatalf("after the next anchor: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -234,7 +234,7 @@ func TestAdministratorFabricIndexAfterRestart(t *testing.T) {
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: anchor.noc}},
 	}
 	fx.a.AttachNode(table, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("before the restart: %d", got)
 	}
@@ -310,7 +310,7 @@ func (f *switchStore) SetSetting(ctx context.Context, key store.SettingKey, valu
 // success.
 func TestRefreshEndsOnARefusedSave(t *testing.T) {
 	ctx := t.Context()
-	r := &refreshSync{trackingSync: *newTrackingSync()}
+	r := &refreshSync{trackingSync: newTrackingSync()}
 	r.endpointsToFetch = []dsdef.DatastoreEndpointEntryStruct{{EndpointId: 1}}
 	st := &switchStore{}
 	d, err := NewDatastore(ctx, DatastoreConfig{Sync: r, Store: st, Key: "dev"})
@@ -319,7 +319,7 @@ func TestRefreshEndsOnARefusedSave(t *testing.T) {
 	st.fmu.Lock()
 	st.fail = true
 	st.fmu.Unlock()
-	if err := d.runRefresh(ctx, 5); !errors.Is(err, ErrStore) {
+	if err := d.runRefresh(ctx, &refresh{node: 5, turn: &turn{queue: &nodeQueue{}}}); !errors.Is(err, ErrStore) {
 		t.Fatalf("refresh over a refusing store: %v", err)
 	}
 }
@@ -327,18 +327,20 @@ func TestRefreshEndsOnARefusedSave(t *testing.T) {
 // TestAddGroupAndMergesAreBounded (R2-P6-bound-1113): AddGroup holds
 // GroupList to MaxGroups; a refresh whose node lists more ACL entries
 // than MaxACLs ends with ErrNoMemory before it writes a list to the node;
-// a datastore whose ACL table is full of other nodes' entries still
-// refreshes a further node within its own list.
+// with NodeACLList full of other nodes' entries a further node's refresh
+// ends with RESOURCE_EXHAUSTED before it writes the node a list without its
+// own entry (RefreshWithFullAclListDoesNotWriteNodeAcls,
+// TestJointFabricDatastore.cpp:2367 at 043d5633).
 func TestAddGroupAndMergesAreBounded(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
 	for i := range MaxGroups {
-		mustOK(t, d.AddGroup(ctx, dsdef.AddGroupRequest{GroupId: datatype.GroupID(i + 1)}))
+		mustOK(t, d.AddGroup(ctx, addGroup(uint16(i+1), nullU16())))
 	}
-	if err := d.AddGroup(ctx, dsdef.AddGroupRequest{GroupId: MaxGroups + 1}); !errors.Is(err, ErrNoMemory) {
+	if err := d.AddGroup(ctx, addGroup(MaxGroups+1, nullU16())); !errors.Is(err, ErrNoMemory) {
 		t.Fatalf("AddGroup past MaxGroups: %v", err)
 	}
-	r := &refreshSync{trackingSync: *newTrackingSync()}
+	r := &refreshSync{trackingSync: newTrackingSync()}
 	for i := range MaxACLs + 1 {
 		r.acls = append(r.acls, dsdef.DatastoreACLEntryStruct{ListId: uint16(i), AclEntry: viewCASE})
 	}
@@ -350,18 +352,20 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 	if len(d2.NodeACLList()) != 0 || r.syncedACLs != nil {
 		t.Fatalf("ACLs %d, pushed %d", len(d2.NodeACLList()), len(r.syncedACLs))
 	}
-	r3 := &refreshSync{trackingSync: *newTrackingSync()}
+	r3 := &refreshSync{trackingSync: newTrackingSync()}
 	r3.acls = []dsdef.DatastoreACLEntryStruct{{ListId: 1000, AclEntry: viewCASE}}
 	d3 := newStore(t, r3)
 	for i := range MaxACLs {
 		d3.t.ACLs = append(d3.t.ACLs, aclEntry{NodeID: datatype.NodeID(100 + uint64(i)), ListID: uint16(i), StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}})
 	}
 	mustOK(t, d3.AddPendingNode(ctx, 5, "n"))
-	mustOK(t, d3.RefreshNode(ctx, 5))
-	if n := len(d3.NodeACLList()); n != MaxACLs+1 {
-		t.Fatalf("%d ACL entries after the refresh of a further node", n)
+	if err := d3.RefreshNode(ctx, 5); statusOf(err) != contract.StatusResourceExhausted {
+		t.Fatalf("refresh of a further node: %v", err)
 	}
-	if nodes := d3.NodeList(); len(nodes) != 1 || nodes[0].CommissioningStatusEntry.State != stateCommitted {
+	if n := len(d3.NodeACLList()); n != MaxACLs || r3.syncedACLs != nil {
+		t.Fatalf("%d ACL entries, wrote %+v", n, r3.syncedACLs)
+	}
+	if nodes := d3.NodeList(); len(nodes) != 1 || nodes[0].CommissioningStatusEntry.State != statePending {
 		t.Fatalf("the further node: %+v", nodes)
 	}
 }
@@ -370,7 +374,8 @@ func TestAddGroupAndMergesAreBounded(t *testing.T) {
 // next list id is the lowest free one, never an id an entry holds.
 func TestNextListIDAtTheTop(t *testing.T) {
 	d := newStore(t, nil)
-	d.t.Bindings = []dsdef.DatastoreEndpointBindingEntryStruct{{ListId: 0}, {ListId: 0xFFFF}}
+	d.t.Bindings = make([]bindingEntry, 2)
+	d.t.Bindings[1].ListId = 0xFFFF
 	if got := d.nextListIDLocked(); got != 1 {
 		t.Fatalf("next list id %d", got)
 	}
@@ -454,7 +459,7 @@ func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
 		first <- err
 	}()
 	<-r.entered[0]
-	fx.a.OnFailSafeExpired(context.Background())
+	fx.a.OnFailSafeExpired(context.Background(), 3)
 	go func() {
 		_, err := fx.a.MatterInvoke(caseCtx(context.Background(), 3), AdministratorCmdAnnounce, announce(1))
 		second <- err
@@ -483,7 +488,7 @@ func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 	d := newStore(t, nil)
 	key := make([]byte, 16)
 	key[0] = 0xAA
-	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
+	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}))
 	mustOK(t, d.SetAnchorRootCA(ctx, []byte{1, 2, 3}))
 	keySets := func(ctx context.Context) int {
 		v, ok := d.MatterRead(ctx, dsdef.AttrGroupKeySetList)
@@ -546,7 +551,7 @@ func TestAnchorIsRecordedBeforeTheAttribute(t *testing.T) {
 	st.fail = true
 	st.fmu.Unlock()
 	fx.a.AttachNode(table, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 0 || d.AnchorFabricIndex() != 0 {
 		t.Fatalf("a refused save: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -574,7 +579,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), other.record(), old.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: old.noc}, 5: {NOC: other.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 || d.AnchorFabricIndex() != 4 {
 		t.Fatalf("anchor held: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -584,7 +589,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), other.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 5: {NOC: other.noc}},
 	}, fx.window)
-	a2.OnCommissioningComplete(ctx)
+	a2.OnCommissioningComplete(ctx, 3)
 	if got := a2.administratorFabricIndex(); got != 0 || d.AnchorFabricIndex() != 4 {
 		t.Fatalf("anchor gone: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -628,7 +633,7 @@ type wipingSync struct {
 	calls int
 }
 
-func (w *wipingSync) SyncGroupKeySet(ctx context.Context, _ datatype.NodeID, _ dsdef.DatastoreGroupKeySetStruct) error {
+func (w *wipingSync) SyncEndpointGroupID(ctx context.Context, _ datatype.NodeID, _ dsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	w.calls++
 	if w.calls == 1 {
 		_ = w.d.MatterDropFabric(ctx, 1)
@@ -636,24 +641,29 @@ func (w *wipingSync) SyncGroupKeySet(ctx context.Context, _ datatype.NodeID, _ d
 	return nil
 }
 
-// TestPushAfterTheWipeCallsNoPort (R2-P6-conc-1107 round 2): a push
-// collected before a wipe carries the removed fabric's key set to no node.
+// TestPushAfterTheWipeCallsNoPort (R2-P6-conc-1107 round 2): a sync planned
+// before a wipe carries the removed fabric's entry to no node.
 func TestPushAfterTheWipeCallsNoPort(t *testing.T) {
 	ctx := t.Context()
 	w := &wipingSync{trackingSync: newTrackingSync()}
 	d := newStore(t, w)
 	w.d = d
 	mustOK(t, d.SetAnchorFabricIndex(ctx, 1))
-	key := make([]byte, 16)
-	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
+	mustOK(t, d.AddGroup(ctx, addGroup(5, nullU16())))
 	d.mu.Lock()
-	d.t.NodeKeySets = []dsdef.DatastoreNodeKeySetEntryStruct{{NodeId: 7, GroupKeySetId: 5}, {NodeId: 8, GroupKeySetId: 5}}
+	d.t.EndpointGroupIDs = make([]groupEntry, 2)
+	for i := range d.t.EndpointGroupIDs {
+		e := &d.t.EndpointGroupIDs[i]
+		e.NodeId, e.EndpointId, e.GroupId, e.StatusEntry.State = 7, datatype.EndpointNumber(i), 5, stateCommitted
+	}
 	d.mu.Unlock()
-	key2 := make([]byte, 16)
-	key2[0] = 1
-	_ = d.UpdateGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key2}})
+	req := catUpdate(nullU16(), nullU16(), nil)
+	req.GroupId, req.FriendlyName = 5, spec.Nullable[string]{Value: "renamed"}
+	if err := d.UpdateGroup(ctx, req); !errors.Is(err, ErrNotFound) {
+		t.Errorf("UpdateGroup across the wipe = %v", err)
+	}
 	if w.calls != 1 {
-		t.Fatalf("%d SyncGroupKeySet calls; the push after the wipe reached the port", w.calls)
+		t.Fatalf("%d SyncEndpointGroupID calls; the sync after the wipe reached the port", w.calls)
 	}
 }
 

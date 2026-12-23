@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/node/NodePhysicalProperties.ts (matter.js) — pin lifts are followed function by function.
 
 package client
 
@@ -26,7 +28,7 @@ import (
 
 // Properties are a node's physical properties — matter.js
 // PhysicalDeviceProperties (packages/protocol/src/peer/PhysicalDeviceProperties.ts:32-61
-// at db91886c) as NodePhysicalProperties computes them from the image
+// at effbe2151) as NodePhysicalProperties computes them from the image
 // (packages/node/src/node/NodePhysicalProperties.ts:30-194). A pointer
 // field is nil while unknown.
 type Properties struct {
@@ -53,17 +55,30 @@ type Properties struct {
 
 // Medium is the part of the properties a peer's network profile is
 // selected by (client/peer.NetworkProfiles.ForPeer, NetworkProfile.ts:184-221
-// at db91886c).
+// at effbe2151).
 func (p Properties) Medium() peer.Medium {
 	m := peer.Medium{
-		SupportsThread: p.SupportsThread, SupportsWifi: p.SupportsWifi, SupportsEthernet: p.SupportsEthernet,
+		Thread:              networkInterface(p.SupportsThread, p.ThreadActive),
+		WiFi:                networkInterface(p.SupportsWifi, p.WifiActive),
+		Ethernet:            networkInterface(p.SupportsEthernet, p.EthernetActive),
 		RootEndpointServers: len(p.RootEndpointServerList),
-		ThreadActive:        p.ThreadActive, WifiActive: p.WifiActive, EthernetActive: p.EthernetActive,
 	}
 	if p.ThreadChannel != nil {
 		m.ThreadChannel = *p.ThreadChannel
 	}
 	return m
+}
+
+func networkInterface(supported bool, active *bool) peer.NetworkInterface {
+	ni := peer.NetworkInterface{Supported: supported}
+	switch {
+	case active == nil:
+	case *active:
+		ni.Link = peer.LinkUp
+	default:
+		ni.Link = peer.LinkDown
+	}
+	return ni
 }
 
 // Cluster and attribute ids the properties read: the generated
@@ -97,8 +112,6 @@ func (s *structure) computeProperties() Properties {
 	icd := readyCluster(root, icdmanagement.ClusterID)
 	p.IntermittentlyConnected = slices.Contains(p.RootEndpointServerList, icdmanagement.ClusterID)
 	if icd != nil {
-		// The owner reads IcdClient.litSupported as the LITS feature bit
-		// (NodePhysicalProperties.ts:33-35, :45).
 		// isLongIdleTimeOperating is IcdClient.litSupported — the LITS
 		// feature and specification 1.4.0 or later — and OperatingMode LIT
 		// (NodePhysicalProperties.ts:33-35, :45; IcdClient.ts:967-974).
@@ -132,9 +145,9 @@ func (s *structure) computeProperties() Properties {
 	return p
 }
 
-// inspectEndpoint is NodePhysicalProperties.ts:108-194: the device types of
-// every endpoint; the network, power and Thread properties of the endpoints
-// not behind an aggregator.
+// inspectEndpoint adds an endpoint and those below it to the properties.
+// Bridged endpoints give their device types only: network, power and Thread
+// are the bridge's own (NodePhysicalProperties.ts:108-194).
 func (s *structure) inspectEndpoint(ep *Endpoint, p *Properties, types map[datatype.DeviceTypeID]bool, behindAggregator bool) {
 	if d := readyCluster(ep, descriptor.ClusterID); d != nil {
 		if v, ok := d.cache.values[descriptor.AttrDeviceTypeList]; ok && isList(v) {
@@ -153,8 +166,9 @@ func (s *structure) inspectEndpoint(ep *Endpoint, p *Properties, types map[datat
 	}
 }
 
-// inspectNetwork: NetworkCommissioning's features (:116-128) and the
-// operational interfaces of GeneralDiagnostics (:130-141).
+// inspectNetwork: NetworkCommissioning's features and the operational
+// interfaces of GeneralDiagnostics (NodePhysicalProperties.ts:116-142 at
+// effbe2151).
 func inspectNetwork(ep *Endpoint, p *Properties) {
 	if nc := readyCluster(ep, networkcommissioning.ClusterID); nc != nil {
 		f := nc.injected.featureMap
@@ -192,9 +206,10 @@ func orBool(b *bool, v bool) *bool {
 	return &r
 }
 
-// inspectPower: PowerSource — wired and Active is mains, otherwise Active
-// or Unspecified is battery (:143-168; the else branch's condition holds
-// whenever the source is not wired).
+// inspectPower: PowerSource — wired and Active is mains; not wired, Active
+// and Unspecified are battery (NodePhysicalProperties.ts:144-170 at
+// effbe2151, whose further conditions hold for every source that is not
+// wired).
 func inspectPower(ep *Endpoint, p *Properties) {
 	ps := readyCluster(ep, powersource.ClusterID)
 	if ps == nil {
@@ -212,8 +227,9 @@ func inspectPower(ep *Endpoint, p *Properties) {
 	}
 }
 
-// inspectThread: ThreadNetworkDiagnostics — a sleepy end device
-// (:174-176), an active network and its PAN and channel (:177-183).
+// inspectThread: ThreadNetworkDiagnostics — a sleepy end device, and an
+// active network with its PAN and channel (NodePhysicalProperties.ts:172-187
+// at effbe2151).
 func inspectThread(ep *Endpoint, p *Properties) {
 	tnd := readyCluster(ep, threadDiagnostics)
 	if tnd == nil {
@@ -271,7 +287,8 @@ func readyCluster(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	return nil
 }
 
-// present: the value is there and not null (:101-103).
+// present: the value is there and not null
+// (NodePhysicalProperties.ts:101-103).
 func present(c *Cluster, attr datatype.AttributeID) bool {
 	v, ok := c.cache.values[attr]
 	return ok && v.El.Type != tlv.TypeNull
@@ -326,21 +343,18 @@ const (
 	maxCeiling          = 65535 * time.Second
 )
 
-// intervalBounds is PhysicalDeviceProperties.subscriptionIntervalBoundsFor
-// (PhysicalDeviceProperties.ts:64-177 at db91886c): an ICD's floor is 0,
-// announced only when the caller gave one (:107-115); the default floor is
-// 1 s for a Thread node before Matter 1.3 without a Generic Switch, else 0
-// (:116-128); the device ceiling by the node's kind (:130-137); an ICD's
-// IdleModeDuration is the default ceiling only when it is at least that
-// device ceiling (:138-140, doc :68-72) — a shorter one gets the device
-// ceiling with its jitter; an ICD's or the caller's ceiling is kept, at least
-// the floor (:151-157); a default one gets up to max(10 %, 10 s) of jitter,
-// whole seconds (:158-170); at most 65535 s (:171).
-func intervalBounds(p Properties, reqFloor, reqCeiling *time.Duration, rand func() float64, log *slog.Logger) (floor, ceiling time.Duration) {
-	hasFloor := reqFloor != nil
-	if hasFloor {
-		floor = *reqFloor
-	}
+// intervalBounds fills in the reporting interval a subscription asks for; a
+// bound the caller gave is kept, a ceiling at least at the floor. The default
+// floor is 0, but 1 s for a Thread node older than Matter 1.3 without a
+// Generic Switch. An ICD's floor is 0 in any case, and is sent only when the
+// caller gave one. The default ceiling follows from how the node is powered
+// and connected, or is an ICD's IdleModeDuration when that is no shorter; the
+// former is spread by a random share, a tenth of it or 10 s if that is more,
+// in whole seconds. No ceiling is above 65535 s. Mirrors matter.js
+// PhysicalDeviceProperties.subscriptionIntervalBoundsFor
+// (PhysicalDeviceProperties.ts:77-177 at effbe2151).
+func intervalBounds(p Properties, reqFloor, reqCeiling peer.Setting[time.Duration], rand func() float64, log *slog.Logger) (floor, ceiling time.Duration) {
+	floor, hasFloor := reqFloor.Get()
 	if p.IntermittentlyConnected && (!hasFloor || floor != floorICD) {
 		if hasFloor {
 			log.Info("matter.controller.client.icd_floor", slog.Duration("floor", floorICD))
@@ -367,7 +381,7 @@ func intervalBounds(p Properties, reqFloor, reqCeiling *time.Duration, rand func
 		deviceCeiling = ceilingWifi
 	}
 	// Mirrors matter.js packages/protocol/src/peer/PhysicalDeviceProperties.ts:138-140
-	// at db91886c (subscriptionIntervalBoundsFor, isIcdCeiling): an ICD's
+	// at effbe2151 (subscriptionIntervalBoundsFor, isIcdCeiling): an ICD's
 	// IdleModeDuration below the device ceiling would only let it report more
 	// often, so it gets the device ceiling instead.
 	isICDCeiling := p.IntermittentlyConnected && p.IdleModeDuration != nil && *p.IdleModeDuration >= deviceCeiling
@@ -375,11 +389,8 @@ func intervalBounds(p Properties, reqFloor, reqCeiling *time.Duration, rand func
 	if isICDCeiling {
 		def = min(*p.IdleModeDuration, maxCeiling)
 	}
-	explicit := reqCeiling != nil
-	ceiling = def
-	if explicit {
-		ceiling = *reqCeiling
-	}
+	ceiling = reqCeiling.Or(def)
+	_, explicit := reqCeiling.Get()
 	if !isICDCeiling && ceiling < def {
 		log.Debug("matter.controller.client.ceiling_below_default", slog.Duration("ideal", def), slog.Duration("ceiling", ceiling))
 	}

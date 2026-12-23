@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -38,7 +38,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 	respID := newTestIdentity(t, 0xBBBB, respFabricID, ipk)
 
 	initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
-	responder := NewResponder(respID, respVerifier, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: respVerifier, SessionID: 0x2001})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -58,7 +58,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 
 // TestProcessSigma3_FabricIDMatch_Succeeds asserts that an honest
 // round-trip completes when the peer NOC subject fabric-id matches the
-// responder-selected fabric. Mirrors matter.js CaseServer.ts:304 where
+// responder-selected fabric. Mirrors matter.js CaseServer.ts:314 where
 // a matching fabricId passes through to session creation.
 func TestProcessSigma3_FabricIDMatch_Succeeds(t *testing.T) {
 	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2A})
@@ -71,7 +71,7 @@ func TestProcessSigma3_FabricIDMatch_Succeeds(t *testing.T) {
 // responder rejects a peer whose NOC subject fabric-id differs from the
 // responder-selected fabric, even though the NOC chain verifies. This
 // is the defense-in-depth check matter.js applies at
-// CaseServer.ts:304-306 (`fabric.fabricId !== peerFabricId`).
+// CaseServer.ts:313-315 at effbe2151 (`fabric.fabricId !== peerFabricId`).
 func TestProcessSigma3_FabricIDMismatch_Rejected(t *testing.T) {
 	err := runSigma3WithResponderVerifier(t, 0x2A, fabricIDVerifier{fabricID: 0x2B})
 	if !errors.Is(err, ErrFabricIDMismatch) {

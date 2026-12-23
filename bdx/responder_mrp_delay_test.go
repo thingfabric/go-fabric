@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bdx_test
 
@@ -33,7 +33,7 @@ func (p *delayPipe) got() *time.Duration {
 
 // The responder sets the scope's additionalMrpDelay, else its own default,
 // as the exchange's peerAdditionalMrpDelay before it answers the Init
-// (matter.js BdxProtocol.ts:139-142 at db91886c); without either the
+// (matter.js BdxProtocol.ts:227-229 at effbe2151); without either the
 // exchange keeps its own.
 func TestResponder_SetsTheExchangeMrpDelay(t *testing.T) {
 	t.Parallel()
@@ -68,7 +68,7 @@ func TestResponder_SetsTheExchangeMrpDelay(t *testing.T) {
 				defer close(done)
 				r.HandleExchange(ctx, testPeer, bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: payload}, ex)
 			}()
-			m := bdx.NewMessenger(a, time.Second)
+			m := bdx.NewMessenger(a, nil, time.Second)
 			if _, _, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil {
 				t.Fatalf("accept: %v", err)
 			}

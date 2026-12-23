@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -186,7 +186,7 @@ func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 // TestClusterServersBridgedNodeHostTypeListedOnce verifies that a bridged
 // endpoint whose host device type is BridgedNode itself lists BridgedNode
 // once in its Descriptor's DeviceTypeList — the Descriptor keeps the first
-// entry of a device type (matter.js db91886c packages/node/src/behaviors/
+// entry of a device type (matter.js effbe2151 packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:104-108).
 func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 	t.Parallel()

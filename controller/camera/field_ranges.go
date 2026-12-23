@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -21,14 +21,14 @@ type fieldRange struct {
 	min, max int64
 }
 
-// fieldRangeOf is a numeric field's range from the model: its constraint,
-// with the type's width where the constraint states no ceiling. A bound
-// that names another field (MinFrameRate is "1 to maxFrameRate") is left
-// to the device. A type outside uint8, enum8, uint16 and uint32 panics: the
-// model is generated, so this is a build-time defect, as matterjs-server's
-// InternalError at module load is. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraFieldRanges.ts:16-22, :46-55 at
-// 0bd06f2.
+// fieldRangeOf is a numeric field's range from the model: its constraint, with
+// the type's width where the constraint states no ceiling. When the bound is
+// the value of another field, as MinFrameRate's upper one is MaxFrameRate,
+// only the device checks it. A type outside uint8, enum8, uint16 and uint32
+// panics: the model is generated, so this is a build-time defect, as
+// matterjs-server's InternalError at module load is.
+// Mirrors matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:16-22,
+// :46-55 at 0bd06f2.
 func fieldRangeOf(f *spec.Field) fieldRange {
 	var typeMax int64
 	switch {
@@ -36,7 +36,7 @@ func fieldRangeOf(f *spec.Field) fieldRange {
 		f.Type.Kind == spec.KindEnum && f.Type.Bits == 8:
 		typeMax = int64(1)<<f.Type.Bits - 1
 	default:
-		panic(fmt.Sprintf("camera: the Matter model gives %s the unhandled scalar type %s", f.Name, f.Type.Name))
+		panic(fmt.Sprintf("camera: field %s has a scalar type without a range here: %s", f.Name, f.Type.Name))
 	}
 	r := fieldRange{min: 0, max: typeMax}
 	if b := f.Constraint.Min; b.IsInt() {
@@ -77,7 +77,7 @@ func commandFields(cluster *spec.Cluster, name string) []spec.Field {
 // at 0bd06f2.
 func maxOf(f *spec.Field) int {
 	if !f.Constraint.Max.IsInt() {
-		panic("camera: the Matter model states no length ceiling for " + f.Name)
+		panic("camera: no maximum length in the model for field " + f.Name)
 	}
 	return int(f.Constraint.Max.Int)
 }
@@ -87,7 +87,7 @@ func maxOf(f *spec.Field) int {
 // packages/ws-controller/src/camera/cameraFieldRanges.ts:73-79 at 0bd06f2.
 func entryMaxOf(f *spec.Field) int {
 	if f.Constraint.Entry == nil || !f.Constraint.Entry.Max.IsInt() {
-		panic("camera: the Matter model states no per-entry ceiling for " + f.Name)
+		panic("camera: no maximum entry length in the model for field " + f.Name)
 	}
 	return int(f.Constraint.Entry.Max.Int)
 }
@@ -131,10 +131,11 @@ var cameraFieldRanges = func() cameraRanges {
 	}
 }()
 
-// iceLimits are the bounds of an ICE server list (§11.4.5.3
-// ICEServerStruct, §11.5.6.3 ProvideOffer); SolicitOffer states the same
-// list ceiling, so one bound covers both commands. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraFieldRanges.ts:107-125 at 0bd06f2.
+// iceLimits are the bounds of an ICE server list, for both offer commands
+// (§11.4.5.3 ICEServerStruct, §11.5.6.3 ProvideOffer).
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:107-125
+// at 0bd06f2.
 type iceLimits struct {
 	maxServers, maxTransportPolicyLength int
 	maxUrls, maxURLLength                int

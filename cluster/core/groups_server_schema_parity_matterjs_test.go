@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/groups/GroupsServerSchemaTest.ts
-// at db91886c: GroupsServer relaxes the AddGroup GroupId "min 1" and
+// at effbe2151: GroupsServer relaxes the AddGroup GroupId "min 1" and
 // GroupName "max 16" constraints (GroupsServer.ts:20-48), so an
 // out-of-range value reaches the handler, which answers ConstraintError in
 // its AddGroupResponse (:94-103) instead of the interaction layer refusing
@@ -99,7 +99,7 @@ func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (s
 func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	t.Parallel()
 
-	// :65-77 — the base AddGroup keeps GroupId min 1 and GroupName max 16;
+	// GroupsServerSchemaTest.ts:65-77 — the base AddGroup keeps GroupId min 1 and GroupName max 16;
 	// the server's request path does not (the two cases below). The
 	// definition is the server's: it keeps the base's constraints verbatim
 	// and carries the relaxation beside them (spec.Field.Relaxed, written
@@ -123,7 +123,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 		}
 	})
 
-	// :79-88
+	// GroupsServerSchemaTest.ts:79-88
 	t.Run("accepts an over-long GroupName and returns a command response from the handler", func(t *testing.T) {
 		t.Parallel()
 		status, gid := invokeAddGroup(t, 1, anOverlongName)
@@ -132,7 +132,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 		}
 	})
 
-	// :90-95 at b25ed960 (#4995): the bound counts UTF-8 bytes, so nine
+	// GroupsServerSchemaTest.ts:90-95 at effbe2151 (#4995): the bound counts UTF-8 bytes, so nine
 	// "é" — nine characters — are over it.
 	t.Run("refuses a GroupName of 9 two-byte characters, which is 18 bytes", func(t *testing.T) {
 		t.Parallel()
@@ -142,7 +142,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 		}
 	})
 
-	// :97-102 at b25ed960
+	// GroupsServerSchemaTest.ts:97-102 at effbe2151
 	t.Run("accepts an out-of-range GroupId and returns a command response from the handler", func(t *testing.T) {
 		t.Parallel()
 		status, gid := invokeAddGroup(t, 0, "grp")

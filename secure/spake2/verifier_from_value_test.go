@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package spake2
 
@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// verifierBytesFor serialises a VerifierContext into the Matter §3.10.5
+// verifierBytesFor serialises a VerifierContext into the Matter §11.19.8.1
 // PAKE passcode verifier wire form: w0 (32-byte scalar) || L (65-byte
 // uncompressed P-256 point). It mirrors how a commissioner would encode
 // the verifier it computed from a chosen passcode before handing it to

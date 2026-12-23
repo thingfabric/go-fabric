@@ -1,31 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/mdns/InterfaceResponder.ts (matter.js) — pin lifts are followed function by function.
 
 package mdns
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
-// The RFC 6762 §6 one-second rule as matter.js keeps it per interface
+// RFC 6762 §6 lets a record go out by multicast once a second on an interface.
+// This file keeps to it, as matter.js does
 // (packages/protocol/src/mdns/InterfaceResponder.ts at effbe2151, the class
-// description :48-84): a record goes out by multicast at most once a
-// second on an interface, counting the multicast answers to a query and
-// the goodbyes — not the announcements, which are never held, nor the
-// additional records; a record the rule holds back is deferred to the
-// moment its second has passed, and every record due then goes out in one
-// deferred message under the same rule. The address records of one name
-// are held together (§6.2). A held record is not sent when a multicast
-// answer that carried it left at or after the query arrived; a deferred
-// record its service no longer publishes is dropped.
+// description :49-84).
+//
+// Answers and goodbyes count; announcements neither count nor wait, and
+// additional records do not count. What comes too early is put off
+// (deferLocked) and sent in one message with everything else due by then,
+// which has to pass the same check. Two things can make it unnecessary: an
+// answer sent since the query, which the querier has heard as well, and the
+// end of its service. The A and AAAA records of a name go together or not at
+// all (§6.2).
 
-// multicastInterval is MULTICAST_INTERVAL (InterfaceResponder.ts:34-35 at
-// db91886c): one multicast of a record per second and interface.
+// multicastInterval is that second (MULTICAST_INTERVAL,
+// InterfaceResponder.ts:34-35 at effbe2151).
 const multicastInterval = time.Second
 
 // deferral is one record the rule held back (InterfaceResponder.ts
@@ -37,65 +41,56 @@ type deferral struct {
 	dueAt      time.Time
 	since      time.Time
 	additional []string
-	// seq orders the deferrals as first deferred (matter.js's Map).
-	seq uint64
 }
 
-// heldUntil is #heldUntil (:629-632): when the rule stops holding rr
-// back; a goodbye counts as a multicast. Caller holds r.mu.
+// heldUntil is the time from which rr may go out again (#heldUntil,
+// InterfaceResponder.ts:629-632). Caller holds r.mu.
 func (st *linkState) heldUntil(rr dns.RR) time.Time {
-	p, ok := st.peers[recordIdentity(rr)]
+	p, ok := st.peers.Get(recordIdentity(rr))
 	if !ok || p.lastMulticast.IsZero() {
 		return time.Time{}
 	}
 	return p.lastMulticast.Add(multicastInterval)
 }
 
-// deliveredSince is #isDeliveredSince (:634-638): a multicast answer that
-// carried rr, not its goodbye, left at or after since.
+// deliveredSince tells whether an answer with rr has gone out in the meantime;
+// a goodbye is no answer (#isDeliveredSince, InterfaceResponder.ts:634-638).
 func (st *linkState) deliveredSince(rr dns.RR, since time.Time) bool {
-	p, ok := st.peers[recordIdentity(rr)]
+	p, ok := st.peers.Get(recordIdentity(rr))
 	return ok && !p.lastIsGoodbye && !p.lastMulticast.IsZero() && !p.lastMulticast.Before(since)
 }
 
-// sinceCachedMulticast is #sinceCachedMulticast (:640-652): the time since
-// the last multicast answer that carried rr, or the longest duration when
-// peers may not cache it.
+// sinceCachedMulticast is the age of rr in the peers' caches, by the last
+// answer it was in; the longest duration if it has expired there
+// (#sinceCachedMulticast, InterfaceResponder.ts:640-652).
 func (st *linkState) sinceCachedMulticast(rr dns.RR, now time.Time) time.Duration {
-	p, ok := st.peers[recordIdentity(rr)]
+	p, ok := st.peers.Get(recordIdentity(rr))
 	if !ok || p.lastMulticast.IsZero() || p.lastIsGoodbye || !p.until.After(now) {
 		return time.Duration(1<<63 - 1)
 	}
 	return now.Sub(p.lastMulticast)
 }
 
-// addressSetsOf is addressSetsOf (:898-908): the A and AAAA records of rrs
-// grouped by name, the unit of the hold.
+// addressSetsOf splits the A and AAAA records of rrs into sets by name, for
+// heldUntil to judge as one (addressSetsOf, InterfaceResponder.ts:898-908).
 func addressSetsOf(rrs []dns.RR) [][]dns.RR {
-	var order []string
-	sets := map[string][]dns.RR{}
+	var sets ordered.Map[string, []dns.RR]
 	for _, rr := range rrs {
 		if t := rr.Header().Rrtype; t != dns.TypeA && t != dns.TypeAAAA {
 			continue
 		}
 		name := strings.ToLower(rr.Header().Name)
-		if _, ok := sets[name]; !ok {
-			order = append(order, name)
-		}
-		sets[name] = append(sets[name], rr)
+		set, _ := sets.Get(name)
+		sets.Set(name, append(set, rr))
 	}
-	out := make([][]dns.RR, 0, len(order))
-	for _, n := range order {
-		out = append(out, sets[n])
-	}
-	return out
+	return slices.Collect(sets.Values())
 }
 
-// holdBackLocked is #holdBack (:398-443): rrs without the records the rule
-// holds back; the address records of one name across packet wait for the
-// latest one's second; a held record is deferred unless a multicast answer
-// carried it at or after its since time. A deferred answer remembers its
-// additional records. Caller holds r.mu.
+// holdBackLocked returns the part of rrs that may go out now and defers the
+// rest (#holdBack, InterfaceResponder.ts:400-443). A name's A and AAAA records
+// are judged together over the whole packet. A record is dropped, not
+// deferred, if the querier has got it by another answer since sinceOf. Caller
+// holds r.mu.
 func (r *Responder) holdBackLocked(ifIndex int, st *linkState, rrs []dns.RR, now time.Time, sinceOf func(dns.RR) time.Time,
 	answer bool, additionalOf func(dns.RR) []dns.RR, packet []dns.RR,
 ) []dns.RR {
@@ -138,17 +133,13 @@ func (r *Responder) holdBackLocked(ifIndex int, st *linkState, rrs []dns.RR, now
 	return out
 }
 
-// deferLocked is #defer (:654-681). Caller holds r.mu.
+// deferLocked is #defer (InterfaceResponder.ts:654-681). Caller holds r.mu.
 func (r *Responder) deferLocked(ifIndex int, st *linkState, rr dns.RR, answer bool, since time.Time, additional []dns.RR, dueAt time.Time) {
-	if st.deferred == nil {
-		st.deferred = map[string]*deferral{}
-	}
 	key := recordIdentity(rr)
-	d, ok := st.deferred[key]
+	d, ok := st.deferred.Get(key)
 	if !ok {
-		st.deferSeq++
-		d = &deferral{answer: answer, dueAt: dueAt, since: since, seq: st.deferSeq}
-		st.deferred[key] = d
+		d = &deferral{answer: answer, dueAt: dueAt, since: since}
+		st.deferred.Set(key, d)
 	} else {
 		d.answer = d.answer || answer
 		if dueAt.After(d.dueAt) {
@@ -166,7 +157,7 @@ func (r *Responder) deferLocked(ifIndex int, st *linkState, rr dns.RR, answer bo
 	r.scheduleDeferredLocked(ifIndex, st)
 }
 
-// scheduleDeferredLocked is #scheduleDeferred (:683-692): the timer of the
+// scheduleDeferredLocked is #scheduleDeferred (InterfaceResponder.ts:683-692): the timer of the
 // earliest due deferral. Caller holds r.mu.
 func (r *Responder) scheduleDeferredLocked(ifIndex int, st *linkState) {
 	if st.deferredTimer != nil {
@@ -174,11 +165,11 @@ func (r *Responder) scheduleDeferredLocked(ifIndex int, st *linkState) {
 		st.deferredTimer = nil
 	}
 	st.deferredGen++
-	if len(st.deferred) == 0 {
+	if st.deferred.Len() == 0 {
 		return
 	}
 	var due time.Time
-	for _, d := range st.deferred {
+	for d := range st.deferred.Values() {
 		if due.IsZero() || d.dueAt.Before(due) {
 			due = d.dueAt
 		}
@@ -203,32 +194,24 @@ func (st *linkState) stopDeferred() {
 		st.deferredTimer = nil
 	}
 	st.deferredGen++
-	clear(st.deferred)
+	st.deferred.Clear()
 }
 
-// sendDeferredLocked is #sendDeferred (:548-627): the deferred records
-// whose second has passed, as one packet, under the same hold decision; a
-// record held again is deferred again, one a multicast answer carried
-// since its deferral is not sent, one its service no longer publishes is
-// dropped, and a deferred answer brings its additional records. Caller
-// holds r.mu.
+// sendDeferredLocked is the deferral timer's function. Time has passed, so
+// everything is asked again: whether the record is published, answered or held
+// ([Responder.holdBackLocked]). What is left goes out in one message
+// (#sendDeferred, InterfaceResponder.ts:549-627). Caller holds r.mu.
 func (r *Responder) sendDeferredLocked(ifIndex int, st *linkState) {
 	now := r.clock.Load().Now()
 	lr := r.recordsForLocked(ifIndex, r.addrsOf(ifIndex))
 	l := r.linkLocked(ifIndex)
-	deferrals := st.deferred
-	st.deferred = map[string]*deferral{}
+	deferrals := st.deferred.Clone()
+	st.deferred.Clear()
 
 	var answers, additional []dns.RR
 	sinceOf := map[dns.RR]time.Time{}
 	additionalOf := map[dns.RR][]dns.RR{}
-	keys := make([]string, 0, len(deferrals))
-	for k := range deferrals {
-		keys = append(keys, k)
-	}
-	slices.SortFunc(keys, func(a, b string) int { return cmp.Compare(deferrals[a].seq, deferrals[b].seq) })
-	for _, key := range keys {
-		d := deferrals[key]
+	for key, d := range deferrals.All() {
 		rr, ok := lr.byKey[key]
 		if !ok {
 			continue

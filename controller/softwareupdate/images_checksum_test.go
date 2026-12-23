@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package softwareupdate
 
@@ -33,7 +33,7 @@ func TestImagesRequireTheLedgersChecksum(t *testing.T) {
 		return slog.New(slog.NewTextHandler(&buf, nil)), &buf
 	}
 
-	for _, source := range []string{dcl.SourceProduction, dcl.SourceTest} {
+	for _, source := range []dcl.Source{dcl.SourceProduction, dcl.SourceTest} {
 		f := newFetchMock(t)
 		info := ledgerUpdate(f.add("/ota.bin", img), 0xfff1, 0x8000, 3, len(img), 0)
 		info.Source = source
@@ -107,7 +107,7 @@ func TestImagesServeStoredLedgerImagesBoundToTheirChecksum(t *testing.T) {
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	const name = "fff1.8000.prod.3"
 	offered := func(imgs *Images) bool {
-		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(ModeTest, ModeLocal)}))
 		return ok && u.SoftwareVersion == 3
 	}
 	opens := func(imgs *Images) bool {
@@ -133,7 +133,7 @@ func TestImagesServeStoredLedgerImagesBoundToTheirChecksum(t *testing.T) {
 		if offered(strict) || opens(strict) {
 			t.Fatalf("offered %v, opened %v; want neither without the option", offered(strict), opens(strict))
 		}
-		u, ok := found(admitting.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
+		u, ok := found(admitting.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{Stored: StoredModes(ModeTest, ModeLocal)}))
 		if !ok || !opens(admitting) {
 			t.Fatalf("with the option: offered %v, opened %v; want both", ok, opens(admitting))
 		}
@@ -232,13 +232,13 @@ func TestImagesTakeTheLedgerPathUnlessHostSupplied(t *testing.T) {
 	}))
 	t.Cleanup(plain.Close)
 	imgs := NewImages(ImagesConfig{Ledger: &dcl.OTAVersions{}, Logger: quietLog()})
-	for _, source := range []string{dcl.SourceLocal, "unknown", ""} {
+	for _, source := range []dcl.Source{dcl.SourceLocal, "unknown", ""} {
 		info := ledgerUpdate(plain.URL+"/ota.bin", 0xfff1, 0x8000, 3, len(img), 0)
 		info.Source = source
 		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "states no checksum") {
 			t.Fatalf("Source %q, no checksum: %v; want the checksum required", source, err)
 		}
-		if _, err := imgs.DownloadUpdate(ctx, withChecksum(info, img), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), `"http:"`) {
+		if _, err := imgs.DownloadUpdate(ctx, withChecksum(info, img), true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), `the scheme "http"`) {
 			t.Fatalf("Source %q, an http URL: %v; want the ledger's https rule", source, err)
 		}
 	}

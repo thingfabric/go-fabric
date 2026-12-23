@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -33,7 +33,7 @@ func (s answeringServer) MatterInvoke(context.Context, datatype.CommandID, any) 
 // gate, after the server ([responseHeld]), so it reaches the hand-written
 // cluster/core servers as every other: an absent response of a command
 // whose response has a mandatory field is FAILURE (F-b25ed960-30, matter.js
-// ProtocolService.ts:624-625, :717-733 at db91886c), the generated form of
+// ProtocolService.ts:617-618, :710-726 at effbe2151), the generated form of
 // a response is judged, a handler's deliberate NoResponse is not, and —
 // with no response writer set (a host's own dispatcher) — a hand-written
 // response form is not judged; the bridge sets its writer (decision 343).

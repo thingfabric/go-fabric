@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -20,10 +20,11 @@ import (
 	"slices"
 	"testing"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -325,7 +326,7 @@ func TestSendReply_NilSrcReturnsErr(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		hdr, proto := minHeader(0)
-		err := b.sendReply(nil, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
+		err := b.sendReply(inbound{src: nil, hdr: hdr, proto: proto}, im.OpcodeReportData, []byte{0x15, 0x18})
 		if !errors.Is(err, ErrReplySend) {
 			t.Errorf("want ErrReplySend for nil src, got %v", err)
 		}
@@ -341,9 +342,9 @@ func TestSendReply_UnstartedListenerReturnsErr(t *testing.T) {
 		logger:   slog.Default(),
 		sessions: noopSessionLookup{},
 	}
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 12345}
+	src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 12345}}
 	hdr, proto := minHeader(0)
-	err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
+	err := b.sendReply(inbound{src: src, hdr: hdr, proto: proto}, im.OpcodeReportData, []byte{0x15, 0x18})
 	if !errors.Is(err, ErrReplySend) {
 		t.Errorf("want ErrReplySend when listener is nil, got %v", err)
 	}
@@ -372,7 +373,7 @@ func TestSendReply_UnsecuredSucceeds(t *testing.T) {
 		}
 		// Map the wildcard-bind to the matching loopback peer. `[::]` listens
 		// on both v4 + v6; `::1` is always routable on a running system.
-		src := &net.UDPAddr{IP: net.IPv6loopback, Port: udpAddr.Port}
+		src := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: udpAddr.Port}}
 		if udpAddr.IP.To4() != nil && !udpAddr.IP.IsUnspecified() {
 			src.IP = net.IPv4(127, 0, 0, 1)
 		}
@@ -380,7 +381,7 @@ func TestSendReply_UnsecuredSucceeds(t *testing.T) {
 		hdr, proto := minHeader(0)
 		counterBefore := b.unsecuredCounter.Load()
 
-		if err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18}); err != nil {
+		if err := b.sendReply(inbound{src: src, hdr: hdr, proto: proto}, im.OpcodeReportData, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("sendReply (unsecured): unexpected error: %v", err)
 		}
 
@@ -401,7 +402,7 @@ func TestSendReply_EncryptedSessionMissingReturnsErr(t *testing.T) {
 		src := loopbackSrc()
 		hdr, proto := minHeader(42) // non-zero SessionID
 
-		err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
+		err := b.sendReply(inbound{src: src, hdr: hdr, proto: proto}, im.OpcodeReportData, []byte{0x15, 0x18})
 		if !errors.Is(err, ErrReplySend) {
 			t.Errorf("want ErrReplySend for unknown session, got %v", err)
 		}
@@ -481,7 +482,7 @@ func TestChunkReportData_BudgetSplits(t *testing.T) {
 
 // TestChunkReportData_SuppressResponseRidesLastChunk asserts that a
 // SuppressResponse=true on the input lands on the terminal chunk
-// only — Matter §10.6.6 requires the receiver to ACK every
+// only — Matter §10.2.3 requires the receiver to ACK every
 // intermediate chunk regardless.
 func TestChunkReportData_SuppressResponseRidesLastChunk(t *testing.T) {
 	t.Parallel()
@@ -603,7 +604,7 @@ func TestChunkReportData_MixedReports_Splits(t *testing.T) {
 }
 
 // bigPartsList returns a Descriptor.PartsList-shaped AttributeReport
-// (Matter §9.5.6.3) whose encoded []uint16 list alone exceeds
+// (Matter §9.5.6.4) whose encoded []uint16 list alone exceeds
 // reportChunkHardCap — the shape the finding names: a bridge with
 // enough endpoints that a single AttributeReport can never fit any
 // datagram, oversized or not.
@@ -837,9 +838,9 @@ func TestChunkReportData_OversizedSingleEventDowngradesToStatus(t *testing.T) {
 // ─── FabricDescriptorStruct TLV encoding ─────────────────────────────────────
 
 // encodeFabricList is a test helper that encodes a
-// []mattercore.FabricDescriptorStruct via defaultAttributeValueWriter and
+// []opcredsdef.FabricDescriptorStruct via defaultAttributeValueWriter and
 // returns the raw TLV bytes.
-func encodeFabricList(t *testing.T, fabrics []mattercore.FabricDescriptorStruct) []byte {
+func encodeFabricList(t *testing.T, fabrics []opcredsdef.FabricDescriptorStruct) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: fabrics})
@@ -855,12 +856,12 @@ func encodeFabricList(t *testing.T, fabrics []mattercore.FabricDescriptorStruct)
 // in the TLV output when the field is nil.
 func TestFabricDescriptorStruct_VidVerificationStatement_TLVOmittedWhenNil(t *testing.T) {
 	t.Parallel()
-	fabrics := []mattercore.FabricDescriptorStruct{
+	fabrics := []opcredsdef.FabricDescriptorStruct{
 		{
 			RootPublicKey: make([]byte, 65),
-			VendorID:      0x1234,
-			FabricID:      1,
-			NodeID:        2,
+			VendorId:      0x1234,
+			FabricId:      1,
+			NodeId:        2,
 			Label:         "test",
 			FabricIndex:   1,
 		},
@@ -882,14 +883,14 @@ func TestFabricDescriptorStruct_VidVerificationStatement_TLVPresentWhenSet(t *te
 	t.Parallel()
 	stmt := make([]byte, 10)
 	stmt[0] = 0xAB
-	fabrics := []mattercore.FabricDescriptorStruct{
+	fabrics := []opcredsdef.FabricDescriptorStruct{
 		{
 			RootPublicKey:            make([]byte, 65),
-			VendorID:                 0x1234,
-			FabricID:                 1,
-			NodeID:                   2,
+			VendorId:                 0x1234,
+			FabricId:                 1,
+			NodeId:                   2,
 			Label:                    "test",
-			VidVerificationStatement: stmt,
+			VidVerificationStatement: &stmt,
 			FabricIndex:              1,
 		},
 	}
@@ -979,7 +980,7 @@ func TestDefaultAttrWriter_AccessControlExtensionStruct_PopulatedList(t *testing
 // entry cannot fit any message is answered with one status on the
 // attribute's path — no REPLACE-ALL head, no status on a list-item path,
 // which connectedhomeip's Python controller aborts on
-// (matter/clusters/attribute.cpp:110-116 at 6170af84, TC-TLSCERT-2.9).
+// (matter/clusters/attribute.cpp:110-116 at 043d5633, TC-TLSCERT-2.9).
 func TestChunkReportData_OversizedListEntryFailsTheAttribute(t *testing.T) {
 	t.Parallel()
 	small := []byte("small")

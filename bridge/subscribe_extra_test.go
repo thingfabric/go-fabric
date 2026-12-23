@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -18,10 +18,11 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
-// fabricResolvingLookup implements both SessionLookup and
-// SessionDescriptorResolver, describing each session of its map as a CASE
+// fabricResolvingLookup is a SessionLookup describing each session of its map as a CASE
 // session on that fabric.
 type fabricResolvingLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	fabricMap map[datatype.SessionID]uint8
 }
 
@@ -54,7 +55,6 @@ func TestResolveSessionFabric_NoResolver_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		// noopSessionLookup does not implement SessionDescriptorResolver.
 		b.AttachSessionLookup(nil) // revert to noop
 		if idx := b.resolveSessionFabric(7); idx != endpointpkg.FabricIndexUnresolvable {
 			t.Errorf("noop lookup: want FabricIndexUnresolvable, got %d", idx)
@@ -123,13 +123,11 @@ func TestReportEventsWith_UnknownSubID_IsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		// Sub ID not in subTargets → Load returns ok=false → return
+		// a subscription the bridge did not admit → no state → return
 		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: 99999},
 			[]im.EventReport{{Path: im.ConcreteEventPath{Endpoint: 1}}}, noDuePaths)
 	})
 }
-
-// ─── releaseReportCounter ───────────────────────────────────────────────────
 
 // ─── reportSubscription ──────────────────────────────────────────────────────
 
@@ -153,39 +151,6 @@ func TestReportSubscription_UnknownSubID_IsNoop(t *testing.T) {
 	})
 }
 
-// ─── noteReportUndelivered ──────────────────────────────────────────────────
-
-// TestNoteReportUndelivered_WrongType_IsNoop verifies that if the
-// stored value is not an *owedReport (wrong type assertion), the function
-// returns without panicking.
-func TestNoteReportUndelivered_WrongType_IsNoop(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		// Store a string instead of *owedReport to force the type-assertion failure.
-		b.reports.counterOwnerMap().Store(reportCounterKey(0, 55), "not-an-owed-report")
-		b.noteReportUndelivered(0, 55)
-	})
-}
-
-// TestNoteReportUndelivered_ZeroSubID_IsNoop verifies that a stored
-// subID of 0 counts nothing and leaves no entry.
-func TestNoteReportUndelivered_ZeroSubID_IsNoop(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		b.reports.counterOwnerMap().Store(reportCounterKey(0, 66), &owedReport{})
-		b.noteReportUndelivered(0, 66)
-		// entry must be gone
-		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(0, 66)); ok {
-			t.Error("reportCounterOwner still has entry after noteReportUndelivered with subID=0")
-		}
-		if _, ok := b.reports.sendErrorCountMap().Load(uint32(0)); ok {
-			t.Error("a failed update counted against subscription 0")
-		}
-	})
-}
-
 // TestReleaseReportCounter_ZeroIsNoop verifies that calling
 // releaseReportCounter(0) is a no-op and does not panic.
 func TestReleaseReportCounter_ZeroIsNoop(t *testing.T) {
@@ -193,9 +158,10 @@ func TestReleaseReportCounter_ZeroIsNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Pre-store something to confirm nothing is deleted for counter=0.
-		b.reports.counterOwnerMap().Store(reportCounterKey(0, 1), &owedReport{subID: 42})
-		b.releaseReportCounter(0, 0) // must not panic, must not touch counter=1
-		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(0, 1)); !ok {
+		b.plantTarget(42, subTarget{})
+		b.plantReport(42, 0, 5, 1)
+		b.releaseReportCounter(0, 5, 0) // must not panic, must not touch counter=1
+		if !b.reportUnderWay(42, 1) {
 			t.Error("releaseReportCounter(0) deleted an unrelated counter entry")
 		}
 	})
@@ -207,9 +173,14 @@ func TestReleaseReportCounter_NonZeroDeletesEntry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.reports.counterOwnerMap().Store(reportCounterKey(0, 99), &owedReport{subID: 7})
-		b.releaseReportCounter(0, 99)
-		if _, ok := b.reports.counterOwnerMap().Load(reportCounterKey(0, 99)); ok {
+		b.plantTarget(7, subTarget{})
+		b.plantReport(7, 0, 5, 99)
+		b.releaseReportCounter(0, 6, 99)
+		if !b.reportUnderWay(7, 99) {
+			t.Error("an acknowledgement on another exchange took the report")
+		}
+		b.releaseReportCounter(0, 5, 99)
+		if b.reportUnderWay(7, 99) {
 			t.Error("releaseReportCounter(99): entry still present, expected deleted")
 		}
 	})

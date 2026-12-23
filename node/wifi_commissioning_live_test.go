@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -115,7 +115,7 @@ func TestLiveCommissioningOverBLEWithWiFi(t *testing.T) {
 	res, err := f.com.Commission(ctx, commissioner.Options{
 		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: bleNodeID, Channel: ch,
 		WiFiNetwork:          &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-		OnAttestationFailure: attestation.Accept(), Timeout: 30 * time.Second,
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Timeout: 30 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("Commission over BLE with Wi-Fi: %v", err)
@@ -134,7 +134,7 @@ func TestLiveCommissioningOverIPWithWiFi(t *testing.T) {
 	res, err := f.com.Commission(ctx, commissioner.Options{
 		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: bleNodeID, Addresses: []*net.UDPAddr{addr},
 		WiFiNetwork:          &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-		OnAttestationFailure: attestation.Accept(), Timeout: 30 * time.Second,
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Timeout: 30 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("Commission over IP with Wi-Fi: %v", err)
@@ -200,7 +200,7 @@ func TestLiveWiFiJoinReannounces(t *testing.T) {
 	if _, err := f.com.Commission(ctx, commissioner.Options{
 		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: bleNodeID, Addresses: []*net.UDPAddr{addr},
 		WiFiNetwork:          &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-		OnAttestationFailure: attestation.Accept(), Timeout: 30 * time.Second,
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Timeout: 30 * time.Second,
 	}); err != nil {
 		t.Fatalf("Commission over IP with Wi-Fi: %v", err)
 	}
@@ -248,7 +248,7 @@ func TestLiveWiFiFailedConnectDoesNotReannounce(t *testing.T) {
 	if _, err := f.com.Commission(ctx, commissioner.Options{
 		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: bleNodeID, Addresses: []*net.UDPAddr{addr},
 		WiFiNetwork:          &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
-		OnAttestationFailure: attestation.Accept(), Timeout: 30 * time.Second,
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Timeout: 30 * time.Second,
 	}); err == nil {
 		t.Fatal("Commission succeeded with a failing ConnectNetwork")
 	}

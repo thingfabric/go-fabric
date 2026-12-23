@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2022 Project CHIP Authors, Apache-2.0.
 
 package contract
 
@@ -11,6 +11,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
+// [OperationalKeystore] has the operations of connectedhomeip's
+// src/crypto/OperationalKeystore.h.
+
 // OperationalKeystore holds the node's operational key of each fabric — the
 // key its NOC certifies, which signs the CASE handshake and the VID
 // verification response. The key never leaves it: the node asks it for a
@@ -19,17 +22,16 @@ import (
 // node keeps the key in its store, sealed when the store seals.
 //
 // The method set and its semantics follow connectedhomeip's
-// OperationalKeystore (src/crypto/OperationalKeystore.h at 043d5633):
-// "Only one pending operational keypair is supported at a time" (:67); a
-// pending key is usable for signing only after Activate (:62-63), which
-// serves AddNOC and UpdateNOC so the key is used for CASE before it is
-// committed to permanent storage (:87-88); Commit, when
-// CommissioningComplete is received, replaces an earlier committed key
-// (:105-109); RevertPending cannot fail (:184-186), after it the earlier
-// committed key signs again (:179-180); a signature uses the activated
-// pending key first, else the last committed one (:207-209). matter.js
-// has no such seam — its fabric signs with the key pair it holds in its
-// configuration — so the port is ahead of it.
+// OperationalKeystore (src/crypto/OperationalKeystore.h at 043d5633): there is
+// one pending key at most (OperationalKeystore.h:67); a pending key is usable for signing only
+// after Activate (ActivateOpKeypairForFabric, OperationalKeystore.h:62-63), which serves AddNOC and UpdateNOC so the key is
+// used for CASE before it is committed to permanent storage (NewOpKeypairForFabric, OperationalKeystore.h:87-88); Commit,
+// when CommissioningComplete is received, replaces an earlier committed key
+// (OperationalKeystore.h:105-109); RevertPending cannot fail (OperationalKeystore.h:184-186), after it the earlier
+// committed key signs again (OperationalKeystore.h:179-180); a signature uses the activated pending
+// key first, else the last committed one (OperationalKeystore.h:207-209). matter.js has no such
+// seam — its fabric signs with the key pair it holds in its configuration — so
+// this one is ahead of it.
 //
 // The node calls the lifecycle methods (New, Activate, Commit, Remove,
 // RevertPending) and HasPending from one goroutine at a time. Has and
@@ -91,7 +93,7 @@ type OperationalKeystore interface {
 // The errors of an [OperationalKeystore], matched with errors.Is; they
 // name connectedhomeip's CHIP_ERROR_INVALID_FABRIC_INDEX,
 // CHIP_ERROR_INCORRECT_STATE and CHIP_ERROR_INVALID_PUBLIC_KEY
-// (OperationalKeystore.h:75-76, :114-115, :97-98 at 043d5633).
+// (OperationalKeystore.h:75-76, OperationalKeystore.h:114-115, OperationalKeystore.h:97-98 at 043d5633).
 var (
 	// ErrKeystoreFabric is a fabric the keystore holds no fitting key for.
 	ErrKeystoreFabric = errors.New("contract: operational keystore: no key for this fabric")

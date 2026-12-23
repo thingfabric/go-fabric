@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package groups
 
@@ -21,7 +21,7 @@ import (
 // (session id, counter, source node id, group id, P flag) and plaintext,
 // channel.EncryptGroup and channel.ObfuscateGroupHeader produce the very
 // datagram matter.js sealed (testdata/group-crypto-fixtures.json,
-// GroupSession.ts:251-287), and Decode opens what they produce.
+// GroupSession.ts:298-326), and Decode opens what they produce.
 func TestGroupEncodeMatchesMatterJS(t *testing.T) {
 	t.Parallel()
 	var fixtures []cryptoFixture

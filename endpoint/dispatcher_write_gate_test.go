@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -181,7 +181,7 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 // TestWrite_UnlistedAttributeIsUnsupportedAttribute verifies a concrete write
 // to an attribute the cluster does not list answers UNSUPPORTED_ATTRIBUTE
 // and never reaches the server — before, and regardless of, its schema
-// writability (matter.js AttributeWriteResponse.ts:225-231). OnTime is
+// writability (matter.js AttributeWriteResponse.ts:228-236). OnTime is
 // schema-writable; this server simply does not implement it. Found by the
 // CHIP Python harness (TC-IDM-3.2 step 3).
 func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
@@ -292,8 +292,8 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 // ADD over several member endpoints: every endpoint appends the request's
 // own element to its own list, as connectedhomeip hands every mapped
 // endpoint a fresh reader over the request's value
-// (src/app/WriteHandler.cpp:555 `chip::TLV::TLVReader tmpDataReader(dataReader);`,
-// :559 WriteClusterData at 6170af84; owner decision 63). A list chunked
+// (src/app/WriteHandler.cpp:557 `chip::TLV::TLVReader tmpDataReader(dataReader);`,
+// WriteHandler.cpp:561 WriteClusterData at 043d5633; owner decision 63). A list chunked
 // into a REPLACE and ADDs ends equal on every member.
 func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 	t.Parallel()

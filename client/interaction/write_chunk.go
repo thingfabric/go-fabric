@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/interaction/InteractionMessenger.ts (matter.js) — pin lifts are followed function by function.
 
 package interaction
 
@@ -16,8 +18,8 @@ import (
 
 // The chunking of a write into WriteRequest messages — matter.js
 // InteractionClientMessenger.#chunkWriteRequest and sendWriteCommand
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1326-1498 at
-// db91886c, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1344-1551 at
+// effbe2151, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
 
 // writeValue encodes an AttributeDataIB's Data: a [spec.Encodable]
 // value that writes exactly one element ([spec.EncodeElement]), and
@@ -34,8 +36,8 @@ func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 // encodeWrite encodes req, its flags as how says. The chunking measures
 // with the same how the chunks are sent with: the flags are decided once,
 // before the write is chunked, as matter.js applies requestFlagsForSending
-// before #chunkWriteRequest (InteractionMessenger.ts:1330-1331 at
-// db91886c), so every chunk goes without the omitted flags.
+// before #chunkWriteRequest (InteractionMessenger.ts:1348-1349 at
+// effbe2151), so every chunk goes without the omitted flags.
 func encodeWrite(req im.WriteRequest, how im.RequestEncoding) ([]byte, error) {
 	enc := tlv.NewEncoder()
 	if err := req.MarshalTLVWith(enc, writeValue, how); err != nil {
@@ -69,7 +71,7 @@ func responseSize(statuses ...im.AttributeStatus) int {
 }
 
 // maxStatusSizeOf is the largest AttributeStatusIB a peer answers path
-// with (InteractionMessenger.ts:102-106). The budget it makes holds for a
+// with (InteractionMessenger.ts:116-120). The budget it makes holds for a
 // concrete path only: a write to a wildcard endpoint is answered with one
 // status per matched endpoint, a number the client does not know (review
 // II, R2-P6-par-2156).
@@ -79,7 +81,7 @@ func maxStatusSizeOf(path im.ConcreteAttributePath) int {
 }
 
 // isVersionedListAdd is an ADD (null ListIndex) with a DataVersion
-// (:108-110).
+// (InteractionMessenger.ts:122-124).
 func isVersionedListAdd(w im.AttributeWrite) bool { return w.Path.ListAppend && w.HasDataVersion }
 
 func sameAttribute(a, b im.ConcreteAttributePath) bool {
@@ -88,12 +90,12 @@ func sameAttribute(a, b im.ConcreteAttributePath) bool {
 
 // chunkWrite splits req into WriteRequest messages that each fit
 // maxPayload, and whose WriteResponse — every status at its largest —
-// fits it too (#chunkWriteRequest, :1320-1435): the AttributeDataIBs keep
-// their order, so a chunked list's ADDs follow its REPLACE; a whole-list IB
-// too large for one message goes as a REPLACE and an ADD per remaining
-// entry, the REPLACE of the ACL or its Extension carrying as many leading
-// entries as fit (the ACL is never emptied in between) and any other
-// empty; a versioned REPLACE ends its chunk. A write that fits one
+// fits it too (#chunkWriteRequest, InteractionMessenger.ts:1443-1551): the
+// AttributeDataIBs keep their order. A list that fills more than a message is
+// taken apart ([writeChunker.write]): first a REPLACE, then its entries one
+// ADD each. The REPLACE is empty except for the AccessControl lists, where it
+// takes what a message holds, so that the peer is at no moment without an
+// ACL. A versioned REPLACE ends its chunk. A write that fits one
 // message goes as one unless it holds a versioned ADD; a timed or
 // suppressed one that does not fit is [ErrRequestTooLarge], as is one
 // value that fits no message.
@@ -115,10 +117,10 @@ func chunkWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) ([]
 	return c.done(), nil
 }
 
-// fitsOneWrite reports whether req goes as one message (:1336-1350): it
-// fits, its statuses fit one WriteResponse, and it holds no versioned ADD
-// — a timed or suppressed write that fits goes as one either way, one that
-// does not is [ErrRequestTooLarge].
+// fitsOneWrite reports whether req goes as one message
+// (InteractionMessenger.ts:1454-1466): it fits, its statuses fit one
+// WriteResponse, and it holds no versioned ADD — a timed or suppressed write
+// that fits goes as one either way, one that does not is [ErrRequestTooLarge].
 func fitsOneWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) (bool, error) {
 	encodedSize := writeSize(req, how)
 	statusesSize := 0
@@ -143,14 +145,14 @@ func fitsOneWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) (
 		if !req.TimedRequest {
 			kind = "sent with suppressResponse"
 		}
-		return false, fmt.Errorf("%w: a write of %d bytes with statuses of up to %d bytes exceeds the maximum message size of %d bytes and cannot be chunked because it is %s",
+		return false, fmt.Errorf("%w: a request of %d bytes, its statuses up to %d, a message holds %d; one that is %s takes a single message",
 			ErrRequestTooLarge, encodedSize, statusesSize, maxPayload, kind)
 	}
 	return false, nil
 }
 
 // writeChunker gathers AttributeDataIBs into chunks (the flush and add of
-// #chunkWriteRequest, :1357-1395).
+// #chunkWriteRequest, InteractionMessenger.ts:1471-1507).
 type writeChunker struct {
 	header                im.WriteRequest
 	maxPayload, available int
@@ -188,7 +190,7 @@ func (c *writeChunker) add(w im.AttributeWrite) error {
 		c.flush()
 	}
 	if size > c.available {
-		return fmt.Errorf("%w: write data for endpoint %d cluster 0x%04X attribute 0x%04X has %d bytes and does not fit a single message of %d bytes",
+		return fmt.Errorf("%w: endpoint %d cluster 0x%04X attribute 0x%04X: the value takes %d bytes, a message holds %d",
 			ErrRequestTooLarge, w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute, size, c.maxPayload)
 	}
 	c.current = append(c.current, w)
@@ -197,15 +199,16 @@ func (c *writeChunker) add(w im.AttributeWrite) error {
 	return nil
 }
 
-// write adds w — a whole-list IB too large for one message as a REPLACE
-// and an ADD per remaining entry (:1397-1430).
+// write adds w, in one piece when a message has room for it; a list that has
+// none becomes a REPLACE and ADDs (InteractionMessenger.ts:1509-1544 at
+// effbe2151).
 func (c *writeChunker) write(w im.AttributeWrite) error {
 	entries := c.oversizedListEntries(w)
 	if entries == nil {
 		return c.add(w)
 	}
 	if !w.Path.HasEndpoint {
-		return fmt.Errorf("%w: a write of the list at a wildcard path does not fit a single message and cannot be chunked, because list ADDs need a concrete path", ErrRequestTooLarge)
+		return fmt.Errorf("%w: a list for every endpoint has to fit one message, entries are added at a named endpoint only", ErrRequestTooLarge)
 	}
 	replaceAll := func(count int) im.AttributeWrite {
 		r := w
@@ -232,8 +235,9 @@ func (c *writeChunker) write(w im.AttributeWrite) error {
 	return nil
 }
 
-// oversizedListEntries are the entries of w, a whole-list IB too large for
-// one message; nil for anything else (listEntriesOf, :113-140).
+// oversizedListEntries are the entries of w when it writes a whole list and
+// exceeds what a message holds; nil for anything else (listEntriesOf,
+// InteractionMessenger.ts:137-161).
 func (c *writeChunker) oversizedListEntries(w im.AttributeWrite) []spec.Node {
 	if w.Path.HasListIndex || w.Path.ListAppend || attributeDataSize(w) <= c.available {
 		return nil
@@ -270,11 +274,11 @@ type versionedReplace struct {
 // answered in earlier chunks: a versioned ADD of a list whose REPLACE
 // succeeded is sent without its DataVersion — the REPLACE moved the
 // version on —, one whose REPLACE failed is not sent and is answered with
-// the REPLACE's status, without Received — a REPLACE that fails for another
-// reason than the data version leaves the version unchanged, and a server
-// would append the ADDs to the old list. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:sendWriteCommand
-// (:1360-1374 at effbe2151).
+// the REPLACE's status, without Received: its DataVersion may still be the
+// peer's, and the entry would join the list the REPLACE was to remove.
+// Mirrors matter.js sendWriteCommand
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1344-1407 at
+// effbe2151).
 func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) (send []im.AttributeWrite, notSent WriteStatuses) {
 	send = make([]im.AttributeWrite, 0, len(writes))
 	for _, w := range writes {
@@ -306,9 +310,10 @@ func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) 
 }
 
 // noteReplaces records the status of each versioned REPLACE a chunk sent
-// (sendWriteCommand, :1394-1404 at effbe2151): a versioned REPLACE
-// followed by ADDs ends its chunk, so its status is the last for its
-// attribute, FAILURE when the response names none.
+// (sendWriteCommand, InteractionMessenger.ts:1344-1407 at effbe2151). No
+// other write of the same attribute stands behind such a REPLACE in a chunk,
+// so the last status with its path is the REPLACE's; without one it counts
+// as FAILURE.
 func noteReplaces(replaces []versionedReplace, sent []im.AttributeWrite, statuses []im.AttributeStatus) []versionedReplace {
 	for _, w := range sent {
 		if w.Path.HasListIndex || w.Path.ListAppend || !w.HasDataVersion {
@@ -332,11 +337,11 @@ func noteReplaces(replaces []versionedReplace, sent []im.AttributeWrite, statuse
 	return replaces
 }
 
-// endWrite sends the last WriteRequest of a chunked write without
-// AttributeDataIBs, so the peer ends the write and releases its
-// attributes. Every status of the write is known before, so the answer is
-// ignored, and so is an error such as a timeout. Mirrors matter.js
-// InteractionMessenger.ts:#endWrite (:1409-1428 at effbe2151).
+// endWrite closes a chunked write whose last chunk has nothing left to
+// write: an empty WriteRequest with MoreChunkedMessages false, on which the
+// peer gives up its hold on the attributes. What comes back changes no
+// status, so an error is logged and dropped. Mirrors matter.js #endWrite
+// (InteractionMessenger.ts:1415-1428 at effbe2151).
 func endWrite(ctx context.Context, m *messenger, chunk im.WriteRequest, how im.RequestEncoding, log *slog.Logger) {
 	chunk.Writes = nil
 	payload, err := encodeWrite(chunk, how)

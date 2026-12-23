@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -38,23 +38,17 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 		r.pending(t)
 		var key mrp.ExchangeKey
 		settle(t, "a report waiting for its StatusResponse", func() bool {
-			found := false
-			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-					key, found = ek, true
-					return false
-				}
-				return true
-			})
+			var found bool
+			key, found = r.dev.br.routing.reportWait(r.reportSID)
 			return found
 		})
 		hdr := &message.Header{SessionID: key.SessionID}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: key.ExchangeID}
-		if err := r.dev.br.absorbStatusResponse(nil, hdr, proto, undecodableStatusResponse); err != nil {
+		if err := r.dev.br.absorbStatusResponse(inbound{src: nil, hdr: hdr, proto: proto}, undecodableStatusResponse); err != nil {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		settle(t, "the failed update", func() bool {
-			raw, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
+			raw, counted := r.dev.br.failedUpdatesOf(r.sub.ID)
 			return counted && raw == 1
 		})
 		if _, err := r.dev.subs.Get(r.sub.ID); err != nil {
@@ -70,7 +64,7 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 // Subscribe's exchange, is answered StatusResponse(FAILURE) and the
 // subscription is not established. matter.js (fable-6a-w3 H2):
 // InteractionServer.ts:828-834 closes the subscription and rethrows;
-// InteractionMessenger.ts:431, :458-463 send Failure and close the
+// InteractionMessenger.ts:431, :472-477 send Failure and close the
 // exchange.
 func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
@@ -88,7 +82,9 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
 		if err != nil {
@@ -99,7 +95,7 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 		}
 		answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 103}
 		answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: !chunk.Initiator}
-		if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
+		if err := b.absorbStatusResponse(inbound{src: peerAddr, hdr: answerHdr, proto: answer}, undecodableStatusResponse); err != nil {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
@@ -140,7 +136,7 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 	b.mu.RUnlock()
 	body := got[hdrLen:]
 	if isPASE {
-		if body, _, err = pase.peer.Decrypt(&hdr, securityFlagsByte(&hdr), body); err != nil {
+		if body, _, err = pase.peer.Decrypt(&hdr, body); err != nil {
 			return message.ProtocolHeader{}, nil, err
 		}
 	}
@@ -153,7 +149,7 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 
 // TestUndecodableAnswerToAReadChunkFails (owner decision 176, the read on
 // the request's own exchange as the priming report — fable-6a-w3 H2,
-// InteractionMessenger.ts:431, :458-463): the read ends with
+// InteractionMessenger.ts:431, :472-477): the read ends with
 // StatusResponse(FAILURE).
 func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 	t.Parallel()
@@ -169,12 +165,12 @@ func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		done := make(chan error, 1)
-		go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
+		go func() { done <- b.dispatchReadRequest(ctx, inbound{src: peerAddr, hdr: hdr, proto: proto}, d, req) }()
 
 		chunkHdr, chunk, _, _ := readReportChunk(t, peerConn, peerSess)
 		answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 5001}
 		answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: true}
-		if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
+		if err := b.absorbStatusResponse(inbound{src: peerAddr, hdr: answerHdr, proto: answer}, undecodableStatusResponse); err != nil {
 			t.Fatalf("absorbStatusResponse: %v", err)
 		}
 		if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
@@ -191,7 +187,7 @@ func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := peerSess.Decrypt(&mh, securityFlagsByte(&mh), buf[hl:n])
+			plain, _, err := peerSess.Decrypt(&mh, buf[hl:n])
 			if err != nil {
 				t.Fatal(err)
 			}

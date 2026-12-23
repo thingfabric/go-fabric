@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -181,5 +181,24 @@ func TestRunRefusesBadInput(t *testing.T) {
 		if code := run([]string{"-wide", wide, "-o", filepath.Join(t.TempDir(), "x.tsv")}, &stderr); code != 2 {
 			t.Errorf("-wide %q: exit %d, want 2", wide, code)
 		}
+	}
+}
+
+// TestMutateMissingTmp: a -tmp directory that does not exist is an error
+// before the first mutant, not a run of INVALID lines.
+func TestMutateMissingTmp(t *testing.T) {
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOFLAGS", "")
+	root, dir := writeFixture(t), t.TempDir()
+	out := filepath.Join(dir, "mutants.tsv")
+	var stderr bytes.Buffer
+	if code := run([]string{"-root", root, "-tmp", filepath.Join(dir, "absent"), "-o", out, "p/p.go"}, &stderr); code != 2 {
+		t.Fatalf("exit %d, want 2: %s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "is not a directory") {
+		t.Errorf("stderr %q does not name the directory", stderr.String())
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("a result was written")
 	}
 }

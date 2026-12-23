@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for the Subscribe-matched-path gate added to
 // handleSubscribeRequest (subscribe.go): a Subscribe naming no paths at
 // all, or whose (possibly wildcard) paths match zero attributes and
 // zero events, must be rejected with a top-level
 // StatusResponse(InvalidAction) rather than establishing an empty
-// subscription. Mirrors matter.js InteractionServer.ts:672-677 (no
-// attributes/events requested) and ServerSubscription.ts:727-731 at db91886c (zero
+// subscription. Mirrors matter.js InteractionServer.ts:677-682 (no
+// attributes/events requested) and ServerSubscription.ts:727-731 at effbe2151 (zero
 // matched paths). This file lives in package bridge so it can call
 // [Bridge.handleSubscribeRequest] directly — the method's own doc
 // comment notes it is exposed precisely so tests can drive it with
@@ -18,7 +18,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -28,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -43,7 +43,7 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 	t.Helper()
 	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 
-	if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+	if err := b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req); err != nil {
 		t.Fatalf("handleSubscribeRequest: %v", err)
 	}
 
@@ -58,11 +58,11 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 
 // newSubscribeTestPeer opens a socket on n, the bridge's network,
 // standing in for the commissioner, closed via t.Cleanup.
-func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
+func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, udpRoute) {
 	t.Helper()
 	peerConn := memPeer(t, n)
 	addr := peerConn.UDPAddr()
-	return peerConn, addr
+	return peerConn, udpRoute{addr}
 }
 
 // decodeSubscribeStatusResponse asserts got is a StatusResponse and
@@ -89,7 +89,7 @@ func decodeSubscribeStatusResponse(t *testing.T, got []byte) contract.Status {
 // that a SubscribeRequest with no AttributeRequests and no
 // EventRequests is rejected with StatusResponse(InvalidAction) and
 // never reaches the subscription manager. Mirrors matter.js
-// InteractionServer.ts:672-677 at db91886c ("No attributes or events
+// InteractionServer.ts:677-682 at effbe2151 ("No attributes or events
 // requested").
 func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
@@ -115,7 +115,7 @@ func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) 
 // TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction
 // verifies that a Subscribe whose sole path matches zero attributes is
 // rejected with StatusResponse(InvalidAction) and never registers.
-// Mirrors matter.js ServerSubscription.ts:727-731 at db91886c.
+// Mirrors matter.js ServerSubscription.ts:727-731 at effbe2151.
 //
 // The path uses a wildcard endpoint (HasEndpoint=false) with a concrete
 // cluster ID no endpoint in the topology hosts: the dispatcher's
@@ -169,7 +169,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 // explaining why.
 //
 // Status mapping mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:706-723 at db91886c (cadence
+// packages/node/src/node/server/InteractionServer.ts:711-728 at effbe2151 (cadence
 // constraints → InvalidAction); a quota rejection is ResourceExhausted
 // per Matter §8.10.
 func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.T) {
@@ -230,7 +230,15 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var terminated atomic.Int32
-		mgr.SetOnSubscriptionTerminated(func(uint32, datatype.FabricIndex) { terminated.Add(1) })
+		var closed atomic.Int32
+		b.gate.setPairingSink(func(e pairsignal.Event) {
+			if e.Kind == pairsignal.SubscriptionClosed {
+				closed.Add(1)
+				if e.Cause == "terminated" {
+					terminated.Add(1)
+				}
+			}
+		})
 		attachPASETestPeer(t, b)
 
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 105}
@@ -240,12 +248,15 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 			MaxIntervalCeiling: 60,
 		}
 		_, peerAddr := newSubscribeTestPeer(t, nw)
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+		_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
 		if n := mgr.Active(); n != 0 {
 			t.Fatalf("mgr.Active() = %d, want 0", n)
 		}
 		if n := terminated.Load(); n != 0 {
-			t.Fatalf("a Subscribe matching nothing fired the terminated hook %d times", n)
+			t.Fatalf("a Subscribe matching nothing was terminated %d times", n)
+		}
+		if n := closed.Load(); n != 1 {
+			t.Fatalf("a Subscribe matching nothing was closed %d times, want once", n)
 		}
 	})
 }

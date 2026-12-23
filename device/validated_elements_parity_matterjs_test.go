@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -29,7 +29,7 @@ func (l *illegalIDServer) MatterDescribe() contract.ClusterDescription {
 
 // TestValidatedElementsHostedParityMatterJS ports matter.js
 // packages/node/test/behavior/cluster/ValidatedElementsTest.ts:655-668 at
-// db91886c, "fails endpoint initialization for a hosted cluster with an
+// effbe2151, "fails endpoint initialization for a hosted cluster with an
 // illegal ID": a device whose host server serves the attribute 0xFFF15000
 // — suffix 0x5000, above the 0x4FFF an attribute suffix may take — is not
 // built, and the error names the id; the same server with a legal

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
@@ -63,7 +63,7 @@ type Context struct {
 
 	// DialTCP opens a TCP connection for a connection attempt over TCP;
 	// nil is no TCP interface — an attempt over TCP fails as a network
-	// error (PeerSet.ts:284-288 at effbe2151).
+	// error (PeerSet.ts:285-288 at effbe2151).
 	DialTCP DialTCP
 	// TransportPreference is the transport preference each new peer takes
 	// (PeerSet.ts:151-157, :178-180): [route.TransportTCP] or UDP.
@@ -77,7 +77,7 @@ type Context struct {
 
 // Set manages the peers on our fabrics and their operational connections.
 // It is matter.js PeerSet (packages/protocol/src/peer/PeerSet.ts:56-339 at
-// db91886c), without group lookups. It is safe for concurrent use.
+// effbe2151), without group lookups. It is safe for concurrent use.
 type Set struct {
 	ctx   Context
 	log   *slog.Logger
@@ -221,6 +221,7 @@ var ErrNoFabric = errors.New("peer: no fabric")
 // session parameters only when the peer has none. Mirrors matter.js
 // PeerSet.addKnownPeer (PeerSet.ts:306-338).
 func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
+	d.OperationalAddress = located(d.OperationalAddress)
 	if p := s.Get(d.Address); p != nil {
 		p.mergeKnown(d)
 		return p, nil

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -11,32 +11,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TimedRequestMessage tag numbers per Matter Core Spec §10.6.10.
+// Tag numbers of the TimedRequestMessage (Matter Core Spec §10.7.8) and the
+// StatusResponseMessage (§10.7.1). Both carry the InteractionModelRevision
+// under [tagInteractionModelRevision].
 const (
-	tagTimedReqTimeout                  uint8 = 0
-	tagTimedReqInteractionModelRevision uint8 = 0xFF
+	tagTimedReqTimeout      uint8 = 0
+	tagStatusResponseStatus uint8 = 0
 )
-
-// StatusResponseMessage tag numbers per Matter Core Spec §10.6.9.
-const (
-	tagStatusResponseStatus                   uint8 = 0
-	tagStatusResponseInteractionModelRevision uint8 = 0xFF
-)
-
-// InteractionModelRevision is kept for back-compat with timed.go's
-// existing call sites. Use [MatterInteractionModelRevision] (defined
-// in subscribe.go) for new code.
-//
-// It is the IM protocol revision the bridge advertises in TimedRequest
-// replies and StatusResponses (Matter §8.1.4) and always equals
-// [MatterInteractionModelRevision]: 12, matter.js HEAD
-// packages/model/src/common/Specification.ts INTERACTION_MODEL_REVISION
-// at the Matter 1.6.1 pin. matter.js caps the value at 12 because
-// revision 13's only delta is the provisional
-// WildcardFilterConfigurationVersion (§8.2.1.7.1). The value 11 once made
-// Apple Home treat subscribe transactions as stale-protocol; 12 is what
-// matter.js ships to every ecosystem.
-const InteractionModelRevision uint8 = MatterInteractionModelRevision
 
 // Errors.
 var (
@@ -56,11 +37,11 @@ var (
 // disagrees with the window (set without one, clear within one) with
 // TIMED_REQUEST_MISMATCH (0xC9), as matter.js answers
 // (packages/node/src/node/server/InteractionServer.ts:431-441 write,
-// :994-1004 invoke at db91886c).
+// :999-1009 invoke at effbe2151).
 type TimedRequest struct {
 	// TimeoutMs is the maximum number of milliseconds the bridge
 	// must wait between this TimedRequest and the follow-up
-	// Write / Invoke that it gates. Per Matter §10.7.1 the value is
+	// Write / Invoke that it gates. Per Matter §10.7.8 the value is
 	// uint16 (max 65 535 ms ≈ 65 s).
 	TimeoutMs uint16
 }
@@ -132,8 +113,8 @@ type StatusResponse struct {
 
 // UnmarshalStatusResponseTLV parses a StatusResponseMessage TLV
 // payload. Mirrors matter.js TlvStatusResponse decoding in
-// packages/protocol/src/interaction/InteractionMessenger.ts:260-273 at
-// db91886c (throwIfErrorStatusMessage), which reads the status of
+// packages/protocol/src/interaction/InteractionMessenger.ts:273-286 at
+// effbe2151 (throwIfErrorStatusMessage), which reads the status of
 // every inbound StatusResponse before deciding whether the exchange
 // goes on.
 func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
@@ -166,7 +147,7 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 			// An unsigned integer, as the StatusIB's status
 			// ([statusIBField]): matter.js decodes the field as a
 			// TlvEnum, a TlvUInt32, which throws on another TLV type
-			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at db91886c);
+			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at effbe2151);
 			// a signed integer or a boolean used to read as Success
 			// (review II, R2-P6-wire-0503).
 			if el.IsContainer {
@@ -199,6 +180,6 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 func (sr StatusResponse) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagStatusResponseStatus), uint64(sr.Status))
-	enc.PutUint(tlv.ContextTag(tagStatusResponseInteractionModelRevision), uint64(InteractionModelRevision))
+	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
 	_ = enc.EndContainer()
 }

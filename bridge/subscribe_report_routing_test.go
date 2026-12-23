@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -41,7 +40,7 @@ func readOneIMDatagram(t *testing.T, peerConn deadlineConn, peerSess *channel.Se
 	if err != nil {
 		t.Fatalf("UnmarshalHeader: %v", err)
 	}
-	plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+	plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 	if err != nil {
 		t.Fatalf("peer.Decrypt: %v", err)
 	}
@@ -73,7 +72,7 @@ func readOneIMDatagramFrom(t *testing.T, peerConn deadlineConn, from *net.UDPAdd
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+		plain, _, err := peerSess.Decrypt(&hdr, buf[hdrLen:n])
 		if err != nil {
 			t.Fatalf("peer.Decrypt: %v", err)
 		}
@@ -92,11 +91,11 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID d
 	proto.ProtocolID = im.InteractionModelProtocolID
 	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: localSessionID}
-	enc, err := peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := peerSess.Encrypt(&hdr, body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(headerBytes(hdr), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc...)
 }
 
 // TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange pins
@@ -120,17 +119,15 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			subID             uint32 = 8585
 			subscribeExchange uint16 = 17
 		)
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          datatype.ExchangeID(subscribeExchange),
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
-		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
+		b.reportEventsWith(context.Background(), b.subscriptionByID(subID), oneEventReport(), noDuePaths)
 
 		proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
 		if !ok {
@@ -168,14 +165,12 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 		newAddr := newConn.UDPAddr()
 
 		const subID uint32 = 8686
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 oldAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          18,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		// The peer moves: an authenticated IM datagram on the same session
@@ -187,11 +182,11 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeStatusResponse, ExchangeID: 0x1234,
 		}, status)
-		if err := b.dispatch(context.Background(), datagram, newAddr); err != nil {
+		if err := b.dispatch(context.Background(), datagram, routeOf(newAddr)); err != nil {
 			t.Fatalf("dispatch: %v", err)
 		}
 
-		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
+		b.reportEventsWith(context.Background(), b.subscriptionByID(subID), oneEventReport(), noDuePaths)
 
 		if _, _, got := readOneIMDatagram(t, newConn, peerSess, time.Second); !got {
 			t.Error("no report reached the peer's current address")

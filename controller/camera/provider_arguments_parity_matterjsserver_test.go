@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -15,7 +15,7 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/WebRtcProviderArgumentsTest.ts:42-463 at
+// packages/ws-controller/test/WebRtcProviderArgumentsTest.ts:43-463 at
 // 0bd06f2 that hold a provider command to the cluster's model, ported by
 // meaning onto the typed requests the raw route ([Provider]) takes: a
 // logged warning is a notice of the result. The cases that hold the
@@ -106,28 +106,22 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 			}
 		}
 	})
-	// The gated set comes from each field's conformance, not from a
-	// hand-written list.
 	t.Run("reports streamUsage on a re-offer, which no list of stream fields would carry", func(t *testing.T) {
 		req := reOffer()
 		req.StreamUsage = ptr(wpdef.StreamUsageEnum(4))
 		notices := providerNotices(t, cmdProvideOffer, req, "")
-		if len(notices) != 1 || !strings.Contains(notices[0], "states streamUsage while webRtcSessionId is 7") {
+		if len(notices) != 1 || !strings.Contains(notices[0], "has streamUsage, and webRtcSessionId is 7") {
 			t.Errorf("notices = %q", notices)
 		}
 	})
-	// The one gated field whose conformance has no fallback clause; it is
-	// still forwarded, not refused.
 	t.Run("reports metadataEnabled on a re-offer", func(t *testing.T) {
 		req := reOffer()
 		req.MetadataEnabled = ptr(true)
 		notices := providerNotices(t, cmdProvideOffer, req, "")
-		if len(notices) != 1 || !strings.Contains(notices[0], "states metadataEnabled while webRtcSessionId is 7") {
+		if len(notices) != 1 || !strings.Contains(notices[0], "has metadataEnabled, and webRtcSessionId is 7") {
 			t.Errorf("notices = %q", notices)
 		}
 	})
-	// videoStreamId is "O, D" with no condition, so it shows the set is
-	// not just "every optional field".
 	t.Run("says nothing for a field whose conformance names no condition", func(t *testing.T) {
 		req := reOffer()
 		req.VideoStreamId = &spec.Nullable[uint16]{Value: 3}
@@ -139,7 +133,7 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 		req := reOffer()
 		req.VideoStreams = &[]uint16{1}
 		n := providerNotices(t, cmdProvideOffer, req, "node 0x0000000000000042 endpoint 1")
-		if len(n) == 0 || !strings.Contains(n[0], "ProvideOffer for node 0x0000000000000042 endpoint 1 states videoStreams") {
+		if len(n) == 0 || !strings.Contains(n[0], "ProvideOffer for node 0x0000000000000042 endpoint 1 has videoStreams") {
 			t.Errorf("notices = %q", n)
 		}
 	})
@@ -150,9 +144,6 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 			t.Errorf("notices = %q", n)
 		}
 	})
-	// SolicitOffer states no WebRTCSessionID at all, so nothing there is
-	// gated on one — which is why its method hands no notices back
-	// (noticeCommands).
 	t.Run("says nothing for SolicitOffer", func(t *testing.T) {
 		req := wpdef.SolicitOfferRequest{StreamUsage: 4, VideoStreams: &[]uint16{1}}
 		if n := providerNotices(t, cmdSolicitOffer, req, ""); len(n) != 0 {
@@ -180,16 +171,20 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 		candidates []wpdef.ICECandidateStruct
 		refusal    string // "" accepts
 	}{
-		// :263-272: SdpMid is "min 1" with no ceiling.
+		// SdpMid has a minimum of 1 and no maximum
+		// (WebRtcProviderArgumentsTest.ts:263-271, matterjs-server at
+		// 0bd06f2).
 		{"refuses an sdpMid below its floor", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf(""))}, "iceCandidates[0].sdpMid must be at least 1 characters"},
 		// This module's: the refusal names the entry it holds.
 		{"names the entry the floor refuses", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf("0")), candidate("candidate:2", spec.ValueOf(""))}, "iceCandidates[1].sdpMid must be at least 1 characters"},
-		// :273-282: Candidate states neither end, so its length is not
-		// the controller's to judge.
+		// The model limits a Candidate neither way, and neither does the
+		// controller (WebRtcProviderArgumentsTest.ts:273-281, matterjs-server
+		// at 0bd06f2).
 		{"accepts an empty candidate", []wpdef.ICECandidateStruct{candidate("", spec.ValueOf("0"))}, ""},
 		// A null sdpMid is the struct's own (SdpMid: M, min 1, X — nullable).
 		{"accepts a null sdpMid", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.NullOf[string]())}, ""},
-		// :318-324: the field's minimum.
+		// The field's minimum (WebRtcProviderArgumentsTest.ts:318-324,
+		// matterjs-server at 0bd06f2).
 		{"refuses the empty ice_candidates list the field's minimum forbids", nil, "iceCandidates takes 1 or more entries"},
 	}
 	for _, tc := range cases {
@@ -269,7 +264,6 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 		if msg := providerRefusal(t, cmdProvideOffer, req); msg != "iceTransportPolicy must be 1 to 16 characters" {
 			t.Errorf("refusal %q", msg)
 		}
-		// sdp states no bound, so nothing but its type is checked.
 		req = firstOffer()
 		req.Sdp = ""
 		if _, err := checkRequest(cmdProvideOffer, req, ""); err != nil {

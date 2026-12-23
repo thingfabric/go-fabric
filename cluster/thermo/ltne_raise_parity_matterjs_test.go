@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo_test
 
@@ -17,8 +17,8 @@ import (
 // TestParityMatterJS_LocalTemperatureNotExposed: with LTNE the
 // LocalTemperature attribute stays null whatever the host reports and no
 // LocalTemperatureChange is emitted — matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:938-946,
-// :998-1001 at db91886c (W3-clua1-03).
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:930-938,
+// :990-993 at effbe2151 (W3-clua1-03).
 func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
@@ -40,8 +40,8 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 
 // TestParityMatterJS_SetpointRaiseLowerDoesNotWrap: the raise is computed
 // in a wide integer and cropped to the limit, as matter.js computes it in
-// numbers (ThermostatServer.ts:421, :443-445, cropValueRange :1319-1329 at
-// db91886c); an int16 sum used to wrap and land on the minimum
+// numbers (ThermostatServer.ts:418, :440-442, cropValueRange :1311-1321 at
+// effbe2151); an int16 sum used to wrap and land on the minimum
 // (W3-clua1-04).
 func TestParityMatterJS_SetpointRaiseLowerDoesNotWrap(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -109,7 +109,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	nocResp, ok := resp.(core.NOCResponse)
+	nocResp, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 	}
@@ -194,7 +194,7 @@ func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	nocResp, ok := resp.(core.NOCResponse)
+	nocResp, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 	}
@@ -269,7 +269,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 			if err != nil {
 				t.Fatalf("AddNOC: unexpected IM error: %v", err)
 			}
-			nocResp, ok := resp.(core.NOCResponse)
+			nocResp, ok := nocAnswerOf(resp)
 			if !ok {
 				t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 			}
@@ -334,7 +334,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	nocResp, ok := resp.(core.NOCResponse)
+	nocResp, ok := nocAnswerOf(resp)
 	if !ok {
 		t.Fatalf("AddNOC response type = %T, want NOCResponse", resp)
 	}
@@ -406,7 +406,7 @@ func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
 	}
-	if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
+	if noc, ok := nocAnswerOf(resp); !ok || noc.StatusCode != opcredsdef.NodeOperationalCertStatusInvalidNoc {
 		t.Fatalf("AddNOC = %#v, want NOCResponse InvalidNOC", resp)
 	}
 	fabrics, err := inner.ListFabrics(ctx)

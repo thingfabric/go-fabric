@@ -79,8 +79,8 @@ excepted) is a stub or under 150 lines.
 
 `packages/`: cli-tool, create, general, main, matter.js, model, mqtt, node,
 nodejs, nodejs-ble, nodejs-shell, nodejs-ws, protocol, react-native,
-testing, thread-br-client ("Thread Border Router discovery, dataset codec,
-and MeshCoP/OTBR diagnostics"; src/: coap, commissioner, credentials,
+testing, thread-br-client (the client
+of a Thread border router; src/: coap, commissioner, credentials,
 crypto, diagnostic, … ✓), types. `support/`: chip (image source for
 ghcr.io/matter-js/chip, README.md:1-12), chip-testing, codegen, models,
 tests (@matter/integration-tests), tools.

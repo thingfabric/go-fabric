@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -25,7 +25,7 @@ func encodeStruct(t *testing.T, body func(enc *tlv.Encoder)) []byte {
 }
 
 // TestParityMatterJS_SuppressResponseOf mirrors matter.js
-// InteractionMessenger.ts suppressResponseOf (4bf21e80, #4570): only field
+// InteractionMessenger.ts:167-176 suppressResponseOf at effbe2151: only field
 // 0, as a boolean; the rest may break the request's schema; malformed TLV,
 // a non-boolean field 0 or a non-structure reads as not suppressed.
 func TestParityMatterJS_SuppressResponseOf(t *testing.T) {
@@ -64,7 +64,7 @@ func TestParityMatterJS_SuppressResponseOf(t *testing.T) {
 // packages/types/src/protocol/messages/TlvInvokeRequest.ts (67be3a83,
 // #4569): DelayReportData (tag 3) is always decoded — both uint16 fields
 // default to 0 — and a malformed one fails the request: a wrong type with
-// InvalidAction, a value outside uint16 with ConstraintError.
+// Failure, a value outside uint16 with ConstraintError.
 func TestParityMatterJS_InvokeRequestDelayReportData(t *testing.T) {
 	request := func(drd func(e *tlv.Encoder)) []byte {
 		return encodeStruct(t, func(e *tlv.Encoder) {
@@ -94,12 +94,12 @@ func TestParityMatterJS_InvokeRequestDelayReportData(t *testing.T) {
 		drd  func(e *tlv.Encoder)
 		want contract.Status
 	}{
-		{"not a structure", func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(3), 5) }, contract.StatusInvalidAction},
+		{"not a structure", func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(3), 5) }, contract.StatusFailure},
 		{"field not an unsigned integer", func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(3))
 			e.PutBool(tlv.ContextTag(0), true)
 			_ = e.EndContainer()
-		}, contract.StatusInvalidAction},
+		}, contract.StatusFailure},
 		{"field above uint16", func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(3))
 			e.PutUint(tlv.ContextTag(0), 0x10000)

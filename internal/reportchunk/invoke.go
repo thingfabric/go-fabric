@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package reportchunk
 
@@ -38,7 +38,7 @@ func CommandWriter(write im.CommandFieldsWriter) im.CommandFieldsWriter {
 // CommandRef — the command has run, its effect stays — and failed, when
 // not nil, hears of it. As connectedhomeip, which on a failing response
 // encode logs and adds a FAILURE status for the request path
-// (src/app/CommandHandlerImpl.cpp:232-240 at 6170af84). resp is not
+// (src/app/CommandHandlerImpl.cpp:232-240 at 043d5633). resp is not
 // modified; the responses that are already statuses are kept as they are.
 //
 // The request's command is the invocation the entry answers: the one

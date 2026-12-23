@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -28,10 +29,12 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(ours, caseTestVerifier{}, 0x2001)
-	responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-	a := NewCaseAdapter(responder)
-	a.SetOnEstablished(func(sigma.Established) error { return nil })
+	responder := sigma.ResponderConfig{
+		Identity: ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+	}
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
+	a.setOnEstablished(func(sigma.Established) error { return nil })
 
 	stated := sessionparams.Parameters{SessionIdleInterval: 4321, SessionActiveInterval: 321, SessionActiveThreshold: 4000}
 	ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
@@ -45,8 +48,8 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply1, taken1, err := a.processSigma1(s1)
-	op, s2 := uint8(reply1.Opcode), reply1.Payload
+	taken1, err := a.processSigma1(s1)
+	op, s2 := uint8(taken1.reply.Opcode), taken1.reply.Payload
 	if err != nil || mrp.SCOpcode(op) != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1: opcode %#x, err %v; want a Sigma2", op, err)
 	}
@@ -57,9 +60,9 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, outcome, taken3, err := a.processSigma3(s3)
-	if err != nil || outcome != sigma3Established {
-		t.Fatalf("Sigma3: outcome %d, err %v; want established", outcome, err)
+	taken3, err := a.processSigma3(s3)
+	if err != nil || taken3.outcome != stepEstablished {
+		t.Fatalf("Sigma3: outcome %d, err %v; want established", taken3.outcome, err)
 	}
 	if taken3.peer == nil || *taken3.peer != stated {
 		t.Fatalf("the Sigma3 step took %+v; want the parameters of the handshake it completes, %+v", taken3.peer, stated)
@@ -84,48 +87,40 @@ func TestUninstalledResumeClearsItsSecret(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ipk := newCaseTestIPK(t)
-			responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
 			s1, secret, rid := buildResumeSigma1(t)
-			responder.SetResumptionStore(resumeRecords{string(rid): secret})
-			a := NewCaseAdapter(responder)
-			if tc.callback {
-				a.SetOnEstablished(func(sigma.Established) error { return nil })
+			responder := sigma.ResponderConfig{
+				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				Resumption: resumeRecords{string(rid): secret},
 			}
-			var dropped []sigma.Established
-			a.droppedForTest = func(est *sigma.Established) { dropped = append(dropped, *est) }
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
+			if tc.callback {
+				a.setOnEstablished(func(sigma.Established) error { return nil })
+			}
+			w := watchResponder(a)
 			for call := 1; call <= tc.dropped; call++ {
 				if op, _, err := replyParts(a.ProcessSigma1(s1)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 					t.Fatalf("resume %d: opcode %#x, err %v; want a Sigma2_Resume", call, op, err)
 				}
-				if call < tc.dropped && len(dropped) != 0 {
-					t.Fatalf("resume %d installed its session and dropped %d values", call, len(dropped))
+				if got := w.built[call-1].SharedSecret; call < tc.dropped && bytes.Equal(got, make([]byte, len(got))) {
+					t.Fatalf("resume %d installed its session, whose shared secret is %x", call, got)
 				}
 			}
-			if len(dropped) != 1 {
-				t.Fatalf("%d values dropped; want 1", len(dropped))
+			if len(w.built) != tc.dropped {
+				t.Fatalf("%d session values; want %d", len(w.built), tc.dropped)
 			}
-			got := dropped[0].SharedSecret
-			if len(got) == 0 {
-				t.Fatal("the dropped value carries no shared secret")
-			}
-			for _, b := range got {
-				if b != 0 {
-					t.Fatalf("the dropped value's shared secret is %x; want it zeroed", got)
-				}
-			}
+			zeroedA7(t, w.built[tc.dropped-1:])
 		})
 	}
 }
 
 // zeroedA7 fails unless every dropped value carries a shared secret, all
 // of it zero.
-func zeroedA7(t *testing.T, dropped []sigma.Established) {
+func zeroedA7(t *testing.T, dropped []*sigma.Established) {
 	t.Helper()
 	if len(dropped) == 0 {
 		t.Fatal("no session value dropped")
 	}
-	for i := range dropped {
-		est := &dropped[i]
+	for i, est := range dropped {
 		if len(est.SharedSecret) == 0 {
 			t.Fatalf("dropped value %d carries no shared secret", i)
 		}
@@ -138,14 +133,13 @@ func zeroedA7(t *testing.T, dropped []sigma.Established) {
 }
 
 // sigma3AdapterA7 runs a full handshake up to its Sigma3 on a fresh
-// adapter and returns the adapter, the Sigma3 and the values it drops.
-func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) {
+// adapter and returns the adapter, the Sigma3 and its watched responder.
+func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *watchedResponder) {
 	t.Helper()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
-	a := NewCaseAdapter(sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001))
-	dropped := &[]sigma.Established{}
-	a.droppedForTest = func(est *sigma.Established) { *dropped = append(*dropped, *est) }
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+	w := watchResponder(a)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +152,7 @@ func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return a, s3, dropped
+	return a, s3, w
 }
 
 // TestDroppedSessionValuesClearTheirSecret (N1 of the Fable diff read of
@@ -172,33 +166,34 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 	t.Run("resume refused by the callback", func(t *testing.T) {
 		t.Parallel()
 		ipk := newCaseTestIPK(t)
-		responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
 		s1, secret, rid := buildResumeSigma1(t)
-		responder.SetResumptionStore(resumeRecords{string(rid): secret})
-		a := NewCaseAdapter(responder)
-		a.SetOnEstablished(refuse)
-		var dropped []sigma.Established
-		a.droppedForTest = func(est *sigma.Established) { dropped = append(dropped, *est) }
+		responder := sigma.ResponderConfig{
+			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resumption: resumeRecords{string(rid): secret},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnEstablished(refuse)
+		w := watchResponder(a)
 		if _, err := a.ProcessSigma1(s1); err == nil {
 			t.Fatal("a resume the callback refused: want an error")
 		}
-		zeroedA7(t, dropped)
+		zeroedA7(t, w.built)
 	})
 	t.Run("Sigma3 refused by the callback", func(t *testing.T) {
 		t.Parallel()
-		a, s3, dropped := sigma3AdapterA7(t)
-		a.SetOnEstablished(refuse)
+		a, s3, w := sigma3AdapterA7(t)
+		a.setOnEstablished(refuse)
 		if _, err := a.ProcessSigma3(s3); err == nil {
 			t.Fatal("a Sigma3 the callback refused: want an error")
 		}
-		zeroedA7(t, *dropped)
+		zeroedA7(t, w.built)
 	})
 	t.Run("Sigma3 without a callback", func(t *testing.T) {
 		t.Parallel()
-		a, s3, dropped := sigma3AdapterA7(t)
+		a, s3, w := sigma3AdapterA7(t)
 		if _, err := a.ProcessSigma3(s3); err != nil {
 			t.Fatal(err)
 		}
-		zeroedA7(t, *dropped)
+		zeroedA7(t, w.built)
 	})
 }

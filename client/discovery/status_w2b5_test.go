@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -24,8 +24,7 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	defer svc.Close()
 	st := svc.Status()
-	pending := make(chan bool)
-	st.Connecting(pending)
+	st.Connecting()
 	if !st.IsResolving() {
 		t.Fatal("an attempt on an unreachable service does not resolve")
 	}
@@ -38,18 +37,18 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ended chan struct{}
-	onLoop(t, n, func() {
-		ended = svc.status.resolving
+	var ended *statusResolution
+	inTurn(t, n, func() {
+		ended = svc.status.running
 		// The new address ends the resolution and marks the service
-		// reachable, in the microtask the packet queues; the next one
-		// makes it unreachable again, before the resolution's cleanup.
+		// reachable; the observer after the resolution's own makes it
+		// unreachable again in the same turn, before the cleanup.
+		svc.onChanged(func() { svc.setReachable(false) })
 		n.handleMessage(mdns.QueryResponse{Msg: b})
-		n.loop.microtask(func() { svc.setReachable(false) })
 	})
 	eventually(t, "the completed resolution's cleanup", func() bool {
-		var cur chan struct{}
-		onLoop(t, n, func() { cur = svc.status.resolving })
+		var cur *statusResolution
+		inTurn(t, n, func() { cur = svc.status.running })
 		return cur != ended
 	})
 	if st.Reachable() {
@@ -58,8 +57,7 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	if st.IsResolving() {
 		t.Fatal("the cleanup of a resolution that found an address started a new one")
 	}
-	again := make(chan bool)
-	st.Connecting(again)
+	st.Connecting()
 	if !st.IsResolving() {
 		t.Fatal("a new attempt on the unreachable service does not resolve")
 	}

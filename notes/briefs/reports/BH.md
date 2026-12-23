@@ -65,7 +65,7 @@ counters, a uint8 status 0x7777, a uint16 SAT above 65535, JS value shapes).
 | `im/eventlog.go` | `events/BaseEventStore.ts:62-67,141-147` | `DropBuffered` persists the current numbering as the ceiling first, so a restart continues at last+1. Same store key, a smaller value. |
 | `controller/exchange/exchange.go` | `protocol/MessageExchange.ts:63-77,1234-1251`; `:125-130,794-797,812-825,987-997`; `:485-495,564-617` | BDX retransmission cap 7.4 s; new `SendOptions.AckWaitAbort` (ends only the ack wait); a duplicate of the message a pending BDX reply answers retransmits the reply at once instead of a standalone ack. |
 | `controller/interaction/report.go` | `types/src/tlv/TlvArray.ts:146-150`, `interaction/AttributeDataDecoder.ts:310-344`; `interaction/InteractionMessenger.ts:985-1000` | A list chunk at the list's length index grows the list, a null chunk past the end is a no-op, repeated non-list values resolve to the highest data version; a StatusResponse Success in place of a report is a `*StatusError`. |
-| `controller/interaction/write.go` | `interaction/InteractionMessenger.ts:103-106,1335-1354,1388-1392` | A write that does not fit one message, or a timed write whose WriteResponse might not, is refused with `ErrRequestTooLarge` before anything is sent. |
+| `controller/interaction/write.go` | `interaction/InteractionMessenger.ts:103-106,1335-1354,1388-1392` | A write too long for one message, or a timed write whose WriteResponse might not, is refused with `ErrRequestTooLarge` before anything is sent. |
 
 All in `CHANGELOG.md` `[Unreleased]` (### Added for the three new exported
 names, ### Fixed). None lands in `node/`, `controller/client` or `fabrictest`.
@@ -600,7 +600,7 @@ the entry is 15 ported / 2 missing (the full-flow pair cannot reach
 
 | Production file | matter.js (pin lines) | What |
 | --- | --- | --- |
-| `controller/dcl/revocation.go` | `dcl/DclCertificateService.ts:706-710` | `IsRevoked` refuses with `ErrStoreClosed` while and after the store closes, instead of answering "not revoked" for a lookup it never ran. Added by the implementing agent after the porting agent named it. |
+| `controller/dcl/revocation.go` | `dcl/DclCertificateService.ts:706-710` | `IsRevoked` refuses with `ErrStoreClosed` while and after the store closes, where it answered "not revoked" without a lookup. Added by the implementing agent after the porting agent named it. |
 | `controller/dcl/revocation.go`, `certstore.go` | `DclCertificateService.ts:328-330,640-687,713-724,1767-1800` | Revocation information from outside the DCL: `InstallRevocations`, `InstalledRevocations`, `ParseRevocationSet`, `CertificateOptions.Revocations`, `ErrInvalidRevocationSet`; consulted by `IsRevoked` before the ledger and in an offline store; serials matched without leading zeros. About 230 lines, in memory only. |
 | `controller/dcl/certstore.go` | `DclCertificateService.ts:387-394,400-407,433-480,556-559,604-617,747-812` | `Certificate`, `CertificatePEM`, `CertificateDER` (with the self-heal `PAA` now uses), `GetOrFetchCertificate`, `DeleteCertificate`, `GetCertificateOptions.ConsiderTestCertificates`, `ErrCertificateNotFound`. About 180 lines. |
 | `controller/dcl/client.go`, `types.go` | `dcl/DclClient.ts:229-265,305-321,360-381` | `Client.ComplianceInfo` (vid/pid/version/program checked, schema 0 and 1) and `Client.Vendors` (paginated, schema 0) with their records. About 90 lines. |

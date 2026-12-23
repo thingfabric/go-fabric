@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -17,7 +17,7 @@ import (
 
 // TestControllerAdvertisesItsCommissionerRecord: Config.Advertise
 // publishes the `_matterd._udp` record (matter.js
-// CommissionerMdnsAdvertisement.ts:20-71 at effbe2151) on the controller's
+// CommissionerMdnsAdvertisement.ts:21-71 at effbe2151) on the controller's
 // port, the vendor defaulting to the fabric's, and Close withdraws it.
 func TestControllerAdvertisesItsCommissionerRecord(t *testing.T) {
 	t.Parallel()

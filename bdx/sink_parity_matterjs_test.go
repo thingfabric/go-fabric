@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bdx_test
 
 // A port of matter.js packages/protocol/test/bdx/PersistedFileDesignatorTest.ts
-// at 862ad75f: a stored file named once and written again and again answers
+// at effbe2151: a stored file named once and written again and again answers
 // its latest content, and refuses to open once deleted. The Go form of
 // PersistedFileDesignator (doc.go) is a path written through a [bdx.FileSink]
 // per transfer, as the OTA requestor's download does, and read back as a

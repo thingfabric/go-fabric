@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera_test
 
@@ -22,8 +22,8 @@ import (
 // decisions 606-609): ProviderConfig.MaxSessions bounds the provider's
 // sessions, as the camera app's delegate does (connectedhomeip
 // examples/camera-app/linux/src/clusters/webrtc-provider/
-// webrtc-provider-manager.cpp at 6170af84, kMaxConcurrentWebRTCSessions
-// :39, SolicitOffer :281-293, ProvideOffer :472-477, the End :990-999);
+// webrtc-provider-manager.cpp at 043d5633, kMaxConcurrentWebRTCSessions
+// :39, SolicitOffer :306-322, ProvideOffer :516-521, the End :1098-1101);
 // ProviderConfig.MaxSessionsPerFabric is this module's own bound per
 // accessing fabric.
 
@@ -145,7 +145,7 @@ func hostSession(id uint16, fabric datatype.FabricIndex) wpdef.WebRTCSessionStru
 // through both commands are accepted; ProvideOffer n+1 is
 // RESOURCE_EXHAUSTED before the id and the port — the port is not asked,
 // CurrentSessions and the next id stay (webrtc-provider-manager.cpp
-// :472-477 counts in the delegate).
+// :516-521 counts in the delegate).
 func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 	t.Parallel()
 	ctx := peer(1, 0x55)
@@ -181,7 +181,7 @@ func TestProviderMaxSessionsProvideOffer(t *testing.T) {
 // bound is answered with a fresh id and no deferred offer; the port is not
 // asked, CurrentSessions stays, and the requestor's End with OutOfResources
 // reaches the invoker's node and fabric at its OriginatingEndpointID, after
-// the response (webrtc-provider-manager.cpp :281-293, :990-999).
+// the response (webrtc-provider-manager.cpp :306-322, :1098-1101).
 func TestProviderMaxSessionsSolicitOffer(t *testing.T) {
 	t.Parallel()
 	p, m, peers := capProvider(t, 1, 0)
@@ -447,9 +447,9 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 
 // TestProviderSessionBoundParityChip (red test 9): the pair the camera
 // app's delegate answers at kMaxConcurrentWebRTCSessions (5,
-// webrtc-provider-manager.cpp:39 at 6170af84) — ProvideOffer
-// RESOURCE_EXHAUSTED (:472-477); SolicitOffer answered, then the
-// requestor's End with OutOfResources (:281-293, :990-999); TC-WEBRTCP-2.12
+// webrtc-provider-manager.cpp:39 at 043d5633) — ProvideOffer
+// RESOURCE_EXHAUSTED (:516-521); SolicitOffer answered, then the
+// requestor's End with OutOfResources (:306-322, :1098-1101); TC-WEBRTCP-2.12
 // and 2.16 drive them.
 func TestProviderSessionBoundParityChip(t *testing.T) {
 	t.Parallel()

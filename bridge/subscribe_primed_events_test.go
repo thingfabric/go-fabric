@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestEventInThePrimingReportIsNotReportedAgain (review II,
@@ -49,20 +50,19 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			MaxIntervalCeiling: 60,
 			KeepSubscriptions:  true,
 		}
-		var stamp im.ReportData
-		subID, err := b.registerSubscription(src, hdr, proto, req, &stamp)
+		sub, err := b.registerSubscription(inbound{src: src, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		// The event fires while the priming data is being collected.
 		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		subCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
-		primed, _ := b.buildInitialReport(subCtx, b.Dispatcher(), req)
+		primed, _ := b.primingReport(subCtx, b.Dispatcher(), req)
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
 		}
-		primed.HasSubscription, primed.SubscriptionID = stamp.HasSubscription, stamp.SubscriptionID
-		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, subID, primed); err != nil {
+		primed.HasSubscription, primed.SubscriptionID = true, sub.ID
+		if err := b.sendSubscribeResponse(context.Background(), inbound{src: src, hdr: hdr, proto: proto}, req, sub.ID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}
 		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(2*time.Second))
@@ -83,7 +83,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 // priming report read the log goes out in the priming report and is not
 // reported again by the engine afterwards. matter.js runs the same
 // activation on this path (establishFormerSubscription,
-// InteractionServer.ts:852 at db91886c: :906 sendInitialReport, then :911
+// InteractionServer.ts:857 at effbe2151: :911 sendInitialReport, then :916
 // subscription.activate()).
 func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
@@ -130,13 +130,13 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 				if err != nil {
 					continue
 				}
-				plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), rbuf[hdrLen:n])
+				plain, _, err := peerSess.Decrypt(&hdr, rbuf[hdrLen:n])
 				if err != nil {
 					continue
 				}
 				rproto, _, err := message.UnmarshalProtocolHeader(plain)
 				if err == nil && rproto.Opcode == im.OpcodeReportData {
-					b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
+					b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: rproto.ExchangeID, Initiator: rproto.Initiator}, contract.StatusSuccess)
 				}
 			}
 		}()
@@ -152,7 +152,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		// The priming report read the log after the event fired, under the
 		// subject the re-establishment reads for: the same read now returns it.
 		readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: subject})
-		primed, _ := b.buildInitialReport(readCtx, b.Dispatcher(), im.SubscribeRequest{EventRequests: rec.EventRequests})
+		primed, _ := b.primingReport(readCtx, b.Dispatcher(), im.SubscribeRequest{EventRequests: rec.EventRequests})
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the event log holds %d events for the subscriber, want the one fired during the priming read", len(primed.EventReports))
 		}

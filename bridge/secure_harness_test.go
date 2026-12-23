@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 package bridge
 
@@ -86,6 +86,8 @@ func addHarnessFabric(t *testing.T, st *store.Store, fabricID datatype.FabricID,
 // harnessLookup is a CASE session lookup: one secure session bound to one
 // fabric and one controller subject.
 type harnessLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	mu      sync.Mutex
 	session *channel.Session
 	fabric  datatype.FabricIndex
@@ -136,7 +138,9 @@ type secureHarness struct {
 	exchangeID datatype.ExchangeID
 }
 
-// harnessFabricID / harnessCompressedID identify the harness fabric.
+// harnessFabricID / harnessCompressedID identify the harness fabric; the
+// second is the compressed fabric id of connectedhomeip's
+// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 const harnessFabricID datatype.FabricID = 0x0000_0000_0000_0FAB
 
 var harnessCompressedID = [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
@@ -246,13 +250,13 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 	}
 	plain := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: harnessLocalSessionID}
-	sealed, err := h.peer.Encrypt(&hdr, securityFlagsByte(&hdr), plain)
+	sealed, err := h.peer.Encrypt(&hdr, plain)
 	if err != nil {
 		h.t.Fatalf("controller Encrypt: %v", err)
 	}
-	datagram := append(headerBytes(hdr), sealed.Ciphertext...)
+	datagram := append(headerBytes(hdr), sealed...)
 	src, _ := h.conn.LocalAddr().(*net.UDPAddr)
-	if err := h.bridge.dispatch(context.Background(), datagram, src); err != nil {
+	if err := h.bridge.dispatch(context.Background(), datagram, routeOf(src)); err != nil {
 		h.t.Fatalf("dispatch: %v", err)
 	}
 
@@ -272,7 +276,7 @@ func (h *secureHarness) exchangeOn(xid datatype.ExchangeID, opcode uint8, payloa
 		if err != nil {
 			h.t.Fatalf("reply header: %v", err)
 		}
-		body, _, err := h.peer.Decrypt(&rhdr, securityFlagsByte(&rhdr), append([]byte(nil), buf[hdrLen:n]...))
+		body, _, err := h.peer.Decrypt(&rhdr, append([]byte(nil), buf[hdrLen:n]...))
 		if err != nil {
 			h.t.Fatalf("controller Decrypt: %v (%s)", err, strayDatagram(h.conn, src, h.bridge.LocalAddr(), buf[:n]))
 		}

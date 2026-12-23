@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -20,7 +20,8 @@ type DCLConfig struct {
 	// ProductionURL is the production ledger; "" is dcl.ProductionURL
 	// (DclConfig.production).
 	ProductionURL string
-	// Offline keeps the services off the network (dcl.offline, :188-198).
+	// Offline keeps the services off the network (dcl.offline,
+	// DclBehavior.ts:186-197 at effbe2151).
 	Offline bool
 	// VendorStore keeps the vendors the ledger answered across runs; nil
 	// keeps them in memory (a dcl.SettingStore over the host's settings,

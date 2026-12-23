@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -71,7 +71,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.br.bindSessionRoute(e.SessionID(), conn.LocalAddr())
+	dev.br.bindSessionRoute(e.SessionID(), routeOf(conn.LocalAddr()))
 	w = NewDisarmedWindowForTest()
 	dev.br.AttachCommissioningWindow(w)
 	return dev, w, e.SessionID(), peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{peerSessionID: peerSess}}
@@ -109,14 +109,13 @@ func assertOneCloseSession(t *testing.T, got []peerDatagram, peerSID datatype.Se
 	}
 }
 
-// facadePaseCloser is what the node facade wires as the window's
-// PaseSessionCloser (node/commissioning.go paseCloser): a silent close of
-// every fabric-0 session on the same manager.
+// facadePaseCloser is a host's PaseSessionCloser that keeps no contract: a
+// silent close of every fabric-0 session on the bridge's own manager.
 type facadePaseCloser struct{ sessions *operational.Manager }
 
-func (c facadePaseCloser) ClosePaseSessions(context.Context) error {
+func (c facadePaseCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	c.sessions.CloseFabric(0)
-	return nil
+	return nil, nil
 }
 
 func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid datatype.SessionID) {
@@ -155,7 +154,7 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			// The close, and with it the CloseSession, follows the
 			// command's response (matter.js NodeSession.ts:455-462 at
-			// db91886c: the deferred close runs when the last exchange ends).
+			// effbe2151: the deferred close runs when the last exchange ends).
 			dev, w, sid, peerSID, peer := revokePASEDevice(t)
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), sid), func() contract.Subject {

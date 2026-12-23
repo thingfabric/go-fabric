@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to support/codegen/src/chipdm/compare.ts (matter.js) — pin lifts are followed function by function.
 
 package chipdm
 
@@ -54,19 +56,19 @@ type Result struct {
 // (support/codegen/src/chipdm/compare.ts) unless it says otherwise.
 var normalizationRules = map[string]string{
 	"global-attribute":     "Global attributes (0xFFF8 and up) are not restated by CHIP's cluster files.",
-	"global-datatype":      "CHIP repeats a global data type in each cluster that uses it; the snapshot defines it once.",
-	"fabric-index":         "CHIP omits the FabricIndex of a fabric-scoped value because the specification implies it.",
+	"global-datatype":      "A global data type is written out per cluster in CHIP's XML and once in the snapshot.",
+	"fabric-index":         "CHIP's XML does not list the FabricIndex of a fabric-scoped value; the specification implies it.",
 	"datatype-fabric":      "matter.js marks a fabric-scoped struct by its FabricIndex field, CHIP on the struct.",
 	"type-metabase":        "CHIP states the primitive or base type a named type builds on (enum8, map8, uint8); the snapshot names the type.",
-	"type-alias":           "The specification and CHIP name the same type differently (matter.js by-design.ts TYPE_ALIASES).",
+	"type-alias":           "One type under two names (matter.js by-design.ts TYPE_ALIASES).",
 	"value-table-m":        "An enum value, bitmap bit or status code CHIP marks M where the specification's table has no conformance column.",
 	"feature-o":            "A feature CHIP marks O where the specification's feature table has no conformance column.",
 	"quality-reportable":   "CHIP does not model matter.js's P (reportable) quality.",
-	"null-default":         "CHIP writes an explicit null default for a nullable value whose default the specification leaves implicit.",
+	"null-default":         "A nullable value without a stated default; CHIP's XML says null.",
 	"descriptor-required":  "Every device type requires Descriptor; CHIP's device-type files do not restate it.",
 	"member-access":        "The snapshot carries a struct, command or event field's access only where it is fabric-sensitive.",
 	"scoped-global":        "CHIP defines the type globally; matter.js scopes it to the cluster that uses it (compared there).",
-	"core-global":          "The Interaction Model status codes, event priority and semantic namespace ids are global types of the Core specification that CHIP's data model XML does not restate.",
+	"core-global":          "The Interaction Model status codes, event priority and semantic namespace ids are global types of the Core specification, absent from CHIP's XML.",
 	"superset-requirement": "A superset device type: matter.js derives it from the subset type and restates the subset's requirements, CHIP lists only its own.",
 	"type-bound":           "The snapshot's effective constraint closes a CHIP lower bound with the upper bound of the type (percent 100, percent100ths 10000).",
 	"enum-as-integer":      "CHIP types a value enumN where the snapshot states the integer of the same width.",
@@ -80,7 +82,7 @@ var notCarried = map[string]string{
 	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L) since brief CP.",
 	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality since brief CP.",
 	"semantic namespaces":                          "The snapshot carries no semantic namespaces.",
-	"global commands":                              "AtomicRequest / AtomicResponse: matter.js models them in the clusters that use them (load-data-model.ts globalCommands).",
+	"global commands":                              "AtomicRequest / AtomicResponse: in matter.js they belong to clusters (load-data-model.ts globalCommands).",
 	"definitions outside the snapshot":             "CHIP global types matter.js defines in a shared definitions scope (WebRtcTransportDefinitions) that the extractor does not emit.",
 	"members CHIP does not state":                  "A command, event or data type whose fields CHIP leaves unstated because the specification gives them by reference (Level Control's *WithOnOff commands); the snapshot's fields have nothing to be compared with.",
 	"data model files not read":                    "An XML file outside clusters/, device_types/, globals/ and namespaces/, or below a subdirectory of one: the loader does not read it.",
@@ -108,8 +110,8 @@ func Compare(ours, chip *Model) *Result {
 		chipGlobal: map[string]bool{},
 		ourGlobal:  map[string]*Element{},
 	}
-	// A cluster with an id of its own may still be the base of another, as
-	// Operational State is (compare.ts #bases).
+	// Every cluster can be a base, with or without an id: Operational State
+	// has one (compare.ts #bases).
 	for _, cl := range slices.Concat(chip.Clusters, chip.BaseClusters) {
 		c.chipBases[canonicalName(cl.Name)] = cl
 	}
@@ -260,8 +262,7 @@ func (c *comparer) effective(cl *Cluster) chipMembers {
 	return out
 }
 
-// inherit merges a derived CHIP element over the base element it refines:
-// what the derived element states wins, the rest is the base's.
+// inherit fills in what a derived CHIP element leaves out, from its base.
 func inherit(derived, base *Element) *Element {
 	out := *base
 	if derived.ID != nil {
@@ -629,8 +630,8 @@ func (c *comparer) constraint(path []string, chip, ours *Element) {
 // into an element's effective constraint.
 var typeBounds = map[string]string{"percent": "100", "percent100ths": "10000"}
 
-// access compares facet by facet: CHIP states only the facets the
-// specification lists (compare.ts #access).
+// access compares only what CHIP's XML says; an unstated facet there is no
+// claim (compare.ts #access).
 func (c *comparer) access(path []string, chip, ours *Element, ctx elemCtx) {
 	ca := chip.Access
 	if ca == nil {
@@ -708,9 +709,9 @@ func (c *comparer) quality(path []string, chip, ours *Element, ctx elemCtx) {
 	c.value(path, "quality", chipText, ourText)
 }
 
-// defaults is compare.ts #default with defaultKey: CHIP names the enum entry
-// a default refers to where the snapshot holds its value, and states
-// temperatures and percentages in their encoded units.
+// defaults compares after translation, since the XML writes an enum default by
+// name and encodes temperatures and percentages (compare.ts #default with
+// defaultKey).
 func (c *comparer) defaults(path []string, chip, ours *Element) {
 	if chip.Default == nil {
 		return
@@ -1022,8 +1023,8 @@ func (c *comparer) requirements(path []string, chip, ours, superset *DeviceType)
 	key := func(r *Requirement) string { return r.Side + ":" + canonicalName(r.Name) }
 	// A composed device type may contain one device type more than once
 	// (Battery Storage: matter.js states two Electrical Sensor instances,
-	// battery-storage.element.ts:21-24, :41-44 at db91886c). CHIP states one
-	// <deviceType> without a count — at 6170af84 with each of its cluster
+	// battery-storage.element.ts:21-24, :43-46 at effbe2151). CHIP states one
+	// <deviceType> without a count — at 043d5633 with each of its cluster
 	// rows twice —, so which row belongs to which instance is not stated:
 	// every CHIP row is compared with every instance (a module rule). Any
 	// other key is one requirement.

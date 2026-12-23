@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest_test
 
@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -71,8 +72,9 @@ func letPass(ctx context.Context, t *testing.T, site *fabrictest.Site, d time.Du
 // TestFabricAtItsSubscriptionQuotaMakesRoom: a SubscribeRequest of a
 // subject that may read what it asks for is admitted when its fabric holds
 // its quota of subscriptions already — the fabric's oldest subscription
-// ends instead, connectedhomeip's rule
-// (src/app/InteractionModelEngine.cpp:1341-1350 at 6170af84) — so a subject
+// ends instead, as connectedhomeip then evicts from the requesting fabric,
+// the large subscriptions first and the oldest after them
+// (src/app/InteractionModelEngine.cpp:1358-1368 at 043d5633) — so a subject
 // that took the fabric's every place does not keep the fabric's other
 // controllers from subscribing (review II, R2-P3-admin-03, owner decision
 // 53). The site builds one controller per fabric, so the fabric's
@@ -197,7 +199,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 		err = site.Run(ctx, func(ctx context.Context) error {
 			if x == nil {
 				var err error
-				if x, err = fabrictestseam.PairOf(p).Interaction().Provider().InitiateExchange(ctx, interaction.ExchangeOptions{}); err != nil {
+				if x, err = fabrictestseam.PairOf(p).Interaction().Provider().InitiateExchange(ctx, peer.ExchangeOptions{}); err != nil {
 					return err
 				}
 			}

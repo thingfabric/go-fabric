@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy
 
@@ -58,7 +58,7 @@ func TestNodeTime(t *testing.T) {
 
 // TestEnergyServersWithoutTheNodesTime: with the node's time null a
 // tariff sync reports ErrNoTime, as UpdateCurrentAttrs fails without a
-// time (commodity-tariff-server.cpp:928-934 at 6170af84).
+// time (commodity-tariff-server.cpp:928-934 at 043d5633).
 func TestEnergyServersWithoutTheNodesTime(t *testing.T) {
 	t.Parallel()
 	null := func() (uint32, bool) { return 0, false }

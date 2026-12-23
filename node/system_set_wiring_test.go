@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
 // The node wirings of the phase-18 system set (brief BO, BN's register
 // candidates): the GeneralDiagnostics feature selection and
 // MaxPathsPerInvoke in node.Config with the DataModelTest check at Start
-// (GeneralDiagnosticsServer.ts #online :352, #assertDataModelTest
-// :125-143), MaxPathsPerInvoke enforced as advertised
-// (InteractionServer.ts:198, :1017), CapabilityMinima in node.Config
-// (CapabilityMinimaTest.ts "caller-provided values win"), and the grouped
+// (GeneralDiagnosticsServer.ts #online :414, #assertDataModelTest
+// :186-204 at effbe2151), MaxPathsPerInvoke enforced as advertised
+// (InteractionServer.ts:198, :1022), CapabilityMinima in node.Config
+// (CapabilityMinimaTest.ts:25-43, the host's values are kept), and the grouped
 // ConfigurationVersion on the Aggregator, persisted once
 // (BasicInformationServer.ts:132-138, BridgedDeviceBasicInformationServer.ts:72-90).
 
@@ -85,7 +85,7 @@ func TestStartChecksDataModelTest(t *testing.T) {
 	t.Run("fails without DataModelTest above one path", func(t *testing.T) {
 		t.Parallel()
 		for _, maxPaths := range []uint16{0, 2} { // 0 is the default, 10
-			if _, _, err := start(t, noDMTest, maxPaths); err == nil || !strings.Contains(err.Error(), "DataModelTest feature is mandatory") {
+			if _, _, err := start(t, noDMTest, maxPaths); err == nil || !strings.Contains(err.Error(), "needs DataModelTest") {
 				t.Errorf("MaxPathsPerInvoke %d without DataModelTest: Start = %v, want the DataModelTest error", maxPaths, err)
 			}
 		}
@@ -162,7 +162,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 
 // TestConfigCapabilityMinima: the host's CapabilityMinima reach the root
 // BasicInformation, its zero fields take the defaults
-// (CapabilityMinimaTest.ts "caller-provided values win").
+// (CapabilityMinimaTest.ts:25-43 at effbe2151).
 func TestConfigCapabilityMinima(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))

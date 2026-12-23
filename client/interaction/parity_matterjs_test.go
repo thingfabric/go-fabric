@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction_test
 
@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityConstants: matter.js
 // packages/protocol/src/action/client/ClientInteraction.ts:194-195 at
-// db91886c.
+// effbe2151.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	if interaction.DefaultTimedRequestTimeout != 10*time.Second {
@@ -25,7 +26,7 @@ func TestParityConstants(t *testing.T) {
 }
 
 // TestParityProviderPathFloors: ExchangeProvider.readPathsSupported /
-// subscribePathsSupported (protocol/ExchangeProvider.ts:85-90): 9 and 3.
+// subscribePathsSupported (protocol/ExchangeProvider.ts:86-91): 9 and 3.
 func TestParityProviderPathFloors(t *testing.T) {
 	t.Parallel()
 	if interaction.DefaultReadPathsSupported != 9 || interaction.DefaultSubscribePathsSupported != 3 {
@@ -35,7 +36,7 @@ func TestParityProviderPathFloors(t *testing.T) {
 
 // TestParityWriteExemption: the paths whose list values are never chunked
 // — AccessControl (0x001F) acl (0x0000) and extension (0x0001),
-// action/request/Write.ts:14-21 with the ids of
+// action/request/Write.ts:16-29 with the ids of
 // packages/model/src/standard/elements/access-control.element.ts:20, :31, :35.
 func TestParityWriteExemption(t *testing.T) {
 	t.Parallel()
@@ -50,9 +51,9 @@ func TestParityWriteExemption(t *testing.T) {
 	}
 }
 
-// TestParitySubscriptionConstants: ClientInteraction.ts:96
-// (SUBSCRIPTION_PROCESSING_TIME), :149 (DEFAULT_MIN_INTERVAL_FLOOR), :157
-// (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT); ClientSubscription.ts:104
+// TestParitySubscriptionConstants: ClientInteraction.ts:120
+// (SUBSCRIPTION_PROCESSING_TIME), :184 (DEFAULT_MIN_INTERVAL_FLOOR), :192
+// (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT); ClientSubscription.ts:109
 // (NO_SUBSCRIPTION = -1, as the uint32 SubscriptionId).
 func TestParitySubscriptionConstants(t *testing.T) {
 	t.Parallel()
@@ -76,7 +77,7 @@ func TestParitySubscriptionConstants(t *testing.T) {
 // timeout, ×2, jitter 0.25.
 func TestParitySustainRetries(t *testing.T) {
 	t.Parallel()
-	want := interaction.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}
+	want := clock.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}
 	if got := interaction.DefaultSustainRetries(); got != want {
 		t.Errorf("the default sustain retries = %+v, want %+v", got, want)
 	}

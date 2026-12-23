@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestRefusedReportIsClosedByItsWaiterOnly (review II, DR5b-c1-04): an
@@ -30,8 +31,9 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		const exch datatype.ExchangeID = 0x4242
-		b.rememberReportExchange(sub.ID, paseTestSessionID, exch)
-		wait := b.armStatusResponseWait(paseTestSessionID, exch, true)
+		b.plantTarget(sub.ID, subTarget{sessionID: paseTestSessionID})
+		b.plantReport(sub.ID, paseTestSessionID, exch, 1)
+		wait := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: exch, Initiator: true})
 		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusFailure})
 		if err != nil {
 			t.Fatal(err)
@@ -39,7 +41,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 9}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: exch, Initiator: false}
-		_ = b.absorbStatusResponse(peerAddr, hdr, proto, body)
+		_ = b.absorbStatusResponse(inbound{src: peerAddr, hdr: hdr, proto: proto}, body)
 		if answer := <-wait; answer.status != contract.StatusFailure || answer.undecodable {
 			t.Fatalf("the waiting reporter got %+v, want Failure", answer)
 		}

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/internal/MarkChangedTest.ts
-// at db91886c: a server reporting an attribute it computes on read, which
-// change detection never sees change (ServerBehaviorBacking.ts:179-211
+// at effbe2151: a server reporting an attribute it computes on read, which
+// change detection never sees change (ServerBehaviorBacking.ts:178-210
 // markChanged).
 //
 // matter.js serves onOff from an accessor of the behavior's State
@@ -12,7 +12,7 @@
 // ahead of the stored value, so a host's change of what the Source reads
 // from moves no Set. markChanged is specserver.Server.MarkChanged (the typed
 // route <cluster>def.Server.MarkChanged). matter.js's `reported` list is
-// the protocol's attrsChanged (:94-99); here it is the server's change
+// the protocol's attrsChanged (:95-99); here it is the server's change
 // listener, and the two cases that report run on a commissioned
 // fabrictest pair, so a subscriber sees the report and the data version it
 // carries. The servers are generic spec.Servers over the committed
@@ -191,7 +191,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("refuses a report that names no attribute", func(t *testing.T) {
 		c := newComputedServer(t)
 		before := c.srv.MatterDataVersion()
-		if err := c.srv.MarkChanged(context.Background()); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "without naming an attribute") {
+		if err := c.srv.MarkChanged(context.Background()); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "no attribute named") {
 			t.Fatalf("MarkChanged() = %v, want ErrNotReportable without naming an attribute", err)
 		}
 		if c.srv.MatterDataVersion() != before {
@@ -202,7 +202,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("refuses an attribute the behavior does not support", func(t *testing.T) {
 		c := newComputedServer(t)
 		// OnTime is optional (LT) and not served without the Lighting feature.
-		if err := c.srv.MarkChanged(context.Background(), onoffdef.AttrOnTime); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "not an attribute") {
+		if err := c.srv.MarkChanged(context.Background(), onoffdef.AttrOnTime); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "does not serve attribute") {
 			t.Fatalf("MarkChanged(OnTime) = %v, want ErrNotServed, not an attribute", err)
 		}
 	})
@@ -211,7 +211,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 		c := newComputedServer(t)
 		// The Source's own state has no attribute id; an id OnOff does not
 		// define is the nearest the Go surface can name.
-		if err := c.srv.MarkChanged(context.Background(), 0x00F0); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "not an attribute") {
+		if err := c.srv.MarkChanged(context.Background(), 0x00F0); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "does not serve attribute") {
 			t.Fatalf("MarkChanged(0x00F0) = %v, want ErrNotServed, not an attribute", err)
 		}
 		if got := c.seen(); len(got) != 0 {
@@ -228,7 +228,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 
 	t.Run("refuses an attribute the specification omits change reporting for", func(t *testing.T) {
 		srv := serverOf(t, gendiagdef.Definition)
-		if err := srv.MarkChanged(context.Background(), gendiagdef.AttrUpTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "omits change reporting") {
+		if err := srv.MarkChanged(context.Background(), gendiagdef.AttrUpTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "never reports a change") {
 			t.Fatalf("MarkChanged(UpTime) = %v, want ErrNotReportable, omits change reporting", err)
 		}
 	})

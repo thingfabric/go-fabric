@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package reportchunk splits a ReportData interaction into messages,
 // generated one report at a time: the chunker the device side (bridge)
@@ -10,15 +10,15 @@
 // A chunker pulls attribute reports from a source and then the event
 // reports, and hands out each chunk as soon as it is full, so a
 // responder sends chunk N and waits for the peer's answer before chunk
-// N+1 is generated. A list attribute that does not fit one chunk alone is
-// split into a REPLACE-ALL followed by ListIndex=null appends; any other
-// entry that does not fit one message is answered ResourceExhausted for
-// its path. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:471-798 at
-// db91886c (sendDataReport fills a message from its payload iterator,
-// pulled at :556 — the read response's generator,
+// N+1 is generated. A list attribute too long for a chunk of its own is split
+// into a REPLACE-ALL followed by ListIndex=null appends; any other entry that
+// long is answered ResourceExhausted for its path.
+// Mirrors matter.js packages/protocol/src/interaction/InteractionMessenger.ts:484-811
+// at effbe2151 (sendDataReport fills a message from its payload iterator,
+// pulled at InteractionMessenger.ts:569 — the read response's generator,
 // AttributeReadResponse.ts:64 — and sendAndResetReport awaits
-// sendDataReportMessage, :511, before it pulls further).
+// sendDataReportMessage, InteractionMessenger.ts:524, before it pulls
+// further).
 //
 // The chunker resolves every value once, when it admits the report: the
 // attribute value or event payload is encoded alone, on an encoder of its
@@ -30,7 +30,7 @@
 // path FAILURE (an AttributeStatusIB, an EventStatusIB) and the rest of the
 // report goes out, as connectedhomeip's report engine rolls the partial
 // AttributeReportIB back and writes a status for the path
-// (src/app/reporting/Engine.cpp:449-450, :487, :498 at 6170af84). The
+// (src/app/reporting/Engine.cpp:449-450, src/app/reporting/Engine.cpp:487, src/app/reporting/Engine.cpp:498 at 043d5633). The
 // EventStatusIB is this module's own floor — chip fails the report on a
 // stored event it cannot copy (src/app/reporting/Engine.cpp:697-703), see
 // the by_design row. matter.js
@@ -174,7 +174,7 @@ func Split(rd im.ReportData, budget, hardCap int, write im.AttributeValueWriter,
 // own cursor.
 //
 // Every chunk but the last carries MoreChunkedMessages; only the last
-// carries the template's SuppressResponse (Matter §10.6.6). A report
+// carries the template's SuppressResponse (Matter §10.7.3.2). A report
 // without any entry is one empty chunk, the template itself.
 type Chunker struct {
 	template        im.ReportData
@@ -557,7 +557,7 @@ func (c *Chunker) capOversizedAttributeReport(rep im.AttributeReport) (out im.At
 // attribute's path, never a status on a list-item path, which a reader's
 // list buffering does not take (connectedhomeip's BufferedReadCallback
 // passes a failed list item through, and its Python controller aborts on
-// it, matter/clusters/attribute.cpp:110-116 at 6170af84 — TC-TLSCERT-2.9).
+// it, matter/clusters/attribute.cpp:110-116 at 043d5633 — TC-TLSCERT-2.9).
 func (c *Chunker) anyPartOversized(parts []im.AttributeReport) (bool, error) {
 	for _, part := range parts {
 		capped, _, err := c.capOversizedAttributeReport(part)

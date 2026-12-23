@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -7,6 +7,9 @@ import (
 	"context"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -93,17 +96,20 @@ type fabricScopedReader interface {
 }
 
 // read reads one attribute of a fabric-scoped reader.
-func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
+func read[T spec.Encodable](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
 	t.Helper()
 	v, ok := r.MatterRead(ctx, attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X unreadable", attr)
 	}
-	list, ok := v.([]T)
-	if !ok {
-		t.Fatalf("attribute 0x%04X is %T", attr, v)
+	switch list := v.(type) {
+	case []T:
+		return list
+	case spec.List[T]:
+		return list
 	}
-	return list
+	t.Fatalf("attribute 0x%04X is %T", attr, v)
+	return nil
 }
 
 func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
@@ -115,11 +121,11 @@ func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
 		"AccessControl.Acl":              len(read[acldef.AccessControlEntryStruct](ctx, t, f.acl, 0x0000)),
 		"AccessControl.Extension":        len(read[acldef.AccessControlExtensionStruct](ctx, t, f.acl, 0x0001)),
 		"AccessControl.AuxiliaryAcl":     len(read[acldef.AccessControlEntryStruct](ctx, t, f.acl, 0x0007)),
-		"OperationalCredentials.NOCs":    len(read[core.NOCStruct](ctx, t, f.oc, 0x0000)),
-		"OperationalCredentials.Fabrics": len(read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
+		"OperationalCredentials.NOCs":    len(read[opcredsdef.NOCStruct](ctx, t, f.oc, 0x0000)),
+		"OperationalCredentials.Fabrics": len(read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
 		"GroupKeyManagement.GroupKeyMap": len(read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
-		"GroupKeyManagement.GroupTable":  len(read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
-		"Groupcast.Membership":           len(read[core.GroupcastMembershipStruct](ctx, t, f.gc, 0x0000)),
+		"GroupKeyManagement.GroupTable":  len(read[gkmdef.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
+		"Groupcast.Membership":           len(read[groupcastdef.MembershipStruct](ctx, t, f.gc, 0x0000)),
 	}
 	for name, n := range cases {
 		if n != 0 {
@@ -163,19 +169,19 @@ func TestUnfilteredReadOnFabriclessSessionWithholdsFabricSensitiveFields(t *test
 	}
 
 	// No fabric-sensitive field in these: every fabric's entries whole.
-	nocs := read[core.NOCStruct](ctx, t, f.oc, 0x0000)
-	if got := fabricsOf(nocs, func(n core.NOCStruct) datatype.FabricIndex { return n.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) || nocs[0].NOC == nil {
+	nocs := read[opcredsdef.NOCStruct](ctx, t, f.oc, 0x0000)
+	if got := fabricsOf(nocs, func(n opcredsdef.NOCStruct) datatype.FabricIndex { return n.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) || nocs[0].Noc == nil {
 		t.Errorf("NOCs %+v, want both fabrics whole", nocs)
 	}
-	if fabrics := read[core.FabricDescriptorStruct](ctx, t, f.oc, 0x0001); len(fabrics) != 2 {
+	if fabrics := read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001); len(fabrics) != 2 {
 		t.Errorf("Fabrics carries %d entries, want 2", len(fabrics))
 	}
 	gkm := read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)
 	if got := fabricsOf(gkm, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupKeyMap fabrics %v, want [1 2]", got)
 	}
-	table := read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)
-	if got := fabricsOf(table, func(m core.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+	table := read[gkmdef.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)
+	if got := fabricsOf(table, func(m gkmdef.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupTable fabrics %v, want [1 2]", got)
 	}
 }
@@ -200,7 +206,7 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 // whole, whatever the SetCurrentFabric hooks hold (the fixture sets them
 // to fabric 1). Mirrors matter.js
 // packages/protocol/src/action/server/AccessControl.ts:250-253 and
-// :342-345 at db91886c (mayRead grants a local actor every attribute and
+// :342-345 at effbe2151 (mayRead grants a local actor every attribute and
 // every fabric-sensitive field) and
 // packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list for a remote actor only).
@@ -253,11 +259,11 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 			t.Errorf("local GroupKeyMap read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}
-	for name, table := range map[string][]core.GroupInfoMapStruct{
-		"MatterReadFiltered": read[core.GroupInfoMapStruct](local, t, f.gkm, 0x0001),
-		"MatterRead":         direct(f.gkm, 0x0001).([]core.GroupInfoMapStruct),
+	for name, table := range map[string][]gkmdef.GroupInfoMapStruct{
+		"MatterReadFiltered": read[gkmdef.GroupInfoMapStruct](local, t, f.gkm, 0x0001),
+		"MatterRead":         direct(f.gkm, 0x0001).([]gkmdef.GroupInfoMapStruct),
 	} {
-		if got := fabricsOf(table, func(m core.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+		if got := fabricsOf(table, func(m gkmdef.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local GroupTable read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
@@ -11,6 +11,7 @@ package interaction
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"strings"
 	"sync"
@@ -52,10 +53,13 @@ func (b *logBuffer) lossLogs() []string {
 func aPeerSubscription(log *logBuffer, compactPriming bool, onClosed func()) *Subscription {
 	r := NewSubscriptions(SubscriptionsConfig{})
 	logger := slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	s := r.newSubscription(exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, SubscribeRequest{}, logger)
+	s := r.newSubscription(exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, SubscribeRequest{Closed: func(context.Context) {
+		if onClosed != nil {
+			onClosed()
+		}
+	}}, logger)
 	s.id, s.maxInterval, s.maxPeerResponseTime = 1, 60, 10*time.Second
 	s.compactPriming = compactPriming
-	s.closed = onClosed
 	return s
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package onoff_test
 
@@ -201,7 +201,7 @@ func TestCommands(t *testing.T) {
 		want       lt
 		wantTimers int // pending timer callbacks after the command
 	}{
-		// on (:97-112)
+		// on (OnOffServer.ts:98-113)
 		{"on sets OnOff and GSC", lt{}, nil, step{onoffdef.CmdOn, nil}, lt{OnOff: true, GSC: true}, 0},
 		{"on with OnTime 0 clears OffWaitTime", lt{OffWaitTime: 30}, nil, step{onoffdef.CmdOn, nil}, lt{OnOff: true, GSC: true}, 0},
 		{"on with OnTime > 0 keeps OffWaitTime", lt{OnTime: 50, OffWaitTime: 30}, nil, step{onoffdef.CmdOn, nil}, lt{OnOff: true, GSC: true, OnTime: 50, OffWaitTime: 30}, 0},
@@ -213,7 +213,7 @@ func TestCommands(t *testing.T) {
 			lt{OnOff: true, GSC: true},
 			0,
 		},
-		// off (:119-139)
+		// off (OnOffServer.ts:120-140)
 		{"off clears OnOff and OnTime", lt{OnOff: true, GSC: true, OnTime: 50}, nil, step{onoffdef.CmdOff, nil}, lt{GSC: true}, 0},
 		{"off with OffWaitTime starts delayed off", lt{OnOff: true, OffWaitTime: 30}, nil, step{onoffdef.CmdOff, nil}, lt{OffWaitTime: 30}, 1},
 		{"off with OffWaitTime 0xFFFF holds", lt{OnOff: true, OffWaitTime: 0xFFFF}, nil, step{onoffdef.CmdOff, nil}, lt{OffWaitTime: 0xFFFF}, 0},
@@ -225,16 +225,16 @@ func TestCommands(t *testing.T) {
 			lt{GSC: true},
 			0,
 		},
-		// toggle (:146-152)
+		// toggle (OnOffServer.ts:147-153)
 		{"toggle off→on", lt{}, nil, step{onoffdef.CmdToggle, nil}, lt{OnOff: true, GSC: true}, 0},
 		{"toggle on→off", lt{OnOff: true, GSC: true}, nil, step{onoffdef.CmdToggle, nil}, lt{GSC: true}, 0},
-		// offWithEffect (:158-169)
+		// offWithEffect (OnOffServer.ts:159-170)
 		{"offWithEffect clears GSC", lt{OnOff: true, GSC: true}, nil, step{onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{}}, lt{}, 0},
-		// onWithRecallGlobalScene (:171-191)
+		// onWithRecallGlobalScene (OnOffServer.ts:172-192)
 		{"recall with GSC true does nothing", lt{GSC: true, OffWaitTime: 30}, nil, step{onoffdef.CmdOnWithRecallGlobalScene, nil}, lt{GSC: true, OffWaitTime: 30}, 0},
 		{"recall with GSC false turns on", lt{OffWaitTime: 30}, nil, step{onoffdef.CmdOnWithRecallGlobalScene, nil}, lt{OnOff: true, GSC: true}, 0},
 		{"recall keeps OffWaitTime with OnTime", lt{OnTime: 5, OffWaitTime: 30}, nil, step{onoffdef.CmdOnWithRecallGlobalScene, nil}, lt{OnOff: true, GSC: true, OnTime: 5, OffWaitTime: 30}, 0},
-		// onWithTimedOff (:198-225)
+		// onWithTimedOff (OnOffServer.ts:199-226)
 		{"timed off: AcceptOnlyWhenOn while off", lt{}, nil, step{onoffdef.CmdOnWithTimedOff, timedOff(onoffdef.OnOffControlAcceptOnlyWhenOn, 50, 20)}, lt{}, 0},
 		{"timed off: AcceptOnlyWhenOn while on", lt{OnOff: true}, nil, step{onoffdef.CmdOnWithTimedOff, timedOff(onoffdef.OnOffControlAcceptOnlyWhenOn, 50, 20)}, lt{OnOff: true, GSC: true, OnTime: 50, OffWaitTime: 20}, 1},
 		{"timed off: delayed off lowers OffWaitTime", lt{OffWaitTime: 30}, nil, step{onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 10)}, lt{OffWaitTime: 10}, 1},
@@ -267,7 +267,7 @@ func TestCommands(t *testing.T) {
 }
 
 // TestTimedOnCountdown: OnTime counts down every 100 ms; at 0 the server
-// turns off and OffWaitTime is cleared (OnOffServer.ts:239-253), and the
+// turns off and OffWaitTime is cleared (OnOffServer.ts:240-254), and the
 // off goes through the sink.
 func TestTimedOnCountdown(t *testing.T) {
 	t.Parallel()
@@ -286,7 +286,7 @@ func TestTimedOnCountdown(t *testing.T) {
 }
 
 // TestDelayedOffCountdown: OffWaitTime counts down every 100 ms and the
-// timer stops at 0 (OnOffServer.ts:310-322).
+// timer stops at 0 (OnOffServer.ts:311-323).
 func TestDelayedOffCountdown(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{OnOff: new(true), OffWaitTime: new(uint16(2))})
@@ -302,7 +302,7 @@ func TestDelayedOffCountdown(t *testing.T) {
 
 // TestHeldTimers: a write that parks the running countdown's attribute at
 // 0 or 0xFFFF stops it; another value is picked up on the next tick; a
-// write never starts a countdown (OnOffServer.ts:52-58, :71-84).
+// write never starts a countdown (OnOffServer.ts:53-59, :72-85).
 func TestHeldTimers(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

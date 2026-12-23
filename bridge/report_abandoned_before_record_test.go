@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -18,23 +18,19 @@ import (
 // failure is counted, as for a report abandoned after the store. matter.js
 // awaits the report's delivery inside the update and requeues on failure
 // (packages/node/src/node/server/ServerSubscription.ts:558-610 at
-// db91886c), so the order of the two steps is no question there (review
+// effbe2151), so the order of the two steps is no question there (review
 // II, R2-P4-nv-07).
 func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUndeliveredReportRig(t, 0x1601)
-		raw, ok := r.dev.br.reports.targetMap().Load(r.sub.ID)
+		target, ok := r.dev.br.plantedTarget(r.sub.ID)
 		if !ok {
 			t.Fatal("no routing target for the subscription")
 		}
-		target, ok := raw.(subTarget)
-		if !ok {
-			t.Fatalf("routing target %T", raw)
-		}
 		report := im.ReportData{SubscriptionID: r.sub.ID, HasSubscription: true}
 		report.Reports = []im.AttributeReport{{Path: undeliveredReportPath, Value: im.AttributeValue{Value: "x"}}}
-		counters, _, err := r.dev.br.sendInitiatedReport(target, report)
+		counters, exch, err := r.dev.br.sendInitiatedReport(reportSend{subTarget: target}, report)
 		if err != nil {
 			t.Fatalf("send: %v", err)
 		}
@@ -47,16 +43,16 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 		if n := r.outbound.Pending(); n != 0 {
 			t.Fatalf("%d entries pending after the exhaustion", n)
 		}
-		owed := &owedReport{subID: r.sub.ID, paths: []im.ConcreteAttributePath{undeliveredReportPath}}
-		r.dev.br.recordOngoingReport(r.reportSID, counters, owed)
+		owed := &owedReport{paths: []im.ConcreteAttributePath{undeliveredReportPath}}
+		r.dev.br.recordOngoingReport(reportStateOf(r.sub), r.sub, r.reportSID, exch, counters, owed)
 		if !owed.settled.Load() {
 			t.Error("the abandoned report's update is not settled")
 		}
 
-		if _, held := r.dev.br.reports.counterOwnerMap().Load(reportCounterKey(r.reportSID, counters[len(counters)-1])); held {
+		if r.dev.br.reportUnderWay(r.sub.ID, counters[len(counters)-1]) {
 			t.Error("the abandoned report's record is still held")
 		}
-		failures, counted := r.dev.br.reports.sendErrorCountMap().Load(r.sub.ID)
+		failures, counted := r.dev.br.failedUpdatesOf(r.sub.ID)
 		if !counted || failures != 1 {
 			t.Fatalf("failed updates = %v (counted %v), want 1: a report abandoned before its record is a failed update", failures, counted)
 		}
@@ -74,10 +70,10 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 // it when its session is dropped (review II, R2-P4-nv-07).
 func TestOutboundReliableRemembersAnAbandonedMessage(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	tr := newTestTracker(nil, nil)
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	start := time.Now()
-	send := func(net.Addr, []byte) error { return nil }
+	send := func(peerRoute, []byte) error { return nil }
 	tr.Track(7, 0x10, 1, []byte{1}, dest, start)
 	tr.Track(8, 0x10, 2, []byte{2}, dest, start)
 	if !tr.Ack(0x10, 8) {

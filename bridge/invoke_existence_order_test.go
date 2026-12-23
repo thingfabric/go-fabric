@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -62,7 +62,7 @@ func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 				t.Fatal(err)
 			}
 			buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest), payload)
-			if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
+			if err := b.dispatch(context.Background(), buf, routeOf(peerAddr)); err != nil {
 				t.Fatalf("dispatch: %v", err)
 			}
 			_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))

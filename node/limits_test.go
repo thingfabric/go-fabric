@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -74,7 +74,7 @@ func TestLimitsAttributes(t *testing.T) {
 // MaxInterval is granted Limits.SubscriptionMaxInterval, one hour when it is
 // zero (subscription.DefaultMaxIntervalCeilingSeconds) — matter.js
 // subscriptionOptions.maxInterval and MAX_INTERVAL_PUBLISHER_LIMIT
-// (ServerSubscription.ts:70, :317-347 at db91886c).
+// (ServerSubscription.ts:70, :317-347 at effbe2151).
 //
 // The subtests run one after the other: a fake site clock moves only while
 // the process is quiet (holdSite).

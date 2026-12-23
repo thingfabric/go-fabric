@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridgetest_test
 
@@ -273,7 +273,7 @@ func TestCommissionerAcceptsReestablishment(t *testing.T) {
 
 // TestPASESession: a PASE session reads over the commissioning window, a
 // subscription on it is refused — matter.js's client subscribes only to a
-// peer with a peer address (ClientInteraction.ts:1038-1041 at db91886c) —
+// peer with a peer address (ClientInteraction.ts:1039-1042 at effbe2151) —
 // and a closed one answers ErrSessionClosed.
 func TestPASESession(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package fabricscopecheck guards two rules of fabric-scoped data: the
 // removal of a fabric's state, and its scoping on a read.
@@ -9,10 +9,10 @@
 // contract.FabricScopedState, or is listed with the reason it holds no
 // such state (owner decision 37, review II).
 //
-// matter.js strips every attribute whose access is fabric-scoped (F) or
-// fabric-sensitive (S) by schema, whatever the server's logic
+// matter.js strips every attribute with an "F" or an "S" in its access by
+// schema, whatever the server's logic
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73 at
-// db91886c; AttributeModel.fabricScoped). A Go server keeps such state in
+// effbe2151; AttributeModel.fabricScoped). A Go server keeps such state in
 // its own fields, so the node reaches it only through the contract
 // (node/fabric_state.go); a server without it keeps a removed fabric's
 // entries and hands them to the next fabric with the same index.

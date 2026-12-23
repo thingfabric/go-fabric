@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -38,8 +38,7 @@ func spCapabilities() videoCapabilities {
 	}
 }
 
-// spReferenceCamera is what a camera running the reference camera app
-// reports.
+// spReferenceCamera has the attributes of the reference camera app.
 var spReferenceCamera = videoCapabilities{
 	sensor:               resolution{1920, 1080},
 	maxFrameRate:         120,
@@ -49,12 +48,11 @@ var spReferenceCamera = videoCapabilities{
 }
 
 var (
-	// offerH265Cap8160H264Cap3600 is a browser-shaped offer: both codecs in
-	// one m-line, each with its own frame-size cap.
+	// offerH265Cap8160H264Cap3600 is what a browser sends: two codecs in one
+	// section, with a frame size each.
 	offerH265Cap8160H264Cap3600 = sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 100 102", "c=IN IP4 0.0.0.0", "a=recvonly",
 		"a=rtpmap:100 H265/90000", "a=fmtp:100 max-lps=2088960", "a=rtpmap:102 H264/90000", "a=fmtp:102 max-fs=3600")
-	// offerH264Level31Only states its ceiling through the H.264 level
-	// alone: level 3.1 is MaxFS 3600 macroblocks.
+	// offerH264Level31Only leaves the ceiling to profile-level-id.
 	offerH264Level31Only = sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 102", "c=IN IP4 0.0.0.0", "a=recvonly",
 		"a=rtpmap:102 H264/90000", "a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f")
 	firefoxLimits = limitsOf(offerH264Level31Only, spH264)
@@ -71,8 +69,7 @@ func selectVideo(caps videoCapabilities, limits selectedVideoCodecLimits, hints 
 	return computeVideoEnvelope(videoEnvelopeArgs{capabilities: caps, limits: limits, hints: hints})
 }
 
-// planOfSelection is the plan a selection carries, failing the test when
-// the caller's bounds were unsatisfiable.
+// planOfSelection is the selection's plan; the test fails if there is none.
 func planOfSelection(t *testing.T, s videoSelection) *videoPlan {
 	t.Helper()
 	if s.plan == nil {
@@ -110,9 +107,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("maxResolution = %v, want 1280x720", e.maxResolution)
 		}
 	})
-	// Level 1 with max-fs raised to 8160 (RFC 6184 §8.1): the frame size
-	// allows 1920x1080, but the level's MaxMBPS is under one frame per
-	// second there.
 	t.Run("spends the peer's pixel-rate budget on frame size rather than allocating past it", func(t *testing.T) {
 		limits := limitsOf(offerWithFmtp("H264", "profile-level-id=42e00a;max-fs=8160"), spH264)
 		if limits.maxPixels != stated(8160*256) || limits.maxPixelsPerSecond != stated(1485*256) {
@@ -136,8 +130,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("plan = %+v", p)
 		}
 	})
-	// 1440x1440 has the same pixel count as 1920x1080, so an area test would
-	// take its minBitRate.
 	t.Run("ignores a trade-off point that fits the ceiling by pixel count but not by dimension", func(t *testing.T) {
 		square := caps()
 		square.sensor = resolution{1920, 1080}
@@ -154,8 +146,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("minBitRate = %d, want 800000", got)
 		}
 	})
-	// Over-reserved bandwidth is taken from every other viewer on the camera
-	// (§11.2.1.2.2).
 	t.Run("ignores another codec's trade-off point when it derives the bit-rate floor", func(t *testing.T) {
 		mixed := caps()
 		mixed.rateDistortionPoints = []rateDistortionPoint{
@@ -186,7 +176,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 		{"clamps a caller maxBitRate above the camera's network bandwidth to the camera's value", caps(), codecOnly(spH265), rangeHints(videoRangeBounds{maxBitRate: 50000000}), 8000000},
 		{"clamps a caller maxBitRate above the SDP's maxBitRate to the SDP's value", caps(), withLimits(func(l *selectedVideoCodecLimits) { l.maxBitRate = stated(3000000) }), rangeHints(videoRangeBounds{maxBitRate: 50000000}), 3000000},
 		{"falls back to the default maxBitRate when no ceiling is stated anywhere", withCaps(func(c *videoCapabilities) { c.maxNetworkBandwidth = ceiling{} }), codecOnly(spH265), nil, 8000000},
-		// MaxNetworkBandwidth is a link capacity, not what the encoder serves.
 		{"starts at the default when the camera's network bandwidth is higher", withCaps(func(c *videoCapabilities) { c.maxNetworkBandwidth = stated(128000000) }), codecOnly(spH265), nil, 8000000},
 		{"starts at the default when the offer's bit-rate ceiling is higher", spReferenceCamera, firefoxLimits, nil, 8000000},
 		{"starts at a caller's ceiling above the default, within the camera's network bandwidth", withCaps(func(c *videoCapabilities) { c.maxNetworkBandwidth = stated(20000000) }), codecOnly(spH265), rangeHints(videoRangeBounds{maxBitRate: 30000000}), 20000000},
@@ -222,8 +211,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Error("the selection holds")
 		}
 	})
-	// A 4:3 sensor scaled to a 1920x1080 pixel budget is narrower than 1920
-	// and would fail a 1080p floor.
 	t.Run("keeps the caller's ceiling out of the offer's pixel budget", func(t *testing.T) {
 		e := envelopeOf(t, withCaps(func(c *videoCapabilities) { c.sensor = resolution{2592, 1944} }),
 			withLimits(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(1920 * 1080) }),
@@ -232,8 +219,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("window %v..%v, want 1920x1080 both", e.minResolution, e.maxResolution)
 		}
 	})
-	// Pinning min == max would take capacity from every other viewer
-	// (§11.2.1.2.2).
 	t.Run("drops a trade-off floor the camera's own bandwidth cannot carry, instead of pinning min to max", func(t *testing.T) {
 		e := envelopeOf(t, withCaps(func(c *videoCapabilities) { c.maxNetworkBandwidth = stated(500000) }), codecOnly(spH265), nil)
 		if e.maxBitRate != 500000 || e.minBitRate != 1 {
@@ -246,8 +231,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("envelope = %+v", e)
 		}
 	})
-	// The viewport minimum is the camera's statement, not the caller's, so
-	// it may give.
 	t.Run("still clamps a server-derived floor down to the ceiling", func(t *testing.T) {
 		if e := envelopeOf(t, caps(), codecOnly(spH265), rangeHints(videoRangeBounds{maxResolution: resolution{320, 180}})); e.minResolution != (resolution{320, 180}) {
 			t.Errorf("minResolution = %v", e.minResolution)
@@ -270,7 +253,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("window %v..%v", e.minResolution, e.maxResolution)
 		}
 	})
-	// 2560x1440 exceeds the cap; scaled down on the same aspect ratio.
 	t.Run("narrows the ceiling to the SDP's pixel cap", func(t *testing.T) {
 		if e := envelopeOf(t, caps(), withLimits(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(1920 * 1080) }), nil); area(e.maxResolution) > 1920*1080 {
 			t.Errorf("maxResolution = %v", e.maxResolution)
@@ -298,8 +280,6 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 			t.Errorf("envelope = %+v", e)
 		}
 	})
-	// 2560x1440 against a 3840x1080 ceiling: an area comparison would keep a
-	// height the caller ruled out.
 	t.Run("clamps a caller ceiling that binds on one dimension only", func(t *testing.T) {
 		if e := envelopeOf(t, caps(), codecOnly(spH265), rangeHints(videoRangeBounds{maxResolution: resolution{3840, 1080}})); e.maxResolution != (resolution{2560, 1080}) {
 			t.Errorf("maxResolution = %v, want 2560x1080", e.maxResolution)
@@ -476,8 +456,7 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 		f(&env)
 		return env
 	}
-	// reusable: a plan whose frame rate floor is the envelope's own
-	// minimum, and a free encoder budget.
+	// reusable is a plan the streams of these cases fit, with the budget free.
 	reusable := func(streams []allocatedVideoStream, env videoEnvelope, bounds videoCallerBounds) int {
 		return streamID(findReusableVideoStream(streams, planOf(env, env.minFrameRate), &bounds, rate(env.maxFrameRate), preferredUsage{}))
 	}
@@ -531,27 +510,19 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 		want    int
 	}{
 		{"reuses a stream whose envelope sits inside the request", single(nil), request, liveViewH265, 1},
-		// [720p..1080p] may deliver 720p, so it does not satisfy a 1080p
-		// floor.
 		{"refuses a stream whose floor is below the requested floor", single(func(s *allocatedVideoStream) { s.minResolution = resolution{1280, 720} }), request, liveViewH265, -1},
 		{"refuses a stream whose ceiling is above the requested ceiling", single(func(s *allocatedVideoStream) { s.maxResolution = resolution{2560, 1440} }), request, liveViewH265, -1},
 		{"refuses a stream using a different codec", single(func(s *allocatedVideoStream) { s.videoCodec = spH264 }), request, liveViewH265, -1},
 		{"reuses a stream allocated for another usage", single(func(s *allocatedVideoStream) { s.streamUsage = spRecording }), request, liveViewH265, 1},
 		{"reuses a stream the device allocated for its own use", single(func(s *allocatedVideoStream) { s.streamUsage = csdef.StreamUsageInternal }), request, liveViewH265, 1},
-		// The envelope admits the stream, so only the caller's own bound
-		// refuses it.
 		{"refuses a stream whose bit-rate ceiling is above the one the caller stated", single(func(s *allocatedVideoStream) { s.maxBitRate = 8000000 }), with(request, func(e *videoEnvelope) { e.maxBitRate = 8000000 }), newVideoCallerBounds(codecOnly(spH265), rangeHints(videoRangeBounds{maxBitRate: 500000})), -1},
 		{"refuses a stream below the bit-rate floor the caller stated", single(nil), request, newVideoCallerBounds(codecOnly(spH265), rangeHints(videoRangeBounds{minBitRate: 1000000})), -1},
-		// Not a caller bound, so this stream is still available to the
-		// degraded rung — flagged.
 		{"refuses a stream outside the bit-rate range the server computed", single(nil), with(request, func(e *videoEnvelope) { e.maxBitRate = 2000000 }), liveViewH265, -1},
 		{"prefers a stream whose encoder is already running", []allocatedVideoStream{spVideoStream(nil), spVideoStream(func(s *allocatedVideoStream) { s.videoStreamID, s.referenceCount = 2, 1 })}, request, liveViewH265, 2},
 		{"refuses a stream whose frame-rate floor is below the requested floor", single(nil), with(request, func(e *videoEnvelope) { e.minFrameRate = 15 }), liveViewH265, -1},
 		{"refuses a stream that does not reach the plan's frame rate", single(func(s *allocatedVideoStream) { s.maxFrameRate = 5 }), request, liveViewH265, -1},
-		// An unstated overlay resolves to false, not to "either will do".
 		{"refuses a stream whose overlays are not the ones the envelope asked for", single(func(s *allocatedVideoStream) { s.overlays = overlayBounds{watermark: flagOn, osd: flagOff} }), with(request, func(e *videoEnvelope) { e.overlays = noOverlays }), liveViewH265, -1},
 		{"reuses a stream carrying exactly the overlays the envelope asked for", single(func(s *allocatedVideoStream) { s.overlays = overlayBounds{watermark: flagOn, osd: flagOff} }), with(request, func(e *videoEnvelope) { e.overlays = overlayBounds{watermark: flagOn, osd: flagOff} }), liveViewH265, 1},
-		// 1440x1440 has the same area as 1920x1080 but is square.
 		{"refuses a stream with the same pixel count but a different aspect ratio", single(func(s *allocatedVideoStream) {
 			s.minResolution, s.maxResolution = resolution{1440, 1440}, resolution{1440, 1440}
 		}), request, liveViewH265, -1},
@@ -599,8 +570,6 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 			t.Errorf("reused %d, want 1", got)
 		}
 	})
-	// The encoder budget leaves room for 15 fps only, so that is what an
-	// allocate would ask for.
 	slower := single(func(s *allocatedVideoStream) { s.minFrameRate, s.maxFrameRate = 15, 15 })
 	t.Run("reuses a stream at the frame rate the request would ask for first, below the plan's", func(t *testing.T) {
 		if got := streamID(findReusableVideoStream(slower, planOf(target, 1), &liveViewH265, rate(15), preferredUsage{})); got != 1 {
@@ -610,8 +579,6 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 			t.Errorf("at 30: %d, want none", got)
 		}
 	})
-	// An allocate could only succeed by freeing room; the stream costs
-	// nothing.
 	t.Run("reuses a slower stream when no window fits the encoder budget", func(t *testing.T) {
 		if got := streamID(findReusableVideoStream(slower, planOf(target, 1), &liveViewH265, noWindow, preferredUsage{})); got != 1 {
 			t.Errorf("reused %d, want 1", got)
@@ -650,8 +617,6 @@ func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 	}{
 		{"refuses a stream past the pixel budget the offer stated for the selected codec", spStream, offer(videoCodecLimits{maxPixels: stated(1280 * 720)}), false},
 		{"refuses a stream past the frame rate the offer stated", spStream, offer(videoCodecLimits{maxFrameRate: stated(15)}), false},
-		// 2560x1440 at 380160 pixels a second is 0.10 frames a second; the
-		// stream runs at 1.
 		{"refuses a stream whose size leaves the offer's pixel rate no whole frame per second", slowest, offer(videoCodecLimits{maxPixelsPerSecond: stated(380160)}), false},
 		{"refuses a stream past the bit rate the offer stated", spStream, offer(videoCodecLimits{maxBitRate: stated(1000000)}), false},
 		{"refuses a stream whose overlays differ from the ones the caller stated", watermarked, overlaid(overlayBounds{watermark: flagOff}), false},
@@ -695,7 +660,6 @@ func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 		want      int
 	}{
 		{"hands out a wider in-use stream when the caller stated no bounds", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{}), preferredUsage{}, 4},
-		// The caller pinned 1080p, so [720p..1080p] may deliver less.
 		{"refuses a stream below a floor the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{minResolution: resolution{1920, 1080}}), preferredUsage{}, -1},
 		{"refuses a stream whose width alone is below the floor the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{minResolution: resolution{1400, 700}}), preferredUsage{}, -1},
 		{"refuses a stream whose height alone is below the floor the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{minResolution: resolution{1200, 900}}), preferredUsage{}, -1},
@@ -705,8 +669,6 @@ func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 		{"refuses a stream above a frame-rate ceiling the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{maxFrameRate: 15}), preferredUsage{}, -1},
 		{"refuses a stream using a different codec", []allocatedVideoStream{inUseWide}, &h264, preferredUsage{}, -1},
 		{"refuses a stream below a bit-rate floor the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{minBitRate: 1000000}), preferredUsage{}, -1},
-		// The caller's ceiling is what its link can carry; a 4 Mbit/s stream
-		// overruns it.
 		{"refuses a stream above a bit-rate ceiling the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{maxBitRate: 2000000}), preferredUsage{}, -1},
 		{"accepts a stream inside the bit-rate bounds the caller stated", []allocatedVideoStream{inUseWide}, bounds(videoRangeBounds{minBitRate: 500000, maxBitRate: 4000000}), preferredUsage{}, 4},
 		{"hands out a stream allocated for another usage", []allocatedVideoStream{recording}, bounds(videoRangeBounds{}), preferredUsage{}, 4},
@@ -714,14 +676,12 @@ func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 		{"prefers a smaller stream of the session's usage over a larger one of another usage", []allocatedVideoStream{derive(func(s *allocatedVideoStream) {
 			s.videoStreamID, s.streamUsage, s.maxResolution = 5, spRecording, resolution{2560, 1440}
 		}), inUseWide}, bounds(videoRangeBounds{}), live, 4},
-		// Matching the pins exactly is not a degradation of anything the
-		// caller stated.
 		{"accepts a stream that matches pinned bounds exactly", []allocatedVideoStream{derive(func(s *allocatedVideoStream) { s.minResolution = resolution{1920, 1080} })}, bounds(pinned), preferredUsage{}, 4},
 		{"prefers the most capable stream when several degraded candidates qualify", []allocatedVideoStream{
 			derive(func(s *allocatedVideoStream) { s.videoStreamID, s.maxResolution = 5, resolution{1280, 720} }),
 			derive(func(s *allocatedVideoStream) { s.videoStreamID = 6 }),
 		}, bounds(videoRangeBounds{}), preferredUsage{}, 6},
-		// 1440x1440 has the same area as 1920x1080 but is square.
+		// As many pixels as 1920x1080, in another shape.
 		{"refuses a stream with the same pixel count but a different aspect ratio than the pinned bounds", []allocatedVideoStream{derive(func(s *allocatedVideoStream) {
 			s.minResolution, s.maxResolution = resolution{1440, 1440}, resolution{1440, 1440}
 		})}, bounds(pinned), preferredUsage{}, -1},
@@ -762,8 +722,6 @@ func TestFreeEncodedPixelRateParityMatterjsServer(t *testing.T) {
 		want   float64
 	}{
 		{"subtracts what the camera's video streams reserve", videoPixelRateBudget{maxEncodedPixelRate: stated(sensorRate), videoStreams: []allocatedVideoStream{video(1280, 720, 30)}}, sensorRate - 1280*720*30},
-		// EncodedPixels false means the stream draws nothing from that budget
-		// (§11.2.6.13.8).
 		{"subtracts a snapshot stream the camera counts in its encoded pixel rate, and no other", videoPixelRateBudget{maxEncodedPixelRate: stated(sensorRate), snapshotStreams: []allocatedSnapshotStream{snapshot(2560, 1440, 15, true), snapshot(2560, 1440, 15, false)}}, sensorRate / 2},
 	}
 	for _, c := range cases {
@@ -802,8 +760,6 @@ func TestSatisfiesAudioCallerBoundsParityMatterjsServer(t *testing.T) {
 // TestChooseEvictionVictimParityMatterjsServer is describe("chooseEvictionVictim")
 // (StreamPolicyTest.ts:1341-1399, matterjs-server at 0bd06f2).
 func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
-	// The camera's own ranking: LiveView highest, then Recording, then
-	// Analysis.
 	priorities := []csdef.StreamUsageEnum{spLiveView, spRecording, spAnalysis}
 	idle := func(id uint16, usage csdef.StreamUsageEnum) allocatedVideoStream {
 		return allocatedVideoStream{videoStreamID: id, overlays: noOverlays, streamUsage: usage, videoCodec: spH265, minResolution: resolution{1280, 720}, maxResolution: resolution{1280, 720}, minFrameRate: 1, maxFrameRate: 30, minBitRate: 400000, maxBitRate: 4000000, keyFrameInterval: 4000}
@@ -831,8 +787,6 @@ func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
 		ours    func(*allocatedVideoStream) bool
 		want    int
 	}{
-		// StreamUsagePriorities guides the camera's own arbitration, not
-		// which controller pays for a request.
 		{"takes a stream of its own before a foreign one the camera ranks lower", []allocatedVideoStream{ours, foreign}, oursBy(30), 30},
 		{"takes a stream of its own before a foreign one the camera ranks lower", []allocatedVideoStream{foreign, ours}, oursBy(30), 30},
 		{"ranks by the camera's priorities among its own streams", []allocatedVideoStream{ours, foreign}, oursBy(30, 31), 31},
@@ -851,7 +805,7 @@ func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
 }
 
 // TestComputeAudioEnvelopeParityMatterjsServer is describe("computeAudioEnvelope")
-// (StreamPolicyTest.ts:1401-1606, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1402-1606, matterjs-server at 0bd06f2).
 func TestComputeAudioEnvelopeParityMatterjsServer(t *testing.T) {
 	const opus, aac = csdef.AudioCodecOpus, csdef.AudioCodecAacLc
 	caps := func(codecs ...csdef.AudioCodecEnum) audioCapabilities {
@@ -872,19 +826,11 @@ func TestComputeAudioEnvelopeParityMatterjsServer(t *testing.T) {
 	}{
 		{"picks the camera's codec when the caller offers no SDP", caps(opus), nil, nil, &audioEnvelope{codec: opus, channelCount: 2, sampleRate: 48000, bitRate: 64000, bitDepth: 16}, nil},
 		{"reports nothing when no codec suits both sides", caps(aac), offering(mediaDisposition{state: mediaReceiving, codecs: []string{"OPUS"}}), nil, nil, nil},
-		// Static payload types state no codec, so they must not filter out
-		// the camera's codecs.
 		{"keeps the camera's codecs when an offered audio section states none", caps(opus, aac), offering(mediaDisposition{state: mediaReceiving}), nil, &audioEnvelope{codec: opus, channelCount: 2, sampleRate: 48000, bitRate: 64000, bitDepth: 16}, nil},
 		{"narrows to a caller codec preference", caps(opus, aac), nil, &audioHints{codecs: []string{"AAC"}}, &audioEnvelope{codec: aac, channelCount: 2, sampleRate: 48000, bitRate: 64000, bitDepth: 16}, nil},
-		// Only the manager knows whether the caller asked for audio, so
-		// failing is its decision.
 		{"describes no envelope when the caller's codec preference leaves the camera nothing", caps(opus), nil, &audioHints{codecs: []string{"AAC"}}, nil, nil},
 		{"describes no envelope for a hint codec name the device has no matching number for", caps(opus, aac), nil, &audioHints{codecs: []string{"UNKNOWN_CODEC"}}, nil, nil},
-		// The caller stated no codec, so an audio-less session drops nothing
-		// it asked for.
 		{"reports nothing, without failing, when the offer shares no codec with the camera", caps(opus), offering(mediaDisposition{state: mediaReceiving, codecs: []string{"AAC"}}), nil, nil, nil},
-		// Both are unmet; the sample rate is the value the caller can
-		// actually change.
 		{"reports a sample rate the camera cannot serve ahead of a codec the offer ruled out", caps(opus), offering(mediaDisposition{state: mediaReceiving, codecs: []string{"AAC"}}), &audioHints{codecs: []string{"OPUS"}, sampleRate: 44100}, nil, sampleRateBound},
 		{"does not filter by codec on an SDP audio m-line marked absent", caps(opus), &sdpVideoConstraints{video: mediaDisposition{state: mediaReceiving}, audio: mediaDisposition{state: mediaAbsent}}, nil, &audioEnvelope{codec: opus, channelCount: 2, sampleRate: 48000, bitRate: 64000, bitDepth: 16}, nil},
 		{"fails a channel count above what the camera states, rather than clamping it", caps(opus), nil, &audioHints{channelCount: 8}, nil, &IncompatibleBound{Field: BoundChannelCount, Requested: "8", Limit: "2"}},

@@ -1,35 +1,17 @@
 [
   {
-    "file": "bdx/errors.go",
-    "line": 148,
-    "citation": "MessageExchange.ts:665",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "isStandaloneAck",
-    "nearest": 696,
-    "occurrences": 14
-  },
-  {
-    "file": "bdx/outbound.go",
-    "line": 72,
-    "citation": "OutboundFlow.ts:93-110",
-    "resolved": "packages/protocol/src/bdx/flow/OutboundFlow.ts",
-    "identifier": "readDataChunk",
-    "nearest": 70,
+    "file": "bdx/messages.go",
+    "line": 308,
+    "citation": "BdxAcceptMessagesSchema.ts:67-81",
+    "resolved": "packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts",
+    "identifier": "SendAccept",
+    "nearest": 51,
     "occurrences": 1
-  },
-  {
-    "file": "bdx/responder.go",
-    "line": 205,
-    "citation": "MessageExchange.ts:1259-1262",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "#sendAdditionalDelay",
-    "nearest": 1281,
-    "occurrences": 6
   },
   {
     "file": "bdx/send_serve_test.go",
     "line": 80,
-    "citation": "bdx-session-initiator.ts:126-153",
+    "citation": "bdx-session-initiator.ts:131-158",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "SendInit",
     "nearest": 60,
@@ -37,136 +19,99 @@
   },
   {
     "file": "bdx/session.go",
-    "line": 204,
-    "citation": "bdx-session-initiator.ts:155-178",
+    "line": 187,
+    "citation": "bdx-session-initiator.ts:160-183",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",
     "nearest": 119,
     "occurrences": 3
   },
   {
-    "file": "ble/bluez/central_linux.go",
-    "line": 498,
-    "citation": "NobleBleChannel.ts:299-440",
-    "resolved": "packages/nodejs-ble/src/NobleBleChannel.ts",
-    "identifier": "openChannel",
-    "nearest": 178,
+    "file": "bridge/attribute_value_reader.go",
+    "line": 36,
+    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
+    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
+    "at": "effbe2151",
+    "identifier": "TlvSchema",
+    "nearest": 477,
     "occurrences": 2
-  },
-  {
-    "file": "bridge/attribute_value_reader.go",
-    "line": 455,
-    "citation": "AttributeWriteResponse.ts:463-470",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "db91886c",
-    "identifier": "writeValue",
-    "nearest": 419,
-    "occurrences": 3
-  },
-  {
-    "file": "bridge/attribute_value_reader.go",
-    "line": 459,
-    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "db91886c",
-    "identifier": "writeValue",
-    "nearest": 419,
-    "occurrences": 3
   },
   {
     "file": "bridge/attribute_value_reader_listappend_test.go",
     "line": 101,
-    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:463-470",
+    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "writeValue",
     "nearest": 419,
     "occurrences": 3
   },
   {
     "file": "bridge/bridge.go",
-    "line": 971,
+    "line": 965,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "gracefulClose",
     "nearest": 492,
     "occurrences": 1
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1017,
+    "line": 1011,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "gracefulClose",
     "nearest": 492,
     "occurrences": 1
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1236,
+    "line": 1229,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "addTransports",
     "nearest": 156,
     "occurrences": 2
   },
   {
     "file": "bridge/bridge_assembly.go",
-    "line": 312,
+    "line": 311,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "addCluster",
-    "nearest": 261,
+    "nearest": 266,
     "occurrences": 3
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 313,
+    "line": 314,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SecureChannel",
     "nearest": 708,
     "occurrences": 1
   },
   {
-    "file": "bridge/commissioning_window.go",
-    "line": 1326,
-    "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "randomBytes",
-    "nearest": 617,
-    "occurrences": 1
-  },
-  {
-    "file": "bridge/conn.go",
-    "line": 590,
-    "citation": "NodeSession.ts:319-328",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerClose",
-    "nearest": 406,
-    "occurrences": 1
-  },
-  {
     "file": "bridge/event_acl_test.go",
-    "line": 93,
+    "line": 94,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "fabricIndex",
     "nearest": 349,
     "occurrences": 4
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 372,
+    "line": 359,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "handleWriteRequest",
     "nearest": 392,
     "occurrences": 1
@@ -174,26 +119,19 @@
   {
     "file": "bridge/fabric_session_close_test.go",
     "line": 176,
-    "citation": "Fabric.ts:432-439",
+    "citation": "Fabric.ts:441-448",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
+    "at": "effbe2151",
     "identifier": "UpdateNOC",
     "nearest": 583,
     "occurrences": 1
   },
   {
     "file": "bridge/fabric_session_close_test.go",
-    "line": 176,
-    "citation": "NodeSession.ts:379-382",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "initiateForceClose",
-    "nearest": 414,
-    "occurrences": 4
-  },
-  {
-    "file": "bridge/fabric_session_close_test.go",
-    "line": 218,
-    "citation": "CaseServer.ts:175-176",
+    "line": 219,
+    "citation": "CaseServer.ts:186-187",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
+    "at": "effbe2151",
     "identifier": "CloseSession",
     "nearest": 217,
     "occurrences": 1
@@ -203,7 +141,7 @@
     "line": 25,
     "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "TlvSchema",
     "nearest": 549,
     "occurrences": 2
@@ -211,11 +149,11 @@
   {
     "file": "bridge/interaction_protocol_parity_matterjs_test.go",
     "line": 198,
-    "citation": "InteractionProtocolTest.ts:2195-2207",
+    "citation": "InteractionProtocolTest.ts:2242-2254",
     "resolved": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "CommandDataIB",
-    "nearest": 2420,
+    "nearest": 2467,
     "occurrences": 2
   },
   {
@@ -230,51 +168,23 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 674,
-    "citation": "InteractionMessenger.ts:432-461",
+    "line": 579,
+    "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "handleWriteRequest",
-    "nearest": 379,
+    "nearest": 392,
     "occurrences": 2
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 756,
+    "line": 662,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "InvokeResponse",
     "nearest": 403,
     "occurrences": 0
-  },
-  {
-    "file": "bridge/reply.go",
-    "line": 96,
-    "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "#scheduleRolloverClose",
-    "nearest": 469,
-    "occurrences": 2
-  },
-  {
-    "file": "bridge/subscribe.go",
-    "line": 58,
-    "citation": "MRP.ts:100-108",
-    "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "at": "db91886c",
-    "identifier": "maxPeerResponseTimeOf",
-    "nearest": 79,
-    "occurrences": 1
-  },
-  {
-    "file": "bridge/subscribe_wiring.go",
-    "line": 122,
-    "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "onChange",
-    "nearest": 903,
-    "occurrences": 9
   },
   {
     "file": "bridge/timed_conformance_test.go",
@@ -291,14 +201,14 @@
     "line": 97,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "handleWriteRequest",
     "nearest": 392,
     "occurrences": 1
   },
   {
     "file": "client/discovery/parity_matterjs_test.go",
-    "line": 48,
+    "line": 49,
     "citation": "DnssdName.ts:25",
     "resolved": "packages/general/src/net/dns-sd/DnssdName.ts",
     "identifier": "installedAt",
@@ -306,533 +216,85 @@
     "occurrences": 6
   },
   {
-    "file": "client/exchange/channel.go",
-    "line": 51,
-    "citation": "packages/protocol/src/protocol/ExchangeManager.ts:651-665",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "TransportClosedError",
-    "nearest": 735,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/channel.go",
-    "line": 173,
-    "citation": "ExchangeManager.ts:668-710",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "#closeTcpChannelIfLastSession",
-    "nearest": 748,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/channel.go",
-    "line": 228,
-    "citation": "support/chip-testing/src/cert/InProcessControllerAdapter.ts:1707-1735",
-    "resolved": "support/chip-testing/src/cert/InProcessControllerAdapter.ts",
-    "identifier": "severTransportConnection",
-    "nearest": 1873,
-    "occurrences": 1
-  },
-  {
-    "file": "client/exchange/errors.go",
-    "line": 44,
-    "citation": "MessageExchange.ts:606-608",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "ClosedError",
-    "nearest": 650,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/errors.go",
-    "line": 127,
-    "citation": "NodeSession.ts:305-309",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerClose",
-    "nearest": 406,
-    "occurrences": 1
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 60,
-    "citation": "MessageExchange.ts:1272-1273",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "suppressPeerLoss",
-    "nearest": 1373,
-    "occurrences": 10
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 85,
-    "citation": "MessageExchange.ts:1289-1295",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "peerAdditionalMrpDelay",
-    "nearest": 1352,
-    "occurrences": 6
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 171,
-    "citation": "MessageExchange.ts:134-148",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "ExchangeReceiveOptions",
-    "nearest": 167,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 420,
-    "citation": "MessageExchange.ts:410-413",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "retransmissionCount",
-    "nearest": 454,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 447,
-    "citation": "MessageExchange.ts:376-378",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "considerClosed",
-    "nearest": 419,
-    "occurrences": 4
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 465,
-    "citation": "MessageExchange.ts:376-378",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "considerClosed",
-    "nearest": 419,
-    "occurrences": 4
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 739,
-    "citation": "MessageExchange.ts:812-818",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "#endAckWait",
-    "nearest": 836,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/exchange.go",
-    "line": 764,
-    "citation": "MessageExchange.ts:987-997",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "#endAckWait",
-    "nearest": 1046,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/exchange_test.go",
-    "line": 245,
-    "citation": "MessageExchange.ts:662-665",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "StatusReport",
-    "nearest": 708,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/exchange_test.go",
-    "line": 407,
-    "citation": "MessageExchange.ts:834-860",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "PeerMessageMissingError",
-    "nearest": 915,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/exchangemanager_parity_matterjs_test.go",
-    "line": 137,
-    "citation": "ExchangeManagerTest.ts:566-589",
-    "resolved": "packages/protocol/test/protocol/ExchangeManagerTest.ts",
-    "identifier": "unsecuredMessage",
-    "nearest": 1270,
-    "occurrences": 14
-  },
-  {
-    "file": "client/exchange/exchangemanager_parity_matterjs_test.go",
-    "line": 156,
-    "citation": "ExchangeManagerTest.ts:555-564",
-    "resolved": "packages/protocol/test/protocol/ExchangeManagerTest.ts",
-    "identifier": "silentHandler",
-    "nearest": 1259,
-    "occurrences": 3
-  },
-  {
     "file": "client/exchange/manager.go",
-    "line": 98,
-    "citation": "ExchangeManager.ts:556-579",
+    "line": 342,
+    "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "peerLost",
-    "nearest": 630,
-    "occurrences": 1
-  },
-  {
-    "file": "client/exchange/manager.go",
-    "line": 115,
-    "citation": "SessionManager.ts:238-242",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "localFixedMrpBackoff",
-    "nearest": 280,
-    "occurrences": 1
-  },
-  {
-    "file": "client/exchange/manager.go",
-    "line": 300,
-    "citation": "ExchangeManager.ts:391-440",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
+    "at": "effbe2151",
     "identifier": "addProtocolHandler",
     "nearest": 150,
     "occurrences": 1
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 307,
-    "citation": "SecureChannelProtocol.ts:146-148",
+    "line": 350,
+    "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
     "nearest": 98,
     "occurrences": 3
   },
   {
-    "file": "client/exchange/manager.go",
-    "line": 314,
-    "citation": "ExchangeManager.ts:393-405",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "requiresSecureSession",
-    "nearest": 443,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/manager.go",
-    "line": 428,
-    "citation": "SessionManager.ts:504-557",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "getNextAvailableSessionId",
-    "nearest": 627,
-    "occurrences": 1
-  },
-  {
-    "file": "client/exchange/manager.go",
-    "line": 491,
-    "citation": "NodeSession.ts:316-318",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "suppressPeerLoss",
-    "nearest": 417,
-    "occurrences": 5
-  },
-  {
-    "file": "client/exchange/mrp.go",
-    "line": 105,
-    "citation": "MessageExchange.ts:840-847",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "calculateMaximumPeerResponseTime",
-    "nearest": 900,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/parity_matterjs_test.go",
-    "line": 218,
-    "citation": "ExchangeManager.ts:393-405",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "requiresSecureSession",
-    "nearest": 443,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/retransmission_test.go",
-    "line": 74,
-    "citation": "MessageExchange.ts:812-818",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "#endAckWait",
-    "nearest": 836,
-    "occurrences": 3
-  },
-  {
-    "file": "client/exchange/session.go",
-    "line": 293,
-    "citation": "NodeSession.ts:408-413",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "peerAddress",
-    "nearest": 348,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/session.go",
-    "line": 438,
-    "citation": "NodeSession.ts:320-322",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "isPeerLost",
-    "nearest": 421,
-    "occurrences": 1
-  },
-  {
-    "file": "client/exchange/session.go",
-    "line": 477,
-    "citation": "NodeSession.ts:311-314",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerLoss",
-    "nearest": 409,
-    "occurrences": 2
-  },
-  {
-    "file": "client/exchange/session.go",
-    "line": 485,
-    "citation": "NodeSession.ts:354-362",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "deferredClose",
-    "nearest": 445,
-    "occurrences": 3
-  },
-  {
-    "file": "client/handshake/case.go",
-    "line": 70,
-    "citation": "PeerConnection.ts:829-860",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "CaseClient",
-    "nearest": 610,
-    "occurrences": 2
-  },
-  {
     "file": "client/handshake/pase_test.go",
     "line": 102,
     "citation": "PaseClient.ts:192-197",
     "resolved": "packages/protocol/src/session/pase/PaseClient.ts",
+    "at": "effbe2151",
     "identifier": "InvalidParam",
     "nearest": 111,
     "occurrences": 4
   },
   {
-    "file": "client/handshake/resumption.go",
-    "line": 48,
-    "citation": "PeerConnection.ts:681-685",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "NoSharedTrustRoots",
-    "nearest": 751,
-    "occurrences": 1
-  },
-  {
-    "file": "client/handshake/resumption.go",
-    "line": 72,
-    "citation": "PeerConnection.ts:681-685",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "at": "db91886c",
-    "identifier": "NoSharedTrustRoots",
-    "nearest": 751,
-    "occurrences": 1
-  },
-  {
     "file": "client/handshake/server_establishing_test.go",
-    "line": 187,
-    "citation": "CaseServer.ts:204-211",
+    "line": 189,
+    "citation": "CaseServer.ts:213-220",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "InvalidParam",
     "nearest": 95,
     "occurrences": 1
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 319,
-    "citation": "CaseServer.ts:309",
+    "line": 328,
+    "citation": "CaseServer.ts:317",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
+    "at": "effbe2151",
     "identifier": "InvalidParam",
     "nearest": 95,
     "occurrences": 1
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 490,
+    "line": 500,
     "citation": "SessionManager.ts:206",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "CloseSession",
     "nearest": 806,
     "occurrences": 1
   },
   {
-    "file": "client/interaction/client_interaction_invoke_parity_matterjs_test.go",
-    "line": 336,
-    "citation": "ClientInteractionInvokeTest.ts:812-818",
-    "resolved": "packages/protocol/test/action/client/ClientInteractionInvokeTest.ts",
-    "identifier": "InteractionModelRevision",
-    "nearest": 919,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/input_chunk_parity_matterjs_test.go",
-    "line": 308,
-    "citation": "InputChunkTest.ts:650-671",
-    "resolved": "packages/protocol/test/action/client/InputChunkTest.ts",
-    "identifier": "dataModelRevision",
-    "nearest": 549,
-    "occurrences": 16
-  },
-  {
-    "file": "client/interaction/interaction.go",
-    "line": 51,
-    "citation": "InteractionMessenger.ts:186-190",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "MatterFlowError",
-    "nearest": 21,
-    "occurrences": 7
-  },
-  {
-    "file": "client/interaction/interaction.go",
-    "line": 61,
-    "citation": "ControllerCommissioningFlow.ts:519-523",
-    "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "identifier": "StatusResponseError",
-    "nearest": 490,
-    "occurrences": 4
-  },
-  {
-    "file": "client/interaction/interaction.go",
-    "line": 63,
-    "citation": "InteractionMessenger.ts:201-214",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "ReceivedStatusResponseError",
-    "nearest": 282,
-    "occurrences": 3
-  },
-  {
-    "file": "client/interaction/interaction.go",
-    "line": 466,
-    "citation": "InteractionMessenger.ts:148-161",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "StatusResponse",
-    "nearest": 74,
-    "occurrences": 7
-  },
-  {
     "file": "client/interaction/invoke.go",
-    "line": 69,
-    "citation": "ClientInteraction.ts:195",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "batchDuration",
-    "nearest": 214,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/invoke.go",
-    "line": 158,
-    "citation": "InteractionMessenger.ts:1284-1307",
+    "line": 160,
+    "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
     "nearest": 1412,
     "occurrences": 7
   },
   {
-    "file": "client/interaction/invoke_batcher_parity_matterjs_test.go",
-    "line": 398,
-    "citation": "ClientInteraction.ts:186",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "isBatchable",
-    "nearest": 204,
-    "occurrences": 3
-  },
-  {
-    "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 172,
-    "citation": "InvokeTest.ts:142",
-    "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
-    "identifier": "suppressResponse",
-    "nearest": 167,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 183,
-    "citation": "InvokeTest.ts:146",
-    "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
-    "identifier": "suppressResponse",
-    "nearest": 167,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 191,
-    "citation": "InvokeTest.ts:150-152",
-    "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
-    "identifier": "timedRequest",
-    "nearest": 177,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/invoke_request_parity_matterjs_test.go",
-    "line": 199,
-    "citation": "InvokeTest.ts:157",
-    "resolved": "packages/protocol/test/action/request/InvokeTest.ts",
-    "identifier": "timedRequest",
-    "nearest": 177,
-    "occurrences": 2
-  },
-  {
     "file": "client/interaction/parity_matterjs_test.go",
-    "line": 55,
-    "citation": "ClientSubscription.ts:104",
+    "line": 56,
+    "citation": "ClientSubscription.ts:109",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscription.ts",
     "identifier": "SubscriptionId",
     "nearest": 55,
     "occurrences": 3
   },
   {
-    "file": "client/interaction/probe.go",
-    "line": 23,
-    "citation": "ClientInteraction.ts:370",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "#network",
-    "nearest": 388,
-    "occurrences": 5
-  },
-  {
-    "file": "client/interaction/provider.go",
-    "line": 197,
-    "citation": "ExchangeManager.ts:533-545",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "localAdditionalMrpDelay",
-    "nearest": 617,
-    "occurrences": 2
-  },
-  {
-    "file": "client/interaction/provider.go",
-    "line": 323,
-    "citation": "ClientInteraction.ts:1112",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "verifyReachability",
-    "nearest": 1183,
-    "occurrences": 1
-  },
-  {
-    "file": "client/interaction/read.go",
-    "line": 32,
-    "citation": "InteractionMessenger.ts:998-1050",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "DataVersionFilters",
-    "nearest": 1200,
-    "occurrences": 3
-  },
-  {
-    "file": "client/interaction/read.go",
-    "line": 137,
-    "citation": "InteractionMessenger.ts:1006-1009",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "dataVersionFilters",
-    "nearest": 1209,
-    "occurrences": 8
-  },
-  {
-    "file": "client/interaction/read.go",
-    "line": 142,
-    "citation": "InteractionMessenger.ts:998-1050",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "#shortenDataVersionFilters",
-    "nearest": 1221,
-    "occurrences": 2
-  },
-  {
     "file": "client/interaction/report.go",
-    "line": 88,
+    "line": 89,
     "citation": "ClientSubscriptionHandler.ts:89",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts",
     "identifier": "reportStarted",
@@ -840,45 +302,18 @@
     "occurrences": 1
   },
   {
-    "file": "client/interaction/report_internal_test.go",
-    "line": 162,
-    "citation": "InteractionMessenger.ts:998-1050",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "DataVersionFilters",
-    "nearest": 1200,
-    "occurrences": 3
-  },
-  {
-    "file": "client/interaction/report_internal_test.go",
-    "line": 204,
-    "citation": "InteractionMessenger.ts:1145-1165",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "maxPayloadSize",
-    "nearest": 1205,
-    "occurrences": 15
-  },
-  {
     "file": "client/interaction/scripted_test.go",
     "line": 87,
-    "citation": "InteractionMessenger.ts:1082-1105",
+    "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
-    "nearest": 1018,
+    "nearest": 1412,
     "occurrences": 7
   },
   {
     "file": "client/interaction/scripted_test.go",
-    "line": 88,
-    "citation": "ClientInteraction.ts:457-464",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "commandRef",
-    "nearest": 529,
-    "occurrences": 32
-  },
-  {
-    "file": "client/interaction/scripted_test.go",
     "line": 308,
-    "citation": "InteractionMessenger.ts:938-972",
+    "citation": "InteractionMessenger.ts:1038-1075",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "TlvReadRequest",
     "nearest": 1195,
@@ -886,37 +321,27 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 365,
-    "citation": "AttributeReadResponse.ts:160-162",
-    "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
-    "at": "db91886c",
-    "identifier": "UnsupportedNode",
-    "nearest": 206,
-    "occurrences": 1
+    "line": 35,
+    "citation": "InteractionServer.ts:1022-1027",
+    "resolved": "packages/node/src/node/server/InteractionServer.ts",
+    "identifier": "InvokeRequest",
+    "nearest": 977,
+    "occurrences": 2
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 483,
-    "citation": "InteractionMessenger.ts:459-461",
+    "line": 482,
+    "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "StatusResponse",
-    "nearest": 267,
-    "occurrences": 6
-  },
-  {
-    "file": "client/interaction/subscribe.go",
-    "line": 445,
-    "citation": "InteractionMessenger.ts:1052-1055",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "#encodeReadingRequest",
-    "nearest": 1195,
-    "occurrences": 3
+    "nearest": 280,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/subscribe_test.go",
     "line": 68,
-    "citation": "InteractionMessenger.ts:938-972",
+    "citation": "InteractionMessenger.ts:1038-1075",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "SubscribeResponse",
     "nearest": 1163,
@@ -925,99 +350,36 @@
   {
     "file": "client/interaction/write.go",
     "line": 31,
-    "citation": "Write.ts:207-217",
+    "citation": "Write.ts:217-224",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "identifier": "WriteRequest",
     "nearest": 31,
     "occurrences": 3
   },
   {
-    "file": "client/interaction/write.go",
-    "line": 54,
-    "citation": "ClientInteraction.ts:369-371",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "TimedRequest",
-    "nearest": 440,
-    "occurrences": 0
-  },
-  {
-    "file": "client/interaction/write.go",
-    "line": 182,
-    "citation": "InteractionMessenger.ts:1333",
+    "file": "client/interaction/write_chunk.go",
+    "line": 155,
+    "citation": "InteractionMessenger.ts:1471-1507",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "maxPayloadSize",
-    "nearest": 1431,
-    "occurrences": 15
-  },
-  {
-    "file": "client/interaction/write_chunk_parity_matterjs_test.go",
-    "line": 541,
-    "citation": "InteractionClientMessengerTest.ts:621-629",
-    "resolved": "packages/protocol/test/interaction/InteractionClientMessengerTest.ts",
-    "identifier": "worstResponseSize",
-    "nearest": 659,
-    "occurrences": 3
-  },
-  {
-    "file": "client/interaction/write_request_parity_matterjs_test.go",
-    "line": 139,
-    "citation": "WriteTest.ts:99",
-    "resolved": "packages/protocol/test/action/request/WriteTest.ts",
-    "identifier": "timedRequest",
-    "nearest": 115,
-    "occurrences": 6
+    "identifier": "#chunkWriteRequest",
+    "nearest": 1443,
+    "occurrences": 2
   },
   {
     "file": "client/interaction/write_test.go",
     "line": 121,
-    "citation": "Write.ts:74",
+    "citation": "Write.ts:83",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "identifier": "AccessControl",
     "nearest": 18,
     "occurrences": 4
   },
   {
-    "file": "client/interaction/write_test.go",
-    "line": 174,
-    "citation": "InteractionMessenger.ts:1138-1162",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "StatusResponse",
-    "nearest": 1018,
-    "occurrences": 7
-  },
-  {
-    "file": "client/interaction/write_test.go",
-    "line": 288,
-    "citation": "InteractionMessenger.ts:1333",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "maxPayloadSize",
-    "nearest": 1431,
-    "occurrences": 15
-  },
-  {
-    "file": "client/peer/connection.go",
-    "line": 1772,
-    "citation": "PeerConnection.ts:742-765",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "handleConnectionError",
-    "nearest": 724,
-    "occurrences": 2
-  },
-  {
-    "file": "client/peer/connection.go",
-    "line": 1816,
-    "citation": "SessionManager.ts:468-480",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "deleteResumptionRecord",
-    "nearest": 569,
-    "occurrences": 1
-  },
-  {
     "file": "client/peer/observer.go",
     "line": 89,
     "citation": "Peer.ts:190-195",
     "resolved": "packages/protocol/src/peer/Peer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#save",
     "nearest": 105,
     "occurrences": 2
@@ -1025,30 +387,12 @@
   {
     "file": "client/peer/probe.go",
     "line": 148,
-    "citation": "InteractionMessenger.ts:1043-1056",
+    "citation": "InteractionMessenger.ts:1056-1069",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "StatusResponse",
-    "nearest": 1005,
-    "occurrences": 6
-  },
-  {
-    "file": "cluster/attribute_changes.go",
-    "line": 196,
-    "citation": "Datasource.ts:679-688",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "advanceVersionFor",
-    "nearest": 845,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/camera/requestor.go",
-    "line": 427,
-    "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
-    "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
-    "identifier": "createProxy",
-    "nearest": 608,
-    "occurrences": 2
+    "nearest": 1018,
+    "occurrences": 7
   },
   {
     "file": "cluster/closure/closurecontrol_payload_shapes_test.go",
@@ -1060,63 +404,28 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 353,
-    "citation": "AdministratorCommissioningServer.ts:176-180",
-    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "identifier": "adminFabricIndex",
-    "nearest": 203,
-    "occurrences": 4
-  },
-  {
-    "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 383,
-    "citation": "AdministratorCommissioningServer.ts:176-180",
-    "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
-    "identifier": "rootVendorId",
-    "nearest": 204,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/core/basic_information_test.go",
-    "line": 686,
-    "citation": "packages/model/src/standard/elements/basic-information.element.ts:165-169",
-    "resolved": "packages/model/src/standard/elements/basic-information.element.ts",
-    "identifier": "CapabilityMinima",
-    "nearest": 88,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/core/binding_change_test.go",
-    "line": 60,
-    "citation": "BindingManager.ts:714-718",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "entryKey",
-    "nearest": 697,
-    "occurrences": 8
-  },
-  {
-    "file": "cluster/core/descriptor_test.go",
-    "line": 262,
-    "citation": "DescriptorServer.ts:241-250",
-    "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
-    "identifier": "#serverList",
-    "nearest": 275,
-    "occurrences": 3
+    "file": "cluster/core/group_key_management.go",
+    "line": 955,
+    "citation": "GroupKeyManagementServer.ts:236",
+    "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "groupKeyMap",
+    "nearest": 344,
+    "occurrences": 7
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1037,
-    "citation": "GroupKeyManagementServer.ts:96",
+    "line": 1425,
+    "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "at": "db91886c",
-    "identifier": "groupKeyMap",
-    "nearest": 157,
-    "occurrences": 8
+    "at": "effbe2151",
+    "identifier": "GroupcastServer",
+    "nearest": 325,
+    "occurrences": 3
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
-    "line": 150,
+    "line": 158,
     "citation": "packages/model/src/standard/elements/group-key-management.element.ts:58",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "identifier": "GroupKeyMap",
@@ -1125,36 +434,17 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 347,
-    "citation": "packages/types/src/tlv/TlvObject.ts:309-313",
-    "resolved": "packages/types/src/tlv/TlvObject.ts",
-    "at": "db91886c",
-    "identifier": "fabricIndex",
-    "nearest": 124,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/core/group_key_management_test.go",
-    "line": 928,
+    "line": 956,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 29,
     "occurrences": 1
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 189,
-    "citation": "GroupcastServer.ts:933",
-    "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
-    "identifier": "maxMcastAddrCount",
-    "nearest": 960,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/core/groupcast.go",
-    "line": 581,
+    "line": 548,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -1164,77 +454,83 @@
   },
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
-    "line": 270,
-    "citation": "GroupcastServer.ts:206-209",
+    "line": 273,
+    "citation": "GroupcastServer.ts:265-268",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
+    "at": "effbe2151",
     "identifier": "groupProperties",
     "nearest": 149,
     "occurrences": 16
   },
   {
-    "file": "cluster/core/operational_credentials.go",
-    "line": 381,
-    "citation": "Fabric.ts:548",
-    "resolved": "packages/protocol/src/fabric/Fabric.ts",
-    "identifier": "UpdateNOC",
-    "nearest": 583,
+    "file": "cluster/core/icd_management.go",
+    "line": 950,
+    "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
+    "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
+    "at": "effbe2151",
+    "identifier": "RegisteredClients",
+    "nearest": 789,
     "occurrences": 1
+  },
+  {
+    "file": "cluster/core/identify_handler_parity_matterjs_test.go",
+    "line": 49,
+    "citation": "packages/node/src/behaviors/identify/IdentifyServer.ts:65-66",
+    "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
+    "at": "effbe2151",
+    "identifier": "stopIdentifying",
+    "nearest": 25,
+    "occurrences": 5
+  },
+  {
+    "file": "cluster/core/identify_handler_parity_matterjs_test.go",
+    "line": 159,
+    "citation": "IdentifyServer.ts:62",
+    "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
+    "at": "effbe2151",
+    "identifier": "IdentifyTime",
+    "nearest": 41,
+    "occurrences": 2
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
     "line": 160,
     "citation": "Fabric.ts:623-625",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#verifyOperationalCert",
     "nearest": 607,
     "occurrences": 3
   },
   {
-    "file": "cluster/core/ota_provider.go",
-    "line": 84,
-    "citation": "SoftwareUpdateManager.ts:95-102",
+    "file": "cluster/core/ota_provider_test.go",
+    "line": 362,
+    "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "identifier": "OtaUpdateAvailableDetails",
-    "nearest": 161,
-    "occurrences": 2
+    "at": "effbe2151",
+    "identifier": "admitQuery",
+    "nearest": 1826,
+    "occurrences": 4
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 772,
-    "citation": "ScenesManagementServer.ts:77-80",
+    "line": 741,
+    "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
+    "at": "effbe2151",
     "identifier": "OnOff",
     "nearest": 558,
     "occurrences": 2
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 155,
+    "line": 131,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ConstraintError",
     "nearest": 453,
     "occurrences": 11
-  },
-  {
-    "file": "cluster/cover/windowcovering_parity_matterjs_test.go",
-    "line": 347,
-    "citation": "window-covering-cluster.element.ts:72",
-    "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "identifier": "GoToLiftPercentage",
-    "nearest": 92,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 114,
-    "citation": "window-covering-cluster.element.ts:71",
-    "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "identifier": "LiftPercent100thsValue",
-    "nearest": 95,
-    "occurrences": 1
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
@@ -1248,9 +544,9 @@
   {
     "file": "cluster/cover/windowcovering_server.go",
     "line": 27,
-    "citation": "WindowCoveringServer.ts:123-141",
+    "citation": "WindowCoveringServer.ts:123-132",
     "resolved": "packages/node/src/behaviors/window-covering/WindowCoveringServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "OperationalStatus",
     "nearest": 203,
     "occurrences": 1
@@ -1266,10 +562,10 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 954,
+    "line": 955,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "OperationalStatus",
     "nearest": 55,
     "occurrences": 1
@@ -1285,8 +581,8 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 272,
-    "citation": "LevelControlServer.ts:186-195",
+    "line": 317,
+    "citation": "LevelControlServer.ts:190-200",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
     "nearest": 457,
@@ -1294,96 +590,52 @@
   },
   {
     "file": "cluster/levelcontrol/scenes.go",
-    "line": 36,
-    "citation": "LevelControlServer.ts:269-276",
+    "line": 38,
+    "citation": "LevelControlServer.ts:299-306",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ExecuteIfOff",
-    "nearest": 494,
+    "nearest": 574,
     "occurrences": 1
   },
   {
-    "file": "cluster/lock/doorlockserver_authorization_parity_matterjs_test.go",
-    "line": 39,
-    "citation": "DoorLockServerTest.ts:1210",
-    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
-    "identifier": "privacySupported",
-    "nearest": 1301,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/lock/doorlockserver_lockout_parity_matterjs_test.go",
-    "line": 27,
-    "citation": "DoorLockServerTest.ts:1326-1333",
-    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
-    "identifier": "enterLockout",
-    "nearest": 1417,
-    "occurrences": 4
-  },
-  {
-    "file": "cluster/lock/doorlockserver_weekdaybounds_parity_matterjs_test.go",
+    "file": "cluster/light/colorcontrol_issue84_parity_matterjs_test.go",
     "line": 21,
-    "citation": "DoorLockServerTest.ts:938-956",
-    "resolved": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
-    "identifier": "weekDayAccess",
-    "nearest": 1029,
-    "occurrences": 6
+    "citation": "Transitions.ts:150-173",
+    "resolved": "packages/node/src/behavior/Transitions.ts",
+    "at": "effbe2151",
+    "identifier": "transitionImmediately",
+    "nearest": 69,
+    "occurrences": 3
   },
   {
-    "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 314,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#assertSetpointWithinLimits",
-    "nearest": 1137,
-    "occurrences": 5
-  },
-  {
-    "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 327,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#assertSetpointWithinLimits",
-    "nearest": 1137,
-    "occurrences": 5
-  },
-  {
-    "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 340,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#assertSystemModeChanging",
-    "nearest": 1088,
-    "occurrences": 2
+    "file": "cluster/light/colorcontrol_set.go",
+    "line": 38,
+    "citation": "packages/node/src/behavior/Transitions.ts:657-749",
+    "resolved": "packages/node/src/behavior/Transitions.ts",
+    "identifier": "RemainingTime",
+    "nearest": 630,
+    "occurrences": 1
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
     "line": 353,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1083",
+    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "occupiedHeatingSetpoint",
-    "nearest": 1210,
+    "nearest": 1202,
     "occurrences": 5
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
     "line": 367,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1096",
+    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "systemMode",
-    "nearest": 1225,
+    "nearest": 1217,
     "occurrences": 36
-  },
-  {
-    "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 682,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "setpointRaiseLower",
-    "nearest": 406,
-    "occurrences": 1
   },
   {
     "file": "cluster/measurement/event_list_parity_matterjs_test.go",
@@ -1395,567 +647,128 @@
     "occurrences": 3
   },
   {
-    "file": "cluster/spec/conformance.go",
-    "line": 71,
-    "citation": "packages/model/src/aspects/Conformance.ts:995-997",
-    "resolved": "packages/model/src/aspects/Conformance.ts",
-    "identifier": "computeApplicability",
-    "nearest": 913,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/spec/decode_value.go",
     "line": 28,
-    "citation": "packages/protocol/src/action/client/InputChunk.ts:299-303",
+    "citation": "packages/protocol/src/action/client/InputChunk.ts:300-330",
     "resolved": "packages/protocol/src/action/client/InputChunk.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "TlvOfModel",
     "nearest": 139,
     "occurrences": 4
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 233,
-    "citation": "conformance-compiler.ts:857-858",
+    "line": 255,
+    "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
+    "at": "effbe2151",
     "identifier": "addEnumMemberValidation",
     "nearest": 762,
     "occurrences": 2
   },
   {
-    "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
-    "line": 30,
-    "citation": "state/validation/ValueValidatorTest.ts:136-162",
-    "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
-    "identifier": "bitmapCluster",
-    "nearest": 228,
-    "occurrences": 16
-  },
-  {
-    "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
-    "line": 58,
-    "citation": "state/validation/ValueValidatorTest.ts:47-52",
-    "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
-    "identifier": "multiA",
-    "nearest": 102,
-    "occurrences": 10
-  },
-  {
-    "file": "cluster/thermo/preset_helpers_parity_matterjs_test.go",
-    "line": 81,
-    "citation": "ThermostatServer.ts:810-822",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#heatDefaults",
-    "nearest": 1246,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 46,
-    "citation": "ThermostatServer.ts:1526",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "randomBytes",
-    "nearest": 1996,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/thermo/presets.go",
     "line": 202,
-    "citation": "ThermostatServer.ts:1911-1924",
+    "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#validatePresetWriteRequest",
-    "nearest": 1842,
+    "nearest": 1834,
     "occurrences": 4
   },
   {
-    "file": "cluster/thermo/presets.go",
-    "line": 255,
-    "citation": "ThermostatServer.ts:1516-1537",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#validatePresetCommit",
-    "nearest": 1775,
-    "occurrences": 3
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 369,
-    "citation": "ThermostatServer.ts:1508-1510",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#handlePersistedPresetsChanged",
-    "nearest": 1738,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 376,
-    "citation": "ThermostatServer.ts:1289-1291",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "AtomicChanging",
-    "nearest": 1735,
-    "occurrences": 0
-  },
-  {
-    "file": "cluster/thermo/presets.go",
-    "line": 387,
-    "citation": "ThermostatServer.ts:1687-1690",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "hasLocalActor",
-    "nearest": 3198,
-    "occurrences": 3
-  },
-  {
-    "file": "cluster/thermo/thermostat_hold_parity_matterjs_test.go",
-    "line": 83,
-    "citation": "ThermostatServer.ts:365-369",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "temperatureSetpointHoldDuration",
-    "nearest": 853,
-    "occurrences": 5
-  },
-  {
-    "file": "cluster/thermo/thermostat_hold_parity_matterjs_test.go",
-    "line": 240,
-    "citation": "ThermostatServer.ts:381-386",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#handleTemperatureSetpointHoldChange",
-    "nearest": 867,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 32,
-    "citation": "thermostat-cluster.element.ts:322-323",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLower",
-    "nearest": 340,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/thermo/thermostat_presets_test.go",
-    "line": 25,
-    "citation": "ThermostatServer.ts:281-316",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "SetActivePresetRequest",
-    "nearest": 214,
-    "occurrences": 7
-  },
-  {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 283,
-    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1085",
+    "line": 258,
+    "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068-1077",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "systemMode",
-    "nearest": 1225,
+    "nearest": 1217,
     "occurrences": 36
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 335,
-    "citation": "ThermostatServer.ts:440-441",
+    "line": 310,
+    "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SetpointRaiseLower",
-    "nearest": 406,
+    "nearest": 403,
     "occurrences": 1
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1294,
-    "citation": "ThermostatServer.ts:1096",
+    "line": 1244,
+    "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "systemMode",
-    "nearest": 1225,
+    "nearest": 1217,
     "occurrences": 36
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1726,
-    "citation": "ThermostatServer.ts:440-441",
+    "line": 1530,
+    "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SetpointRaiseLower",
-    "nearest": 406,
+    "nearest": 403,
     "occurrences": 1
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 381,
-    "citation": "ThermostatServer.ts:2288-2299",
+    "line": 339,
+    "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "CurrentThermostatSuggestion",
-    "nearest": 2407,
+    "nearest": 2388,
     "occurrences": 4
   },
   {
-    "file": "contract/change.go",
-    "line": 17,
-    "citation": "packages/node/src/behavior/state/managed/Datasource.ts:393-395",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "ValueObserver",
-    "nearest": 302,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 54,
-    "citation": "CertificatesTest.ts:295",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "ProductID",
-    "nearest": 315,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/certificates_parity_matterjs_test.go",
-    "line": 81,
-    "citation": "CertificatesTest.ts:357",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "parseMatterFallbackVidPid",
-    "nearest": 378,
-    "occurrences": 10
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 56,
-    "citation": "CertificatesTest.ts:714-718",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "DerBitString",
-    "nearest": 769,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 79,
-    "citation": "CertificatesTest.ts:708-713",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "PublicKeyEcPrime256v1",
-    "nearest": 763,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/attestation/csr_parity_matterjs_test.go",
-    "line": 97,
-    "citation": "CertificatesTest.ts:695",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "getPublicKeyFromCsr",
-    "nearest": 746,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/attestation/policy_test.go",
-    "line": 15,
-    "citation": "ControllerCommissioningFlow.ts:1341-1368",
-    "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "identifier": "#resolveAttestationFindings",
-    "nearest": 1420,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/attestation/pqc.go",
-    "line": 85,
-    "citation": "AttestationCertificates.ts:33",
-    "resolved": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
-    "identifier": "parseAttestationCertificate",
-    "nearest": 51,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/client/addresses.go",
-    "line": 38,
-    "citation": "Peers.ts:615-634",
-    "resolved": "packages/node/src/node/client/Peers.ts",
-    "identifier": "#manageExpiration",
-    "nearest": 661,
-    "occurrences": 5
-  },
-  {
-    "file": "controller/client/addresses_internal_test.go",
-    "line": 46,
-    "citation": "Peers.ts:615-634",
-    "resolved": "packages/node/src/node/client/Peers.ts",
-    "identifier": "#cullExpiredNodesAndAddresses",
-    "nearest": 687,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/cache.go",
-    "line": 131,
-    "citation": "DatasourceCache.ts:199-201",
-    "resolved": "packages/node/src/storage/client/DatasourceCache.ts",
-    "identifier": "invalidateVersion",
-    "nearest": 321,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/client_attestation_parity_matterjs_test.go",
-    "line": 269,
-    "citation": "ClientAttestationTest.ts:621-634",
-    "resolved": "packages/node/test/node/ClientAttestationTest.ts",
-    "identifier": "CustomRejection",
-    "nearest": 776,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/client_bridge_structure_parity_matterjs_internal_test.go",
-    "line": 91,
-    "citation": "ClientBridgeStructureTest.ts:1078-1080",
-    "resolved": "packages/node/test/node/ClientBridgeStructureTest.ts",
-    "identifier": "deviceTypes",
-    "nearest": 1363,
-    "occurrences": 7
-  },
-  {
-    "file": "controller/client/client_bridge_structure_parity_matterjs_internal_test.go",
-    "line": 159,
-    "citation": "ClientBridgeStructureTest.ts:1097-1105",
-    "resolved": "packages/node/test/node/ClientBridgeStructureTest.ts",
-    "identifier": "parentsOf",
-    "nearest": 1382,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/client_bridge_structure_parity_matterjs_internal_test.go",
-    "line": 425,
-    "citation": "ClientBridgeStructureTest.ts:726-776",
-    "resolved": "packages/node/test/node/ClientBridgeStructureTest.ts",
-    "identifier": "nestedBridgeReports",
-    "nearest": 994,
-    "occurrences": 8
-  },
-  {
-    "file": "controller/client/client_event_notification_parity_matterjs_test.go",
-    "line": 44,
-    "citation": "ClientEventNotificationTest.ts:264-287",
-    "resolved": "packages/node/test/node/ClientEventNotificationTest.ts",
-    "identifier": "switchPair",
-    "nearest": 334,
-    "occurrences": 18
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 27,
-    "citation": "ClientNodeTest.ts:4241",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "onOff",
-    "nearest": 4420,
-    "occurrences": 25
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 70,
-    "citation": "ClientNodeTest.ts:3234-3246",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "AttributeList",
-    "nearest": 3406,
-    "occurrences": 12
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 87,
-    "citation": "ClientNodeTest.ts:3612-3621",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "WithOnOffTransition",
-    "nearest": 3793,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 109,
-    "citation": "ClientNodeTest.ts:3612-3621",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "OffTransitionTime",
-    "nearest": 3794,
-    "occurrences": 0
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 163,
-    "citation": "ClientNodeTest.ts:3675-3680",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "expectNoOnOffTransition",
-    "nearest": 3856,
-    "occurrences": 8
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 245,
-    "citation": "ClientNodeTest.ts:4253-4274",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "neoReports",
-    "nearest": 4434,
-    "occurrences": 15
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 266,
-    "citation": "ClientNodeTest.ts:4276-4282",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "serverList",
-    "nearest": 4416,
-    "occurrences": 9
-  },
-  {
-    "file": "controller/client/cluster.go",
-    "line": 57,
-    "citation": "ClientStructure.ts:1613-1629",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "ClusterStructure",
-    "nearest": 1900,
-    "occurrences": 20
-  },
-  {
-    "file": "controller/client/cluster.go",
-    "line": 84,
-    "citation": "ClientStructure.ts:1039-1057",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#clusterFor",
-    "nearest": 1075,
-    "occurrences": 10
-  },
-  {
-    "file": "controller/client/cluster.go",
-    "line": 106,
-    "citation": "ClientStructure.ts:762-808",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#synchronizeCluster",
-    "nearest": 719,
-    "occurrences": 5
-  },
-  {
-    "file": "controller/client/endpoint.go",
-    "line": 50,
-    "citation": "ClientStructure.ts:1020-1033",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#endpointFor",
-    "nearest": 1117,
-    "occurrences": 8
-  },
-  {
-    "file": "controller/client/endpoint.go",
-    "line": 62,
-    "citation": "ClientStructure.ts:858-905",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "DeviceType",
-    "nearest": 1013,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/endpoint.go",
-    "line": 78,
-    "citation": "packages/node/src/node/client/ClientStructure.ts:871-897",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#node",
-    "nearest": 958,
-    "occurrences": 19
-  },
-  {
-    "file": "controller/client/icd_errors.go",
-    "line": 111,
-    "citation": "ClientInteraction.ts:194",
-    "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "identifier": "icdAwaitTimeout",
-    "nearest": 213,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/label.go",
-    "line": 34,
-    "citation": "NetworkClient.ts:259-307",
-    "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "identifier": "#reconcileFabricLabel",
-    "nearest": 428,
+    "file": "contract/identify.go",
+    "line": 26,
+    "citation": "IdentifyServer.ts:62",
+    "resolved": "packages/node/src/behaviors/identify/IdentifyServer.ts",
+    "at": "effbe2151",
+    "identifier": "IdentifyTime",
+    "nearest": 41,
     "occurrences": 2
   },
   {
     "file": "controller/client/node.go",
-    "line": 106,
-    "citation": "NetworkClient.ts:385-391",
-    "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "identifier": "isNewlyCommissioned",
-    "nearest": 576,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/node.go",
-    "line": 127,
-    "citation": "NetworkClient.ts:268-273",
-    "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "identifier": "fabricLabelReconciled",
-    "nearest": 429,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/node.go",
-    "line": 476,
-    "citation": "NetworkClient.ts:60-102",
+    "line": 490,
+    "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
     "nearest": 12,
     "occurrences": 2
   },
   {
-    "file": "controller/client/node_test.go",
-    "line": 64,
-    "citation": "NetworkClient.ts:331-372",
-    "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "identifier": "autoSubscribe",
-    "nearest": 144,
-    "occurrences": 9
-  },
-  {
     "file": "controller/client/reactions_test.go",
-    "line": 67,
+    "line": 69,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "startUp",
     "nearest": 922,
     "occurrences": 2
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 256,
+    "line": 265,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#onStartUp",
     "nearest": 921,
     "occurrences": 2
   },
   {
     "file": "controller/client/record.go",
-    "line": 63,
-    "citation": "CommissioningClient.ts:927-1091",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "onlineAt",
-    "nearest": 1114,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/record.go",
-    "line": 156,
-    "citation": "CommissioningClient.ts:836-845",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "AdvertisedIntervals",
-    "nearest": 976,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/record.go",
-    "line": 163,
-    "citation": "CommissioningClient.ts:883-920",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "NetworkAddress",
-    "nearest": 1023,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/record.go",
-    "line": 498,
-    "citation": "behavior/system/commissioning/RemoteDescriptor.ts:214-234",
+    "line": 525,
+    "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
     "nearest": 183,
@@ -1963,7 +776,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 522,
+    "line": 549,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -1971,219 +784,49 @@
     "occurrences": 1
   },
   {
-    "file": "controller/client/record.go",
-    "line": 637,
-    "citation": "CommissioningClient.ts:721-741",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "#update",
-    "nearest": 836,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/record.go",
-    "line": 661,
-    "citation": "CommissioningClient.ts:699-706",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "addKnownPeer",
-    "nearest": 824,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/record.go",
-    "line": 773,
-    "citation": "CommissioningClient.ts:600-635",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "#operationalAddressesChanged",
-    "nearest": 725,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/registry.go",
-    "line": 444,
-    "citation": "CommissioningClient.ts:685-714",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "#bindPeer",
-    "nearest": 765,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/registry_test.go",
-    "line": 304,
-    "citation": "CommissioningClient.ts:349-371",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "RemoveFabric",
-    "nearest": 398,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/registry_test.go",
-    "line": 361,
-    "citation": "CommissioningClient.ts:353-357",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "OperationalCredentials",
-    "nearest": 397,
-    "occurrences": 5
-  },
-  {
     "file": "controller/client/structure.go",
-    "line": 819,
+    "line": 818,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "PartsList",
     "nearest": 1378,
     "occurrences": 18
-  },
-  {
-    "file": "controller/client/window.go",
-    "line": 28,
-    "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:486",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "openBasicCommissioningWindow",
-    "nearest": 579,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/window.go",
-    "line": 31,
-    "citation": "CommissioningClient.ts:524",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "randomBytes",
-    "nearest": 617,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/window.go",
-    "line": 157,
-    "citation": "CommissioningClient.ts:486-497",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "openBasicCommissioningWindow",
-    "nearest": 579,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client_node_tcp_parity_matterjs_test.go",
-    "line": 251,
-    "citation": "ClientNodeTcpTest.ts:220",
-    "resolved": "packages/node/test/node/ClientNodeTcpTest.ts",
-    "identifier": "subscribedPeer",
-    "nearest": 244,
-    "occurrences": 4
   },
   {
     "file": "controller/code.go",
     "line": 71,
     "citation": "PairingCodeSchema.ts:330-345",
     "resolved": "packages/types/src/schema/PairingCodeSchema.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ManualPairingCodeCodec",
     "nearest": 496,
     "occurrences": 1
   },
   {
-    "file": "controller/commissioner/commissioner.go",
-    "line": 233,
-    "citation": "ControllerCommissioner.ts:740-746",
-    "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
-    "identifier": "CommissionResult",
-    "nearest": 797,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/commissioner/commissioner.go",
-    "line": 518,
-    "citation": "NodeSession.ts:349-352",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "initiateForceClose",
-    "nearest": 414,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/commissioner/connection.go",
-    "line": 353,
-    "citation": "ControllerCommissioner.ts:481-485",
-    "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
-    "identifier": "NoResponseTimeoutError",
-    "nearest": 507,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/commissioner/errors.go",
-    "line": 232,
-    "citation": "DeviceAttestationValidator.ts:67",
-    "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
-    "identifier": "DeviceAttestationError",
-    "nearest": 122,
-    "occurrences": 40
-  },
-  {
-    "file": "controller/commissioner/wire.go",
-    "line": 43,
-    "citation": "ControllerCommissioningFlow.ts:1466",
+    "file": "controller/commissioner/node_test.go",
+    "line": 303,
+    "citation": "ControllerCommissioningFlow.ts:2149-2155",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "identifier": "AddNoc",
-    "nearest": 393,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/dcl/cert.go",
-    "line": 19,
-    "citation": "DclCertificateService.ts:2089",
-    "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "identifier": "CertificateKind",
-    "nearest": 2206,
-    "occurrences": 10
+    "at": "effbe2151",
+    "identifier": "CommissioningComplete",
+    "nearest": 2171,
+    "occurrences": 8
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 334,
-    "citation": "DeviceAttestationValidator.ts:235",
-    "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
-    "identifier": "considerTestCertificates",
-    "nearest": 370,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/dcl/certstore.go",
-    "line": 895,
+    "line": 946,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GitHub",
     "nearest": 1110,
     "occurrences": 27
   },
   {
-    "file": "controller/dcl/certstore_test.go",
-    "line": 248,
-    "citation": "DeviceAttestationValidator.ts:235",
-    "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
-    "identifier": "getCertificate",
-    "nearest": 370,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/dcl/commission_test.go",
-    "line": 129,
-    "citation": "ControllerCommissioner.ts:665",
-    "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
-    "identifier": "DeviceAttestationValidator",
-    "nearest": 66,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/dcl/commission_test.go",
-    "line": 185,
-    "citation": "DeviceAttestationValidator.ts:343-355",
-    "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
-    "identifier": "CertificateRevoked",
-    "nearest": 487,
-    "occurrences": 3
-  },
-  {
     "file": "controller/dcl/crl.go",
-    "line": 70,
-    "citation": "DclCertificateService.ts:235-241",
+    "line": 72,
+    "citation": "DclCertificateService.ts:249-253",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "parseCrl",
     "nearest": 1688,
@@ -2199,184 +842,68 @@
     "occurrences": 4
   },
   {
-    "file": "controller/dcl/revocation.go",
-    "line": 723,
-    "citation": "DclCertificateService.ts:2092-2104",
+    "file": "controller/dcl/snapshot/snapshot.go",
+    "line": 98,
+    "citation": "DclCertificateService.ts:1521-1524",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "identifier": "RevocationSetEntry",
-    "nearest": 2176,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/dcl/revocation_test.go",
-    "line": 405,
-    "citation": "DclCertificateService.ts:1849-1874",
-    "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "identifier": "nextUpdate",
-    "nearest": 1941,
-    "occurrences": 4
+    "identifier": "#consumeCertSeed",
+    "nearest": 1466,
+    "occurrences": 3
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 188,
-    "citation": "OtaTest.ts:1693-1752",
+    "line": 160,
+    "citation": "OtaTest.ts:2039-2074",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "#onSoftwareVersionChanged",
-    "nearest": 3305,
+    "identifier": "queuedUpdates",
+    "nearest": 2222,
+    "occurrences": 19
+  },
+  {
+    "file": "controller/ota_parity_matterjs_test.go",
+    "line": 253,
+    "citation": "SoftwareUpdateManager.ts:1510-1523",
+    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
+    "identifier": "forceUpdate",
+    "nearest": 1482,
     "occurrences": 2
   },
   {
-    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 298,
-    "citation": "OtaTest.ts:2772-2817",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "#cleanupObsoleteUpdates",
-    "nearest": 3459,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/ota_observe_test.go",
-    "line": 104,
-    "citation": "SoftwareUpdateManager.ts:1217-1232",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "identifier": "removeConsent",
-    "nearest": 1670,
-    "occurrences": 5
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 42,
-    "citation": "OtaTest.ts:1126-1155",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "otaSiteWithImage",
-    "nearest": 1311,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 67,
-    "citation": "OtaTest.ts:1157-1174",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "bdxTransferOptionsFor",
-    "nearest": 1326,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 151,
-    "citation": "OtaTest.ts:1216-1291",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "addUpdateConsent",
-    "nearest": 1329,
-    "occurrences": 38
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 182,
-    "citation": "SoftwareUpdateManager.ts:703-776",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "identifier": "#preparePeerForUpdate",
-    "nearest": 824,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 206,
-    "citation": "OtaTest.ts:1049-1124",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "removeConsent",
-    "nearest": 1283,
-    "occurrences": 31
-  },
-  {
-    "file": "controller/softwareupdate/images_parity_matterjs_test.go",
-    "line": 220,
-    "citation": "DclOtaUpdateService.ts:573-574",
-    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
-    "identifier": "#verifyUpdate",
-    "nearest": 595,
-    "occurrences": 3
-  },
-  {
-    "file": "dcl/ota_test.go",
-    "line": 312,
-    "citation": "DclOtaUpdateService.ts:811-816",
-    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
-    "identifier": "maxApplicableSoftwareVersion",
-    "nearest": 833,
-    "occurrences": 15
-  },
-  {
-    "file": "dcl/types.go",
-    "line": 160,
-    "citation": "DclOtaUpdateService.ts:811-816",
-    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
-    "identifier": "maxApplicableSoftwareVersion",
-    "nearest": 833,
-    "occurrences": 15
-  },
-  {
     "file": "device/device.go",
-    "line": 772,
+    "line": 759,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "BridgedNode",
     "nearest": 135,
     "occurrences": 1
-  },
-  {
-    "file": "device/measurement.go",
-    "line": 47,
-    "citation": "packages/node/src/behavior/state/managed/Datasource.ts:268-270",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "onChange",
-    "nearest": 371,
-    "occurrences": 9
   },
   {
     "file": "device/type.go",
     "line": 72,
     "citation": "RequirementGenerator.ts:188",
     "resolved": "support/codegen/src/endpoints/RequirementGenerator.ts",
+    "at": "effbe2151",
     "identifier": "mandatory",
     "nearest": 208,
     "occurrences": 9
   },
   {
-    "file": "endpoint/dataversion_every_cluster_test.go",
-    "line": 19,
-    "citation": "packages/node/src/behavior/state/managed/Datasource.ts:597",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "randomUint32",
-    "nearest": 763,
-    "occurrences": 1
-  },
-  {
-    "file": "endpoint/dispatcher.go",
-    "line": 786,
-    "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:250-258",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "at": "db91886c",
-    "identifier": "writeValue",
-    "nearest": 274,
-    "occurrences": 3
-  },
-  {
     "file": "endpoint/dispatcher.go",
     "line": 1394,
-    "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:426-460",
+    "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "InteractionServerMessenger",
-    "nearest": 307,
+    "nearest": 320,
     "occurrences": 4
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 607,
+    "line": 626,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
+    "at": "effbe2151",
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
@@ -2386,309 +913,139 @@
     "line": 63,
     "citation": "OtaRequestorTestInstance.ts:166-168",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
   },
   {
-    "file": "examples/reference-bridge/unit_testing.go",
-    "line": 43,
-    "citation": "unit-testing-cluster.ts:66-70",
-    "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
-    "at": "effbe2151",
-    "identifier": "listLongOctetString",
-    "nearest": 105,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/counter.go",
-    "line": 57,
-    "citation": "SessionManager.ts:981-1007",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "#createGroupDataMessageCounter",
-    "nearest": 1043,
-    "occurrences": 3
-  },
-  {
-    "file": "groups/counter.go",
-    "line": 170,
-    "citation": "SessionManager.ts:995-999",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "aboutToRolloverCallback",
-    "nearest": 1131,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/decode.go",
-    "line": 168,
-    "citation": "GroupSession.ts:372-375",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
-    "identifier": "GroupKeyMap",
-    "nearest": 335,
-    "occurrences": 2
-  },
-  {
     "file": "groups/groupcast_test.go",
-    "line": 371,
+    "line": 428,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "decodeWithCandidateKeys",
     "nearest": 345,
     "occurrences": 2
   },
   {
     "file": "groups/groups_parity_matterjs_test.go",
-    "line": 170,
+    "line": 169,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
   },
   {
     "file": "groups/manager_test.go",
-    "line": 42,
+    "line": 43,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "DecodeError",
     "nearest": 459,
     "occurrences": 0
   },
   {
     "file": "groups/manager_test.go",
-    "line": 310,
+    "line": 312,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "decodeWithCandidateKeys",
     "nearest": 345,
     "occurrences": 2
   },
   {
     "file": "groups/reception_replay_test.go",
-    "line": 234,
+    "line": 238,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
   },
   {
     "file": "groups/request_chunk_test.go",
-    "line": 31,
+    "line": 30,
     "citation": "Write.ts:162-184",
     "resolved": "packages/protocol/src/action/request/Write.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "AccessControl",
     "nearest": 18,
     "occurrences": 4
   },
   {
-    "file": "groups/sender.go",
-    "line": 196,
-    "citation": "SessionManager.ts:712-744",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "groupSessionForAddress",
-    "nearest": 854,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/sender.go",
-    "line": 277,
-    "citation": "GroupSession.ts:104-105",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "identifier": "addSession",
-    "nearest": 148,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/sender.go",
-    "line": 293,
-    "citation": "packages/protocol/src/protocol/ExchangeManager.ts:729-743",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "ExchangeCounter",
-    "nearest": 803,
+    "file": "im/authority_test.go",
+    "line": 174,
+    "citation": "packages/protocol/src/action/server/CommandInvokeResponse.ts:378-395",
+    "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
+    "at": "effbe2151",
+    "identifier": "#invokeCommand",
+    "nearest": 350,
     "occurrences": 3
-  },
-  {
-    "file": "groups/sender.go",
-    "line": 320,
-    "citation": "GroupSession.ts:173-179",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "identifier": "usePrivacy",
-    "nearest": 220,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/sender_test.go",
-    "line": 348,
-    "citation": "ExchangeManager.ts:736-741",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "ExchangeCounter",
-    "nearest": 803,
-    "occurrences": 3
-  },
-  {
-    "file": "groups/session_parity_matterjs_test.go",
-    "line": 33,
-    "citation": "SecureSessionTest.ts:122-166",
-    "resolved": "packages/protocol/test/session/SecureSessionTest.ts",
-    "identifier": "groupFabric",
-    "nearest": 233,
-    "occurrences": 24
-  },
-  {
-    "file": "groups/session_parity_matterjs_test.go",
-    "line": 62,
-    "citation": "SecureSessionTest.ts:190-215",
-    "resolved": "packages/protocol/test/session/SecureSessionTest.ts",
-    "identifier": "GroupSession",
-    "nearest": 289,
-    "occurrences": 20
-  },
-  {
-    "file": "groups/session_parity_matterjs_test.go",
-    "line": 338,
-    "citation": "GroupSession.ts:431-433",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "identifier": "GroupKeyMap",
-    "nearest": 335,
-    "occurrences": 2
-  },
-  {
-    "file": "groups/sessionmanager_parity_matterjs_test.go",
-    "line": 29,
-    "citation": "SessionManagerTest.ts:592-602",
-    "resolved": "packages/protocol/test/session/SessionManagerTest.ts",
-    "identifier": "keySet",
-    "nearest": 926,
-    "occurrences": 7
   },
   {
     "file": "im/client_mandatory_test.go",
     "line": 19,
     "citation": "TlvObject.ts:131",
     "resolved": "packages/types/src/tlv/TlvObject.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "TlvField",
     "nearest": 403,
     "occurrences": 1
   },
   {
     "file": "im/event_authorization_test.go",
-    "line": 231,
+    "line": 202,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
+    "at": "effbe2151",
     "identifier": "AccessControl",
     "nearest": 11,
     "occurrences": 10
   },
   {
     "file": "im/read.go",
-    "line": 595,
+    "line": 587,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
+    "at": "effbe2151",
     "identifier": "addConcrete",
     "nearest": 202,
     "occurrences": 2
   },
   {
     "file": "im/read_expansion.go",
-    "line": 358,
-    "citation": "packages/node/src/node/integration/ProtocolService.ts:457-531",
+    "line": 355,
+    "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "clusterTypeProtocolOf",
-    "nearest": 423,
+    "nearest": 416,
     "occurrences": 2
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 295,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:301-311",
+    "line": 116,
+    "citation": "packages/node/src/node/server/ServerSubscription.ts:317-347",
     "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#addOutstandingAttributes",
-    "nearest": 349,
-    "occurrences": 3
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 344,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:314-337",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#handleClusterStateChanges",
-    "nearest": 362,
+    "identifier": "#determineSendingIntervals",
+    "nearest": 273,
     "occurrences": 2
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 353,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:320-322",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#isClosed",
-    "nearest": 368,
-    "occurrences": 13
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 417,
-    "citation": "packages/node/src/node/server/ServerSubscription.ts:666-668",
-    "resolved": "packages/node/src/node/server/ServerSubscription.ts",
-    "identifier": "#isClosed",
-    "nearest": 624,
-    "occurrences": 13
-  },
-  {
-    "file": "im/subscription/handler_parity_test.go",
-    "line": 448,
-    "citation": "packages/node/src/node/server/InteractionServer.ts:549-566",
-    "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "identifier": "keepSubscriptions",
-    "nearest": 626,
-    "occurrences": 4
   },
   {
     "file": "im/timed.go",
-    "line": 58,
+    "line": 39,
     "citation": "packages/node/src/node/server/InteractionServer.ts:431-441",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "StatusResponse",
     "nearest": 253,
     "occurrences": 1
-  },
-  {
-    "file": "im/write.go",
-    "line": 658,
-    "citation": "AttributeWriteResponse.ts:355-358",
-    "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "identifier": "isHeldByOtherWrite",
-    "nearest": 497,
-    "occurrences": 3
-  },
-  {
-    "file": "internal/chiptool/gocert_appliance_test.go",
-    "line": 49,
-    "citation": "tc-support.ts:1663-1682",
-    "resolved": "support/chip-testing/test/cert/tc-support.ts",
-    "identifier": "invokeWithResponseChecks",
-    "nearest": 1633,
-    "occurrences": 3
-  },
-  {
-    "file": "internal/chiptool/gocert_idm_test.go",
-    "line": 985,
-    "citation": "tc-idm-3.1-support.ts:158-162",
-    "resolved": "support/chip-testing/test/cert/tc-idm-3.1-support.ts",
-    "identifier": "expectChunkedWrite",
-    "nearest": 119,
-    "occurrences": 2
   },
   {
     "file": "internal/chiptool/gocert_light_test.go",
@@ -2700,634 +1057,152 @@
     "occurrences": 6
   },
   {
-    "file": "internal/chiptool/gocert_light_test.go",
-    "line": 438,
-    "citation": "TC-OO-3.2.test.ts:27",
-    "resolved": "support/chip-testing/test/cert/TC-OO-3.2.test.ts",
-    "identifier": "onTime",
-    "nearest": 123,
-    "occurrences": 2
-  },
-  {
-    "file": "mdns/parity_mdns_server_test.go",
-    "line": 32,
-    "citation": "packages/protocol/test/mdns/MdnsServerTest.ts:75",
-    "resolved": "packages/protocol/test/mdns/MdnsServerTest.ts",
-    "identifier": "messageTypes",
-    "nearest": 109,
-    "occurrences": 2
-  },
-  {
-    "file": "mdns/responder_helpers_test.go",
-    "line": 318,
-    "citation": "MdnsTest.ts:1001-1024",
-    "resolved": "packages/protocol/test/mdns/MdnsTest.ts",
-    "identifier": "expectMessage",
-    "nearest": 1047,
-    "occurrences": 6
-  },
-  {
-    "file": "mdns/service.go",
-    "line": 540,
-    "citation": "NodeSession.ts:153",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "idleInterval",
-    "nearest": 172,
-    "occurrences": 1
-  },
-  {
-    "file": "node/commissioning.go",
-    "line": 727,
-    "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
-    "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
-    "identifier": "commissioningConfig",
-    "nearest": 277,
-    "occurrences": 7
-  },
-  {
     "file": "node/config.go",
-    "line": 51,
-    "citation": "packages/node/src/node/ServerNode.ts:107-127",
-    "resolved": "packages/node/src/node/ServerNode.ts",
-    "identifier": "commissioning",
-    "nearest": 8,
-    "occurrences": 1
-  },
-  {
-    "file": "node/config.go",
-    "line": 55,
+    "line": 56,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "network",
     "nearest": 245,
     "occurrences": 3
   },
   {
     "file": "node/config.go",
-    "line": 117,
-    "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
+    "line": 119,
+    "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "VersionApplied",
-    "nearest": 1358,
+    "nearest": 1402,
     "occurrences": 1
   },
   {
     "file": "node/config.go",
-    "line": 360,
+    "line": 361,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "network",
     "nearest": 245,
     "occurrences": 3
+  },
+  {
+    "file": "node/label_parity_matterjs_test.go",
+    "line": 300,
+    "citation": "UserLabelServerTest.ts:175-223",
+    "resolved": "packages/node/test/behaviors/user-label/UserLabelServerTest.ts",
+    "at": "effbe2151",
+    "identifier": "LabelList",
+    "nearest": 91,
+    "occurrences": 6
   },
   {
     "file": "node/localization_stored_parity_matterjs_test.go",
     "line": 157,
     "citation": "packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts:152-169",
     "resolved": "packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "LocalizationConfigurationServer",
     "nearest": 189,
     "occurrences": 4
   },
   {
     "file": "node/node_test.go",
-    "line": 826,
+    "line": 835,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "WiFi",
     "nearest": 487,
     "occurrences": 1
   },
   {
-    "file": "node/ota_parity_matterjs_test.go",
-    "line": 62,
-    "citation": "ota-utils.ts:483-497",
-    "resolved": "packages/node/test/behaviors/ota/ota-utils.ts",
-    "identifier": "checkUpdateAvailable",
-    "nearest": 523,
-    "occurrences": 5
-  },
-  {
-    "file": "node/ota_parity_matterjs_test.go",
-    "line": 647,
-    "citation": "OtaTest.ts:583-598",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "BusyOtaProviderServer",
-    "nearest": 766,
-    "occurrences": 4
-  },
-  {
-    "file": "node/resumption_update_internal_parity_matterjs_test.go",
-    "line": 25,
-    "citation": "SessionManager.ts:537",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "deleteResumptionRecordsForFabric",
-    "nearest": 583,
-    "occurrences": 2
-  },
-  {
     "file": "node/root.go",
-    "line": 795,
+    "line": 776,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "NetworkInterfaces",
     "nearest": 506,
     "occurrences": 0
   },
   {
     "file": "node/security.go",
-    "line": 147,
-    "citation": "FabricManager.ts:325-331",
-    "resolved": "packages/protocol/src/fabric/FabricManager.ts",
-    "identifier": "findFabricFromDestinationId",
-    "nearest": 354,
-    "occurrences": 1
-  },
-  {
-    "file": "node/security.go",
-    "line": 1355,
-    "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
+    "line": 1103,
+    "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "SessionManager",
     "nearest": 57,
     "occurrences": 3
   },
   {
-    "file": "script/clustergen/relaxed.go",
-    "line": 209,
-    "citation": "ThermostatServer.ts:1367-1375",
-    "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "identifier": "#validatePresetWriteRequest",
-    "nearest": 1745,
-    "occurrences": 4
+    "file": "schema/conformance.go",
+    "line": 107,
+    "citation": "packages/model/src/aspects/Conformance.ts:995-997",
+    "resolved": "packages/model/src/aspects/Conformance.ts",
+    "at": "effbe2151",
+    "identifier": "computeApplicability",
+    "nearest": 913,
+    "occurrences": 2
   },
   {
     "file": "script/devicegen/coverage_test.go",
     "line": 187,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ingestElement",
     "nearest": 137,
     "occurrences": 2
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 378,
+    "line": 377,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ingestElement",
     "nearest": 137,
     "occurrences": 2
-  },
-  {
-    "file": "secure/attestation/builder.go",
-    "line": 134,
-    "citation": "DeviceAttestationValidator.ts:328-334",
-    "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
-    "identifier": "VendorIdMismatch",
-    "nearest": 311,
-    "occurrences": 3
   },
   {
     "file": "secure/channel/session.go",
     "line": 157,
     "citation": "packages/protocol/src/protocol/MessageCounter.ts:13",
     "resolved": "packages/protocol/src/protocol/MessageCounter.ts",
+    "at": "effbe2151",
     "identifier": "rolloverInfoDifference",
     "nearest": 58,
     "occurrences": 6
   },
   {
-    "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-    "line": 187,
-    "citation": "CertificatesTest.ts:494",
-    "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
-    "identifier": "caseAuthenticatedTags",
-    "nearest": 522,
-    "occurrences": 4
-  },
-  {
-    "file": "secure/mattercert/der.go",
-    "line": 377,
-    "citation": "Certificate.ts:685-726",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "ecPublicKey",
-    "nearest": 144,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/mattercert/validate_rcac_test.go",
-    "line": 116,
-    "citation": "Certificate.ts:101",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "signEcdsa",
-    "nearest": 130,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/mattercert/validate_rcac_test.go",
-    "line": 434,
-    "citation": "Certificate.ts:101",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "signEcdsa",
-    "nearest": 130,
-    "occurrences": 2
-  },
-  {
     "file": "secure/mattercert/verify.go",
-    "line": 532,
-    "citation": "OperationalBase.ts:92-97",
+    "line": 530,
+    "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "generalVerify",
     "nearest": 61,
     "occurrences": 1
   },
   {
-    "file": "secure/operational/manager.go",
-    "line": 110,
-    "citation": "packages/protocol/src/protocol/ExchangeManager.ts:693",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "gracefulClose",
-    "nearest": 767,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 114,
-    "citation": "packages/protocol/src/session/NodeSession.ts:368",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "gracefulClose",
-    "nearest": 492,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 117,
-    "citation": "NodeSession.ts:305",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerClose",
-    "nearest": 406,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 322,
-    "citation": "NodeSession.ts:368",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "gracefulClose",
-    "nearest": 492,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 785,
-    "citation": "SessionManager.ts:484",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "getPaseSession",
-    "nearest": 660,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1113,
-    "citation": "packages/protocol/src/session/SessionManager.ts:213",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "#nextSessionId",
-    "nearest": 262,
-    "occurrences": 6
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1426,
-    "citation": "packages/protocol/src/session/NodeSession.ts:82",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "attestationKey",
-    "nearest": 98,
-    "occurrences": 5
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1640,
-    "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "getNextAvailableSessionId",
-    "nearest": 627,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1699,
-    "citation": "packages/protocol/src/session/SessionManager.ts:513",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "getSession",
-    "nearest": 632,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1764,
-    "citation": "NodeSession.ts:305-309",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerClose",
-    "nearest": 406,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 2307,
-    "citation": "ExchangeManager.ts:693",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "gracefulClose",
-    "nearest": 767,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 9,
-    "citation": "packages/protocol/src/session/Session.ts:248",
-    "resolved": "packages/protocol/src/session/Session.ts",
-    "identifier": "initiateClose",
-    "nearest": 304,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 11,
-    "citation": "packages/protocol/src/session/NodeSession.ts:368",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "gracefulClose",
-    "nearest": 492,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 13,
-    "citation": "packages/protocol/src/protocol/ExchangeManager.ts:693",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "gracefulClose",
-    "nearest": 767,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 15,
-    "citation": "packages/protocol/src/session/NodeSession.ts:305",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerClose",
-    "nearest": 406,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 99,
-    "citation": "NodeSession.ts:403",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "gracefulClose",
-    "nearest": 492,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 100,
-    "citation": "ExchangeManager.ts:716-726",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "CloseSession",
-    "nearest": 767,
-    "occurrences": 0
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 185,
-    "citation": "SessionManager.ts:676-678",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "CloseSession",
-    "nearest": 806,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 290,
-    "citation": "NodeSession.ts:305-309",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerClose",
-    "nearest": 406,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_close_parity_test.go",
-    "line": 413,
-    "citation": "NodeSession.ts:325-328",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "handlePeerLoss",
-    "nearest": 409,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/operational/manager_session_id_lifecycle_test.go",
-    "line": 39,
-    "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "getNextAvailableSessionId",
-    "nearest": 627,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_session_id_lifecycle_test.go",
-    "line": 161,
-    "citation": "packages/protocol/src/session/SessionManager.ts:537",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "getNextAvailableSessionId",
-    "nearest": 627,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_session_seed_test.go",
-    "line": 10,
-    "citation": "SessionManager.ts:213",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "randomUint16",
-    "nearest": 306,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager_test.go",
-    "line": 1232,
-    "citation": "packages/protocol/src/session/NodeSession.ts:82",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "attestationKey",
-    "nearest": 98,
-    "occurrences": 5
-  },
-  {
-    "file": "secure/operational/sessionmanager_parity_matterjs_test.go",
-    "line": 133,
-    "citation": "SessionManager.ts:272-277",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "isInitiator",
-    "nearest": 519,
-    "occurrences": 5
-  },
-  {
     "file": "secure/sessionparams/sessionparams.go",
-    "line": 86,
-    "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:223-227",
+    "line": 81,
+    "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
     "nearest": 183,
     "occurrences": 2
   },
   {
-    "file": "secure/sigma/protocol.go",
-    "line": 361,
-    "citation": "NodeSession.ts:437",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "logNew",
-    "nearest": 538,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/sigma/protocol.go",
-    "line": 384,
-    "citation": "MRP.ts:129",
-    "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "identifier": "retransmissionIntervalOf",
-    "nearest": 147,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/sigma/sigma.go",
-    "line": 265,
-    "citation": "MRP.ts:129",
-    "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "identifier": "retransmissionIntervalOf",
-    "nearest": 147,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/sigma/sigma1_session_params_test.go",
-    "line": 13,
-    "citation": "MRP.ts:129",
-    "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "identifier": "retransmissionIntervalOf",
-    "nearest": 147,
-    "occurrences": 2
-  },
-  {
-    "file": "store/port.go",
-    "line": 58,
-    "citation": "FabricManager.ts:251",
-    "resolved": "packages/protocol/src/fabric/FabricManager.ts",
-    "identifier": "clearAll",
-    "nearest": 300,
-    "occurrences": 2
-  },
-  {
-    "file": "store/port.go",
-    "line": 59,
-    "citation": "FabricManager.ts:262-271",
-    "resolved": "packages/protocol/src/fabric/FabricManager.ts",
-    "identifier": "clearAll",
-    "nearest": 300,
-    "occurrences": 2
-  },
-  {
-    "file": "store/storetest/storetest.go",
-    "line": 322,
-    "citation": "FabricManager.ts:178-179",
-    "resolved": "packages/protocol/src/fabric/FabricManager.ts",
-    "identifier": "#nextFabricIndex",
-    "nearest": 207,
-    "occurrences": 6
-  },
-  {
-    "file": "store/storetest/storetest.go",
-    "line": 1119,
-    "citation": "FabricManager.ts:262-271",
-    "resolved": "packages/protocol/src/fabric/FabricManager.ts",
-    "identifier": "clearAll",
-    "nearest": 300,
-    "occurrences": 2
-  },
-  {
-    "file": "tlv/codec_parity_test.go",
-    "line": 245,
-    "citation": "packages/types/test/tlv/TlvStringTest.ts:104",
-    "resolved": "packages/types/test/tlv/TlvStringTest.ts",
-    "identifier": "TlvByteString",
-    "nearest": 148,
-    "occurrences": 8
-  },
-  {
-    "file": "tlv/codec_parity_test.go",
-    "line": 253,
-    "citation": "packages/types/test/tlv/TlvStringTest.ts:112",
-    "resolved": "packages/types/test/tlv/TlvStringTest.ts",
-    "identifier": "TlvByteString",
-    "nearest": 148,
-    "occurrences": 8
-  },
-  {
     "file": "transport/message/fuzz_message_test.go",
     "line": 136,
-    "citation": "MessageCodec.ts:481-504",
+    "citation": "MessageCodec.ts:483-516",
     "resolved": "packages/protocol/src/codec/MessageCodec.ts",
+    "at": "effbe2151",
     "identifier": "encodePacket",
     "nearest": 451,
     "occurrences": 1
-  },
-  {
-    "file": "transport/message/message.go",
-    "line": 101,
-    "citation": "packages/protocol/src/protocol/ExchangeManager.ts:196-197",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "applicationPayload",
-    "nearest": 296,
-    "occurrences": 1
-  },
-  {
-    "file": "transport/mrp/ack.go",
-    "line": 114,
-    "citation": "ExchangeManager.ts:138",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "exchangeID",
-    "nearest": 171,
-    "occurrences": 1
-  },
-  {
-    "file": "transport/mrp/ack_test.go",
-    "line": 243,
-    "citation": "MessageExchange.ts:428-433",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "requiresAck",
-    "nearest": 493,
-    "occurrences": 10
-  },
-  {
-    "file": "transport/mrp/ack_test.go",
-    "line": 284,
-    "citation": "ExchangeManager.ts:138",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "exchangeID",
-    "nearest": 171,
-    "occurrences": 1
-  },
-  {
-    "file": "transport/mrp/counter.go",
-    "line": 19,
-    "citation": "NodeSession.ts:115",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "initiateClose",
-    "nearest": 438,
-    "occurrences": 3
   }
 ]

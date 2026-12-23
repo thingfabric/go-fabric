@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -21,7 +21,7 @@ import (
 // the assembly, naming the attribute; a value within it — counted in
 // UTF-8 bytes, as matter.js's string constraint counts it since #4995
 // (packages/node/src/behavior/state/validation/constraint.ts:203-206 at
-// db91886c) — is served as stated. 32 × "ü" (64 bytes, 32 UTF-16 code
+// effbe2151) — is served as stated. 32 × "ü" (64 bytes, 32 UTF-16 code
 // units) was within it while the bound counted code units.
 func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -51,6 +51,14 @@ type brokenGroupStore struct {
 	mappings []mstore.GroupKeyMapping
 	// sets is the state a non-failing ListGroupKeySets returns.
 	sets []mstore.GroupKeySet
+}
+
+func (*brokenGroupStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
+}
+
+func (*brokenGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]mstore.GroupTableEntry, error) {
+	return nil, nil
 }
 
 func (s *brokenGroupStore) UpsertGroupKeySet(context.Context, mstore.GroupKeySet) error {
@@ -135,8 +143,8 @@ func validKeySet(id uint16) gkmdef.KeySetWriteRequest {
 
 // validCoreKeySet is [validKeySet]'s key set in the module's struct, for a
 // test that mutates it before it is sent.
-func validCoreKeySet(id uint16) core.GroupKeySetStruct {
-	return core.GroupKeySetStruct{
+func validCoreKeySet(id uint16) keySet {
+	return keySet{
 		GroupKeySetID:          id,
 		GroupKeySecurityPolicy: uint8(mstore.SecurityPolicyTrustFirst),
 		EpochKey0:              make([]byte, 16),
@@ -383,15 +391,15 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // constraint on all three slots: CONSTRAINT_ERROR. In matter.js the length
 // is the request schema's, not the handler's — the model bounds each epoch
 // key to 16 bytes (packages/model/src/standard/elements/group-key-management.element.ts:117-120,
-// :122-125, :127-130 at db91886c), TlvOfModel builds the bound into the request
-// TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, :320-326), and
+// group-key-management.element.ts:122-125, group-key-management.element.ts:127-130 at effbe2151), TlvOfModel builds the bound into the request
+// TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, TlvOfModel.ts:320-326), and
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a
 // ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:92-100,
-// ValidationError.ts:16-20); GroupKeyManagementServer.ts:291-357 has no
+// ValidationError.ts:16-20); GroupKeyManagementServer.ts:431-522 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
-// :332-337, :371-376 at 6170af84). Storing a short key would leave the
+// GroupKeyManagementCluster.cpp:332-337, GroupKeyManagementCluster.cpp:371-376 at 043d5633). Storing a short key would leave the
 // bridge deriving group session keys from material the controller never
 // sent. Each subtest sets the accessing fabric, so the length check, not a
 // missing fabric (UNSUPPORTED_ACCESS), is what refuses.
@@ -462,48 +470,48 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	if err != nil {
 		t.Fatalf("KeySetRead: %v", err)
 	}
-	resp, ok := raw.(core.KeySetReadResponse)
+	resp, ok := raw.(gkmdef.KeySetReadResponse)
 	if !ok {
 		t.Fatalf("KeySetRead returned %T, want KeySetReadResponse", raw)
 	}
-	if resp.GroupKeySet.EpochStartTime1 != 0 || resp.GroupKeySet.EpochStartTime2 != 0 {
-		t.Errorf("EpochStartTime1/2 = %d/%d, want the disabled slots stored as 0",
+	if !resp.GroupKeySet.EpochStartTime1.Null || !resp.GroupKeySet.EpochStartTime2.Null {
+		t.Errorf("EpochStartTime1/2 = %+v/%+v, want null for the disabled slots",
 			resp.GroupKeySet.EpochStartTime1, resp.GroupKeySet.EpochStartTime2)
 	}
-	if resp.GroupKeySet.EpochStartTime0 != 1000 {
-		t.Errorf("EpochStartTime0 = %d, want the 1000 that was written", resp.GroupKeySet.EpochStartTime0)
+	if resp.GroupKeySet.EpochStartTime0.Value != 1000 {
+		t.Errorf("EpochStartTime0 = %+v, want the 1000 that was written", resp.GroupKeySet.EpochStartTime0)
 	}
 }
 
 // TestGKMKeySetWriteEpochSlotOrdering pins the ordering rules matter.js
-// GroupKeyManagementServer.ts:291-357 at db91886c enforces between the three epoch
+// GroupKeyManagementServer.ts:431-522 at effbe2151 enforces between the three epoch
 // slots, each answered INVALID_COMMAND by the handler: EpochStartTime1 not
-// after EpochStartTime0 :329-334, EpochStartTime1 without EpochKey1
-// :335-337, EpochKey2 without EpochKey1 :339-341, EpochStartTime2 not after
-// EpochStartTime1 :342-350, EpochStartTime2 without EpochKey2 :351-353.
+// after EpochStartTime0 :469-474, EpochStartTime1 without EpochKey1
+// :475-477, EpochKey2 without EpochKey1 :479-481, EpochStartTime2 not after
+// EpochStartTime1 :482-490, EpochStartTime2 without EpochKey2 :491-493.
 // Each case names one broken relationship; a bridge that accepted them
 // would rotate onto a key at a time no controller agreed on.
 func TestGKMKeySetWriteEpochSlotOrdering(t *testing.T) {
 	t.Parallel()
-	cases := map[string]func(*core.GroupKeySetStruct){
-		"EpochStartTime1 not after EpochStartTime0": func(g *core.GroupKeySetStruct) {
+	cases := map[string]func(*keySet){
+		"EpochStartTime1 not after EpochStartTime0": func(g *keySet) {
 			g.EpochKey1 = make([]byte, 16)
 			g.EpochStartTime1 = 1000 // equal to EpochStartTime0
 		},
-		"EpochStartTime1 set without EpochKey1": func(g *core.GroupKeySetStruct) {
+		"EpochStartTime1 set without EpochKey1": func(g *keySet) {
 			g.EpochStartTime1 = 2000
 		},
-		"EpochKey2 without EpochKey1": func(g *core.GroupKeySetStruct) {
+		"EpochKey2 without EpochKey1": func(g *keySet) {
 			g.EpochKey2 = make([]byte, 16)
 			g.EpochStartTime2 = 3000
 		},
-		"EpochStartTime2 not after EpochStartTime1": func(g *core.GroupKeySetStruct) {
+		"EpochStartTime2 not after EpochStartTime1": func(g *keySet) {
 			g.EpochKey1 = make([]byte, 16)
 			g.EpochStartTime1 = 2000
 			g.EpochKey2 = make([]byte, 16)
 			g.EpochStartTime2 = 2000
 		},
-		"EpochStartTime2 set without EpochKey2": func(g *core.GroupKeySetStruct) {
+		"EpochStartTime2 set without EpochKey2": func(g *keySet) {
 			g.EpochKey1 = make([]byte, 16)
 			g.EpochStartTime1 = 2000
 			g.EpochStartTime2 = 3000

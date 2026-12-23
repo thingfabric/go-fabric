@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -17,7 +17,7 @@ import (
 // TestRegistryRecordFollowsDescriptorSave: the record follows every save
 // of the peer's descriptor, not only a new session — CommissioningClient
 // observes peer.updated (CommissioningClient.ts:836, #update :846-866 at
-// db91886c), which Peer.#save emits (Peer.ts:566-570).
+// effbe2151), which Peer.#save emits (Peer.ts:566-570).
 func TestRegistryRecordFollowsDescriptorSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -40,7 +40,7 @@ func TestRegistryRecordFollowsDescriptorSave(t *testing.T) {
 }
 
 // TestRemovalConfirmedByFabricRemoved: CommissioningClient.ts:451-463 at
-// db91886c counts FabricRemovedError among the causes that confirm a
+// effbe2151 counts FabricRemovedError among the causes that confirm a
 // RemoveFabric without a response.
 func TestRemovalConfirmedByFabricRemoved(t *testing.T) {
 	t.Parallel()

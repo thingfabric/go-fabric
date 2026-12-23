@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package groups
 
 // A port of matter.js packages/protocol/test/protocol/MessageCounterTest.ts at
-// 862ad75f: the persisted counter. The Go PersistedMessageCounter is the group
+// effbe2151: the persisted counter. The Go PersistedMessageCounter is the group
 // data counter (dataCounter), which SessionManager.ts configures with a
 // reserve of 1000, a rollover callback (a warning) and the default rollover
 // info difference of 100 000 — so the cases run with those options; the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -15,7 +15,7 @@ import (
 )
 
 // TestFallbackIDs: parseMatterFallbackVidPid (DistinguishedName.ts:63-72
-// at db91886c) and the OID values' parseMatterRdnHex.
+// at effbe2151) and the OID values' parseMatterRdnHex.
 func TestFallbackIDs(t *testing.T) {
 	t.Parallel()
 	id, err := fallbackID("Matter Mvid:FFF1 Mpid:8000", "Mvid:")
@@ -32,7 +32,7 @@ func TestFallbackIDs(t *testing.T) {
 		t.Fatal("lowercase hex was accepted")
 	}
 	// The OID values are parseMatterRdnHex(field, text, 2)
-	// (Certificate.ts:242-249 at db91886c): exactly 4 uppercase hex digits.
+	// (Certificate.ts:242-249 at effbe2151): exactly 4 uppercase hex digits.
 	for in, want := range map[string]int{"FFF1": 0xFFF1, "0000": 0, "8000xyz": -1, "zz": -1, "": -1, "fff1": -1, "FFF": -1, "0FFF1": -1, "-FFF": -1} {
 		got, ok := parseHexID(in)
 		if (want >= 0) != ok || (ok && int(got) != want) {
@@ -62,7 +62,7 @@ func selfSigned(t *testing.T, tmpl *x509.Certificate, curve elliptic.Curve) *x50
 }
 
 // TestCertificateRules: the required extensions (Certificate.ts:385-388,
-// :589-593 at db91886c), the CN fallback when no OID is present, the non-well-defined
+// :589-593 at effbe2151), the CN fallback when no OID is present, the non-well-defined
 // notAfter as 0, and the P-256 key rule.
 func TestCertificateRules(t *testing.T) {
 	t.Parallel()

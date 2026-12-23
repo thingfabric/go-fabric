@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package wpasupplicant is a node's Wi-Fi driver on Linux: a
 // contract.WiFiDriver ([Driver]) over wpa_supplicant's D-Bus interface
@@ -13,10 +13,10 @@
 // matter.js ships no Wi-Fi driver (its NetworkCommissioningServer leaves
 // the radio to the platform), so the driver follows connectedhomeip's
 // Linux platform (src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
-// and WpaSupplicantClient.cpp at 6170af84) call for call: the bring-up,
-// the active scan and its result mapping, the join and its verdict from
-// the interface's State. The network list, its rules, the fail-safe
-// revert and the store stay in the cluster (cluster/core).
+// and WpaSupplicantClient.cpp at 043d5633): the bring-up, the active scan
+// and its result mapping, the join and its verdict from the interface's
+// State; a call that departs from it says so. The network list, its rules,
+// the fail-safe revert and the store stay in the cluster (cluster/core).
 //
 // A join keeps the network that was current until it has ended: a join
 // that fails removes the network it added and selects the one it was on

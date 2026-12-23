@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction
 
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -47,7 +48,7 @@ func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (
 // closes connecting when called and returns once release is called, then
 // connects as p does. The test seam
 // of ClientInvokeTest.ts:838-848 at effbe2151, which replaces
-// exchangeProvider.connect the same way. p's MaxPathsPerInvoke stays.
+// exchangeProvider.connect the same way. p's Limits stay.
 func HoldConnect(p Provider) (held Provider, connecting <-chan struct{}, release func()) {
 	h := &heldConnect{Provider: p, connecting: make(chan struct{}), released: make(chan struct{})}
 	var once sync.Once
@@ -61,7 +62,7 @@ type heldConnect struct {
 	called     sync.Once
 }
 
-func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
+func (h *heldConnect) Connect(ctx context.Context, opts clientpeer.ExchangeOptions) error {
 	h.called.Do(func() { close(h.connecting) })
 	<-h.released
 	return h.Provider.Connect(ctx, opts)
@@ -69,8 +70,8 @@ func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
 
 // RecordNetworks wraps p in a provider that records the network of every
 // exchange it initiates, in order — the test seam of ClientInvokeTest.ts's
-// spyNetworkSelect (:421-436 at effbe2151), which captures each id
-// NetworkProfiles.select receives. p's MaxPathsPerInvoke and Connect stay.
+// spyNetworkSelect (:422-436 at effbe2151), which captures each id
+// NetworkProfiles.select receives. p's Limits and Connect stay.
 func RecordNetworks(p Provider) (recorded Provider, networks func() []string) {
 	r := &networkRecorder{Provider: p}
 	return r, func() []string {
@@ -86,7 +87,7 @@ type networkRecorder struct {
 	networks []string
 }
 
-func (r *networkRecorder) InitiateExchange(ctx context.Context, opts ExchangeOptions) (*exchange.Exchange, error) {
+func (r *networkRecorder) InitiateExchange(ctx context.Context, opts clientpeer.ExchangeOptions) (*exchange.Exchange, error) {
 	r.mu.Lock()
 	r.networks = append(r.networks, opts.Network)
 	r.mu.Unlock()
@@ -130,7 +131,7 @@ func ReportInterrupted(s *Subscription, interruption string) {
 func EstablishedCount(c *Interaction) int {
 	c.estMu.Lock()
 	defer c.estMu.Unlock()
-	return len(c.established)
+	return c.established.Len()
 }
 
 // RegisterPeerSubscription registers a fresh peer subscription of id
@@ -140,14 +141,14 @@ func RegisterPeerSubscription(c *Interaction, id uint32) (*Subscription, error) 
 	peer, _ := c.provider.PeerAddress()
 	s := c.subs.newSubscription(peer, SubscribeRequest{}, c.log)
 	s.id = id
-	return s, c.register(s, c.subs.AddPeer)
+	return s, c.register(s, c.subs.addPeer)
 }
 
 // BlockAtReportEnd wraps c in a clock for [SubscriptionsConfig].Clock that
 // blocks the registry as BlockNewActivity does once arm names it: on the
-// first Now at which none of its subscriptions is reading. The registry
-// reads Now only in ResetTimer, under its lock, which a report's handler
-// runs after its read ended and before it asks IsBlocked — so a report
+// first timeout it arms while none of its subscriptions is reading. The
+// registry arms them under its lock, and a report's handler has it do so after
+// its read ended and before it asks isBlocked — so a report
 // whose wait for the next chunk already failed meets a blocked registry
 // with that failure recorded. The seam of ClientSubscriptionHandlerTest.ts:186-197
 // at effbe2151, where the wait fails after the handler was blocked; a Go
@@ -162,23 +163,20 @@ type reportEndBlocker struct {
 	reg atomic.Pointer[Subscriptions]
 }
 
-func (b *reportEndBlocker) Now() time.Time {
+func (b *reportEndBlocker) AfterFunc(d time.Duration, fn func()) clock.Timer {
 	if r := b.reg.Load(); r != nil && !r.anyReadingLocked() {
 		b.reg.Store(nil)
 		r.blockLocked()
 	}
-	return b.Clock.Now()
+	return b.Clock.AfterFunc(d, fn)
 }
 
 // anyReadingLocked reports whether a subscription of r is reading; r.mu
 // is held.
 func (r *Subscriptions) anyReadingLocked() bool {
-	for _, forPeer := range r.peers {
-		for _, s := range forPeer {
-			s.mu.Lock()
-			reading := s.isReading
-			s.mu.Unlock()
-			if reading {
+	for forPeer := range r.peers.Values() {
+		for s := range forPeer.Values() {
+			if s.reading {
 				return true
 			}
 		}
@@ -188,4 +186,13 @@ func (r *Subscriptions) anyReadingLocked() bool {
 
 // DefaultSustainRetries is the default sustained schedule, for the
 // parity tests.
-func DefaultSustainRetries() RetrySchedule { return defaultSustainRetries }
+func DefaultSustainRetries() clock.RetrySchedule { return defaultSustainRetries }
+
+// PeerSubscription is the peer subscription r routes reports of peer's
+// subscription id to, nil for none.
+func PeerSubscription(r *Subscriptions, peer exchange.PeerAddress, id uint32) *Subscription {
+	return r.getPeer(peer, id)
+}
+
+// Blocked reports whether r takes no new report.
+func Blocked(r *Subscriptions) bool { return r.isBlocked() }

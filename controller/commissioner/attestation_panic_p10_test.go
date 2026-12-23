@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -36,7 +36,7 @@ func TestAttestationStorePanicIsAFinding(t *testing.T) {
 		seen = fs
 		return false, "", nil
 	}})
-	f.c.ctx.Attestation = panickingStore{attestation.TestStore()}
+	f.c.cfg.Attestation = panickingStore{attestation.TestStore()}
 	var logged bytes.Buffer
 	f.log = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	if _, err := f.deviceAttestation(context.Background()); err == nil {

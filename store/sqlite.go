@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"os"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/storeseam"
 
 	// The pure-Go SQLite driver behind [OpenSQLite]. A host that hands the
 	// node its own handle (node.StoreDB) picks its driver itself.
@@ -70,6 +72,14 @@ const sqliteTxLock = "immediate"
 // with the database file's permissions. An existing file keeps the
 // permissions it has.
 func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
+	return openSQLite(path, nil, pragmas...)
+}
+
+func init() { storeseam.Open = openSQLite }
+
+// openSQLite is OpenSQLite whose handle tells work, when it is set, of each
+// call under way: +1 as it begins, -1 once it returned (internal/storeseam).
+func openSQLite(path string, work func(delta int64), pragmas ...string) (*sql.DB, error) {
 	if f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600); err == nil { //nolint:gosec // the caller's own store path
 		_ = f.Close()
 	} else if !errors.Is(err, fs.ErrExist) {
@@ -92,7 +102,7 @@ func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sql.OpenDB(&lockedConnector{Connector: conn, release: release}), nil
+	return sql.OpenDB(&lockedConnector{Connector: conn, release: release, work: work}), nil
 }
 
 // lockedConnector is the connector of a database [OpenSQLite] opened: it
@@ -103,6 +113,8 @@ func OpenSQLite(path string, pragmas ...string) (*sql.DB, error) {
 type lockedConnector struct {
 	driver.Connector
 	release func()
+	// work, when set, hears of the calls under way ([workingConn]).
+	work func(delta int64)
 
 	mu       sync.Mutex
 	open     int
@@ -112,6 +124,10 @@ type lockedConnector struct {
 
 // Connect opens a connection counted against the lock.
 func (c *lockedConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	if c.work != nil {
+		c.work(1)
+		defer c.work(-1)
+	}
 	conn, err := c.Connector.Connect(ctx)
 	if err != nil {
 		return nil, err
@@ -124,7 +140,11 @@ func (c *lockedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	c.mu.Lock()
 	c.open++
 	c.mu.Unlock()
-	return &countedConn{fullConn: full, owner: c}, nil
+	counted := &countedConn{fullConn: full, owner: c}
+	if c.work != nil {
+		return &workingConn{countedConn: counted, work: c.work}, nil
+	}
+	return counted, nil
 }
 
 // Close marks the handle closed and releases the lock when no connection

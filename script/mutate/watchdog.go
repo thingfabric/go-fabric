@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -12,8 +12,8 @@ import (
 )
 
 // rssEvery is the watchdog's poll interval. A runaway mutant was measured
-// growing by about 2 GB/s (review II phase 8, w2-b2b: subscribe_dispatch.go
-// :229 guard off, 39 MB → 6 GB in 3 s), so a poll overshoots the limit by
+// growing by about 2 GB/s (review II phase 8, w2-b2b: subscribe_dispatch.go:229
+// guard off, 39 MB → 6 GB in 3 s), so a poll overshoots the limit by
 // at most some 400 MB.
 const rssEvery = 200 * time.Millisecond
 

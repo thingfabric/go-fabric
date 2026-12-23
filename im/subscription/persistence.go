@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -83,16 +83,17 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // priming report and calls [Subscription.EndPriming] — after
 // [Subscription.PrimedEvents] with the report's last event number, when
 // it carried events. matter.js activates the re-established subscription
-// only after its initial report (InteractionServer.ts:906
-// sendInitialReport, then :911 subscription.activate(), at db91886c);
+// only after its initial report (InteractionServer.ts:911
+// sendInitialReport, then :916 subscription.activate(), at effbe2151);
 // review II, R2-P1-dr-req-06.
 //
 // Restore enforces the per-fabric quota and refuses an id that already
 // names a live subscription ([ErrIDInUse]), and refuses while the manager
 // has no report sender ([ErrNoReportSender]). A restored subscription fires
 // the session-subscriptions-changed hook
-// ([Manager.SetOnSessionSubscriptionsChanged]) as Subscribe does.
-func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Subscription, error) {
+// ([Manager.OnSessionSubscriptionsChanged]) as Subscribe does. state becomes
+// the subscription's ([Subscription.State]); nil for none.
+func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, state State) (*Subscription, error) {
 	if p.SubscriptionID == 0 {
 		return nil, errors.New("subscription: restore: zero subscription id")
 	}
@@ -110,7 +111,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Su
 		m.mu.Unlock()
 		return nil, fmt.Errorf("%w: %d", ErrIDInUse, p.SubscriptionID)
 	}
-	if m.perFabric[p.FabricIndex] >= m.cfg.MaxSubscriptionsPerFabric {
+	if m.countLocked(p.FabricIndex) >= m.cfg.MaxSubscriptionsPerFabric {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("%w: fabric=%d quota=%d", ErrFabricQuotaExceeded, p.FabricIndex, m.cfg.MaxSubscriptionsPerFabric)
 	}
@@ -124,6 +125,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Su
 		KeepSubscriptions:    true,
 		AttributePaths:       append([]im.ConcreteAttributePath(nil), p.AttributeRequests...),
 		EventPaths:           append([]im.ConcreteEventPath(nil), p.EventRequests...),
+		State:                state,
 		sendIntervalOverride: restoredSendInterval(p.SendInterval, p.MinIntervalFloor),
 		// As in Subscribe: the priming report is the first report, so the
 		// engine must not fire a keep-alive into it.
@@ -131,13 +133,10 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID) (*Su
 		priming:    true,
 	}
 	m.admitLocked(sub)
-	changed := m.onSessionChanged
 	m.mu.Unlock()
 	// The session carries a subscription now, as after Subscribe (review
 	// II, R2-P2-sess-08).
-	if changed != nil {
-		changed(sessionID)
-	}
+	m.tellSessionChanged(sessionID)
 
 	m.logger.Debug(
 		"im.subscription.restored",
@@ -167,11 +166,10 @@ func restoredSendInterval(d time.Duration, minIntervalFloor uint16) time.Duratio
 const peerSubscriptionWireVersion = 1
 
 // peerSubscriptionWire is the JSON shape of a persisted subscription. The
-// field names follow matter.js SubscriptionsServer's state schema
-// (subscriptionId, peerAddress{fabricIndex,nodeId}, attributeRequests,
-// eventRequests, isFabricFiltered, minIntervalFloor, maxIntervalCeiling,
-// maxInterval, sendInterval); durations are milliseconds, as matter.js
-// stores its `duration` fields.
+// field names are those of matter.js's stored record
+// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:76-129
+// at effbe2151); hosts hold rows of this shape, so the names stay. Durations
+// are milliseconds.
 type peerSubscriptionWire struct {
 	Version           int                 `json:"v"`
 	SubscriptionID    uint32              `json:"subscriptionId"`
@@ -193,7 +191,7 @@ type peerAddressWire struct {
 // attributePathWire is one persisted attribute path. WildcardPathFlags is
 // kept with its path, as matter.js persists `wildcardPathFlags` with each
 // attribute path (packages/node/src/behavior/system/subscriptions/
-// SubscriptionsServer.ts:87-106 at db91886c), so a re-established
+// SubscriptionsServer.ts:87-106 at effbe2151), so a re-established
 // wildcard subscription skips what the controller asked it to skip
 // (review II, R2-P6-store-0501). The WildcardFilterConfigurationVersion
 // is not kept: the same entry there carries none (:95-106).
@@ -203,7 +201,7 @@ type attributePathWire struct {
 	ClusterID         *datatype.ClusterID      `json:"clusterId,omitempty"`
 	AttributeID       *datatype.AttributeID    `json:"attributeId,omitempty"`
 	ListIndex         *uint16                  `json:"listIndex,omitempty"`
-	WildcardPathFlags *uint32                  `json:"wildcardPathFlags,omitempty"`
+	WildcardPathFlags *im.WildcardPathFlags    `json:"wildcardPathFlags,omitempty"`
 }
 
 type eventPathWire struct {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -72,17 +72,17 @@ func boolField(el tlv.Element) (bool, error) {
 // requestBoolField returns el's value when el is a boolean. A request
 // field of another TLV type fails the decode with a plain error, which
 // carries no status, so the bridge answers it FAILURE
-// (bridge.replyDecodeError). Mirrors matter.js at db91886c:
+// (bridge.replyDecodeError). Mirrors matter.js at effbe2151:
 // packages/types/src/tlv/TlvBoolean.ts:22-24 throws UnexpectedDataError for
 // any element that is not a boolean, TlvObject.ts:222 decodes every known
 // field through it, and InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:345) answers
-// an error that carries no status with Status.Failure (:426-461). The
+// (packages/protocol/src/interaction/InteractionMessenger.ts:358) answers
+// an error that carries no status with Status.Failure (:439-474). The
 // thrown error is a plain MatterError (packages/general/src/MatterError.ts:188).
 // The fields:
-// TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39 (at db91886c),
+// TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39 (at effbe2151),
 // TlvInvokeRequest.ts:23, :30 and TlvWriteRequest.ts:22, :29, :33 (at
-// db91886c; under packages/types/src/protocol/messages/),
+// effbe2151; under packages/types/src/protocol/messages/),
 // TlvAttributePath.ts:21 and
 // TlvEventPath.ts:22 (under packages/types/src/protocol/types/). The
 // response decoders keep [boolField], except the event path, which
@@ -99,14 +99,14 @@ func requestBoolField(el tlv.Element, name string) (bool, error) {
 // maxValue. A path or header integer is never masked into range: an
 // out-of-range value would become a different, valid path.
 //
-// Mirrors matter.js at db91886c, which decodes a request with
+// Mirrors matter.js at effbe2151, which decodes a request with
 // schema.decode and no relaxed number checks
-// (packages/protocol/src/interaction/InteractionMessenger.ts:361,
+// (packages/protocol/src/interaction/InteractionMessenger.ts:374,
 // packages/types/src/tlv/TlvSchema.ts:49). A wrong TLV type — a signed
 // integer included — throws UnexpectedDataError
 // (packages/types/src/tlv/TlvNumber.ts:124-131), which is no
 // StatusResponseError (packages/general/src/MatterError.ts:188), so
-// handleRequest answers Failure (InteractionMessenger.ts:425-460, :432).
+// handleRequest answers Failure (InteractionMessenger.ts:439-474, :445).
 // A value out of bounds throws ValidationOutOfBoundsError
 // (TlvNumber.ts:145-155), a ValidationError whose code is ConstraintError
 // (packages/types/src/common/ValidationError.ts:16-29). A request decoder
@@ -180,7 +180,7 @@ var errNonContextMember = errors.New("im: structure member without a context tag
 // the switch's default arm ([skipField]) — and a member with any other tag
 // refuses the structure. matter.js TlvObject refuses a non-context tag and
 // skips an unknown context tag as a whole element
-// (packages/types/src/tlv/TlvObject.ts:212-219 at db91886c); a nested
+// (packages/types/src/tlv/TlvObject.ts:212-219 at effbe2151); a nested
 // container read field by field as the enclosing structure's used to end
 // that structure early (review II, R2-P6-wire-0504). The refusal is a plain
 // error: the request is answered FAILURE.
@@ -194,9 +194,9 @@ func contextMember(el tlv.Element) error {
 // taggedArrayElement reports an element of an array that carries a tag.
 // Array elements are anonymous: matter.js refuses a tagged one as it
 // refuses a value that is not an array, both as UnexpectedDataError
-// (packages/types/src/tlv/TlvArray.ts:73-78 at db91886c), and
+// (packages/types/src/tlv/TlvArray.ts:73-78 at effbe2151), and
 // connectedhomeip's reader as CHIP_ERROR_INVALID_TLV_TAG
-// (src/lib/core/TLVReader.cpp:873-875 at 6170af84). Every array reader of
+// (src/lib/core/TLVReader.cpp:865-867 at 043d5633). Every array reader of
 // a message refuses it with its malformed error (review II,
 // F-db021da0-48).
 func taggedArrayElement(el tlv.Element) bool {

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 // The Wi-Fi NetworkCommissioning server against connectedhomeip at the
-// harness pin (6170af8461b10b1766044122ac83332c6d00ab20):
+// harness pin (043d5633):
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 // and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp. matter.js's
-// server is a generated stub (NetworkCommissioningServer.ts at 0ceb202d).
+// server is a generated stub (NetworkCommissioningServer.ts at effbe2151).
 
 import (
 	"bytes"
@@ -53,16 +53,25 @@ func (d *simDriver) ConnectNetwork(_ context.Context, ssid, _ []byte) (status ui
 	return 0, "", 0
 }
 
+// newAttachedWiFi is a Wi-Fi server with the node's fail-safe attached
+// ([netcommCore.AttachFailSafe]).
+func newAttachedWiFi(cfg WiFiNetworkCommissioningConfig, failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) (*WiFiNetworkCommissioning, error) {
+	w, err := NewWiFiNetworkCommissioning(cfg)
+	if err == nil {
+		w.AttachFailSafe(failSafe, setBreadcrumb)
+	}
+	return w, err
+}
+
 func newWiFiNC(t *testing.T, armed *bool, crumbs *[]uint64) (*WiFiNetworkCommissioning, *simDriver) {
 	t.Helper()
 	d := &simDriver{}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, *armed },
-		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d,
 		// A held clock: the rejoin a revert arms stays armed, so the
 		// commands below meet no join of their own.
 		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, *armed }, func(v uint64) { *crumbs = append(*crumbs, v) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +153,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 // restore of InterfaceEnabled that leaves the value as it is leaves the
 // DataVersion; one that changes it advances it once. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
-// :1692-1696 at db91886c (#noteIfChanged returns for an equal value; the
+// :1692-1696 at effbe2151 (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something), as the
 // Ethernet server does.
 func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
@@ -211,8 +220,8 @@ func newSwitchingWiFiNC(t *testing.T) (*WiFiNetworkCommissioning, *switchDriver)
 // interface leaves InterfaceEnabled true — a write of false answers
 // INVALID_ACTION, a write of true succeeds and changes nothing, and a
 // stored false restored after a restart is not served. Mirrors
-// connectedhomeip src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1120-1132
-// at 6170af84 (WriteAttribute: CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE from
+// connectedhomeip src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1125-1137
+// at 043d5633 (WriteAttribute: CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE from
 // the driver's SetEnabled answers InvalidAction, citing spec 11.9.6.5) and
 // src/include/platform/NetworkCommissioning.h:225-234 (the base driver's
 // SetEnabled returns that error, its GetEnabled true). matter.js's server
@@ -247,7 +256,7 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 // interface and the attribute as they were, one the driver cannot carry
 // out answering INVALID_ACTION and any other FAILURE; a write or restore
 // of the value already held reaches the driver no more. Mirrors
-// connectedhomeip NetworkCommissioningCluster.cpp:1120-1132 at 6170af84
+// connectedhomeip NetworkCommissioningCluster.cpp:1125-1137 at 043d5633
 // (SetInterfaceEnabled is the driver's SetEnabled; its error answers the
 // write) and NetworkCommissioningCluster.h:134,144 (the attribute is the
 // driver's GetEnabled).
@@ -312,12 +321,12 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		resp, _ := r.(netcommdef.NetworkConfigResponse)
 		return resp, err
 	}
-	// No failsafe: FailsafeRequired (:155-162).
+	// No failsafe: FailsafeRequired (NetworkCommissioningCluster.cpp:155-163).
 	if _, err := add("lab", "secret12", nil); wifiStatusOf(t, err) != contract.StatusFailsafeRequired {
 		t.Fatal("added without a failsafe")
 	}
 	armed = true
-	// The SSID and credential rules (:383-445).
+	// The SSID and credential rules (NetworkCommissioningCluster.cpp:382-431).
 	for _, c := range [][2]string{{"", "secret12"}, {strings.Repeat("s", 33), "secret12"}, {"lab", "1234"}, {"lab", strings.Repeat("x", 64)}} {
 		if _, err := add(c[0], c[1], nil); wifiStatusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("add(%q, %q) not refused", c[0], c[1])
@@ -331,7 +340,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if r, _ := add("lab", strings.Repeat("a1", 32), nil); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess || *r.NetworkIndex != 0 {
 		t.Fatalf("update = %+v", r)
 	}
-	// A second SSID on a one-network list: BoundsExceeded (driver :180).
+	// A second SSID on a one-network list: BoundsExceeded (driver NetworkCommissioningWiFiDriver.cpp:191).
 	if r, _ := add("other", "", nil); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusBoundsExceeded || r.NetworkIndex != nil {
 		t.Fatalf("second network = %+v", r)
 	}
@@ -356,7 +365,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if len(d.connects) != 1 || string(d.connects[0]) != "lab" {
 		t.Fatalf("driver connects %q", d.connects)
 	}
-	// A refused connect records the error value (OnResult :864-873).
+	// A refused connect records the error value (SetLastConnectErrorValue in OnResult, NetworkCommissioningCluster.cpp:876-880).
 	d.connStatus = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
 	r, _ = w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")})
 	if cr := r.(netcommdef.ConnectNetworkResponse); cr.NetworkingStatus != netcommdef.NetworkCommissioningStatusAuthFailure || cr.ErrorValue.Value != -7 {
@@ -368,7 +377,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: make([]byte, 33)}); wifiStatusOf(t, err) != contract.StatusConstraintError {
 		t.Fatal("overlong network id")
 	}
-	// Reorder (:712-730): unknown, out of range, in place.
+	// Reorder (NetworkCommissioningCluster.cpp:712-730): unknown, out of range, in place.
 	for _, c := range []struct {
 		id   string
 		idx  uint8
@@ -380,7 +389,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		}
 	}
 	// The failsafe expires before CommissioningComplete: the list reverts.
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 0 {
 		t.Fatalf("Networks after the revert %v", v)
 	}
@@ -389,8 +398,8 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	}
 	// Committed by CommissioningComplete, a revert keeps it; Remove empties it.
 	_, _ = add("lab", "secret12", nil)
-	w.OnCommissioningComplete(t.Context())
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(t.Context(), 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 {
 		t.Fatalf("committed Networks %v", v)
 	}
@@ -423,8 +432,8 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	}
 }
 
-// TestWiFiNetworkCommissioningScan: HandleScanNetworks (:309-371) and
-// OnFinished (:930-961).
+// TestWiFiNetworkCommissioningScan: HandleScanNetworks (NetworkCommissioningCluster.cpp:309-371) and
+// OnFinished (NetworkCommissioningCluster.cpp:935-966).
 func TestWiFiNetworkCommissioningScan(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	armed := false
@@ -478,7 +487,7 @@ func TestWiFiNetworkCommissioningScan(t *testing.T) {
 // TestWiFiNetworkCommissioningFailSafeOfAnotherFabric: the network commands
 // need the fail-safe window of their accessing fabric, as connectedhomeip's
 // EnsureFailsafeIsArmed asks IsFailSafeArmed(GetAccessingFabricIndex())
-// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 6170af84;
+// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 043d5633;
 // by_design BD-chip-FailSafeOfTheAccessingFabric). A window another fabric
 // armed is FAILSAFE_REQUIRED.
 func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {

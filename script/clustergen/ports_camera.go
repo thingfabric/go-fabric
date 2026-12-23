@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -7,7 +7,10 @@ package main
 // is the port its server in cluster/camera runs on, in the generated
 // types, and cluster/camera names it by alias — one form. The module holds
 // the state and the rules; the host's media stack moves the camera, plays
-// the chime and carries the WebRTC session.
+// the chime and carries the WebRTC session. The method sets of
+// the ports of CameraAvSettingsUserLevelManagement, CameraAvStreamManagement,
+// PushAvStreamTransport and WebRtcTransportProvider are those of
+// connectedhomeip's delegates; each port's doc names the file.
 var cameraPorts = map[string]portSet{
 	"WebRtcTransportRequestor": {
 		ports: []portDecl{{
@@ -66,7 +69,7 @@ var cameraPorts = map[string]portSet{
 			"PlayChimeSound(ctx context.Context, chimeID uint8) error",
 		},
 	}}},
-	"CameraAvSettingsUserLevelManagement": {ports: []portDecl{{
+	"CameraAvSettingsUserLevelManagement": {chip: "2025 Project CHIP Authors", ports: []portDecl{{
 		name: "MechanicalPTZ",
 		doc: []string{
 			"MechanicalPTZ moves the camera (MPAN, MTILT, MZOOM) to a target",
@@ -74,8 +77,11 @@ var cameraPorts = map[string]portSet{
 			"and the host reports the end through the server's",
 			"PhysicalMovementComplete; an error answers its status, FAILURE",
 			"without one, and BUSY is how a device that cannot move now",
-			"refuses (cluster/camera AvSettings, after connectedhomeip's",
-			"CameraAvSettingsUserLevelManagementDelegate).",
+			"refuses (cluster/camera AvSettings). The method set is ported from",
+			"connectedhomeip src/app/clusters/",
+			"camera-av-settings-user-level-management-server/",
+			"CameraAvSettingsUserLevelManagementCluster.h:84-163, shared by",
+			"[MechanicalPresets] and [DigitalPTZ].",
 		},
 		methods: []string{
 			"MptzSetPosition(ctx context.Context, target MPTZStruct) error",
@@ -111,6 +117,7 @@ var cameraPorts = map[string]portSet{
 		},
 	}}},
 	"CameraAvStreamManagement": {
+		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
 			name: "VideoStreamPort",
 			doc: []string{
@@ -123,8 +130,11 @@ var cameraPorts = map[string]portSet{
 				"calls VideoStreamAllocated with the stream as allocated, which",
 				"is where the host starts it. VideoStreamModify and",
 				"VideoStreamDeallocate act on a stream the server knows. An error",
-				"answers its status, FAILURE without one (after connectedhomeip's",
-				"CameraAVStreamManagementDelegate).",
+				"answers its status, FAILURE without one. The method set is ported",
+				"from connectedhomeip src/app/clusters/",
+				"camera-av-stream-management-server/",
+				"CameraAVStreamManagementCluster.h:179-322, that of the audio and",
+				"snapshot ports and [StreamAllocationAction] too.",
 			},
 			methods: []string{
 				"VideoStreamAllocate(ctx context.Context, args VideoStreamStruct) (videoStreamID uint16, err error)",
@@ -192,6 +202,17 @@ var cameraPorts = map[string]portSet{
 			"\t// StreamReuse is a reused stream left as it was: nothing to do.",
 			"\tStreamReuse",
 			")",
+			"",
+			"// StreamKind says which of the three lists of allocated streams an id",
+			"// is of. The zero value is none.",
+			"type StreamKind uint8",
+			"",
+			"// The kinds of a stream.",
+			"const (",
+			"\tStreamKindVideo StreamKind = iota + 1",
+			"\tStreamKindAudio",
+			"\tStreamKindSnapshot",
+			")",
 		},
 	},
 	"ZoneManagement": {ports: []portDecl{{
@@ -221,12 +242,15 @@ var cameraPorts = map[string]portSet{
 	}}},
 	// Brief 26-A3: the camera's two transports.
 	"WebRtcTransportProvider": {
+		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
 			name: "ProviderPort",
 			doc: []string{
-				"ProviderPort is the camera's WebRTC stack (cluster/camera Provider,",
-				"after connectedhomeip's WebRTCTransportProvider Delegate): the",
-				"kit's server validates each command — its constraints, the privacy",
+				"ProviderPort is the camera's WebRTC stack (cluster/camera",
+				"Provider). Its method set and [OfferArgs] are ported from",
+				"connectedhomeip src/app/clusters/webrtc-transport-provider-server/",
+				"WebRTCTransportProviderCluster.h:80-97, WebRTCTransportProviderCluster.h:138-228. The kit's server",
+				"validates each command — its constraints, the privacy",
 				"modes, the stream usage and the streams against the camera's",
 				"CameraAvStreamManagement, the requestor's session — before it",
 				"calls the port, and keeps CurrentSessions. SolicitOffer and",
@@ -235,7 +259,7 @@ var cameraPorts = map[string]portSet{
 				"stored as the port returns it — its Id, PeerNodeId and FabricIndex",
 				"are the port's to keep to the OfferArgs — and only when the schema",
 				"admits it. Other than chip, which stores the delegate's session",
-				"unconditionally (WebRTCTransportProviderCluster.cpp:811, :1111), a",
+				"unconditionally (WebRTCTransportProviderCluster.cpp:875, WebRTCTransportProviderCluster.cpp:1204), a",
 				"session the schema refuses — one naming no stream (\"O.a+\") — is",
 				"not stored and the command answers FAILURE; the port has then",
 				"started a session the server does not list, and ends it itself.",
@@ -269,7 +293,7 @@ var cameraPorts = map[string]portSet{
 					"CurrentSessions entry counted, the host's included",
 					"(cluster/camera ProviderConfig.MaxSessions; connectedhomeip's",
 					"camera app holds kMaxConcurrentWebRTCSessions, 5,",
-					"webrtc-provider-manager.cpp:39 at 6170af84). A new session over it",
+					"webrtc-provider-manager.cpp:39 at 043d5633). A new session over it",
 					"is refused before a session id is taken and the port is asked:",
 					"ProvideOffer answers RESOURCE_EXHAUSTED; SolicitOffer is answered",
 					"with a session id and DeferredOffer false, the session is not",
@@ -335,7 +359,7 @@ var cameraPorts = map[string]portSet{
 		types: []string{
 			"// OfferArgs is a SolicitOffer or ProvideOffer the server validated",
 			"// (connectedhomeip Delegate::OfferRequestArgs and",
-			"// ProvideOfferRequestArgs, WebRTCTransportProviderCluster.h:50-68):",
+			"// ProvideOfferRequestArgs, WebRTCTransportProviderCluster.h:80-98):",
 			"// the session id the server allocated (or the re-offered session's),",
 			"// the stream usage, the streams after the server's checks and",
 			"// selection (nil: the kind was not requested), the ICE settings, the",
@@ -357,12 +381,15 @@ var cameraPorts = map[string]portSet{
 		},
 	},
 	"PushAvStreamTransport": {
+		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
 			name: "PushTransportPort",
 			doc: []string{
 				"PushTransportPort is the camera's push uploader (cluster/camera",
-				"PushTransport, after connectedhomeip's PushAvStreamTransportDelegate,",
-				"push-av-stream-transport-delegate.h:42-348): the kit's server",
+				"PushTransport). Its method set is ported from connectedhomeip's",
+				"PushAvStreamTransportDelegate (src/app/clusters/",
+				"push-av-stream-transport-server/",
+				"push-av-stream-transport-delegate.h:60-368). The kit's server",
 				"validates each command before it calls the port, and keeps",
 				"CurrentConnections. AllocatePushTransport is checked whole — the",
 				"transport options, the accessing fabric's TLS endpoint, the URL, the",
@@ -370,15 +397,15 @@ var cameraPorts = map[string]portSet{
 				"CameraAvStreamManagement, the motion zones against its",
 				"ZoneManagement, the segment, bandwidth and pre-roll rules.",
 				"ModifyPushTransport, as connectedhomeip's HandleModifyPushTransport",
-				"(PushAVStreamTransportLogic.cpp:1291, :1326-1332, :1335 at",
-				"6170af84), runs the transport options' constraint checks and the",
-				"stream checks only. What AllocatePushTransport checks beyond them is",
-				"not checked: the TLS endpoint is not looked up, the URL's form, the",
-				"stream usage against the supported ones, the zone ids against",
-				"ZoneManagement, the segment duration and the pre-roll length are not",
-				"validated, and ValidateBandwidthLimit is not called. The port",
-				"resolves a TLS endpoint within the connection's fabric (fabricIndex",
-				"of AllocatePushTransport). TransportBusy reports a",
+				"(PushAVStreamTransportLogic.cpp:1430-1563 at 043d5633), runs the",
+				"transport options' constraint checks, the stream checks and the TLS",
+				"endpoint's, whose certificates it hands over anew. What",
+				"AllocatePushTransport checks beyond them is not checked: the URL's",
+				"form, the stream usage against the supported ones, the zone ids",
+				"against ZoneManagement, the segment duration and the pre-roll length",
+				"are not validated, and ValidateBandwidthLimit is not called. Options",
+				"the server cannot keep it undoes with a second ModifyPushTransport",
+				"of the previous ones. TransportBusy reports a",
 				"connection that uploads now; ValidateBandwidthLimit refuses a",
 				"transport the network cannot carry; CMAFSessionNumber is the CMAF",
 				"session number of the events. An error answers its status,",
@@ -387,7 +414,7 @@ var cameraPorts = map[string]portSet{
 			methods: []string{
 				"AllocatePushTransport(ctx context.Context, connectionID uint16, fabricIndex datatype.FabricIndex, options TransportOptionsStruct, credentials TLSCredentials) error",
 				"DeallocatePushTransport(ctx context.Context, connectionID uint16) error",
-				"ModifyPushTransport(ctx context.Context, connectionID uint16, options TransportOptionsStruct) error",
+				"ModifyPushTransport(ctx context.Context, connectionID uint16, options TransportOptionsStruct, credentials TLSCredentials) error",
 				"SetTransportStatus(ctx context.Context, connectionIDs []uint16, status TransportStatusEnum) error",
 				"ManuallyTriggerTransport(ctx context.Context, connectionID uint16, reason TriggerActivationReasonEnum, timeControl *TransportMotionTriggerTimeControlStruct) error",
 				"TransportBusy(ctx context.Context, connectionID uint16) bool",
@@ -402,9 +429,20 @@ var cameraPorts = map[string]portSet{
 				"accessing fabric with a client certificate (its typed server's",
 				"Host is one). Without it every AllocatePushTransport is",
 				"InvalidTLSEndpoint, as chip answers without a TLS client delegate.",
+				"MutateEndpointReferenceCount counts a transport on its endpoint up",
+				"and down, so that the server does not remove an endpoint in use;",
+				"an error of the count up refuses the command. HoldEndpoints states",
+				"the whole of a holder's share, which replaces the one before: a",
+				"server calls it with its restored transports when it is given the",
+				"endpoints. A holder is one PushAvStreamTransport server, named by",
+				"its device's stable key. An implementation that persists the",
+				"endpoints persists the shares with them, so an endpoint is in use",
+				"from the start and not first when its camera is back.",
 			},
 			methods: []string{
 				"ProvisionedEndpoint(fabricIndex datatype.FabricIndex, endpointID uint16) (tlsclientmanagement.TLSEndpointStruct, bool)",
+				"MutateEndpointReferenceCount(ctx context.Context, holder string, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error",
+				"HoldEndpoints(ctx context.Context, holder string, uses []tlsclientmanagement.EndpointUse) error",
 			},
 		}, {
 			name: "TLSCertificates",
@@ -422,8 +460,9 @@ var cameraPorts = map[string]portSet{
 		types: []string{
 			"// TLSCredentials are what a transport uploads with: its TLS",
 			"// endpoint and the endpoint's root and client certificates, DER",
-			"// (connectedhomeip's SetTLSCerts, PushAVStreamTransportLogic.cpp",
-			"// :920-1011, which runs just before AllocatePushTransport). The",
+			"// (connectedhomeip's SetTLSCerts,",
+			"// PushAVStreamTransportLogic.cpp:281-314, called at",
+			"// PushAVStreamTransportLogic.cpp:1103, which runs just before AllocatePushTransport). The",
 			"// certificates are empty without a TLSCertificates lookup.",
 			"type TLSCredentials struct {",
 			"\tEndpoint                 tlsclientmanagement.TLSEndpointStruct",

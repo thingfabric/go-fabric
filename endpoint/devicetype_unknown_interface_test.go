@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -20,10 +20,10 @@ import (
 func TestUnknownNetworkCommissioningFeaturesLeaveInterfacesUnknown(t *testing.T) {
 	t.Parallel()
 	const wiredID, switchID uint32 = 0x7ff3, 0xfff1_0010
-	notEthernet := schema.Conformance{Text: "!Ethernet", Op: "!", Args: []schema.Conformance{confName(condEthernet)}}
+	notEthernet := schema.Conformance{Text: "!Ethernet", Op: "!", Args: []schema.Conformance{confName(string(schema.ConditionEthernet))}}
 	l := syntheticModel(
 		&schema.DeviceTypeDefinition{
-			Name: "Base", Classification: "base", Conditions: []schema.Condition{condEthernet, condWiFi, condThread},
+			Name: "Base", Classification: "base", Conditions: []schema.Condition{schema.ConditionEthernet, schema.ConditionWiFi, schema.ConditionThread},
 			Requirements: []schema.DeviceTypeRequirement{clusterReq("Wired", wiredID, notEthernet)},
 		},
 		&schema.DeviceTypeDefinition{ID: dtRootNode, Name: "RootNode", Classification: "node"},

@@ -16,8 +16,7 @@ Hintergrund-Tätigkeit, auf die in matter.js kein Aufrufer wartet.**
 - Verbraucher ist `IpService.addressChanges`: "starting with initial set of
   addresses" (`dns-sd/IpService.ts:131`); die erste Runde gibt jede bekannte
   Adresse als `add` aus (`:151-170`), erst danach wartet sie auf Änderung
-  (`:194-195`). Der Kommentar `:135` ("If no addresses are present, triggers
-  discovery") beschreibt den Status, nicht diese Funktion: `:137-200` startet
+  (`:194-195`). Der Kommentar `:135` (ohne Adresse beginnt die Suche) beschreibt den Status, nicht diese Funktion: `:137-200` startet
   selbst keine Abfrage.
 - Aufgelöst wird nur über `IpServiceStatus.#maybeStartResolving`, und nur wenn
   der Dienst **nicht erreichbar** ist **und** ein Verbindungsversuch läuft

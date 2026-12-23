@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -91,7 +91,7 @@ func TestAttachThatLosesToTheSameWindowAndStartKeepsItsWiring(t *testing.T) {
 		t.Fatalf("attach after the same window won and Start began: %v, want ErrRequiredPortFixed", err)
 	}
 	w.mu.RLock()
-	owned, hooked := w.sessionOwner != nil, w.onStateChanged != nil
+	owned, hooked := w.sessionOwner != nil && w.setAcceptor != nil, w.onStateChanged != nil
 	w.mu.RUnlock()
 	if !owned || !hooked {
 		t.Fatalf("the attached window: session owner %v, state-change hook %v, want both kept", owned, hooked)

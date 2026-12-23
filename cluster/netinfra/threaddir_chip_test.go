@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package netinfra_test
 
@@ -17,19 +17,18 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The chip cases of src/app/clusters/thread-network-directory-server/tests/
-// TestThreadNetworkDirectoryCluster.cpp at 6170af84 (:123-507), ported by
-// meaning: chip's FakeThreadNetworkDirectoryStorage (capacity 4 by
+// A port of connectedhomeip src/app/clusters/thread-network-directory-server/tests/
+// TestThreadNetworkDirectoryCluster.cpp at 6170af84 (:123-507), case by
+// case by meaning: chip's FakeThreadNetworkDirectoryStorage (capacity 4 by
 // default) is a MemoryThreadNetworkStore, a network the chip case adds
 // "directly to storage" is saved to the store and taken in with
 // ReloadNetworks — this server serves its table, chip reads the storage
 // on every read (ThreadNetworkDirectoryCluster.cpp:153-183). The
-// migration case (:514) tests chip's SafeAttributePersistenceProvider
-// migration, a storage format this module never had, and is left out.
+// migration case (TestThreadNetworkDirectoryCluster.cpp:514 at 6170af84) tests chip's
+// SafeAttributePersistenceProvider migration, a storage format this module never had, and is left out.
 
-// tlvSuffix is every sub-TLV of chip's kDataset1 after the Extended PAN
-// ID: Mesh-Local Prefix, Network Key, "OpenThread-5938", PAN ID 0x5938,
-// PSKc and Security Policy (:54-59).
+// tlvSuffix is chip's kDataset1 behind its Extended PAN ID
+// (TestThreadNetworkDirectoryCluster.cpp:55-60).
 var tlvSuffix = []byte{
 	0x07, 0x08, 0xfd, 0xf1, 0xf1, 0xad, 0xd0, 0x79, 0x7d, 0xc0,
 	0x05, 0x10, 0xf3, 0x66, 0xce, 0xc7, 0xa4, 0x46, 0xba, 0xb9, 0x78, 0xd9, 0x0d, 0x27, 0xab, 0xe3, 0x8f, 0x23,
@@ -39,8 +38,9 @@ var tlvSuffix = []byte{
 	0x0c, 0x04, 0x02, 0xa0, 0xf7, 0xf8,
 }
 
-// dataset is chip's test dataset with Active Timestamp ts and Extended
-// PAN ID extPanID, Channel 15, Channel Mask 0x07fff800 (:49-92).
+// dataset is chip's test dataset with Active Timestamp ts and Extended PAN ID
+// extPanID, Channel 15, Channel Mask 0x07fff800
+// (TestThreadNetworkDirectoryCluster.cpp:49-98).
 func dataset(ts byte, extPanID []byte) []byte {
 	out := []byte{0x0e, 0x08, 0, 0, 0, 0, 0, 0, 0, ts, 0x00, 0x03, 0x00, 0x00, 0x0f, 0x35, 0x04, 0x07, 0xff, 0xf8, 0x00, 0x02, 0x08}
 	out = append(out, extPanID...)
@@ -48,11 +48,11 @@ func dataset(ts byte, extPanID []byte) []byte {
 }
 
 var (
-	exPanID1 = []byte{0x39, 0x75, 0x8e, 0xc8, 0x14, 0x4b, 0x07, 0xfb} // :95
-	exPanID2 = []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22} // :96
-	exPanID3 = bytes.Repeat([]byte{0x33}, 8)                          // :97
-	exPanID4 = bytes.Repeat([]byte{0x44}, 8)                          // :330
-	exPanID5 = bytes.Repeat([]byte{0x55}, 8)                          // :335-342
+	exPanID1 = []byte{0x39, 0x75, 0x8e, 0xc8, 0x14, 0x4b, 0x07, 0xfb}
+	exPanID2 = []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22}
+	exPanID3 = bytes.Repeat([]byte{0x33}, 8)
+	exPanID4 = bytes.Repeat([]byte{0x44}, 8)
+	exPanID5 = bytes.Repeat([]byte{0x55}, 8)
 
 	dataset1        = dataset(1, exPanID1) // kDataset1
 	dataset1Updated = dataset(2, exPanID1) // kDataset1Updated
@@ -92,7 +92,6 @@ func contains(t *testing.T, store *netinfra.MemoryThreadNetworkStore, extPanID [
 	return false
 }
 
-// TestThreadNetworkDirectoryCluster_TestMetadata is :123-145.
 func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 	t.Parallel()
 	s, _ := newDirectory(t, 0)
@@ -110,7 +109,6 @@ func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 	}
 }
 
-// TestThreadNetworkDirectoryCluster_TestReadTableSize is :150-159.
 func TestThreadNetworkDirectoryCluster_TestReadTableSize(t *testing.T) {
 	t.Parallel()
 	s, _ := newDirectory(t, 3)
@@ -123,8 +121,7 @@ func TestThreadNetworkDirectoryCluster_TestReadTableSize(t *testing.T) {
 	}
 }
 
-// TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId is :165-218,
-// with the zero-length write chip reads as null
+// Beside chip's case, the zero-length write chip reads as null
 // (ThreadNetworkDirectoryCluster.cpp:145-146).
 func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) {
 	t.Parallel()
@@ -157,7 +154,6 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 
 func asBytes(v any) []byte { b, _ := v.([]byte); return b }
 
-// TestThreadNetworkDirectoryCluster_TestThreadNetworksList is :224-261.
 func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)
@@ -183,7 +179,6 @@ func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 	}
 }
 
-// TestThreadNetworkDirectoryCluster_TestAddNetworkCommand is :267-354.
 func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 4) // the fake storage's default capacity
@@ -229,7 +224,6 @@ func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	}
 }
 
-// TestThreadNetworkDirectoryCluster_TestRemoveNetworkCommand is :360-430.
 func TestThreadNetworkDirectoryCluster_TestRemoveNetworkCommand(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)
@@ -260,8 +254,6 @@ func TestThreadNetworkDirectoryCluster_TestRemoveNetworkCommand(t *testing.T) {
 	}
 }
 
-// TestThreadNetworkDirectoryCluster_TestGetOperationalDatasetCommand is
-// :437-507.
 func TestThreadNetworkDirectoryCluster_TestGetOperationalDatasetCommand(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)

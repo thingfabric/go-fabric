@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package aesccm
 
@@ -265,13 +265,12 @@ func TestRejectsOversizePlaintext(t *testing.T) {
 // input set (key + nonce + aad + plaintext) and assert Seal+Open
 // round-trips cleanly — independent of the tag length variant.
 
-// TestNIST_SP80038C_Example4_RoundTrip exercises the Seal + Open path
-// with the NIST SP 800-38C Appendix C Example 4 key/nonce/aad/plaintext
-// inputs (using our fixed TagSize=16 rather than the example's Tlen=14).
-// A successful round-trip confirms the CBC-MAC + CTR composition is
-// correct for this well-known test vector.
+// TestNIST_SP80038C_Example4_RoundTrip seals and opens the input of a
+// published example, NIST SP 800-38C Appendix C.4. The example's tag has 14
+// bytes and ours 16, so its ciphertext cannot be compared; that Open takes
+// what Seal made shows that the CBC-MAC and the CTR part agree.
 func TestNIST_SP80038C_Example4_RoundTrip(t *testing.T) {
-	// NIST SP 800-38C Appendix C, Example 4 inputs.
+	// Key, nonce, associated data and plaintext of C.4.
 	key := []byte{
 		0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
 		0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f,

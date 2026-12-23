@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package boolcfg_test
 
@@ -16,7 +16,7 @@ import (
 // TestServerHandlesItsTestEventTriggers: the server takes its two
 // triggers with any endpoint bits
 // (BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32 at
-// 6170af84): SensorTrigger raises the enabled alarms, SensorUntrigger
+// 043d5633): SensorTrigger raises the enabled alarms, SensorUntrigger
 // clears them; any other trigger is not its own.
 func TestServerHandlesItsTestEventTriggers(t *testing.T) {
 	t.Parallel()

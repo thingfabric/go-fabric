@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package clock is the module's one time port: the current time, one-shot
 // timers and tickers behind an interface, so that a test can drive every

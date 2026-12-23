@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package link_test
 
@@ -16,6 +16,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
@@ -69,10 +70,10 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	ltDev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 1 }})
 	ctl := site.AddController(fabrictest.ControllerOptions{})
 	s := &linkSite{ctx: ctx}
-	if s.sw, err = ctl.CommissionNode(ctx, swDev, client.CommissionOptions{}); err != nil {
+	if s.sw, err = ctl.CommissionNode(ctx, swDev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}}); err != nil {
 		t.Fatal(err)
 	}
-	if s.lt, err = ctl.CommissionNode(ctx, ltDev, client.CommissionOptions{}); err != nil {
+	if s.lt, err = ctl.CommissionNode(ctx, ltDev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}}); err != nil {
 		t.Fatal(err)
 	}
 	swAddr, _ := s.sw.PeerAddress()
@@ -89,7 +90,7 @@ func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 			t.Fatal(err)
 		}
 		lt2Dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt2}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 2 }})
-		if s.lt2, err = ctl.CommissionNode(ctx, lt2Dev, client.CommissionOptions{}); err != nil {
+		if s.lt2, err = ctl.CommissionNode(ctx, lt2Dev, client.CommissionOptions{OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged}}); err != nil {
 			t.Fatal(err)
 		}
 		addr, _ := s.lt2.PeerAddress()

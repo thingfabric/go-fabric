@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -46,7 +46,7 @@ func (s stubTransports) TransportParametersFor(sessionID datatype.SessionID) (tr
 func TestChunkLimitsForRoute(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+		udp := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 		if got := b.chunkLimitsFor(udp, 1); got != udpChunkLimits {
 			t.Fatalf("udp route: %+v", got)
 		}
@@ -96,7 +96,7 @@ func TestChunkLimitsForRoute(t *testing.T) {
 // one within it is sent; over UDP the check does not apply. matter.js
 // MessageChannel.send throws MessageTooLargeError on a TCP channel before
 // the write (packages/protocol/src/protocol/MessageChannel.ts:104-112 at
-// db91886c).
+// effbe2151).
 func TestTCPSendAboveThePeerLimitIsRefused(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/im/subscription"
 )
 
 // A handler that has sent a chunk of a priming report, of a chunked read
@@ -25,8 +25,7 @@ import (
 //   - The wait ends when what it serves ends: the handler's context (the
 //     bridge's Stop cancels it), the session ([Bridge.SessionClosed]
 //     disarms every wait of the session) and, for a priming report, the
-//     subscription ([Bridge.releaseSubscriptionRouting] closes its
-//     priming abort).
+//     subscription ([subscriptionEnded]).
 //   - One session holds at most [maxChunkWaitsPerSession] interactions
 //     that wait so at once; the request beyond is answered Busy — a
 //     SubscribeRequest before anything is registered, a batch
@@ -50,7 +49,7 @@ import (
 // threshold, and on a node of one fabric, nothing changes; a node whose
 // host wired no counter keeps the per-session bound alone. A session
 // without a fabric — a PASE session, one the session lookup cannot place
-// or a lookup without a [SessionDescriptorResolver] — is held to no share
+// or a session the lookup does not describe — is held to no share
 // and has no cap of its own: its claims count towards the threshold, and
 // it is bounded by [maxChunkWaitsPerSession] per session and by the
 // listener's dispatch slots (transport/udp/listener.go:50,
@@ -58,10 +57,11 @@ import (
 // (and a session already gone); without one every session is fabric 0,
 // and a share of one bucket over all of them could not work (review II,
 // TM R3.7, decision 245; R2-P7-req-05, decisions 275, 281). The rule is
-// this module's: matter.js bounds a session's outgoing exchanges only
-// (packages/protocol/src/protocol/ExchangeManager.ts:62 at effbe2151);
-// connectedhomeip reserves read and subscription resources per fabric
-// (src/app/InteractionModelEngine.h:113-116, :674-687 at 6170af84).
+// this module's: matter.js bounds the open exchanges of a session, at 30, and
+// closes the least recently active one past it
+// (packages/protocol/src/protocol/ExchangeManager.ts:62, :587-605 at
+// effbe2151); connectedhomeip reserves read and subscription resources per
+// fabric (src/app/InteractionModelEngine.h:113-116, :676-689 at 043d5633).
 
 // maxChunkWaitsPerSession bounds the interactions of one session that
 // may wait for the peer's StatusResponse to a chunk at once — a
@@ -70,7 +70,7 @@ import (
 // own choice: a controller runs one such interaction per exchange and
 // rarely more than one or two at once on a session; connectedhomeip's
 // node-wide pools of command and write handlers are 4 each
-// (src/lib/core/CHIPConfig.h:922, :992 at 6170af84).
+// (src/lib/core/CHIPConfig.h:922, :992 at 043d5633).
 const maxChunkWaitsPerSession = 4
 
 // chunkWaitFabricThreshold is the number of chunk wait claims bridge-wide
@@ -185,10 +185,7 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionI
 		return func() {}, true
 	}
 	var fabric datatype.FabricIndex
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	if d, has := describeSessionWith(sessions, sessionID); has {
+	if d, has := b.describeSession(sessionID); has {
 		fabric = d.Fabric
 	}
 	share := 0
@@ -205,77 +202,29 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionI
 // endSessionChunkWaits disarms every StatusResponse wait of sessionID: a
 // chunk loop waiting on one returns [errChunkWaitAborted] at once.
 func (b *Bridge) endSessionChunkWaits(sessionID datatype.SessionID) {
-	b.routing.statusResponseWaits.Range(func(k, _ any) bool {
-		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
-			b.disarmStatusResponseWait(key.SessionID, key.ExchangeID, key.Initiator)
-		}
-		return true
-	})
-}
-
-// primingAbort registers the channel that ends subID's priming-report
-// chunk waits when the subscription closes, and closes it at once when
-// the subscription is already gone. The caller defers
-// [Bridge.forgetPrimingAbort] with the channel returned: it is the
-// table's stored value, bidirectional, so the forget's compare matches.
-func (b *Bridge) primingAbort(subID uint32) chan struct{} {
-	if subID == 0 {
-		return nil // no manager: nothing can close it
-	}
-	ch := make(chan struct{})
-	b.routing.primingAborts.Store(subID, ch)
-	// The manager drops a subscription from its tables before it runs the
-	// close hook: a close that ran before the Store is seen here, one
-	// after it finds the channel.
-	if m := b.subscriptionManagerLocked(); m != nil {
-		if _, err := m.Get(subID); err != nil {
-			b.closePrimingAbort(subID)
-		}
-	}
-	return ch
-}
-
-// closePrimingAbort ends subID's priming waits; the one that removes the
-// channel closes it.
-func (b *Bridge) closePrimingAbort(subID uint32) {
-	if v, loaded := b.routing.primingAborts.LoadAndDelete(subID); loaded {
-		if ch, ok := v.(chan struct{}); ok {
-			close(ch)
-		}
+	for key := range onSession(&b.routing.statusResponseWaits, sessionID) {
+		b.disarmStatusResponseWait(key)
 	}
 }
 
-// reportAbort is the abort of an ongoing report's chunk waits: it closes
+// subscriptionEnded closes when sub ended: a priming report's chunk waits stop.
+// Nil without a subscription: nothing can end it.
+func subscriptionEnded(sub *subscription.Subscription) <-chan struct{} {
+	if st := reportStateOf(sub); st != nil {
+		return st.life.Done()
+	}
+	return nil
+}
+
+// abort is the abort of an ongoing report's chunk waits: it closes
 // when ctx ends — the engine's stop (W2-conc-06) — and when the
-// subscription closes, as a priming report's ([Bridge.primingAbort]), so
+// subscription ends, as a priming report's ([subscriptionEnded]), so
 // a report of a subscription a KeepSubscriptions=false request, a fabric's
 // removal or an emptied grant ended returns at once instead of waiting
-// out chunkStatusResponseTimeout (review II, R2-P6-fsm-0513). A
-// subscription has one ongoing report in flight, so the priming table
-// holds it; the priming report's tail can overlap the first one, which is
-// why each forget removes only its own channel (R2-P7-req-01). done stops
-// it; the caller defers done.
-func (b *Bridge) reportAbort(ctx context.Context, subID uint32) (abort <-chan struct{}, done func()) {
-	ch := b.primingAbort(subID)
-	if ch == nil {
-		return ctx.Done(), func() {}
-	}
-	stop := context.AfterFunc(ctx, func() { b.closePrimingAbort(subID) })
-	return ch, func() {
-		stop()
-		b.forgetPrimingAbort(subID, ch)
-	}
-}
-
-// forgetPrimingAbort drops subID's abort ch once its report is done — only
-// while ch is still the registered one. The priming report's deferred
-// forget runs after EndPriming, so the first ongoing report may already
-// have registered its own channel; an unconditional delete would drop it
-// and leave that report's chunk wait to its timer when the subscription
-// closes (review II, phase 7, R2-P7-req-01).
-func (b *Bridge) forgetPrimingAbort(subID uint32, ch chan struct{}) {
-	if ch == nil {
-		return
-	}
-	b.routing.primingAborts.CompareAndDelete(subID, ch)
+// out chunkStatusResponseTimeout (review II, R2-P6-fsm-0513). The caller
+// defers done.
+func (s *reportState) abort(ctx context.Context) (abort <-chan struct{}, done func()) {
+	report, cancel := context.WithCancel(s.life)
+	stop := context.AfterFunc(ctx, cancel)
+	return report.Done(), func() { stop(); cancel() }
 }

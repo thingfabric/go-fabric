@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 """The BLE-Wi-Fi leg's orchestration inside the harness image (wave 28c).
 
 Run by internal/chiptool/blewifi_test.go in a privileged container of the

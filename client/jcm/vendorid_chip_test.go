@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // Vendor ID Verification: a port of connectedhomeip
 // src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp at 043d5633,
-// by meaning. chip's TestVendorIDVerificationDataModel (:53-121) signs on
+// by meaning. chip's TestVendorIDVerificationDataModel (TestVendorIdVerificationClient.cpp:53-121) signs on
 // the JF-B fabric of the messaging context; here jfFabric is a 3-tier
 // fabric (RCAC, ICAC, NOC) of controller/ca and signer answers
 // SignVIDVerificationRequest with that fabric's operational key over the
 // session's attestation challenge. Of chip's 13 cases the 9 TEST_F are
-// ported; the 4 VendorIdVerificationClientLiveness TESTs (:405-461) pin
+// ported; the 4 VendorIdVerificationClientLiveness TESTs (TestVendorIdVerificationClient.cpp:405-461) pin
 // GuardWithLiveness, a C++ lifetime guard with no Go counterpart — a
 // verification here runs under its owner's context — and
 // TestVerifyVendorIDHonoursContext stands in for them.
@@ -27,6 +27,7 @@ import (
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -63,7 +64,7 @@ func newJFFabric(t *testing.T, cats ...uint32) *jfFabric {
 	return f
 }
 
-// info is the verification information of the fabric (:209-215).
+// info is the verification information of the fabric (TestVendorIdVerificationClient.cpp:209-215).
 func (f *jfFabric) info() jcm.Info {
 	return jcm.Info{
 		AdminEndpointID: 1, AdminFabricIndex: f.fabricIndex, AdminVendorID: f.vendorID, AdminFabricID: f.fabricID,
@@ -71,7 +72,7 @@ func (f *jfFabric) info() jcm.Info {
 	}
 }
 
-// signer is the peer's SignVIDVerificationRequest (:67-117): an unknown
+// signer is the peer's SignVIDVerificationRequest (TestVendorIdVerificationClient.cpp:67-117): an unknown
 // fabric index fails, as FabricTable::SignVIDVerificationRequest does.
 type signer struct {
 	f           *jfFabric
@@ -99,7 +100,7 @@ func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex datatype.F
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
-	tbs, err := jcm.ToBeSigned(fabricIndex, clientChallenge, s.attestation, rcac.PublicKey, s.f.fabricID, s.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: s.f.fabricID, VendorID: s.f.vendorID}.ToBeSigned(clientChallenge, s.attestation, fabricIndex, nil)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}
@@ -111,10 +112,10 @@ func (s *signer) SignVIDVerification(ctx context.Context, fabricIndex datatype.F
 	sig := make([]byte, 64)
 	r.FillBytes(sig[:32])
 	ss.FillBytes(sig[32:])
-	return opcreds.SignVidVerificationResponse{FabricIndex: fabricIndex, FabricBindingVersion: jcm.FabricBindingVersion1, Signature: sig}, s.attestation, nil
+	return opcreds.SignVidVerificationResponse{FabricIndex: fabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: sig}, s.attestation, nil
 }
 
-// anchor is the test's OnLookupOperationalTrustAnchor (:165-182): the
+// anchor is the test's OnLookupOperationalTrustAnchor (TestVendorIdVerificationClient.cpp:165-182): the
 // fabric's root, an invalid one, or none.
 func anchor(root []byte, err error) jcm.TrustAnchorLookup {
 	return func(context.Context, datatype.VendorID, []byte) ([]byte, error) { return root, err }
@@ -125,7 +126,7 @@ func verify(t *testing.T, f *jfFabric, info jcm.Info, lookup jcm.TrustAnchorLook
 	return jcm.VerifyVendorID(t.Context(), newSigner(f), &info, lookup, nil)
 }
 
-// TestVerificationSucceeds is :247-259.
+// TestVerificationSucceeds is TestVendorIdVerificationClient.cpp:247-259.
 func TestVerificationSucceeds(t *testing.T) {
 	f := newJFFabric(t, adminCAT)
 	if err := verify(t, f, f.info(), anchor(f.rcac, nil)); err != nil {
@@ -133,7 +134,7 @@ func TestVerificationSucceeds(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToBadRCAC is :261-275.
+// TestVerificationFailsDueToBadRCAC is TestVendorIdVerificationClient.cpp:261-275.
 func TestVerificationFailsDueToBadRCAC(t *testing.T) {
 	f := newJFFabric(t)
 	info := f.info()
@@ -143,7 +144,7 @@ func TestVerificationFailsDueToBadRCAC(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToBadICAC is :277-291.
+// TestVerificationFailsDueToBadICAC is TestVendorIdVerificationClient.cpp:277-291.
 func TestVerificationFailsDueToBadICAC(t *testing.T) {
 	f := newJFFabric(t)
 	info := f.info()
@@ -153,7 +154,7 @@ func TestVerificationFailsDueToBadICAC(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToBadNOC is :293-307.
+// TestVerificationFailsDueToBadNOC is TestVendorIdVerificationClient.cpp:293-307.
 func TestVerificationFailsDueToBadNOC(t *testing.T) {
 	f := newJFFabric(t)
 	info := f.info()
@@ -163,7 +164,7 @@ func TestVerificationFailsDueToBadNOC(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToBadFabricIndex is :309-323: the peer has no
+// TestVerificationFailsDueToBadFabricIndex is TestVendorIdVerificationClient.cpp:309-323: the peer has no
 // fabric of that index and refuses to sign.
 func TestVerificationFailsDueToBadFabricIndex(t *testing.T) {
 	f := newJFFabric(t)
@@ -174,7 +175,7 @@ func TestVerificationFailsDueToBadFabricIndex(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToBadFabricId is :325-339: the binding message
+// TestVerificationFailsDueToBadFabricId is TestVendorIdVerificationClient.cpp:325-339: the binding message
 // names another fabric id, the signature does not verify.
 func TestVerificationFailsDueToBadFabricId(t *testing.T) {
 	f := newJFFabric(t)
@@ -185,7 +186,7 @@ func TestVerificationFailsDueToBadFabricId(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToBadVendorId is :341-355.
+// TestVerificationFailsDueToBadVendorId is TestVendorIdVerificationClient.cpp:341-355.
 func TestVerificationFailsDueToBadVendorId(t *testing.T) {
 	f := newJFFabric(t)
 	info := f.info()
@@ -195,7 +196,7 @@ func TestVerificationFailsDueToBadVendorId(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToNoOperationalTrustAnchor is :357-371.
+// TestVerificationFailsDueToNoOperationalTrustAnchor is TestVendorIdVerificationClient.cpp:357-371.
 func TestVerificationFailsDueToNoOperationalTrustAnchor(t *testing.T) {
 	f := newJFFabric(t)
 	if err := verify(t, f, f.info(), anchor(nil, jcm.ErrNoTrustAnchor)); !errors.Is(err, jcm.ErrNoTrustAnchor) {
@@ -203,7 +204,7 @@ func TestVerificationFailsDueToNoOperationalTrustAnchor(t *testing.T) {
 	}
 }
 
-// TestVerificationFailsDueToInvalidOperationalTrustAnchor is :373-387.
+// TestVerificationFailsDueToInvalidOperationalTrustAnchor is TestVendorIdVerificationClient.cpp:373-387.
 func TestVerificationFailsDueToInvalidOperationalTrustAnchor(t *testing.T) {
 	f := newJFFabric(t)
 	if err := verify(t, f, f.info(), anchor([]byte("root"), nil)); err == nil {
@@ -212,7 +213,7 @@ func TestVerificationFailsDueToInvalidOperationalTrustAnchor(t *testing.T) {
 }
 
 // TestVerificationFailsAgainstAnotherRoot: a trust anchor of another
-// fabric does not anchor the chain (step 12bii, :116-120).
+// fabric does not anchor the chain (step 12bii, VendorIdVerificationClient.cpp:116-120).
 func TestVerificationFailsAgainstAnotherRoot(t *testing.T) {
 	f, other := newJFFabric(t), newJFFabric(t)
 	if err := verify(t, f, f.info(), anchor(other.rcac, nil)); err == nil {
@@ -221,7 +222,7 @@ func TestVerificationFailsAgainstAnotherRoot(t *testing.T) {
 }
 
 // TestVerifyVendorIDHonoursContext stands in for the liveness cases
-// (:405-461): a verification whose context ended does not complete.
+// (TestVendorIdVerificationClient.cpp:405-461): a verification whose context ended does not complete.
 func TestVerifyVendorIDHonoursContext(t *testing.T) {
 	f := newJFFabric(t)
 	ctx, cancel := context.WithCancel(t.Context())

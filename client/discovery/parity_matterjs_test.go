@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
-// Parity with matter.js db91886c: the discovery rules the controller's
+// Parity with matter.js effbe2151: the discovery rules the controller's
 // browser mirrors, each case citing the lines it pins.
 
 import (
@@ -14,6 +14,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -175,7 +176,7 @@ func TestParityDiscovery_TXTParameters(t *testing.T) {
 // :25-27, :107-112), and the border routers' ._meshcop._udp.local and
 // ._trel._udp.local (matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37 at
-// db91886c), case-insensitively; the bare service-type name is not one of
+// effbe2151), case-insensitively; the bare service-type name is not one of
 // them (a scanner adds its own filter for that).
 func TestParityDiscovery_IngressFilter(t *testing.T) {
 	t.Parallel()
@@ -288,11 +289,11 @@ func TestParityDiscovery_ServiceAddressShape(t *testing.T) {
 	}
 }
 
-func intervals(cfg Retries, random uint32, n int) []time.Duration {
-	s := newRetrySchedule(cfg, func() uint32 { return random })
+func intervals(cfg fabricclock.RetrySchedule, random uint32, n int) []time.Duration {
+	s := cfg.Intervals(func() float64 { return float64(random) / (1 << 32) })
 	var out []time.Duration
 	for range n {
-		d, ok := s.next()
+		d, ok := s.Next()
 		if !ok {
 			break
 		}
@@ -306,7 +307,7 @@ func intervals(cfg Retries, random uint32, n int) []time.Duration {
 // (DnssdSolicitor.ts:95-100); the jitter is floor(0.2 × interval ×
 // random/2³²) ms, added before the cap (RetrySchedule.ts:42-59); the first
 // query goes out at once (DnssdSolicitor.ts:190-194); a scanner's
-// discovery caps the interval at 30 s (CommissionableMdnsScanner.ts:73).
+// discovery caps the interval at 30 s (CommissionableMdnsScanner.ts:72).
 func TestParityDiscovery_RetrySchedule(t *testing.T) {
 	t.Parallel()
 	s := time.Second
@@ -321,17 +322,17 @@ func TestParityDiscovery_RetrySchedule(t *testing.T) {
 	if got := intervals(DefaultRetries, ^uint32(0), 3); !slicesEqual(got, []time.Duration{1199 * time.Millisecond, 2399 * time.Millisecond, 4799 * time.Millisecond}) {
 		t.Errorf("full jitter = %v", got)
 	}
-	capped := DefaultRetries.merge(&Retries{MaximumInterval: 30 * s})
+	capped := fabricclock.RetrySchedule{MaximumInterval: 30 * s}.WithDefaults(DefaultRetries)
 	if got := intervals(capped, ^uint32(0), 6); !slicesEqual(got, []time.Duration{1199 * time.Millisecond, 2399 * time.Millisecond, 4799 * time.Millisecond, 9599 * time.Millisecond, 19199 * time.Millisecond, 30 * s}) {
 		t.Errorf("30 s cap = %v", got)
 	}
-	if got := intervals(Retries{Timeout: 2500 * time.Millisecond}, 0, 5); !slicesEqual(got, []time.Duration{s, 1500 * time.Millisecond}) {
+	if got := intervals(fabricclock.RetrySchedule{Timeout: 2500 * time.Millisecond}, 0, 5); !slicesEqual(got, []time.Duration{s, 1500 * time.Millisecond}) {
 		t.Errorf("timeout = %v", got)
 	}
-	if got := intervals(Retries{InitialInterval: 3 * s, BackoffFactor: 3, MaximumCount: 2}, 0, 5); !slicesEqual(got, []time.Duration{3 * s, 9 * s}) {
+	if got := intervals(fabricclock.RetrySchedule{InitialInterval: 3 * s, BackoffFactor: 3, MaximumCount: 2}, 0, 5); !slicesEqual(got, []time.Duration{3 * s, 9 * s}) {
 		t.Errorf("count = %v", got)
 	}
-	if got := DefaultRetries.merge(&Retries{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, JitterFactor: 0.5}); got != (Retries{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}) {
+	if got := (fabricclock.RetrySchedule{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, JitterFactor: 0.5}).WithDefaults(DefaultRetries); got != (fabricclock.RetrySchedule{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}) {
 		t.Errorf("merge = %+v", got)
 	}
 
@@ -501,7 +502,7 @@ func TestParityDiscovery_QueryNames(t *testing.T) {
 // TestParityDiscovery_IdentifierMatches pins how a found node is matched:
 // instance id; long discriminator = D; short = (D >> 8) & 0x0F; vendor
 // (and product) from VP; device type = DT; product alone from VP; "any" =
-// CM 1 or 2. CommissionableMdnsScanner.ts:533-561.
+// CM 1 or 2. CommissionableMdnsScanner.ts:532-560.
 func TestParityDiscovery_IdentifierMatches(t *testing.T) {
 	t.Parallel()
 	vp := func(s string) *string { return &s }
@@ -549,10 +550,10 @@ func TestParityDiscovery_IdentifierMatches(t *testing.T) {
 
 // TestParityDiscovery_CommissionableDevice pins when an instance becomes a
 // device: D ≤ 0xFFF and CM ≤ 255, both valid decimals, else nothing is
-// built (CommissionableMdnsScanner.ts:470-477); T defaults to no TCP and
-// ICD to 0 (:484-486); the instance id is the name's first label (:480);
+// built (CommissionableMdnsScanner.ts:469-476); T defaults to no TCP and
+// ICD to 0 (:483-485); the instance id is the name's first label (:479);
 // the hostname is the single distinct SRV target's first label, absent
-// while targets disagree (:508-516).
+// while targets disagree (:507-515).
 func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -560,7 +561,7 @@ func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 		deliver(t, n, 0, []dns.RR{txtRR(q, 120, false, entries...)})
 		var d Device
 		var ok bool
-		onLoop(t, n, func() { d, ok = buildDevice(n.get(q)) })
+		inTurn(t, n, func() { d, ok = buildDevice(n.get(q)) })
 		return d, ok
 	}
 	for i, c := range []struct {
@@ -592,20 +593,20 @@ func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 	}
 
 	deliver(t, n, 0, []dns.RR{srvRR("Z._matterc._udp.local", "hostA.local", 5540, 120, true)})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if h := hostnameOf(n.get("Z._matterc._udp.local")); h != "hostA" {
 			t.Errorf("hostname = %q", h)
 		}
 	})
 	deliver(t, n, 0, []dns.RR{srvRR("Z._matterc._udp.local", "hostA.local", 5541, 120, false)})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if h := hostnameOf(n.get("Z._matterc._udp.local")); h != "hostA" {
 			t.Errorf("one host on two ports: %q", h)
 		}
 	})
 	clk.advance(n, 2*time.Second)
 	deliver(t, n, 0, []dns.RR{srvRR("Z._matterc._udp.local", "hostB.local", 5540, 120, false)})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if h := hostnameOf(n.get("Z._matterc._udp.local")); h != "" {
 			t.Errorf("two hosts: %q, want none", h)
 		}
@@ -614,7 +615,7 @@ func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 
 // TestParityDiscovery_ScannerFilter pins the scanner's ingress filter:
 // _matterc._udp.local and _matterd._udp.local themselves and every name
-// under them, case-insensitively. CommissionableMdnsScanner.ts:95-105.
+// under them, case-insensitively. CommissionableMdnsScanner.ts:94-104.
 func TestParityDiscovery_ScannerFilter(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]bool{

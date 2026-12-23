@@ -14,8 +14,7 @@ Five items, one commit each, reachability in each.
   (`ApplicabilityConditional`), `instance.go:187-188`, `:219`: a revision
   condition is left conditional, so the element is not served by default.
 - matter.js: `LevelControlServer.ts:113-121` sets minLevel (1 with
-  Lighting, else 0) and maxLevel (254) when unset, because "Spec 1.5.1
-  made minLevel/maxLevel mandatory at rev 7".
+  Lighting, else 0) and maxLevel (254) when unset, because both are mandatory since revision 7 (Matter 1.5.1).
 - Must: a `ConfRevision` node evaluates against `Definition.Revision`
   (every shipped definition is at or above its own revision, so
   `Rev >= vN` with N ≤ Revision is Mandatory). Then the device layer's

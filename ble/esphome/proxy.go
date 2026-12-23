@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package esphome
 
@@ -360,9 +360,10 @@ func (p *proxy) attach(a *apiConn) error {
 
 // checkSilence is the watch for a lost subscription. A proxy forwards
 // advertisements in batches every 100 to 200 ms while it has a subscriber
-// (bluetooth_proxy.cpp:118-121, :686-709); a subscribed connection that receives none
-// for SilenceTimeout has lost the subscription to another client, which the
-// firmware does not announce (bluetooth_proxy.cpp:740-765).
+// (bluetooth_proxy.cpp:118-121 and bluetooth_proxy.cpp:686-709); a subscribed
+// connection that receives none for SilenceTimeout has lost the subscription
+// to another client, which the firmware does not announce
+// (bluetooth_proxy.cpp:740-765).
 func (p *proxy) checkSilence(a *apiConn, now time.Time) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

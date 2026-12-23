@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation_test
 
@@ -26,7 +26,7 @@ import (
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:440-466
 // at effbe2151). connectedhomeip refuses the expired DAC where it has a
 // clock (src/credentials/attestation_verifier/
-// DefaultDeviceAttestationVerifier.cpp:638-641 at 6170af84, kDacExpired);
+// DefaultDeviceAttestationVerifier.cpp:650-653 at 043d5633, kDacExpired);
 // the row records why this module stays with matter.js.
 //
 // Every date below lies before the day this test was written
@@ -68,6 +68,6 @@ func TestAttestationValidityAtDacNotBefore(t *testing.T) {
 		t.Parallel()
 		s := defaultSpec()
 		s.paiNotAfter = day(2024, 6, 1) // before the DAC's notBefore, 2025-01-01
-		davReject(t, newFixture(t, s, defaultCD()), attestation.CertificateExpired, `DAC notBefore \(\d+\) is after PAI notAfter \(\d+\)`)
+		davReject(t, newFixture(t, s, defaultCD()), attestation.CertificateExpired, `The DAC begins \(\d+\) when its PAI has ended \(\d+\)`)
 	})
 }

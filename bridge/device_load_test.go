@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -69,7 +71,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		if _, err := dec.Next(); err != nil {
 			t.Fatal(err)
 		}
-		m, err := decodeGenericTagMap(dec)
+		m, err := wire.DecodeGenericTagMap(dec)
 		if err != nil {
 			t.Fatal(err)
 		}

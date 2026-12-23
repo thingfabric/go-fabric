@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -32,10 +32,10 @@ const (
 	gate        = "Gated"
 )
 
-// fixtureModel: Light requires OnOff with the LT feature under lighting and
-// the Pending attribute (M), which OnOff itself defines under pending;
-// Composer requires at least two Lights; RootNode declares Singleton a
-// singleton.
+// fixtureModel has one of each: a feature and an attribute requirement (Light,
+// on OnOff; lighting is the feature's conformance, pending the attribute's in
+// the cluster), a component requirement (Composer: 2 or more Lights) and a
+// singleton (RootNode's Singleton).
 func fixtureModel(lighting schema.Conformance, pendingProvisional bool) *dtLookups {
 	singleton := clusterReq("Singleton", singletonID, confO())
 	singleton.Singleton = true
@@ -115,7 +115,7 @@ func TestParityMatterJSComponentCount(t *testing.T) {
 	f.add("light2", complete, lightID).server(6)
 	found := f.check(l, lonely)
 	wantKinds(t, found, "instanceCount device:Light")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Component device type Light requires min 2 endpoint(s) in the composition; found 1" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "Endpoints with the component device type Light: min 2 required, 1 present" {
 		t.Errorf("detail = %q", d[0])
 	}
 	wantKinds(t, f.check(l, complete))
@@ -137,19 +137,17 @@ func TestParityMatterJSSingletonMisplaced(t *testing.T) {
 	wantKinds(t, f.check(l, root))
 }
 
-// "takes the node conditions the facts state for every endpoint of the
-// node scope"
 func TestParityMatterJSNodeConditions(t *testing.T) {
 	t.Parallel()
 	l := fixtureModel(confO(), true)
 	f := newFakeTree()
 	root := f.add("root", nil, rootID)
 	light := f.add("light", root, lightID).server(6)
-	if newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[condCustomNetworkConfig] {
+	if newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[string(schema.ConditionCustomNetworkConfig)] {
 		t.Error("CustomNetworkConfig holds without the node stating it")
 	}
-	f.node = []string{condCustomNetworkConfig}
-	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[condCustomNetworkConfig] {
+	f.node = []string{string(schema.ConditionCustomNetworkConfig)}
+	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[string(schema.ConditionCustomNetworkConfig)] {
 		t.Error("CustomNetworkConfig does not hold although the node states it")
 	}
 }
@@ -195,7 +193,7 @@ func TestParityMatterJSInstanceCountRanges(t *testing.T) {
 	f.add("light4", gated, lightID).server(6)
 	found := f.check(l, gated)
 	wantKinds(t, found, "instanceCount device:Light")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Component device type Light requires max 1 endpoint(s) in the composition; found 2" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "Endpoints with the component device type Light: max 1 required, 2 present" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -270,7 +268,7 @@ func TestParityMatterJSChoices(t *testing.T) {
 	f.add("plug2", gated, plugID).server(6, "LT")
 	found := f.check(l, gated)
 	wantKinds(t, found, "instanceCount device:Light|Plug")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Requires exactly 1 of component device types Light, Plug; found 2" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "A choice needs exactly 1 of the component device types Light, Plug; 2 are met" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -280,7 +278,7 @@ func TestParityMatterJSChoices(t *testing.T) {
 	wantKinds(t, f.check(l, plug3))
 
 	empty := f.add("empty", root, composer4ID)
-	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{"Requires exactly 1 of component device types Light, Plug; found 0"}) {
+	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{"A choice needs exactly 1 of the component device types Light, Plug; 0 are met"}) {
 		t.Errorf("empty composer = %v", d)
 	}
 }
@@ -311,7 +309,7 @@ func TestParityMatterJSChoiceRanges(t *testing.T) {
 	f.add("light1", twoLights, lightID).server(6)
 	f.add("light2", twoLights, lightID).server(6)
 	if d := detailsOf(f.check(l, twoLights)); !slices.Equal(d, []string{
-		"Component device type Light requires min 3 endpoint(s) in the composition; found 2",
+		"Endpoints with the component device type Light: min 3 required, 2 present",
 	}) {
 		t.Errorf("twoLights = %v", d)
 	}
@@ -319,8 +317,8 @@ func TestParityMatterJSChoiceRanges(t *testing.T) {
 	oneLight := f.add("oneLight", root, composer6ID)
 	f.add("light3", oneLight, lightID).server(6)
 	if d := detailsOf(f.check(l, oneLight)); !slices.Equal(d, []string{
-		"Component device type Light requires min 2 endpoint(s) in the composition; found 1",
-		"Requires exactly 1 of component device types Light, Plug; found 0",
+		"Endpoints with the component device type Light: min 2 required, 1 present",
+		"A choice needs exactly 1 of the component device types Light, Plug; 0 are met",
 	}) {
 		t.Errorf("oneLight = %v", d)
 	}
@@ -345,7 +343,7 @@ func TestParityMatterJSComponentEndpoints(t *testing.T) {
 	plain := f.add("plain", composer, lightID).server(6)
 	found := f.check(disallowing, plain)
 	wantKinds(t, found, "missing device:Composer5/Light")
-	if d := detailsOf(found); len(d) == 1 && d[0] != "Endpoint is component Light of Composer5 composer but satisfies none of its instances; instance 1, the closest, fails OnOff.LT" {
+	if d := detailsOf(found); len(d) == 1 && d[0] != "The endpoint is component Light of Composer5 composer, and meets no instance of that; it comes closest to instance 1, but fails OnOff.LT" {
 		t.Errorf("detail = %q", d[0])
 	}
 
@@ -357,14 +355,15 @@ func TestParityMatterJSComponentEndpoints(t *testing.T) {
 
 	empty := f.add("empty", root, composer5ID)
 	if d := detailsOf(f.check(l, empty)); !slices.Equal(d, []string{
-		"Component device type Light requires min 1 endpoint(s) in the composition; found 0",
+		"Endpoints with the component device type Light: min 1 required, 0 present",
 	}) {
 		t.Errorf("empty = %v", d)
 	}
 }
 
-// baseServersModel: Base mandates Binding under "Simple & Client", Tagged
-// under Duplicate and Networked under CustomNetworkConfig.
+// baseServersModel has a Base whose servers each depend on another kind of
+// fact: the endpoint's own (Binding), its siblings' (Tagged) and the node's
+// configuration (Networked).
 func baseServersModel() *dtLookups {
 	and := schema.Conformance{Text: "Simple & Client", Op: "&", Args: []schema.Conformance{confName("Simple"), confName("Client")}}
 	return syntheticModel(
@@ -430,7 +429,7 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 		}, nil, []string{"Tagged"}},
 		{"judges a condition the node's configuration decides", func(f *fakeTree, root *fakeEP) *fakeEP {
 			return f.add("switch", root, 0xfff1_0010)
-		}, []string{condCustomNetworkConfig}, []string{"Networked"}},
+		}, []string{string(schema.ConditionCustomNetworkConfig)}, []string{"Networked"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -446,7 +445,7 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 	// "counts an extended application server for the Server condition"
 	f := newFakeTree()
 	target := f.add("switch", f.add("root", nil, rootID), 0xfff1_0010).server(6)
-	if !newDTPass(f, l).ownStructuralConditions(datatype.EndpointNumber(target.id))[condServer] {
+	if !newDTPass(f, l).ownStructuralConditions(datatype.EndpointNumber(target.id))[string(schema.ConditionServer)] {
 		t.Error("an application server does not make Server true")
 	}
 }
@@ -457,13 +456,13 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 func TestParityMatterJSStructuralConditionSpelling(t *testing.T) {
 	t.Parallel()
 	base := schema.BaseDeviceTypes()[0]
-	for _, name := range []string{condNode, condApp, condSimple, condDynamic, condComposed, condClient, condServer, condDuplicate, condEthernet, condWiFi, condThread} {
+	for _, name := range []string{string(schema.ConditionNode), string(schema.ConditionApp), string(schema.ConditionSimple), string(schema.ConditionDynamic), string(schema.ConditionComposed), string(schema.ConditionClient), string(schema.ConditionServer), string(schema.ConditionDuplicate), string(schema.ConditionEthernet), string(schema.ConditionWiFi), string(schema.ConditionThread)} {
 		if !slices.Contains(base.Conditions, schema.Condition(name)) {
 			t.Errorf("Base declares no condition spelled %q", name)
 		}
 	}
 	root, _ := schema.DeviceTypeDefinitionOf(rootID)
-	if !slices.Contains(root.Conditions, condCustomNetworkConfig) {
+	if !slices.Contains(root.Conditions, schema.ConditionCustomNetworkConfig) {
 		t.Error("RootNode declares no CustomNetworkConfig")
 	}
 }

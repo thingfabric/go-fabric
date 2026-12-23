@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -65,6 +66,73 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 			case want != nil && (res[0].Status != contract.StatusSuccess || res[0].Value.Value != want):
 				t.Errorf("%s: attribute 0x%04X = %v (status %v), want %v", name, attr, res[0].Value.Value, res[0].Status, want)
 			}
+		}
+	}
+}
+
+// TestBridgedBasicInformationServesStatedZeros: a value the host states is
+// served as stated, 0 and the empty string included, where the schema allows
+// them; an attribute it leaves nil is not served. Mirrors matter.js
+// packages/node/src/behavior/cluster/ValidatedElements.ts:252-278 at
+// effbe2151, which lists an attribute whose state is not undefined.
+func TestBridgedBasicInformationServesStatedZeros(t *testing.T) {
+	t.Parallel()
+	empty, desk := "", "Desk"
+	stated := bdbidef.Patch{
+		VendorName: &empty, ProductName: &empty, ProductLabel: &empty, PartNumber: &empty, ProductUrl: &empty, SerialNumber: &empty,
+		HardwareVersion: new(uint16(0)), SoftwareVersion: new(uint32(0)), NodeLabel: &desk,
+	}
+	want := stated.AttributeValues()
+	a, err := endpoint.New(memstore.New(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assemble := func(st bdbidef.Patch) (*endpoint.Topology, error) {
+		return a.Assemble(context.Background(), []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+			StableKey: endpoint.StringKey("dev"), BridgedBasicInformation: st,
+			DeviceType: contract.MeasurementClassDeviceType(contract.MeasurementFlow), Measurement: labelFlow{},
+		}}}})
+	}
+	topo, err := assemble(stated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(attr datatype.AttributeID) im.ReadResult {
+		t.Helper()
+		res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
+			Endpoint: topo.Bridged()[0].ID, Cluster: bdbidef.ClusterID, Attribute: attr,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		})
+		if len(res) != 1 {
+			t.Fatalf("read 0x%04X: %d reports", attr, len(res))
+		}
+		return res[0]
+	}
+	list, _ := read(0xFFFB).Value.Value.([]datatype.AttributeID)
+	for attr, v := range want {
+		if got := read(attr); got.Status != contract.StatusSuccess || got.Value.Value != v {
+			t.Errorf("attribute 0x%04X = %v (status %v), want the stated %#v", attr, got.Value.Value, got.Status, v)
+		}
+		if len(list) > 0 && !slices.Contains(list, attr) {
+			t.Errorf("attribute 0x%04X is not in the AttributeList", attr)
+		}
+	}
+	for _, attr := range []datatype.AttributeID{bdbidef.AttrVendorId, bdbidef.AttrProductId, bdbidef.AttrHardwareVersionString, bdbidef.AttrManufacturingDate, bdbidef.AttrProductAppearance} {
+		if got := read(attr); got.Status != contract.StatusUnsupportedAttribute {
+			t.Errorf("attribute 0x%04X = %v (status %v), though the host states none", attr, got.Value.Value, got.Status)
+		}
+	}
+
+	// Values the schema does not allow stay refused.
+	for name, st := range map[string]bdbidef.Patch{
+		"HardwareVersionString": {HardwareVersionString: &empty},
+		"SoftwareVersionString": {SoftwareVersionString: &empty},
+		"ManufacturingDate":     {ManufacturingDate: &empty},
+		"VendorID":              {VendorId: new(datatype.VendorID(0))},
+		"ProductID":             {ProductId: new(uint16(0))},
+	} {
+		if _, err := assemble(st); err == nil {
+			t.Errorf("an empty %s was taken", name)
 		}
 	}
 }

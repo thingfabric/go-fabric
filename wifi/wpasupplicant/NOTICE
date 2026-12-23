@@ -7,5 +7,8 @@ the License is in the file LICENSE.
 
 This module is the wpa_supplicant Wi-Fi driver of go-fabric
 (thingfabric.dev/go-fabric), whose NOTICE applies to the main module it
-requires. The attribution of the Go modules this module adds is in
-THIRD-PARTY-NOTICES.md.
+requires. One function and parts of the driver are derived from connectedhomeip
+(https://github.com/project-chip/connectedhomeip), licensed under the Apache
+License 2.0; its NOTICE is reproduced in licenses/NOTICE-connectedhomeip.txt
+and applies to them. The details, and the attribution of the Go modules this
+module adds, are in THIRD-PARTY-NOTICES.md.

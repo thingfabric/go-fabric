@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -35,7 +35,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 				t.Fatal(err)
 			}
 			if tc.registry {
-				b.AttachSessionRegistry(operational.NewManager(nil))
+				b.AttachSessionRegistry(operational.NewManager())
 			}
 			defer func() {
 				if p := recover(); p != nil {
@@ -60,7 +60,7 @@ func peerSessionW2B2a(t *testing.T) *PeerSession {
 	b := &Bridge{}
 	b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
 	b.sessionRegistry = &orderedRegistry{count: 1}
-	return &PeerSession{b: b, link: peerLink{sessionID: sid, addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}}
+	return &PeerSession{b: b, link: peerLink{sessionID: sid, addr: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540})}}
 }
 
 // octetsW2B2a encodes as an octet string of n bytes.

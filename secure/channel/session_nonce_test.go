@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package channel
 
@@ -17,7 +17,7 @@ import (
 // localNodeID), and the receiver has that id as PeerNodeID — a header
 // that names a different Source Node ID must not change the nonce, or
 // the frame fails the tag on a mismatch and the nonce becomes partly
-// sender-chosen on a match. Mirrors matter.js NodeSession.ts:203
+// sender-chosen on a match. Mirrors matter.js NodeSession.ts:293
 // (generateNonce with this.#peerNodeId).
 func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	t.Parallel()
@@ -37,7 +37,7 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	}
 
 	hdr := message.Header{SessionID: 7}
-	out, err := alice.Encrypt(&hdr, hdr.SecurityFlags(), []byte("hello"))
+	out, err := alice.Encrypt(&hdr, []byte("hello"))
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	relabelled := hdr
 	relabelled.HasSourceNodeID = true
 	relabelled.SourceNodeID = 0xDEAD_BEEF_0000_0001
-	plain, _, err := bob.Decrypt(&relabelled, relabelled.SecurityFlags(), out.Ciphertext)
+	plain, _, err := bob.Decrypt(&relabelled, out)
 	if err == nil {
 		// The re-labelled header changes the AAD (S flag + 8 bytes), so a
 		// successful Open here would mean the tag did not bind the
@@ -58,7 +58,7 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 
 	// The honest frame: header as sealed, node id supplied only by the
 	// session. This is the path every secure unicast frame takes.
-	plain, _, err = bob.Decrypt(&hdr, hdr.SecurityFlags(), out.Ciphertext)
+	plain, _, err = bob.Decrypt(&hdr, out)
 	if err != nil {
 		t.Fatalf("Decrypt: %v", err)
 	}
@@ -72,11 +72,11 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 	// decrypt it with the session's peer id and succeed. Deriving the
 	// nonce from the header made this fail.
 	labelled := message.Header{SessionID: 7, HasSourceNodeID: true, SourceNodeID: 0xDEAD_BEEF_0000_0001}
-	out2, err := alice.Encrypt(&labelled, labelled.SecurityFlags(), []byte("again"))
+	out2, err := alice.Encrypt(&labelled, []byte("again"))
 	if err != nil {
 		t.Fatalf("Encrypt (labelled): %v", err)
 	}
-	plain, _, err = bob.Decrypt(&labelled, labelled.SecurityFlags(), out2.Ciphertext)
+	plain, _, err = bob.Decrypt(&labelled, out2)
 	if err != nil {
 		t.Fatalf("Decrypt (labelled): nonce must come from the session peer id, not the header: %v", err)
 	}

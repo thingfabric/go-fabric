@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
 import (
 	"context"
 	"errors"
-	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -284,48 +283,24 @@ func TestOperationalStateStartsFromTheDeclaration(t *testing.T) {
 	}
 }
 
-// TestReflectedFieldsOfAGeneratedStruct: the helpers that read the
-// generated structs of the derivations fall back to the zero value for
-// what they do not find.
-func TestReflectedFieldsOfAGeneratedStruct(t *testing.T) {
+// TestOperationalStateListOfAnotherShapeIsRefused: a list whose entries are
+// no OperationalStateStruct is refused by its type; it was read as states 0.
+func TestOperationalStateListOfAnotherShapeIsRefused(t *testing.T) {
 	t.Parallel()
+	for _, list := range []any{[]string{"running"}, 3, []uint8{1}} {
+		_, err := selfHeldDefaults[opdef.ClusterID](defaultBuild{
+			def: opdef.Definition, sibling: noSiblings, ports: opdef.Declare{CommandHandler: labelledOps{}},
+			initial: map[datatype.AttributeID]any{opdef.AttrOperationalStateList: list},
+		})
+		if !errors.Is(err, specserver.ErrInvalidValue) {
+			t.Errorf("OperationalStateList %T: %v, want ErrInvalidValue", list, err)
+		}
+	}
+}
 
-	type shape struct {
-		N     uint16
-		Name  string
-		Label *string
-		Other int
-	}
-	var none *string
-	v := reflect.ValueOf(shape{N: 7, Name: "x", Label: none})
-	if got := uintField(v, "n"); got != 7 {
-		t.Errorf("uintField = %d", got)
-	}
-	if got := uintField(v, "Name"); got != 0 {
-		t.Errorf("uintField of a string = %d", got)
-	}
-	if got := uintField(reflect.ValueOf(3), "N"); got != 0 {
-		t.Errorf("uintField of a non-struct = %d", got)
-	}
-	if got := stringField(v, "Name"); got != "x" {
-		t.Errorf("stringField = %q", got)
-	}
-	if got := stringField(v, "Label"); got != "" {
-		t.Errorf("stringField of a nil pointer = %q", got)
-	}
-	label := "l"
-	if got := stringField(reflect.ValueOf(shape{Label: &label}), "Label"); got != "l" {
-		t.Errorf("stringField of a pointer = %q", got)
-	}
-	if got := stringField(v, "Other"); got != "" {
-		t.Errorf("stringField of an int = %q", got)
-	}
-	if got := stringField(v, "Missing"); got != "" {
-		t.Errorf("stringField of a missing field = %q", got)
-	}
-	if got := stateEntriesOf(3); got != nil {
-		t.Errorf("stateEntriesOf(3) = %v", got)
-	}
+// TestModeOptionsOfAnotherShape: what is no list has no mode options.
+func TestModeOptionsOfAnotherShape(t *testing.T) {
+	t.Parallel()
 	if got := modeOptionsOf("modes"); got != nil {
 		t.Errorf("modeOptionsOf(string) = %v", got)
 	}

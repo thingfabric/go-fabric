@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+
+// Structure: parallel to packages/ws-controller/src/controller/NetworkTopologyService.ts (matterjs-server) — pin lifts are followed function by function.
 
 package topology
 
@@ -117,9 +119,9 @@ func parseHex16(s string) (uint64, bool) {
 	return v, err == nil
 }
 
-// stripHostName is an mDNS host name as a display label: the trailing dot
-// and a ".local" suffix removed — matterjs-server's stripMdnsHostname at
-// 0bd06f22 (packages/ws-client/src/topology/topology-utils.ts:1114-1116).
+// stripHostName shortens an mDNS host name for display: it cuts a dot at the
+// end, then ".local" — matterjs-server's stripMdnsHostname at 0bd06f22
+// (packages/ws-client/src/topology/topology-utils.ts:1114-1116).
 func stripHostName(h string) string {
 	h = strings.TrimSuffix(h, ".")
 	if len(h) >= len(".local") && strings.EqualFold(h[len(h)-len(".local"):], ".local") {

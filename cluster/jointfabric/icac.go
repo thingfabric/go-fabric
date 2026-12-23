@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package jointfabric
 
@@ -19,14 +19,10 @@ var (
 	errICACPublicKey = errors.New("jointfabric: the ICAC certifies another key than the CSR's")
 )
 
-// keyUsageKeyCertSign is the keyCertSign bit of a Matter certificate's
-// key usage (Matter §6.5.11.3).
-const keyUsageKeyCertSign = 0x0020
-
 // verifyICACChain checks an ICAC against the accessing fabric's RCAC: an
 // ICA certificate with keyCertSign, issued by the RCAC (its authority key
 // id and issuer RCAC id) and signed by its key. Mirrors VerifyAddICACStep1
-// (joint-fabric-administrator-server.cpp:393-411 at 6170af84: ValidateCert
+// (joint-fabric-administrator-server.cpp:643-698 at 043d5633: ValidateCert
 // with kKeyCertSign and CertType::kICA).
 func verifyICACChain(rcacTLV, icacTLV []byte) error {
 	rcac, err := mattercert.Decode(rcacTLV)
@@ -37,13 +33,13 @@ func verifyICACChain(rcacTLV, icacTLV []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errICACChain, err)
 	}
-	if !icac.IsICA() || !icac.Extensions.HasKeyUsage || icac.Extensions.KeyUsage&keyUsageKeyCertSign == 0 {
+	if usage, _ := icac.Extensions.KeyUsage(); !icac.IsICA() || usage&mattercert.KeyUsageKeyCertSign == 0 {
 		return fmt.Errorf("%w: not an ICA certificate with keyCertSign", errICACChain)
 	}
-	if rcac.Extensions.HasSubjectKeyID && icac.Extensions.HasAuthorityKeyID && !bytes.Equal(rcac.Extensions.SubjectKeyID, icac.Extensions.AuthorityKeyID) {
+	if !bytes.Equal(rcac.Extensions.SubjectKeyID(), icac.Extensions.AuthorityKeyID()) {
 		return fmt.Errorf("%w: authority key id", errICACChain)
 	}
-	if rcac.Subject.HasRCACID && (!icac.Issuer.HasRCACID || icac.Issuer.MatterRCACID != rcac.Subject.MatterRCACID) {
+	if rcac.Subject.Has(mattercert.DNRCACID) && (!icac.Issuer.Has(mattercert.DNRCACID) || icac.Issuer.RCACID() != rcac.Subject.RCACID()) {
 		return fmt.Errorf("%w: issuer", errICACChain)
 	}
 	key, err := rcac.PublicKeyECDSA()
@@ -61,9 +57,9 @@ func verifyICACChain(rcacTLV, icacTLV []byte) error {
 
 // verifyICACPublicKey checks that the ICAC certifies the key of the
 // administrator's CSR, a PKCS#10 request whose signature verifies.
-// Mirrors VerifyAddICACPublicKey (:413-430).
+// Mirrors VerifyAddICACPublicKey (joint-fabric-administrator-server.cpp:700-741).
 func verifyICACPublicKey(csr, icacTLV []byte) error {
-	req, err := x509.ParseCertificateRequest(csr) // :423
+	req, err := x509.ParseCertificateRequest(csr) // joint-fabric-administrator-server.cpp:719
 	if err != nil {
 		return fmt.Errorf("%w: CSR: %w", errICACPublicKey, err)
 	}
@@ -78,11 +74,11 @@ func verifyICACPublicKey(csr, icacTLV []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: CSR key: %w", errICACPublicKey, err)
 	}
-	icac, err := mattercert.Decode(icacTLV) // :424
+	icac, err := mattercert.Decode(icacTLV) // joint-fabric-administrator-server.cpp:726
 	if err != nil {
 		return fmt.Errorf("%w: %w", errICACPublicKey, err)
 	}
-	if !bytes.Equal(icac.PublicKey, raw) { // :426-428
+	if !bytes.Equal(icac.PublicKey, raw) { // joint-fabric-administrator-server.cpp:733-738
 		return errICACPublicKey
 	}
 	return nil

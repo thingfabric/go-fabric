@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package sessionparams is the Matter SessionParameters structure the
 // secure-channel handshakes exchange: Sigma1's initiatorSessionParams,
 // Sigma2's and Sigma2_Resume's responderSessionParams, and the PASE
 // PBKDFParamRequest / PBKDFParamResponse fields of the same tag (5).
 //
-// Mirrors matter.js packages/protocol/src/session/pase/PaseMessages.ts:28-58
+// It ports parts of matter.js packages/protocol/src/session/pase/PaseMessages.ts:28-58
 // (TlvSessionParameters: nine optional context-tagged fields; the same
 // schema is reused by CaseMessages.ts:34, :46, :55) and
 // packages/protocol/src/session/SessionParameters.ts (the fallbacks, the
@@ -24,23 +24,20 @@ import (
 // matter.js packages/protocol/src/common/SupportedTransportsBitmap.ts:9-22:
 // bit 0 is reserved, tcpClient is BitFlag(1), tcpServer is BitFlag(2).
 const (
-	// TransportTCPClient: the node implements the TCP client mode and may
-	// connect to a peer that is a TCP server.
+	// TransportTCPClient: the node can act as a TCP client (Core §4.3.4).
 	TransportTCPClient uint16 = 1 << 1
-	// TransportTCPServer: the node implements the TCP server mode and
-	// listens for incoming TCP connections.
+	// TransportTCPServer: the node accepts TCP connections (Core §4.3.4).
 	TransportTCPServer uint16 = 1 << 2
 )
 
-// MinTCPSpecificationVersion is the first specification version whose
-// peers may be offered TCP: matter.js SessionParameters.ts:17
-// (MIN_TCP_SPEC_VERSION = 0x01050000) clears the transport bits of a peer
-// below it (:50-54, "TCP is only honored for Matter 1.5.0+ peers").
+// MinTCPSpecificationVersion is 1.5.0: the transports an older peer states are
+// not used (MIN_TCP_SPEC_VERSION, SessionParameters.ts:23, applied at
+// SessionParameters.ts:60-63).
 const MinTCPSpecificationVersion uint32 = 0x01050000
 
 // DefaultMaxTCPMessageSize is matter.js's fallback for
 // MaxTCPMessageSize when a TCP-capable node states none
-// (SessionParameters.ts:152, PaseMessages.ts:54 "default: 64000").
+// (SessionParameters.ts:187, PaseMessages.ts:54 "default: 64000").
 const DefaultMaxTCPMessageSize uint32 = 64000
 
 // Parameters is one SessionParameters structure. A zero field is "not
@@ -59,9 +56,7 @@ type Parameters struct {
 	SupportedTransports uint16 // [8]
 	// MaxTCPMessageSize (matter.js `maxTcpMessageSize`) is the largest message the node accepts over TCP
 	// in bytes (TlvUInt32). Encoded only when SupportedTransports names
-	// TCP (SessionParameters.ts:58-63: "The MAX_TCP_MESSAGE_SIZE field
-	// SHALL only be present if the SUPPORTED_TRANSPORTS field indicates
-	// that TCP is supported").
+	// TCP (SessionParameters.ts:58-63).
 	MaxTCPMessageSize uint32 // [9]
 }
 
@@ -75,7 +70,7 @@ type Parameters struct {
 // 0xFFFFFFFF ms would otherwise pace a handshake's retransmissions — and
 // the wait for their acknowledgement — over weeks. Both references take
 // the intervals of a PASE or CASE message as stated (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:52-53 at db91886c,
+// packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151,
 // "accepted unbounded"; connectedhomeip
 // src/protocols/secure_channel/PairingSession.cpp:175-189 at 043d5633).
 // A DNS-SD interval above one hour connectedhomeip reads as not stated
@@ -83,7 +78,7 @@ type Parameters struct {
 // at TxtFields.h:38), and matter.js keeps from a discovered record only
 // an interval an advertisement can carry (SessionIntervals.ts:99-118
 // advertisable, in toLongForm at
-// packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:223-227).
+// packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243).
 const MaxUnauthenticatedInterval uint32 = 3_600_000
 
 // ClampUnauthenticated returns p with SessionIdleInterval and
@@ -111,11 +106,10 @@ func (p Parameters) SupportsTCP() bool {
 	return p.SupportedTransports&(TransportTCPClient|TransportTCPServer) != 0
 }
 
-// EffectiveTransports is the SupportedTransports bitmap a reader may act
-// on: the stated bits with TCP cleared when the peer's
-// SpecificationVersion is below Matter 1.5.0 or unknown (SessionParameters.ts:49-56
-// — "clear it for older or unknown spec versions so supportedTransports is
-// the single source of truth for transport selection").
+// EffectiveTransports is what a peer's SupportedTransports is worth: nothing
+// of TCP below MinTCPSpecificationVersion, also where the peer states no
+// version. A caller that chooses a transport asks this and not the field.
+// Mirrors matter.js SessionParameters.ts:56-63.
 func (p Parameters) EffectiveTransports() uint16 {
 	if p.SpecificationVersion < MinTCPSpecificationVersion {
 		return p.SupportedTransports &^ (TransportTCPClient | TransportTCPServer)
@@ -125,7 +119,7 @@ func (p Parameters) EffectiveTransports() uint16 {
 
 // EffectiveMaxTCPMessageSize is the TCP message bound a reader may act
 // on: the stated size, matter.js's fallback when a TCP-capable peer
-// stated none (SessionParameters.ts:67-73 at db91886c), and 0 when the effective
+// stated none (SessionParameters.ts:67-73 at effbe2151), and 0 when the effective
 // transports name no TCP.
 func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 	if p.EffectiveTransports()&(TransportTCPClient|TransportTCPServer) == 0 {
@@ -143,7 +137,7 @@ func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 // and tag 9 only when the bitmap names TCP. matter.js states the bitmap in
 // every session parameters it sends: SessionManager's getter keeps it and
 // drops only the TCP message size without a TCP role
-// (packages/protocol/src/session/SessionManager.ts:437-446 at db91886c),
+// (packages/protocol/src/session/SessionManager.ts:437-446 at effbe2151),
 // ServerNetworkRuntime sets it whatever the role
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210),
 // and its encoder writes {tcpClient: false, tcpServer: false} as 0
@@ -151,7 +145,7 @@ func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 // R2-P6-par-2905). A reader here cannot tell an absent bitmap from 0
 // ([DecodeFields]). matter.js itself encodes the minimal width and
 // its decoder checks only the element type (TlvNumber.ts:118-143 at
-// db91886c), so either width is accepted on the wire; the fixed width
+// effbe2151), so either width is accepted on the wire; the fixed width
 // keeps the fixtures stable.
 func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 	enc.StartStruct(outer)
@@ -186,7 +180,7 @@ func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 // DecodeFields reads the fields of a structure whose opening element the
 // caller has already consumed, up to and including its end. The session
 // parameters are decoded strictly, as matter.js decodes
-// TlvSessionParameters (PaseMessages.ts:28-55 at db91886c) without the
+// TlvSessionParameters (PaseMessages.ts:28-55 at effbe2151) without the
 // relaxed number checks: every member must carry a context tag
 // (TlvObject.ts:212-214); a known field must be an unsigned integer
 // (TlvNumber.ts:124-131); a value of fields 1-7 and 9 must fit the field
@@ -252,7 +246,7 @@ func DecodeFields(dec *tlv.Decoder) (Parameters, error) {
 }
 
 // fieldBits is the width of the field at context tag n
-// (PaseMessages.ts:28-55 at db91886c: 1, 2, 6, 9 TlvUInt32; 3, 4, 5, 7 and
+// (PaseMessages.ts:28-55 at effbe2151: 1, 2, 6, 9 TlvUInt32; 3, 4, 5, 7 and
 // the bitmap 8 TlvUInt16) and whether n is a field at all.
 func fieldBits(n uint32) (uint, bool) {
 	switch n {

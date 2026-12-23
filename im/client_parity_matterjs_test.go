@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -255,7 +255,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 // WriteRequest and TimedRequest fixture is the client encoder's output
 // byte for byte — the optional lists omitted when empty, the
 // InteractionModelRevision stamped (TlvReadRequest.ts:19-35,
-// TlvSubscribeRequest.ts:19-44, TlvWriteRequest.ts:16-27 with Write.ts:77,
+// TlvSubscribeRequest.ts:19-44, TlvWriteRequest.ts:16-27 with Write.ts:69,
 // TlvTimedRequest.ts:13-17). None of them is a by-design divergence any
 // more.
 func TestParityClientRequestFixtures(t *testing.T) {

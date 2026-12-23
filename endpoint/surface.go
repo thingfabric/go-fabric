@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
 import (
 	"cmp"
 	"context"
+	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -152,8 +153,8 @@ func sortedIDs[T ~uint32](ids []uint32) []T {
 	return out
 }
 
-// uintOf reads an unsigned global attribute value of any integer type; 0
-// for a value that is none.
+// uintOf reads an unsigned global attribute value of any integer type, a
+// named one (a generated Feature) included; 0 for a value that is none.
 func uintOf(v any) uint32 {
 	switch x := v.(type) {
 	case uint32:
@@ -169,7 +170,9 @@ func uintOf(v any) uint32 {
 			return 0
 		}
 		return uint32(x) //nolint:gosec // bounded by the attribute's type
-	default:
-		return 0
 	}
+	if r := reflect.ValueOf(v); r.IsValid() && r.CanUint() {
+		return uint32(r.Uint()) //nolint:gosec // as uint64 above
+	}
+	return 0
 }

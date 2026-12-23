@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	tlscertificatemanagement "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tlsclientmanagement "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
@@ -21,13 +22,13 @@ import (
 // TLSConfig mounts TlsCertificateManagement and TlsClientManagement on
 // endpoint 0 (brief 26-A3, owner decision 2026-10-28): connectedhomeip
 // serves both on the root endpoint only (its example delegates refuse any
-// other, examples/all-clusters-app/all-clusters-common/src/
-// tls-certificate-management-instance.cpp:261 at 6170af84), and RootNode
+// other than kRootEndpointId, tls-certificate-management-instance.cpp:261 of the
+// all-clusters-app at 043d5633), and RootNode
 // lists them as optional. The node hands their lookups to every
 // PushAvStreamTransport server of its topology whose declaration names
 // none (cluster/camera PushTransport.AttachTLS), as chip's codegen wires the two
-// TLS delegates into the push transport (push-av-stream-transport-server/
-// CodegenIntegration.cpp:124, :133).
+// TLS delegates into the push transport (src/app/clusters/
+// push-av-stream-transport-server/CodegenIntegration.cpp:140-165).
 type TLSConfig struct {
 	// CertificatePort is the node's TLS key store; required.
 	CertificatePort tlscertificatemanagement.CertificatePort
@@ -35,11 +36,12 @@ type TLSConfig struct {
 	// capacities, 5 to 254; 0 is chip's 5
 	// (CHIP_CONFIG_TLS_MAX_ROOT_PER_FABRIC_CERTS_TABLE_SIZE,
 	// CHIP_CONFIG_TLS_MAX_CLIENT_CERTS_PER_FABRIC_TABLE_SIZE,
-	// src/lib/core/CHIPConfig.h:2043, :2052).
+	// src/lib/core/CHIPConfig.h:2052, :2043 at 043d5633).
 	MaxRootCertificates   uint8
 	MaxClientCertificates uint8
 	// MaxProvisioned is the per-fabric endpoint capacity, 5 to 254; 0 is
-	// chip's 5 (CHIP_CONFIG_TLS_MAX_PROVISIONED_ENDPOINTS, :2063).
+	// chip's 5 (CHIP_CONFIG_TLS_MAX_PROVISIONED_ENDPOINTS, CHIPConfig.h:2063
+	// at 043d5633).
 	MaxProvisioned uint8
 	// CertificateStore and EndpointStore persist the tables; nil is the
 	// node's store.
@@ -154,12 +156,16 @@ func (c *Config) tlsLevelErrors() []error {
 // tlsAttacher is a cluster server that takes the node's TLS lookups: the
 // PushAvStreamTransport server (cluster/camera PushTransport).
 type tlsAttacher interface {
-	AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates)
+	AttachTLS(holder string, endpoints padef.TLSEndpoints, certificates padef.TLSCertificates)
 }
 
-// attachTLS hands the root's TLS servers to the topology's push
-// transports as its endpoints join; without node TLS nothing changes.
-func (n *Node) attachTLS(t *endpoint.Topology) {
+// attachTLS hands the root's TLS servers to the push transports of the
+// topology as its endpoints join, each under its endpoint's stable key;
+// without node TLS nothing changes. A camera that leaves keeps its share of
+// the TLS endpoints, as the node keeps its transports for its return
+// ([Aggregator.Remove]); [Node.dropTLSShares] ends it. One that is back
+// without the cluster holds nothing.
+func (n *Node) attachTLS(ctx context.Context, t *endpoint.Topology) {
 	certs, client := n.root.TLSCertificateManagement, n.root.TLSClientManagement
 	if certs == nil || client == nil {
 		return
@@ -168,10 +174,41 @@ func (n *Node) attachTLS(t *endpoint.Topology) {
 		if ep == nil {
 			continue
 		}
+		attached := false
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if a, ok := srv.(tlsAttacher); ok {
-				a.AttachTLS(client, certs)
+				a.AttachTLS(tlsHolder(ep), client, certs)
+				attached = true
 			}
 		}
+		if !attached {
+			// A refused save leaves the share, which the next assembly ends.
+			_ = client.HoldEndpoints(context.WithoutCancel(ctx), tlsHolder(ep), nil)
+		}
 	}
+}
+
+// tlsHolder names ep in the TLS endpoints' counts: its stable key, or "@" and
+// its number without one, as its nonvolatile values are kept.
+func tlsHolder(ep *endpoint.Endpoint) string {
+	if key, ok := keyString(ep.SourceKey); ok {
+		return key
+	}
+	return "@" + strconv.FormatUint(uint64(ep.ID), 10)
+}
+
+// dropTLSShares ends the shares of endpoints that left for good — a
+// [Aggregator.Forget], a retired partition: their transports are erased with
+// them, and nothing else would let an administrator remove the TLS endpoints
+// they used.
+func (n *Node) dropTLSShares(ctx context.Context, keys []string) error {
+	client := n.root.TLSClientManagement
+	if client == nil {
+		return nil
+	}
+	var errs []error
+	for _, key := range keys {
+		errs = append(errs, client.HoldEndpoints(ctx, key, nil))
+	}
+	return errors.Join(errs...)
 }

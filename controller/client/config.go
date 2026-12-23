@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 )
@@ -43,34 +42,12 @@ type nodeSpec struct {
 	// ID is the node's local id, the store key ("peer1"; the registry
 	// allocates them).
 	ID string
-	// Peer is the remote node: its address, sessions and connection
-	// process. Nil leaves the connection state to the subscription alone
-	// (NetworkClient.ts:223, a node without a peer).
-	Peer *peer.Peer
-	// Interaction is the interaction bound to Peer, nil while the node is
-	// not commissioned.
-	Interaction *interaction.Interaction
 	// Store persists the image; nil is a [MemoryStore] of this node's own.
 	Store Store
-	// AutoSubscribe, DefaultSubscription, NewlyCommissioned and
-	// NoInitialRead are the commissioning choices: only a test sets them
-	// at the build — the registry builds every node without them, and a
-	// commission applies its [CommissionOptions] to the built node.
-	// AutoSubscribe true and a DefaultSubscription replace the stored
-	// settings.
-	AutoSubscribe       bool
-	DefaultSubscription *SubscribeOptions
-	NewlyCommissioned   bool
-	NoInitialRead       bool
 
 	// owner is the registry that builds the node, nil only for a node a
 	// test builds on its own.
 	owner *Registry
-	// observe, a test seam (nil in production), registers observers on
-	// the node before it loads its stored image, so a test sees the
-	// events of the load (ClientStructure.ts:183-232), which no
-	// registration made after the build can.
-	observe func(*Node)
 	// maxImageBytes is the node's image quota
 	// ([RegistryConfig].MaxImageBytesPerNode); zero or less is
 	// [DefaultMaxImageBytesPerNode].
@@ -79,7 +56,7 @@ type nodeSpec struct {
 
 // SubscribeOptions narrows the default subscription — the fields of
 // matter.js Subscribe a NetworkClient.State.defaultSubscription overrides
-// (NetworkClient.ts:121-128). A nil list keeps the default (every
+// (NetworkClient.ts:258-272). A nil list keeps the default (every
 // attribute, every event urgent); a non-nil one, empty included, replaces
 // it.
 type SubscribeOptions struct {
@@ -89,15 +66,16 @@ type SubscribeOptions struct {
 	// keeps the values of one fabric view: those of interactions with its
 	// recorded filter, which adopts the default subscription's at Start and
 	// at [Node.SetDefaultSubscription] (ClientStructure.ts:357-404,
-	// :587-590 at db91886c).
+	// :587-590 at effbe2151).
 	NoFabricFilter bool
 	// KeepSubscriptions keeps our other subscriptions with the peer
 	// (keepSubscriptions true); the default subscription replaces them.
 	KeepSubscriptions bool
 	// MinIntervalFloor and MaxIntervalCeiling bound the reporting interval;
-	// nil takes the node's physical defaults ([Node.IntervalBounds]).
-	MinIntervalFloor   *time.Duration
-	MaxIntervalCeiling *time.Duration
+	// left, each takes the node's physical default ([Interval],
+	// [Node.IntervalBounds]).
+	MinIntervalFloor   peer.Setting[time.Duration]
+	MaxIntervalCeiling peer.Setting[time.Duration]
 }
 
 // ConnectionState is a node's connection state — matter.js
@@ -143,8 +121,8 @@ var (
 	ErrConfig = errors.New("client: invalid config")
 	// ErrLoadFailed: a stored node that failed to load — [Node.LoadError]
 	// and its Start; the registry keeps it so its id stays visible
-	// (Peers.ts:150-167 at db91886c).
-	ErrLoadFailed = errors.New("client: node is unavailable because it failed to load")
+	// (Peers.ts:150-167 at effbe2151).
+	ErrLoadFailed = errors.New("client: the node could not be loaded from the store")
 	// ErrNotPersisted: a change of the node's record or settings took
 	// effect, but saving it failed; the error wraps the store's. The node
 	// works on with the change, and a restart loads what was saved before.

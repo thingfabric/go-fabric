@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -375,14 +375,16 @@ func TestStatusCodeIsSuccess(t *testing.T) {
 //
 // matter.js ref:
 //
-//	packages/protocol/src/interaction/InteractionMessenger.ts:1060-1080
-//	— CommandRef is only emitted in InvokeResponseIB when it was present
-//	in the inbound CommandDataIB; absent tag → absent echo.
+//	packages/protocol/src/action/server/CommandInvokeResponse.ts:77-97,
+//	:496-507, :545 at effbe2151 — the answer takes the CommandRef of the
+//	request's command, undefined when it had none; absent tag → absent
+//	echo.
 //
 // chip ref:
 //
-//	src/app/CommandHandlerImpl.cpp — CommandRef (tag 0x02) written only
-//	when the inbound CommandDataIB carried one.
+//	src/app/CommandHandlerImpl.cpp:883-886, CommandHandlerImpl.cpp:925-928 at 043d5633 —
+//	CommandRef (tag 0x02) written only when the inbound CommandDataIB
+//	carried one.
 //
 // Guard is `HasCommandRef` on [CommandInvocation]; this test verifies
 // [HandleInvokeRequest] propagates the flag correctly through

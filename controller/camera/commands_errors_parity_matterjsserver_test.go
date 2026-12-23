@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -428,7 +428,6 @@ func TestCommandsErrorsToWireCapabilitiesParityMatterjsServer(t *testing.T) {
 			t.Fatalf("privacy = %+v", p)
 		}
 	})
-	// Absent means the camera has no such switch, not that it is off.
 	t.Run("emits snake_case keys and omits absent capabilities", func(t *testing.T) {
 		c := cmdErrCapabilities(t, &cameraState{})
 		if c.Privacy != (Privacy{}) || len(c.Features) != 0 || c.Video.Sensor != nil || c.Limits.MaxNetworkBandwidth != nil {
@@ -447,6 +446,7 @@ func TestCommandsErrorsToWireCapabilitiesParityMatterjsServer(t *testing.T) {
 	t.Run("includes a stated sensor and viewport rather than omitting them", func(t *testing.T) {
 		hdr := 15
 		c := cmdErrCapabilities(t, &cameraState{
+			features:    csdef.FeatureHighDynamicRange,
 			sensor:      &sensorParams{width: 2560, height: 1440, maxFPS: 30, maxHDRFPS: &hdr, hdrCapable: true},
 			minViewport: &resolution{640, 360},
 		})

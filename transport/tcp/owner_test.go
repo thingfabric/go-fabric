@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tcp
 
@@ -21,7 +21,8 @@ import (
 func TestConnWaitReturnsForAConnClosedBeforeItsReaderRan(t *testing.T) {
 	a, b := net.Pipe()
 	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
-	c := newConn(tcpChannelPipe{b, &net.TCPAddr{IP: net.ParseIP("::1"), Port: 5540}}, 0, true, nil, nil)
+	nc := &countedReads{Conn: tcpChannelPipe{b, &net.TCPAddr{IP: net.ParseIP("::1"), Port: 5540}}}
+	c := newConn(nc, 0, true, nil, nil)
 	if err := c.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +36,20 @@ func TestConnWaitReturnsForAConnClosedBeforeItsReaderRan(t *testing.T) {
 	if err := c.Wait(ctx); err != nil {
 		t.Fatalf("Wait after a late serve = %v, want nil", err)
 	}
+	if n := nc.reads.Load(); n != 0 {
+		t.Errorf("the reader read %d times after Wait returned", n)
+	}
+}
+
+// countedReads counts the reads of a connection.
+type countedReads struct {
+	net.Conn
+	reads atomic.Int32
+}
+
+func (c *countedReads) Read(p []byte) (int, error) {
+	c.reads.Add(1)
+	return c.Conn.Read(p)
 }
 
 // TestListenerWaitIdleWaitsForTheHandlers pins the owners of a TCP

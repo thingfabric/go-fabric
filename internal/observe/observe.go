@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package observe is the one observer form of the module: the host
 // callbacks of one event, registered with an `On…(fn) (stop func())`
@@ -17,6 +17,7 @@
 package observe
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -62,11 +63,92 @@ func (l *Listeners[T]) Add(fn func(T)) (stop func()) {
 // stop has returned, no Emit that starts afterwards calls it. The lock is
 // not held while a callback runs, so a callback may Add, stop or Emit.
 func (l *Listeners[T]) Emit(logger *slog.Logger, msg, event string, v T) {
-	l.mu.Lock()
-	list := slices.Clone(l.list)
-	l.mu.Unlock()
-	for _, fn := range list {
+	for _, fn := range l.snapshot() {
 		Contain(logger, msg, event, func() { (*fn)(v) })
+	}
+}
+
+// snapshot are the callbacks an emission that starts now delivers to.
+func (l *Listeners[T]) snapshot() []*func(T) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.list)
+}
+
+// Len is the number of registered callbacks: an owner that builds an event
+// only for someone asks it first.
+func (l *Listeners[T]) Len() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.list)
+}
+
+// ContextListeners are [Listeners] whose callbacks take the context of the
+// event first. The event has happened when they run, so they get its
+// context without its cancellation and deadline: its values alone. The
+// zero value is ready for use; it must not be copied after first use and is
+// safe for concurrent use.
+type ContextListeners[T any] struct {
+	l Listeners[contextValue[T]]
+}
+
+type contextValue[T any] struct {
+	ctx context.Context //nolint:containedctx // the event's, for the length of one Emit
+	v   T
+}
+
+// emission is one Emit without a logger of its own: a callback that knows
+// one names it ([LogTo]).
+type emission struct{ logger *slog.Logger }
+
+type emissionKey struct{}
+
+// ModuleRequestKey marks the key as the module's (internal/hostcall).
+func (emissionKey) ModuleRequestKey() {}
+
+// LogTo names the logger the panics of the emission are logged to whose
+// callback runs under ctx, for an emitter that has none: a cluster server
+// knows no logger, the bridge that serves it and listens to it does. The
+// first one named counts. Under any other context it does nothing. Call it
+// in the callback, on its goroutine.
+func LogTo(ctx context.Context, logger *slog.Logger) {
+	if e, ok := ctx.Value(emissionKey{}).(*emission); ok && e.logger == nil {
+		e.logger = logger
+	}
+}
+
+// Add is [Listeners.Add].
+func (l *ContextListeners[T]) Add(fn func(context.Context, T)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return l.l.Add(func(e contextValue[T]) { fn(e.ctx, e.v) })
+}
+
+// Emit is [Listeners.Emit] with the event's context; a nil ctx is
+// [context.Background]. Without a logger a panic is logged once every
+// callback has run, to the logger one of them named with [LogTo].
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+func (l *ContextListeners[T]) Emit(ctx context.Context, logger *slog.Logger, msg, event string, v T) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
+	if logger != nil {
+		l.l.Emit(logger, msg, event, contextValue[T]{ctx: ctx, v: v})
+		return
+	}
+	e := &emission{}
+	value := contextValue[T]{ctx: context.WithValue(ctx, emissionKey{}, e), v: v}
+	var panics []any
+	for _, fn := range l.l.snapshot() {
+		if p := caught(func() { (*fn)(value) }); p != nil {
+			panics = append(panics, p)
+		}
+	}
+	for _, p := range panics {
+		logPanic(e.logger, msg, event, p)
 	}
 }
 
@@ -76,13 +158,21 @@ func (l *Listeners[T]) Emit(logger *slog.Logger, msg, event string, v T) {
 // message (package node logs "node.observer.panic"); a nil logger logs to
 // [slog.Default].
 func Contain(logger *slog.Logger, msg, event string, fn func()) {
-	defer func() {
-		if r := recover(); r != nil {
-			if logger == nil {
-				logger = slog.Default()
-			}
-			logger.Error(msg, slog.String("event", event), slog.String("panic", fmt.Sprint(r)))
-		}
-	}()
+	if p := caught(fn); p != nil {
+		logPanic(logger, msg, event, p)
+	}
+}
+
+// caught runs fn and returns what it panicked with, nil when it returned.
+func caught(fn func()) (p any) {
+	defer func() { p = recover() }()
 	fn()
+	return nil
+}
+
+func logPanic(logger *slog.Logger, msg, event string, p any) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger.Error(msg, slog.String("event", event), slog.String("panic", fmt.Sprint(p)))
 }

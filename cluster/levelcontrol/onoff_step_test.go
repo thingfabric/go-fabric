@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package levelcontrol_test
 
@@ -67,7 +67,7 @@ func heldOn(t *testing.T, features lvldef.Feature, level uint8, onOff *notifying
 // meaning: with OO the server reacts to every OnOff change no level
 // command made — an Off stops a running transition and reports
 // RemainingTime 0 (handleOnOffChange → stopLogic,
-// LevelControlServer.ts:785-789) — and not to the switch of a level
+// LevelControlServer.ts:786-789) — and not to the switch of a level
 // command (#reactToOnOffChange :279-285, #expectOnOffChange :763-765).
 func TestOnOffCouplingOfTheLevel(t *testing.T) {
 	const both = lvldef.FeatureOnOff | lvldef.FeatureLighting
@@ -136,7 +136,8 @@ func TestOnOffCouplingOfTheLevel(t *testing.T) {
 // TestOnOffWithoutTheOOFeature ports matter.js LevelControlServerTest.ts
 // describe "LevelControl options without the OnOff feature" (at effbe2151)
 // by meaning: the gate and the "with On/Off" coupling follow the presence
-// of the On/Off cluster (#optionsAllowExecution :861-863, #couplesOnOff
+// of the On/Off cluster (#optionsAllowExecution
+// LevelControlServer.ts:861-863, #couplesOnOff
 // :833-835), the reaction to its changes needs OO (:144-146).
 func TestOnOffWithoutTheOOFeature(t *testing.T) {
 	t.Run("ignores MoveToLevel while the On/Off cluster of the endpoint is off", func(t *testing.T) {

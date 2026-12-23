@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -20,29 +20,27 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// Commissioning window parameters, as matter.js chooses them at 862ad75f.
+// Commissioning window parameters, as matter.js chooses them at effbe2151.
 const (
 	// DefaultWindowTimeout is the window a [Node.OpenCommissioningWindow]
 	// of timeout 0 opens: openEnhancedCommissioningWindow's and
 	// openBasicCommissioningWindow's Seconds(900)
-	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:486, :508).
+	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:601, :579).
 	DefaultWindowTimeout = 900 * time.Second
 	// windowSaltLen is the enhanced window's salt, crypto.randomBytes(32)
-	// (CommissioningClient.ts:524).
+	// (CommissioningClient.ts:617).
 	windowSaltLen = 32
 	// windowIterations is CRYPTO_PBKDF_ITERATIONS_MIN
-	// (CommissioningClient.ts:525; packages/general/src/crypto/CryptoConstants.ts:24).
+	// (CommissioningClient.ts:618;
+	// packages/general/src/crypto/CryptoConstants.ts:46).
 	windowIterations = spake2.IterationsMin
-	// maxPasscodeAttempts is MAX_PASSCODE_GENERATION_ATTEMPTS
-	// (packages/protocol/src/session/pase/PaseClient.ts:33).
-	maxPasscodeAttempts = 100
 )
 
 // ErrNoBasicWindow is [WindowOptions].Basic on a node whose
 // AdministratorCommissioning lacks the Basic (BC) feature — matter.js's
 // ImplementationError of openBasicCommissioningWindow
 // (CommissioningClient.ts:580-582 at effbe2151).
-var ErrNoBasicWindow = errors.New("client: the node does not support the basic commissioning method")
+var ErrNoBasicWindow = errors.New("client: the node has no Basic commissioning window")
 
 // WindowOptions configure [Node.OpenCommissioningWindow]; the zero value
 // opens an enhanced window.
@@ -89,10 +87,11 @@ type CommissioningWindow struct {
 //
 // matter.js takes those ids from the node's seeded state and refuses an
 // unseeded node; a node whose image lacks them reads them first. With
-// opts.Basic it is openBasicCommissioningWindow (:486-497): the Basic
-// feature of the image's AdministratorCommissioning (read when the image
-// lacks it), the stale window revoked, OpenBasicCommissioningWindow.
-// AdministratorCommissioning's commands are timed.
+// opts.Basic it is openBasicCommissioningWindow
+// (CommissioningClient.ts:579-590): the Basic feature of the image's
+// AdministratorCommissioning (read when the image lacks it), the stale window
+// revoked, OpenBasicCommissioningWindow. AdministratorCommissioning's
+// commands are timed.
 func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duration, opts WindowOptions) (CommissioningWindow, error) {
 	if timeout == 0 {
 		timeout = DefaultWindowTimeout
@@ -120,7 +119,7 @@ func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duratio
 	if err != nil {
 		return CommissioningWindow{}, err
 	}
-	passcode, err := randomPasscode()
+	passcode, err := setup.RandomPasscode(rand.Reader)
 	if err != nil {
 		return CommissioningWindow{}, err
 	}
@@ -154,7 +153,7 @@ func (n *Node) OpenCommissioningWindow(ctx context.Context, timeout time.Duratio
 	return w, nil
 }
 
-// openBasicWindow is openBasicCommissioningWindow (CommissioningClient.ts:486-497).
+// openBasicWindow is openBasicCommissioningWindow (CommissioningClient.ts:579-590).
 func (n *Node) openBasicWindow(ctx context.Context, timeout uint16) (CommissioningWindow, error) {
 	features, err := n.rootUint(ctx, admincommdef.ClusterID, spec.AttrFeatureMap)
 	if err != nil {
@@ -225,25 +224,9 @@ func randomDiscriminator() (uint16, error) {
 	return binary.LittleEndian.Uint16(b[:]) % 4096, nil
 }
 
-// randomPasscode is PaseClient.generateRandomPasscode: 27-bit candidates,
-// invalid ones rejected (no modulo bias), at most
-// MAX_PASSCODE_GENERATION_ATTEMPTS tries (PaseClient.ts:55-67).
-func randomPasscode() (uint32, error) {
-	var b [4]byte
-	for range maxPasscodeAttempts {
-		if _, err := rand.Read(b[:]); err != nil {
-			return 0, err
-		}
-		if p := binary.LittleEndian.Uint32(b[:]) & 0x07FF_FFFF; setup.IsValidPasscode(p) {
-			return p, nil
-		}
-	}
-	return 0, fmt.Errorf("client: no valid passcode in %d tries: the entropy source is broken", maxPasscodeAttempts)
-}
-
 // pakePasscodeVerifier is PaseClient.generatePakePasscodeVerifier: w0 as a
 // 32-byte big-endian scalar followed by L, the 65-byte uncompressed point
-// (PaseClient.ts:49-52) — the layout spake2.NewVerifierFromValue splits on
+// (PaseClient.ts:50-53) — the layout spake2.NewVerifierFromValue splits on
 // the device side.
 func pakePasscodeVerifier(passcode uint32, salt []byte, iterations int) ([]byte, error) {
 	vc, err := spake2.NewVerifierContext(passcode, salt, iterations)

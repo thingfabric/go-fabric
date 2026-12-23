@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -232,11 +232,11 @@ func TestParityMatterJS_GroupKeyManagementSync(t *testing.T) {
 		if err != nil {
 			t.Fatalf("KeySetRead 1: %v", err)
 		}
-		resp, ok := got.(core.KeySetReadResponse)
+		resp, ok := got.(gkmdef.KeySetReadResponse)
 		if !ok {
 			t.Fatalf("KeySetRead response %T", got)
 		}
-		if resp.GroupKeySet.GroupKeySetID != 1 || resp.GroupKeySet.EpochKey0 != nil {
+		if resp.GroupKeySet.GroupKeySetId != 1 || !resp.GroupKeySet.EpochKey0.Null {
 			t.Errorf("KeySetRead 1 = %+v, want key set 1 with a null EpochKey0", resp.GroupKeySet)
 		}
 		if _, err := c.gkm.MatterInvoke(gkmFabricCtx(1), gkmdef.CmdKeySetRemove, gkmdef.KeySetRemoveRequest{GroupKeySetId: 1}); err != nil {

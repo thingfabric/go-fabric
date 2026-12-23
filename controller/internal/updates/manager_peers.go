@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The registry's view of a peer and the node events the manager follows.
 
@@ -8,6 +8,7 @@ package updates
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -18,7 +19,7 @@ import (
 )
 
 // presence reports, for a peer, whether a node has its address now — the
-// question of #peerOf (SoftwareUpdateManager.ts:599-602 at db91886c),
+// question of #peerOf (SoftwareUpdateManager.ts:599-602 at effbe2151),
 // answered from one read of the registry, so the queue run asks it with
 // m.mu held without reaching into the registry. Called without m.mu.
 func (m *Manager) presence() func(exchange.PeerAddress) bool { return m.deps.nodesPresent() }
@@ -35,13 +36,13 @@ func (m *Manager) registryPresence() func(exchange.PeerAddress) bool {
 }
 
 // peerPresent reports whether a node has p's address now, by one lookup
-// (#peerOf, SoftwareUpdateManager.ts:599-602 at db91886c). Called without
+// (#peerOf, SoftwareUpdateManager.ts:599-602 at effbe2151). Called without
 // m.mu.
 func (m *Manager) peerPresent(p exchange.PeerAddress) bool { return m.deps.nodePresent(p) }
 
 // basicInformationOf is the node's cached Basic Information, false while
 // no node has the address or its cache holds none (#basicInformationOf,
-// SoftwareUpdateManager.ts:604-607 at db91886c). Called without m.mu.
+// SoftwareUpdateManager.ts:604-607 at effbe2151). Called without m.mu.
 func (m *Manager) basicInformationOf(p exchange.PeerAddress) (basicinfo.State, bool) {
 	return m.deps.nodeBasicInformation(p)
 }
@@ -58,19 +59,18 @@ func (m *Manager) registryBasicInformationOf(p exchange.PeerAddress) (basicinfo.
 
 // softwareVersionOf is the software version of the node's cached Basic
 // Information (#softwareVersionOf, SoftwareUpdateManager.ts:609-612 at
-// db91886c). Called without m.mu.
+// effbe2151). Called without m.mu.
 func (m *Manager) softwareVersionOf(p exchange.PeerAddress) (uint32, bool) {
 	st, ok := m.basicInformationOf(p)
 	return st.SoftwareVersion, ok
 }
 
-// otaEndpointFor is the OTA requestor endpoint of the node while it is
-// applicable for updates: ErrNoNode while no node has the address,
-// [ErrMismatch] for an applicable node whose vendor or product differ from
-// t's. Called without m.mu.
+// otaEndpointFor resolves the target of a consent, or says why there is none:
+// ErrNoNode, [ErrMismatch]. A node that takes no updates now is not compared.
+// Call it without m.mu, it reads the registry.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588 at db91886c
-// (#otaEndpointFor).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588
+// at effbe2151 (#otaEndpointFor).
 func (m *Manager) otaEndpointFor(p exchange.PeerAddress, t softwareupdate.Target) (endpoint datatype.EndpointNumber, applicable bool, err error) {
 	endpoint, vid, pid, found, applicable := m.deps.nodeOTARequestor(p)
 	switch {
@@ -85,18 +85,18 @@ func (m *Manager) otaEndpointFor(p exchange.PeerAddress, t softwareupdate.Target
 }
 
 // registryOTARequestor is the node's OTA requestor endpoint, vendor and
-// product from the registry's node (liveDeps): found is false while no
-// node has the address, applicable false while the node is not applicable
-// for updates.
+// product from the registry's node (liveDeps): found is false while no node
+// has the address, applicable false while the node takes no updates.
 func (m *Manager) registryOTARequestor(p exchange.PeerAddress) (endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16, found, applicable bool) {
 	n := m.nodeAt(p)
 	if n == nil {
 		return 0, 0, 0, false, false
 	}
-	d, ok := m.preparePeerForUpdate(n)
+	d, ok := updatableNode(n, m.log)
 	if !ok {
 		return 0, 0, 0, true, false
 	}
+	m.observe(d)
 	return d.endpoint, datatype.VendorID(d.vendorID), d.productID, true, true
 }
 
@@ -130,7 +130,8 @@ func basicInformation(n *client.Node) (basicinfo.State, bool) {
 	return st, true
 }
 
-// prepared is #preparePeerForUpdate's result.
+// prepared is the identity of a node that takes an update now, what
+// #preparePeerForUpdate results in.
 type prepared struct {
 	endpoint              datatype.EndpointNumber
 	peer                  exchange.PeerAddress
@@ -139,33 +140,51 @@ type prepared struct {
 	softwareVersionString string
 }
 
-// preparePeerForUpdate is #preparePeerForUpdate
-// (SoftwareUpdateManager.ts:946-992 at db91886c): an applicable
-// node's identity, and the node observed for its software version, its
-// StartUp event and its subscription from now on.
-func (m *Manager) preparePeerForUpdate(n *client.Node) (prepared, bool) {
-	ota, ok := peerApplicableForUpdate(n, m.log)
+// registryUpdatable are the registry's nodes that take an update now
+// (liveDeps).
+func (m *Manager) registryUpdatable(only *client.Node) []prepared {
+	var out []prepared
+	for _, n := range m.cfg.Registry.Nodes() {
+		if only != nil && n != only {
+			continue
+		}
+		if d, ok := updatableNode(n, m.log); ok {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// updatableNode is n's identity, false while it takes no updates; with
+// [Manager.observe] it is #preparePeerForUpdate
+// (SoftwareUpdateManager.ts:946-992 at effbe2151).
+func updatableNode(n *client.Node, log *slog.Logger) (prepared, bool) {
+	ota, ok := peerApplicableForUpdate(n, log)
 	if !ok {
 		return prepared{}, false
 	}
 	st, _ := basicInformation(n)
-	p := prepared{
+	return prepared{
 		endpoint: ota.endpoint, peer: ota.peer, vendorID: uint16(st.VendorId), productID: st.ProductId,
 		softwareVersion: st.SoftwareVersion, softwareVersionString: st.SoftwareVersionString,
-	}
+	}, true
+}
+
+// observe follows the node's software version, its StartUp event and its
+// subscription from now on.
+func (m *Manager) observe(p prepared) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	if _, seen := m.observed[p.peer]; !seen {
 		m.observed[p.peer] = p.softwareVersion
 		m.touchLocked(p.peer)
 	}
-	m.mu.Unlock()
-	return p, true
 }
 
 // NodeChanged, NodeEvent and NodeSubscription are the node events the
 // manager observes a node through once it prepared it for an update —
 // softwareVersion$Changed, startUp and subscriptionStatusChanged
-// (SoftwareUpdateManager.ts:964-990 at db91886c). The controller feeds
+// (SoftwareUpdateManager.ts:964-990 at effbe2151). The controller feeds
 // them from its observers of every node (client.Registry.OnNode…).
 
 // NodeChanged takes a change of the node's image — every applied read or
@@ -228,8 +247,11 @@ func (m *Manager) provider() (nodeID datatype.NodeID, endpoint datatype.Endpoint
 func (m *Manager) bdxResponder() *bdx.Responder {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.cfg.BDX
+	return m.bdxResponderLocked()
 }
+
+// bdxResponderLocked is bdxResponder for a caller that holds m.mu.
+func (m *Manager) bdxResponderLocked() *bdx.Responder { return m.cfg.BDX }
 
 func (m *Manager) isObserved(p exchange.PeerAddress) bool {
 	m.mu.Lock()
@@ -240,7 +262,7 @@ func (m *Manager) isObserved(p exchange.PeerAddress) bool {
 
 // versionMaybeChanged feeds a changed software version to
 // onSoftwareVersionChanged — softwareVersion$Changed
-// (SoftwareUpdateManager.ts:964-969 at db91886c).
+// (SoftwareUpdateManager.ts:964-969 at effbe2151).
 func (m *Manager) versionMaybeChanged(n *client.Node) {
 	p, ok := n.PeerAddress()
 	if !ok {

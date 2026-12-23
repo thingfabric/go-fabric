@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -24,7 +24,7 @@ import (
 // closes the exchange after it and MessageExchange.close sends the
 // standalone ack of the last received message immediately
 // (packages/protocol/src/protocol/MessageExchange.ts:1172-1179 at
-// db91886c). The tracker here is attached after Start, so no pump runs:
+// effbe2151). The tracker here is attached after Start, so no pump runs:
 // before the fix the ack never left, and a controller's StatusResponse
 // waited on it until the controller's MRP gave up or its teardown bound
 // ran out.
@@ -47,9 +47,9 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.reports.targetMap().Store(sub.ID, subTarget{
+		b.plantTarget(sub.ID, subTarget{
 			src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 19, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 
 		b.reportSubscription(context.Background(), sub, paths)

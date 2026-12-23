@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -7,9 +7,9 @@ package endpoint
 // packages/protocol/src/action/server/AttributeWriteResponse.ts at effbe2151:
 // a concrete write to an attribute with the timed access quality outside a
 // timed interaction answers NeedsTimedInteraction after the writability
-// verdict and the access check (:236-254); a wildcard write skips the
+// verdict and the access check (:238-254); a wildcard write skips the
 // attribute silently (:350-352); inside a timed interaction it is applied.
-// chip WriteHandler.cpp:798-802 at 6170af84 answers the same. No attribute
+// chip WriteHandler.cpp:797-801 at 043d5633 answers the same. No attribute
 // of the snapshot at the pin carries the quality (schema/timed_gen.go
 // timedWritePaths is empty), so the test marks OnOff.OnTime (0x4001,
 // writable) timed through the dispatcher's timedWrite field.

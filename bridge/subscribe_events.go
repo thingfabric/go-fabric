@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -47,7 +48,7 @@ func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.
 // session. Each event is gated at its
 // read privilege — View, the Matter default, for most clusters — and a
 // fabric-sensitive record (AccessControl's among them, Matter §8.4.3.2 /
-// §9.10.7.1) is dropped when its FabricIndex differs from the subscribing
+// §9.10.9.1) is dropped when its FabricIndex differs from the subscribing
 // fabric: path-ACL alone does not stop cross-fabric disclosure of such a
 // record. Closes the event half of the subscribe-path ACL bypass.
 // dispatcher is the report pass's ([Bridge.requestDispatcher]), so the
@@ -61,7 +62,7 @@ func (b *Bridge) authorizedEventReports(ctx context.Context, dispatcher im.Dispa
 // that carries events: the events, and in the same message the attribute
 // changes that are due with them, which takePaths hands over once the
 // report is going out. Called through the manager's engine tick. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
+// packages/node/src/node/server/ServerSubscription.ts:543-560 at effbe2151
 // (#sendUpdate takes the attribute filter and the events' minimum number
 // together) and :898-925, :964-974 (#iterateDataUpdate yields the
 // attributes, then the events, into one DataReport).
@@ -69,7 +70,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	if sub == nil || len(events) == 0 {
 		return
 	}
-	target, ok := b.subscriptionTargetOf(sub)
+	st := reportStateOf(sub)
+	target, ok := b.reportTarget(sub)
 	if !ok {
 		return
 	}
@@ -109,29 +111,29 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// which replaced decision 145; review II, F-db021da0-8). matter.js
 	// sends the DataReport empty here
 	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
-	// db91886c, `suppressEmptyReport: onlyWithData`, false for the pass a
+	// effbe2151, `suppressEmptyReport: onlyWithData`, false for the pass a
 	// change or the send interval starts, :197-199; the messenger omits it
-	// only with that flag set, InteractionMessenger.ts:795-797), and so
+	// only with that flag set, InteractionMessenger.ts:808-810), and so
 	// does connectedhomeip for a dirtied subscription whose pass encodes
 	// nothing, restarting both the min and the max interval
 	// (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,
-	// src/app/reporting/ReportScheduler.h:141-147 at 6170af84).
+	// src/app/reporting/ReportScheduler.h:141-147 at 043d5633).
 
 	// The engine's stop ends the wait for a chunk's answer (W2-conc-06),
 	// and so does the subscription's close (R2-P6-fsm-0513).
-	abort, endAbort := b.reportAbort(ctx, sub.ID)
+	abort, endAbort := st.abort(ctx)
 	defer endAbort()
-	target.abort = abort
+	send := reportSend{subTarget: target, abort: abort}
 
 	// Same bridge-initiated exchange as the attribute path: the
 	// commissioner closed its Subscribe exchange when the
 	// SubscribeResponse landed, and a report sent there with
 	// Initiator=false is an unsolicited message on an unknown exchange —
 	// matter.js answers it with a standalone ack and drops it
-	// (ExchangeManager.ts:490-500 at db91886c), which the MRP layer here
+	// (ExchangeManager.ts:490-500 at effbe2151), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
 	// fresh server-initiated exchanges (ServerSubscription.ts:900).
-	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
+	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
 	if !sent {
 		return
 	}
@@ -158,8 +160,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // the event to the bridge's persistent [im.EventLog] so controllers
 // that send a ReadRequest with EventRequests (e.g. chip-tool's
 // `read-event-by-id`, Apple MTRDevice liveness checks) can retrieve
-// historical events — Matter §10.6.6 requires Critical events to be
-// buffered and answerable out-of-band from live subscriptions.
+// historical events: the node buffers them whether or not a
+// subscription is live (Matter §7.14.2).
 //
 // `endpoint` is the Matter endpoint ID hosting the cluster
 // (assigned by the topology assembler). `cluster` is the cluster
@@ -174,7 +176,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // is consumed, no subscriber is told — and is logged at ERROR. As chip,
 // which encodes the payload when the event is logged and vends the number
 // only on success (src/app/EventManagement.cpp:468-469, :473-478, :479-483
-// at 6170af84); matter.js encodes at report time instead (#625,
+// at 043d5633); matter.js encodes at report time instead (#625,
 // notes/parity/by_design.md).
 //
 // ctx is the context of the work that emits the event
@@ -205,31 +207,48 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 		EventID:  event,
 		Payload:  data,
 	}
+	if e, ok := data.(contract.FabricEvent); ok && !nilPointer(data) {
+		rec.Fabric = e.EventFabric()
+		rec.HasFabric = rec.Fabric != datatype.NoFabric
+	}
 	// Append and fan-out as one step: subscriptions see numbers in
 	// ascending order, so a report never skips an event that lost the
 	// race to a later one. The manager is read before emitMu is taken,
 	// so emitMu is never held while waiting for b.mu.
 	m := b.subscriptionManagerLocked()
-	rec = b.recordAndFanOut(m, rec)
+	rec, ok := b.recordAndFanOut(m, rec)
+	if !ok {
+		// The fabric went while the event was on its way.
+		b.logger.DebugContext(ctx, "matter.event.fabric_gone", slog.Int("fabric_index", int(rec.Fabric)),
+			slog.Int("endpoint", int(endpoint)), slog.Uint64("cluster", uint64(cluster)), slog.Uint64("event", uint64(event)))
+		return
+	}
 	if hook := b.onEvent.Load(); hook != nil {
 		(*hook)(b.hookContext(ctx), rec)
 	}
 }
 
+// nilPointer reports whether a payload is a typed nil pointer: it has no
+// fields to read a fabric from, so the event has no owner.
+func nilPointer(data any) bool {
+	v := reflect.ValueOf(data)
+	return v.Kind() == reflect.Pointer && v.IsNil()
+}
+
 // recordAndFanOut appends rec to the event log and tells the subscriptions
 // under emitMu, and returns the record as the log stamped it (its number
-// and timestamp).
-func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
-	var out im.EventRecord
-	b.reports.withEmitLock(func() { out = b.fanOutLocked(m, rec) })
-	return out
+// and timestamp); false, with nobody told, for one the log refused
+// ([im.EventLog.AppendRecord]).
+func (b *Bridge) recordAndFanOut(m *subscription.Manager, rec im.EventRecord) (stamped im.EventRecord, ok bool) {
+	b.reports.withEmitLock(func() { stamped, ok = b.fanOutLocked(m, rec) })
+	return stamped, ok
 }
 
 // fanOutLocked is [Bridge.recordAndFanOut] under emitMu.
-func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) im.EventRecord {
-	rec = b.eventLog.AppendRecord(rec)
-	if m == nil {
-		return rec
+func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) (stamped im.EventRecord, ok bool) {
+	rec, ok = b.eventLog.AppendRecord(rec)
+	if !ok || m == nil {
+		return rec, ok
 	}
 	m.OnEventFired(subscription.EventFiring{
 		Path: im.ConcreteEventPath{
@@ -239,7 +258,7 @@ func (b *Bridge) fanOutLocked(m *subscription.Manager, rec im.EventRecord) im.Ev
 		Number:   rec.Number,
 		Priority: rec.Priority,
 	})
-	return rec
+	return rec, true
 }
 
 // MatterEmitEvent is an alias of [Bridge.EmitEvent] satisfying
@@ -270,7 +289,7 @@ func (b *Bridge) readAuthorizedResults(ctx context.Context, dispatcher im.Dispat
 	// A wildcard path's WildcardPathFlags skip their paths in the
 	// subscription's reports as in a read (AttributeReadResponse.ts:149-197).
 	subject := contract.SubjectOf(ctx)
-	results := im.ApplyWildcardPathFlags(im.WithElementQualities(ctx, specElementQualities{}), dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
+	results := im.ApplyWildcardPathFlags(ctx, dispatcher, subject, path, dispatcher.Read(ctx, subject, path))
 	allow := readResultAuthorizer(ctx, dispatcher)
 	if allow == nil {
 		return results
@@ -296,7 +315,7 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
-		// anything to (matter.js FabricAccessControl.ts:190 at db91886c
+		// anything to (matter.js FabricAccessControl.ts:190 at effbe2151
 		// keys the implicit grant on the PASE auth mode only —
 		// isCommissioning is set only in its PASE branch, :320-323; review 2026-11
 		// W2-sec-03). An index the bridge could not resolve
@@ -346,10 +365,10 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 // endpoint's measurement-projected server changes to a value: matter.js
 // emits the event with each measurement its server's setMeasurement sets
 // (packages/node/src/behaviors/electrical-energy-measurement/
-// ElectricalEnergyMeasurementServer.ts:44-62 at db91886c), connectedhomeip
+// ElectricalEnergyMeasurementServer.ts:44-62 at effbe2151), connectedhomeip
 // when a snapshot changes the attribute to a value that is not null
 // (src/app/clusters/electrical-energy-measurement-server/
-// ElectricalEnergyMeasurementCluster.cpp:442-469 at 6170af84). The
+// ElectricalEnergyMeasurementCluster.cpp:442-469 at 043d5633). The
 // projected server does not outlive a request and keeps no reading, so
 // the change is observed here, where the host's notification arrives
 // (review II, R2-P4-nv-05a).

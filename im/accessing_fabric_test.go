@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -82,7 +82,7 @@ var (
 // TestHasAccessingFabric pins the one predicate every gate of this package
 // asks: a fabric index names a fabric from 1 to 254 (matter.js
 // packages/model/src/standard/elements/fabric-index.element.ts:12-14 at
-// db91886c, constraint "1 to 254"); 0 is a session without one and 255 the
+// effbe2151, constraint "1 to 254"); 0 is a session without one and 255 the
 // index of a session whose fabric the bridge could not name
 // (endpoint.FabricIndexUnresolvable).
 func TestHasAccessingFabric(t *testing.T) {
@@ -102,7 +102,7 @@ func TestHasAccessingFabric(t *testing.T) {
 // authorizer tested 0 only (review II, phase 0 second wave, noticed 1).
 // matter.js asks `!this.session.fabric` at each of them
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290 and
-// :388, AttributeWriteResponse.ts:255-258 at db91886c); no reference models
+// :388, AttributeWriteResponse.ts:255-258 at effbe2151); no reference models
 // an index it cannot resolve, so reading it as "no fabric" is this module's
 // fail-closed rule.
 func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy_test
 
@@ -44,16 +44,17 @@ func TestDEMRefusals(t *testing.T) {
 	demWantStatus(t, "modify, no forecast", demInvoke(srv, dem.CmdModifyForecastRequest, dem.ModifyForecastRequestRequest{}), contract.StatusFailure)
 	demWantStatus(t, "constraints, no forecast", demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{}), contract.StatusFailure)
 
-	// A forecast without EarliestStartTime / LatestEndTime: under STA
-	// both are "STA" and the store refuses it, so chip's "no window"
-	// refusal (Cluster.cpp:436-440) has no way in (review II,
+	// A forecast without EarliestStartTime / LatestEndTime: under STA both
+	// are "STA" and the store refuses it, so chip's "no window" refusal
+	// (DeviceEnergyManagementCluster.cpp:448-452) has no way in (review II,
 	// R2-P6-par-1304).
 	f := triggerForecast(now)
 	f.EarliestStartTime, f.LatestEndTime = nil, nil
 	if err := srv.SetForecast(context.Background(), f); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a forecast without its STA fields: %v, want ErrConformance", err)
 	}
-	// A null EarliestStartTime means now (Cluster.cpp:446-456).
+	// A null EarliestStartTime means now
+	// (DeviceEnergyManagementCluster.cpp:458-468).
 	null, latest := spec.NullOf[uint32](), f.EndTime+600
 	f.EarliestStartTime, f.LatestEndTime = &null, &latest
 	if err := srv.SetForecast(context.Background(), f); err != nil {
@@ -116,8 +117,8 @@ func TestDEMRefusals(t *testing.T) {
 	demWantStatus(t, "pause, active slot beyond", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), contract.StatusFailure)
 	g.ActiveSlotNumber = spec.ValueOf(uint16(0))
 	// A slot without SlotIsPausable, chip's "pause fields" refusal
-	// (Cluster.cpp:562-578), cannot be stored under PAU, whose field it is
-	// (review II, R2-P6-par-1304).
+	// (DeviceEnergyManagementCluster.cpp:574-590), cannot be stored under
+	// PAU, whose field it is (review II, R2-P6-par-1304).
 	g.Slots[0].SlotIsPausable = nil
 	if err := srv.SetForecast(context.Background(), g); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a slot without SlotIsPausable under PAU: %v, want ErrConformance", err)
@@ -169,8 +170,8 @@ func (failingCancel) CancelPowerAdjust(context.Context, dem.CauseEnum) error {
 }
 
 // TestEvseTransitions covers the state machine's remaining transitions
-// (EnergyEvseDelegateImpl.cpp:605-1160) and the enabled-until expiry of
-// both directions (:197-335).
+// (EnergyEvseDelegateImpl.cpp:794-1396) and the enabled-until expiry of
+// both directions (:296-377).
 func TestEvseTransitions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -190,7 +191,7 @@ func TestEvseTransitions(t *testing.T) {
 		}
 		wantEvse(t, "demand", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
 		// Discharging enabled while demanding: Discharging supply, the limit
-		// computed, State unchanged (:1072-1128).
+		// computed, State unchanged (EnergyEvseDelegateImpl.cpp:1310-1364).
 		now := evseNow()
 		dUntil := now + 10
 		if err := demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: spec.ValueOf(dUntil), MaximumDischargeCurrent: 16000}); err != nil {
@@ -222,7 +223,8 @@ func TestEvseTransitions(t *testing.T) {
 		if last := evs[len(evs)-1]; last.id != evse.EventEnergyTransferStopped || last.data.(evse.EnergyTransferStoppedEvent).EnergyDischarged == nil {
 			t.Errorf("last event %+v, want EnergyTransferStopped with EnergyDischarged", last)
 		}
-		// Discharging expiring first: back to ChargingEnabled (:233-252).
+		// Discharging expiring first: back to ChargingEnabled
+		// (HandleEnabledStateExpiration, EnergyEvseDelegateImpl.cpp:296-377).
 		now = evseNow()
 		cUntil, dUntil = now+10, now+5
 		enableCharging(t, srv, &cUntil, 6000, 16000)
@@ -237,7 +239,8 @@ func TestEvseTransitions(t *testing.T) {
 		if err := demInvoke(srv, evse.CmdDisable, nil); err != nil {
 			t.Fatal(err)
 		}
-		// Enabled with demand: charging (:966-977).
+		// Enabled with demand: charging
+		// (EnergyEvseDelegateImpl.cpp:1176-1190).
 		enableCharging(t, srv, nil, 6000, 16000)
 		if err := demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: spec.NullOf[uint32](), MaximumDischargeCurrent: 16000}); err != nil {
 			t.Fatal(err)
@@ -264,7 +267,9 @@ func TestEvseTransitions(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		// A charging window already passed disables at once (:316-332).
+		// A charging window already passed disables at once
+		// (ScheduleCheckOnEnabledTimeout,
+		// EnergyEvseDelegateImpl.cpp:389-467).
 		past := evseNow() - 1
 		if err := demInvoke(srv, evse.CmdDisable, nil); err != nil {
 			t.Fatal(err)
@@ -289,7 +294,7 @@ func TestEvseTransitions(t *testing.T) {
 }
 
 // TestEvseSoCTargets: with SoCReporting a target needs a TargetSoC of at
-// most 100 (EnergyEvseCluster.cpp:540-547).
+// most 100 (EnergyEvseCluster.cpp:609-616).
 func TestEvseSoCTargets(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences|evse.FeatureSoCReporting)

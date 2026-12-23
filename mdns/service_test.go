@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mdns_test
 
@@ -314,7 +314,7 @@ func TestBuildOperationalService_TCPFlags_BothFalse(t *testing.T) {
 	cfg.TCPServer = false
 	svc := mdns.BuildOperationalService(cfg)
 	// No mode, no key: matter.js MdnsAdvertisement.ts:204-206 (T only when
-	// description.tcp is set, ServerNetworkRuntime.ts:334-338 sets it only
+	// description.tcp is set, ServerNetworkRuntime.ts:342-346 sets it only
 	// with TCP configured); chip Advertiser_ImplMinimalMdns.cpp:279-285.
 	if hasTXTKey(svc, "T") {
 		t.Fatalf("operational record without TCP carries T: %v", svc.TXT)
@@ -322,7 +322,7 @@ func TestBuildOperationalService_TCPFlags_BothFalse(t *testing.T) {
 }
 
 // TestBuildCommissionableService_NeverCarriesT: the T key is operational
-// only (MdnsAdvertisement.ts:204-206 `this.isOperational()`).
+// only (MdnsAdvertisement.ts:212-214 `this.isOperational()`).
 func TestBuildCommissionableService_NeverCarriesT(t *testing.T) {
 	t.Parallel()
 	svc := mdns.BuildCommissionableService(commissionableCfg())
@@ -331,7 +331,7 @@ func TestBuildCommissionableService_NeverCarriesT(t *testing.T) {
 	}
 }
 
-// The `T` (TCP Support) bitmap per Matter §4.3.1.7 / chip Advertiser.h:
+// The `T` (TCP Support) bitmap per Matter §4.3.4 / chip Advertiser.h:
 // bit0 reserved, bit1 = TCP client (0x02), bit2 = TCP server (0x04).
 func TestBuildOperationalService_TCPFlags_ClientOnly(t *testing.T) {
 	t.Parallel()
@@ -368,7 +368,7 @@ func TestBuildOperationalService_Subtypes(t *testing.T) {
 		t.Fatalf("Subtypes len=%d, want 1", len(svc.Subtypes))
 	}
 	// Operational `_I<…>` subtype carries the COMPRESSED FABRIC ID
-	// (8 bytes uppercase hex) per Matter §4.3.1.4 + matter.js
+	// (8 bytes uppercase hex) per Matter §4.3.2.5 + matter.js
 	// MdnsConsts.ts:34. Publishing `_I<NodeID>` (the previous bug)
 	// makes the bridge invisible to the controller's post-CASE
 	// fabric scan `_I<myCompressedFabric>._sub._matter._tcp.local`
@@ -467,7 +467,7 @@ func TestBuildCommissionableService_PairingHint_NonZero_SetsPH(t *testing.T) {
 }
 
 // TestBuildCommissionableService_PairingHint_Zero_EmitsDefault verifies
-// that Hints=0 emits PH=PairingHintDefault (0x21) matching
+// that Hints=0 emits PH=PairingHintsDefault (0x21) matching
 // matter.js CommissionableMdnsAdvertisement.ts DEFAULT_PAIRING_HINT.
 // The old behaviour suppressed PH=0; the new behaviour always emits PH
 // (defaulting to 0x21 = 33 when unset).
@@ -479,11 +479,11 @@ func TestBuildCommissionableService_PairingHint_Zero_EmitsDefault(t *testing.T) 
 	if !hasTXTKey(svc, "PH") {
 		t.Fatal("expected PH key to be emitted with default when Hints is 0")
 	}
-	assertTXTValue(t, svc, "PH", strconv.FormatUint(uint64(mdns.PairingHintDefault), 10))
+	assertTXTValue(t, svc, "PH", strconv.FormatUint(uint64(mdns.PairingHintsDefault), 10))
 }
 
 // TestPairingHintDefault_MatchesMatterJS pins the numeric value of
-// [mdns.PairingHintDefault] to matter.js's DEFAULT_PAIRING_HINT
+// [mdns.PairingHintsDefault] to matter.js's DEFAULT_PAIRING_HINT
 // (packages/protocol/src/mdns/MdnsConsts.ts:15-18 —
 // { powerCycle: true, deviceManual: true }). Per
 // packages/protocol/src/advertisement/PairingHintBitmap.ts, powerCycle
@@ -496,9 +496,9 @@ func TestPairingHintDefault_MatchesMatterJS(t *testing.T) {
 	t.Parallel()
 	const wantPowerCycle = 1 << 0
 	const wantDeviceManual = 1 << 5
-	want := uint16(wantPowerCycle | wantDeviceManual)
-	if mdns.PairingHintDefault != want {
-		t.Fatalf("PairingHintDefault = 0x%02X, want 0x%02X (powerCycle|deviceManual)", mdns.PairingHintDefault, want)
+	want := mdns.PairingHints(wantPowerCycle | wantDeviceManual)
+	if mdns.PairingHintsDefault != want {
+		t.Fatalf("PairingHintsDefault = 0x%02X, want 0x%02X (powerCycle|deviceManual)", mdns.PairingHintsDefault, want)
 	}
 }
 
@@ -523,8 +523,8 @@ func TestBuildCommissionableService_Subtypes(t *testing.T) {
 		"_L2652": false,
 		"_S10":   false,
 		"_V4660": false,
-		"_CM":    false, // commissioning-mode subtype per §4.3.1.5.3
-		"_T14":   false, // device-type subtype per §4.3.1.5.4 (0x000E = 14)
+		"_CM":    false, // commissioning-mode subtype per §4.3.1.3
+		"_T14":   false, // device-type subtype per §4.3.1.3 (0x000E = 14)
 	}
 	for _, s := range svc.Subtypes {
 		if _, ok := want[s]; ok {
@@ -683,7 +683,7 @@ func TestBuildCommissionableService_RotatingID_Empty_NoRI(t *testing.T) {
 // TestBuildCommissionableService_ICD_Emitted verifies that a non-nil ICD
 // pointer emits the `ICD` TXT key.
 // Mirrors matter.js MdnsAdvertisement.ts:218 at
-// db91886c.
+// effbe2151.
 func TestBuildCommissionableService_ICD_Emitted(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
@@ -803,10 +803,10 @@ func TestBuildCommissionableService_SII_SAI_Floor(t *testing.T) {
 		t.Errorf("SAI = %q — commissionable zero should default to 300", m["SAI"])
 	}
 	if m["SII"] != "500" {
-		t.Errorf("SII = %q, want 500 (matter.js SessionIntervals idle default, §4.3.1.6)", m["SII"])
+		t.Errorf("SII = %q, want 500 (matter.js SessionIntervals idle default, §4.3.4)", m["SII"])
 	}
 	if m["SAI"] != "300" {
-		t.Errorf("SAI = %q, want 300 (commissionable default per §4.3.1.6)", m["SAI"])
+		t.Errorf("SAI = %q, want 300 (commissionable default per §4.3.4)", m["SAI"])
 	}
 }
 

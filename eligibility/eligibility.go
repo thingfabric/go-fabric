@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package eligibility answers two Matter-side questions that every host
 // bridging to Matter has to answer the same way: what will Matter make

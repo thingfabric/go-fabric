@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -35,14 +35,14 @@ import (
 // one-node controller receives it (matterjs-server ControllerNode.ts:147,
 // ControllerCommandHandler.ts:768-771 at 0bd06f2) and as chip's camera-app
 // sends it on the newest live session with the peer
-// (OperationalSessionSetup.cpp:75-96 at 6170af84).
+// (OperationalSessionSetup.cpp:75-94 at 043d5633).
 func TestControllerServesTheCameraRequestor(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})
 	port := &testCameraPort{offered: make(chan wpdef.OfferArgs, 1)}
 	cam := newTestCamera(t, port)
 	// The SDP travels over TCP: a large-message command requires it
-	// (ClientInteraction.ts:1259 at db91886c), and a requestor refuses one
+	// (ClientInteraction.ts:1260 at effbe2151), and a requestor refuses one
 	// on any other session (InvalidTransportType). matterjs-server runs its
 	// controller with TCP (ControllerNode.ts:113-114 at 0bd06f2). Both take
 	// both roles: the controller opens TCP for its ProvideOffer, the camera
@@ -78,7 +78,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, ok := dev.EndpointOf("camera")
@@ -165,7 +165,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	// answers the controller's operational record, the controller's CASE
 	// responder takes the session, and the Answer arrives on it — chip's
 	// camera-app fallback (OperationalSessionSetup.cpp:119,:138-142 at
-	// 6170af84). The provider keeps its session table across the restart,
+	// 043d5633). The provider keeps its session table across the restart,
 	// as the test holds the device's servers.
 	run(n.Disable)
 	run(dev.Restart)
@@ -213,7 +213,7 @@ func newTestCamera(t *testing.T, port *testCameraPort) *device.Camera {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				// The state device.New requires (decision 17), matter.js's
 				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at db91886c).
+				// :162, :166 at effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},

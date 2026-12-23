@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo
 
@@ -49,11 +49,11 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 		cfg.PresetStore = store
 	})
 	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
-	atomicAs(t, s, atomicBeginWrite, both)
+	atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets())
 	stage(t, s, tdef.AttrSchedules, s.Schedules()) // keeps built-in 01
 	done := make(chan tdef.AtomicResponse, 1)
-	go func() { done <- atomicAs(t, s, atomicCommitWrite, both) }()
+	go func() { done <- atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both) }()
 	<-store.entered
 	// The same peer, while the commit saves the Presets: a list that
 	// drops the built-in schedule.

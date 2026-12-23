@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -15,7 +15,7 @@ import (
 // cluster/specserver/typed.go and cluster/specserver/wrapper.go.
 //
 // Server.Set takes a Patch: the fields set, the others left. Mirrors
-// matter.js packages/node/src/endpoint/Endpoint.ts:260-266 at db91886c
+// matter.js packages/node/src/endpoint/Endpoint.ts:260-266 at effbe2151
 // (`set`, a
 // patch of the behaviors' state applied in one transaction, an error
 // leaving no change): specserver.Server.SetAttributes checks every value before
@@ -26,7 +26,7 @@ import (
 // packages/node/src/behavior/state/managed/Datasource.ts:302 (Events, the
 // per-attribute `$Changed` observables emitted after a change commits) and
 // :1702-1708 (each emitted with the new value, the old one and the session
-// that made the change) at db91886c, delivered through the server's
+// that made the change) at effbe2151, delivered through the server's
 // contract.AttributeChangeNotifier or contract.ChangeNotifier.
 // Server.OnChangedAsync queues the same call on the device's goroutine.
 //
@@ -37,7 +37,7 @@ import (
 // Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1381-1418
 // (preCommit, which emits `$Changing` with the new and old value before a
 // change commits; only for a returned change, :1405-1408, and a deep-equal
-// value is none, :1615-1617, at db91886c) and
+// value is none, :1615-1617, at effbe2151) and
 // packages/general/src/transaction/Participant.ts:16-23
 // (a preCommit failure rolls the transaction back). matter.js fires
 // `$Changing` for every change in the transaction; the hull vetoes the
@@ -46,7 +46,7 @@ import (
 //
 // Server.Handle<Command> registers a typed handler for a request command.
 // Mirrors matter.js packages/node/src/devices/on-off-light.ts:48-100 at
-// db91886c
+// effbe2151
 // (OnOffServer and the other requirement behaviors a device type names,
 // which an application extends to override a command method with the
 // command's typed request and response).
@@ -169,7 +169,7 @@ func (g *generator) server() ([]byte, error) {
 		return g.stateOnly(fields, omitted)
 	}
 	w := &writer{}
-	w.WriteString(header)
+	w.WriteString(serverHeader(ports[c.Name].chip))
 	w.p("package %s", g.pkg)
 	w.p("")
 	w.p("import (")

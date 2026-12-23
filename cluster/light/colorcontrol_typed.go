@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package light
 
@@ -36,8 +36,8 @@ var (
 // no write veto runs. A colour state set while a transition or colour
 // loop runs does not stop it: its next step overwrites the value, as
 // matter.js's next step overwrites a state write
-// (packages/node/src/behavior/Transitions.ts:455-534, :537-574; matter.js
-// ends it only when the written value equals its target, :659-693
+// (packages/node/src/behavior/Transitions.ts:657-749, :755-803 at effbe2151; matter.js
+// ends it only when the written value equals its target, :926-957
 // #instrumentProperty, not mirrored, as on [ColorControlServer.Set]), and a
 // command whose writers are running does not store its own colour over
 // the host's (as [ColorControlServer.Set]). ColorMode and

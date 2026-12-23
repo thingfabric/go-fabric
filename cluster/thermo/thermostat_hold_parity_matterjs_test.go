@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // TemperatureSetpointHold, TemperatureSetpointHoldDuration and
 // ThermostatRunningState, the optional attributes a week-program
-// thermostat serves (issue #273, brief CO PR 1). matter.js at db91886c
+// thermostat serves (issue #273, brief CO PR 1). matter.js at effbe2151
 // serves them as plain state: #setupThermostatLogic initialises
 // temperatureSetpointHoldDuration to null when temperatureSetpointHold is
-// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:859-863),
-// leaves setpointHoldExpiryTimestamp unset (:866-873) and does not react to
-// a hold change (:875, the reactor commented out). connectedhomeip gives
-// the three no behaviour either (src/app/clusters/thermostat-server/
-// ThermostatClusterBase.cpp:357-362 at 043d5633: optional attributes
-// only). The hold write reaching the host through the Sink is this
-// module's port.
+// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855),
+// leaves setpointHoldExpiryTimestamp unset (:858-865) and does not react to
+// a hold change (:867, the reactor commented out). connectedhomeip hands a
+// write of the hold or its duration to a hold delegate
+// (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:71-114 at
+// 043d5633) and takes ThermostatRunningState from its delegate
+// (ThermostatClusterBase.cpp:276-288). The hold write reaching the host
+// through the Sink follows that delegate.
 package thermo_test
 
 import (
@@ -80,9 +81,9 @@ func (r *holdChangeRecorder) attrs(origin contract.Origin) []datatype.AttributeI
 // none of the optional attributes is served; with the hold the server
 // serves it and its duration, null. matter.js sets
 // temperatureSetpointHoldDuration to null when the hold is present
-// (ThermostatServer.ts:365-369), and ValidatedElements.ts:252 counts a
+// (ThermostatServer.ts:851-855), and ValidatedElements.ts:252 counts a
 // defined state as implemented. SetpointHoldExpiryTimestamp is not
-// served (left unset, :372-379); with the running
+// served (left unset, ThermostatServer.ts:858-866); with the running
 // state ThermostatRunningState.
 func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 	t.Parallel()
@@ -148,7 +149,7 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 // TestTemperatureSetpointHoldWriteGoesThroughTheSink: a controller's hold
 // write reaches the Sink before it is stored and is reported as the
 // controller's write; the same value again is no change and does not call
-// the Sink (Datasource.ts:1692-1697 at db91886c). matter.js stores the hold
+// the Sink (Datasource.ts:1692-1697 at effbe2151). matter.js stores the hold
 // only (ThermostatServer.ts:381) — the Sink call is this module's port.
 func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
@@ -237,7 +238,7 @@ func TestTemperatureSetpointHoldWriteChecks(t *testing.T) {
 // TestTemperatureSetpointHoldDurationIsPlainState: the duration is stored
 // as written, null included, within "max 1440", without the Sink and
 // without a hold timer (matter.js #handleTemperatureSetpointHoldChange is
-// commented out, ThermostatServer.ts:381-386).
+// commented out, ThermostatServer.ts:867-872).
 func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}

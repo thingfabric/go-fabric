@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -27,13 +28,13 @@ import (
 
 type fakeInterfaces struct {
 	mu   sync.Mutex
-	list []NetworkInterfaceStruct
+	list spec.List[gendiagdef.NetworkInterface]
 }
 
-func (f *fakeInterfaces) get() []NetworkInterfaceStruct {
+func (f *fakeInterfaces) get() spec.List[gendiagdef.NetworkInterface] {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make([]NetworkInterfaceStruct, len(f.list))
+	out := make(spec.List[gendiagdef.NetworkInterface], len(f.list))
 	for i, e := range f.list {
 		e.IPv6Addresses = append([][]byte(nil), e.IPv6Addresses...)
 		out[i] = e
@@ -59,8 +60,8 @@ func networkInterfacesDeviceWith(t *testing.T, cfg GeneralDiagnosticsConfig) (*G
 	clk := clocktest.New(time.Unix(1_000_000, 0))
 	cfg.BootReason, cfg.Clock = gendiagdef.BootReasonPowerOnReboot, clk
 	g := mustNew(NewGeneralDiagnostics(cfg))
-	ifaces := &fakeInterfaces{list: []NetworkInterfaceStruct{{
-		Name: "eth0", IsOperational: true, InterfaceType: gendiagdef.InterfaceTypeEthernet,
+	ifaces := &fakeInterfaces{list: spec.List[gendiagdef.NetworkInterface]{{
+		Name: "eth0", IsOperational: true, Type: gendiagdef.InterfaceTypeEthernet,
 		HardwareAddress: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01},
 		IPv4Addresses:   [][]byte{net.ParseIP("10.0.0.2").To4()},
 		IPv6Addresses:   [][]byte{net.ParseIP("fe80::1").To16()},
@@ -75,7 +76,7 @@ func ipv6Count(t *testing.T, g *GeneralDiagnostics) int {
 	if !ok {
 		t.Fatal("NetworkInterfaces is not served")
 	}
-	return len(v.([]NetworkInterfaceStruct)[0].IPv6Addresses)
+	return len(v.(spec.List[gendiagdef.NetworkInterface])[0].IPv6Addresses)
 }
 
 // TestGeneralDiagnosticsNetworkInterfaces: an address change reaches a
@@ -163,28 +164,28 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 // TestGeneralDiagnosticsNetworkInterfacesSelection: matter.js filters the
 // unassigned MAC, puts the operational interfaces first, serves at most 8
 // and adds no entry of its own (GeneralDiagnosticsServer.ts:505-518 at
-// db91886c; the model's "max 8", general-diagnostics.element.ts:27).
+// effbe2151; the model's "max 8", general-diagnostics.element.ts:27).
 func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 	t.Parallel()
 
-	iface := func(name string, operational bool, lastMACByte byte) NetworkInterfaceStruct {
-		return NetworkInterfaceStruct{
-			Name: name, IsOperational: operational, InterfaceType: gendiagdef.InterfaceTypeEthernet,
+	iface := func(name string, operational bool, lastMACByte byte) gendiagdef.NetworkInterface {
+		return gendiagdef.NetworkInterface{
+			Name: name, IsOperational: operational, Type: gendiagdef.InterfaceTypeEthernet,
 			HardwareAddress: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, lastMACByte},
 			IPv6Addresses:   [][]byte{net.ParseIP("fe80::1").To16()},
 		}
 	}
-	read := func(t *testing.T, candidates []NetworkInterfaceStruct) []string {
+	read := func(t *testing.T, candidates spec.List[gendiagdef.NetworkInterface]) []string {
 		t.Helper()
 		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
-		g.interfaces = func() []NetworkInterfaceStruct { return candidates }
+		g.interfaces = func() spec.List[gendiagdef.NetworkInterface] { return candidates }
 		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
-		list, ok := v.([]NetworkInterfaceStruct)
+		list, ok := v.(spec.List[gendiagdef.NetworkInterface])
 		if !ok || list == nil {
-			t.Fatalf("NetworkInterfaces = %#v, want a non-nil []NetworkInterfaceStruct", v)
+			t.Fatalf("NetworkInterfaces = %#v, want a non-nil spec.List[gendiagdef.NetworkInterface]", v)
 		}
 		names := make([]string, 0, len(list))
 		for _, e := range list {
@@ -195,7 +196,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 
 	t.Run("five interfaces are five entries", func(t *testing.T) {
 		t.Parallel()
-		in := make([]NetworkInterfaceStruct, 0, 5)
+		in := make(spec.List[gendiagdef.NetworkInterface], 0, 5)
 		for i := range 5 {
 			in = append(in, iface(fmt.Sprintf("eth%d", i), true, byte(i+1)))
 		}
@@ -206,7 +207,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 
 	t.Run("the list ends after eight entries", func(t *testing.T) {
 		t.Parallel()
-		in := make([]NetworkInterfaceStruct, 0, 10)
+		in := make(spec.List[gendiagdef.NetworkInterface], 0, 10)
 		for i := range 10 {
 			in = append(in, iface(fmt.Sprintf("eth%d", i), true, byte(i+1)))
 		}
@@ -217,7 +218,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 
 	t.Run("operational interfaces come first, in their listed order", func(t *testing.T) {
 		t.Parallel()
-		in := []NetworkInterfaceStruct{
+		in := spec.List[gendiagdef.NetworkInterface]{
 			iface("down0", false, 1), iface("up0", true, 2), iface("down1", false, 3), iface("up1", true, 4),
 		}
 		if got, want := read(t, in), []string{"up0", "up1", "down0", "down1"}; !slices.Equal(got, want) {
@@ -239,7 +240,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 		t.Parallel()
 		unassigned := iface("tun0", true, 0)
 		unassigned.HardwareAddress = make([]byte, 6)
-		if got, want := read(t, []NetworkInterfaceStruct{unassigned, iface("eth0", true, 1)}), []string{"eth0"}; !slices.Equal(got, want) {
+		if got, want := read(t, spec.List[gendiagdef.NetworkInterface]{unassigned, iface("eth0", true, 1)}), []string{"eth0"}; !slices.Equal(got, want) {
 			t.Errorf("NetworkInterfaces %v, want %v", got, want)
 		}
 	})
@@ -248,7 +249,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 		t.Parallel()
 		unassigned := iface("tun0", true, 0)
 		unassigned.HardwareAddress = make([]byte, 6)
-		for name, in := range map[string][]NetworkInterfaceStruct{
+		for name, in := range map[string]spec.List[gendiagdef.NetworkInterface]{
 			"none": nil, "only the unassigned MAC": {unassigned},
 		} {
 			if got := read(t, in); len(got) != 0 {
@@ -273,20 +274,20 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 // the rule.
 func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 	t.Parallel()
-	read := func(t *testing.T, g *GeneralDiagnostics) []NetworkInterfaceStruct {
+	read := func(t *testing.T, g *GeneralDiagnostics) spec.List[gendiagdef.NetworkInterface] {
 		t.Helper()
 		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
-		return v.([]NetworkInterfaceStruct)
+		return v.(spec.List[gendiagdef.NetworkInterface])
 	}
 
 	t.Run("by default every entry is Ethernet and operational", func(t *testing.T) {
 		t.Parallel()
 		for _, e := range read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))) {
-			if e.InterfaceType != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
-				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.InterfaceType, e.IsOperational)
+			if e.Type != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
+				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.Type, e.IsOperational)
 			}
 		}
 	})
@@ -306,8 +307,8 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 			t.Errorf("first entry %v, want the advertised %q first", list, advertised)
 		}
 		for _, e := range list {
-			if e.InterfaceType != gendiagdef.InterfaceTypeWiFi || e.IsOperational != (e.Name == advertised) {
-				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, operational only for %q", e.Name, e.InterfaceType, e.IsOperational, advertised)
+			if e.Type != gendiagdef.InterfaceTypeWiFi || e.IsOperational != (e.Name == advertised) {
+				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, operational only for %q", e.Name, e.Type, e.IsOperational, advertised)
 			}
 		}
 	})

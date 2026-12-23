@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // CameraAvSettingsUserLevelManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-settings-user-level-management-server/tests/
-// TestCameraAvSettingsUserLevelManagementCluster.cpp at 6170af84, by
-// meaning. chip's fixture (:99-123) is every feature with five presets on
-// a delegate that accepts everything (:55-97, mockPTZ); chip's
+// TestCameraAvSettingsUserLevelManagementCluster.cpp by meaning, the
+// line numbers at 043d5633. chip's
+// fixture (TestCameraAvSettingsUserLevelManagementCluster.cpp:108-132) is every feature with five presets on a delegate that
+// accepts everything (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106,
+// MockCameraAvSettingsUserLevelManagementDelegate, here mockPTZ); chip's
 // HandleMPTZ… calls are the server's MatterInvoke, chip's
 // OnPhysicalMovementComplete the server's PhysicalMovementComplete, and a
 // Shutdown and Startup over the same storage a new server built from the
 // state the host persisted (cluster/camera doc, Persistence).
 //
 // Not ported: the four TestMigrateCameraAvSettingsUserLevelManagementMigration
-// cases (:885-1035, MigratesMPTZPositionTlv, MigratesMPTZPresetsTlv,
+// cases (TestCameraAvSettingsUserLevelManagementCluster.cpp:1251-1448, MigratesMPTZPositionTlv, MigratesMPTZPresetsTlv,
 // MigratesDPTZStreamsTlv, OldDataDeletedAfterMigration) — they test chip's
 // move from its SafeAttributePersistenceProvider to the attribute storage,
 // a storage layout this module never had.
@@ -35,7 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// mockPTZ is MockCameraAvSettingsUserLevelManagementDelegate (:55-97):
+// mockPTZ is MockCameraAvSettingsUserLevelManagementDelegate (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106):
 // every movement, preset and viewport change succeeds.
 type mockPTZ struct{ moves []avdef.MPTZStruct }
 
@@ -63,7 +65,7 @@ func (*mockPTZ) DptzRelativeMove(context.Context, avdef.DptzRelativeMoveRequest)
 	return avdef.ViewportStruct{}, nil
 }
 
-const testMaxPresets uint8 = 5 // :53
+const testMaxPresets uint8 = 5 // TestCameraAvSettingsUserLevelManagementCluster.cpp:56
 
 const allFeatures = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt |
 	avdef.FeatureMechanicalZoom | avdef.FeatureMechanicalPresets
@@ -142,7 +144,7 @@ func streamsOf(t *testing.T, a *camera.AvSettings) []avdef.DPTZStruct {
 	return readAv[spec.List[avdef.DPTZStruct]](t, a, avdef.AttrDptzStreams)
 }
 
-// The mid-points of :223-225: pan 180, tilt 180, zoom 49.
+// The mid-points of TestCameraAvSettingsUserLevelManagementCluster.cpp:239-241: pan 180, tilt 180, zoom 49.
 var (
 	testPan  = (camera.PanMaxMaxValue - camera.PanMinMinValue) / 2
 	testTilt = (camera.TiltMaxMaxValue - camera.TiltMinMinValue) / 2
@@ -164,10 +166,10 @@ func savePreset(t *testing.T, a *camera.AvSettings, id uint8, name string) {
 	}
 }
 
-var fullHD = avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1920, Y2: 1080} // :586
+var fullHD = avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1920, Y2: 1080} // TestCameraAvSettingsUserLevelManagementCluster.cpp:952
 
 func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one subtest per chip TEST_F
-	t.Run("TestAttributes", func(t *testing.T) { // :125-140
+	t.Run("TestAttributes", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:134-149
 		a := newAvSettings(t)
 		for _, id := range []datatype.AttributeID{
 			avdef.AttrMptzPosition, avdef.AttrMaxPresets, avdef.AttrMptzPresets, avdef.AttrDptzStreams, avdef.AttrZoomMax,
@@ -178,7 +180,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			}
 		}
 	})
-	t.Run("TestCommands", func(t *testing.T) { // :142-154
+	t.Run("TestCommands", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:151-170
 		want := []datatype.CommandID{
 			avdef.CmdMptzSetPosition, avdef.CmdMptzRelativeMove, avdef.CmdMptzMoveToPreset, avdef.CmdMptzSavePreset,
 			avdef.CmdMptzRemovePreset, avdef.CmdDptzSetViewport, avdef.CmdDptzRelativeMove,
@@ -187,7 +189,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatalf("accepted %v, want %v", got, want)
 		}
 	})
-	t.Run("ReadAllAttributesWithClusterTesterTest", func(t *testing.T) { // :156-213
+	t.Run("ReadAllAttributesWithClusterTesterTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:172-229
 		a := newAvSettings(t)
 		if got := readAv[uint8](t, a, avdef.AttrMaxPresets); got != testMaxPresets {
 			t.Fatalf("MaxPresets %d", got)
@@ -211,7 +213,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatal("presets or streams at start-up")
 		}
 	})
-	t.Run("ExecuteMPTZSetPositionCommandTest", func(t *testing.T) { // :215-263
+	t.Run("ExecuteMPTZSetPositionCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:231-279
 		a := newAvSettings(t)
 		setPosition(t, a)
 		wantMovement(t, a, avdef.PhysicalMovementMoving)
@@ -219,7 +221,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		wantPosition(t, a, testPan, testTilt, testZoom)
 		wantMovement(t, a, avdef.PhysicalMovementIdle)
 	})
-	t.Run("ExecuteMPTZRelativeMoveCommandTest", func(t *testing.T) { // :265-315
+	t.Run("ExecuteMPTZRelativeMoveCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:281-331
 		a := newAvSettings(t)
 		start := readAv[avdef.MPTZStruct](t, a, avdef.AttrMptzPosition)
 		dp, dt, dz := int16(10), int16(10), int8(10)
@@ -231,7 +233,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		wantPosition(t, a, *start.Pan+dp, *start.Tilt+dt, *start.Zoom+uint8(dz))
 		wantMovement(t, a, avdef.PhysicalMovementIdle)
 	})
-	t.Run("ExecuteMPTZSavePresetCommandTest", func(t *testing.T) { // :317-367
+	t.Run("ExecuteMPTZSavePresetCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:333-383
 		a := newAvSettings(t)
 		if len(presetsOf(t, a)) != 0 {
 			t.Fatal("presets at start-up")
@@ -241,11 +243,11 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		if len(got) != 1 || got[0].Name != "DefaultPreset" || got[0].PresetId != 2 {
 			t.Fatalf("MPTZPresets %+v", got)
 		}
-		if id := a.NextPresetID(); id != 1 { // :365-366
+		if id := a.NextPresetID(); id != 1 { // TestCameraAvSettingsUserLevelManagementCluster.cpp:381-382
 			t.Fatalf("next preset id %d, want 1", id)
 		}
 	})
-	t.Run("ExecuteMPTZMoveToPresetCommandTest", func(t *testing.T) { // :369-495
+	t.Run("ExecuteMPTZMoveToPresetCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:735-861
 		a := newAvSettings(t)
 		move := avdef.MptzMoveToPresetRequest{PresetId: 2}
 		if got := statusOf(invokeAv(a, avdef.CmdMptzMoveToPreset, move)); got != contract.StatusNotFound {
@@ -264,7 +266,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		wantMovement(t, a, avdef.PhysicalMovementIdle)
 		wantPosition(t, a, *preset.Pan, *preset.Tilt, *preset.Zoom)
 	})
-	t.Run("ExecuteMPTZRemovePresetCommandTest", func(t *testing.T) { // :497-568
+	t.Run("ExecuteMPTZRemovePresetCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:863-934
 		a := newAvSettings(t)
 		remove := avdef.MptzRemovePresetRequest{PresetId: 2}
 		if got := statusOf(invokeAv(a, avdef.CmdMptzRemovePreset, remove)); got != contract.StatusNotFound {
@@ -281,7 +283,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatal("preset not removed")
 		}
 	})
-	t.Run("ExecuteDPTZSetViewportCommandTest", func(t *testing.T) { // :570-647
+	t.Run("ExecuteDPTZSetViewportCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:936-1013
 		a := newAvSettings(t)
 		req := avdef.DptzSetViewportRequest{VideoStreamId: 1, Viewport: fullHD}
 		if got := statusOf(invokeAv(a, avdef.CmdDptzSetViewport, req)); got != contract.StatusNotFound {
@@ -291,7 +293,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		if got := streamsOf(t, a); len(got) != 1 || got[0] != (avdef.DPTZStruct{VideoStreamId: 1, Viewport: fullHD}) {
 			t.Fatalf("DPTZStreams %+v", got)
 		}
-		hd := avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1280, Y2: 720} // :620
+		hd := avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1280, Y2: 720} // TestCameraAvSettingsUserLevelManagementCluster.cpp:986
 		req.Viewport = hd
 		if err := invokeAv(a, avdef.CmdDptzSetViewport, req); err != nil {
 			t.Fatal(err)
@@ -300,7 +302,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatalf("DPTZStreams %+v", got)
 		}
 	})
-	t.Run("ExecuteDPTZRelativeMoveCommandTest", func(t *testing.T) { // :649-719
+	t.Run("ExecuteDPTZRelativeMoveCommandTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:1015-1085
 		a := newAvSettings(t)
 		dx, dy, dz, dzFail := int16(100), int16(100), int8(-50), int8(120)
 		req := avdef.DptzRelativeMoveRequest{VideoStreamId: 1, DeltaX: &dx, DeltaY: &dy, ZoomDelta: &dz}
@@ -316,14 +318,14 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			t.Fatalf("RelativeMove with ZoomDelta 120: %s", got)
 		}
 	})
-	t.Run("ExecuteMPTZPositionPersistenceTest", func(t *testing.T) { // :721-753
+	t.Run("ExecuteMPTZPositionPersistenceTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:1087-1119
 		a := newAvSettings(t)
 		pan, tilt, zoom := testPan, testTilt, testZoom
 		a.SetPosition(context.Background(), &pan, &tilt, &zoom)
 		wantPosition(t, a, testPan, testTilt, testZoom)
 		wantPosition(t, restart(t, a), testPan, testTilt, testZoom)
 	})
-	t.Run("ExecuteMPTZPresetsPersistenceTest", func(t *testing.T) { // :755-823
+	t.Run("ExecuteMPTZPresetsPersistenceTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:1121-1189
 		a := newAvSettings(t)
 		savePreset(t, a, 2, "DefaultPreset")
 		check := func(got []avdef.MPTZPresetStruct) {
@@ -339,7 +341,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		check(presetsOf(t, a))
 		check(presetsOf(t, restart(t, a)))
 	})
-	t.Run("ExecuteDPTZStreamsPersistenceTest", func(t *testing.T) { // :825-879
+	t.Run("ExecuteDPTZStreamsPersistenceTest", func(t *testing.T) { // TestCameraAvSettingsUserLevelManagementCluster.cpp:1191-1245
 		a := newAvSettings(t)
 		a.AddMoveCapableVideoStream(context.Background(), 1, fullHD)
 		want := []avdef.DPTZStruct{{VideoStreamId: 1, Viewport: fullHD}}
@@ -352,13 +354,14 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 	})
 }
 
-// TestAvSettingsRules holds chip's rules no chip test case reaches: the
-// feature gates and limits of MPTZSetPosition (:733-780), BUSY while a
-// movement runs (:788), the clamp of MPTZRelativeMove (:849-857), the
-// preset id range and RESOURCE_EXHAUSTED (:1044, :1068), the next free
-// preset id (:593-629) and its start past a restored preset
-// (skipTakenPresetID), a failed movement (:1276-1283), the start-up
-// feature check (:59-64) and the ports a feature needs.
+// TestAvSettingsRules holds chip's rules no case of that file reaches
+// (CameraAvSettingsUserLevelManagementLogic.cpp at 043d5633): the feature
+// gates and limits of MPTZSetPosition (CameraAvSettingsUserLevelManagementLogic.cpp:739-786), BUSY while a
+// movement runs (CameraAvSettingsUserLevelManagementLogic.cpp:794), the clamp of MPTZRelativeMove (CameraAvSettingsUserLevelManagementLogic.cpp:855-863), the
+// preset id range and RESOURCE_EXHAUSTED (CameraAvSettingsUserLevelManagementLogic.cpp:1054, CameraAvSettingsUserLevelManagementLogic.cpp:1078), the next free
+// preset id (CameraAvSettingsUserLevelManagementLogic.cpp:599-635) and its start past a restored preset
+// (skipTakenPresetID), a failed movement (CameraAvSettingsUserLevelManagementLogic.cpp:1286-1293), the start-up
+// feature check (CameraAvSettingsUserLevelManagementLogic.cpp:59-64) and the ports a feature needs.
 func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	t.Run("MPTZSetPosition", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = avdef.FeatureMechanicalPan })

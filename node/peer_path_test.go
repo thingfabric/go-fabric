@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -221,7 +221,7 @@ func TestPeerPathConcurrentSignalsShareOneHandshake(t *testing.T) {
 // not cover (GeneralCommissioning.ArmFailSafe, Administer) is refused
 // UnsupportedAccess on that session as on the server stack (review II,
 // Fable P-9; matter.js serves every session of the node whoever opened it,
-// ExchangeManager.ts:330, :440, :457-461 at db91886c).
+// ExchangeManager.ts:330, :440, :457-461 at effbe2151).
 func TestPeerPathServedOnTheRequestorsOwnSession(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)

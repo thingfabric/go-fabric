@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -28,7 +28,7 @@ func otaU5BDXAdmits(t *testing.T, f *otaFixture, designator bdx.FileDesignator) 
 		f.bdx.HandleExchange(context.Background(), peer,
 			bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
-	m := bdx.NewMessenger(req, 5*time.Second)
+	m := bdx.NewMessenger(req, nil, 5*time.Second)
 	_, _, err := m.Next(context.Background(), bdx.MessageReceiveAccept)
 	if err == nil {
 		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: peer.FabricIndex, NodeID: peer.NodeID}, otaScope, true)

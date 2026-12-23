@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -78,7 +78,7 @@ func booleanFieldRequest(t *testing.T, msg, bad string) []byte {
 // booleanFieldCases is every boolean field of the four request decoders:
 // TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39,
 // TlvInvokeRequest.ts:23, :30, TlvWriteRequest.ts:22, :29, :33,
-// TlvAttributePath.ts:21 and TlvEventPath.ts:22 at db91886c, each a
+// TlvAttributePath.ts:21 and TlvEventPath.ts:22 at effbe2151, each a
 // TlvBoolean.
 var booleanFieldCases = []struct{ msg, field string }{
 	{"invoke", "SuppressResponse"},
@@ -114,11 +114,11 @@ func decodeBooleanFieldRequest(msg string, data []byte) error {
 // TestRequestBooleanFieldOfAnotherTypeFailsTheDecode: a boolean request
 // field that carries another TLV type fails the decode with an error that
 // names no status, so the bridge answers it FAILURE, never reads it as
-// false. Mirrors matter.js at db91886c: TlvBoolean.ts:22-24 throws
+// false. Mirrors matter.js at effbe2151: TlvBoolean.ts:22-24 throws
 // UnexpectedDataError for a non-boolean element, and
 // InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:345) answers
-// an error that carries no status with Status.Failure (:426-461), as
+// (packages/protocol/src/interaction/InteractionMessenger.ts:358) answers
+// an error that carries no status with Status.Failure (:439-474), as
 // SuppressResponseTest.ts:395 asserts for SuppressResponse. The
 // well-formed request of each message decodes (the control).
 func TestRequestBooleanFieldOfAnotherTypeFailsTheDecode(t *testing.T) {

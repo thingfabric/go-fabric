@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -19,6 +20,7 @@ import (
 // fabricACLStore is an ACL store that keeps every fabric's list apart, as
 // the module's store does (store/acl.go ListACL by fabric index).
 type fabricACLStore struct {
+	noACLExtensions
 	mu    sync.Mutex
 	lists map[datatype.FabricIndex][]mstore.ACLEntry
 }
@@ -34,6 +36,16 @@ func (s *fabricACLStore) ReplaceACL(_ context.Context, fabric datatype.FabricInd
 	defer s.mu.Unlock()
 	s.lists[fabric] = append([]mstore.ACLEntry(nil), entries...)
 	return nil
+}
+
+func (s *fabricACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]mstore.FabricRecord, 0, len(s.lists))
+	for _, fabric := range slices.Sorted(maps.Keys(s.lists)) {
+		out = append(out, mstore.FabricRecord{FabricIndex: fabric})
+	}
+	return out, nil
 }
 
 // TestParityMatterJS_AccessControlEventTest ports matter.js
@@ -71,9 +83,9 @@ func TestParityMatterJS_AccessControlEventTest(t *testing.T) {
 		emitter.mu.Lock()
 		got := append([]recordedEvent(nil), emitter.events...)
 		emitter.mu.Unlock()
-		var removals []core.AccessControlEntryChangedEvent
+		var removals []acldef.AccessControlEntryChangedEvent
 		for _, ev := range got {
-			p, ok := ev.data.(core.AccessControlEntryChangedEvent)
+			p, ok := ev.data.(acldef.AccessControlEntryChangedEvent)
 			if !ok {
 				t.Fatalf("event data = %T", ev.data)
 			}
@@ -88,8 +100,8 @@ func TestParityMatterJS_AccessControlEventTest(t *testing.T) {
 		if r.FabricIndex != own {
 			t.Errorf("Removed FabricIndex = %d, want the writing fabric %d", r.FabricIndex, own)
 		}
-		lv := r.LatestValue
-		if lv == nil || lv.FabricIndex != own || lv.Privilege != 3 || lv.Subjects.Null || len(lv.Subjects.Value) != 1 || lv.Subjects.Value[0] != 0x10 {
+		lv := r.LatestValue.Value
+		if r.LatestValue.Null || lv.FabricIndex != own || lv.Privilege != 3 || lv.Subjects.Null || len(lv.Subjects.Value) != 1 || lv.Subjects.Value[0] != 0x10 {
 			t.Errorf("Removed LatestValue = %+v, want the fabric's Operate entry for subject 0x10", lv)
 		}
 		if l, _ := store.ListACL(context.Background(), other); len(l) != 2 {

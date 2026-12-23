@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package schema
 
@@ -12,7 +12,7 @@ import (
 // TestClusterName_KnownCluster verifies that ClusterName returns the
 // canonical matter.js name for a known cluster ID.
 //
-// Mirrors matter.js packages/model/src/standard/elements/OnOff.element.ts
+// Mirrors matter.js packages/model/src/standard/elements/on-off.element.ts:19
 // (cluster id 0x0006 → name "OnOff").
 func TestClusterName_KnownCluster(t *testing.T) {
 	t.Parallel()

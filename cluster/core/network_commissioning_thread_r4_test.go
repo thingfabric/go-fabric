@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -39,7 +39,7 @@ func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 			t.Fatal("the scan set no LastNetworkingStatus: the case does not hold its premise")
 		}
 		heard.take()
-		n.OnFailSafeExpired(ctx)
+		n.OnFailSafeExpired(ctx, 0)
 		for _, a := range last {
 			if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); v != nil {
 				t.Errorf("attribute 0x%04X = %v after the expiry with no network left, want null", a, v)
@@ -56,7 +56,7 @@ func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 		armed, crumbs := true, []uint64{}
 		n := newThreadNC(t, br, &armed, &crumbs)
 		heard := threadChangeListener(t, n)
-		n.OnFailSafeExpired(ctx)
+		n.OnFailSafeExpired(ctx, 0)
 		if got := heard.take(); slices.ContainsFunc(got, func(a datatype.AttributeID) bool { return slices.Contains(last, a) }) {
 			t.Errorf("an expiry over three null Last… attributes reported %v", got)
 		}

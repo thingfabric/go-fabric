@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -18,10 +18,9 @@ import (
 
 // Endpoint-number reservation per stable key (brief CK §2).
 //
-// matter.js reserves an endpoint number per endpoint store: "Each number
-// is reserved for one store. An installed endpoint keeps its number"
+// matter.js reserves an endpoint number per endpoint store
 // (packages/node/src/storage/server/ServerEndpointStores.ts:20-22 at
-// db91886c), a closed endpoint keeps its reservation
+// effbe2151): a closed endpoint keeps its reservation
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:67-69), an
 // endpoint that returns gets its stored number back
 // (ServerEndpointStores.ts:117-123), and only an erased store frees it
@@ -107,7 +106,7 @@ func (p persisted) release(ctx context.Context, key string) error {
 	// (packages/node/src/storage/EndpointStore.ts:149-151, erase() →
 	// storage.clearAll(), reached through ServerEndpointStore.ts:114-122)
 	// and a store that loses its number deletes the number key
-	// (ServerEndpointStore.ts:92-95), all at db91886c — and a blanked row
+	// (ServerEndpointStore.ts:92-95), all at effbe2151 — and a blanked row
 	// would stay in the table for every key ever reserved. release also
 	// runs for a returning key (Batch's opRelease), where matter.js has no
 	// counterpart row: the row is this module's own construct
@@ -280,9 +279,9 @@ func (a *Aggregator) forgetKeys(ctx context.Context, keys, keep []string) error 
 		}
 	}
 	released := len(errs) == 0
-	errs = append(errs, a.n.nonVolatile.forget(ctx, keys))
+	gone := slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return slices.Contains(keep, k) })
+	errs = append(errs, a.n.nonVolatile.forget(ctx, keys), a.n.dropTLSShares(ctx, gone))
 	if released {
-		gone := slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return slices.Contains(keep, k) })
 		errs = append(errs, a.removeRecords(ctx, "", gone))
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -462,7 +461,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 		if err := a.n.persisted.release(ctx, rec.Key.String()); err != nil {
 			errs = append(errs, err)
 		}
-		errs = append(errs, eps.RemoveEndpoint(ctx, rec.Key))
+		errs = append(errs, a.n.dropTLSShares(ctx, []string{rec.Key.String()}), eps.RemoveEndpoint(ctx, rec.Key))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("node: retire %s: %w", scope, err)
@@ -478,7 +477,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 // so the later Add starts from its declaration. It is the counterpart of
 // [Aggregator.Remove], which keeps them — matter.js's `delete()` beside
 // `close()` (endpoint/Endpoint.ts:961-966, `erase()` :953-956, `close()`
-// :998-1007 at db91886c; ServerEndpointInitializer.ts:59-65
+// :998-1007 at effbe2151; ServerEndpointInitializer.ts:59-65
 // eraseDescendant). A key no partition holds and nothing is stored for is
 // no error; a key another partition holds is [ErrUnknownKey], and so is a
 // part key another endpoint, of any partition, serves: the part is that
@@ -541,7 +540,7 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 //
 // matter.js has no such listing on its node or endpoint API: its holders
 // map is private (packages/node/src/storage/server/ServerEndpointStores.ts:26
-// at db91886c). Its storage layer's public visit (ServerEndpointStore.ts:
+// at effbe2151). Its storage layer's public visit (ServerEndpointStore.ts:
 // 59-64, reached through ServerNodeStore.endpointStores, ServerNodeStore.ts:
 // 82-84, and storeForEndpoint, ServerEndpointStores.ts:191-197; the classes
 // exported from packages/node/src/storage/index.ts:14-16) can walk the

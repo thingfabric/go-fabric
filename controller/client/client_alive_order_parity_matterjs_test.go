@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -27,7 +27,7 @@ import (
 // and its StartUp event — on the node's job queue, as matter.js's updated
 // iterates the whole mutate (drained queue, structural announcements,
 // delayed events) before it emits subscriptionAlive (NetworkClient.ts:179-190,
-// ClientStructure.ts:496-511 at db91886c). A consumer's batch end — the
+// ClientStructure.ts:496-511 at effbe2151). A consumer's batch end — the
 // camera service's sweep — relies on it (brief FP2 §2). The report's
 // Changed hook holds the queue; inline, the alive hook ran before the
 // report's StatusResponse while the report's hooks still waited. In a
@@ -119,7 +119,7 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 
 // TestSubscriptionAliveNotAfterStop: an alive hook queued behind a report
 // does not run once the node stopped meanwhile — matter.js asks isCurrent
-// after the drain (NetworkClient.ts:184-189 at db91886c). Run after the
+// after the drain (NetworkClient.ts:184-189 at effbe2151). Run after the
 // stop, it latched the fabric-label reconciliation of a stopped node.
 func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 	t.Parallel()
@@ -200,8 +200,8 @@ func waitGoneLive(t *testing.T, live *atomic.Bool) {
 // subscription going live runs after the priming report's hooks — here the
 // EndpointInstalled of an endpoint the priming report adds. matter.js goes
 // live only once the priming report's updated drained
-// (ClientInteraction.ts:1197-1198, SustainedSubscription.ts:224, :282 at
-// db91886c) and then emits alive (NetworkClient.ts:224-234). The priming
+// (ClientInteraction.ts:1198-1199, SustainedSubscription.ts:224, :282 at
+// effbe2151) and then emits alive (NetworkClient.ts:226-236). The priming
 // report's own alive has no subscription id yet, so the established alive
 // is the batch end of the priming report, and the only alive.
 func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
@@ -301,9 +301,9 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 
 // TestOneAlivePerSubscriptionGoingLive: a subscription going live emits
 // exactly one SubscriptionAlive. matter.js gates a report's alive on the
-// subscription id (NetworkClient.ts:179-191 at db91886c) and assigns the id
-// only after the priming report's updated returned (ClientInteraction.ts:1098
-// before :1101, SustainedSubscription.ts:224 before :226 at db91886c), so
+// subscription id (NetworkClient.ts:179-191 at effbe2151) and assigns the id
+// only after the priming report's updated returned (ClientInteraction.ts:1099
+// before :1102, SustainedSubscription.ts:224 before :226 at effbe2151), so
 // the priming report emits none and the going-live emission
 // (NetworkClient.ts:226-236) is the one. Deciding the priming report's alive
 // when its job ran, after the SubscribeResponse had set the id, emitted two

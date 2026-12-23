@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy
 
@@ -14,8 +14,8 @@ import (
 // topology, else its own clock's (clock.MatterTimeOf). connectedhomeip's
 // energy servers read the one system clock SetUTCTime sets, through
 // System::Clock::GetClock_MatterEpochS — DeviceEnergyManagement's
-// forecast and pause times (DeviceEnergyManagementCluster.cpp:449, :698 at
-// 6170af84), CommodityTariff's current day and period
+// forecast and pause times (DeviceEnergyManagementCluster.cpp:461, :710 at
+// 043d5633), CommodityTariff's current day and period
 // (commodity-tariff-server.cpp:928), EnergyEVSE's targets and session
 // times (src/system/SystemClock.cpp:284-306) — so after SetUTCTime a
 // controller reads one time from the node (issue 445). Each reads the time
@@ -37,7 +37,7 @@ func (n *nodeTime) AttachMatterTime(matterTime clock.MatterTime) {
 
 // MatterTimeChanged does nothing: the server reads the time when it needs
 // it (connectedhomeip's servers ask GetClock_MatterEpochS per command and
-// per timer, DeviceEnergyManagementCluster.cpp:449, :698 at 6170af84).
+// per timer, DeviceEnergyManagementCluster.cpp:461, :710 at 043d5633).
 func (n *nodeTime) MatterTimeChanged() {}
 
 // RequiresMatterTime is false: connectedhomeip's energy servers start

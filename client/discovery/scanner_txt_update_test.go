@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -63,7 +63,7 @@ func TestScanner_CachedInstanceFollowsChangedTXT(t *testing.T) {
 	waitFor(t, func() bool { return long.len() == 1 })
 	// The superseded record expires (cache flush, one second's grace).
 	clk.advance(n, 2*time.Second)
-	onLoop(t, n, func() {})
+	inTurn(t, n, func() {})
 
 	longCancel()
 	if got := <-longDone; len(got) != 1 || got[0].InstanceID != cInst || got[0].D != 3841 || len(got[0].Addresses) == 0 {
@@ -96,13 +96,13 @@ func TestScanner_CachedInstanceKeptOnInvalidTXT(t *testing.T) {
 	inject(t, conn, 0, nil, txtRR(cQ, 4500, true, newWindowTXT("3841")...))
 	waitFor(t, func() bool { return len(s.Discovered(ByLongDiscriminator(3841))) == 1 })
 	clk.advance(n, 2*time.Second)
-	onLoop(t, n, func() {})
+	inTurn(t, n, func() {})
 
 	clk.advance(n, time.Second)
 	inject(t, conn, 0, nil, txtRR(cQ, 4500, true, newWindowTXT("0abc")...))
 	waitFor(t, func() bool {
 		var ok bool
-		onLoop(t, n, func() {
+		inTurn(t, n, func() {
 			if nm := n.maybeGet(cQ); nm != nil {
 				d, _ := nm.parameters().Get("D")
 				ok = d == "0abc"
@@ -112,7 +112,7 @@ func TestScanner_CachedInstanceKeptOnInvalidTXT(t *testing.T) {
 	})
 	// The superseded valid record expires; only the invalid one is left.
 	clk.advance(n, 2*time.Second)
-	onLoop(t, n, func() {})
+	inTurn(t, n, func() {})
 
 	got := s.Discovered(AnyCommissionable())
 	if len(got) != 1 || got[0].D != 3841 || got[0].CM != 1 {

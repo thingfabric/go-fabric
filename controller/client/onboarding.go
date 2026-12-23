@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,9 +22,9 @@ import (
 // the device — is stored beside the record and the settings, on endpoint 0
 // under a cluster id no cluster has. It is this module's: matter.js keeps
 // no pairing code (CommissioningClient.State,
-// behavior/system/commissioning/CommissioningClient.ts:959 ff. at db021da0,
+// behavior/system/commissioning/CommissioningClient.ts:1067-1236 at effbe2151,
 // has no such field; the passcode is only handed to the commissioner,
-// :290). It is not a field of [Record] because a record is rendered by
+// :304). It is not a field of [Record] because a record is rendered by
 // diagnostics, and the code is a secret: with it and physical access to
 // the device (a factory reset) the device can be commissioned by anyone.
 const (
@@ -326,20 +327,36 @@ func (n *Node) SetOnboardingCode(code string) (OnboardingCode, error) {
 }
 
 // ClearOnboardingCode removes the node's stored onboarding code — from
-// the store also when the stored one could not be read. Like
-// storeOnboarding it writes the store under the node's lock, which
-// [Node.Erase] does not: the write has to be ordered against the erase,
-// or a code stored late would outlive its node.
+// the store also when the stored one could not be read. A store that does
+// not answer in ten seconds is an error; the removal still happens when it
+// goes on.
 func (n *Node) ClearOnboardingCode() error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	if n.erased {
+		n.mu.Unlock()
 		return nil
 	}
-	if err := n.store.EraseEntries(n.persist.storeIO(), n.cfg.ID, entryOnboarding, entryOnboardingCode); err != nil {
+	w := n.persist.writes.add(func(io context.Context) error {
+		err := n.store.EraseEntries(io, n.cfg.ID, entryOnboarding, entryOnboardingCode)
+		return n.onboardingStored(nil, err)
+	})
+	n.mu.Unlock()
+	ctx, cancel := n.ownWait()
+	defer cancel()
+	return w.wait(ctx)
+}
+
+// onboardingStored makes c the node's code once the store has it, in the
+// order of the writes, and returns the store's error.
+func (n *Node) onboardingStored(c *OnboardingCode, err error) error {
+	if err != nil {
 		return err
 	}
-	n.onboarding = nil
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.erased {
+		n.onboarding = c
+	}
 	return nil
 }
 
@@ -428,15 +445,18 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 		return err
 	}
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	if n.erased {
+		n.mu.Unlock()
 		return ErrClosed
 	}
-	if err := n.store.SaveEntries(n.persist.storeIO(), n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode)); err != nil {
-		return err
-	}
-	n.onboarding = &c
-	return nil
+	w := n.persist.writes.add(func(io context.Context) error {
+		err := n.store.SaveEntries(io, n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode))
+		return n.onboardingStored(&c, err)
+	})
+	n.mu.Unlock()
+	ctx, cancel := n.ownWait()
+	defer cancel()
+	return w.wait(ctx)
 }
 
 // encode is the code's stored form, one TLV element per field.

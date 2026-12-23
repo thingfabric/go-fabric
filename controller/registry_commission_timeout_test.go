@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -31,7 +31,7 @@ func commissionThroughRegistry(t *testing.T, site *fabrictest.Site, c *controlle
 		}
 		return reg.Commission(ctx, n, client.CommissionOptions{
 			Options: commissioner.Options{
-				Passcode: dev.Passcode(), OnAttestationFailure: attestation.Accept(), Progress: progress,
+				Passcode: dev.Passcode(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: progress,
 			},
 			CommissionTimeout: commissionBound,
 		})
@@ -86,7 +86,7 @@ func TestPairDiscoveredCommissionTimeoutPastTheCommit(t *testing.T) {
 	var n *client.Node
 	err := site.Run(ctx, func(ctx context.Context) (err error) {
 		n, err = c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(), CommissionTimeout: commissionBound, Progress: pastTheCommit(site),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: pastTheCommit(site),
 		})
 		return err
 	})

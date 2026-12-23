@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 // Parity tests for mDNS goodbye behaviour against matter.js HEAD.
 //
@@ -158,7 +158,7 @@ func TestParityMatterJS_Goodbye_WithdrawOperationalLeavesCommissionable(t *testi
 
 	opSvc := buildGoodbyeTestService(t)
 	commSvc := mdns.BuildCommissionableService(mdns.CommissionableServiceConfig{
-		InstanceID:        [8]byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x33},
+		InstanceID:        [8]byte{0x5A, 0x17, 0xC4, 0x9E, 0x20, 0xB3, 0x6D, 0xF8},
 		Discriminator:     0x100,
 		VendorID:          0xFFF1,
 		ProductID:         0x8001,
@@ -216,6 +216,8 @@ func buildGoodbyeTestService(t *testing.T) mdns.Service {
 // — and to the name this module advertises for the same identity.
 func TestParityMatterJS_OperationalInstanceQName(t *testing.T) {
 	t.Parallel()
+	// The compressed fabric id of connectedhomeip's
+	// src/crypto/tests/TestChipCryptoPAL.cpp:2644 at 043d5633.
 	cfid := [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
 	const node = uint64(0x0000_0000_0000_0A0B)
 	const want = "87E1B004E235A130-0000000000000A0B._matter._tcp.local."

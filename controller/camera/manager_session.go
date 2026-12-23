@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -8,10 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
-	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 )
@@ -55,11 +52,12 @@ type startArgs struct {
 	clientSessionKey string
 }
 
-// startResult is a started session. talkback: talkback was asked for, the
-// offer's audio can send, the camera states half or full duplex, and the
-// session carries an audio stream. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:580-591 at
-// 0bd06f2.
+// startResult is a started session. talkback is what became of the caller's
+// wish to speak: it needs an offer that sends audio, a camera with two-way
+// talk and an audio stream in the session.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:580-591
+// at 0bd06f2.
 type startResult struct {
 	sessionID uint16
 	mode      Mode
@@ -93,38 +91,27 @@ func cancelledBeforeOffer(r trackRefusal) error {
 	return stackError("the start was cancelled before the offer: %s", reason)
 }
 
-// givenUpEnd is the answer to the EndSession a start sent for the session
-// it gave up; answered false is no answer within the cleanup budget.
-type givenUpEnd struct {
-	answered bool
-	ended    bool
-	err      error
-}
-
-// givenUpSessionError is the failure of a start that gave up the session
-// the camera made; it says whether the camera confirmed the end. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:125-151
+// givenUpSessionError tells the caller of a failed start whether a session may
+// be left on the camera: failure is why its EndSession says nothing of that,
+// "" after an answer, and ended whether the camera had the session.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:125-151
 // at 0bd06f2.
-func givenUpSessionError(r trackRefusal, id uint16, end givenUpEnd) error {
+func givenUpSessionError(r trackRefusal, id uint16, ended bool, failure string) error {
 	reason := refusalReason(r)
-	if !end.answered || end.err != nil {
-		failure := "the camera did not answer EndSession within the cleanup budget"
-		if end.err != nil {
-			failure = "EndSession failed (" + end.err.Error() + ")"
+	if failure != "" {
+		if reason == "" {
+			reason = "it ended before this controller could track it"
 		}
-		why := reason
-		if why == "" {
-			why = "it ended before this controller could track it"
-		}
-		return stackError("WebRTC session %d was given up (%s), but %s; the controller ends it at the camera's next report if the camera still lists it", id, why, failure)
+		return stackError("the start gave WebRTC session %d up (%s), but %s; if the camera's next report lists the session, the controller ends it then", id, reason, failure)
 	}
-	if reason == "" {
-		return stackError("WebRTC session %d was ended before this controller could track it, so it is no longer usable", id)
+	switch {
+	case reason == "":
+		return stackError("WebRTC session %d ended while it was being started and cannot be used", id)
+	case !ended:
+		return stackError("the start gave WebRTC session %d up: %s before the camera had established it; EndSession answered NOT_FOUND, so the camera has no such session", id, reason)
 	}
-	if !end.ended {
-		return stackError("WebRTC session %d was given up: %s while the camera was establishing it; the camera no longer held it (EndSession answered NOT_FOUND)", id, reason)
-	}
-	return stackError("WebRTC session %d was ended: %s while the camera was establishing it", id, reason)
+	return stackError("the start ended WebRTC session %d: %s before the camera had established it", id, reason)
 }
 
 // stoppedBy is the end of a session another owner stopped. Mirrors
@@ -134,268 +121,261 @@ func stoppedBy(requestedBy string) sessionEnd {
 	return sessionEnd{cause: endOtherConnection, requestedBy: requestedBy}
 }
 
-// startStream resolves the streams and establishes the session, under one
-// endpoint lock through the offer (ReferenceCount rises only at session
-// establishment, so another request could evict a stream before it), one
-// registration and one allocation scope. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1955-1995 at
-// 0bd06f2.
+// startStream opens a session for args and returns it with its streams. All of
+// it is under the endpoint's lock: the camera counts the session on its
+// streams only once it is open, and until then they look free to another
+// request's eviction.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1955-2171
+// at 0bd06f2 in the order of the steps and what a failure of each leaves.
 func (m *manager) startStream(ctx context.Context, args startArgs) (*startResult, error) {
-	var sdp *sdpVideoConstraints
-	offer := args.sdp
+	s := &sessionStart{m: m, args: args, offer: args.sdp}
 	if args.sdp != nil {
 		parsed := parseSdpVideoConstraints(*args.sdp)
-		sdp = &parsed
+		s.sdp = &parsed
 		if !args.talkback {
 			rewritten := withoutTalkback(*args.sdp, parsed.sendingAudioSections)
-			offer = &rewritten
+			s.offer = &rewritten
 		}
 	}
 	// Before the first wait, so a release from here on claims this
 	// registration. The key check is part of it: two concurrent starts of
 	// the connection cannot both register one key.
-	pending, err := m.sessions.beginKeyed(args.t.nodeID, args.t.endpointID, args.connectionID, args.clientSessionKey)
-	if err != nil {
+	var err error
+	if s.pending, err = m.sessions.begin(sessionScope{args.t, sessionOwner{args.connectionID, args.clientSessionKey}}); err != nil {
 		return nil, err
 	}
-	defer m.sessions.finish(pending)
+	defer m.sessions.finish(s.pending)
 	return withEndpointLock(ctx, m, args.t, func() (*startResult, error) {
-		if err := m.throwIfClaimed(pending); err != nil {
+		if err := s.checkpoint(); err != nil {
 			return nil, err
 		}
-		st, err := m.requireStreamingState(ctx, args.t)
-		if err != nil {
+		if s.st, err = m.requireStreamingState(ctx, args.t); err != nil {
 			return nil, err
 		}
 		return withAllocationScope(ctx, m, func(scope *allocationScope) (*startResult, error) {
-			return m.establishSession(ctx, pending, args, offer, st, sdp, scope)
+			s.scope = scope
+			if err := s.resolveTracks(ctx); err != nil {
+				return nil, err
+			}
+			return s.open(ctx)
 		})
 	})
 }
 
-// throwIfClaimed is checked once the endpoint is ours, after the video
-// stream and before the offer. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2173-2185 at
-// 0bd06f2.
-func (m *manager) throwIfClaimed(p *pendingSession) error {
-	if r := m.sessions.claimRefusal(p); r != trackAccepted {
+// sessionStart is one session being started.
+type sessionStart struct {
+	m       *manager
+	args    startArgs
+	pending *lifecycle
+	// offer is the SDP to send, nil to ask the camera for one; sdp is what the
+	// host's says.
+	offer *string
+	sdp   *sdpVideoConstraints
+	st    *cameraState
+	scope *allocationScope
+
+	video, audio *resolvedStream
+}
+
+// checkpoint is passed before each step that costs the camera something: it
+// fails once somebody claimed the start.
+func (s *sessionStart) checkpoint() error {
+	if r := s.m.sessions.claimRefusal(s.pending); r != trackAccepted {
 		return cancelledBeforeOffer(r)
 	}
 	return nil
 }
 
-// establishSession is startStream's body, inside the lock, the
-// registration and the scope; every effect is registered with the scope
-// where it happens. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1992-2171 at
-// 0bd06f2.
-func (m *manager) establishSession( //nolint:gocyclo // one function, as the source is: video, audio, offer, track in order
-	ctx context.Context, pending *pendingSession, args startArgs, offer *string, st *cameraState, sdp *sdpVideoConstraints, scope *allocationScope,
-) (*startResult, error) {
-	t := args.t
-	talkbackOffered := args.talkback && sdp != nil && len(sdp.sendingAudioSections) > 0
-	cameraTalks := st.twoWayTalkSupport != nil && (*st.twoWayTalkSupport == csdef.TwoWayTalkSupportTypeHalfDuplex || *st.twoWayTalkSupport == csdef.TwoWayTalkSupportTypeFullDuplex)
-	if talkbackOffered && !cameraTalks {
-		m.log.InfoContext(ctx, "camera.talkback.unsupported", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)))
+// resolveTracks gives the session its streams, video first, as it is the one
+// that may evict others.
+func (s *sessionStart) resolveTracks(ctx context.Context) error {
+	if s.wantsTalkback() && !s.cameraTalks() {
+		s.logTalkback(ctx, "camera.talkback.unsupported")
 	}
-	var video, audio *resolvedStream
-	if args.videoState != trackDeclined {
-		requested := []string{}
-		if args.videoCodecs != nil {
-			requested = slices.Clone(args.videoCodecs)
-		}
-		var o trackOutcome
-		switch {
-		case func() bool { _, refused := mediaRefusal(sdp, "video"); return refused }():
-			// A stream the peer cannot receive would hold an encoder for
-			// nothing.
-			o.unavailable = &IncompatibleError{Reason: ReasonOffer, Track: TrackVideo, Device: []string{}, Requested: requested}
-		case lacksFeature(st.features, csdef.FeatureVideo):
-			o.unavailable = &IncompatibleError{Reason: ReasonFeature, Track: TrackVideo, Feature: featureName(csdef.FeatureVideo), Device: []string{}, Requested: requested}
-		default:
-			codecs := make([]csdef.VideoCodecEnum, len(st.rateDistortionPoints))
-			for i, p := range st.rateDistortionPoints {
-				codecs[i] = p.codec
-			}
-			codec, err := preferredVideoCodec(codecs, sdp, args.videoCodecs)
-			if err != nil {
-				return nil, err
-			}
-			s, err := m.resolveVideoStreamLocked(ctx, videoRequest{t: t, usage: args.usage, limits: videoCodecLimitsOf(sdp, codec), hints: args.video, allowEviction: args.allowEviction}, scope)
-			if err != nil {
-				return nil, err
-			}
-			o.stream = s
-		}
-		var err error
-		if video, err = m.resolveTrack(TrackVideo, t.nodeID, args.videoState, o); err != nil {
-			return nil, err
+	var err error
+	if s.args.videoState != trackDeclined {
+		video, verr := s.resolveVideo(ctx)
+		if s.video, err = s.m.settleTrack(TrackVideo, s.args.t.nodeID, s.args.videoState, video, verr); err != nil {
+			return err
 		}
 	}
-	if err := m.throwIfClaimed(pending); err != nil {
-		return nil, err
+	if err := s.checkpoint(); err != nil {
+		return err
 	}
-	if args.audioState != trackDeclined {
-		o, err := m.resolveAudioStreamLocked(ctx, audioRequest{t: t, usage: args.usage, sdp: sdp, hints: args.audio}, scope)
-		if err != nil {
-			return nil, err
-		}
-		if audio, err = m.resolveTrack(TrackAudio, t.nodeID, args.audioState, o); err != nil {
-			return nil, err
+	if s.args.audioState != trackDeclined {
+		audio, aerr := s.m.resolveAudioStreamLocked(ctx, audioRequest{t: s.args.t, usage: s.args.usage, sdp: s.sdp, hints: s.args.audio}, s.scope)
+		if s.audio, err = s.m.settleTrack(TrackAudio, s.args.t.nodeID, s.args.audioState, audio, aerr); err != nil {
+			return err
 		}
 	}
-	if talkbackOffered && cameraTalks && audio == nil {
-		m.log.InfoContext(ctx, "camera.talkback.no_audio", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)))
+	if s.wantsTalkback() && s.cameraTalks() && s.audio == nil {
+		s.logTalkback(ctx, "camera.talkback.no_audio")
 	}
-	if video == nil && audio == nil {
-		return nil, &IncompatibleError{Reason: ReasonNoMedia, Device: []string{}, Requested: []string{}}
+	if s.video == nil && s.audio == nil {
+		return &IncompatibleError{Reason: ReasonNoMedia, Device: []string{}, Requested: []string{}}
 	}
-	if err := m.throwIfClaimed(pending); err != nil {
-		return nil, err
+	return nil
+}
+
+// resolveVideo finds the video stream, or why there is none.
+func (s *sessionStart) resolveVideo(ctx context.Context) (*resolvedStream, error) {
+	missing := &IncompatibleError{Track: TrackVideo, Device: []string{}, Requested: append([]string{}, s.args.videoCodecs...)}
+	if _, refused := mediaRefusal(s.sdp, "video"); refused {
+		// Refused by the offer: do not allocate.
+		missing.Reason = ReasonOffer
+		return nil, unavailable(missing)
 	}
-	id, err := m.invokeEstablishingOffer(ctx, pending, args, offer, video, audio)
+	if lacksFeature(s.st.features, csdef.FeatureVideo) {
+		missing.Reason, missing.Feature = ReasonFeature, featureName(csdef.FeatureVideo)
+		return nil, unavailable(missing)
+	}
+	// Each codec once, also in the error: matterjs-server passes one for every
+	// rate-distortion point (BD-matterjs-server-Camera-CodecsNamedOnce).
+	codec, err := preferredVideoCodec(s.st.codecs(), s.sdp, s.args.videoCodecs)
 	if err != nil {
 		return nil, err
 	}
-	session := managedSession{webRTCSessionID: id, nodeID: t.nodeID, endpointID: t.endpointID, connectionID: args.connectionID, clientSessionKey: args.clientSessionKey}
-	switch refusal := m.sessions.track(pending, session); refusal {
+	return s.m.resolveVideoStreamLocked(ctx, videoRequest{
+		t: s.args.t, usage: s.args.usage, limits: videoCodecLimitsOf(s.sdp, codec), hints: s.args.video, allowEviction: s.args.allowEviction,
+	}, s.scope)
+}
+
+// wantsTalkback reports whether the caller wants to speak and its offer sends
+// audio.
+func (s *sessionStart) wantsTalkback() bool {
+	return s.args.talkback && s.sdp != nil && len(s.sdp.sendingAudioSections) > 0
+}
+
+func (s *sessionStart) cameraTalks() bool {
+	talk := s.st.twoWayTalkSupport
+	return talk != nil && (*talk == csdef.TwoWayTalkSupportTypeHalfDuplex || *talk == csdef.TwoWayTalkSupportTypeFullDuplex)
+}
+
+func (s *sessionStart) logTalkback(ctx context.Context, event string) {
+	s.m.log.InfoContext(ctx, event, slog.Uint64("node_id", uint64(s.args.t.nodeID)), slog.Int("endpoint", int(s.args.t.endpointID)))
+}
+
+// open sends the offer and opens the session in the registry.
+func (s *sessionStart) open(ctx context.Context) (*startResult, error) {
+	if err := s.checkpoint(); err != nil {
+		return nil, err
+	}
+	id, err := s.sendOffer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	switch refusal := s.m.sessions.track(s.pending); refusal {
 	case trackAccepted:
 	case refusalSuperseded:
-		return nil, stackError("WebRTC session %d ended before this controller could track it, and the camera gave its id to another session", id)
+		return nil, stackError("WebRTC session %d ended while it was being started, and its id names another session now", id)
 	default:
-		return nil, m.giveUp(ctx, pending, t, id, refusal)
+		return nil, s.giveUp(ctx, id, refusal)
 	}
 	mode := ModeProvideOffer
-	if args.sdp == nil {
+	if s.args.sdp == nil {
 		mode = ModeSolicitOffer
 	}
-	return &startResult{sessionID: id, mode: mode, video: video, audio: audio, talkback: talkbackOffered && cameraTalks && audio != nil}, nil
+	return &startResult{sessionID: id, mode: mode, video: s.video, audio: s.audio, talkback: s.wantsTalkback() && s.cameraTalks() && s.audio != nil}, nil
 }
 
-// giveUp ends the session a start may not keep, through the registration,
-// so a stop by id already in flight is joined instead of sent twice; an
-// end that failed or was not answered hands the session to the leftover
-// sweep. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2117-2160 at
-// 0bd06f2.
-func (m *manager) giveUp(ctx context.Context, pending *pendingSession, t target, id uint16, refusal trackRefusal) error {
-	answer := newOutcome[bool]()
-	m.sessions.ending(pending, answer)
-	cctx, cancel := m.cleanupContext(ctx)
-	ended, err := m.sessions.stop(cctx, t.nodeID, t.endpointID, id, sessionEnd{cause: endReleased}, m.sendEndSession(t, id))
-	timedOut := cctx.Err() != nil && err != nil
-	cancel()
-	end := givenUpEnd{answered: !timedOut, ended: ended, err: err}
-	if timedOut {
-		end.err = nil
-		answer.resolve(false, stackError("the camera did not answer EndSession for WebRTC session %d within the cleanup budget", id))
-	} else {
-		answer.resolve(ended, err)
+// sendOffer makes the camera open the session, by SolicitOffer without an SDP
+// and by ProvideOffer with one. The registry is told the id from inside
+// establish, in time for an early End.
+func (s *sessionStart) sendOffer(ctx context.Context) (uint16, error) {
+	usage := wpdef.StreamUsageEnum(s.args.usage)
+	o := offer{sdp: s.offer, usage: &usage, iceServers: s.args.iceServers, icePolicy: s.args.icePolicy, metadata: &s.args.metadata}
+	if s.video != nil {
+		o.video.list = &[]uint16{s.video.streamID}
 	}
-	if !end.answered || end.err != nil {
-		actx, acancel := m.cleanupContext(ctx)
-		if aerr := m.io.abandonSession(actx, t, id); aerr != nil {
-			m.log.WarnContext(actx, "camera.session.abandon_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", aerr))
+	if s.audio != nil {
+		o.audio.list = &[]uint16{s.audio.streamID}
+	}
+	answer, err := s.m.provider.establish(ctx, s.args.t, o, func(id uint16) *lifecycle {
+		s.m.sessions.established(s.pending, id)
+		if s.args.establishing != nil {
+			s.args.establishing(id, s.pending)
 		}
-		acancel()
-	}
-	return givenUpSessionError(refusal, id, end)
-}
-
-// invokeEstablishingOffer sends the SolicitOffer or ProvideOffer that
-// establishes the session, with privacy refusals typed; the id is recorded
-// before the local requestor can route an End for it. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1918-1953
-// at 0bd06f2.
-func (m *manager) invokeEstablishingOffer(ctx context.Context, pending *pendingSession, args startArgs, offer *string, video, audio *resolvedStream) (uint16, error) {
-	usage := wpdef.StreamUsageEnum(args.usage)
-	metadata := args.metadata
-	var videoStreams, audioStreams *[]uint16
-	if video != nil {
-		videoStreams = &[]uint16{video.streamID}
-	}
-	if audio != nil {
-		audioStreams = &[]uint16{audio.streamID}
-	}
-	call := deviceCall{target: args.t, cluster: clusterProvider, establishing: func(id uint16) *lifecycle {
-		life := m.sessions.establishing(pending, id)
-		if args.establishing != nil {
-			args.establishing(id, life)
-		}
-		return life
-	}}
-	if offer == nil {
-		call.command = callSolicitOffer
-		call.fields = wpdef.SolicitOfferRequest{StreamUsage: usage, VideoStreams: videoStreams, AudioStreams: audioStreams, IceServers: args.iceServers, IceTransportPolicy: args.icePolicy, MetadataEnabled: &metadata}
-	} else {
-		// §11.5.6.3.1: mandatory and nullable; null asks for a new session.
-		call.command = callProvideOffer
-		call.fields = wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: *offer, StreamUsage: &usage, VideoStreams: videoStreams, AudioStreams: audioStreams, IceServers: args.iceServers, IceTransportPolicy: args.icePolicy, MetadataEnabled: &metadata}
-	}
-	resp, err := m.io.invoke(ctx, call)
+		return s.pending
+	})
 	if err != nil {
-		return 0, m.privacyFailure(ctx, args.t, err, func(p privacyState) []PrivacyMode { return sessionPrivacyModes(p, args.usage) })
+		return 0, s.m.privacyFailure(ctx, s.args.t, err, func(p privacyState) []PrivacyMode { return sessionPrivacyModes(p, s.args.usage) })
 	}
-	switch r := resp.(type) {
-	case wpdef.ProvideOfferResponse:
-		return r.WebRtcSessionId, nil
-	case wpdef.SolicitOfferResponse:
-		return r.WebRtcSessionId, nil
-	default:
-		// Without an id the session can never be ended.
-		return 0, stackError("the provider returned no WebRTCSessionID")
-	}
+	return answer.sessionID, nil
 }
 
-// stopStreamByKey stops the session the owner named key; a session still
-// being established is cancelled, and this answers once that start
-// finished. false for a key that names no session of the owner. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2213-2230
+// giveUp cleans up after a start that lost its claim to the session it has
+// just opened. The EndSession is the registry's (stop), so a client stopping
+// the same id meanwhile shares it. Without a clean answer the provider's
+// leftover sweep takes over (abandon).
+func (s *sessionStart) giveUp(ctx context.Context, id uint16, refusal trackRefusal) error {
+	answer := newOutcome[bool]()
+	s.m.sessions.gaveUp(s.pending, answer)
+	cctx, cancel := cleanupContext(ctx, s.m.clk)
+	defer cancel()
+	k := sessionKey{s.args.t, id}
+	ended, err := s.m.stop(cctx, k, sessionEnd{cause: endReleased})
+	var failure string
+	if err != nil {
+		failure = "EndSession failed (" + err.Error() + ")"
+		if cctx.Err() != nil {
+			failure = "EndSession got no answer within the cleanup budget"
+			err = stackError("EndSession for WebRTC session %d got no answer within the cleanup budget", id)
+		}
+		s.m.provider.abandon(k)
+	}
+	answer.resolve(ended, err)
+	return givenUpSessionError(refusal, id, ended, failure)
+}
+
+// stopStreamByKey lets a client stop a session by its own name for it, which
+// it has before the camera gave an id. So the session may still be starting:
+// then the start is cancelled and its end awaited.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2213-2230
 // at 0bd06f2.
 func (m *manager) stopStreamByKey(ctx context.Context, t target, owner, key string) (bool, error) {
-	keyed, ok := m.sessions.byClientKey(t.nodeID, t.endpointID, owner, key)
-	if !ok {
+	s, tracked := m.sessions.find(sessionScope{t, sessionOwner{owner, key}})
+	switch {
+	case s == nil:
 		return false, nil
+	case tracked:
+		return m.stopStream(ctx, t, s.id, owner)
+	case !m.sessions.cancel(s):
+		return false, nil
+	default:
+		return s.givenUp(ctx)
 	}
-	if keyed.pending != nil {
-		return m.sessions.cancel(keyed.pending)(ctx)
-	}
-	return m.stopStream(ctx, t, keyed.session.webRTCSessionID, owner)
 }
 
-// clientSessionID is the id of the tracked session the owner named key;
-// false while it is still being established. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2232-2241 at
-// 0bd06f2.
-func (m *manager) clientSessionID(t target, owner, key string) (uint16, bool) {
-	keyed, ok := m.sessions.byClientKey(t.nodeID, t.endpointID, owner, key)
-	if !ok || keyed.session == nil {
-		return 0, false
-	}
-	return keyed.session.webRTCSessionID, true
-}
-
-// stopStream ends the session on the camera; the allocation is kept. false
-// when the camera answers NotFound; a failed EndSession is returned, also
-// when this call joined one another path sent. An id no entry names is
-// sent all the same. requestedBy "" is a release. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265 at
-// 0bd06f2.
+// stopStream ends one session and leaves its streams allocated, for the next
+// one. The result is what the camera said, true or NotFound's false. With an
+// empty requestedBy the end is announced as a release.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265
+// at 0bd06f2.
 func (m *manager) stopStream(ctx context.Context, t target, id uint16, requestedBy string) (bool, error) {
 	end := sessionEnd{cause: endReleased}
 	if requestedBy != "" {
 		end = stoppedBy(requestedBy)
 	}
-	return m.sessions.stop(ctx, t.nodeID, t.endpointID, id, end, m.sendEndSession(t, id))
+	return m.stop(ctx, sessionKey{t, id}, end)
 }
 
-// endSessionForClient is a client's own EndSession through the raw route:
-// send invokes it and its error is passed on; the end is announced as
-// stopStream does. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2302-2316 at
-// 0bd06f2.
+// stop ends a session through the registry, which counts the EndSession
+// and shares it with every other stop of the session.
+func (m *manager) stop(ctx context.Context, k sessionKey, end sessionEnd) (bool, error) {
+	return m.sessions.stop(ctx, k, end, m.sendEndSession(k))
+}
+
+// endSessionForClient lets a host send EndSession as a plain command (send)
+// without the registry losing track of the session: listeners get the same
+// event as from stopStream.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2302-2316
+// at 0bd06f2.
 func (m *manager) endSessionForClient(ctx context.Context, t target, id uint16, requestedBy string, send func(context.Context) error) error {
-	return m.sessions.endSession(ctx, t.nodeID, t.endpointID, id, stoppedBy(requestedBy), send)
+	return m.sessions.endSession(ctx, sessionKey{t, id}, stoppedBy(requestedBy), send)
 }
 
 // releaseConnection ends every session a released owner owned. Mirrors
@@ -405,9 +385,11 @@ func (m *manager) releaseConnection(ctx context.Context, owner string) error {
 	return m.releaseSessions(ctx, func(s sessionScope) bool { return s.connectionID == owner })
 }
 
-// stopAll ends every tracked session regardless of owner, at shutdown.
+// stopAll is releaseSessions for every owner; the service calls it at
+// shutdown.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2332-2336
-// at 0bd06f2. The ends that failed are returned (releaseSessions).
+// at 0bd06f2.
 func (m *manager) stopAll(ctx context.Context) error {
 	return m.releaseSessions(ctx, func(sessionScope) bool { return true })
 }
@@ -425,111 +407,81 @@ func (m *manager) shutdown(ctx context.Context, untracked func(ctx context.Conte
 	if untracked == nil {
 		return m.stopAll(ctx)
 	}
-	var uerr error
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		uerr = untracked(ctx)
-	}()
-	err := m.stopAll(ctx)
-	<-done
-	return errors.Join(err, uerr)
+	rest := make(chan error, 1)
+	go func() { rest <- untracked(ctx) }()
+	return errors.Join(m.stopAll(ctx), <-rest)
 }
 
-// endFailures collects the failed ends of one release, each also logged
-// where it happens.
-type endFailures struct {
-	mu   sync.Mutex
-	errs []error
+// releaseUntracked ends the sessions the registry does not hold, as
+// release does.
+func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey) error {
+	return m.release(ctx, sessions, nil)
 }
 
-func (f *endFailures) add(err error) {
-	f.mu.Lock()
-	f.errs = append(f.errs, err)
-	f.mu.Unlock()
-}
-
-// err is the failures joined, with the cleanup budget's end when it cut
-// the wait short (cut not nil).
-func (f *endFailures) err(cut error) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if cut != nil {
-		return errors.Join(append(f.errs, fmt.Errorf("camera: sessions still ending: %w", cut))...)
-	}
-	return errors.Join(f.errs...)
-}
-
-// releaseUntracked ends, concurrently and within one cleanup budget, the
-// sessions the registry does not hold: each through the registry's stop,
-// so the end is announced as a release, with send's EndSession. The ends
-// that failed, and the budget's end when it cut the wait short, are
-// returned.
-func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey, send func(t target, id uint16) func(context.Context) error) error {
-	if len(sessions) == 0 {
-		return nil
-	}
-	cctx, cancel := m.cleanupContext(ctx)
-	defer cancel()
-	var failed endFailures
-	done := make(chan struct{}, len(sessions))
-	for _, k := range sessions {
-		go func() {
-			defer func() { done <- struct{}{} }()
-			t := target{k.nodeID, k.endpointID}
-			if _, err := m.sessions.stop(cctx, k.nodeID, k.endpointID, k.sessionID, sessionEnd{cause: endReleased}, send(t, k.sessionID)); err != nil {
-				m.log.WarnContext(cctx, "camera.session.release_failed", slog.Int("webrtc_session_id", int(k.sessionID)), slog.Uint64("node_id", uint64(k.nodeID)), slog.Any("err", err))
-				failed.add(fmt.Errorf("camera: ending session %d of node %d: %w", k.sessionID, k.nodeID, err))
-			}
-		}()
-	}
-	for range sessions {
-		select {
-		case <-done:
-		case <-cctx.Done():
-			return failed.err(cctx.Err())
-		}
-	}
-	return failed.err(nil)
-}
-
-// releaseSessions ends every session in scope, including ones still being
-// established (their starts end them; this waits for them), concurrently
-// and within one cleanup budget. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2337-2361 at
-// 0bd06f2. The ends that failed, and the budget's end when it cut the
-// wait short, are returned (review #151).
+// releaseSessions ends what a gone owner, or the whole service, leaves behind,
+// and returns once it is ended or the cleanup budget is spent.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2337-2361
+// at 0bd06f2.
 func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope) bool) error {
 	claimed := m.sessions.claim(matches)
-	if len(claimed.tracked) == 0 && len(claimed.starting) == 0 {
+	sessions := make([]sessionKey, len(claimed.tracked))
+	for i, s := range claimed.tracked {
+		sessions[i] = s.key()
+	}
+	return m.release(ctx, sessions, claimed.starting)
+}
+
+// release ends sessions concurrently and within one cleanup budget, each
+// through the registry's stop, so the end is announced as a release, and
+// then waits for the starts, which end their own. The ends that failed,
+// and the budget's end when it cut the wait short, are returned (review
+// #151).
+func (m *manager) release(ctx context.Context, sessions []sessionKey, starting []<-chan struct{}) error {
+	if len(sessions) == 0 && len(starting) == 0 {
 		return nil
 	}
-	cctx, cancel := m.cleanupContext(ctx)
+	cctx, cancel := cleanupContext(ctx, m.clk)
 	defer cancel()
-	var failed endFailures
-	done := make(chan struct{}, len(claimed.tracked))
-	for _, s := range claimed.tracked {
+	ends := make(chan error, len(sessions))
+	for _, k := range sessions {
 		go func() {
-			defer func() { done <- struct{}{} }()
-			if _, err := m.stopStream(cctx, target{s.nodeID, s.endpointID}, s.webRTCSessionID, ""); err != nil {
-				m.log.WarnContext(cctx, "camera.session.release_failed", slog.Int("webrtc_session_id", int(s.webRTCSessionID)), slog.Uint64("node_id", uint64(s.nodeID)), slog.Any("err", err))
-				failed.add(fmt.Errorf("camera: ending session %d of node %d: %w", s.webRTCSessionID, s.nodeID, err))
+			_, err := m.stop(cctx, k, sessionEnd{cause: endReleased})
+			if err != nil {
+				m.log.WarnContext(cctx, "camera.session.release_failed", slog.Int("webrtc_session_id", int(k.id)), slog.Uint64("node_id", uint64(k.nodeID)), slog.Any("err", err))
+				err = fmt.Errorf("camera: ending session %d of node %d: %w", k.id, k.nodeID, err)
 			}
+			ends <- err
 		}()
 	}
-	for range claimed.tracked {
+	var failed []error
+	for range sessions {
 		select {
-		case <-done:
+		case err := <-ends:
+			failed = append(failed, err)
 		case <-cctx.Done():
-			return failed.err(cctx.Err())
+			return releaseCut(failed, ends, cctx.Err())
 		}
 	}
-	for _, c := range claimed.starting {
+	for _, settled := range starting {
 		select {
-		case <-c:
+		case <-settled:
 		case <-cctx.Done():
-			return failed.err(cctx.Err())
+			return releaseCut(failed, ends, cctx.Err())
 		}
 	}
-	return failed.err(nil)
+	return errors.Join(failed...)
+}
+
+// releaseCut is the error of a release the cleanup budget cut short: what had
+// failed by then, and the cut.
+func releaseCut(failed []error, ends <-chan error, cut error) error {
+	for {
+		select {
+		case err := <-ends:
+			failed = append(failed, err)
+		default:
+			return errors.Join(append(failed, fmt.Errorf("camera: sessions still ending: %w", cut))...)
+		}
+	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package thermostat is the generated definition of the Matter Thermostat
 // cluster (definition_gen.go, server_gen.go) and the value helpers a host
@@ -10,14 +10,14 @@ import "math"
 
 // CelsiusToInt16 converts a Celsius temperature to the Matter wire
 // encoding (int16 × 0.01 °C). Clamps to [−27315, 32766] rather than
-// the raw int16 limits: 32767 is the TLV-null sentinel
-// (Matter §2.3.5.1 / chip `kMaxMeasuredValueRange = 32766`) and
-// −32768 falls below the physical absolute-zero floor
-// (chip `kMinMeasuredValueRange = -27315 = -273.15 °C`).
-// Mirrors matter.js `packages/model/src/standard/elements/
-// temperature-measurement.element.ts` + chip
-// `src/app/clusters/temperature-measurement-server/
-// TemperatureMeasurementCluster.cpp:27-28`.
+// the raw int16 limits: the range MinMeasuredValue allows
+// (Matter §2.3.4.1), from absolute zero, −273.15 °C, to 327.66 °C.
+// −32768, the null of a nullable int16, lies below it.
+// Mirrors matter.js packages/model/src/standard/elements/
+// temperature-measurement.element.ts:19-22 at effbe2151 and
+// connectedhomeip src/app/clusters/temperature-measurement-server/
+// TemperatureMeasurementCluster.cpp:26, TemperatureMeasurementCluster.cpp:28 at 043d5633
+// (kMinMeasuredValueRange, kMaxMeasuredValueRange).
 //
 // One encoder for the thermostat setpoints and limits and the
 // TemperatureMeasurement server (cluster/measurement calls it): two

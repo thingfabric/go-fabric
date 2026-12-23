@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -50,7 +50,7 @@ func assertNoWindow(t *testing.T, n *node.Node, adv *mdns.Noop, when string) {
 // uncommissioned node with WindowOnDemand starts with no window, no
 // commissionable record and no PASE acceptor, and opens its own window on
 // the host's OpenOwnWindow — matter.js `commissioning.enabled: false`
-// (CommissioningServer.ts:266-273 at db91886c).
+// (CommissioningServer.ts:266-273 at effbe2151).
 func TestWindowOnDemandStartOpensNothing(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
@@ -155,7 +155,7 @@ func TestWindowCallsBeforeStartAreRefused(t *testing.T) {
 // TestSetupPayloadStatesTheFlow (R2-P5-apinode-02): the QR code carries
 // Commissioning.Flow, and a flow other than Standard takes the long manual
 // code with the vendor and product id (CommissioningServer.ts:438,
-// :446-454 at db91886c).
+// :446-454 at effbe2151).
 func TestSetupPayloadStatesTheFlow(t *testing.T) {
 	t.Parallel()
 	for _, flow := range []node.CommissioningFlow{node.FlowStandard, node.FlowUserIntent, node.FlowCustom} {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -61,7 +61,7 @@ func tsCount(ids []datatype.EventID, id datatype.EventID) int {
 // notes/review/fact-w4-b6.md §A42): a start with feature TZ whose DST list
 // is empty after the load emits one DSTTableEmpty and no attribute report,
 // as chip's Startup clears a DST list that does not load
-// (TimeSynchronizationCluster.cpp:348-351 → ClearDSTOffset :824-830) —
+// (TimeSynchronizationCluster.cpp:348-351 → ClearDSTOffset :826-832) —
 // which chip, storing no empty list, meets at every start without DST
 // offsets. Whether the node has UTC does not matter.
 func TestTimeSyncStartReportsAnEmptyDSTList(t *testing.T) {
@@ -161,7 +161,7 @@ func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 
 // TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad (decision A42): the
 // start reports a stored DST value that does not load as an empty list but
-// leaves it stored — chip deletes it (ClearDSTOffset :827); here the next
+// leaves it stored — chip deletes it (ClearDSTOffset TimeSynchronizationCluster.cpp:829); here the next
 // start reads it as empty again and reports it again, which is what chip's
 // next start does with the key gone, and SetDSTOffset replaces it.
 func TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad(t *testing.T) {

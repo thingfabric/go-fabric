@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -40,10 +40,10 @@ func (d *versionedRecorder) CurrentDataVersion(context.Context, datatype.Endpoin
 
 // TestWriteParity_DataVersionZeroIsCompared (review II, R2-P2-ctr-06): a
 // DataVersion that is present is compared whatever its value, 0 included —
-// matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257
-// (`if (version !== undefined && version !== cluster.version) … DataVersionMismatch`),
-// connectedhomeip src/app/WriteHandler.cpp:818-825
-// (`if (aPath.mDataVersion.HasValue())`). A cluster whose version is 0
+// matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
+// at effbe2151 (`if (version !== undefined && version !== cluster.version) … DataVersionMismatch`),
+// connectedhomeip src/app/WriteHandler.cpp:817-825
+// at 043d5633 (`if (aPath.mDataVersion.HasValue())`). A cluster whose version is 0
 // accepts a write that names 0.
 func TestWriteParity_DataVersionZeroIsCompared(t *testing.T) {
 	t.Parallel()

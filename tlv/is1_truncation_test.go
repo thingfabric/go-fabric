@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package tlv
 
@@ -68,7 +68,7 @@ func TestOctetString_IS1BytePreserved(t *testing.T) {
 
 // A string cut at its IS1 keeps the length it arrived with, so a bounded
 // consumer can check that first, as matter.js TlvString.ts:69-77 at
-// db91886c does (`byteLengthOf(value) > this.maxLength` before the slice): a
+// effbe2151 does (`byteLengthOf(value) > this.maxLength` before the slice): a
 // 40-byte NodeLabel whose sixth byte is 0x1F reads as "ABCDE" with
 // RawLength 40, which a "max 32" consumer refuses (cluster/spec
 // DecodeStringIn, the bridge's write path). A string without IS1 has no

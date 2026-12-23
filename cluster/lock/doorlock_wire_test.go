@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package lock_test
 
@@ -29,7 +29,8 @@ func TestRequestValidationOverTheWire(t *testing.T) {
 		t.Errorf("SetWeekDaySchedule hour 24: 0x%02X, want INVALID_COMMAND", se.Status)
 	}
 	// The responses echo the index out of range, which their own schema
-	// refuses, as matter.js's do (:704-707); the status field is read raw.
+	// refuses, as matter.js's do (DoorLockServer.ts:704-707); the status
+	// field is read raw.
 	if st := statusField(f.must(lockdef.CmdGetWeekDaySchedule, lockdef.GetWeekDayScheduleRequest{WeekDayIndex: 0, UserIndex: 1}), 2); st != uint64(contract.StatusInvalidCommand) {
 		t.Errorf("GetWeekDaySchedule 0: status %d, want INVALID_COMMAND in the response", st)
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -60,7 +60,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), acldef.AttrAcl)
 	}()
 	<-st.entered // the read holds the rows it saw
 	st.removeFabric(uint8(f))
@@ -72,7 +72,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	<-dropDone // the drop ran while the read held its rows
 	close(st.release)
 	<-readDone
-	if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
+	if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{acldef.AttrAcl}) {
 		t.Fatalf("the drop reported %v, want [Acl]", got)
 	}
 
@@ -114,7 +114,7 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	if err := a.MatterDropFabric(ctx, f); err != nil {
 		t.Fatal(err)
 	}
-	if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
+	if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{acldef.AttrAcl}) {
 		t.Errorf("the removal of a fabric holding only the node's own entry reported %v, want [Acl]", got)
 	}
 }
@@ -144,10 +144,10 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), acldef.AttrAcl)
 	}()
 	<-st.entered // the read holds the rows it saw
-	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []acldef.AccessControlEntryStruct{}); err != nil {
+	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), acldef.AttrAcl, []acldef.AccessControlEntryStruct{}); err != nil {
 		t.Fatalf("empty Acl write: %v", err)
 	}
 	close(st.release)

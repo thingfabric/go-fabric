@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mrp_test
 
@@ -59,9 +59,9 @@ func TestCounter_NextNoRollover_ReturnsSequentialValues(t *testing.T) {
 // call still succeeds (returning the pre-ceiling value and advancing
 // to 0xFFFFFFFF), and every call from then on returns
 // [mrp.ErrCounterExhausted] without advancing further — the counter
-// is refused, never wrapped. Mirrors matter.js NodeSession.ts:115 +
-// MessageCounter.ts:64-67 (a secure session's counter closes the
-// session instead of rolling over).
+// is refused, never wrapped. matter.js closes a secure session shortly
+// before its counter would roll over (NodeSession.ts:132,
+// MessageCounter.ts:71-76 at effbe2151).
 func TestCounter_NextNoRollover_ExhaustsAtCeiling(t *testing.T) {
 	t.Parallel()
 

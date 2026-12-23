@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -23,11 +23,11 @@ var ErrProductMismatch = errors.New("attestation: the chain's vendor or product 
 // must be the product's; an id a certificate does not carry is not
 // judged. Mirrors matter.js DeviceCertification.#validateCertification
 // (packages/protocol/src/certificate/DeviceCertification.ts:107-145 at
-// db91886c), which runs after the servable-size check of the chain
+// effbe2151), which runs after the servable-size check of the chain
 // (#assertServable — [LoadChainFiles] here). The ids are read as that
 // method's Dac.fromAsn1 and Pai.fromAsn1 read them, with
 // acceptMalformedVidPid (:116-120): see [productIDsOf]; the issuer of
-// each is read too (Certificate.ts:729 at db91886c), so a malformed
+// each is read too (Certificate.ts:729 at effbe2151), so a malformed
 // `Mvid:`/`Mpid:` prefix there refuses the chain.
 func ValidateProduct(chain *Chain, vendorID datatype.VendorID, productID uint16) error {
 	if chain == nil {
@@ -50,19 +50,19 @@ func ValidateProduct(chain *Chain, vendorID datatype.VendorID, productID uint16)
 		return fmt.Errorf("attestation: PAI: %w", err)
 	}
 	if dacVID != nil && *dacVID != vendorID {
-		return fmt.Errorf("%w: DAC VendorID %#04x does not match product VendorID %#04x", ErrProductMismatch, *dacVID, vendorID)
+		return fmt.Errorf("%w: the DAC is for vendor %#04x, the product is of vendor %#04x", ErrProductMismatch, *dacVID, vendorID)
 	}
 	if dacPID != nil && *dacPID != productID {
-		return fmt.Errorf("%w: DAC ProductID %#04x does not match product ProductID %#04x", ErrProductMismatch, *dacPID, productID)
+		return fmt.Errorf("%w: the DAC is for product %#04x, the product is %#04x", ErrProductMismatch, *dacPID, productID)
 	}
 	if paiVID != nil && *paiVID != vendorID {
-		return fmt.Errorf("%w: PAI VendorID %#04x does not match product VendorID %#04x", ErrProductMismatch, *paiVID, vendorID)
+		return fmt.Errorf("%w: the PAI is for vendor %#04x, the product is of vendor %#04x", ErrProductMismatch, *paiVID, vendorID)
 	}
 	return nil
 }
 
 // certificateIDs reads the issuer's ids, then the subject's, as the DER
-// parse does (Certificate.ts:729, :740 at db91886c), and returns the
+// parse does (Certificate.ts:729, :740 at effbe2151), and returns the
 // subject's.
 func certificateIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	if _, _, err := attestids.FromRawName(c.RawIssuer, true); err != nil {
@@ -73,13 +73,12 @@ func certificateIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, e
 	return attestids.FromRawName(c.RawSubject, true)
 }
 
-// productIDsOf reads a DN's vendor and product id as matter.js's DER parse
-// does with acceptMalformedVidPid: the rule of [attestids.FromName] with
-// acceptMalformed, where a malformed or repeated matter-oid-vid or
-// matter-oid-pid attribute is read as absent and a malformed commonName
-// fallback is still an error. controller/attestation reads the same rule
-// without acceptMalformedVidPid, where a malformed or repeated id is a
-// profile violation.
+// productIDsOf reads a DN's vendor and product id for the device's own
+// certificates, by the rule of [attestids.FromName] with acceptMalformed: an
+// id attribute that is malformed or there twice counts as missing, a malformed
+// commonName fallback is still an error. The commissioner's read of the same
+// DN is the strict one, a profile violation (controller/attestation). In
+// matter.js the two are acceptMalformedVidPid set and not set.
 func productIDsOf(name pkix.Name) (vid *datatype.VendorID, pid *uint16, err error) {
 	return attestids.FromName(name, true)
 }

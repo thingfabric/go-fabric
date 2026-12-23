@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -15,7 +15,7 @@ import (
 //
 // demoEsa is the second DeviceEnergyManagement the DEM family needs.
 // TC-DEM-2.6 and 2.8 run chip's EVSE app with `--featureSet 0x7c`
-// (TC_DEM_2_6.py:30, TC_DEM_2_8.py:30 at the harness pin 6170af84):
+// (TC_DEM_2_6.py:30, TC_DEM_2_8.py:30 at the harness pin 043d5633):
 // StateForecastReporting, StartTimeAdjustment, Pausable,
 // ForecastAdjustment and ConstraintBasedAdjustment (bits 2 to 6,
 // cluster/spec/deviceenergymanagement/definition_gen.go:69-73), no

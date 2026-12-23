@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
 
 // dlStartHoldA2 holds StartLogCollection until release is closed and
@@ -19,7 +20,7 @@ type dlStartHoldA2 struct {
 	startErr chan error
 }
 
-func (c *dlStartHoldA2) StartLogCollection(ctx context.Context, intent uint8) (core.LogSession, core.LogTimestamps, error) {
+func (c *dlStartHoldA2) StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (core.LogSession, core.LogTimestamps, error) {
 	close(c.entered)
 	<-c.release
 	err := ctx.Err()
@@ -42,13 +43,13 @@ func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 		dlCollector: &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1)},
 		entered:     make(chan struct{}), release: make(chan struct{}), startErr: make(chan error, 1),
 	}
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: newDLOpener()}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
 
-	ctx, after := invokeCtx()
-	answered := make(chan core.RetrieveLogsResponse, 1)
+	ctx, after := invokeCtx(newDLOpener())
+	answered := make(chan diaglogsdef.RetrieveLogsResponse, 1)
 	go func() {
 		resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
-		r, _ := resp.(core.RetrieveLogsResponse)
+		r, _ := resp.(diaglogsdef.RetrieveLogsResponse)
 		answered <- r
 	}()
 	<-c.entered
@@ -60,13 +61,13 @@ func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 		header <- goroutineHeaderA2()
 		_ = d.MatterClose(context.Background())
 	}()
-	waitParkedOrDoneA2(t, <-header, "MatterClose", "sync.(*Cond).Wait", quiesced)
+	waitParkedOrDoneA2(t, <-header, "MatterClose", "[select", quiesced)
 	close(c.release)
 
 	if err := <-c.startErr; err == nil {
 		t.Error("StartLogCollection's context not cancelled by the quiesce")
 	}
-	if r := <-answered; r.Status != core.LogStatusDenied {
+	if r := <-answered; r.Status != diaglogsdef.StatusDenied {
 		t.Errorf("request = %+v, want Denied", r)
 	}
 	after.Run()

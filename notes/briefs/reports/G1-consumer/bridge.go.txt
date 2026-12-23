@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command G1-consumer is a two-device Matter bridge written from the public
 // documentation only (gate 1 consumer test): a dimmable light whose level a

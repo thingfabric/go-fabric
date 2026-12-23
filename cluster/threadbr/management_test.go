@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package threadbr_test
 
 import (
 	"context"
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -19,12 +20,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The rules of ThreadBorderRouterManagementCluster.cpp at 6170af84 chip's
+// The rules of ThreadBorderRouterManagementCluster.cpp at 043d5633 chip's
 // unit cases do not reach, one test per cited line.
 
-// :217-221: a dataset chip's Init refuses (a TLV past the end) is
-// INVALID_COMMAND, for SetActiveDatasetRequest (:220) and
-// SetPendingDatasetRequest (:261).
+// ThreadBorderRouterManagementCluster.cpp:244, ThreadBorderRouterManagementCluster.cpp:274: a dataset chip's Init refuses (a TLV past the end) is
+// INVALID_COMMAND.
 func TestManagementRefusesAnUnframedDataset(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -45,8 +45,8 @@ func TestManagementRefusesAnUnframedDataset(t *testing.T) {
 	}
 }
 
-// :232-235: a second activation while one waits is BUSY; once the first
-// completes the next is accepted (:279, the handle moves out).
+// ThreadBorderRouterManagementCluster.cpp:247: a second activation while one waits is BUSY; once the first
+// completes the next is accepted.
 func TestManagementIsBusyWhileAnActivationWaits(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -59,7 +59,7 @@ func TestManagementIsBusyWhileAnActivationWaits(t *testing.T) {
 	}
 	br.release <- spec.Errorf(contract.StatusFailure, "attach failed")
 	if st := awaitStatus(t, first); st != contract.StatusFailure {
-		t.Errorf("first = %v, want the completion's FAILURE (:292-294)", st)
+		t.Errorf("first = %v, want the completion's FAILURE", st)
 	}
 	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
@@ -67,8 +67,8 @@ func TestManagementIsBusyWhileAnActivationWaits(t *testing.T) {
 	}
 }
 
-// :286-294: a failed activation writes no breadcrumb and answers the
-// status its error carries, FAILURE for a plain one.
+// ThreadBorderRouterManagementCluster.cpp:38-57: a failed activation writes no breadcrumb and answers FAILURE for
+// an error that is none of chip's three rejections, whatever it carries.
 func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -76,7 +76,8 @@ func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 		want contract.Status
 	}{
 		{errors.New("plain"), contract.StatusFailure},
-		{spec.Errorf(contract.StatusResourceExhausted, "carried"), contract.StatusResourceExhausted},
+		{spec.Errorf(contract.StatusResourceExhausted, "carried"), contract.StatusFailure},
+		{spec.Errorf(contract.StatusBusy, "carried"), contract.StatusBusy},
 	} {
 		br := newFake()
 		br.notFound, br.activateErr = true, c.err
@@ -92,9 +93,10 @@ func TestManagementAnswersTheActivationsStatus(t *testing.T) {
 	}
 }
 
-// :281-284: a request whose exchange ended is not answered and holds
-// nothing up; its later completion writes no breadcrumb.
-func TestManagementForgetsARequestWhoseExchangeEnded(t *testing.T) {
+// A request whose exchange ended is not answered; its activation runs on
+// and holds the next one up (IsBusy, .h:191) until it completes, with its
+// breadcrumb.
+func TestManagementFinishesAnActivationWhoseExchangeEnded(t *testing.T) {
 	t.Parallel()
 	br := newFake()
 	br.notFound, br.deferActivation = true, true
@@ -112,46 +114,56 @@ func TestManagementForgetsARequestWhoseExchangeEnded(t *testing.T) {
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Errorf("abandoned request = %v", err)
 	}
-	br.release <- nil
-	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
-	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
-		t.Errorf("next request = %v, want accepted", st)
+	next := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, next); st != contract.StatusBusy {
+		t.Errorf("next request while the activation runs = %v, want BUSY", st)
 	}
-	if _, called := bc.get(); called {
-		t.Error("the abandoned request's breadcrumb was written")
+	br.release <- nil
+	for deadline := time.Now().Add(waitFor); ; runtime.Gosched() {
+		if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, next); st == contract.StatusInvalidInState {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the activation never completed")
+		}
+	}
+	if v, called := bc.get(); !called || v != 9 {
+		t.Errorf("breadcrumb %d, %v, want 9", v, called)
 	}
 }
 
-// :164-173: a border router that fails to read the dataset fails the
-// request with its error's status.
+// ThreadBorderRouterManagementCluster.cpp:225-229: a border router that fails to read the dataset fails the
+// request, whatever status its error carries.
 func TestManagementGetDatasetFailure(t *testing.T) {
 	t.Parallel()
 	br := newFake()
 	s := newManagement(t, br, 0, false, nil)
-	br.set(func(f *fakeBorderRouter) { f.datasetErr = errors.New("unreachable") })
+	br.set(func(f *fakeBorderRouter) { f.datasetErr = spec.Errorf(contract.StatusBusy, "unreachable") })
 	if _, st := invoke(s, tbrm.CmdGetActiveDatasetRequest, tbrm.GetActiveDatasetRequestRequest{}); st != contract.StatusFailure {
 		t.Errorf("GetActiveDatasetRequest = %v, want FAILURE", st)
 	}
 }
 
-// :253-256, :264-265: without PanChange SetPendingDatasetRequest is not
-// accepted; the border router's refusal answers with its status.
+// Without PanChange SetPendingDatasetRequest is not accepted
+// (mSupportsSetPendingDataset, ThreadBorderRouterManagementCluster.cpp:114-117). The
+// border router's refusal answers with its status (StatusForDriverError,
+// ThreadBorderRouterManagementCluster.cpp:38-57).
 func TestManagementSetPendingDataset(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != contract.StatusUnsupportedCommand {
+	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: pendingDataset(7)}); st != contract.StatusUnsupportedCommand {
 		t.Errorf("without PanChange = %v, want UNSUPPORTED_COMMAND", st)
 	}
 	br := newFake()
 	br.pendingErr = errors.New("409")
 	s = newManagement(t, br, tbrm.FeaturePanChange, false, nil)
-	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != contract.StatusFailure {
+	if _, st := invoke(s, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: pendingDataset(7)}); st != contract.StatusFailure {
 		t.Errorf("refused = %v, want FAILURE", st)
 	}
 }
 
-// :61-80 and ADR 0027's consequence: Refresh reports what moved, the
-// pending dataset's Active Timestamp is PendingDatasetTimestamp, and a
+// ADR 0027's consequence: Refresh reports what moved, the pending
+// dataset's Pending Timestamp is PendingDatasetTimestamp, and a
 // border router that stops answering reads InterfaceEnabled false and
 // null timestamps while the agent id keeps its last value.
 func TestManagementRefresh(t *testing.T) {
@@ -160,7 +172,7 @@ func TestManagementRefresh(t *testing.T) {
 	s := newManagement(t, br, 0, false, nil)
 	dirty := watch(s)
 	v0 := s.MatterDataVersion()
-	br.set(func(f *fakeBorderRouter) { f.pending = timestamped(99) })
+	br.set(func(f *fakeBorderRouter) { f.pending = pendingDataset(99) })
 	mustT(t, s.Refresh(context.Background()))
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
 		t.Errorf("PendingDatasetTimestamp = %v", v)

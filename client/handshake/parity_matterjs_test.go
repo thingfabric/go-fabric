@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package handshake
 
-// Parity of the CASE responder's rules with matter.js at 0ceb202d
+// Parity of the CASE responder's rules with matter.js at effbe2151
 // (packages/protocol/src/session/case/CaseServer.ts and the status codes of
 // packages/types/src/protocol/definitions/). The expected values are read
 // off the cited TypeScript, not computed by the code under test.
@@ -45,7 +45,7 @@ func TestParityCASEServerStatusCodes(t *testing.T) {
 }
 
 // TestParityCASEServerErrorReport: which failure gets which StatusReport —
-// CaseServer.ts:88-94: FabricNotFoundError → NoSharedTrustRoots; a
+// CaseServer.ts:90-96: FabricNotFoundError → NoSharedTrustRoots; a
 // ChannelStatusResponseError (the peer's StatusReport) or a
 // PeerUnresponsiveError (PeerMessageMissingError extends it) → none;
 // anything else (UnexpectedDataError of a malformed Sigma1, a fabric id
@@ -72,8 +72,8 @@ func TestParityCASEServerErrorReport(t *testing.T) {
 		{"PeerUnresponsiveError", &exchange.PeerUnresponsiveError{}, "none"},
 		{"PeerMessageMissingError", fmt.Errorf("wait: %w", &exchange.PeerMessageMissingError{}), "none"},
 		{"UnexpectedDataError (malformed Sigma1)", ErrUnexpectedData, "InvalidParam"},
-		{"fabric id mismatch (CaseServer.ts:305-307)", sigma.ErrFabricIDMismatch, "InvalidParam"},
-		{"signature (CaseServer.ts:309)", sigma.ErrSignatureInvalid, "InvalidParam"},
+		{"fabric id mismatch (CaseServer.ts:313-315)", sigma.ErrFabricIDMismatch, "InvalidParam"},
+		{"signature (CaseServer.ts:317)", sigma.ErrSignatureInvalid, "InvalidParam"},
 	} {
 		if got := report(c.err); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

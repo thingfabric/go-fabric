@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mdns
 
@@ -21,7 +21,7 @@ import (
 // The responder's tests run it over a fake transport and the fake clock —
 // matter.js's MdnsServerTest drives MdnsServer through a simulated
 // UdpMulticastServer under MockTime (packages/protocol/test/mdns/
-// MdnsServerTest.ts:50-102 at db91886c). No socket, no sleep.
+// MdnsServerTest.ts:50-102 at effbe2151). No socket, no sleep.
 
 // sentPacket is one packet the responder sent.
 type sentPacket struct {
@@ -38,13 +38,13 @@ type fakeWire struct {
 	mu          sync.Mutex
 	addrsByLink map[int][]net.IP
 	sent        []sentPacket
-	// fail, when set, decides how far a multicast reaches: reachAll sends
-	// it, reachFailed and reachNone drop it, reachSome records it as sent
+	// fail, when set, decides how far a multicast reaches: ReachAll sends
+	// it, ReachFailed and ReachNone drop it, ReachSome records it as sent
 	// on some families only (matter.js MdnsServerTransportTest's failing
 	// socket).
-	fail func(m *dns.Msg) reach
+	fail func(m *dns.Msg) Reach
 	// failUnicast, when set, decides how far a unicast datagram reaches.
-	failUnicast func(m *dns.Msg) reach
+	failUnicast func(m *dns.Msg) Reach
 	// turn lets the clock's due timers run — the announcement of this
 	// turn — before take reads the wire (newWiredResponder sets it).
 	turn func()
@@ -122,7 +122,7 @@ func (w *fakeWire) setNets(ifIndex int, cidrs ...string) {
 	w.nets[ifIndex] = nets
 }
 
-func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*dns.Msg) reach) (reach, error) {
+func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*dns.Msg) Reach) (Reach, error) {
 	m := new(dns.Msg)
 	if err := m.Unpack(pkt); err != nil {
 		panic(err)
@@ -132,16 +132,16 @@ func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	rc := reachAll
+	rc := ReachAll
 	if fail != nil {
 		rc = fail(m)
 	}
 	var err error
 	switch rc {
-	case reachNone:
-	case reachFailed:
+	case ReachNone:
+	case ReachFailed:
 		err = errSendFailed
-	case reachSome:
+	case ReachSome:
 		err = errSendFailed
 		w.sent = append(w.sent, sentPacket{msg: m, ifIndex: ifIndex, dst: dst})
 	default:
@@ -153,14 +153,14 @@ func (w *fakeWire) record(pkt []byte, ifIndex int, dst *net.UDPAddr, fail func(*
 // errSendFailed is the fake wire's refused send.
 var errSendFailed = errors.New("send ENETUNREACH")
 
-func (w *fakeWire) multicast(pkt []byte, l link) (reach, error) {
+func (w *fakeWire) multicast(pkt []byte, l link) (Reach, error) {
 	w.mu.Lock()
 	fail := w.fail
 	w.mu.Unlock()
 	return w.record(pkt, l.index, nil, fail)
 }
 
-func (w *fakeWire) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error) {
+func (w *fakeWire) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error) {
 	w.mu.Lock()
 	fail := w.failUnicast
 	w.mu.Unlock()
@@ -168,7 +168,7 @@ func (w *fakeWire) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, er
 }
 
 // setFail installs the multicast failure rule (nil: every send leaves).
-func (w *fakeWire) setFail(f func(m *dns.Msg) reach) {
+func (w *fakeWire) setFail(f func(m *dns.Msg) Reach) {
 	w.mu.Lock()
 	w.fail = f
 	w.mu.Unlock()
@@ -207,7 +207,7 @@ func (w *fakeWire) take() []sentPacket {
 type fakeClock = clocktest.Fake
 
 // testEpoch is more than two minutes past the zero time, as
-// MdnsServerTest's beforeEach advances MockTime past the 120 s TTL (:69).
+// MdnsServerTest's beforeEach advances MockTime past the 120 s TTL (MdnsServerTest.ts:92).
 var testEpoch = time.Unix(1_000_000, 0)
 
 // newWiredResponder is a Responder on a fake wire and the fake clock, with
@@ -218,20 +218,17 @@ func newWiredResponder(addrsByLink map[int][]string) (*Responder, *fakeWire, *cl
 	clk := clocktest.New(testEpoch)
 	r.SetClock(clk)
 	r.wire = w
-	r.random32 = func() uint32 { return 0 }
+	r.random = func() float64 { return 0 }
 	w.turn = func() { clk.Advance(0) }
 	return r, w, clk
 }
 
 // setRecords installs a record-generator fixture under key, as matter.js
-// MdnsServer.setRecordsGenerator does (MdnsServer.ts:277-280).
+// MdnsServer.register does (MdnsServer.ts:142-162 at effbe2151).
 func setRecords(r *Responder, key string, rrs ...dns.RR) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.services[key]; !ok {
-		r.order = append(r.order, key)
-	}
-	r.services[key] = &entry{key: key, gen: func() []dns.RR { return rrs }}
+	r.services.Set(key, &entry{key: key, gen: func() []dns.RR { return rrs }})
 	r.resetLocked()
 }
 
@@ -315,7 +312,7 @@ func rrStrings(rrs []dns.RR) []string {
 }
 
 // sortedRRStrings is rrStrings in a canonical order — matter.js MdnsTest
-// compares announcements as sets (MdnsTest.ts:1001-1024 expectMessage).
+// compares announcements as sets (MdnsTest.ts:1047-1070 expectMessage).
 func sortedRRStrings(rrs []dns.RR) []string {
 	out := rrStrings(rrs)
 	slices.Sort(out)
@@ -363,10 +360,8 @@ func expectSent(t *testing.T, got []sentPacket, n int) {
 	}
 }
 
-// goodbyeRecords returns copies of rrs with TTL 0, the cache-flush bits
-// kept — the goodbye of a record set whose unique records carry the bit
-// (MdnsTest.ts:361 at db91886c: "unique records keep the cache-flush
-// bit").
+// goodbyeRecords is rrs, each anew, with TTL 0 and its cache-flush bit as it
+// was — the goodbye of a whole record set (MdnsTest.ts:361 at effbe2151).
 func goodbyeRecords(rrs []dns.RR) []dns.RR {
 	out := make([]dns.RR, len(rrs))
 	for i, rr := range rrs {
@@ -379,7 +374,7 @@ func goodbyeRecords(rrs []dns.RR) []dns.RR {
 
 // goodbyeOf is the goodbye the responder sends for rrs once no published
 // record is left of their sets: TTL 0, the cache-flush bit on the unique
-// types only (InterfaceResponder.ts:503-507 at db91886c).
+// types only (InterfaceResponder.ts:503-507 at effbe2151).
 func goodbyeOf(rrs []dns.RR) []dns.RR {
 	out := goodbyeRecords(rrs)
 	for _, rr := range out {

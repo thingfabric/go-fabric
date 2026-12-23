@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package otbr reaches an OpenThread Border Router (ot-br-posix) over its
 // REST API and adapts it to the Thread Border Router port of the cluster
@@ -8,14 +8,15 @@
 // at port 8081, and Matter over Thread reaches this module as UDP over the
 // border router's IPv6 routes.
 //
-// [Client] is a port of matter.js
-// packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at 862ad75f:
+// [Client] has the behaviour of matter.js
+// packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at effbe2151:
 // the read-only endpoints under /node and /diagnostics, the key-casing
 // detection of OtbrRestCapability.ts (pascal on older builds, camel after
-// 2024) and caseNormalizer.ts, the parse helpers of parseHexBytes.ts and
-// the error classification of OtbrRestError.ts; [Probe] is OtbrRestProbe.ts
-// and [Translate] the subset of translation.ts the diagnostics server
-// reads. Standard library only (net/http).
+// 2024), the parse helpers of parseHexBytes.ts and the error classification
+// of OtbrRestError.ts; [Probe] is OtbrRestProbe.ts, and
+// [Client.Diagnostics] reads the subset of translation.ts the diagnostics
+// server needs. A key reads alike in both casings, so no answer is
+// rewritten first. Standard library only (net/http).
 //
 // The REST link is plaintext HTTP — ot-br-posix serves no TLS, and
 // matter.js builds http:// URLs the same way — so the operational dataset
@@ -30,9 +31,9 @@
 // [BorderRouter], whose activation the Thread Border Router Management
 // server runs under the node's fail-safe. matter.js's factoryReset,
 // setCommissionerState, the joiner operations and the collection API's
-// actions are not wrapped at all: thread-br-client's README warns that they
-// "can silently partition or brick a network", and nothing the servers
-// serve needs them. MeshCoP (CoAP over DTLS with EC-JPAKE) stays out (ADR
+// actions are not wrapped at all: they can break up the user's Thread network
+// (thread-br-client's README has a warning), and nothing the servers serve
+// needs them. MeshCoP (CoAP over DTLS with EC-JPAKE) stays out (ADR
 // 0027 decision 5).
 //
 // The package sits in the support layer (script/archcheck): it imports the

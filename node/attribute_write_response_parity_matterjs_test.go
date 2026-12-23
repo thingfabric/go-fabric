@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/AttributeWriteResponseTest.ts at
-// 862ad75f: attribute writes against a server node — concrete and wildcard,
+// effbe2151: attribute writes against a server node — concrete and wildcard,
 // the access check, read-only attributes, data versions, constraints and an
 // invalid wildcard.
 //
 // matter.js runs AttributeWriteResponse on a MockServerNode; the port writes
 // over the wire from a commissioned fabrictest pair. matter.js's writeAttr
 // acts at the mock's default access level, Operate
-// (mock-server-node.ts:180); writeAttrAsAdmin on a fabric as administrator —
+// (mock-server-node.ts:188); writeAttrAsAdmin on a fabric as administrator —
 // the pair's own subject. A raw request (the wildcard with a DataVersion,
 // the path without its attribute) goes out over fabrictest.Exchange, past
 // the controller's own formulation, which refuses it. matter.js's counts
@@ -17,11 +17,11 @@
 //
 // Not ported: "writes with invalid wildcard combination" (matter.js answers
 // the whole interaction with a StatusResponse of InvalidAction,
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:279-285;
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:285-292;
 // the Go server answers an AttributeStatus of InvalidAction for the path —
 // a response-shape change) and the two "write skips an attribute that
 // another write interaction holds" cases (AttributeWriteResponse's
-// isHeldByOtherWrite lock, :355, which the Go server does not have).
+// isHeldByOtherWrite lock, :362, which the Go server does not have).
 package node_test
 
 import (
@@ -69,8 +69,8 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: contract.StatusUnsupportedAccess}},
 		},
 		{
-			// BasicInformation.LocalConfigDisabled (0x10): optional, absent
-			// here, write privilege Manage.
+			// LocalConfigDisabled is not on this node's BasicInformation; a
+			// write of it would need Manage.
 			name: "writes model-known absent high-privilege attribute as unsupported attribute for view-only subject", privilege: datatype.PrivilegeView,
 			write: interaction.WriteRequest{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Value: boolVal(true)},
 			want:  []interaction.WriteStatus{{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Status: contract.StatusUnsupportedAttribute}},

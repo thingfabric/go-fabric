@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -39,9 +39,9 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 		w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
 	}
 	var err error
-	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: &simDriver{}, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: readsBack,
-	})
+	w, err = newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: &simDriver{},
+	}, func() (datatype.FabricIndex, bool) { return 0, true }, readsBack)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,20 +86,19 @@ func (d *stallingWiFiDriver) ConnectNetwork(_ context.Context, _, _ []byte) (sta
 // of a network no longer listed, no Breadcrumb in a disarmed
 // GeneralCommissioning. connectedhomeip drops such a late result:
 // OnFailSafeTimerExpired releases the pending command handle
-// (NetworkCommissioningCluster.cpp:1002 at 6170af84) and OnResult returns
-// on a null handle (:850-857).
+// (NetworkCommissioningCluster.cpp:1007 at 043d5633) and OnResult returns
+// on a null handle (:855-862).
 func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	armed := true
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
-		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+		Driver: d,
 		// A held clock: the rejoin the expiry arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),
-	})
+	}, func() (datatype.FabricIndex, bool) { return 0, armed }, func(v uint64) { crumbs = append(crumbs, v) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +114,7 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	}()
 	<-d.entered
 	armed = false
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	close(d.release)
 	<-done
 	// Answered with nothing, as chip (R2-P6-fsm-1001, F-db021da0-10).

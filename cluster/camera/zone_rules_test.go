@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The ZoneManagement rules no chip case reaches, each against the
-// ZoneManagementCluster.cpp line it holds.
+// function of ZoneManagementCluster.cpp it holds.
 package camera_test
 
 import (
@@ -20,15 +20,18 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
+// TestZoneConfigRules holds chip's ValidateConfiguration and the check of the
+// initial Sensitivity in Startup (ZoneManagementCluster.cpp:62-115 at
+// 043d5633).
 func TestZoneConfigRules(t *testing.T) {
 	if _, err := camera.NewZones(camera.ZonesConfig{MaxZones: 1, SensitivityMax: 2}); !errors.Is(err, camera.ErrNoZonePort) {
 		t.Fatalf("no port: %v", err)
 	}
 	for name, cfg := range map[string]camera.ZonesConfig{
-		"MaxZones 0 :97":                    {SensitivityMax: 2},
-		"SensitivityMax 11 :101":            {MaxZones: 1, SensitivityMax: 11},
-		"MaxZones below MaxUserDefined :91": {Features: twoDUser, MaxUserDefinedZones: 6, MaxZones: 5, SensitivityMax: 2},
-		"Sensitivity above its max :63-68":  {MaxZones: 1, SensitivityMax: 2, Sensitivity: 3},
+		"MaxZones 0":                    {SensitivityMax: 2},
+		"SensitivityMax 11":             {MaxZones: 1, SensitivityMax: 11},
+		"MaxZones below MaxUserDefined": {Features: twoDUser, MaxUserDefinedZones: 6, MaxZones: 5, SensitivityMax: 2},
+		"Sensitivity above its max":     {MaxZones: 1, SensitivityMax: 2, Sensitivity: 3},
 	} {
 		cfg.Port = &mockZones{}
 		if _, err := camera.NewZones(cfg); !errors.Is(err, camera.ErrZonesConfig) {
@@ -37,9 +40,12 @@ func TestZoneConfigRules(t *testing.T) {
 	}
 }
 
+// TestZoneCommandRules holds chip's command handlers with their checks
+// (ZoneManagementCluster.cpp:454-743 at 043d5633) and the Sensitivity it
+// writes (:216-294).
 func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 	color := func(s string) *string { return &s }
-	t.Run("the zone's checks :445-460, :472-504", func(t *testing.T) {
+	t.Run("the zone's checks", func(t *testing.T) {
 		z, m := newChipZones(t, twoDUser)
 		for _, c := range []struct {
 			what string
@@ -65,7 +71,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		_, st = invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("port", triangle(50)))
 		wantCode(t, "the port's status", st, contract.StatusResourceExhausted)
 	})
-	t.Run("the user-defined budget :473", func(t *testing.T) {
+	t.Run("the user-defined budget", func(t *testing.T) {
 		z, _ := newChipZones(t, twoDUser)
 		for i := range zoneMaxUserDefined {
 			_, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("z", triangle(uint16(i*50)))) //nolint:gosec // a small loop
@@ -78,7 +84,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		_, st = invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("z", triangle(300)))
 		wantCode(t, "after a removal", st, contract.StatusSuccess)
 	})
-	t.Run("update and remove of a zone :523-610", func(t *testing.T) {
+	t.Run("update and remove of a zone", func(t *testing.T) {
 		mfg := zmdef.ZoneInformationStruct{
 			ZoneId: 9, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceMfg,
 			TwoDCartesianZone: &zmdef.TwoDCartesianZoneStruct{Name: "door", Use: zmdef.ZoneUseMotion, Vertices: triangle(200)},
@@ -112,7 +118,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		wantCode(t, "trigger", st, contract.StatusSuccess)
 		wantCode(t, "remove with a trigger", remove(10), contract.StatusInvalidInState)
 	})
-	t.Run("the trigger's checks :612-659", func(t *testing.T) {
+	t.Run("the trigger's checks", func(t *testing.T) {
 		privacy := zmdef.ZoneInformationStruct{
 			ZoneId: 3, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceMfg,
 			TwoDCartesianZone: &zmdef.TwoDCartesianZoneStruct{Use: zmdef.ZoneUsePrivacy, Vertices: triangle(0)},
@@ -152,7 +158,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		m.createTriggerEr = errors.New("storage full")
 		wantCode(t, "the port's refusal", set(zmdef.ZoneTriggerControlStruct{ZoneId: 4, InitialDuration: 5, MaxDuration: 5, Sensitivity: &two}), contract.StatusFailure)
 	})
-	t.Run("Sensitivity :207-284", func(t *testing.T) {
+	t.Run("Sensitivity", func(t *testing.T) {
 		z, _ := newChipZones(t, 0)
 		if _, err := z.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrSensitivity, uint64(5)); statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write 5 of 4: %v", err)

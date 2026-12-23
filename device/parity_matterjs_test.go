@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -13,7 +13,7 @@ import (
 )
 
 // lightParity is what a matter.js light device file states, transcribed
-// line by line.
+// line by line: this file ports parts of matter.js packages/node/src/devices.
 type lightParity struct {
 	ty             *Type
 	id             datatype.DeviceTypeID
@@ -35,7 +35,7 @@ var levelControlAlteration = []ElementRequirement{
 }
 
 // TestDeviceRequirementsParityMatterJS holds the generated DimmableLight and
-// OnOffLight to matter.js 0ceb202d:
+// OnOffLight to matter.js at effbe2151:
 //
 //   - packages/node/src/devices/dimmable-light.ts:38 IdentifyServer
 //     .alter({commands:{triggerEffect:{optional:false}}}); :52

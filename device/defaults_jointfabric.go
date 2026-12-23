@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -10,6 +10,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's Joint Fabric servers (cluster/jointfabric, brief 26-D): the
@@ -22,9 +23,10 @@ import (
 // server stays. The
 // Administrator takes the endpoint's kit Datastore as the anchor's.
 
-func init() {
-	selfHeldDefaults[dsdef.ClusterID] = newJointFabricDatastoreServer
-	selfHeldDefaults[jfadef.ClusterID] = newJointFabricAdministratorServer
+// jointFabricDefaults are the joint fabric servers ([selfHeldDefaults]).
+var jointFabricDefaults = map[datatype.ClusterID]serverFactory{
+	dsdef.ClusterID:  newJointFabricDatastoreServer,
+	jfadef.ClusterID: newJointFabricAdministratorServer,
 }
 
 // newJointFabricDatastoreServer is the module's JointFabricDatastore

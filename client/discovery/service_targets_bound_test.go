@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,11 +48,7 @@ func TestService_SRVTargetsAreBounded(t *testing.T) {
 				deliver(t, n, 0, answers, extra...)
 			}
 			var tracked []string
-			onLoop(t, n, func() {
-				for _, e := range s.services.values() {
-					tracked = append(tracked, e.host)
-				}
-			})
+			inTurn(t, n, func() { tracked = strings.Split(s.targets(), ",") })
 			if len(tracked) > maxServiceTargets {
 				t.Fatalf("service tracks %d SRV targets %v, want at most %d", len(tracked), tracked, maxServiceTargets)
 			}

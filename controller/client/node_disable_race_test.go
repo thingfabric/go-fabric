@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -28,7 +28,7 @@ func TestStartDuringDisableIsRefused(t *testing.T) {
 // starting it, and the node ends disabled — as matter.js, whose disable
 // flips isDisabled only after the cancel and whose enable returns while
 // isDisabled is false (packages/node/src/node/ClientNode.ts:274-288,
-// :295-302 at db91886c).
+// :295-302 at effbe2151).
 func TestEnableDuringDisableIsANoOp(t *testing.T) {
 	t.Parallel()
 	testDuringDisable(t, (*client.Node).Enable, nil)

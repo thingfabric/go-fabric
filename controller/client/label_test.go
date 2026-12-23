@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -28,7 +28,7 @@ func (sr *scriptedRegistry) noInvoke(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plain, _, err := sr.scripted.peer.Decrypt(&hdr, hdr.NonceSecurityFlags(), b[hl:])
+			plain, _, err := sr.scripted.peer.Decrypt(&hdr, b[hl:])
 			if err != nil {
 				t.Fatal(err)
 			}

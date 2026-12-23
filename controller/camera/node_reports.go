@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -17,7 +17,7 @@ import (
 // endpoint and its removal from the fabric. The service observes the
 // controller's registry for them from [New] to its Close (attach,
 // detach). matterjs-server feeds the same four from its controller's node
-// events (packages/ws-controller/src/controller/WebRtcProviderSessions.ts:120-155
+// events (packages/ws-controller/src/controller/WebRtcProviderSessions.ts:122-155
 // at 0bd06f2).
 type nodeReports struct {
 	mu  sync.Mutex

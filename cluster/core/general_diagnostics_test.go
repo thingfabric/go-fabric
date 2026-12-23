@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -45,7 +45,7 @@ func TestGenDiag_ClusterRevision(t *testing.T) {
 }
 
 // TestGenDiag_ReadNetworkInterfaces reads `NetworkInterfaces` (Matter
-// §11.12.4.1) from the host the test runs on: a list of at most 8 named
+// §11.12.6.1) from the host the test runs on: a list of at most 8 named
 // entries. It may be empty — the server adds no entry of its own
 // (TestGeneralDiagnosticsNetworkInterfacesSelection holds the selection).
 func TestGenDiag_ReadNetworkInterfaces(t *testing.T) {
@@ -55,9 +55,9 @@ func TestGenDiag_ReadNetworkInterfaces(t *testing.T) {
 	if !ok {
 		t.Fatal("NetworkInterfaces: ok=false")
 	}
-	list, ok := v.([]core.NetworkInterfaceStruct)
+	list, ok := v.(spec.List[gendiagdef.NetworkInterface])
 	if !ok {
-		t.Fatalf("NetworkInterfaces type = %T, want []core.NetworkInterfaceStruct", v)
+		t.Fatalf("NetworkInterfaces type = %T, want spec.List[gendiagdef.NetworkInterface]", v)
 	}
 	if len(list) > 8 {
 		t.Fatalf("NetworkInterfaces has %d entries, want at most 8", len(list))
@@ -106,7 +106,7 @@ func TestGenDiag_ReadUpTimeNonNegative(t *testing.T) {
 func TestGenDiag_BootReasonAttributeUnimplemented(t *testing.T) {
 	t.Parallel()
 	// BootReason (0x0004) is intentionally NOT exposed as an attribute —
-	// matter.js's bridge sample emits it only via the §11.12.8.1
+	// matter.js's bridge sample emits it only via the §11.12.8.4
 	// BootReason *event* on Subscribe-Initial, and Apple Home parses
 	// that event into the `estimated start time forward` log line.
 	// The attribute on the wire causes Apple's MTRDevice-cache filter
@@ -328,7 +328,7 @@ func TestGenDiag_MatterEventsContainsBootReason(t *testing.T) {
 }
 
 // TestGenDiag_EmitBootReason_FiresEvent asserts that EmitBootReason
-// fires the Matter §11.12.8.1 BootReason event (cluster=0x0033,
+// fires the Matter §11.12.8.4 BootReason event (cluster=0x0033,
 // event=0x0003, priority=Critical) with the configured BootReason
 // value in the payload. Mirrors matter.js
 // packages/node/src/behaviors/general-diagnostics/
@@ -482,7 +482,7 @@ func TestGenDiag_NetworkInterfacesHardwareAddressConstraint(t *testing.T) {
 	if !ok {
 		t.Fatal("NetworkInterfaces: ok=false")
 	}
-	list := v.([]core.NetworkInterfaceStruct)
+	list := v.(spec.List[gendiagdef.NetworkInterface])
 	// Every entry must have HardwareAddress exactly 6 or 8 bytes, the
 	// hwadr type.
 	for i, entry := range list {

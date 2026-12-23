@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -17,7 +17,7 @@ import (
 // R2-P3-lan-dev-02: two walks per allocation, about 0.5 ms each, measured).
 func TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	order := make([]uint16, 0, SessionIDSpace)
 	var first Stake
 	for i := range SessionIDSpace {
@@ -62,7 +62,7 @@ func TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk(t *testing.
 // that holds the id now releases it (review II, R2-P3-dr-dev-07).
 func TestReleaseStakeFreesOnlyItsOwnStake(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	first, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 // The tests in this file are the guard on the COMMITTED register: the
 // snapshot is the pin's, every snapshot path has exactly one entry, every Go
@@ -313,9 +313,14 @@ const testparityPlannedRatchet = 2
 // Certification wave U4 (U6 findings): ExchangeManagerTest.ts 4,
 // MdnsServerTest.ts 1 and MdnsSocketTest.ts 1 ported, MdnsSocketTest.ts 2
 // left by-design (BD-mDNS-Send-JoinedFailures): 859 missing.
+// Unit U3 (controller OTA cases) completes OtaTest.ts: 65 of its missing
+// cases ported on the update manager and the controller, one left:
+// 189 ported, 793 missing.
+// LevelControl's OnOffTransitionTime completes LevelControlServerTest.ts:
+// 191 ported, 790 missing (with the wave's own).
 const (
-	testparityPortedRatchet  = 188
-	testparityMissingRatchet = 859
+	testparityPortedRatchet  = 191
+	testparityMissingRatchet = 790
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -345,7 +350,7 @@ const (
 // (BD-Matter-AESCCMMatterOnly), and JavaScript type checks, text parsers,
 // model resolution, hashing and key-format APIs (js-runtime-only).
 // T3-SW-1 adds ClientInvokeTest.ts's beforeDispatch row (js-runtime-only:
-// a server-only field of the shared Invoke type, Invoke.ts:52-55): 577.
+// a server-only field of the shared Invoke type, Invoke.ts:53-57): 577.
 // Phase 39 adds NobleBleChannelTest.ts's 17 left rows — noble's connect
 // retries, interview and abort handling (js-runtime-only, the platform's
 // behind the ble.Central seam) and the unsubscribe after a handshake
@@ -363,7 +368,7 @@ const (
 // GeneralDiagnosticsServerTest.ts and the lone-ADD skip (findings T3-P3-1),
 // merged with waves P1 and P2: 619.
 // Issue 438 (wave W7) closes the lone-ADD skip: im/write.go answers it
-// BUSY as matter.js does (InteractionServer.ts:516-536 at db91886c): 618.
+// BUSY as matter.js does (InteractionServer.ts:516-536 at effbe2151): 618.
 // Wave W8 (#461) leaves twelve BorderRouterRegistryTest.ts cases — the
 // addresses, ports and MeshCoP version fields thread/brdiscovery does not
 // keep (device-ble-thread, ADR 0027 decision 5) and the JS start/stop,
@@ -456,7 +461,12 @@ const (
 // same entry, no count change): 878 (summed with U6).
 // Certification wave U4 (U6 findings): MdnsSocketTest.ts 2 (by-design,
 // BD-mDNS-Send-JoinedFailures): 880.
-const testparityLeftRatchet = 880
+// Unit U3 leaves OtaTest.ts's update that keeps following its ended attempt
+// over a controller restart (by-design, BD-Matter-OTAManager-ConsentsPersist):
+// 881.
+// SwitchServerTest.ts's two resetState cases on the switch state lock
+// (by-design, BD-Matter-Switch-LockAsMutexAndOutbox): 883.
+const testparityLeftRatchet = 875
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

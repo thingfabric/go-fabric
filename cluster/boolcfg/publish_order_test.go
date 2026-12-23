@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package boolcfg_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -15,11 +19,9 @@ import (
 )
 
 // TestPublishedAlarmsFollowTheServersState (R2-C2-conc-1551): a command
-// and a host setter that store AlarmsActive in one order and publish it in
-// the other leave the served value at the state's, not at the older one.
-// Before the fix EnableDisableAlarm stored Visual, the host stored and
-// published 0, and the command then published Visual: a read served an
-// alarm the device had cleared.
+// whose changes are still being told and a host setter meanwhile leave the
+// served value at the state's, not at the older one, and the listeners are
+// told in the order the changes were stored.
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{
@@ -33,9 +35,15 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
-	// The command's publish of AlarmsActive waits; its first publish,
-	// AlarmsEnabled, does not.
-	boolcfg.HoldNextPublish(s, def.AttrAlarmsActive, entered, release)
+	var told []contract.Origin
+	s.OnAttributeChange(func(_ context.Context, c contract.Change) {
+		if slices.Contains(c.Attributes, def.AttrAlarmsEnabled) {
+			close(entered)
+			<-release
+			return
+		}
+		told = append(told, c.Origin)
+	})
 	done := make(chan error, 1)
 	go func() {
 		// Disabling Audible clears it from AlarmsActive: Visual stored.
@@ -44,17 +52,69 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 		done <- err
 	}()
 	<-entered
-	// The device clears every alarm meanwhile: stored and published 0.
+	// The device clears every alarm meanwhile.
 	if err := s.SetAlarmsActive(context.Background(), 0); err != nil {
 		t.Fatal(err)
+	}
+	if served, _ := s.MatterRead(t.Context(), def.AttrAlarmsActive); fmt.Sprint(served) != "0" {
+		t.Errorf("AlarmsActive serves %v once the setter returned, want 0", served)
 	}
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	state := s.State().AlarmsActive
-	served, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrAlarmsActive)
-	if served != any(uint8(state)) && served != any(state) {
-		t.Errorf("AlarmsActive serves %v while the server's state is 0x%02X", served, state)
+	if want := []contract.Origin{contract.OriginCommand, contract.OriginHostSet}; !slices.Equal(told, want) {
+		t.Errorf("AlarmsActive told from %v, want %v", told, want)
+	}
+	if served, _ := s.MatterRead(t.Context(), def.AttrAlarmsActive); fmt.Sprint(served) != "0" || s.State().AlarmsActive != 0 {
+		t.Errorf("AlarmsActive serves %v, the state is 0x%02X, want 0", served, s.State().AlarmsActive)
+	}
+}
+
+// faultLog records the faults of the SensorFault events; the first event
+// waits for release before it is recorded.
+type faultLog struct {
+	mu               sync.Mutex
+	faults           []def.SensorFaultBitmap
+	later            atomic.Bool
+	entered, release chan struct{}
+}
+
+func (l *faultLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+	if l.later.CompareAndSwap(false, true) {
+		close(l.entered)
+		<-l.release
+	}
+	ev, _ := data.(def.SensorFaultEvent)
+	l.mu.Lock()
+	l.faults = append(l.faults, ev.SensorFault)
+	l.mu.Unlock()
+}
+
+// TestSensorFaultEventsKeepTheOrderOfTheFaults: two faults reported at once
+// go out in the order the server recorded them, so the last event names the
+// fault the attribute holds.
+func TestSensorFaultEventsKeepTheOrderOfTheFaults(t *testing.T) {
+	t.Parallel()
+	s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureFaultEvents, Attributes: []datatype.AttributeID{def.AttrSensorFault}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := &faultLog{entered: make(chan struct{}), release: make(chan struct{})}
+	s.SetEndpoint(1)
+	s.SetMatterEventEmitter(log)
+	done := make(chan struct{})
+	go func() {
+		s.SetSensorFault(context.Background(), def.SensorFaultGeneralFault)
+		close(done)
+	}()
+	<-log.entered
+	s.SetSensorFault(context.Background(), 0)
+	close(log.release)
+	<-done
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	if want := []def.SensorFaultBitmap{def.SensorFaultGeneralFault, 0}; !slices.Equal(log.faults, want) {
+		t.Errorf("events %v, want %v", log.faults, want)
 	}
 }

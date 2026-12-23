@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package fabrictest
 
@@ -90,7 +90,7 @@ type ControllerOptions struct {
 	Networks *peer.ProfilesConfig
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends (ownNetworkProfileId,
-	// NetworkServer.ts:242); "" is "fast".
+	// NetworkServer.ts:248); "" is "fast".
 	OwnNetworkProfile string
 	// TCP is the controller's TCP roles (controller.TCPConfig). TCP runs
 	// over kernel sockets: it needs a site with Options.Loopback, as a
@@ -172,7 +172,7 @@ func (s *Site) AddController(opts ControllerOptions) *Controller {
 	}
 	c := &Controller{site: s, index: s.index(), opts: opts}
 	c.group = s.newGroup("controller " + strconv.Itoa(c.index))
-	db, err := s.openControllerDB(c.index)
+	db, err := s.openControllerDB(c.index, c.group)
 	if err != nil {
 		s.tb.Fatalf("fabrictest: controller %d: %v", c.index, err)
 	}
@@ -375,8 +375,10 @@ type CommissionOptions struct {
 // (node.Node.Sessions): the device completes its side of CASE after the
 // Success that lets the controller go on, and lists no session still
 // establishing, so without the wait a test reading the device's sessions
-// right after the call could find none. The wait is bounded by ctx. With
-// a fake site clock it runs under [Site.Run] and the wait under
+// right after the call could find none. The wait is bounded by ctx. A device
+// whose attestation has findings, as the site's test certificates have, is
+// accepted (attestation.AcceptUnjudged) unless opts.Edit sets another policy.
+// With a fake site clock it runs under [Site.Run] and the wait under
 // [Site.Eventually].
 func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionOptions) (*Pair, error) {
 	// One stack for the whole call, read under the lock a Restart takes
@@ -386,7 +388,7 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 	c.mu.RUnlock()
 	o := commissioner.Options{
 		Fabric: fabric, Passcode: d.Passcode(), NodeID: opts.NodeID, Addresses: []*net.UDPAddr{d.Addr()},
-		Logger: c.opts.Logger,
+		Logger: c.opts.Logger, OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 	}
 	if opts.Edit != nil {
 		opts.Edit(&o)
@@ -465,7 +467,7 @@ func (p *Pair) Node() (*client.Node, error) {
 	if !p.Commissioned() {
 		return nil, errors.New("fabrictest: the pair is not commissioned")
 	}
-	return p.Controller.Registry().ForAddress(p.Address, "")
+	return p.Controller.Registry().ForAddress(context.Background(), p.Address, "")
 }
 
 // PairOptions configures [Site.CommissionedPair] and
@@ -493,9 +495,9 @@ func (s *Site) UncommissionedPair(opts PairOptions) *Pair {
 	return &Pair{Controller: c, Device: d}
 }
 
-// CommissionedPair adds a controller and a device and commissions the
-// device onto the controller's fabric — MockSite.addCommissionedPair
-// (mock-site.ts:156). A failed commissioning fails the test.
+// CommissionedPair is a new controller with a new device on its fabric —
+// MockSite.addCommissionedPair (mock-site.ts:156). A failed commissioning
+// fails the test.
 func (s *Site) CommissionedPair(opts PairOptions) *Pair {
 	s.tb.Helper()
 	u := s.UncommissionedPair(opts)

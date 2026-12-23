@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -27,7 +27,7 @@ import (
 )
 
 // pqcChain is buildChain({ paa: "ML-DSA-65", pai: "ML-DSA-44" })
-// (PqcAttestationCertificatesTest.ts:899-961): an ML-DSA-65 PAA, an
+// (PqcAttestationCertificatesTest.ts:898-960): an ML-DSA-65 PAA, an
 // ML-DSA-44 PAI it signs and a P-256 DAC the PAI signs, valid from a year
 // before now for ten years.
 func pqcChain(t *testing.T) (dac, pai []byte, dacKey *ecdsa.PrivateKey) {
@@ -106,7 +106,7 @@ func TestPqcAttestationCertificatesDeviceCertification(t *testing.T) {
 			}
 		}
 		_, _, err = LoadChainFiles(files)
-		if !errors.Is(err, ErrCertificateTooLarge) || !regexp.MustCompile(`DAC of \d+ bytes exceeds the 600 bytes`).MatchString(err.Error()) {
+		if !errors.Is(err, ErrCertificateTooLarge) || !regexp.MustCompile(`DAC, \d+ bytes; a node can serve 600`).MatchString(err.Error()) {
 			t.Fatalf("LoadChainFiles = %v, want the DAC refused as unservable", err)
 		}
 	})
@@ -143,7 +143,7 @@ func TestPqcAttestationCertificatesDeviceCertificationProduct(t *testing.T) {
 			}
 		}
 		chain, _, err := LoadChainFiles(files)
-		if !errors.Is(err, ErrCertificateTooLarge) || !regexp.MustCompile(`DAC of \d+ bytes exceeds the 600 bytes`).MatchString(err.Error()) {
+		if !errors.Is(err, ErrCertificateTooLarge) || !regexp.MustCompile(`DAC, \d+ bytes; a node can serve 600`).MatchString(err.Error()) {
 			t.Fatalf("LoadChainFiles = %v, want the DAC refused as unservable before the product is judged", err)
 		}
 		if chain != nil {
@@ -158,10 +158,10 @@ func TestPqcAttestationCertificatesDeviceCertificationProduct(t *testing.T) {
 		if err := ValidateProduct(chain, 0xfff1, 0x8000); err != nil {
 			t.Fatalf("ValidateProduct(matching) = %v", err)
 		}
-		if err := ValidateProduct(chain, 0xfff1, 0x8001); !errors.Is(err, ErrProductMismatch) || !strings.Contains(err.Error(), "DAC ProductID") {
+		if err := ValidateProduct(chain, 0xfff1, 0x8001); !errors.Is(err, ErrProductMismatch) || !strings.Contains(err.Error(), "the DAC is for product") {
 			t.Fatalf("ValidateProduct(product id off) = %v, want the DAC product id refusal", err)
 		}
-		if err := ValidateProduct(chain, 0xfff2, 0x8000); !errors.Is(err, ErrProductMismatch) || !strings.Contains(err.Error(), "VendorID") {
+		if err := ValidateProduct(chain, 0xfff2, 0x8000); !errors.Is(err, ErrProductMismatch) || !strings.Contains(err.Error(), "is for vendor") {
 			t.Fatalf("ValidateProduct(vendor id off) = %v, want a vendor id refusal", err)
 		}
 	})

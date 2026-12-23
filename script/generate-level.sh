@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # Extracts one specification level from one matter.js release tag into
 # parity/levels/<level>.json (concept v11 §C.5, brief S3 part 1).

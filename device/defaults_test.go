@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -221,8 +221,7 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 // LevelControl command makes — on before the move, off at the minimum —
 // reaches the OnOff server's listeners as [contract.OriginCommand], not as
 // the host's Set: matter.js commits the coupled `onOff.state.onOff` write
-// in the command's transaction (LevelControlServer.ts:597-617,
-// BD-Matter-CommandOrigin-PerServerFlag). Issue #658.
+// in the command's transaction (LevelControlServer.ts:597-617). Issue #658.
 func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 	t.Parallel()
 	d, err := NewDimmableLight(context.Background(), testOptions("dim"))

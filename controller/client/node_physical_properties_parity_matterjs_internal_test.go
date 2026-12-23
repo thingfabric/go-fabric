@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/NodePhysicalPropertiesTest.ts
-// at 862ad75f: the physical properties of a node and the subscription
+// at effbe2151: the physical properties of a node and the subscription
 // interval bounds the controller chooses from them (NodePhysicalProperties,
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor). matter.js builds
 // MockServerNodes with the clusters under test; the port builds the same
@@ -97,7 +97,7 @@ func physicalNode(t *testing.T, at placement, utility uint64, clusters ...physic
 // whole seconds.
 func expectParams(t *testing.T, n *Node, floor, ceiling time.Duration, reqFloor, reqCeiling *time.Duration) {
 	t.Helper()
-	gotFloor, gotCeiling := n.IntervalBounds(reqFloor, reqCeiling)
+	gotFloor, gotCeiling := n.IntervalBounds(bound(reqFloor), bound(reqCeiling))
 	if gotFloor != floor {
 		t.Fatalf("floor %v, want %v", gotFloor, floor)
 	}

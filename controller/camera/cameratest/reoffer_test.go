@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cameratest_test
 
@@ -59,7 +59,7 @@ func TestPortReOfferKeepsTheSessionsStreams(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		n, err = c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, _ := dev.EndpointOf("camera")

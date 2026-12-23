@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mattercert
 
@@ -11,7 +11,7 @@ import (
 // TestCheckValidityRejectsAWrappingNotBefore guards an ACCEPTANCE, not a
 // rejection — which is why it matters more than its size suggests.
 //
-// NotBefore and NotAfter are Matter-epoch seconds (§6.5.1.5) and reaching Unix
+// NotBefore and NotAfter are Matter-epoch seconds (§6.5.7) and reaching Unix
 // time adds the epoch. A field close to 2^64 wraps that addition to a small
 // number, and a small number is one every real clock is already past: the
 // window test passes. With NotAfter == 0 nothing else constrains it either,

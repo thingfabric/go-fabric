@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -130,8 +133,8 @@ const (
 )
 
 // TestCommissionerControlCASEOnly: both commands over PASE, a group or a
-// session without a subject are UNSUPPORTED_ACCESS (CCC:141-148,
-// :196-201; TC_CCTRL_2_2.py steps 7-8).
+// session without a subject are UNSUPPORTED_ACCESS (CommissionerControlCluster.cpp:141-148,
+// CommissionerControlCluster.cpp:196-201; TC_CCTRL_2_2.py steps 7-8).
 func TestCommissionerControlCASEOnly(t *testing.T) {
 	t.Parallel()
 	h := newCCHarness(t, nil)
@@ -156,7 +159,7 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 			t.Errorf("%s CommissionNode: %v", name, err)
 		}
 	}
-	// ResponseTimeoutSeconds is checked before the session (CCC:189-201).
+	// ResponseTimeoutSeconds is checked before the session (CommissionerControlCluster.cpp:189-201).
 	for _, timeout := range []uint16{29, 121} {
 		if _, err := h.commission(contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
 			s := contract.SubjectOf(caseCtx(clientNode))
@@ -177,13 +180,14 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 // TestCommissionerControlApproved: the request is answered SUCCESS at
 // once, the approver asked with the request, the client's node id and the
 // fabric; its approval is a SUCCESS event on the server's endpoint
-// (CCD:79-83). CommissionNode then refuses an unknown request id, another
+// (examples/fabric-sync/bridge/CommissionerControlDelegate.cpp:79-83).
+// CommissionNode then refuses an unknown request id, another
 // client and another fabric with FAILURE and keeps the request
-// (CCD:139-145, TC_CCTRL_2_2.py step 14), and with the right id answers
+// (CommissionerControlDelegate.cpp:139-145, TC_CCTRL_2_2.py step 14), and with the right id answers
 // the window: a 97-byte verifier of the passcode the commissioner gets,
 // 1000 iterations, a 32-byte salt, a 12-bit discriminator, 300 s
-// (CCD:154-175); the commissioner runs after it and the state resets
-// (CCD:200-201), so a new request is taken.
+// (CommissionerControlDelegate.cpp:154-175); the commissioner runs after it and the state resets
+// (CommissionerControlDelegate.cpp:200-201), so a new request is taken.
 func TestCommissionerControlApproved(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -200,7 +204,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 			asked.ProductID != 0x8001 || asked.Label == nil || *asked.Label != "Test Ecosystem" {
 			t.Fatalf("approver asked %+v", asked)
 		}
-		// Open: another request is refused (CCD:77).
+		// Open: another request is refused (CommissionerControlDelegate.cpp:77).
 		if err := h.request(caseCtx(clientNode+1), goodRequest+1); statusOf(err) != contract.StatusFailure {
 			t.Fatalf("a second request while one is open: %v", err)
 		}
@@ -335,6 +339,53 @@ func TestCommissionerControlExpired(t *testing.T) {
 	}
 }
 
+// TestCommissionerControlSlotIsBounded: with a config that states no lengths, a
+// request nobody decides and an approval nobody uses each free the node's one
+// slot for another client, of another fabric, once the default is over; with
+// NoApprovalLimit they hold it.
+func TestCommissionerControlSlotIsBounded(t *testing.T) {
+	t.Parallel()
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 445566, FabricFiltered: true})
+	for name, edit := range map[string]func(*CommissionerControlConfig){
+		"default": nil,
+		"no limit": func(c *CommissionerControlConfig) {
+			c.ApprovalTimeout, c.ApprovalValidity = NoApprovalLimit, NoApprovalLimit
+		},
+	} {
+		for _, approved := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/approved=%v", name, approved), func(t *testing.T) {
+				t.Parallel()
+				synctest.Test(t, func(t *testing.T) {
+					h := newCCHarness(t, edit)
+					if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
+						t.Fatal(err)
+					}
+					limit := DefaultApprovalTimeout
+					if approved {
+						h.decisions <- true
+						limit = DefaultApprovalValidity
+					}
+					synctest.Wait()
+					time.Sleep(limit - time.Nanosecond)
+					synctest.Wait()
+					if err := h.request(other, goodRequest+1); statusOf(err) != contract.StatusFailure {
+						t.Fatalf("another client within %v: %v, want the slot held", limit, err)
+					}
+					time.Sleep(2 * time.Nanosecond)
+					synctest.Wait()
+					err := h.request(other, goodRequest+1)
+					if edit == nil && err != nil {
+						t.Errorf("another client after %v: %v", limit, err)
+					}
+					if edit != nil && statusOf(err) != contract.StatusFailure {
+						t.Errorf("another client after %v: %v, want the slot held", limit, err)
+					}
+				})
+			})
+		}
+	}
+}
+
 // TestCommissionerControlClose: Close cancels an open approval without a
 // result and refuses what follows.
 func TestCommissionerControlClose(t *testing.T) {
@@ -409,6 +460,31 @@ func TestCommissionerControlRandFailure(t *testing.T) {
 	}
 }
 
+// TestCommissionerControlPasscodeIsDrawn: the window's passcode is a drawn
+// one, not a random number reduced into the range, which would favour the
+// low passcodes.
+func TestCommissionerControlPasscodeIsDrawn(t *testing.T) {
+	t.Parallel()
+	h := newCCHarness(t, func(c *CommissionerControlConfig) {
+		random := make([]byte, commissionerControlSaltLength+10)                      // the salt, two candidates, the discriminator
+		binary.BigEndian.PutUint32(random[commissionerControlSaltLength:], 100000005) // past the range
+		binary.BigEndian.PutUint32(random[commissionerControlSaltLength+4:], 20202021)
+		c.Rand = bytes.NewReader(random)
+	})
+	if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
+		t.Fatal(err)
+	}
+	<-h.approved
+	h.decisions <- true
+	h.events.next(t)
+	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); err != nil {
+		t.Fatal(err)
+	}
+	if rc := <-h.commissed; rc.Passcode != 20202021 {
+		t.Errorf("passcode %d, want the second candidate", rc.Passcode)
+	}
+}
+
 // TestCommissioningApprovalRequestMatches: SetUpCodePairer.cpp:690-707 —
 // a vendor or product id absent on either side does not filter.
 func TestCommissioningApprovalRequestMatches(t *testing.T) {
@@ -432,5 +508,61 @@ func TestCommissioningApprovalRequestMatches(t *testing.T) {
 	}
 	if !(CommissioningApprovalRequest{}).Matches(0x6006, 1) {
 		t.Error("a request without ids filtered")
+	}
+}
+
+// TestCommissionerControlDropsTheRequestOfAGoneFabric: with its fabric the
+// open request goes, whatever step it is at: a running approval or
+// commissioning is cancelled, nothing is reported, and the server takes the
+// next request. Another fabric's drop changes nothing.
+func TestCommissionerControlDropsTheRequestOfAGoneFabric(t *testing.T) {
+	t.Parallel()
+	for _, step := range []string{"approving", "approved", "commissioning"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+			cancelled := make(chan struct{})
+			h := newCCHarness(t, func(cfg *CommissionerControlConfig) {
+				cfg.Commissioner = reverseCommissionerFunc(func(ctx context.Context, _ ReverseCommissioning) error {
+					<-ctx.Done()
+					close(cancelled)
+					return ctx.Err()
+				})
+			})
+			ctx := caseCtx(clientNode)
+			if err := h.request(ctx, goodRequest); err != nil {
+				t.Fatal(err)
+			}
+			<-h.approved
+			if step != "approving" {
+				h.decisions <- true
+				h.events.next(t)
+			}
+			if step == "commissioning" {
+				if _, err := h.commission(ctx, goodRequest, 30); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := h.c.MatterDropFabric(t.Context(), 2); err != nil || !slices.Equal(h.c.MatterHeldFabrics(), []datatype.FabricIndex{1}) {
+				t.Fatalf("after another fabric's drop: held %v, %v", h.c.MatterHeldFabrics(), err)
+			}
+			if err := h.c.MatterDropFabric(t.Context(), 1); err != nil || len(h.c.MatterHeldFabrics()) != 0 {
+				t.Fatalf("after the drop: held %v, %v", h.c.MatterHeldFabrics(), err)
+			}
+			if step == "commissioning" {
+				<-cancelled
+			}
+			if _, err := h.commission(ctx, goodRequest, 30); err == nil {
+				t.Error("CommissionNode for the dropped request succeeded")
+			}
+			if err := h.request(ctx, badRequest); err != nil {
+				t.Fatalf("the next request: %v", err)
+			}
+			<-h.approved
+			h.decisions <- false
+			h.decisions <- false // the cancelled approval may have taken the first
+			if ev := h.events.next(t); ev.RequestId != badRequest {
+				t.Errorf("event of request %#x, want the next request's alone", ev.RequestId)
+			}
+		})
 	}
 }

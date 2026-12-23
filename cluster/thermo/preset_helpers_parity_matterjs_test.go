@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The port of matter.js packages/node/test/behaviors/thermostat/preset-helpers.ts
-// at 862ad75f and the fabrictest scaffolding the thermostat ports share.
+// at effbe2151 and the fabrictest scaffolding the thermostat ports share.
 // The ports on fabrictest run one after the other (no t.Parallel): a fake
 // site clock moves only while the whole test process is quiet.
 package thermo_test
@@ -34,9 +34,9 @@ const deviceTypeThermostat = 0x0301
 // presetsAttribute is preset-helpers.ts:18 PRESETS_ATTRIBUTE.
 const presetsAttribute = tdef.AttrPresets
 
-// newPreset is preset-helpers.ts:24-33: a preset the device has not seen —
-// no handle, scenario Occupied, cooling 26.00 °C, heating 20.00 °C, not
-// built in — with the case's changes.
+// newPreset is preset-helpers.ts:24-33: a preset without a handle, scenario
+// Occupied, cooling 26.00 °C, heating 20.00 °C, not built in — with the
+// case's changes.
 func newPreset(edit ...func(*tdef.PresetStruct)) tdef.PresetStruct {
 	cool, heat := int16(2600), int16(2000)
 	p := tdef.PresetStruct{
@@ -78,7 +78,7 @@ func filled(n int, b byte) []byte {
 // MinSetpointDeadBand 2.5 °C, numberOfPresets presets of one type,
 // Occupied, without SupportsNames, no active preset and presets. The
 // absolute limits are the defaults matter.js falls back on without them
-// (ThermostatServer.ts:810-822 #heatDefaults / #coolDefaults).
+// (ThermostatServer.ts:1246-1258 #heatDefaults / #coolDefaults).
 func thermostatConfig(numberOfPresets uint8, presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	deadband := int8(25)
 	cfg := thermo.ThermostatConfig{
@@ -154,7 +154,7 @@ func parityCtx(t *testing.T) context.Context {
 
 // thermostatPair is a commissioned pair whose device serves srv on the
 // "thermostat" endpoint — MockSite.addCommissionedPair with
-// presetsEndpoint (PresetsAtomicWriteTest.ts:15-27).
+// presetsEndpoint (PresetsAtomicWriteTest.ts:23-34).
 type thermostatPair struct {
 	site *fabrictest.Site
 	pair *fabrictest.Pair
@@ -283,8 +283,8 @@ func (p *thermostatPair) readPresets(ctx context.Context, t *testing.T, q *fabri
 }
 
 // presetReports is a subscription's Presets reports — the cache of
-// matter.js's subscribedPeer (PresetsAtomicWriteTest.ts:22, :48-50,
-// :84): every Presets value the controller received, in order.
+// matter.js's subscribedPeer (PresetsAtomicWriteTest.ts:29, :55-57,
+// :91): every Presets value the controller received, in order.
 type presetReports struct {
 	mu      sync.Mutex
 	reports [][]tdef.PresetStruct
@@ -306,8 +306,8 @@ func (p *thermostatPair) subscribePresets(ctx context.Context, t *testing.T) *pr
 	floor, ceiling := time.Duration(0), 60*time.Second
 	_, err := fabrictest.Subscribe(ctx, p.pair, interaction.SubscribeRequest{
 		Attributes:         []im.ConcreteAttributePath{p.attrPath(presetsAttribute)},
-		MinIntervalFloor:   &floor,
-		MaxIntervalCeiling: &ceiling,
+		MinIntervalFloor:   interaction.Interval(floor),
+		MaxIntervalCeiling: interaction.Interval(ceiling),
 		Updated: func(_ context.Context, rep *interaction.Report) error {
 			for i := range rep.Attributes {
 				if rep.Attributes[i].Path.Attribute != presetsAttribute {

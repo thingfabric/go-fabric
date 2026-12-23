@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package inflight counts the work a host's stack has in hand, so a test
 // site that paces the stack on a fake clock moves the clock only while
@@ -9,7 +9,7 @@
 //
 // It is the Go reading of matter.js MockTime's dependents
 // (packages/testing/src/mocks/time.ts:32-51, :87-103 and :383-394 at
-// db91886c, requireHostAsync): an operation registered there withholds
+// effbe2151, requireHostAsync): an operation registered there withholds
 // virtual time until it settles. A component counts work it accepts and
 // finishes; it never counts a wait on its peer or on the clock — the
 // peer's progress may itself need the clock to move (a standalone
@@ -37,6 +37,11 @@ const (
 	// UDPDatagrams: a datagram read from the host's socket until the
 	// listener's handler for it returned (or the listener dropped it).
 	UDPDatagrams = "udp.datagrams"
+	// ConnMessages: a Matter message a connection without a socket of the
+	// site's network delivered to the bridge (BTP), until the bridge's
+	// handler for it returned or it was dropped: what UDPDatagrams is to a
+	// datagram.
+	ConnMessages = "conn.messages"
 	// ExchangeDelivered: a message an exchange queued for its reader, or
 	// handed to it, until the reader's next call on the exchange (the
 	// next Next, a Send, Close) or the exchange's end.
@@ -72,6 +77,19 @@ const (
 	// mutex uncounted would see the subscription it checks timed out by
 	// a clock that moved meanwhile.
 	RegistryReactions = "registry.reactions"
+	// AckPump: a pass of the bridge's acknowledgement pump, from the tick it
+	// received until its datagrams are sent.
+	AckPump = "ack.pump"
+	// StoreCalls: a call to the host's SQLite store, a transaction from its
+	// begin to its end (internal/storeseam). It waits for the disk, and for
+	// other handles' writes in the same process, where no goroutine of the
+	// host reads as working.
+	StoreCalls = "store.calls"
+	// AttributeWrite: one attribute write of a request being applied. The
+	// request's datagram is counted already (UDPDatagrams); this one moves
+	// with every write, so a message of hundreds is seen to go on and holds
+	// the clock past the budget of work that stands still.
+	AttributeWrite = "attribute.write"
 )
 
 // Group is one host's counters. Its methods are safe for concurrent use;

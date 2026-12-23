@@ -14,8 +14,8 @@ gate for these paths.
 | UDP read loop (one) | `bridge.Start` | per datagram | `bridge.Stop` (context cancel, socket close) |
 | Datagram handlers | the read loop | one per datagram, or per session (below) | returns; `bridge.Stop` waits for them, bounded by its context |
 | TCP accept loop and one reader per connection | `bridge.Start` with `Network.TCP` | per message | `bridge.Stop` (readers and their handler calls waited for, bounded by its context) |
-| ACK pump | `bridge.Start`, when an ACK tracker is attached | every 50 ms while an acknowledgement is owed, a reliable message awaits its ack or a timed deadline stands; asleep otherwise, woken by new work | `bridge.Stop` |
-| Subscription engine tick | `Node.Start` | every 250 ms | `Node.Stop` |
+| ACK pump | `bridge.Start`, when an ACK tracker is attached | at most 50 ms after the first deadline of an owed acknowledgement, a tracked message or a timed exchange; asleep while there is none, woken by new work | `bridge.Stop` |
+| Subscription engine tick | `Node.Start` | at most 250 ms after the first subscription has something due; a change, an event or a new subscription wakes it; asleep without a subscription | `Node.Stop` |
 | One report per due subscription | the engine tick | at most one at a time per subscription | returns |
 | Session reaper | `Node.Start` | sweep every minute; evicts sessions idle for 5 minutes | `Node.Stop` (and waited for) |
 | PASE and CASE handler reapers | `Node.Start` | sweep every 30 s; evict handlers idle for a minute | `Node.Stop` |
@@ -60,8 +60,7 @@ working — the
 
 The read loop copies each datagram and hands it on without blocking.
 
-**Messages of one secure unicast session are handled one at a time, in
-arrival order.** The listener keys them by their session id and queues
+**Messages of one secure unicast session are handled in order, never two at once.** The listener keys them by their session id and queues
 them, so a Read sent right behind an Invoke sees the Invoke's effect. A
 handler that sends and then waits for the peer's answer on the same session
 releases its turn first, so the answer is not queued behind it. Examples
@@ -158,10 +157,22 @@ the report, inside the report's exchange. The priming report is delivered
 inside `Subscribe`, before it returns. The reference controller hands each
 report to a channel.
 
-**`client/discovery`** runs one goroutine per `Names` that holds all
-cache, service and scanner state. User callbacks never run on that loop.
+**`client/discovery`** keeps the cache, its services, searches and
+queries under one lock per `Names`; every method may be called from any
+goroutine. A call, a received packet and the timers due at one time are one step each.
+What a step sends or tells — query packets, `Names.Watch`'s callback, a
+solicitation's `AssociatedNames` — leaves after the lock is released, one
+at a time and in the order it was decided, on the goroutine whose step
+caused it or on the one that is delivering already. So a slow callback or
+send holds up the packets and callbacks behind it, and the next received
+packet, but no read of the cache. A callback may call every method, the
+function that stops its watch included, except `Names.Close`, which waits
+for the callback in progress. A call that waits for an answer from the
+network belongs in a goroutine of its own: its query leaves only after the
+callback returned. A `log/slog` handler is no callback: it may run with
+the lock held and must not call the cache.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/names.go` (`Names`, `receive`, `Close`), `client/discovery/turn.go` (`turn`), `internal/outbox/outbox.go` (`Queue`).*
 
 ## Changing the topology
 

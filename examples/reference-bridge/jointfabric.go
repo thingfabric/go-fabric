@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -26,9 +26,9 @@ import (
 // --jointfabric-sim (TESTING ONLY): a JointFabricAdministrator endpoint
 // (device type 0x0130: JointFabricDatastore and JointFabricAdministrator,
 // cluster/jointfabric) for the JFADMIN and JFDS certification families,
-// after connectedhomeip's jf-admin-app at the harness pin 6170af84
-// (examples/jf-admin-app: one administrator endpoint, jfa-app.matter
-// endpoint 1). The administrator's key behind AdministratorPort is a
+// after connectedhomeip's jf-admin-app at the harness pin 043d5633
+// (examples/jf-admin-app: one administrator endpoint,
+// jfa-common/jfa-app.matter endpoint 1). The administrator's key behind AdministratorPort is a
 // software P-256 key kept in the daemon's settings (jfKeySetting); the
 // datastore's tables persist in the node's store (DatastoreStore); the
 // member-node synchronisation (DatastoreSync) is a simulation that
@@ -103,7 +103,8 @@ func (j *demoJointFabric) devices(ctx context.Context) ([]node.Endpoint, error) 
 }
 
 // IcacCsr is the PKCS#10 request of the administrator key, made once and
-// kept (jf-admin-app's GetIcacCsr hands its key's CSR, JFAManager.cpp).
+// kept (jf-admin-app's GetIcacCsr asks its RPC peer for one,
+// JFAManagerBase.cpp:1081-1091 at 043d5633).
 func (j *demoJointFabric) IcacCsr(ctx context.Context) ([]byte, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -178,10 +179,6 @@ func (s jfSync) SyncBindings(_ context.Context, n datatype.NodeID, _ []jfdsdef.D
 
 func (s jfSync) SyncEndpointBindings(_ context.Context, n datatype.NodeID, _ datatype.EndpointNumber, _ []jfdsdef.DatastoreEndpointBindingEntryStruct) error {
 	return s.log("SyncEndpointBindings", n)
-}
-
-func (s jfSync) SyncACL(_ context.Context, n datatype.NodeID, _ jfdsdef.DatastoreACLEntryStruct) error {
-	return s.log("SyncACL", n)
 }
 
 func (s jfSync) SyncACLs(_ context.Context, n datatype.NodeID, _ []jfdsdef.DatastoreACLEntryStruct) error {

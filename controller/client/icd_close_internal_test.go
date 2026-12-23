@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -90,15 +90,18 @@ func TestICDDecommissionDuringACommitRemovesThePeer(t *testing.T) {
 	c.mu.Unlock()
 	committed := make(chan bool, 1)
 	go func() {
-		committed <- c.commitIfOwned(op, func() {
+		ch := c.commit(op)
+		if ch != nil {
 			reg := &ICDRegistration{Key: make([]byte, 16), CounterStart: 1}
-			_ = c.persist(reg)
+			ch.persist(reg)
 			c.feed(table, addr, reg, true)
-		})
+			_ = ch.end(op.ctx)
+		}
+		committed <- ch != nil
 	}()
 	<-saving
 	decommissioned := make(chan struct{})
-	go func() { c.onDecommissioned(); close(decommissioned) }()
+	go func() { _ = c.onDecommissioned(context.Background()); close(decommissioned) }()
 	// Before the fix the decommission ran ahead of the commit and ended
 	// here; the fixed order waits for the commit, so it is given the
 	// scheduler for a while and the commit is released either way.
@@ -147,4 +150,33 @@ func TestICDClientRefusesWorkOnceDeleted(t *testing.T) {
 	default:
 	}
 	c.close()
+}
+
+// TestICDAnnouncementsOfTwoCommitsAreOrdered: a listener is told of a
+// second commit only after the first one's listeners returned, whichever
+// goroutine committed it.
+func TestICDAnnouncementsOfTwoCommitsAreOrdered(t *testing.T) {
+	t.Parallel()
+	c := icdTestClient(t, &MemoryStore{}, nil)
+	commit := func(reg *ICDRegistration) {
+		op := &icdOperation{ctx: t.Context()}
+		c.mu.Lock()
+		c.op = op
+		c.mu.Unlock()
+		ch := c.commit(op)
+		ch.persist(reg)
+		_ = ch.end(op.ctx)
+	}
+	told := make(chan string, 2)
+	second := make(chan struct{})
+	c.OnRegistered(func(context.Context) {
+		go func() { commit(nil); close(second) }()
+		<-second // the second commit waits for nobody
+		told <- "registered"
+	})
+	c.OnUnregistered(func(context.Context) { told <- "unregistered" })
+	commit(&ICDRegistration{Key: make([]byte, 16)})
+	if a, b := <-told, <-told; a != "registered" || b != "unregistered" {
+		t.Fatalf("told %s, then %s", a, b)
+	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest
 
@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,7 +24,7 @@ import (
 // report) is the caller's to read no further.
 func rawExchange(ctx context.Context, p *Pair, opcode uint8, payload []byte) (*exchange.Message, error) {
 	return runFor(ctx, p, func(ctx context.Context) (*exchange.Message, error) {
-		x, err := p.interaction.Provider().InitiateExchange(ctx, interaction.ExchangeOptions{})
+		x, err := p.interaction.Provider().InitiateExchange(ctx, peer.ExchangeOptions{})
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +50,7 @@ func rawExchange(ctx context.Context, p *Pair, opcode uint8, payload []byte) (*e
 // (exchange.Exchange.Close).
 func Send(ctx context.Context, p *Pair, opcode uint8, payload []byte) error {
 	return run(ctx, p, func(ctx context.Context) error {
-		x, err := p.interaction.Provider().InitiateExchange(ctx, interaction.ExchangeOptions{})
+		x, err := p.interaction.Provider().InitiateExchange(ctx, peer.ExchangeOptions{})
 		if err != nil {
 			return err
 		}

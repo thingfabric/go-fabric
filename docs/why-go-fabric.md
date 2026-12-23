@@ -44,7 +44,12 @@ matter.js and the parts derived from it; matter.js's own `NOTICE` is
 reproduced unchanged in
 [`licenses/NOTICE-matter.js.txt`](https://github.com/thingfabric/go-fabric/blob/main/licenses/NOTICE-matter.js.txt);
 [`THIRD-PARTY-NOTICES.md`](https://github.com/thingfabric/go-fabric/blob/main/THIRD-PARTY-NOTICES.md)
-quotes its copyright line, "Copyright 2022-2026 Matter.js Authors".
+quotes its copyright line, "Copyright 2022-2026 Matter.js Authors". `NOTICE` and
+`THIRD-PARTY-NOTICES.md` also name what is ported from connectedhomeip (joint
+commissioning, the energy management and diagnostic logs servers, unit
+tests) and from matterjs-server (the controller's camera and topology
+packages), both Apache-2.0; connectedhomeip's `NOTICE` is reproduced in
+[`licenses/NOTICE-connectedhomeip.txt`](https://github.com/thingfabric/go-fabric/blob/main/licenses/NOTICE-connectedhomeip.txt).
 `v0.2.0` to `v0.4.0` were released under MIT. `THIRD-PARTY-NOTICES.md` and
 the reproduced matter.js NOTICE were in the tree from the first commit;
 `NOTICE` came with the licence change.

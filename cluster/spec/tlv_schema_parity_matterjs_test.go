@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec_test
 
@@ -60,7 +60,7 @@ func sameJSON(t *testing.T, a, b []byte) bool {
 }
 
 // TestTlvAnyGenericDecodingParityMatterJS mirrors
-// packages/types/test/tlv/TlvAnyTest.ts:78-147 at db91886c (describe
+// packages/types/test/tlv/TlvAnyTest.ts:78-147 at effbe2151 (describe
 // "generic decoding"): TlvAny.decodeAnyTlvStream turns an element stream
 // without a schema into a value — a structure into a record keyed by tag
 // number, an array or list into an array whatever its members' tags. The
@@ -90,7 +90,7 @@ func TestTlvAnyGenericDecodingParityMatterJS(t *testing.T) {
 }
 
 // TestTlvBoundsParityMatterJS mirrors the bounded schemas of
-// packages/types/test/tlv at db91886c: TlvNumberTest.ts:112-126
+// packages/types/test/tlv at effbe2151: TlvNumberTest.ts:112-126
 // (TlvUInt32.bound({ min: 5, max: 10 }): 6 passes, 1 and 12 are refused),
 // TlvStringTest.ts:117-131 and :171-185 (a string and a byte string bound
 // to 4..6: 5 passes, 1 and 8 are refused) and TlvArrayTest.ts:119-150
@@ -159,10 +159,10 @@ func TestTlvBoundsParityMatterJS(t *testing.T) {
 }
 
 // TestTlvNumberRelaxParityMatterJS mirrors
-// packages/types/test/tlv/TlvNumberTest.ts:231-273 at db91886c (describe
+// packages/types/test/tlv/TlvNumberTest.ts:231-273 at effbe2151 (describe
 // "relaxNumberTypeChecks"). matter.js decodes strictly by default and
 // relaxes the signedness check only for incoming data reports
-// (InputChunk.ts:42-48); the Go server decoders (DecodeUint, DecodeInt) are
+// (InputChunk.ts:43-48); the Go server decoders (DecodeUint, DecodeInt) are
 // the strict default and spec.DecodeValue, the controller's decode of a
 // reported value, is the relaxed one. Relaxed, an integer of the other
 // signedness is taken when its value fits — still range-checked — and a
@@ -229,7 +229,7 @@ func TestTlvNumberRelaxParityMatterJS(t *testing.T) {
 }
 
 // TestTlvObjectParityMatterJS mirrors
-// packages/types/test/tlv/TlvObjectTest.ts:117-122 at db91886c ("ignores
+// packages/types/test/tlv/TlvObjectTest.ts:117-122 at effbe2151 ("ignores
 // unknown fields": a schema without field 1 decodes a structure carrying
 // it) and :145-185 ("encode/decodes with fabricIndex", "encode/decodes
 // with ignoring fabricIndex for write interaction": a fabric-scoped
@@ -288,7 +288,7 @@ func TestTlvObjectParityMatterJS(t *testing.T) {
 }
 
 // TestTlvOfModelParityMatterJS mirrors
-// packages/types/test/tlv/TlvOfModelTest.ts:36-129 at db91886c: TlvOfModel
+// packages/types/test/tlv/TlvOfModelTest.ts:36-129 at effbe2151: TlvOfModel
 // derives a codec from the model, the Go form is EncodeJSON / DecodeJSON
 // over a generated definition. A struct with nullable epoch fields
 // (GroupKeySetStruct, alone and in the KeySetWrite command), a struct of

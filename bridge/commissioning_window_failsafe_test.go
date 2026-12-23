@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge_test
 
@@ -30,9 +30,11 @@ func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommi
 // TestCommissioningWindow_OpenArmsNoFailSafe pins owner decision 47
 // (review II, R2-P2-comm-08): opening a commissioning window arms no
 // fail-safe — the commissioner's ArmFailSafe, or the 60 s arm of its PASE
-// session, does, as matter.js has it (AdministratorCommissioningServer.ts
-// openCommissioningWindow starts the window only; GeneralCommissioningServer.ts
-// #handleAddedPaseSessions arms 60 s per PASE session at db021da0).
+// session, does, as in matter.js at effbe2151
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:70-113,
+// openCommissioningWindow opens the window;
+// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:57-67,
+// #handleAddedPaseSessions arms 60 s per PASE session).
 func TestCommissioningWindow_OpenArmsNoFailSafe(t *testing.T) {
 	t.Parallel()
 	w, gc := windowOverGC(t)

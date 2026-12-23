@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -23,18 +23,19 @@ import (
 // endpoint the requestor named. matter.js's WebRtcTransportProviderServer
 // is the empty subclass, so the route follows connectedhomeip's camera
 // app, examples/camera-app/linux/src/clusters/webrtc-provider/
-// webrtc-provider-manager.cpp at 6170af84: a CASE session to the
+// webrtc-provider-manager.cpp at 043d5633: a CASE session to the
 // session's peer (ScheduleOfferSend … ScheduleICECandidatesSend,
-// :839-944, FindOrEstablishSession on the ScopedNodeId the request
-// carried) and on it SendOfferCommand (:1093), SendAnswerCommand (:1189),
-// SendICECandidatesCommand (:1221) and SendEndCommand (:1301), each an
-// InvokeCommandRequest at requestArgs.originatingEndpointId.
+// :946-1027, each through EstablishCaseSession, :1029-1043, on the
+// ScopedNodeId the request carried) and on it SendOfferCommand (:1208),
+// SendAnswerCommand (:1322), SendICECandidatesCommand (:1354) and
+// SendEndCommand (:1434), each an InvokeCommandRequest at
+// requestArgs.originatingEndpointId.
 
 // PeerConnector reaches the requestor of a session over a secure session
-// (chip FindOrEstablishSession, webrtc-provider-manager.cpp:860, :887,
-// :914, :941). The node attaches its peer path to every [Provider] it
-// assembles: a live TCP session with the requestor, whichever side opened
-// it, else a new one; [ErrNoLargeMessageTransport] when there is neither.
+// (chip FindOrEstablishSession, webrtc-provider-manager.cpp:1041). The
+// node attaches its peer path to every [Provider] it assembles: a live TCP
+// session with the requestor, whichever side opened it, else a new one;
+// [ErrNoLargeMessageTransport] when there is neither.
 // The provider sets no deadline on a send; the connector's own response
 // timeouts are its bound (decision 620).
 type PeerConnector interface {
@@ -56,7 +57,7 @@ var (
 	// TCP connection the connection's largest message, bounded by the
 	// MaxTcpMessageSize the peer stated; over UDP 1178 bytes of payload
 	// (matter.js MAX_UDP_MESSAGE_SIZE less the message overhead,
-	// MessageExchange.ts:435-439). Every signal is a Large Message command,
+	// MessageExchange.ts:478-482 at effbe2151). Every signal is a Large Message command,
 	// which a node sends over TCP only ([ErrNoLargeMessageTransport]), so
 	// UDP's bound applies only to a [PeerConnector] that does not hold the
 	// signals to the quality — the bridge's peer path, which returns this
@@ -70,9 +71,9 @@ var (
 	// established (this node dials no TCP, or the requestor accepts none).
 	// Nothing was sent. A requestor answers such a command on any other
 	// session with InvalidTransportType (connectedhomeip CheckCommandFlags,
-	// src/app/InteractionModelEngine.cpp:1875-1884 at 6170af84); its camera
+	// src/app/InteractionModelEngine.cpp:1886-1895 at 043d5633); its camera
 	// app sends the signals with TransportPayloadCapability::kLargePayload
-	// (webrtc-provider-manager.cpp:860-861, :887-888, :914-915, :941-942).
+	// (webrtc-provider-manager.cpp:1041-1042).
 	ErrNoLargeMessageTransport = errors.New("camera: the requestor cannot be reached over a transport that carries large messages")
 	// ErrNoPeerConnector is a signal on a Provider no [PeerConnector] was
 	// attached to: the server runs outside a node, or before the node
@@ -82,8 +83,9 @@ var (
 	// not hold (chip: "WebTransport not found for sessionId",
 	// CHIP_ERROR_INTERNAL).
 	ErrUnknownSession = errors.New("camera: no WebRTC session of the id")
-	// ErrNoICECandidates is an IceCandidates signal without a candidate
-	// (chip SendICECandidatesCommand :1245-1249, CHIP_ERROR_INCORRECT_STATE).
+	// ErrNoICECandidates is an IceCandidates signal without a candidate (chip
+	// SendICECandidatesCommand webrtc-provider-manager.cpp:1377-1381,
+	// CHIP_ERROR_INCORRECT_STATE).
 	ErrNoICECandidates = errors.New("camera: no ICE candidates to send")
 )
 
@@ -97,25 +99,28 @@ func (p *Provider) AttachPeerConnector(c PeerConnector) {
 	p.mu.Unlock()
 }
 
-// Offer sends the camera's SDP offer for a session SolicitOffer opened —
-// the deferred offer of a camera that was in standby, or the offer that
-// follows SolicitOffer at once — as the requestor's Offer command (chip
-// SendOfferCommand :1093-1121: the session id and the local description).
+// Offer sends the camera's SDP offer for a session SolicitOffer opened — the
+// deferred offer of a camera that was in standby, or the offer that follows
+// SolicitOffer at once — as the requestor's Offer command (chip
+// SendOfferCommand webrtc-provider-manager.cpp:1208-1237: the session id and
+// the local description).
 func (p *Provider) Offer(ctx context.Context, sessionID uint16, sdp string) error {
 	return p.signal(ctx, sessionID, wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: sessionID, Sdp: sdp})
 }
 
-// Answer sends the camera's SDP answer to a ProvideOffer as the
-// requestor's Answer command (chip SendAnswerCommand :1189-1218).
+// Answer sends the camera's SDP answer to a ProvideOffer as the requestor's
+// Answer command (chip SendAnswerCommand
+// webrtc-provider-manager.cpp:1322-1352).
 func (p *Provider) Answer(ctx context.Context, sessionID uint16, sdp string) error {
 	return p.signal(ctx, sessionID, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: sdp})
 }
 
 // IceCandidates sends the ICE candidates the camera gathered as the
 // requestor's IceCandidates command (chip SendICECandidatesCommand
-// :1221-1298); an empty list is [ErrNoICECandidates] and is not sent. An
-// empty SDPMid goes as null (chip :1261-1268: SetNonNull for a mid, SetNull
-// without one) — the requestor's schema admits no empty one.
+// webrtc-provider-manager.cpp:1354-1432); an empty list is
+// [ErrNoICECandidates] and is not sent. An empty SDPMid goes as null (chip
+// :1390-1397: SetNonNull for a mid, SetNull without one) — the requestor's
+// schema admits no empty one.
 func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidates []wpdef.ICECandidateStruct) error {
 	if len(candidates) == 0 {
 		return ErrNoICECandidates
@@ -149,16 +154,14 @@ func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidat
 // never tells it.
 //
 // chip's camera app sends End without waiting for its response
-// (SendEndCommand :1301-1329, InvokeCommandRequest with logging
-// callbacks) and cleans the session up at once, whatever the send
-// returned (:999-1000); its CurrentSessions entry goes when the peer
-// connection reports Failed or Closed (webrtc-libdatachannel.cpp:342-348
-// at 6170af84 → OnConnectionStateChanged :1157-1187, RemoveSession
-// :1183), not through the End's response. That
-// libdatachannel's close() raises the Closed callback is inferred, not
-// read. Where the requestor cannot be reached, chip's
-// OnDeviceConnectionFailure (:1014-1019) only logs and keeps the session;
-// this one removes it — a divergence from chip (decision 663).
+// (webrtc-provider-manager.cpp at 043d5633, SendEndCommand :1434-1462,
+// InvokeCommandRequest with logging callbacks) and cleans the session up
+// at once, whatever the send returned (:1098-1101): CleanupSession takes
+// the entry out of CurrentSessions (:1156-1160), so the entry does not
+// wait for the End's response there either. Where the requestor cannot be
+// reached, OnDeviceConnectionFailure cleans up a session that is ending
+// (:1121-1128). The camera app removes the entry after the attempt, this
+// one before it (decision 663).
 func (p *Provider) End(ctx context.Context, sessionID uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	peers, session, found := p.target(sessionID)
 	if !found {

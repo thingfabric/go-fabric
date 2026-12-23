@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package icd holds the parts of the Intermittently Connected Device
 // protocol both roles share and each role's runtime state: the Check-In
@@ -10,7 +10,7 @@
 // active mode and the peer's wakefulness a held interaction or a parked
 // subscription waits on. The message codec is [checkin].
 //
-// It is the Go reading of matter.js packages/protocol/src/icd at effbe2151
+// Its behaviour is that of matter.js packages/protocol/src/icd at effbe2151
 // (the eight modules packages/protocol/src/icd/index.ts:7-14 re-exports)
 // and of the device's mode machine
 // node/src/behaviors/icd-management/IcdMode.ts, one file per

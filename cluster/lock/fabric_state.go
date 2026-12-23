@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package lock
 
@@ -14,7 +14,7 @@ import (
 
 // undefinedFabricIndex is the index a removed fabric's creator and
 // last-modified fields take: connectedhomeip kUndefinedFabricIndex
-// (src/lib/core/DataModelTypes.h:69 at 6170af84).
+// (src/lib/core/DataModelTypes.h:69 at 043d5633).
 const undefinedFabricIndex datatype.FabricIndex = 0
 
 // The lock's users and credentials name the fabric that created and last
@@ -28,12 +28,12 @@ var _ contract.FabricScopedState = (*DoorLockServer)(nil)
 // schedule is removed, no LockUserChange event is emitted — so a later
 // fabric given the same index is no creator of them. Mirrors
 // connectedhomeip src/app/clusters/door-lock-server/CodegenIntegration.cpp
-// at 6170af84: DoorLockServer::OnFabricRemoved (:1487-1516) runs
-// clearFabricFromUsers (:2180-2225; an Available slot is skipped,
-// :2198-2202) and clearFabricFromCredentials (:3296-3389; a
+// at 043d5633: DoorLockServer::OnFabricRemoved (CodegenIntegration.cpp:1495-1524) runs
+// clearFabricFromUsers (CodegenIntegration.cpp:2188-2233; an Available slot is skipped,
+// CodegenIntegration.cpp:2206-2210) and clearFabricFromCredentials (CodegenIntegration.cpp:3304-3397; a
 // credential this server stores is occupied). matter.js
 // keeps the index: DoorLockServer.ts reacts to no fabric's deletion at
-// db021da0 (BD-Matter-DoorLock-CreatorFabricIndexCleared). The error is the
+// effbe2151 (BD-Matter-DoorLock-CreatorFabricIndexCleared). The error is the
 // AuthStore's; the records then keep the index until the next reconcile.
 func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if fabricIndex == undefinedFabricIndex {
@@ -90,7 +90,7 @@ func (s *DoorLockServer) MatterHeldFabrics() []datatype.FabricIndex {
 
 // userOccupied reports a user slot that is not Available, the users
 // connectedhomeip's clearFabricFromUsers clears
-// (CodegenIntegration.cpp:2198-2202 at 6170af84).
+// (CodegenIntegration.cpp:2206-2210 at 043d5633).
 func userOccupied(status uint8) bool {
 	return status != uint8(lockdef.UserStatusAvailable)
 }

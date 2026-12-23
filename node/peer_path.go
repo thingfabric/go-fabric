@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -47,12 +47,12 @@ import (
 type peerPath struct{ n *Node }
 
 var (
-	_ mattercore.OtaProviderConnector = peerPath{}
+	_ mattercore.OTAProviderConnector = peerPath{}
 	_ camera.PeerConnector            = peerPath{}
 )
 
-// ConnectOtaProvider implements [mattercore.OtaProviderConnector].
-func (p peerPath) ConnectOtaProvider(_ context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (mattercore.OtaProviderSession, error) {
+// ConnectOTAProvider implements [mattercore.OTAProviderConnector].
+func (p peerPath) ConnectOTAProvider(_ context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (mattercore.OTAProviderSession, error) {
 	return p.to(fabricIndex, providerNodeID), nil
 }
 
@@ -66,7 +66,7 @@ func (p peerPath) to(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *
 }
 
 // peerPathSession is the peer a [peerPath] reaches; it implements
-// [mattercore.OtaProviderSession] and [camera.PeerSession].
+// [mattercore.OTAProviderSession] and [camera.PeerSession].
 type peerPathSession struct {
 	n    *Node
 	addr exchange.PeerAddress
@@ -145,7 +145,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 	return pr, nil
 }
 
-// Invoke implements [mattercore.OtaProviderSession] and
+// Invoke implements [mattercore.OTAProviderSession] and
 // [camera.PeerSession]: one command on the session the path chooses for
 // it. A command answered with data returns its fields, one answered with
 // Success nil, any other status an error carrying it
@@ -174,7 +174,7 @@ func (s *peerPathSession) Invoke(ctx context.Context, endpoint datatype.Endpoint
 	return &n, nil
 }
 
-// OpenExchange implements [mattercore.OtaProviderSession]: a new exchange
+// OpenExchange implements [mattercore.OTAProviderSession]: a new exchange
 // for a BDX transfer on the newest live session with the peer, else on one
 // the client stack establishes. On a client-stack session the exchange is
 // an [exchange.BDXExchange], reliable over TCP.
@@ -206,13 +206,19 @@ func (e peerStatusError) MatterStatusCode() contract.Status { return e.Status }
 
 func (e peerStatusError) Unwrap() error { return e.StatusError }
 
-// peerActivity is the server stack's session activity, for the OTA
+// peerActivity is a session's activity, whichever stack keeps it, for the OTA
 // provider's check of a transfer's session against a query's
 // ([mattercore.OTAStandaloneManagerConfig].SessionActivity).
 func (n *Node) peerActivity(sessionID datatype.SessionID) (time.Time, bool) {
 	e, err := n.sec.sessions.Get(sessionID)
-	if err != nil || e == nil {
-		return time.Time{}, false
+	if err == nil && e != nil {
+		return e.LastPeerActivity(), true
 	}
-	return e.LastPeerActivity(), true
+	for _, cs := range n.clientStacks() {
+		if s := cs.exchanges.Session(sessionID); s != nil {
+			at := s.ActiveTimestamp()
+			return at, !at.IsZero()
+		}
+	}
+	return time.Time{}, false
 }

@@ -162,8 +162,8 @@ go-fabric: [`mdns`](https://github.com/thingfabric/go-fabric/tree/main/mdns)
 advertises, `client/discovery` browses
 ([Operations](../guides/operations.md#mdns)).
 
-**Endpoint** — A 16-bit endpoint number that indicates an instance of a
-device type on a node. An endpoint is an addressable slot; a **device** may
+**Endpoint** — One functional unit of a node, a light for instance, with device types and
+clusters of its own and a 16-bit number. An endpoint is an addressable slot; a **device** may
 span several endpoints (its parts), so the two are not one to one. In
 go-fabric: [`endpoint`](https://github.com/thingfabric/go-fabric/tree/main/endpoint)
 allocates and persists the numbers.
@@ -250,8 +250,8 @@ identified there by its Node ID. In go-fabric: the device side is
 [`node`](https://github.com/thingfabric/go-fabric/tree/main/node); a remote node
 is a peer of the controller.
 
-**Node ID (operational)** — A 64-bit number that identifies a node, or a
-group of nodes, on one fabric; it is part of the node's NOC and of its
+**Node ID (operational)** — A node's 64-bit address on one fabric (a range of the
+numbers is for groups); it is part of the node's NOC and of its
 operational DNS-SD name. See **Fabric Index** for the difference. In
 go-fabric: assigned by the commissioner; the controller's record keeps it
 with the fabric index (`client.Record`).

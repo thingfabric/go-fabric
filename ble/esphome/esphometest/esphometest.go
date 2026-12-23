@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package esphometest is an in-process ESPHome Bluetooth proxy for tests:
 // the native API over a TCP listener, plaintext or with Noise when a key is
@@ -476,7 +476,7 @@ func (p *Proxy) deviceRequest(m *wire.BluetoothDeviceRequest) {
 		p.event("connect %s type=%d", mac, m.AddressType)
 		// A connect without the address type is refused
 		// (bluetooth_proxy.cpp:340-345), and so is one without a free slot
-		// (:334-339).
+		// (bluetooth_proxy.cpp:334-339).
 		p.mu.Lock()
 		full := len(p.slots) >= p.opts.Slots && p.slots[m.Address] == nil
 		p.mu.Unlock()
@@ -643,8 +643,9 @@ func (p *Proxy) gatt(m *wire.AddressHandle) {
 var noiseAdvertisement = []byte{0x02, 0x01, 0x06, 0x05, 0x16, 0x0d, 0x18, 0x01, 0x02}
 
 // advertise forwards a batch of advertisements to the subscriber every
-// AdvertiseInterval (bluetooth_proxy.cpp:118-121, :686-709): every peripheral's, and a
-// device's that is none.
+// AdvertiseInterval (bluetooth_proxy.cpp:118-121 and
+// bluetooth_proxy.cpp:686-709): every peripheral's, and a device's that is
+// none.
 func (p *Proxy) advertise() {
 	defer p.wg.Done()
 	t := time.NewTicker(p.opts.AdvertiseInterval)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -72,7 +72,7 @@ func NewPowerSourceConfiguration(cfg PowerSourceConfigurationConfig) (*PowerSour
 
 // SetSourcesProvider makes Sources read fn on every read, in place of the
 // list given at construction — the way connectedhomeip derives it from
-// the endpoints at read time (:65-90), for a host whose PowerSource
+// the endpoints at read time (power-source-configuration-server.cpp:65-90), for a host whose PowerSource
 // endpoints are numbered only once its topology is assembled. A nil fn
 // restores the constructed list. fn gets the read's context, with its
 // cancellation.

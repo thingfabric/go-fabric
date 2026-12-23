@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package attestation
 
@@ -39,7 +39,7 @@ func CheckSigner(s crypto.Signer) error {
 // Sign signs message with ECDSA-P256-SHA256 through s and returns the
 // 64-byte r || s form Matter puts on the wire (32 bytes each, big-endian,
 // zero-padded) — the AttestationSignature and NOCSRSignature shape
-// (Matter §11.18.6). The signer is checked first ([CheckSigner]); what it
+// (Matter §11.18.4.7, §11.18.4.9). The signer is checked first ([CheckSigner]); what it
 // returns is parsed as an ASN.1 ECDSA signature with no trailing bytes
 // and both components in (0, n), n the order of the P-256 group, so a
 // signer outside the process cannot put a malformed signature on the

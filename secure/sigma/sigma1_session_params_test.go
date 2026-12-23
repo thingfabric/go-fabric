@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -10,7 +10,8 @@ import "testing"
 // parsed fields via InitiatorSessionParams, and that omitting tag 5
 // leaves the field nil. The responder retains these hints so its
 // retransmission backoff can honour the peer's advertised idle/active
-// intervals — matter.js MRP.ts:129 retransmissionIntervalOf.
+// intervals — matter.js MRP.ts:162-190 (at effbe2151)
+// retransmissionIntervalOf.
 func TestUnmarshalSigma1_InitiatorSessionParams(t *testing.T) {
 	t.Parallel()
 	ephPriv, err := newECDHKey(t)

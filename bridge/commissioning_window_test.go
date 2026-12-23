@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge_test
 
@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -29,9 +28,9 @@ type fakePaseSessionCloser struct {
 	err   error
 }
 
-func (f *fakePaseSessionCloser) ClosePaseSessions(_ context.Context) error {
+func (f *fakePaseSessionCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	f.calls.Add(1)
-	return f.err
+	return nil, f.err
 }
 
 // ─── CommissioningWindow unit tests ──────────────────────────────────────────
@@ -43,11 +42,11 @@ func TestCommissioningWindow_NewlyCreated_IsClosed(t *testing.T) {
 	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status = %v, want Closed", snap.Status)
 	}
-	if !snap.AdminFabricIsNull {
-		t.Error("AdminFabricIsNull = false, want true for a fresh window")
+	if snap.AdminFabricIndex != 0 {
+		t.Error("AdminFabricIndex set for a fresh window")
 	}
-	if !snap.AdminVendorIsNull {
-		t.Error("AdminVendorIsNull = false, want true for a fresh window")
+	if snap.AdminVendorID != 0 {
+		t.Error("AdminVendorID set for a fresh window")
 	}
 }
 
@@ -200,7 +199,7 @@ func TestCommissioningWindow_TransitionHook_CalledOnOpenAndRevoke(t *testing.T) 
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	var count atomic.Int32
-	w.OnTransition(func() { count.Add(1) })
+	w.OnTransition(func(bridge.WindowState) { count.Add(1) })
 
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
@@ -225,15 +224,15 @@ func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
 	w := bridge.NewDisarmedWindowForTest()
 	var mu sync.Mutex
 	var got []string
-	record := func(s string) func() {
-		return func() {
+	record := func(s string) func(bridge.WindowState) {
+		return func(bridge.WindowState) {
 			mu.Lock()
 			got = append(got, s)
 			mu.Unlock()
 		}
 	}
 	w.OnTransition(record("first"))
-	w.OnTransition(func() { panic("transition") })
+	w.OnTransition(func(bridge.WindowState) { panic("transition") })
 	stop := w.OnTransition(record("second"))
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
@@ -249,68 +248,10 @@ func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
 	}
 }
 
-// ─── CommissioningWindowOpener unit tests ────────────────────────────────────
-
-func TestCommissioningWindowOpener_NoPasscode_ReturnsNotConfigured(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewDisarmedWindowForTest()
-	opener := bridge.NewCommissioningWindowOpener(w, 0xF00, 0 /* passcode = 0 */, 0x1234, 0x5678)
-	_, err := opener.OpenCommissioningWindow(context.Background(), 600)
-	if !errors.Is(err, bridge.ErrCommissioningWindowNotConfigured) {
-		t.Errorf("want ErrCommissioningWindowNotConfigured, got %v", err)
-	}
-}
-
-func TestCommissioningWindowOpener_ValidPasscode_ReturnsArtifacts(t *testing.T) {
-	t.Parallel()
-	const (
-		discriminator uint16            = 0xF00
-		passcode      uint32            = 20202021
-		vendorID      datatype.VendorID = 0x1234
-		productID     uint16            = 0x5678
-		durationSec   uint16            = 600
-	)
-	w := bridge.NewDisarmedWindowForTest()
-	opener := bridge.NewCommissioningWindowOpener(w, discriminator, passcode, vendorID, productID)
-	result, err := opener.OpenCommissioningWindow(context.Background(), durationSec)
-	if err != nil {
-		t.Fatalf("OpenCommissioningWindow: unexpected error: %v", err)
-	}
-
-	// QR code must start with "MT:".
-	if !strings.HasPrefix(result.QRCode, "MT:") {
-		t.Errorf("QRCode = %q; want prefix \"MT:\"", result.QRCode)
-	}
-
-	// Manual code must be 11 characters (10 digits + Verhoeff check digit).
-	if len(result.ManualCode) != 11 {
-		t.Errorf("ManualCode = %q (len=%d), want 11 characters", result.ManualCode, len(result.ManualCode))
-	}
-
-	// Duration must be echoed back.
-	if result.DurationSeconds != durationSec {
-		t.Errorf("DurationSeconds = %d, want %d", result.DurationSeconds, durationSec)
-	}
-}
-
-func TestCommissioningWindowOpener_SecondOpen_ReturnsAlreadyOpen(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewDisarmedWindowForTest()
-	opener := bridge.NewCommissioningWindowOpener(w, 0xF00, 20202021, 0x1234, 0x5678)
-
-	if _, err := opener.OpenCommissioningWindow(context.Background(), 600); err != nil {
-		t.Fatalf("first OpenCommissioningWindow: unexpected error: %v", err)
-	}
-	_, err := opener.OpenCommissioningWindow(context.Background(), 600)
-	if !errors.Is(err, bridge.ErrCommissioningWindowAlreadyOpen) {
-		t.Errorf("second OpenCommissioningWindow: want ErrCommissioningWindowAlreadyOpen, got %v", err)
-	}
-}
-
 // ─── FailSafeExpirer ─────────────────────────────────────────
 
 // TestCommissioningWindow_RevokeWindow_DisarmsFailSafe: RevokeWindow
-// expires the PASE-armed fail-safe through the expirer (Matter §11.19.7.3
+// expires the PASE-armed fail-safe through the expirer (Matter §11.19.8.3
 // step 1; owner decision 42), unconditionally and before the window-state
 // check, and never through a zero-second arm.
 func TestCommissioningWindow_RevokeWindow_DisarmsFailSafe(t *testing.T) {
@@ -340,6 +281,10 @@ type fakeFailSafeArmerChecker struct {
 }
 
 func (f *fakeFailSafeArmerChecker) ExpireFailSafeArmedOverPASE(context.Context) {
+	f.armed.Store(false)
+}
+
+func (f *fakeFailSafeArmerChecker) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
 	f.armed.Store(false)
 }
 
@@ -383,7 +328,7 @@ func TestCommissioningWindow_OpenAfterRevoke_NotBusy(t *testing.T) {
 
 // TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke verifies that the
 // PaseSessionCloser is invoked on RevokeWindow regardless of whether the
-// window is open — per Matter §11.19.7.3 step 1.
+// window is open — per Matter §11.19.8.3 step 1.
 func TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -407,7 +352,7 @@ func TestCommissioningWindow_PaseSessionCloser_CalledOnRevoke(t *testing.T) {
 
 // TestCommissioningWindow_PaseSessionCloser_CalledOnRevokeEvenWhenClosed
 // verifies that ClosePaseSessions is called even when no commissioning window
-// is open — §11.19.7.3 step 1 is unconditional.
+// is open — §11.19.8.3 step 1 is unconditional.
 func TestCommissioningWindow_PaseSessionCloser_CalledOnRevokeEvenWhenClosed(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -446,15 +391,15 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 
 // ─── windowMode (BasicWindowOpen vs EnhancedWindowOpen) ─────────────────────
 
-// TestCommissioningWindow_IsBasicWindow_StatusBasic verifies that a
-// window opened with IsBasicWindow=true returns CommissioningWindowStatusBasicWindowOpen (2).
-// Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at db91886c.
-func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
+// TestCommissioningWindow_KindBasic_StatusBasic verifies that a
+// window opened with the basic kind returns CommissioningWindowStatusBasicWindowOpen (2).
+// Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at effbe2151.
+func TestCommissioningWindow_KindBasic_StatusBasic(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
-		IsBasicWindow:               true,
+		Kind:                        core.WindowKindBasic,
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
@@ -464,15 +409,15 @@ func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced verifies that
-// a window opened with IsBasicWindow=false returns CommissioningWindowStatusEnhancedWindowOpen (1).
-// Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at db91886c.
-func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
+// TestCommissioningWindow_KindEnhanced_StatusEnhanced verifies that
+// a window opened with the enhanced kind returns CommissioningWindowStatusEnhancedWindowOpen (1).
+// Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at effbe2151.
+func TestCommissioningWindow_KindEnhanced_StatusEnhanced(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
-		IsBasicWindow:               false,
+		Kind:                        core.WindowKindEnhanced,
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
@@ -482,18 +427,18 @@ func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke ensures the
+// TestCommissioningWindow_KindBasic_ClearedOnRevoke ensures the
 // mode is reset after RevokeWindow so a subsequent open is not
 // accidentally marked basic.
-func TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke(t *testing.T) {
+func TestCommissioningWindow_KindBasic_ClearedOnRevoke(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
-		IsBasicWindow:               true,
+		Kind:                        core.WindowKindBasic,
 	})
 	_ = w.RevokeWindow(context.Background())
-	// Second open without IsBasicWindow set → must be Enhanced.
+	// Second open of the enhanced kind → must be Enhanced.
 	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 	})
@@ -519,14 +464,14 @@ func TestCommissioningWindow_AdminFabric_StoredFromParams(t *testing.T) {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 	snap := w.CurrentWindow(context.Background())
-	if snap.AdminFabricIsNull {
-		t.Error("AdminFabricIsNull = true, want false when AdminFabricIndex was provided")
+	if snap.AdminFabricIndex == 0 {
+		t.Error("AdminFabricIndex null, though one was provided")
 	}
 	if snap.AdminFabricIndex != 3 {
 		t.Errorf("AdminFabricIndex = %d, want 3", snap.AdminFabricIndex)
 	}
-	if snap.AdminVendorIsNull {
-		t.Error("AdminVendorIsNull = true, want false when AdminVendorID was provided")
+	if snap.AdminVendorID == 0 {
+		t.Error("AdminVendorID null, though one was provided")
 	}
 	if snap.AdminVendorID != 0x1234 {
 		t.Errorf("AdminVendorID = 0x%X, want 0x1234", snap.AdminVendorID)
@@ -547,11 +492,11 @@ func TestCommissioningWindow_AdminFabric_ZeroIsNull(t *testing.T) {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 	snap := w.CurrentWindow(context.Background())
-	if !snap.AdminFabricIsNull {
-		t.Errorf("AdminFabricIsNull = false, want true when AdminFabricIndex=0")
+	if snap.AdminFabricIndex != 0 {
+		t.Error("AdminFabricIndex is not null")
 	}
-	if !snap.AdminVendorIsNull {
-		t.Errorf("AdminVendorIsNull = false, want true when AdminVendorID=0")
+	if snap.AdminVendorID != 0 {
+		t.Error("AdminVendorID is not null")
 	}
 }
 
@@ -589,7 +534,7 @@ func TestRandomDiscriminator_InRange(t *testing.T) {
 }
 
 // TestRandomPasscode_NotInvalidSet verifies that no invalid passcode
-// (spec §5.1.1.1.1) is returned across a sufficient number of samples.
+// (Matter §5.1.7.1) is returned across a sufficient number of samples.
 func TestRandomPasscode_NotInvalidSet(t *testing.T) {
 	t.Parallel()
 	invalid := map[uint32]bool{
@@ -655,7 +600,7 @@ func TestCommissioningWindow_OpenWindow_AllowsWhenFailSafeDisarmed(t *testing.T)
 }
 
 // TestRandomSalt_Length32 verifies the returned salt is exactly 32 bytes,
-// matter.js's length (DeviceCommissioner.ts:134).
+// matter.js's length (DeviceCommissioner.ts:133).
 func TestRandomSalt_Length32(t *testing.T) {
 	t.Parallel()
 	s, err := bridge.RandomSalt()
@@ -712,7 +657,7 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	var fired atomic.Int32
-	w.OnTransition(func() { fired.Add(1) })
+	w.OnTransition(func(bridge.WindowState) { fired.Add(1) })
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600, AdminFabricIndex: 2, AdminVendorID: 0xFFF1,
 	}); err != nil {
@@ -720,12 +665,12 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	}
 	before := fired.Load()
 	w.FabricRemoved(3)
-	if snap := w.CurrentWindow(context.Background()); snap.AdminFabricIsNull || fired.Load() != before {
+	if snap := w.CurrentWindow(context.Background()); snap.AdminFabricIndex == 0 || fired.Load() != before {
 		t.Fatal("another fabric's removal touched the window")
 	}
 	w.FabricRemoved(2)
 	snap := w.CurrentWindow(context.Background())
-	if !snap.AdminFabricIsNull || snap.Status == admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminVendorIsNull {
+	if snap.AdminFabricIndex != 0 || snap.Status == admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminVendorID == 0 {
 		t.Fatalf("after the admin fabric's removal: %+v, want AdminFabricIndex null, window open, vendor kept", snap)
 	}
 	if fired.Load() != before+1 {
@@ -744,5 +689,9 @@ func (a *expiringArmer) ArmFailSafeFor(context.Context, uint32, uint8) error {
 }
 
 func (a *expiringArmer) ExpireFailSafeArmedOverPASE(context.Context) { a.expired.Add(1) }
+
+func (a *expiringArmer) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
+	a.expired.Add(1)
+}
 
 func (a *expiringArmer) ExpireFailSafeOnPASEClosed(context.Context) { a.expired.Add(1) }

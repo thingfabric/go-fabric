@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package levelcontrol is the generated definition of the Matter
 // LevelControl cluster (definition_gen.go, server_gen.go) and the level
@@ -11,25 +11,27 @@ import "math"
 // Level bounds applied to Level and OnLevel, the range the
 // cluster/levelcontrol server and a host converting a device level share.
 //
-// LevelMax is the MoveToLevel Level constraint "max 254" (element :74)
-// and the MaxLevel default (:38-41). LevelMin is MinLevel without the
-// Lighting feature and LightingLevelMin with it: matter.js resolves an
-// unset MinLevel to `this.features.lighting ? 1 : 0`
-// (LevelControlServer.ts:89-90, :115-116).
+// LevelMax is the MoveToLevel Level constraint "max 254"
+// (level-control.element.ts:73 at effbe2151) and the MaxLevel default
+// (:38-41). LevelMin is MinLevel without the Lighting feature and
+// LightingLevelMin with it: matter.js resolves an unset MinLevel to
+// `this.features.lighting ? 1 : 0` (LevelControlServer.ts:90-92, :116-118
+// at effbe2151).
 const (
 	LevelMin uint8 = 0
 	LevelMax uint8 = 254
 	// LightingLevelMin is MinLevel under the Lighting feature — the only
-	// value LT allows (matter.js LevelControlServer.ts:205-220
+	// value LT allows (matter.js LevelControlServer.ts:209-219 at effbe2151,
 	// initializeLighting warns on any other).
 	LightingLevelMin uint8 = 1
 )
 
 // LevelFromUnit maps a fraction 0..1 to the CurrentLevel range 0..254:
 // Math.round(u * 254), cropped; NaN is 0. matter.js has no level
-// counterpart: this is the attribute's range arithmetic (CurrentLevel
-// "max 254", level-control.element.ts:29-30, :74), rounded as matter.js
-// rounds its 0..1 saturation (ColorControlServer.ts:205-211). A light
+// counterpart: this is the attribute's range arithmetic (CurrentLevel up to
+// MaxLevel, which is at most 254, level-control.element.ts:29-32, :38-41 at
+// effbe2151), rounded as matter.js rounds its 0..1 saturation
+// (ColorControlServer.ts:254-260 at effbe2151). A light
 // crops the result with cluster/levelcontrol.CropLevel to its MinLevel.
 func LevelFromUnit(u float64) uint8 {
 	if math.IsNaN(u) {

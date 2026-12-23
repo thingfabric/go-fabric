@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
@@ -45,10 +46,11 @@ type OTAProviderConfig struct {
 	// matter.js's default, Consent is asked. With a Manager it fails
 	// [New]: the manager decides the delegation.
 	DelegateConsentToRequestor bool
-	// ApplyDelay is how long a requestor allowed to apply an update waits
-	// before it applies, in whole seconds rounded up and at most a day
+	// ApplyDelay is the DelayedActionTime of an ApplyUpdateResponse that
+	// says Proceed: a part of a second counts as one, a longer time than a
+	// day as a day; zero is none
 	// (mattercore.OTAProviderConfig.ApplyDelay, matter.js
-	// State.applyDelay); zero applies at once.
+	// State.applyDelay).
 	ApplyDelay time.Duration
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers.
@@ -59,7 +61,7 @@ type OTAProviderConfig struct {
 	// fabric may then invoke the provider. nil writes it into no fabric.
 	// matter.js writes it only into the first fabric its node's own
 	// controller administers, by root certificate
-	// (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c;
+	// (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151;
 	// FabricAuthority.ts:112-114, :126-128), and a [Node] has no controller
 	// of its own, so no fabric gets it unasked: the fabric's administrator
 	// grants the access, or the host returns true here for the fabrics it
@@ -117,8 +119,10 @@ func (n *Node) buildOTAProvider() error {
 	pcfg := mattercore.OTAProviderConfig{
 		ImageSource: cfg.ImageSource, Consent: cfg.Consent, Manager: mgr, ApplyDelay: cfg.ApplyDelay,
 		BDX: n.bdx,
-		// The URI names this node on the requestor's fabric
-		// (OtaSoftwareUpdateProviderServer.ts:300 at db91886c).
+		// The URI names this node on the requestor's fabric. matter.js
+		// writes the fabric's rootNodeId
+		// (OtaSoftwareUpdateProviderServer.ts:307 at effbe2151), which is
+		// its provider's node id, the controller's.
 		NodeID: func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 			_, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
 			return nodeID, ok
@@ -129,7 +133,7 @@ func (n *Node) buildOTAProvider() error {
 		// whichever manager runs.
 		OnAttemptStatus: func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32) {
 			if rec := n.otaRec; rec != nil {
-				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status.String(), version)
+				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status, version)
 			}
 			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{ctx, peer, status, version})
 		},
@@ -146,6 +150,19 @@ func (n *Node) buildOTAProvider() error {
 	n.otaProvider = p
 	n.br.AttachBDXResponder(n.bdx)
 	return nil
+}
+
+// serveBDX is the BDX protocol handler of a client stack's exchanges: a peer
+// that opens a BDX exchange on a session this node opened reaches the same
+// responder as on a session of the bridge.
+func serveBDX(ctx context.Context, r *BDXResponder) exchange.ProtocolHandler {
+	return func(x *exchange.Exchange, first *exchange.Message) {
+		s := x.Session()
+		ex := exchange.NewBDXExchange(x)
+		defer func() { _ = ex.Close() }()
+		r.HandleExchange(ctx, bdx.Peer{FabricIndex: s.FabricIndex(), NodeID: s.PeerNodeID(), SessionID: s.ID()},
+			bdx.Message{ProtocolID: first.ProtocolID, Opcode: first.Opcode, Payload: first.Payload}, ex)
+	}
 }
 
 // otaProviderStatus is one requestor's update state, as the provider
@@ -220,7 +237,7 @@ func (n *Node) OTAProviderEndpoint() (datatype.EndpointNumber, bool) {
 // BDX is the BDX responder the provider serves its images through — the
 // transfers a controller's update manager reads the liveness of and
 // closes (matter.js SoftwareUpdateManager.#bdxSessionFor,
-// SoftwareUpdateManager.ts:432-438 at db91886c); nil without a provider.
+// SoftwareUpdateManager.ts:432-438 at effbe2151); nil without a provider.
 func (n *Node) BDX() *BDXResponder { return n.bdx }
 
 // placeOTAProvider turns the provider's assembled endpoint from a bridged
@@ -260,7 +277,7 @@ func (n *Node) otaProviderEndpointID() (datatype.EndpointNumber, bool) {
 // and cluster — added once to each fabric [OTAProviderConfig].GrantFabric
 // grants whose ACL has none, and to no fabric without GrantFabric.
 // matter.js adds it to the first fabric its own controller administers
-// (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c,
+// (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151,
 // fabricAuthority.fabrics[0]; FabricAuthority.ts:112-114, :126-128: the
 // fabrics whose root certificate is its CA's), which a [Node] does not
 // have. The facade calls it at Start and after each CommissioningComplete.
@@ -301,7 +318,7 @@ func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex datatype.
 	// AccessControlEntryChanged, because matter.js's
 	// setStateOf(AccessControlServer) runs without a remote actor and
 	// #handleAccessControlListChange returns before its events
-	// (AccessControlServer.ts:286-302 at db91886c).
+	// (AccessControlServer.ts:286-301 at effbe2151).
 	n.logger.InfoContext(ctx, "ota.provider.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)),
 		slog.String("hint", "anyone in the fabric may access the OTA Software Update Provider cluster"))
 }

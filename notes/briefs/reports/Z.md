@@ -38,8 +38,7 @@ Name: `Observers`, not `Hooks` — matter.js's node events are `Observable`s
 that observers attach to (`FabricManager.ts:41-48` `#events`), and these
 callbacks only observe: they run after the facade's handler, cannot change
 its outcome, and their failures are logged — matter.js
-`FabricManager.ts:381-386` `unhandled` ("Log unhandled errors but do not
-abort deletion").
+`FabricManager.ts:381-386` `unhandled`, where an error is logged and the deletion goes on.
 
 `node/observers.go`: `Observers{OnFabricAdded, OnFabricRemoved,
 OnFabricUpdated func(FabricInfo) error; OnCommissioningComplete
@@ -142,7 +141,7 @@ passcode commissions); it fails with the end-on-direct-open removed (checked).
 ### 3. Configuration knobs
 
 - `Config.SupportedFabrics uint8`: 0 → 5 (as before); above 254 refused by
-  `Validate` (Matter §11.18.4.4 1..254; matter.js "FabricBuilder uses 254
+  `Validate` (Matter §11.18.5.3 1..254; matter.js "FabricBuilder uses 254
   as max", `OperationalCredentialsServer.ts:85`). matter.js defaults to 254
   (`:84-88`); the facade keeps 5 per the brief.
 - `Config.DisableTimeSynchronization bool` — the zero-value-keeps-today form

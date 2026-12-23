@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -18,7 +18,7 @@ import (
 // existed; [Config.Validate] refuses a value outside the field's bound.
 type Limits struct {
 	// SupportedFabrics is OperationalCredentials' SupportedFabrics, the
-	// number of fabrics the node admits (Matter §11.18.4.4: 1 to 254); 0
+	// number of fabrics the node admits (Matter §11.18.5.3: 1 to 254); 0
 	// is 5, the facade's value before it was configurable. matter.js
 	// defaults it to 254 when unset (OperationalCredentialsServer.ts:
 	// 84-88 initialize), which cluster/core does too; the facade keeps 5.
@@ -35,7 +35,7 @@ type Limits struct {
 	// subscription: a subscriber asking for more is negotiated down to it,
 	// never below its own MinIntervalFloor. Mirrors matter.js
 	// network.subscriptionOptions.maxInterval (NetworkServer.ts:210,
-	// applied in ServerSubscription.ts:317-347 at db91886c). 0 is one
+	// applied in ServerSubscription.ts:317-347 at effbe2151). 0 is one
 	// hour (subscription.DefaultMaxIntervalCeilingSeconds, matter.js's
 	// MAX_INTERVAL_PUBLISHER_LIMIT and chip's publisher limit); matter.js
 	// defaults to three minutes instead. Bound: whole seconds, 1 s to 1 h
@@ -58,7 +58,7 @@ type Limits struct {
 	// MaxGroupsPerFabric is GroupKeyManagement's attribute of that name and
 	// the most groups one fabric may hold; a group beyond it is refused
 	// with ResourceExhausted. 0 is 22 (mattercore.DefaultMaxGroupsPerFabric,
-	// matter.js GroupKeyManagementServer.ts:610). Bound: the attribute's
+	// matter.js GroupKeyManagementServer.ts:713). Bound: the attribute's
 	// uint16 range.
 	MaxGroupsPerFabric uint16
 	// MaxGroupKeysPerFabric is GroupKeyManagement's attribute of that name
@@ -72,16 +72,16 @@ type Limits struct {
 	// base interval on the exchange of every inbound BDX transfer its BDX
 	// responder accepts (an OTA requestor's image download); the backoff
 	// amplifies it. Mirrors matter.js LimitsConfig.bdxAdditionalMrpDelay
-	// (NetworkServer.ts:152-153 at db91886c), the BDX class of the network
+	// (NetworkServer.ts:152-153 at effbe2151), the BDX class of the network
 	// profile's MRP margins (NetworkProfile.ts:156-159), applied as the
-	// exchange's peerAdditionalMrpDelay (BdxProtocol.ts:139-142). 0 adds
-	// none. Bound: not negative (SoftwareUpdateManager.ts:60-67,
+	// exchange's peerAdditionalMrpDelay (BdxProtocol.ts:227-229). 0 adds
+	// none. Bound: not negative (SoftwareUpdateManager.ts:66-76,
 	// assertTransferOptions).
 	BDXAdditionalMrpDelay time.Duration
 }
 
 // Access-control capacity bounds (Matter, access-control.element.ts:38-49
-// at db91886c).
+// at effbe2151).
 const (
 	minAccessControlEntriesPerFabric = 4
 	minSubjectsPerAccessControlEntry = 4

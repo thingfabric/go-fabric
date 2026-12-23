@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package chipdm
 
@@ -14,12 +14,15 @@ import (
 type Class string
 
 const (
-	// ClassMatterJS (i): matter.js is right, or deliberately different —
-	// CHIP's XML is known to be wrong or to lag, or a matter.js override
-	// (support/models/src/local/) states a reasoned divergence.
+	// ClassMatterJS (i): the snapshot keeps matter.js's value: the entry's
+	// reason is the specification text matter.js cites, a matter.js override
+	// (support/models/src/local/) with its stated reason, or matter.js's own
+	// by-design table.
 	ClassMatterJS Class = "i"
 
-	// ClassCHIP (ii): CHIP's data model is right and the snapshot is wrong.
+	// ClassCHIP (ii): the snapshot differs from CHIP's data model and the
+	// difference is not explained by (i): CHIP's is the model the
+	// certification cases use.
 	// A certifiability risk wherever go-fabric's behaviour depends on the
 	// snapshot's value; each entry says whether it does.
 	ClassCHIP Class = "ii"
@@ -31,10 +34,9 @@ const (
 
 // Acknowledgement is one reviewed difference. It matches a Difference by
 // property and both values exactly — a change on either side stops it
-// matching, so the difference surfaces again — and by path, where a
-// leading "*." stands for at least one enclosing element and a "*" segment
-// for any one segment (matter.js by-design.ts matches, extended by the
-// segment wildcard). Paths and values compare canonically.
+// matching, so the difference surfaces again — and by path: "*." in front is
+// one element or more, "*" inside is one (matter.js by-design.ts matches,
+// extended by the segment wildcard). Paths and values compare canonically.
 type Acknowledgement struct {
 	Class    Class
 	Path     string
@@ -55,14 +57,14 @@ const (
 	byDesign      = "matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES"
 	localOverride = "matter.js support/models/src/local/"
 	specParsing   = "connectedhomeip src/python_testing/matter_testing_infrastructure/matter/testing/spec_parsing.py build_xml_clusters"
-	okNotSuccess  = "The specification names the value Ok where the global status names it Success; spec enhancement filed"
-	sentinel      = "We keep both alternatives the specification states; CHIP keeps the sentinel"
-	unscaled      = "CHIP states the fallback of a percent100ths attribute unscaled; 0.01 is not a value of the type"
-	critical      = "The specification requires CRITICAL for the states that matter and permits INFO otherwise, so " +
-		"matter.js states CRITICAL; a DoorLock override records that deliberately"
-	fieldSelected = "matter.js keeps the field the conformance selects; CHIP names only the command"
-	modeStatus    = "matter.js names the status codes of the mode clusters ModeChangeStatus; CHIP types the field as the global status"
-	respMax       = "matter.js resolves the RESP_MAX constant the specification defines; CHIP keeps the name"
+	okNotSuccess  = "One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change"
+	sentinel      = "The constraint is a range or a sentinel; CHIP's XML has only the sentinel"
+	unscaled      = "percent100ths counts hundredths, so 0.01 percent is 1; CHIP writes the percent value"
+	critical      = "The priority depends on the state, CRITICAL for some and INFO allowed for the rest; " +
+		"matter.js takes CRITICAL for all, in an override of DoorLock"
+	fieldSelected = "The conformance refers to a field of the request; CHIP's XML gives the request alone"
+	modeStatus    = "A mode cluster has status codes of its own, in matter.js the type ModeChangeStatus; CHIP gives the field the global status type"
+	respMax       = "RESP_MAX is 900: matter.js has the number, CHIP the name"
 	elements      = "matter.js packages/model/src/standard/elements/"
 	enumRange     = "The specification reserves the manufacturer range of this enum; matter.js models it as a range " +
 		"member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values"
@@ -71,7 +73,7 @@ const (
 )
 
 // Acknowledged is the reviewed table. Class (i) entries from matter.js's
-// by-design.ts keep matter.js's reason verbatim.
+// by-design.ts cite its entry; the reason is in this module's words.
 var Acknowledged = []Acknowledgement{
 	// --- (i) matter.js by-design.ts ---------------------------------------
 	{ClassMatterJS, "ClosureDimension.Resolution", "default", "0.01", "1", unscaled, byDesign, ""},
@@ -91,15 +93,15 @@ var Acknowledged = []Acknowledgement{
 	{ClassMatterJS, "DoorLock.ClearUser.UserIndex", "constraint", "65534", "1tonumberoftotaluserssupported,65534", sentinel, byDesign, ""},
 	{
 		ClassMatterJS, "IlluminanceMeasurement.MeasuredValue", "constraint", "0", "0,minmeasuredvaluetomaxmeasuredvalue",
-		"We keep the range the specification states alongside the zero sentinel", byDesign, "",
+		"The constraint is 0 or a range; CHIP's XML has only the 0", byDesign, "",
 	},
 	{
 		ClassMatterJS, "Thermostat.SetpointChangeAmount", "type", "int16s", "temperaturedifference",
-		"We name the temperature type the specification defines; CHIP states a primitive", byDesign, "",
+		"A temperature type in the specification, its base integer in CHIP", byDesign, "",
 	},
 	{
 		ClassMatterJS, "ContentLauncher.ContentSearchStruct.ParameterList", "default", "0", "undefined",
-		"CHIP states a numeric fallback for a list; the specification states none", byDesign, "",
+		"No fallback in the specification; CHIP has a 0, which no list can be", byDesign, "",
 	},
 	{ClassMatterJS, "*.SolicitOfferResponse.VideoStreamId", "conformance", "solicitoffer,d", "solicitoffer.videostreamid,d", fieldSelected, byDesign, ""},
 	{ClassMatterJS, "*.SolicitOfferResponse.AudioStreamId", "conformance", "solicitoffer,d", "solicitoffer.audiostreamid,d", fieldSelected, byDesign, ""},
@@ -107,28 +109,28 @@ var Acknowledged = []Acknowledgement{
 	{ClassMatterJS, "*.ProvideOfferResponse.AudioStreamId", "conformance", "provideoffer,d", "provideoffer.audiostreamid,d", fieldSelected, byDesign, ""},
 	{
 		ClassMatterJS, "KeypadInput.CecKeyCodeEnum.Reserved", "field", "present", "absent",
-		"We drop a value the specification names Reserved; CHIP keeps it", byDesign, "",
+		"A reserved code is no value; CHIP lists it", byDesign, "",
 	},
 	{
 		ClassMatterJS, "Messages.MessageID", "datatype", "absent", "present",
-		"The specification defines the type in the cluster; CHIP treats it as a built-in", byDesign, "",
+		"A type of the cluster, which CHIP's tools have built in", byDesign, "",
 	},
 	{
 		ClassMatterJS, "ScenesManagement.LogicalSceneTable", "datatype", "absent", "present",
-		"The specification defines the type in the cluster; CHIP omits it", byDesign, "",
+		"A type of the cluster, missing in CHIP's XML", byDesign, "",
 	},
 	{ClassMatterJS, "*.ModeChangeStatus", "datatype", "absent", "present", modeStatus, byDesign, ""},
-	{ClassMatterJS, "RvcCleanMode.StatusCodeEnum", "datatype", "present", "absent", "matter.js names the status codes of the mode clusters ModeChangeStatus", byDesign, ""},
-	{ClassMatterJS, "RvcRunMode.StatusCodeEnum", "datatype", "present", "absent", "matter.js names the status codes of the mode clusters ModeChangeStatus", byDesign, ""},
+	{ClassMatterJS, "RvcCleanMode.StatusCodeEnum", "datatype", "present", "absent", "In matter.js the type is called ModeChangeStatus", byDesign, ""},
+	{ClassMatterJS, "RvcRunMode.StatusCodeEnum", "datatype", "present", "absent", "In matter.js the type is called ModeChangeStatus", byDesign, ""},
 	{
 		ClassMatterJS, "Thermostat.MinSetpointDeadBand", "constraint", "0to127", "0to12.7°c",
-		"We keep the temperature notation of the specification where CHIP states the encoded value", byDesign, "",
+		"One bound in two notations: degrees here, the encoded tenths in CHIP", byDesign, "",
 	},
 	{ClassMatterJS, "OperationalCredentials.AttestationResponse.AttestationElements", "constraint", "maxresp_max", "max900", respMax, byDesign, ""},
 	{ClassMatterJS, "OperationalCredentials.CsrResponse.NocsrElements", "constraint", "maxresp_max", "max900", respMax, byDesign, ""},
 	{
 		ClassMatterJS, "OtaSoftwareUpdateRequestor.AnnounceOtaProvider", "access fabric", "absent", "F",
-		"The specification scopes the command to the accessing fabric; CHIP's data model XML does not record it", byDesign, "",
+		"A fabric-scoped command; the XML has no mark for that", byDesign, "",
 	},
 
 	// --- (i) matter.js overrides (support/models/src/local/) ---------------
@@ -174,7 +176,7 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassMatterJS, "TlsClientManagement.FindEndpointResponse.Endpoint", "constraint", "0to65534", "none",
-		"The specification bounds a TLSEndpointStruct by the range of TLSEndpointID; no comparison orders a struct against a number",
+		"The bound is TLSEndpointID's, a number's, and stands on a struct, where it cannot be applied",
 		localOverride + "TlsClientManagementOverrides.ts", "",
 	},
 	{
@@ -217,8 +219,8 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassMatterJS, "ModeSelect.StandardNamespace", "type", "enum16", "namespace",
-		"The namespace type enumerates exactly the standard namespace ids, at the width of the semantic tag's " +
-			"NamespaceID (enum8), which every standard namespace id fits; TLV carries the value at its own width",
+		"The namespace type lists the standard namespace ids and no other, as wide as a semantic tag's " +
+			"NamespaceID (enum8); none of them needs more; TLV carries the value at its own width",
 		localOverride + "ModeSelectOverrides.ts", "",
 	},
 	{
@@ -233,7 +235,7 @@ var Acknowledged = []Acknowledgement{
 	{ClassMatterJS, "ClosureControl.ClosureErrorEnum.ManufacturerError", "field", "absent", "present", enumRange, elements + "closure-control.element.ts", ""},
 	{ClassMatterJS, "IlluminanceMeasurement.LightSensorTypeEnum.Ms", "field", "absent", "present", enumRange, elements + "illuminance-measurement.element.ts", ""},
 
-	// --- (ii) CHIP is right, the snapshot is wrong --------------------------
+	// --- (ii) the snapshot differs from CHIP's data model -------------------
 	{
 		ClassCHIP, "GroupKeyManagement.GroupKeySetStruct.GroupKeyMulticastPolicy", "conformance", "d", "o",
 		"matter.js's 1.6.1 scrape and CHIP's data model state D; a matter.js override, by its own comment written when " +
@@ -246,8 +248,8 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassCHIP, "semtag.Label", "conformance", "mfgcode!=null,o", "o",
-		"CHIP's data model makes Label mandatory when MfgCode is not null; matter.js relaxes it to O " +
-			"(\"TODO we do not support MfgCode != null\")",
+		"A tag of a manufacturer has to have a Label in CHIP's data model; in matter.js it may, by a TODO " +
+			"in its source",
 		localOverride + "semtag.ts",
 		"Behaviour depends on it where a host enables the Descriptor TagList (cluster/core/descriptor.go " +
 			"EnableTagList, AddTags; off by default): neither refuses a tag with a manufacturer code and no label, which " +
@@ -285,7 +287,7 @@ func (a *Acknowledgement) matches(d Difference) bool {
 	want := strings.Split(pattern, ".")
 	got := strings.Split(d.Path, ".")
 	if wildcard {
-		// The wildcard stands for at least one enclosing element.
+		// One element at least has to come before it.
 		if len(want) >= len(got) {
 			return false
 		}

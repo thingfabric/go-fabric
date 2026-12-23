@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package ca_test
 
 // A port of matter.js packages/protocol/test/certificate/CertificateAuthorityTest.ts at
-// 862ad75f: the 2- and 3-tier CA, its stored configuration, certificate ids, SKIs and CATs.
+// 862ad75f, its lines here at effbe2151: the 2- and 3-tier CA, its stored configuration, certificate ids, SKIs and CATs.
 //
 // matter.js's CertificateAuthority takes a StorageContext, a Configuration
 // object or nothing; the Go CA takes a ca.Store, so "storage" and "an
@@ -66,13 +66,13 @@ func sha1Of(b []byte) []byte {
 	return sum[:]
 }
 
-// TestCertificateAuthority2Tier: describe "2-tier PKI (default)" (:17).
+// TestCertificateAuthority2Tier: describe "2-tier PKI (default)" (CertificateAuthorityTest.ts:17).
 func TestCertificateAuthority2Tier(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses a NOC whose node ID is outside the operational range", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{})
-		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 0xffff_ffff_0000_0001, nil) // :45
+		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 0xffff_ffff_0000_0001, nil) // CertificateAuthorityTest.ts:45
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,7 +83,7 @@ func TestCertificateAuthority2Tier(t *testing.T) {
 	t.Run("verifies a NOC whose node ID is in the operational range", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{})
-		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil) // :55
+		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil) // CertificateAuthorityTest.ts:55
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +93,7 @@ func TestCertificateAuthority2Tier(t *testing.T) {
 	})
 }
 
-// TestCertificateAuthority3Tier: describe "3-tier PKI with ICAC" (:79).
+// TestCertificateAuthority3Tier: describe "3-tier PKI with ICAC" (CertificateAuthorityTest.ts:79).
 func TestCertificateAuthority3Tier(t *testing.T) {
 	t.Parallel()
 	t.Run("persists ICAC to storage", func(t *testing.T) {
@@ -130,15 +130,16 @@ func TestCertificateAuthority3Tier(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if decode(t, noc).Issuer.MatterICACID != 1 {
+		if decode(t, noc).Issuer.ICACID() != 1 {
 			t.Fatal("the NOC is not issued by the ICAC")
 		}
 	})
 }
 
-// TestCertificateAuthorityConfiguration: describe "Configuration behavior" (:166).
-// The message is matter.js's ImplementationError text (:185, :194),
-// compared case-insensitively (Go error strings start lower-case).
+// TestCertificateAuthorityConfiguration: describe "Configuration behavior"
+// (CertificateAuthorityTest.ts:181). The error says what the store has and
+// what the configuration asks for, as matter.js's does
+// (CertificateAuthorityTest.ts:200, :209).
 func TestCertificateAuthorityConfiguration(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
@@ -148,11 +149,11 @@ func TestCertificateAuthorityConfiguration(t *testing.T) {
 	}{
 		{
 			"throws ImplementationError when intermediateCert=true but no ICAC data in storage", false, true,
-			"Stored credentials contain ICAC certificate: false, but configuration expected it to be true",
+			"the store has an ICAC: false, the configuration asks for one: true",
 		},
 		{
 			"throws ImplementationError when ICAC data exists but intermediateCert=false", true, false,
-			"Stored credentials contain ICAC certificate: true, but configuration expected it to be false",
+			"the store has an ICAC: true, the configuration asks for one: false",
 		},
 	}
 	for _, r := range rows {
@@ -168,7 +169,7 @@ func TestCertificateAuthorityConfiguration(t *testing.T) {
 	}
 }
 
-// TestCertificateAuthorityCertificateIDs: describe "Certificate ID management" (:199).
+// TestCertificateAuthorityCertificateIDs: describe "Certificate ID management" (CertificateAuthorityTest.ts:214).
 func TestCertificateAuthorityCertificateIDs(t *testing.T) {
 	t.Parallel()
 	t.Run("increments certificate IDs correctly", func(t *testing.T) {
@@ -194,13 +195,13 @@ func TestCertificateAuthorityCertificateIDs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if icacID, nocID := serial(t, c.ICACCert()), serial(t, noc); icacID.Int64() != 1 || nocID.Int64() != 2 { // :227-228
+		if icacID, nocID := serial(t, c.ICACCert()), serial(t, noc); icacID.Int64() != 1 || nocID.Int64() != 2 { // CertificateAuthorityTest.ts:242-243
 			t.Fatalf("ICAC id %v, NOC id %v; want 1, 2", icacID, nocID)
 		}
 	})
 }
 
-// TestCertificateAuthorityConfigurationExport: describe "Configuration export" (:232).
+// TestCertificateAuthorityConfigurationExport: describe "Configuration export" (CertificateAuthorityTest.ts:247).
 func TestCertificateAuthorityConfigurationExport(t *testing.T) {
 	t.Parallel()
 	t.Run("exports complete configuration with ICAC", func(t *testing.T) {
@@ -209,7 +210,7 @@ func TestCertificateAuthorityConfigurationExport(t *testing.T) {
 		newCA(t, ca.Config{Store: st, IntermediateCA: true})
 		cfg, _, _ := st.Load(context.Background())
 		switch {
-		case cfg.RootCertID != 0 || cfg.ICAC == nil || cfg.ICAC.CertID != 1: // :237-238
+		case cfg.RootCertID != 0 || cfg.ICAC == nil || cfg.ICAC.CertID != 1: // CertificateAuthorityTest.ts:252-253
 			t.Fatalf("root id %d, ICAC %+v", cfg.RootCertID, cfg.ICAC)
 		case len(cfg.ICAC.KeyPair.PrivateKey) == 0 || len(cfg.ICAC.KeyPair.PublicKey) == 0:
 			t.Fatal("no icacKeyPair")
@@ -230,21 +231,21 @@ func TestCertificateAuthorityConfigurationExport(t *testing.T) {
 	})
 }
 
-// TestCertificateAuthoritySKI: describe "SKI derivation" (:259).
+// TestCertificateAuthoritySKI: describe "SKI derivation" (CertificateAuthorityTest.ts:274).
 func TestCertificateAuthoritySKI(t *testing.T) {
 	t.Parallel()
 	t.Run("derives root SKI as 160-bit SHA-1 of the public key (RFC 5280 method-1)", func(t *testing.T) {
 		t.Parallel()
 		rcac := decode(t, newCA(t, ca.Config{}).RootCert())
-		ski := rcac.Extensions.SubjectKeyID
-		if len(ski) != 20 || !bytes.Equal(ski, sha1Of(rcac.PublicKey)) || !bytes.Equal(rcac.Extensions.AuthorityKeyID, ski) {
-			t.Fatalf("root SKI %x AKI %x", ski, rcac.Extensions.AuthorityKeyID)
+		ski := rcac.Extensions.SubjectKeyID()
+		if len(ski) != 20 || !bytes.Equal(ski, sha1Of(rcac.PublicKey)) || !bytes.Equal(rcac.Extensions.AuthorityKeyID(), ski) {
+			t.Fatalf("root SKI %x AKI %x", ski, rcac.Extensions.AuthorityKeyID())
 		}
 	})
 	t.Run("derives ICAC SKI as 160-bit SHA-1 of the public key", func(t *testing.T) {
 		t.Parallel()
 		icac := decode(t, newCA(t, ca.Config{IntermediateCA: true}).ICACCert())
-		if ski := icac.Extensions.SubjectKeyID; len(ski) != 20 || !bytes.Equal(ski, sha1Of(icac.PublicKey)) {
+		if ski := icac.Extensions.SubjectKeyID(); len(ski) != 20 || !bytes.Equal(ski, sha1Of(icac.PublicKey)) {
 			t.Fatalf("ICAC SKI %x", ski)
 		}
 	})
@@ -256,28 +257,28 @@ func TestCertificateAuthoritySKI(t *testing.T) {
 			t.Fatal(err)
 		}
 		noc, rcac := decode(t, raw), decode(t, c.RootCert())
-		ski := noc.Extensions.SubjectKeyID
+		ski := noc.Extensions.SubjectKeyID()
 		if len(ski) != 20 || !bytes.Equal(ski, sha1Of(noc.PublicKey)) {
 			t.Fatalf("NOC SKI %x", ski)
 		}
-		if !bytes.Equal(noc.Extensions.AuthorityKeyID, rcac.Extensions.SubjectKeyID) {
+		if !bytes.Equal(noc.Extensions.AuthorityKeyID(), rcac.Extensions.SubjectKeyID()) {
 			t.Fatal("NOC AKI is not the root SKI")
 		}
 	})
 }
 
-// TestCertificateAuthorityCATs: describe "NOC generation with CATs" (:300).
+// TestCertificateAuthorityCATs: describe "NOC generation with CATs" (CertificateAuthorityTest.ts:315).
 func TestCertificateAuthorityCATs(t *testing.T) {
 	t.Parallel()
 	t.Run("generates NOC with CASE Authenticated Tags", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{IntermediateCA: true})
-		cats := []uint32{0x00010001, 0x00020001} // :304
+		cats := []uint32{0x00010001, 0x00020001} // CertificateAuthorityTest.ts:319
 		raw, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, cats)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := decode(t, raw).Subject.CASEAuthTags; !slices.Equal(got, cats) {
+		if got := decode(t, raw).Subject.CASEAuthTags(); !slices.Equal(got, cats) {
 			t.Fatalf("CATs %v, want %v", got, cats)
 		}
 	})

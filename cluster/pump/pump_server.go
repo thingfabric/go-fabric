@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package pump contains the Matter PumpConfigurationAndControl cluster
 // server (0x0200), the cluster the Pump device type (0x0303) mandates
@@ -109,8 +109,9 @@ func optFor(features pumpdef.Feature, attrIDs []datatype.AttributeID) optSet {
 	return o
 }
 
-// Limits are the fixed (quality F), nullable limit attributes; nil is
-// null, "if the value is invalid" (resource :35-133).
+// Limits are the fixed (quality F), nullable limit attributes; nil is null, a
+// limit the pump does not know
+// (pump-configuration-and-control.resource.ts:35-133).
 type Limits struct {
 	MaxPressure      *int16
 	MaxSpeed         *uint16
@@ -459,7 +460,7 @@ func nullableUint32(v *uint32, ceiling uint32) any {
 // state read. matter.js notes a change, and runs a reactor, only for a
 // value that differs from the held one
 // (packages/node/src/behavior/state/managed/Datasource.ts:1692-1708 at
-// db91886c, #noteIfChanged); its PumpConfigurationAndControlServer adds
+// effbe2151, #noteIfChanged); its PumpConfigurationAndControlServer adds
 // no behaviour to a write (packages/node/src/behaviors/
 // pump-configuration-and-control/PumpConfigurationAndControlServer.ts:18).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

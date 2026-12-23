@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -18,13 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-// unreportedLeaseGrace is how long a stream this controller allocated may
-// be reused before the camera reports it in Allocated*Streams, so a second
-// request in that gap does not allocate a twin. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:339-343 at
-// 0bd06f2.
-const unreportedLeaseGrace = 10 * time.Second
 
 // deviceCleanupBudget bounds every give-back and end a request leaves
 // behind, so one silent camera cannot hold its caller. Mirrors
@@ -68,30 +61,8 @@ func existingStreamProvenance(allocatedByUs bool) Provenance {
 	return ProvenanceAdopted
 }
 
-// streamLease is the record of a stream this controller handed out: the
-// camera's report of it, or the allocation standing in for the report
-// until it arrives. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:96-121 at 0bd06f2.
-type streamLease struct {
-	kind     StreamKind
-	streamID uint16
-	// allocatedByUs: this process run allocated the stream, so it may
-	// deallocate it unasked.
-	allocatedByUs bool
-	video         *allocatedVideoStream
-	audio         *allocatedAudioStream
-	snapshot      *allocatedSnapshotStream
-	// shadowUntil is the instant until which the lease may stand in for a
-	// device report; zero for a stream this controller did not allocate.
-	shadowUntil      time.Time
-	reportedByDevice bool
-	// generation tells a reissued id from the lease a late give-back
-	// drops.
-	generation uint64
-}
-
 // StreamEvicted is a stream a request deallocated to make room. Mirrors
-// matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:158-164
+// matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:159-164
 // at 0bd06f2.
 type StreamEvicted struct {
 	NodeID   datatype.NodeID
@@ -100,53 +71,49 @@ type StreamEvicted struct {
 	StreamID uint16
 }
 
-// manager is matterjs-server's CameraStreamManager over a deviceIO: the
-// leases, the per-endpoint lock, the allocation ladders, the session
-// registry. Its events are callbacks, called outside its locks. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:618-2737
-// at 0bd06f2.
-type manager struct {
-	io  deviceIO
-	clk clock.Clock
-	log *slog.Logger
-
-	locks endpointLocks
-
-	mu      sync.Mutex
-	leases  map[target][]*streamLease
-	nextGen uint64
-
-	sessions *sessionRegistry
-
-	// onEnded, onEvicted and onVanished are the manager's events; nil is
-	// none. They are set before the manager is used.
-	onEnded    func(cameraSessionEnded)
-	onEvicted  func(StreamEvicted)
-	onVanished func(managedSession, sessionEndCause)
+// managerEvents hears what the manager did to sessions and streams, called
+// outside its locks.
+type managerEvents interface {
+	sessionEnded(cameraSessionEnded)
+	streamEvicted(StreamEvicted)
+	// sessionVanished follows sessionEnded for a session a report no longer
+	// lists: the local requestor still holds it.
+	sessionVanished(*lifecycle)
 }
 
-// newManager is a manager over io.
-func newManager(io deviceIO, clk clock.Clock, log *slog.Logger) *manager {
+// manager is matterjs-server's CameraStreamManager over a deviceIO: the
+// leases, the per-endpoint lock, the allocation ladders, the session
+// registry. Mirrors matterjs-server
+// packages/ws-controller/src/camera/CameraStreamManager.ts:618-2737 at
+// 0bd06f2.
+type manager struct {
+	io deviceIO
+	// provider is the session layer: the manager's offers and EndSessions
+	// go through it.
+	provider sessionLayer
+	events   managerEvents
+	clk      clock.Clock
+	log      *slog.Logger
+
+	locks    endpointLocks
+	leases   leases
+	sessions *sessionRegistry
+}
+
+// newManager is a manager over the cameras' streams and sessions.
+func newManager(io deviceIO, provider sessionLayer, events managerEvents, clk clock.Clock, log *slog.Logger) *manager {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	m := &manager{io: io, clk: clock.Or(clk), log: log, leases: map[target][]*streamLease{}}
-	m.locks.m = map[target]*endpointLock{}
-	m.sessions = newSessionRegistry(
-		func(e cameraSessionEnded) {
-			if m.onEnded != nil {
-				m.onEnded(e)
-			}
-		},
-		func(s managedSession, cause sessionEndCause) {
-			m.log.Info("camera.session.vanished", slog.Uint64("node_id", uint64(s.nodeID)), slog.Int("endpoint", int(s.endpointID)),
-				slog.Int("webrtc_session_id", int(s.webRTCSessionID)), slog.String("reason", string(cause)))
-			if m.onVanished != nil {
-				m.onVanished(s, cause)
-			}
-		},
-	)
-	return m
+	clk = clock.Or(clk)
+	return &manager{
+		io: io, provider: provider, events: events, clk: clk, log: log, leases: leases{clk: clk},
+		sessions: newSessionRegistry(events.sessionEnded, func(s *lifecycle, cause sessionEndCause) {
+			log.Info("camera.session.vanished", slog.Uint64("node_id", uint64(s.scope.nodeID)), slog.Int("endpoint", int(s.scope.endpointID)),
+				slog.Int("webrtc_session_id", int(s.id)), slog.String("reason", string(cause)))
+			events.sessionVanished(s)
+		}),
+	}
 }
 
 // endpointLock serialises the work on one endpoint; users counts the
@@ -156,10 +123,11 @@ type endpointLock struct {
 	users int
 }
 
-// endpointLocks serialises work per endpoint, so concurrent starts cannot
-// both miss a reusable stream and allocate twins. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:652-671 at
-// 0bd06f2.
+// endpointLocks makes the search for a reusable stream and the allocation
+// after it one step.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:652-671
+// at 0bd06f2.
 type endpointLocks struct {
 	mu sync.Mutex
 	m  map[target]*endpointLock
@@ -170,6 +138,9 @@ func (l *endpointLocks) lock(ctx context.Context, t target) (unlock func(), err 
 	l.mu.Lock()
 	el := l.m[t]
 	if el == nil {
+		if l.m == nil {
+			l.m = map[target]*endpointLock{}
+		}
 		el = &endpointLock{ch: make(chan struct{}, 1)}
 		l.m[t] = el
 	}
@@ -192,14 +163,6 @@ func (l *endpointLocks) lock(ctx context.Context, t target) (unlock func(), err 
 	}
 }
 
-// pending is the number of endpoints with work held or waiting: matterjs-server's
-// pendingLockCount test hook.
-func (l *endpointLocks) pending() int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return len(l.m)
-}
-
 // withEndpointLock runs work under t's lock.
 func withEndpointLock[T any](ctx context.Context, m *manager, t target, work func() (T, error)) (T, error) {
 	unlock, err := m.locks.lock(ctx, t)
@@ -212,53 +175,39 @@ func withEndpointLock[T any](ctx context.Context, m *manager, t target, work fun
 }
 
 // cleanupContext is the context a give-back runs under: detached from the
-// request, bounded by deviceCleanupBudget on the manager's clock. Mirrors
+// request, bounded by deviceCleanupBudget on clk. Mirrors
 // matterjs-server packages/ws-controller/src/util/deviceCleanupBudget.ts:15-24
 // at 0bd06f2.
-func (m *manager) cleanupContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return clock.WithTimeout(context.WithoutCancel(ctx), m.clk, deviceCleanupBudget)
+func cleanupContext(ctx context.Context, clk clock.Clock) (context.Context, context.CancelFunc) {
+	return clock.WithTimeout(context.WithoutCancel(ctx), clk, deviceCleanupBudget)
 }
 
-// scopedReturn is one device effect of a request and its way back.
+// scopedReturn is one device effect of a request and its way back. kept: a
+// request that succeeds keeps the effect.
 type scopedReturn struct {
 	give func(context.Context) error
-	due  func(succeeded bool) bool
+	kept bool
 }
 
-// allocationScope is the device effects of one request, each with its way
-// back; settle runs what is due, newest first, so a session ends before its
-// streams are deallocated (the camera refuses at ReferenceCount > 0).
+// allocationScope is the undo list of one request. settle goes through it
+// backwards: the session has to end first, for the camera keeps a stream that
+// is referenced. It has no lock, one goroutine uses it.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:345-399
 // at 0bd06f2.
-type allocationScope struct {
-	mu      sync.Mutex
-	returns []scopedReturn
-}
+type allocationScope struct{ returns []*scopedReturn }
 
 // returnOnFailure gives this back unless the request succeeds.
 func (s *allocationScope) returnOnFailure(give func(context.Context) error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.returns = append(s.returns, scopedReturn{give: give, due: func(ok bool) bool { return !ok }})
+	s.returns = append(s.returns, &scopedReturn{give: give, kept: true})
 }
 
-// returnUnlessSpent gives this back unless the request both spends it and
-// succeeds; spend records the spending.
+// returnUnlessSpent is for what a successful request may leave unused too:
+// give is skipped only after spend and a success.
 func (s *allocationScope) returnUnlessSpent(give func(context.Context) error) (spend func()) {
-	var spent bool
-	var mu sync.Mutex
-	s.mu.Lock()
-	s.returns = append(s.returns, scopedReturn{give: give, due: func(ok bool) bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return !spent || !ok
-	}})
-	s.mu.Unlock()
-	return func() {
-		mu.Lock()
-		spent = true
-		mu.Unlock()
-	}
+	r := &scopedReturn{give: give}
+	s.returns = append(s.returns, r)
+	return func() { r.kept = true }
 }
 
 // settle runs what is due, newest first, on a context detached from the
@@ -270,7 +219,7 @@ func (s *allocationScope) returnUnlessSpent(give func(context.Context) error) (s
 // or cut give-back is logged, and a stream left behind stays leased; one
 // a cut give-back did deallocate is NotFound to a later release, which
 // drops its lease. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:380-398 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:381-398 at
 // 0bd06f2 in the order and the budget; matterjs-server abandons the chain
 // at the budget and lets it run on, since its invoke takes no abort signal
 // (packages/ws-controller/src/util/deviceCleanupBudget.ts:24-26) — Go's
@@ -282,19 +231,16 @@ func (s *allocationScope) returnUnlessSpent(give func(context.Context) error) (s
 // camera after the lock is released, so the late-effect window is narrowed
 // to the command in flight, not closed.
 func (m *manager) settle(ctx context.Context, s *allocationScope, succeeded bool) {
-	s.mu.Lock()
-	returns := slices.Clone(s.returns)
-	s.mu.Unlock()
-	var due []scopedReturn
-	for i := len(returns) - 1; i >= 0; i-- {
-		if returns[i].due(succeeded) {
-			due = append(due, returns[i])
+	var due []*scopedReturn
+	for _, r := range slices.Backward(s.returns) {
+		if !succeeded || !r.kept {
+			due = append(due, r)
 		}
 	}
 	if len(due) == 0 {
 		return
 	}
-	cctx, cancel := m.cleanupContext(ctx)
+	cctx, cancel := cleanupContext(ctx, m.clk)
 	defer cancel()
 	for _, r := range due {
 		if err := r.give(cctx); err != nil {
@@ -306,10 +252,10 @@ func (m *manager) settle(ctx context.Context, s *allocationScope, succeeded bool
 	}
 }
 
-// withAllocationScope runs work and, on every exit, gives back what it
-// caused but may not keep. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1073-1083 at
-// 0bd06f2.
+// withAllocationScope gives work a scope and settles it, by work's error.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1073-1083
+// at 0bd06f2.
 func withAllocationScope[T any](ctx context.Context, m *manager, work func(*allocationScope) (T, error)) (T, error) {
 	s := &allocationScope{}
 	v, err := work(s)
@@ -317,274 +263,11 @@ func withAllocationScope[T any](ctx context.Context, m *manager, work func(*allo
 	return v, err
 }
 
-// leasesOf is t's leases, a copy.
-func (m *manager) leasesOf(t target) []*streamLease {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Clone(m.leases[t])
-}
-
-func (m *manager) leaseForLocked(t target, kind StreamKind, id uint16) *streamLease {
-	for _, l := range m.leases[t] {
-		if l.kind == kind && l.streamID == id {
-			return l
-		}
-	}
-	return nil
-}
-
-func (m *manager) putLeaseLocked(t target, lease *streamLease) {
-	others := slices.DeleteFunc(slices.Clone(m.leases[t]), func(l *streamLease) bool { return l.kind == lease.kind && l.streamID == lease.streamID })
-	m.leases[t] = append(others, lease)
-}
-
-// recordAllocation records a stream this controller just allocated,
-// replacing any earlier lease for the id: the camera reissues freed ids.
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:716-730
+// requireState is the first step of each request. Reading the state also shows
+// which leased streams are gone.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:916-929
 // at 0bd06f2.
-func (m *manager) recordAllocation(t target, lease streamLease) *streamLease {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.nextGen++
-	lease.shadowUntil = m.clk.Now().Add(unreportedLeaseGrace)
-	lease.reportedByDevice = false
-	lease.generation = m.nextGen
-	l := &lease
-	m.putLeaseLocked(t, l)
-	return l
-}
-
-// recordReuse records a stream handed out without allocating it now; an
-// existing lease keeps its grace window and reported flag. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:732-746
-// at 0bd06f2.
-func (m *manager) recordReuse(t target, lease streamLease) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if prev := m.leaseForLocked(t, lease.kind, lease.streamID); prev != nil {
-		lease.shadowUntil, lease.reportedByDevice, lease.generation = prev.shadowUntil, prev.reportedByDevice, prev.generation
-	} else {
-		m.nextGen++
-		lease.reportedByDevice, lease.generation = true, m.nextGen
-	}
-	m.putLeaseLocked(t, &lease)
-	return lease.allocatedByUs
-}
-
-// deviceReports reports whether the camera's state names the stream.
-func deviceReports(st *cameraState, kind StreamKind, id uint16) bool {
-	switch kind {
-	case StreamVideo:
-		return slices.ContainsFunc(st.video, func(s allocatedVideoStream) bool { return s.videoStreamID == id })
-	case StreamAudio:
-		return slices.ContainsFunc(st.audio, func(s allocatedAudioStream) bool { return s.audioStreamID == id })
-	default:
-		return slices.ContainsFunc(st.snapshot, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == id })
-	}
-}
-
-// referenceCountOf is the camera's ReferenceCount of the stream, 0 when it
-// does not list it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:412-423 at
-// 0bd06f2.
-func referenceCountOf(st *cameraState, kind StreamKind, id uint16) int {
-	switch kind {
-	case StreamVideo:
-		if i := slices.IndexFunc(st.video, func(s allocatedVideoStream) bool { return s.videoStreamID == id }); i >= 0 {
-			return st.video[i].referenceCount
-		}
-	case StreamAudio:
-		if i := slices.IndexFunc(st.audio, func(s allocatedAudioStream) bool { return s.audioStreamID == id }); i >= 0 {
-			return st.audio[i].referenceCount
-		}
-	default:
-		if i := slices.IndexFunc(st.snapshot, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == id }); i >= 0 {
-			return st.snapshot[i].referenceCount
-		}
-	}
-	return 0
-}
-
-// reconcileLeases lines the leases up with the camera's report: a lease
-// the camera named and then stopped naming is dropped; one it never named
-// lives for the process run, since silence is no evidence the stream is
-// gone. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:748-771 at
-// 0bd06f2.
-func (m *manager) reconcileLeases(t target, st *cameraState) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	existing, ok := m.leases[t]
-	if !ok {
-		return
-	}
-	var kept []*streamLease
-	for _, l := range existing {
-		if deviceReports(st, l.kind, l.streamID) {
-			if !l.reportedByDevice {
-				c := *l
-				c.reportedByDevice = true
-				l = &c
-			}
-			kept = append(kept, l)
-			continue
-		}
-		if l.reportedByDevice {
-			continue
-		}
-		kept = append(kept, l)
-	}
-	if len(kept) == 0 {
-		delete(m.leases, t)
-		return
-	}
-	m.leases[t] = kept
-}
-
-// unreportedVideoStreams are the video streams this controller allocated
-// that reported does not name yet, within unreportedLeaseGrace. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:773-786
-// at 0bd06f2.
-func (m *manager) unreportedVideoStreams(t target, reported []allocatedVideoStream) []allocatedVideoStream {
-	now := m.clk.Now()
-	var out []allocatedVideoStream
-	for _, l := range m.leasesOf(t) {
-		if l.kind != StreamVideo || !now.Before(l.shadowUntil) {
-			continue
-		}
-		if slices.ContainsFunc(reported, func(s allocatedVideoStream) bool { return s.videoStreamID == l.streamID }) {
-			continue
-		}
-		out = append(out, *l.video)
-	}
-	return out
-}
-
-// unreportedSnapshotStreams is unreportedVideoStreams for snapshot
-// streams. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:788-801 at
-// 0bd06f2.
-func (m *manager) unreportedSnapshotStreams(t target, reported []allocatedSnapshotStream) []allocatedSnapshotStream {
-	now := m.clk.Now()
-	var out []allocatedSnapshotStream
-	for _, l := range m.leasesOf(t) {
-		if l.kind != StreamSnapshot || !now.Before(l.shadowUntil) {
-			continue
-		}
-		if slices.ContainsFunc(reported, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == l.streamID }) {
-			continue
-		}
-		out = append(out, *l.snapshot)
-	}
-	return out
-}
-
-// unreportedAudioStreams is unreportedVideoStreams for audio streams.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:803-816 at
-// 0bd06f2.
-func (m *manager) unreportedAudioStreams(t target, reported []allocatedAudioStream) []allocatedAudioStream {
-	now := m.clk.Now()
-	var out []allocatedAudioStream
-	for _, l := range m.leasesOf(t) {
-		if l.kind != StreamAudio || !now.Before(l.shadowUntil) {
-			continue
-		}
-		if slices.ContainsFunc(reported, func(s allocatedAudioStream) bool { return s.audioStreamID == l.streamID }) {
-			continue
-		}
-		out = append(out, *l.audio)
-	}
-	return out
-}
-
-// dropLease forgets the lease of the stream.
-func (m *manager) dropLease(t target, kind StreamKind, id uint16) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.dropLeaseLocked(t, kind, id)
-}
-
-func (m *manager) dropLeaseLocked(t target, kind StreamKind, id uint16) {
-	existing, ok := m.leases[t]
-	if !ok {
-		return
-	}
-	remaining := slices.DeleteFunc(slices.Clone(existing), func(l *streamLease) bool { return l.kind == kind && l.streamID == id })
-	if len(remaining) == 0 {
-		delete(m.leases, t)
-		return
-	}
-	m.leases[t] = remaining
-}
-
-// forgetNode drops every lease of a node that left the fabric: they are
-// dead state, which a camera commissioned later under the same node id
-// would inherit as this controller's allocations (review II,
-// R2-P1-cam-a-02). Whether matterjs-server drops them was not read; this
-// is the module's own rule.
-func (m *manager) forgetNode(nodeID datatype.NodeID) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for t := range m.leases {
-		if t.nodeID == nodeID {
-			delete(m.leases, t)
-		}
-	}
-}
-
-// dropLeaseIfCurrent drops this lease unless the id was re-leased since: a
-// give-back abandoned by the cleanup budget can land after the reissued id
-// went to a later request. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:860-868 at
-// 0bd06f2.
-func (m *manager) dropLeaseIfCurrent(t target, lease *streamLease) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if cur := m.leaseForLocked(t, lease.kind, lease.streamID); cur == nil || cur.generation != lease.generation {
-		return
-	}
-	m.dropLeaseLocked(t, lease.kind, lease.streamID)
-}
-
-// ownsStream reports whether this controller allocated the stream.
-// Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:909-914 at
-// 0bd06f2.
-func (m *manager) ownsStream(t target, kind StreamKind, id uint16) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	l := m.leaseForLocked(t, kind, id)
-	return l != nil && l.allocatedByUs
-}
-
-// leasedEndpoints is the number of endpoints with leases: matterjs-server's
-// leasedEndpointCount test hook.
-func (m *manager) leasedEndpoints() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.leases)
-}
-
-// leaseReusedVideoStream leases a stream handed out as it is and reports
-// whether this controller allocated it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:883-894 at
-// 0bd06f2.
-func (m *manager) leaseReusedVideoStream(t target, s allocatedVideoStream) bool {
-	return m.recordReuse(t, streamLease{kind: StreamVideo, streamID: s.videoStreamID, allocatedByUs: m.ownsStream(t, StreamVideo, s.videoStreamID), video: &s})
-}
-
-// leaseReusedAudioStream is leaseReusedVideoStream for audio. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:896-907
-// at 0bd06f2.
-func (m *manager) leaseReusedAudioStream(t target, s allocatedAudioStream) bool {
-	return m.recordReuse(t, streamLease{kind: StreamAudio, streamID: s.audioStreamID, allocatedByUs: m.ownsStream(t, StreamAudio, s.audioStreamID), audio: &s})
-}
-
-// requireState is the camera's state, or a typed failure when the endpoint
-// cannot stream; it reconciles the leases. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:916-929 at
-// 0bd06f2.
 func (m *manager) requireState(ctx context.Context, t target) (*cameraState, error) {
 	st, err := m.io.readCameraState(ctx, t)
 	if err != nil {
@@ -593,15 +276,15 @@ func (m *manager) requireState(ctx context.Context, t target) (*cameraState, err
 	if st == nil {
 		return nil, &NotSupportedError{Missing: m.io.missingCameraClusters(ctx, t)}
 	}
-	m.reconcileLeases(t, st)
+	m.leases.reconcile(t, st)
 	return st, nil
 }
 
-// requireStreamingState is requireState for a call that establishes a
-// WebRTC session: the clusters are checked first, so a provider-less
-// endpoint never gets a stream allocated. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:931-942 at
-// 0bd06f2.
+// requireStreamingState is what a start calls: on an endpoint without a WebRTC
+// provider it fails, before anything is allocated.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:931-942
+// at 0bd06f2.
 func (m *manager) requireStreamingState(ctx context.Context, t target) (*cameraState, error) {
 	if missing := m.io.missingCameraClusters(ctx, t); len(missing) > 0 {
 		return nil, &NotSupportedError{Missing: missing}
@@ -609,25 +292,15 @@ func (m *manager) requireStreamingState(ctx context.Context, t target) (*cameraS
 	return m.requireState(ctx, t)
 }
 
-// isTyped reports whether err is one of this package's own errors, which
-// the ladders pass on as they are (matterjs-server's ServerError).
-func isTyped(err error) bool {
-	var (
-		inc *IncompatibleError
-		exh *ExhaustedError
-		ns  *NotSupportedError
-		pr  *PrivacyError
-		ae  *argumentError
-		le  *StackError
-	)
-	return errors.As(err, &inc) || errors.As(err, &exh) || errors.As(err, &ns) || errors.As(err, &pr) || errors.As(err, &ae) || errors.As(err, &le)
-}
-
 // StackError is a failure of the controller's own — a broken device
 // answer, a session given up: matterjs-server's error 7, SDKStackError
 // (packages/ws-controller/src/types/WebSocketMessageTypes.ts:94 at 0bd06f2), the "any other error" a host maps that code onto.
 // Exported so a host matches it with errors.As.
-type StackError struct{ msg string }
+type StackError struct {
+	msg string
+	// unanswered: the camera accepted a command and left its response out.
+	unanswered bool
+}
 
 func (e *StackError) Error() string { return "camera: " + e.msg }
 
@@ -635,12 +308,42 @@ func stackError(format string, args ...any) error {
 	return &StackError{msg: fmt.Sprintf(format, args...)}
 }
 
-// privacyFailure is the typed privacy refusal behind a device
-// INVALID_IN_STATE, or err unchanged. That status has other causes too, so
-// the switches, read after the refusal, decide; a failed read keeps the
-// device's refusal. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:944-967 at
-// 0bd06f2.
+// typedError marks this package's own errors, which the ladders pass on as
+// they are (matterjs-server's ServerError).
+type typedError interface {
+	error
+	typed()
+}
+
+func (*IncompatibleError) typed() {}
+func (*ExhaustedError) typed()    {}
+func (*NotSupportedError) typed() {}
+func (*PrivacyError) typed()      {}
+func (*argumentError) typed()     {}
+func (*StackError) typed()        {}
+
+func isTyped(err error) bool {
+	var own typedError
+	return errors.As(err, &own)
+}
+
+// unanswered is the failure of a command the camera accepted without the
+// response it requires.
+func unanswered(format string, args ...any) error {
+	return &StackError{msg: fmt.Sprintf(format, args...), unanswered: true}
+}
+
+func isUnanswered(err error) bool {
+	var e *StackError
+	return errors.As(err, &e) && e.unanswered
+}
+
+// privacyFailure explains a refusal to the user: INVALID_IN_STATE can have
+// several causes, so it reads the privacy switches and, if modesOf finds one
+// that is on, returns a [*PrivacyError]. Otherwise err is returned.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:944-967
+// at 0bd06f2.
 func (m *manager) privacyFailure(ctx context.Context, t target, err error, modesOf func(privacyState) []PrivacyMode) error {
 	if isTyped(err) {
 		return err
@@ -663,10 +366,11 @@ func (m *manager) privacyFailure(ctx context.Context, t target, err error, modes
 	return &PrivacyError{Modes: modes, DeviceStatus: status}
 }
 
-// ladderReaction is the single place a Matter status becomes a ladder
-// decision. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:157-172 at
-// 0bd06f2.
+// ladderReaction is what a refused allocation means for the search for a
+// stream.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:157-172
+// at 0bd06f2.
 type ladderReaction uint8
 
 // The reactions: the device cannot serve the window, has no room, or the
@@ -737,43 +441,28 @@ func exhausted(st *cameraState, allocated []OccupyingStream) *ExhaustedError {
 	return e
 }
 
-// deallocateCall is the AVSM command freeing one stream. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:425-434
+// deallocate undoes an allocation of a failed request. The lease goes with the
+// stream; if the camera would not release it, the lease is what a later
+// ReleaseStream finds it by. The error is only logged.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2187-2200
 // at 0bd06f2.
-func deallocateCall(t target, kind StreamKind, id uint16) deviceCall {
-	call := deviceCall{target: t, cluster: clusterAVSM}
-	switch kind {
-	case StreamVideo:
-		call.command, call.fields = cmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: id}
-	case StreamAudio:
-		call.command, call.fields = cmdAudioStreamDeallocate, csdef.AudioStreamDeallocateRequest{AudioStreamId: id}
-	default:
-		call.command, call.fields = cmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: id}
-	}
-	return call
-}
-
-// deallocate gives a stream back on a failure path: the lease goes on
-// success or NOT_FOUND; any other failure is logged and keeps it, so a
-// release can still reach the stream. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2187-2200 at
-// 0bd06f2.
 func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) error {
-	if _, err := m.io.invoke(ctx, deallocateCall(t, lease.kind, lease.streamID)); err != nil && !statusIs(err, contract.StatusNotFound) {
-		m.log.WarnContext(ctx, "camera.giveback.failed", slog.String("kind", string(lease.kind)), slog.Int("stream_id", int(lease.streamID)), slog.Any("err", err))
+	if err := m.io.deallocate(ctx, t, lease.ref.kind, lease.ref.id); err != nil && !statusIs(err, contract.StatusNotFound) {
+		m.log.WarnContext(ctx, "camera.giveback.failed", slog.String("kind", string(lease.ref.kind)), slog.Int("stream_id", int(lease.ref.id)), slog.Any("err", err))
 		return nil
 	}
-	m.dropLeaseIfCurrent(t, lease)
+	m.leases.dropLease(t, lease)
 	return nil
 }
 
-// sendEndSession ends a session with UserHangup; only through the
-// registry's stop, which counts it as an end of the session. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2202-2211
+// sendEndSession is the EndSession command as stop takes it, reason
+// UserHangup. Sent around the registry it would leave a session on the books.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2202-2211
 // at 0bd06f2.
-func (m *manager) sendEndSession(t target, id uint16) func(context.Context) error {
+func (m *manager) sendEndSession(k sessionKey) func(context.Context) error {
 	return func(ctx context.Context) error {
-		_, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterProvider, command: callEndSession, fields: wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonUserHangup}})
-		return err
+		return m.provider.endSession(ctx, k, endReasonUserHangup)
 	}
 }

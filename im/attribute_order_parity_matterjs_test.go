@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -16,8 +16,8 @@ import (
 // a Read's wildcard expansion, a priming report, a change report — is
 // matter.js's (review II, R2-P4-imread-12): a matter.js server walks a
 // cluster's attributes in the order Scope.membersOf yields its model's
-// members (packages/node/src/node/integration/ProtocolService.ts:457-531
-// at db91886c, clusterTypeProtocolOf; the read response walks that list
+// members (packages/node/src/node/integration/ProtocolService.ts:450-524
+// at effbe2151, clusterTypeProtocolOf; the read response walks that list
 // as built, packages/protocol/src/action/server/AttributeReadResponse.ts:379-381).
 // The snapshot carries that order per cluster (attributeOrder in
 // parity/schema.json, script/extract-from-matter-js.ts "Order layer").
@@ -86,7 +86,7 @@ func TestCompareAttributeIDsFollowsTheSnapshotOrder(t *testing.T) {
 // that the cluster's model does not list. matter.js lists the members a
 // server's schema adds to a cluster's model before the model's own
 // (findAllMembers visits the extending schema before its base,
-// packages/model/src/logic/Scope.ts:287-333 at db91886c), in the order
+// packages/model/src/logic/Scope.ts:287-333 at effbe2151), in the order
 // the extension defines them; that order is not known here, so such
 // attributes come first in ascending id order — this module's rule. A
 // cluster the snapshot does not define has the global attributes as its

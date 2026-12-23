@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -23,8 +23,8 @@ import (
 // N-sweep-1): OperationalCredentials' pending state — the CSR a
 // commissioning left — is cleared by three paths the node wires between
 // GeneralCommissioning and OperationalCredentials (root.go): P1
-// CommissioningComplete's commit (CommitFailSafe; on a Wi-Fi node through
-// wifiFailSafeCommit), P2 a fresh fail-safe's start (PrepareFreshFailSafe)
+// CommissioningComplete's commit (CommitFailSafe; on a Wi-Fi node after the
+// Wi-Fi server's PrepareCommit), P2 a fresh fail-safe's start (PrepareFreshFailSafe)
 // and P3 the fail-safe's expiry (OnFailSafeExpiry). The only way to see
 // the state from outside is an AddNOC under a new fail-safe answering
 // MissingCsr, and the arm of that fail-safe runs P2 — so the example's
@@ -127,7 +127,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) opcreds
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
-	resp, ok := raw.(mattercore.NOCResponse)
+	resp, ok := raw.(opcredsdef.NocResponse)
 	if !ok {
 		t.Fatalf("AddNOC returned %T, want NOCResponse", raw)
 	}

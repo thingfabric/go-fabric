@@ -1,0 +1,66 @@
+# work	kind	pattern, of a document	revision the tree refers to	compared: measured, read, linked, run or open	use
+actionlint	project	-	-	run	a program the workflows or the harness run
+aioesphomeapi	project	-	ble/esphome/doc.go	open	ble/esphome: the message definitions of api.proto
+aiohomematic	project	-	-	open	cited
+avahi	project	-	-	open	cited
+bleak-esphome	project	-	-	open	cited
+bleno	project	-	-	open	cited
+BlueZ	project	-	-	open	cited
+bluezoo	project	-	-	run	a program the workflows or the harness run
+cenkalti/backoff	project	-	go.mod	linked	a dependency; its code is not in the tree
+cie-rgb-converter	project	-	matter.js at its commit	read	formulas matter.js takes from there, by way of matter.js
+connectedhomeip	project	-	Makefile, CHIP_TEST_IMAGE_COMMIT	measured	followed and ported
+crudini	project	-	-	run	a program the workflows or the harness run
+dustin/go-humanize	project	-	go.mod	linked	a dependency; its code is not in the tree
+ESP-IDF	project	-	-	open	cited
+ESPHome	project	-	-	open	cited
+filippo.io/nistec	project	-	go.mod	linked	a dependency; its code is not in the tree
+flynn/noise	project	-	go.mod	linked	a dependency; its code is not in the tree
+godbus/dbus	project	-	go.mod	linked	a dependency; its code is not in the tree
+golang.org/x	project	-	go.mod	linked	a dependency; its code is not in the tree
+golangci/golangci-lint	project	-	-	run	a program the workflows or the harness run
+google/uuid	project	-	go.mod	linked	a dependency; its code is not in the tree
+grandcat/zeroconf	project	-	-	open	cited
+GStreamer	project	-	-	run	a program the workflows or the harness run
+Home Assistant	project	-	-	open	cited
+home-assistant-matter-bridge	project	-	-	open	cited
+libdatachannel	project	-	-	open	cited
+libjuice	project	-	-	open	cited
+Linux kernel	project	-	-	open	cited
+matter.js	project	-	parity/schema.json, matter.sourceCommit	measured	followed and ported
+matterjs-server	project	-	script/testparity/matterjsserver_tests.json, commit	measured	followed and ported
+mattn/go-isatty	project	-	go.mod	linked	a dependency; its code is not in the tree
+mbedTLS	project	-	-	open	cited
+mDNSResponder	project	-	-	open	cited
+miekg/dns	project	-	go.mod	linked	a dependency; its code is not in the tree
+modernc.org/sqlite	project	-	go.mod	linked	a dependency; its code is not in the tree
+ncruces/go-strftime	project	-	go.mod	linked	a dependency; its code is not in the tree
+NetworkManager	project	-	-	open	cited
+noble	project	-	-	open	cited
+Open Home Foundation AI policy	project	-	-	open	cited
+OpenSSL	project	-	-	open	cited
+OpenThread	project	-	-	open	cited
+ot-br-posix	project	-	-	open	cited
+pigweed	project	-	-	open	cited
+python-matter-server	project	-	-	open	cited
+remyoudompheng/bigfft	project	-	go.mod	linked	a dependency; its code is not in the tree
+systemd	project	-	-	open	cited
+wpa_supplicant	project	-	-	open	cited
+zigbee-herdsman-converters	project	-	matter.js at its commit	measured	a table matter.js takes from there, by way of matter.js
+zigbee2mqtt	project	-	-	open	cited
+zizmor	project	-	-	run	a program the workflows or the harness run
+Go standard library	document	\bcrypto/internal\b|\bgo/src/	go.mod, go	open	cited
+IETF RFC	document	\bRFC ?\d{3,5}\b	the number names it	open	cited, and test vectors of some
+NIST SP 800	document	\bSP ?800-\w+	the number names it	open	cited, and test vectors of 800-38C
+FIPS	document	\bFIPS ?\d+	the number names it	open	cited
+IEEE	document	\bIEEE ?(?:Std ?)?\d+	the number names it	open	cited
+ISO	document	\bISO(?:/IEC)?[ -]\d+	the number names it	open	cited
+ITU-T	document	\bITU-T [A-Z]\.?\d+|\bX\.(?:509|520|680|690)\b	the number names it	open	cited
+ECMA	document	\bECMA-\d+	the number names it	open	cited
+Thread specification	document	\bThread (?:1\.\d|[Ss]pecification)	1.4	open	cited; not public
+Bluetooth Core specification	document	\bBluetooth Core\b	-	open	cited
+Zigbee Cluster Library	document	\bZCL\b|\bZigbee [Cc]luster\b	-	open	cited
+WHATWG	document	\bWHATWG\b	-	open	cited
+Matter specification	document	\bMatter [Ss]pecification\b	1.6.1	measured	followed; compared locally, make spectext-check
+Matter data model (DCL)	document	\bcsa-iot\.org\b	controller/dcl/snapshot/data/SOURCE	open	the ledger's records, embedded
+PKCS	document	\bPKCS ?#?\d+	the number names it	open	cited

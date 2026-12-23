@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package colorcontrol is the generated definition of the Matter
 // ColorControl cluster (definition_gen.go, server_gen.go), the colour-space
@@ -12,15 +12,15 @@ import "math"
 // The attribute-range scalers a host needs when its device speaks percent
 // or a bounded mireds window and the ColorControl attributes speak their
 // Matter ranges. Each one is the arithmetic of a matter.js
-// ColorControlServer accessor at the schema pin (0ceb202d,
-// packages/node/src/behaviors/color-control/ColorControlServer.ts), the
+// ColorControlServer accessor
+// (packages/node/src/behaviors/color-control/ColorControlServer.ts at effbe2151), the
 // arithmetic the cluster/light server uses internally; they live beside the
 // generated definition so a declaration-only host reaches them without a
 // server package.
 
 // The bounds matter.js puts on a colour temperature whose physical bound
 // is unset (ColorControlServer.ts MIN_TEMPERATURE_VALUE /
-// MAX_TEMPERATURE_VALUE :54-55).
+// MAX_TEMPERATURE_VALUE :58-59 at effbe2151).
 const (
 	minTemperatureMireds uint16 = 0
 	maxTemperatureMireds uint16 = 0xFEFF
@@ -28,8 +28,8 @@ const (
 
 // SaturationPercentToAttr maps a saturation in percent (0..100) to
 // CurrentSaturation (0..254). matter.js's setter takes 0..1 —
-// Math.round(value * 254), cropped to 0..0xFE (ColorControlServer.ts:
-// 205-211, MIN_/MAX_SATURATION_VALUE :61-62); the percent is divided by
+// Math.round(value * 254), cropped to 0..0xFE (ColorControlServer.ts:254-260,
+// MIN_/MAX_SATURATION_VALUE :65-66 at effbe2151); the percent is divided by
 // 100 first, which is the only step that is this helper's own. NaN maps to
 // 0.
 func SaturationPercentToAttr(percent float64) uint8 {
@@ -41,8 +41,8 @@ func SaturationPercentToAttr(percent float64) uint8 {
 }
 
 // AttrToSaturationPercent maps CurrentSaturation (0..254) to percent
-// (0..100): matter.js's getter, saturation / 254 (ColorControlServer.ts:
-// 198-200), times 100.
+// (0..100): matter.js's getter, saturation / 254
+// (ColorControlServer.ts:247-249 at effbe2151), times 100.
 func AttrToSaturationPercent(saturation uint8) float64 { return float64(saturation) / 254 * 100 }
 
 // CropMireds crops a colour temperature to the device's physical window.

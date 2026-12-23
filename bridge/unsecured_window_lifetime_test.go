@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -28,15 +28,14 @@ func sendAtCounter(p *pipelinePeer, counter datatype.MessageCounter, opcode mrp.
 	}
 	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	datagram = append(datagram, payload...)
-	return p.b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
+	return p.b.dispatch(context.Background(), datagram, routeOf(p.conn.LocalAddr()))
 }
 
 // TestUnsecuredWindowLivesWithItsHandshake — the duplicate-detection window
 // of an unsecured source lives as long as the handshake it serves, as
 // matter.js ties the reception state to the unsecured session that ends with
-// its last exchange (packages/protocol/src/protocol/ExchangeManager.ts:243-255
-// at effbe2151: an unsecured session created for an inbound message does not
-// outlive it unless a protocol handler adopts it).
+// its last exchange (packages/protocol/src/protocol/ExchangeManager.ts:244-255
+// at effbe2151; a message that starts no handshake leaves no session).
 //
 // 256 datagrams from as many claimed source node ids, none of which starts a
 // handshake, leave no window behind; a commissioner then completes PASE, its
@@ -53,7 +52,7 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 		)
 		salt := []byte("SPAKE2P Key Salt")
 		pase := newPaseAdapterWithVerifier(t)
-		pase.SetPBKDFParams(iterations, salt, 1)
+		pase.setPBKDFParams(iterations, salt, 1)
 		r.b.attachSharedPaseHandler(pase)
 
 		for i := range maxUnsecuredWindows {

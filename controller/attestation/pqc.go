@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -13,35 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/internal/forward"
 )
 
-// PQC Phase 1 of the attestation certificates: a PAA and a PAI may carry
-// an ML-DSA-44 or ML-DSA-65 key and any attestation certificate an ML-DSA
-// signature, the DAC key stays EC P-256 — matter.js's "pqc-phase-1"
-// forward feature (packages/model/src/common/Specification.ts:95 at
-// db91886c) over packages/general/src/crypto/MlDsa.ts and
-// packages/protocol/src/certificate/kinds/ (AttestationCertificates.ts:14-63
-// at effbe2151, CertificateSignature.ts). The keys, signatures and their
-// RFC 9881 encodings are the standard library's (crypto/mldsa, crypto/x509
-// of Go 1.27), which parse and verify them as matter.js's MlDsa namespace
-// does.
-// Like matter.js, the module keeps the feature off: an ML-DSA attestation
-// certificate is refused with [ErrMLDSAAttestationDisabled] unless
-// internal/forward switches PQCPhase1 on, which only the module's tests do.
+// PQC Phase 1 lets a PAA and a PAI have an ML-DSA key, of parameter set 44 or
+// 65, and any attestation certificate an ML-DSA signature; the key of a DAC
+// stays EC P-256. It is matter.js's "pqc-phase-1" forward feature
+// (packages/model/src/common/Specification.ts:95 at effbe2151), there over
+// packages/general/src/crypto/MlDsa.ts and
+// packages/protocol/src/certificate/kinds/ (AttestationCertificates.ts:14-63,
+// CertificateSignature.ts at effbe2151). Here the standard library has the
+// keys, the signatures and their RFC 9881 encodings (crypto/mldsa, crypto/x509
+// of Go 1.27).
 //
-// Phase 1 stops at attestation: operational certificates (RCAC, ICAC,
-// NOC) and CASE stay ECDSA P-256, in matter.js as here — its certificate
-// kinds admit ML-DSA only in Paa/Pai/Dac.fromAsn1 (postQuantum,
-// AttestationCertificates.ts:31-39), never in the operational ones.
+// The feature is off, as in matter.js: a certificate with ML-DSA in it is
+// refused with [ErrMLDSAAttestationDisabled] unless internal/forward switches
+// PQCPhase1 on, which only the module's tests do.
+//
+// Operational certificates (RCAC, ICAC, NOC) and CASE are not part of Phase 1
+// and stay ECDSA P-256. In matter.js, too, only Paa/Pai/Dac.fromAsn1 admit
+// ML-DSA (postQuantum, AttestationCertificates.ts:50-63).
 
 // maxPQCDERCertificateSize is matter.js MAX_PQC_DER_CERTIFICATE_SIZE
 // (kinds/common.ts:19), the size limit of an ML-DSA attestation
 // certificate.
 const maxPQCDERCertificateSize = 10240
 
-// ErrMLDSAAttestationDisabled is an attestation certificate that uses
-// ML-DSA while PQC Phase 1 is off — matter.js MlDsaAttestationDisabledError
-// (AttestationCertificates.ts:23-28): the certificate may be valid; this
-// build does not accept it.
-var ErrMLDSAAttestationDisabled = errors.New("attestation: ML-DSA attestation certificates are not supported: PQC Phase 1 is not enabled")
+// ErrMLDSAAttestationDisabled is not a verdict on the certificate: it has
+// ML-DSA in it, and this build has PQC Phase 1 off. Mirrors matter.js
+// MlDsaAttestationDisabledError (AttestationCertificates.ts:23-28).
+var ErrMLDSAAttestationDisabled = errors.New("attestation: no ML-DSA in attestation certificates while PQC Phase 1 is off")
 
 // KeyAlgorithm is a certificate key's algorithm — matter.js
 // CertificateKeyAlgorithm (CertificateSignature.ts:32-38).
@@ -58,13 +56,13 @@ const (
 // (CertificateSignature.ts:50-54).
 var keyStrength = map[KeyAlgorithm]int{KeyECDSAP256: 0, KeyMLDSA44: 1, KeyMLDSA65: 2}
 
-// MayIssue reports whether a PAA with key algorithm paa may issue a PAI
-// with key algorithm pai: the PAI's no stronger than its PAA's, as PQC
-// Phase 1 requires — mayIssue (CertificateSignature.ts:40-48).
+// MayIssue compares the strengths of two keys, a PAI's with that of the PAA
+// above it, equal being enough. Mirrors mayIssue
+// (CertificateSignature.ts:46-54 at effbe2151).
 func MayIssue(paa, pai KeyAlgorithm) bool { return keyStrength[pai] <= keyStrength[paa] }
 
 // KeyAlgorithmOf is the algorithm of c's key: EC P-256, or ML-DSA-44 or
-// -65 (matter.js publicKey, CertificatePublicKey :60-62); any other key is
+// -65 (matter.js publicKey, CertificatePublicKey CertificateSignature.ts:55-57); any other key is
 // an error.
 func KeyAlgorithmOf(c *x509.Certificate) (KeyAlgorithm, error) {
 	if _, err := P256Key(c); err == nil {
@@ -78,11 +76,11 @@ func KeyAlgorithmOf(c *x509.Certificate) (KeyAlgorithm, error) {
 			return KeyMLDSA65, nil
 		}
 	}
-	return "", fmt.Errorf("attestation: public key algorithm %v is neither EC P-256 nor ML-DSA-44/65", c.PublicKeyAlgorithm)
+	return "", fmt.Errorf("attestation: a %v key, want EC P-256 or ML-DSA (44, 65)", c.PublicKeyAlgorithm)
 }
 
 // usesMLDSA reports whether c carries an ML-DSA key or signature — the
-// check of parseAttestationCertificate (AttestationCertificates.ts:33).
+// check of parseAttestationCertificate (AttestationCertificates.ts:56-61).
 func usesMLDSA(c *x509.Certificate) bool {
 	return c.PublicKeyAlgorithm == x509.MLDSA || c.SignatureAlgorithm == x509.MLDSA44 ||
 		c.SignatureAlgorithm == x509.MLDSA65 || c.SignatureAlgorithm == x509.MLDSA87
@@ -90,7 +88,7 @@ func usesMLDSA(c *x509.Certificate) bool {
 
 // VerifyIssuedBy verifies c's signature with the key of its issuer —
 // Certificate.verifySignature over verifyCertificateSignature
-// (CertificateSignature.ts:84-120): an ecdsa-with-SHA256 signature needs
+// (CertificateSignature.ts:101-120): an ecdsa-with-SHA256 signature needs
 // an EC P-256 issuer key, an ML-DSA signature an issuer key of its
 // parameter set (FIPS 204 with the empty context); any other signature
 // algorithm, or a key of another algorithm than the signature's, is an
@@ -100,7 +98,7 @@ func VerifyIssuedBy(c, issuer *x509.Certificate) error {
 	case x509.ECDSAWithSHA256:
 		key, ok := issuer.PublicKey.(*ecdsa.PublicKey)
 		if !ok {
-			return fmt.Errorf("attestation: signature is ecdsa-with-SHA256 but the signer key is %v", issuer.PublicKeyAlgorithm)
+			return fmt.Errorf("attestation: an ecdsa-with-SHA256 signature does not come from a %v key", issuer.PublicKeyAlgorithm)
 		}
 		if _, err := P256Key(issuer); err != nil {
 			return err
@@ -116,13 +114,13 @@ func VerifyIssuedBy(c, issuer *x509.Certificate) error {
 		}
 		key, ok := issuer.PublicKey.(*mldsa.PublicKey)
 		if !ok || key.Parameters() != want {
-			return fmt.Errorf("attestation: signature is %v but the signer key is %v", c.SignatureAlgorithm, issuer.PublicKeyAlgorithm)
+			return fmt.Errorf("attestation: a %v signature does not come from a %v key", c.SignatureAlgorithm, issuer.PublicKeyAlgorithm)
 		}
 		if err := mldsa.Verify(key, c.RawTBSCertificate, c.Signature, nil); err != nil {
 			return fmt.Errorf("attestation: signature does not verify: %w", err)
 		}
 		return nil
 	default:
-		return fmt.Errorf("attestation: signature algorithm %v is neither ecdsa-with-SHA256 nor ML-DSA", c.SignatureAlgorithm)
+		return fmt.Errorf("attestation: signed with %v, want ecdsa-with-SHA256 or ML-DSA", c.SignatureAlgorithm)
 	}
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package modeselect_test
 
@@ -209,7 +209,7 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 // TestChangeToModeUnsupportedModeIsInvalidCommand pins the status the
 // spec names for a mode outside SupportedModes: INVALID_COMMAND (0x85),
 // not ConstraintError. matter.js raises it from
-// ModeSelectServer.ts:88-95.
+// ModeSelectServer.ts:108-115.
 func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 
@@ -332,8 +332,8 @@ func (n *notifyingSource) OnMatterValueChanged(cb func(context.Context)) func() 
 // mode the device is in leaves CurrentMode; one to another mode serves the
 // new mode. The bridge's before/after comparison of the command then
 // advances the endpoint's DataVersion only for the second. Mirrors
-// matter.js packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70
-// at db91886c (changeToMode writes state.currentMode) under
+// matter.js packages/node/src/behaviors/mode-select/ModeSelectServer.ts:73-77
+// at effbe2151 (changeToMode writes state.currentMode) under
 // packages/node/src/behavior/state/managed/Datasource.ts:1692-1696
 // (#noteIfChanged returns for an equal value).
 func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
@@ -374,8 +374,8 @@ func (n notifyingInCommand) ChangeToMode(ctx context.Context, mode uint8) error 
 // exactly as often as the host fires it — once when it reports the change
 // while the command runs, not at all when it stays silent; the server adds
 // no report of its own. Mirrors matter.js
-// packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-// db91886c (changeToMode assigns state.currentMode once).
+// packages/node/src/behaviors/mode-select/ModeSelectServer.ts:73-77 at
+// effbe2151 (changeToMode assigns state.currentMode once).
 func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package caseauth tells a request that arrived over a CASE session apart,
 // for the cluster servers that answer a command over CASE only (the

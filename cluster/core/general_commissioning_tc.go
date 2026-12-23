@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2021-2025 Project CHIP Authors, Apache-2.0.
 
 package core
 
@@ -25,7 +25,7 @@ import (
 // no terms-and-conditions logic (`class GeneralCommissioningServer`,
 // GeneralCommissioningServer.ts:32 at effbe2151, 289 lines). The behaviour
 // is connectedhomeip's, `src/app/clusters/general-commissioning-server/
-// GeneralCommissioningCluster.cpp` at 6170af84 with its
+// GeneralCommissioningCluster.cpp` at 043d5633 with its
 // TermsAndConditionsProvider (`src/app/server/TermsAndConditionsProvider.h`,
 // `DefaultTermsAndConditionsProvider.cpp`):
 //
@@ -36,21 +36,21 @@ import (
 //   - SetTCAcknowledgements validates the version (not below the required
 //     one, TCMinVersionNotMet) and the bits (every required bit set,
 //     RequiredTCNotAccepted) before it records the acceptance
-//     (HandleSetTCAcknowledgements :617-650); the acceptance is tentative
+//     (HandleSetTCAcknowledgements GeneralCommissioningCluster.cpp:617-650); the acceptance is tentative
 //     while the fail-safe is armed and committed at CommissioningComplete,
-//     committed at once otherwise (:663-672, DefaultTermsAndConditionsProvider
-//     CommitAcceptance :153-164);
+//     committed at once otherwise (IsFailSafeArmed, GeneralCommissioningCluster.cpp:662-669, DefaultTermsAndConditionsProvider
+//     CommitAcceptance DefaultTermsAndConditionsProvider.cpp:153-164);
 //   - CommissioningComplete refuses without an acceptance
 //     (TCAcknowledgementsNotReceived), with one below the version
 //     (TCMinVersionNotMet) or missing a bit (RequiredTCNotAccepted)
-//     (:476-510), then commits a tentative one (:512-525);
+//     (GeneralCommissioningCluster.cpp:476-510), then commits a tentative one (GeneralCommissioningCluster.cpp:512-526);
 //   - a fail-safe that expires reverts a tentative acceptance
-//     (OnPlatformEventHandler :149-157, RevertAcceptance :243-246);
+//     (OnPlatformEventHandler GeneralCommissioningCluster.cpp:149-157, RevertAcceptance DefaultTermsAndConditionsProvider.cpp:243-246);
 //   - the last fabric's removal resets the acceptance (OnFabricRemoved
-//     :357-374, ResetAcceptance :234-240), a factory reset erases the
+//     GeneralCommissioningCluster.cpp:357-374, ResetAcceptance DefaultTermsAndConditionsProvider.cpp:234-240), a factory reset erases the
 //     store it lives in;
 //   - TCAcknowledgementsRequired reports whether the acceptance satisfies
-//     the requirement (GetAcknowledgementsRequired :192-217);
+//     the requirement (GetAcknowledgementsRequired DefaultTermsAndConditionsProvider.cpp:192-217);
 //     TCUpdateDeadline is the configured deadline or null
 //     (GeneralCommissioningCluster.cpp:221-231).
 
@@ -98,7 +98,7 @@ var gencommTCAttrs = []datatype.AttributeID{
 }
 
 // acceptanceLocked is the acceptance in force: a tentative one over the
-// committed one (DefaultTermsAndConditionsProvider::GetAcceptance :167-189).
+// committed one (DefaultTermsAndConditionsProvider::GetAcceptance DefaultTermsAndConditionsProvider.cpp:167-189).
 func (g *GeneralCommissioning) acceptanceLocked() *termsAcceptance {
 	if g.tcTemporal != nil {
 		return g.tcTemporal
@@ -108,7 +108,7 @@ func (g *GeneralCommissioning) acceptanceLocked() *termsAcceptance {
 
 // acknowledgementsRequiredLocked is TCAcknowledgementsRequired: no
 // acceptance, or one that does not satisfy the requirement
-// (GetAcknowledgementsRequired :192-217).
+// (GetAcknowledgementsRequired DefaultTermsAndConditionsProvider.cpp:192-217).
 func (g *GeneralCommissioning) acknowledgementsRequiredLocked() bool {
 	acc := g.acceptanceLocked()
 	return acc == nil || !acc.satisfies(*g.tc)
@@ -150,7 +150,7 @@ func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any
 }
 
 // handleSetTCAcknowledgements is SetTCAcknowledgements
-// (HandleSetTCAcknowledgements :617-672): the version and the bits are
+// (HandleSetTCAcknowledgements GeneralCommissioningCluster.cpp:617-672): the version and the bits are
 // judged against the requirement, a changed acceptance is recorded —
 // tentatively while the fail-safe is armed, committed otherwise — and
 // reported.
@@ -180,7 +180,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 	}
 	prev := g.tcTemporal
 	g.tcTemporal = &accepted
-	if g.failSafeArmed {
+	if g.failSafe.window != nil {
 		g.tcTouched = true
 	} else if err := g.commitTermsLocked(ctx); err != nil {
 		// Outside a fail-safe nothing would revert an acceptance the store
@@ -204,7 +204,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 var errGencommNoTerms = errors.New("core: GeneralCommissioning serves no terms and conditions")
 
 // termsGateLocked is CommissioningComplete's terms-and-conditions gate
-// (:476-510): the error code that refuses the command, or
+// (GeneralCommissioningCluster.cpp:476-510): the error code that refuses the command, or
 // gencommdef.CommissioningErrorOk.
 func (g *GeneralCommissioning) termsGateLocked() gencommdef.CommissioningErrorEnum {
 	if g.tc == nil {
@@ -223,7 +223,7 @@ func (g *GeneralCommissioning) termsGateLocked() gencommdef.CommissioningErrorEn
 }
 
 // commitTermsLocked commits a tentative acceptance: persisted when the
-// server has a store, then the one in force (CommitAcceptance :153-164).
+// server has a store, then the one in force (CommitAcceptance DefaultTermsAndConditionsProvider.cpp:153-164).
 func (g *GeneralCommissioning) commitTermsLocked(ctx context.Context) error {
 	if g.tcTemporal == nil {
 		g.tcTouched = false
@@ -253,8 +253,8 @@ func (g *GeneralCommissioning) persistTermsLocked(ctx context.Context, acc *term
 }
 
 // revertTermsLocked drops a tentative acceptance the expired fail-safe
-// window set (RevertAcceptance :243-246; only after a
-// SetTCAcknowledgements of that window, :149-157). It reports whether the
+// window set (RevertAcceptance DefaultTermsAndConditionsProvider.cpp:243-246; only after a
+// SetTCAcknowledgements of that window, GeneralCommissioningCluster.cpp:149-157). It reports whether the
 // attributes moved.
 func (g *GeneralCommissioning) revertTermsLocked() bool {
 	touched := g.tcTouched
@@ -266,10 +266,19 @@ func (g *GeneralCommissioning) revertTermsLocked() bool {
 	return true
 }
 
-// lastFabricRemoved resets the terms-and-conditions acceptance once the
-// node's last fabric is gone — "the device SHALL delete all Matter
-// related data on the node which was created since it was commissioned"
-// (OnFabricRemoved :357-374, ResetAcceptance :234-240). The node calls it
+// keepTermsLocked puts a tentative acceptance the window's
+// CommissioningComplete has stored in force. Caller holds g.mu.
+func (g *GeneralCommissioning) keepTermsLocked() {
+	if g.tcTouched {
+		g.tcCommitted, g.tcTemporal, g.tcTouched = g.tcTemporal, nil, false
+	}
+}
+
+// lastFabricRemoved resets the terms-and-conditions acceptance: once the
+// node's last fabric is gone, the acceptance goes too, since the removal of the
+// last fabric takes what commissioning left on the node (Core §11.18.6.12;
+// OnFabricRemoved GeneralCommissioningCluster.cpp:357-374, ResetAcceptance
+// DefaultTermsAndConditionsProvider.cpp:234-240). The node calls it
 // after the fabric's removal; it is a no-op without the feature.
 func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	g.mu.Lock()
@@ -297,7 +306,7 @@ func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 
 // restoreTermsAcceptance reads the committed acceptance from the server's
 // store ([GeneralCommissioningConfig.Settings]) — what a restart comes back
-// with (DefaultTermsAndConditionsStorageDelegate::Get :63-115). A missing
+// with (DefaultTermsAndConditionsStorageDelegate::Get DefaultTermsAndConditionsProvider.cpp:63-115). A missing
 // or empty value is no acceptance; a malformed one is an error.
 func (g *GeneralCommissioning) restoreTermsAcceptance(ctx context.Context) error {
 	g.mu.Lock()

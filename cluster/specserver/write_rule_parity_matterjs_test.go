@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver_test
 
@@ -39,7 +39,7 @@ func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Serve
 
 // TestWriteRuleAndVetoOrderParityMatterJS: the author's rule judges every
 // write, the held value included (matter.js validates the assigned value
-// with no comparison, StructManager.ts:272, :278-298 at db91886c); the
+// with no comparison, StructManager.ts:272, :278-298 at effbe2151); the
 // host's veto is behind the held-value comparison — a write of the held
 // value calls no veto, reaches no Sink, advances no data version and
 // notifies nothing (Datasource.ts:1405-1408, :1615-1617, :1672-1673,

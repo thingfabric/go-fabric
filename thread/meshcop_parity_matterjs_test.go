@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package thread
 
 // A port of matter.js packages/protocol/test/thread/MeshCopTlvTypesTest.ts
-// at 862ad75f: the MeshCoP TLV type table and its reverse lookup.
+// at effbe2151: the MeshCoP TLV type table and its reverse lookup.
 
 import "testing"
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -174,7 +174,7 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 		r.armAndAddNOC(ctx, t)
 		// Stop the new window's watcher however the test ends, so the bubble
 		// has no goroutine left waiting on the fake clock.
-		defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+		defer func() { _ = r.gc.Close(ctx) }()
 
 		clk.Advance(61 * time.Second)
 		<-atGap
@@ -219,7 +219,7 @@ func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	if !r.gc.FailSafeArmed() {
 		t.Fatal("the PASE auto-arm armed nothing")
 	}
-	_ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
+	_ = r.gc.Close(ctx)
 }
 
 // TestGencomm_AGroupSubjectHoldsNoFailSafe pins A-4 of the PR 2 review: a

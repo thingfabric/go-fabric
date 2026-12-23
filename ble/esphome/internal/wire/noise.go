@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from aioesphomeapi, Copyright 2018 Otto Winter, MIT.
 
 package wire
 
@@ -14,10 +14,10 @@ package wire
 // API key as the pre-shared key (noise.py:300, decoded by
 // noise_encryption.py:51-65) and the prologue "NoiseAPIInit\x00\x00"
 // (noise.py:301). github.com/flynn/noise runs the pattern; its CipherState
-// is the transport cipher: ChaCha20-Poly1305, empty associated data, the
-// nonce four zero bytes and the 64-bit little-endian message counter, one
-// counter per direction, incremented per frame — what noise_encryption.py's
-// EncryptCipher and DecryptCipher do (:18, :68-103).
+// is the transport cipher: ChaCha20-Poly1305, empty associated data, the nonce
+// four zero bytes and the 64-bit little-endian message counter, one counter
+// per direction, incremented per frame — what EncryptCipher and DecryptCipher
+// do (noise_encryption.py:18, noise_encryption.py:68-103).
 
 import (
 	"bufio"
@@ -35,9 +35,9 @@ import (
 
 // The Noise errors, after aioesphomeapi's.
 var (
-	// ErrInvalidKey is a handshake the device refused for the key:
-	// "Handshake MAC failure" or a response that fails authentication
-	// (noise.py:305-323, :336-352).
+	// ErrInvalidKey is a handshake the device refused for the key: "Handshake
+	// MAC failure" or a response that fails authentication (noise.py:305-323,
+	// noise.py:336-352).
 	ErrInvalidKey = errors.New("wire: invalid encryption key")
 	// ErrHandshake is any other failed Noise handshake.
 	ErrHandshake = errors.New("wire: Noise handshake failed")

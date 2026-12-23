@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package secure is the root of the module's security packages and holds no
 // code of its own: the Matter Secure Channel and its handshakes live in the
 // packages below it.
 //
 //   - secure/spake2 — SPAKE2+ and the PASE messages (Matter Core §3.10);
-//   - secure/sigma — CASE, the Sigma handshake and its resumption (§4.13);
+//   - secure/sigma — CASE, the Sigma handshake and its resumption (§4.14.2);
 //   - secure/operational — the operational session table the CASE handshake
 //     feeds;
 //   - secure/channel — the session wrapper that encrypts and authenticates
-//     the frames of an established session (§4.4.3), on secure/aesccm;
+//     the frames of an established session (§4.8), on secure/aesccm;
 //   - secure/sessionparams — the SessionParameters both handshakes exchange;
 //   - secure/mattercert — the Matter operational certificates (NOC, ICAC,
 //     RCAC, §6.5);

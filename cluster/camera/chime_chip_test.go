@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
 // Chime: a port of connectedhomeip
 // src/app/clusters/chime-server/tests/TestChimeCluster.cpp at 043d5633, by
 // meaning. chip's ClusterTester reads, writes and invokes the cluster
 // directly; here the server's MatterRead, MatterWrite and MatterInvoke do,
-// the MockChimeDelegate (:40-81) is mockChime, and chip's dirty list is the
+// the MockChimeDelegate (TestChimeCluster.cpp:40-81) is mockChime, and chip's dirty list is the
 // server's change notification.
 package camera_test
 
@@ -22,10 +22,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// mockChime is MockChimeDelegate (:40-81): two sounds, a recorded play and
-// a configurable answer.
+// mockChime is MockChimeDelegate (TestChimeCluster.cpp:40-81): two sounds, a
+// recorded play and a configurable answer.
 type mockChime struct {
 	mu        sync.Mutex
 	sounds    []chimedef.ChimeSoundStruct
@@ -105,7 +106,7 @@ func countChanges(c *camera.Chime) *int {
 }
 
 func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per chip TEST_F
-	t.Run("TestAttributesList", func(t *testing.T) { // :99-104
+	t.Run("TestAttributesList", func(t *testing.T) {
 		c := newChime(t, newMockChime())
 		for _, id := range []datatype.AttributeID{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
 			if !slices.Contains(c.MatterDescribe().Attributes, id) {
@@ -113,13 +114,13 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			}
 		}
 	})
-	t.Run("TestAcceptedCommands", func(t *testing.T) { // :106-112
+	t.Run("TestAcceptedCommands", func(t *testing.T) {
 		c := newChime(t, newMockChime())
 		if got := c.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
 			t.Fatalf("accepted %v", got)
 		}
 	})
-	t.Run("TestDelegateErrors", func(t *testing.T) { // :114-130
+	t.Run("TestDelegateErrors", func(t *testing.T) {
 		m := newMockChime()
 		m.playErr = spec.Errorf(contract.StatusBusy, "busy")
 		c := newChime(t, m)
@@ -131,7 +132,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			t.Fatal("InstalledChimeSounds read with a failing port")
 		}
 	})
-	t.Run("TestNoOpWrites", func(t *testing.T) { // :132-153
+	t.Run("TestNoOpWrites", func(t *testing.T) {
 		c := newChime(t, newMockChime())
 		n := countChanges(c)
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -154,27 +155,27 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			}
 		}
 	})
-	t.Run("TestReadClusterRevision", func(t *testing.T) { // :155-160; chip kRevision 2
+	t.Run("TestReadClusterRevision", func(t *testing.T) { // chip kRevision 2
 		if got := readChime[uint16](t, newChime(t, newMockChime()), 0xFFFD); got != 2 { // chimedef.Revision, chip kRevision (Chime/Metadata.h:20)
 			t.Fatalf("ClusterRevision %d", got)
 		}
 	})
-	t.Run("TestReadFeatureMap", func(t *testing.T) { // :162-167
+	t.Run("TestReadFeatureMap", func(t *testing.T) {
 		if got := readChime[uint32](t, newChime(t, newMockChime()), 0xFFFC); got != 0 {
 			t.Fatalf("FeatureMap %d", got)
 		}
 	})
-	t.Run("TestReadSelectedChime", func(t *testing.T) { // :169-174
+	t.Run("TestReadSelectedChime", func(t *testing.T) {
 		if got := readChime[uint8](t, newChime(t, newMockChime()), chimedef.AttrSelectedChime); got != 0 {
 			t.Fatalf("SelectedChime %d", got)
 		}
 	})
-	t.Run("TestReadEnabled", func(t *testing.T) { // :176-181
+	t.Run("TestReadEnabled", func(t *testing.T) {
 		if got := readChime[bool](t, newChime(t, newMockChime()), chimedef.AttrEnabled); !got {
 			t.Fatal("Enabled false")
 		}
 	})
-	t.Run("TestInstalledChimeSoundsLifecycle", func(t *testing.T) { // :183-213
+	t.Run("TestInstalledChimeSoundsLifecycle", func(t *testing.T) {
 		m := newMockChime()
 		c := newChime(t, m)
 		got := readChime[spec.List[chimedef.ChimeSoundStruct]](t, c, chimedef.AttrInstalledChimeSounds)
@@ -189,7 +190,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			t.Fatalf("InstalledChimeSounds %+v", got)
 		}
 	})
-	t.Run("TestWriteAttributes", func(t *testing.T) { // :215-244
+	t.Run("TestWriteAttributes", func(t *testing.T) {
 		c := newChime(t, newMockChime())
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		for _, id := range []uint8{1, 2} {
@@ -215,7 +216,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			}
 		}
 	})
-	t.Run("TestPersistence", func(t *testing.T) { // :246-284
+	t.Run("TestPersistence", func(t *testing.T) {
 		m := newMockChime()
 		c := newChime(t, m)
 		if got := readChime[uint8](t, c, chimedef.AttrSelectedChime); got != 0 {
@@ -242,7 +243,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			t.Fatal("Enabled after the restart")
 		}
 	})
-	t.Run("TestPlayChimeSound", func(t *testing.T) { // :286-300
+	t.Run("TestPlayChimeSound", func(t *testing.T) {
 		m := newMockChime()
 		c := newChime(t, m)
 		if err := playChime(c, nil); err != nil || len(m.played) != 1 {
@@ -259,8 +260,8 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 
 // TestChimePlayRules holds the PlayChimeSound rules no chip test checks:
 // an unknown ChimeID is NOT_FOUND (ChimeCluster.cpp:271-277), a given one
-// plays instead of SelectedChime (:279), and a sound that started emits
-// ChimeStartedPlaying with its id (:283-303).
+// plays instead of SelectedChime (ChimeCluster.cpp:279), and a sound that started emits
+// ChimeStartedPlaying with its id (ChimeCluster.cpp:283-303).
 func TestChimePlayRules(t *testing.T) {
 	m := newMockChime()
 	c := newChime(t, m, func(cfg *camera.ChimeConfig) { cfg.SelectedChime = 1 })
@@ -287,6 +288,51 @@ func TestChimePlayRules(t *testing.T) {
 	m.playErr = errors.New("speaker gone")
 	if got := statusOf(playChime(c, nil)); got != contract.StatusFailure || len(em.events) != 2 {
 		t.Fatalf("a refused play: %s, %d events", got, len(em.events))
+	}
+}
+
+// TestChimeRefusesTheHeldSoundOnceItIsGone writes the SelectedChime the
+// server holds after its sound was removed: the check comes before the
+// comparison with the held value (ChimeCluster.cpp:218-219), so the write is
+// NOT_FOUND and the value stays.
+func TestChimeRefusesTheHeldSoundOnceItIsGone(t *testing.T) {
+	m := newMockChime()
+	c := newChime(t, m, func(cfg *camera.ChimeConfig) { cfg.SelectedChime = 2 })
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2)); err != nil {
+		t.Fatalf("the held sound while installed: %v", err)
+	}
+	m.mu.Lock()
+	m.sounds = m.sounds[:1]
+	m.mu.Unlock()
+	_, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2))
+	if got := statusOf(err); got != contract.StatusNotFound {
+		t.Fatalf("the held sound once removed: %s, want NOT_FOUND", got)
+	}
+	if got := c.SelectedChime(); got != 2 {
+		t.Fatalf("SelectedChime %d after the refused write", got)
+	}
+}
+
+// TestChimeAccessorsAreTheAttributes holds SelectedChime and Enabled to
+// the served attributes, after a write, a set and a refused set.
+func TestChimeAccessorsAreTheAttributes(t *testing.T) {
+	c := newChime(t, newMockChime())
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetAttributes(ctx, specbase.Values{chimedef.AttrSelectedChime: uint8(2), chimedef.AttrEnabled: false}); err != nil {
+		t.Fatal(err)
+	}
+	if s, on := readChime[uint8](t, c, chimedef.AttrSelectedChime), readChime[bool](t, c, chimedef.AttrEnabled); s != c.SelectedChime() || on != c.Enabled() || s != 2 || on {
+		t.Fatalf("attributes %d/%v, accessors %d/%v", s, on, c.SelectedChime(), c.Enabled())
+	}
+	if err := c.SetAttributes(ctx, specbase.Values{chimedef.AttrEnabled: true, chimedef.AttrSelectedChime: uint8(9)}); err == nil {
+		t.Fatal("a sound that is not installed was set")
+	}
+	if c.SelectedChime() != 2 || c.Enabled() {
+		t.Fatalf("a refused set moved the state: %d, %v", c.SelectedChime(), c.Enabled())
 	}
 }
 

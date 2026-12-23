@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node
 
@@ -119,7 +119,7 @@ func (c *ICDConfig) coreConfig() (mattercore.ICDManagementConfig, error) {
 	var errs []error
 	whole := func(name string, d, unit time.Duration, maxUnits uint64) uint64 {
 		if d < 0 || d%unit != 0 || uint64(d/unit) > maxUnits { //nolint:gosec // d is not negative here
-			errs = append(errs, fmt.Errorf("node: ICD.%s %v is not a whole number of %v up to %d", name, d, unit, maxUnits))
+			errs = append(errs, fmt.Errorf("node: ICD.%s %v does not divide into %v without rest, at most %d of them", name, d, unit, maxUnits))
 			return 0
 		}
 		return uint64(d / unit) //nolint:gosec // d is not negative here
@@ -204,7 +204,7 @@ func (n *Node) wireICD() {
 	}
 	br := n.br
 	n.logger.Info("icd.subscription_persistence_disabled",
-		slog.String("reason", "this node operates as an ICD; its controllers re-subscribe on a Check-In"))
+		slog.String("reason", "the root has an ICD Management server: a controller subscribes again after a Check-In"))
 	br.SetSubscriptionPersistence(false)
 	br.SetLocalFixedMRPBackoff(mattercore.ICDFastPollingInterval)
 	br.SetOnInboundActivity(srv.NoteActivity)
@@ -271,18 +271,18 @@ func (n *Node) ICD() *ICD {
 	return &ICD{n: n, srv: n.root.ICDManagement}
 }
 
-// RequestActiveMode wakes the device for a full active window — the
-// idle→active transition at which the node sends its Check-Ins. A no-op
-// before Start (IcdManagementServer.ts:632-634).
+// RequestActiveMode puts the device into Active mode for its whole active
+// duration; when it was idle the node sends its Check-Ins. Before Start it
+// does nothing (IcdManagementServer.ts:632-634).
 func (i *ICD) RequestActiveMode() { i.srv.RequestActiveMode() }
 
 // EnterIdleMode forces idle mode now. Mirrors matter.js
 // IcdManagementServer.ts:653-655 (enterIdleMode).
 func (i *ICD) EnterIdleMode() { i.srv.EnterIdleMode() }
 
-// TriggerUserActiveMode is the device-physical User Active Mode Trigger:
-// the Check-In back-off resets and the device wakes
-// (IcdManagementServer.ts:642-645).
+// TriggerUserActiveMode is what the host calls when its user operates the
+// User Active Mode Trigger: the Check-In back-off starts over and the device
+// wakes (IcdManagementServer.ts:642-645).
 func (i *ICD) TriggerUserActiveMode() { i.srv.TriggerUserActiveMode() }
 
 // Active reports active mode.

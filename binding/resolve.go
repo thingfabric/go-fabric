@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/node/src/behaviors/binding/BindingManager.ts (matter.js) — pin lifts are followed function by function.
 
 package binding
 
@@ -8,8 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
-	"strings"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -21,30 +21,6 @@ import (
 
 // Everything in this file runs on the worker goroutine.
 
-// record returns (creating) the record of a source endpoint — matter.js
-// #record (BindingManager.ts:109-117).
-func (m *Manager) record(source datatype.EndpointNumber) *record {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
-	rec := m.records[source]
-	if rec == nil {
-		rec = &record{
-			pending: map[string]*pendingEntry{}, established: map[string]Resolution{},
-			dormant: map[string]*item{},
-		}
-		m.records[source] = rec
-	}
-	return rec
-}
-
-// forgetIfEmptyLocked drops an empty record (#forgetIfEmpty, :143-147).
-// Called with stateMu held.
-func (m *Manager) forgetIfEmptyLocked(source datatype.EndpointNumber) {
-	if rec := m.records[source]; rec != nil && rec.empty() {
-		delete(m.records, source)
-	}
-}
-
 func (m *Manager) entryAttrs(it *item) []any {
 	e := it.entry
 	return []any{
@@ -54,7 +30,7 @@ func (m *Manager) entryAttrs(it *item) []any {
 	}
 }
 
-// drop warns that an entry is ignored, with matter.js's reason.
+// drop warns that an entry is ignored, and why.
 func (m *Manager) drop(reason string, it *item, extra ...any) {
 	m.log.Warn("binding.entry.ignored", append(append([]any{slog.String("reason", reason)}, m.entryAttrs(it)...), extra...)...)
 }
@@ -63,19 +39,22 @@ func (m *Manager) info(msg, reason string, it *item, extra ...any) {
 	m.log.Info(msg, append(append([]any{slog.String("reason", reason)}, m.entryAttrs(it)...), extra...)...)
 }
 
-// resolveAndEmit resolves one entry and emits established for it, or
-// drops it with a warning, or leaves it waiting — matter.js
-// #resolveAndEmit (BindingManager.ts:239-337), in its order.
+// resolveAndEmit resolves one entry: it is established, or waits — dormant,
+// for a key of its group, for its peer's session — or is dropped with a
+// warning. The order of the checks decides which of them an entry with
+// several faults is warned of, and is matter.js's
+// (packages/node/src/behaviors/binding/BindingManager.ts:239-337 at
+// effbe2151).
 func (m *Manager) resolveAndEmit(it *item) {
 	clients, isOurNode, ok := m.admit(it)
-	if !ok || m.parkUnlessListened(it) { // :287-289
+	if !ok || m.parkUnlessListened(it) {
 		return
 	}
 	e := it.entry
 	topo := m.cfg.Topology
 	res := Resolution{Entry: e, SourceEndpoint: it.source, Clients: clients}
 	switch {
-	case e.Group != nil: // :292-305
+	case e.Group != nil:
 		if !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			m.info("binding.group.waiting", reasonGroupWaitsForKey, it)
 			return
@@ -85,16 +64,15 @@ func (m *Manager) resolveAndEmit(it *item) {
 			return
 		}
 		res.Kind, res.Group, res.Endpoint = KindGroup, target, it.source
-		// An unregister or a withdrawn key may have come in meanwhile
-		// (:332-335).
+		// An unregister or a withdrawn key may have come in meanwhile.
 		if !m.isRegisteredGroup(it) || !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			return
 		}
 		m.emitEstablished(it, res)
-	case isOurNode: // :306-311
+	case isOurNode:
 		res.Kind, res.Endpoint = KindServer, valueOf(e.Endpoint)
 		m.emitEstablished(it, res)
-	default: // :313-329
+	default:
 		if m.cfg.Peers == nil {
 			m.drop(reasonClientStackDisabled, it)
 			return
@@ -123,26 +101,25 @@ func (m *Manager) resolveAndEmit(it *item) {
 }
 
 // admit holds an entry to the checks before its resolution and drops it
-// with matter.js's reason where one fails (BindingManager.ts:242-285): it
-// returns the clients the entry directs and whether it names our own
-// node.
+// with the reason where one fails: it returns the clients the entry directs
+// and whether it names our own node.
 func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok bool) {
 	e := it.entry
 	topo := m.cfg.Topology
 	hasNode, hasGroup := e.Node != nil, e.Group != nil
-	if hasNode == hasGroup { // :242-247
+	if hasNode == hasGroup {
 		m.drop(reasonNodeXorGroup, it)
 		return nil, false, false
 	}
-	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e) // :249-256
+	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e)
 	if len(clients) == 0 {
 		m.drop(ignoredEntryReason(it.source, valueOf(e.Cluster), e.Cluster != nil, unbindable), it)
 		return nil, false, false
 	}
 	ourID, fabricKnown := topo.NodeID(e.FabricIndex)
-	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node) // :258, :629-634
+	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node)
 	switch {
-	case hasGroup: // :259-266
+	case hasGroup:
 		if !fabricKnown {
 			m.drop(reasonGroupFabricUnknown, it)
 			return nil, false, false
@@ -150,7 +127,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 		if !m.isRegisteredGroup(it) {
 			return nil, false, false
 		}
-	case isOurNode: // :267-281
+	case isOurNode:
 		if e.Endpoint == nil || !topo.HasEndpoint(valueOf(e.Endpoint)) {
 			m.drop(reasonSelfNoEndpoint, it)
 			return nil, false, false
@@ -159,17 +136,17 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 			m.drop(reasonSelfNoServer, it)
 			return nil, false, false
 		}
-	case e.Endpoint == nil: // :282-285
+	case e.Endpoint == nil:
 		m.drop(reasonClientNoEndpoint, it)
 		return nil, false, false
 	}
 	return clients, isOurNode, true
 }
 
-// selectClientClusters are the declared clients an entry directs: those
-// of the cluster the entry names, or all without one, split into the
-// bindable ones and those left out as not bindable — matter.js
-// #selectClientClusters (BindingManager.ts:540-561).
+// selectClientClusters are the declared clients an entry directs — those of
+// the cluster it names, all of them when it names none — apart from the
+// ones no binding ever directs, which are returned beside them for the
+// warning.
 func selectClientClusters(declared []datatype.ClusterID, e bindingdef.TargetStruct) (clients, unbindable []datatype.ClusterID) {
 	for _, c := range declared {
 		if e.Cluster != nil && c != valueOf(e.Cluster) {
@@ -186,73 +163,41 @@ func selectClientClusters(declared []datatype.ClusterID, e bindingdef.TargetStru
 
 // observed reports whether something observes established.
 func (m *Manager) observed() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.established) > 0
+	return m.established.Len() > 0
 }
 
-// parkUnlessListened keeps an entry dormant while nothing observes
-// established, so no peer is registered and no CASE session opened; it
-// reports whether it parked the entry — matter.js #parkUnlessListened
-// (BindingManager.ts:369-408), the info logged once per entry.
+// parkUnlessListened leaves an entry dormant without an observer of
+// established, so that a host without use for bindings pays for no peer and
+// no CASE session (as matter.js does,
+// packages/node/src/behaviors/binding/BindingManager.ts:369-408 at
+// effbe2151). It reports whether the entry is dormant now, and logs that
+// once per entry.
 func (m *Manager) parkUnlessListened(it *item) bool {
 	if m.observed() {
 		return false
 	}
-	rec := m.record(it.source)
-	m.stateMu.Lock()
-	_, known := rec.dormant[it.key]
-	rec.dormant[it.key] = it
-	m.stateMu.Unlock()
-	if !known {
+	m.mu.Lock()
+	was := m.table.put(it.source, it.key, tracked{state: dormant, item: it})
+	m.mu.Unlock()
+	if was.state != dormant {
 		m.info("binding.entry.dormant", reasonDormant, it)
 	}
 	return true
 }
 
-// wakeAll resolves every dormant entry once something observes
-// established — matter.js #wake (BindingManager.ts:410-422), for every
-// record.
+// wakeAll resolves every dormant entry once something observes established,
+// in the order they went dormant. One observer hears every source endpoint
+// here, so all wake together, one entry after the other; matter.js has an
+// observer per endpoint and wakes that endpoint's
+// (packages/node/src/behaviors/binding/BindingManager.ts:410-422 at
+// effbe2151).
 func (m *Manager) wakeAll() {
-	m.stateMu.Lock()
-	var items []*item
-	for ep, rec := range m.records {
-		for _, it := range rec.dormant {
-			items = append(items, it)
-		}
-		clear(rec.dormant)
-		m.forgetIfEmptyLocked(ep)
-	}
-	m.stateMu.Unlock()
-	slices.SortFunc(items, func(a, b *item) int {
-		switch {
-		case a.seq < b.seq:
-			return -1
-		case a.seq > b.seq:
-			return 1
-		default:
-			return 0
-		}
-	})
+	m.mu.Lock()
+	items := m.table.takeDormant()
+	m.mu.Unlock()
 	for _, it := range items {
 		m.resolveAndEmit(it)
 	}
-}
-
-// clearDormant forgets a dormant entry (#clearDormant, :424-434).
-func (m *Manager) clearDormant(source datatype.EndpointNumber, key string) bool {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
-	rec := m.records[source]
-	if rec == nil {
-		return false
-	}
-	if _, ok := rec.dormant[key]; !ok {
-		return false
-	}
-	delete(rec.dormant, key)
-	m.forgetIfEmptyLocked(source)
-	return true
 }
 
 // errNoGroupSender and errNoGroupTarget are the reasons a group entry
@@ -263,8 +208,8 @@ var (
 	errNoGroupTarget = errors.New("binding: no group sender")
 )
 
-// resolveGroup is a group entry's sender — matter.js #resolveGroup
-// (BindingManager.ts:436-458).
+// resolveGroup is the sender of a group entry; without one the entry is
+// dropped.
 func (m *Manager) resolveGroup(it *item) (GroupTarget, bool) {
 	if m.cfg.Groups == nil {
 		m.drop(reasonGroupPeerFailed, it, slog.Any("err", errNoGroupSender))
@@ -281,46 +226,21 @@ func (m *Manager) resolveGroup(it *item) (GroupTarget, bool) {
 	return target, true
 }
 
-// isRegisteredGroup reports whether it is its server's registered group
-// entry and not yet established — matter.js #isRegisteredGroup
-// (BindingManager.ts:528-532). The registration is the one of the time of
-// the call, so an unregister or a disposal that came in while the entry
-// resolved makes it false.
+// isRegisteredGroup reports whether it is the group entry registered under
+// its key and not established yet. An unregister or a disposal shows here
+// at once, also to an entry that is being resolved on the worker.
 func (m *Manager) isRegisteredGroup(it *item) bool {
 	m.mu.Lock()
-	registered := m.registered[regKey{source: it.source, key: it.key}] == it
-	m.mu.Unlock()
-	if !registered {
-		return false
-	}
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
-	if rec := m.records[it.source]; rec != nil {
-		if _, est := rec.established[it.key]; est {
-			return false
-		}
-	}
-	return true
+	defer m.mu.Unlock()
+	return m.table.awaitsGroup(it)
 }
 
 // recheckGroups resolves the registered group entries of a fabric whose
-// group now holds a key; an established one stays — matter.js
-// #recheckGroups (BindingManager.ts:506-525).
+// group holds a key now. An established one stays as it is.
 func (m *Manager) recheckGroups(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
-	var items []*item
-	for _, it := range m.registered {
-		if it.entry.FabricIndex == fabricIndex {
-			items = append(items, it)
-		}
-	}
+	items := m.table.groupsOf(fabricIndex)
 	m.mu.Unlock()
-	slices.SortFunc(items, func(a, b *item) int {
-		if a.source != b.source {
-			return int(a.source) - int(b.source)
-		}
-		return strings.Compare(a.key, b.key)
-	})
 	for _, it := range items {
 		if m.isRegisteredGroup(it) && m.cfg.Topology.HasGroupKey(fabricIndex, valueOf(it.entry.Group)) {
 			m.resolveAndEmit(it)
@@ -329,17 +249,17 @@ func (m *Manager) recheckGroups(fabricIndex datatype.FabricIndex) {
 }
 
 // establishClientKind connects to the bound peer in the background and
-// emits established once it has a session — matter.js
-// #establishClientKind (BindingManager.ts:569-611), the peer's session
-// standing in for the client node's lifecycle.online: immediately when it
-// has one, else on the next SessionAdded.
+// establishes the entry once the peer has a session: at once when it has
+// one, else with the next one it gets. matter.js waits for the client node
+// to come online (packages/node/src/behaviors/binding/BindingManager.ts:593-606
+// at effbe2151), which it is while it has a session.
 func (m *Manager) establishClientKind(it *item, res Resolution) {
 	p := res.Peer
 	m.info("binding.peer.connecting", reasonInitiatingCASE, it)
 	// A peer the manager did not create connects on the manager's
 	// lifetime, in a period no release ends.
 	period := &bindingPeriod{ctx: m.life}
-	m.stateMu.Lock()
+	m.mu.Lock()
 	addr := exchange.PeerAddress{FabricIndex: it.entry.FabricIndex, NodeID: valueOf(it.entry.Node)}
 	if c := m.created[addr]; c != nil && c.peer == p && c.period != nil {
 		period = c.period
@@ -347,7 +267,7 @@ func (m *Manager) establishClientKind(it *item, res Resolution) {
 	// Counted on the worker, before the release can look: the release
 	// waits for this call (releaseUnbound).
 	period.calls.Add(1)
-	m.stateMu.Unlock()
+	m.mu.Unlock()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
@@ -356,145 +276,83 @@ func (m *Manager) establishClientKind(it *item, res Resolution) {
 		}
 	}()
 
-	pe := &pendingEntry{peer: p}
-	online := func() { m.post(func() { m.onClientOnline(it, res, pe) }) }
-	rec := m.record(it.source)
-	m.stateMu.Lock()
-	prev := rec.pending[it.key]
-	rec.pending[it.key] = pe
-	m.stateMu.Unlock()
-	if prev != nil && prev.cancel != nil {
-		prev.cancel()
-	}
-	pe.cancel = m.link.observe(p, online)
+	wait := &sessionWait{peer: p}
+	online := func() { m.post(func() { m.onClientOnline(it, res, wait) }) }
+	m.mu.Lock()
+	was := m.table.put(it.source, it.key, tracked{state: connecting, wait: wait})
+	m.mu.Unlock()
+	was.wait.stop()
+	wait.cancel = m.link.observe(p, online)
 	if m.link.hasSession(p) {
 		online()
 	}
 }
 
-// onClientOnline emits established for a pending client entry whose peer
-// has a session, unless the entry was unregistered or replaced meanwhile.
-func (m *Manager) onClientOnline(it *item, res Resolution, pe *pendingEntry) {
-	if !m.clearPending(it.source, it.key, pe) {
+// onClientOnline establishes a client entry whose peer has a session,
+// unless the entry was unregistered or replaced meanwhile.
+func (m *Manager) onClientOnline(it *item, res Resolution, wait *sessionWait) {
+	m.mu.Lock()
+	current := m.table.get(it.source, it.key).wait == wait
+	if current {
+		m.table.take(it.source, it.key)
+	}
+	m.mu.Unlock()
+	if !current {
 		return
 	}
+	wait.stop()
 	m.emitEstablished(it, res)
 }
 
-// clearPending cancels a pending client entry — matter.js #clearPending
-// (BindingManager.ts:613-627); with only set, only that one.
-func (m *Manager) clearPending(source datatype.EndpointNumber, key string, only *pendingEntry) bool {
-	m.stateMu.Lock()
-	rec := m.records[source]
-	if rec == nil {
-		m.stateMu.Unlock()
-		return false
-	}
-	pe := rec.pending[key]
-	if pe == nil || (only != nil && pe != only) {
-		m.stateMu.Unlock()
-		return false
-	}
-	delete(rec.pending, key)
-	m.forgetIfEmptyLocked(source)
-	m.stateMu.Unlock()
-	if pe.cancel != nil {
-		pe.cancel()
-	}
-	return true
-}
-
-// emitEstablished records a resolution and emits established for it, or
-// parks the entry again when nothing observes established any more —
-// matter.js #emitEstablished (BindingManager.ts:339-367).
+// emitEstablished records a resolution and tells it to the observers. It
+// parks the entry again when none is left: an observer may have gone since
+// the entry began to resolve.
 func (m *Manager) emitEstablished(it *item, res Resolution) {
 	if m.parkUnlessListened(it) {
 		return
 	}
-	rec := m.record(it.source)
-	m.stateMu.Lock()
-	rec.established[it.key] = res
-	m.stateMu.Unlock()
-	m.log.Debug("binding.established", append([]any{slog.String("reason", reasonEstablished), slog.String("kind", res.Kind.String())}, m.entryAttrs(it)...)...)
 	m.mu.Lock()
-	hs := slices.Clone(m.established)
+	m.table.put(it.source, it.key, tracked{state: established, res: &res})
 	m.mu.Unlock()
-	for _, h := range hs {
-		m.call(h, res, reasonEstablishedFailed, it, slog.LevelWarn)
-	}
+	m.log.Debug("binding.established", append([]any{slog.String("reason", reasonEstablished), slog.String("kind", res.Kind.String())}, m.entryAttrs(it)...)...)
+	m.established.Emit(m.log, "binding.handler.failed", "established", event{res, it, reasonEstablishedFailed, slog.LevelWarn})
 }
 
-// dropEstablished removes an established entry and emits removed for it
-// (#dropEstablished, :149-189).
-func (m *Manager) dropEstablished(source datatype.EndpointNumber, key string) {
-	m.stateMu.Lock()
-	rec := m.records[source]
-	if rec == nil {
-		m.stateMu.Unlock()
-		return
+// forget drops the entry under key from its state: a wait for a session
+// ends, and removed is emitted for an established entry.
+func (m *Manager) forget(source datatype.EndpointNumber, key string) {
+	m.mu.Lock()
+	e := m.table.take(source, key)
+	m.mu.Unlock()
+	e.wait.stop()
+	if e.state == established {
+		m.emitRemoved(*e.res, slog.LevelWarn)
 	}
-	res, ok := rec.established[key]
-	if !ok {
-		m.stateMu.Unlock()
-		return
-	}
-	delete(rec.established, key)
-	m.forgetIfEmptyLocked(source)
-	m.stateMu.Unlock()
-	m.emitRemoved(res, slog.LevelWarn)
 }
 
 // emitRemoved emits removed for one resolution.
 func (m *Manager) emitRemoved(res Resolution, failLevel slog.Level) {
 	it := &item{source: res.SourceEndpoint, entry: res.Entry}
 	m.log.Debug("binding.removed", append([]any{slog.String("reason", reasonRemoved), slog.String("kind", res.Kind.String())}, m.entryAttrs(it)...)...)
-	m.mu.Lock()
-	hs := slices.Clone(m.removed)
-	m.mu.Unlock()
-	for _, h := range hs {
-		m.call(h, res, reasonRemovedFailed, it, failLevel)
-	}
-}
-
-// call runs one handler; a panic is logged with reason, not raised —
-// matter.js catches a handler's error and logs it (:358-366, :180-188).
-func (m *Manager) call(h *handler, res Resolution, reason string, it *item, level slog.Level) {
-	defer func() {
-		if r := recover(); r != nil {
-			m.log.Log(m.life, level, "binding.handler.failed",
-				append([]any{slog.String("reason", reason), slog.String("kind", res.Kind.String()), slog.Any("panic", r)}, m.entryAttrs(it)...)...)
-		}
-	}()
-	h.fn(res)
+	m.removed.Emit(m.log, "binding.handler.failed", "removed", event{res, it, reasonRemovedFailed, failLevel})
 }
 
 // disposeServer forgets a source endpoint's entries and emits removed for
-// each established one — matter.js disposeServer (BindingManager.ts:
-// 191-228), whose handler failures log as errors.
+// the established ones, in the order they were established. A handler that
+// fails here is logged as an error, not a warning, as matter.js does
+// (packages/node/src/behaviors/binding/BindingManager.ts:218-227 at
+// effbe2151).
 func (m *Manager) disposeServer(source datatype.EndpointNumber) {
-	m.stateMu.Lock()
-	rec := m.records[source]
-	if rec == nil {
-		m.stateMu.Unlock()
-		return
+	m.mu.Lock()
+	entries := m.table.takeAll(source)
+	m.mu.Unlock()
+	for _, e := range entries {
+		e.wait.stop()
 	}
-	delete(m.records, source)
-	var snapshot []Resolution
-	for _, k := range sortedKeys(rec.established) {
-		snapshot = append(snapshot, rec.established[k])
-	}
-	pendings := make([]*pendingEntry, 0, len(rec.pending))
-	for _, pe := range rec.pending {
-		pendings = append(pendings, pe)
-	}
-	m.stateMu.Unlock()
-	for _, pe := range pendings {
-		if pe.cancel != nil {
-			pe.cancel()
+	for _, e := range entries {
+		if e.state == established {
+			m.emitRemoved(*e.res, slog.LevelError)
 		}
-	}
-	for _, res := range snapshot {
-		m.emitRemoved(res, slog.LevelError)
 	}
 }
 
@@ -505,8 +363,8 @@ func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 // period ended: the set closed that peer, and nothing else would end the
 // period's context before the manager's (R2-P6-bound-2104).
 func (m *Manager) trackCreated(addr exchange.PeerAddress, p *peer.Peer, creates bool) {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	rec := m.created[addr]
 	if rec != nil && rec.peer != p {
 		dropCreated(m.created, addr, rec)
@@ -527,7 +385,7 @@ func (m *Manager) trackCreated(addr exchange.PeerAddress, p *peer.Peer, creates 
 
 // dropCreated forgets the record of a peer the set no longer holds and
 // ends its open period; the set closed the peer, so there is no process
-// left to stop. The caller holds stateMu.
+// left to stop. The caller holds mu.
 func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.PeerAddress, rec *createdPeer) {
 	if rec.period != nil {
 		rec.period.cancel()
@@ -536,7 +394,7 @@ func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.Pe
 }
 
 // releaseUnbound ends the binding period of every peer the manager
-// created whose node no pending or established entry names any more:
+// created whose node no connecting or established entry names any more:
 // the entries' Connect calls are ended and waited for, then the peer's
 // connection process is stopped. The peer stays in the set and is never
 // closed, its sessions with it — another holder may use the same peer
@@ -545,24 +403,24 @@ func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.Pe
 // the set no longer holds is dropped here. It runs on the worker
 // after every task, so an entry that went — unregistered, its server
 // detached, parked again — stops the connecting it started. Ahead of
-// matter.js, whose BindingManager keeps the peer it made for an entry
-// (BindingManager.ts:584-585, #clearPending :613-627 at db91886c) with
-// the connection process and the resolution that have no end of their
-// own; the rule is this module's (review II, R2-P6-bound-2104, TM R3.4).
+// matter.js, which keeps connecting to the peer after the entry has gone
+// (packages/node/src/behaviors/binding/BindingManager.ts:584-585, :613-627
+// at effbe2151); the rule is this module's (review II, R2-P6-bound-2104,
+// TM R3.4).
 func (m *Manager) releaseUnbound() {
-	m.stateMu.Lock()
+	m.mu.Lock()
 	if len(m.created) == 0 {
-		m.stateMu.Unlock()
+		m.mu.Unlock()
 		return
 	}
 	inUse := make(map[*peer.Peer]bool)
-	for _, rec := range m.records {
-		for _, pe := range rec.pending {
-			inUse[pe.peer] = true
-		}
-		for _, res := range rec.established {
-			if res.Peer != nil {
-				inUse[res.Peer] = true
+	for s := range m.table.sources.Values() {
+		for e := range s.entries.Values() {
+			switch {
+			case e.wait != nil:
+				inUse[e.wait.peer] = true
+			case e.res != nil && e.res.Peer != nil:
+				inUse[e.res.Peer] = true
 			}
 		}
 	}
@@ -580,7 +438,7 @@ func (m *Manager) releaseUnbound() {
 			rec.period = nil
 		}
 	}
-	m.stateMu.Unlock()
+	m.mu.Unlock()
 	m.dropClosed(addrs)
 	for addr, e := range ended {
 		p, period := e.peer, e.period
@@ -601,7 +459,7 @@ func (m *Manager) releaseUnbound() {
 // dropClosed drops the record of every address in addrs the set no longer
 // holds: the peer was closed (a peer leaves client/peer.Set only so), and
 // the record would otherwise keep it until the node is bound again
-// (R2-P6-bound-2104). The set is asked outside stateMu; the records
+// (R2-P6-bound-2104). The set is asked without mu; the records
 // change only on the worker, where this runs.
 func (m *Manager) dropClosed(addrs []exchange.PeerAddress) {
 	set, ok := m.cfg.Peers.(peerSet)
@@ -617,8 +475,8 @@ func (m *Manager) dropClosed(addrs []exchange.PeerAddress) {
 	if len(gone) == 0 {
 		return
 	}
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, addr := range gone {
 		if rec := m.created[addr]; rec != nil {
 			dropCreated(m.created, addr, rec)
@@ -637,8 +495,7 @@ type peerLink interface {
 	release(ctx context.Context, p *peer.Peer)
 }
 
-// realLink is [peerLink] over client/peer: PeerSet.for(addr).connect()
-// (BindingManager.ts:584-585) and the peer's session set.
+// realLink is [peerLink] over client/peer.
 type realLink struct{}
 
 func (realLink) connect(ctx context.Context, p *peer.Peer) error {

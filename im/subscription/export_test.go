@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -13,12 +13,10 @@ func HoldReporting(sub *Subscription) func() {
 	return func() { sub.endReport() }
 }
 
-// DiscardReports is a [ReportSender] that sends nothing and says so: the
+// DiscardReports is a [ReportSender] that sends nothing: the
 // manager of a test of the cadence math alone, as a nil reporter was
 // before the single report hook (review II, R2-P6-api-0508).
-func DiscardReports(context.Context, *Subscription, Report) ReportOutcome {
-	return NothingForSubscriber
-}
+func DiscardReports(context.Context, *Subscription, Report) {}
 
 // newTestManager builds a manager whose reports are discarded
 // ([DiscardReports]).
@@ -27,3 +25,9 @@ func newTestManager(cfg Config) *Manager {
 	m.SetReportSender(DiscardReports)
 	return m
 }
+
+// EndFunc is a [State] that is its Ended.
+type EndFunc func(sub *Subscription, terminated bool)
+
+// Ended implements [State].
+func (f EndFunc) Ended(sub *Subscription, terminated bool) { f(sub, terminated) }

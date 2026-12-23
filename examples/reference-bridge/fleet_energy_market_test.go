@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -87,7 +87,7 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 // TestEnergyMarketDevices: the ElectricalEnergyTariff (0x0513) serves
 // CommodityPrice (FORE), ElectricalGridConditions (FORE) and
 // CommodityTariff (all six features, FeatureMap 63 as the app's zap
-// file: energy-gateway-app.matter:2240); the ElectricalMeter (0x0514)
+// file: energy-gateway-app.matter:2247); the ElectricalMeter (0x0514)
 // ElectricalPowerMeasurement, ElectricalEnergyMeasurement and
 // CommodityMetering, with an ElectricalSensor part. The device-type
 // validator finds one thing on the two: the ElectricalEnergyTariff's
@@ -170,7 +170,7 @@ func marketFleet(t *testing.T) *fleet {
 }
 
 // TestTariffTriggers replays TC_SETRF_2_2.py and TC_SETRF_2_3.py's
-// trigger sequence (connectedhomeip at 6170af84) on both presets:
+// trigger sequence (connectedhomeip at 043d5633) on both presets:
 // attributes value set, GetTariffComponent and GetDayEntry, the 4-hour
 // and the 24-hour time shift, clear.
 func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one sequence

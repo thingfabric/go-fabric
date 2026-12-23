@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package contract
 
@@ -23,7 +23,7 @@ import (
 //
 // Mirrors matter.js FabricScopedDataHandler
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73,
-// :178-189 at db91886c), which strips a departed fabric's entries from
+// :169-180 at effbe2151), which strips a departed fabric's entries from
 // every fabric-scoped attribute of every behaviour on deletion
 // (node/server/ServerEnvironment.ts:188-196) and when an endpoint
 // initialises (node/server/ServerEndpointInitializer.ts:129-136); a Go

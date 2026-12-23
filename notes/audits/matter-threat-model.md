@@ -201,8 +201,9 @@ or an established CASE session on a fabric.
   **Corrected after verification: this is not a divergence.** The specification
   puts a non-fabric-scoped rollback at RECOMMENDED, not mandatory, and neither
   gold standard does it. matter.js enumerates the fail-safe rollback steps 1–8
-  and leaves step 9 — *"Optionally … it is RECOMMENDED that the Node rollback
-  the state of all non fabric-scoped data"* — as a TODO
+  and leaves its step 9 as a TODO (step 11 of the cleanup in Core §11.10.7.2: the
+  optional, RECOMMENDED rollback of state no fabric scopes, unless an earlier
+  step led to a factory reset)
   (`packages/protocol/src/common/FailsafeContext.ts:273-319`), and its server
   restores only the NetworkCommissioning networks and the breadcrumb
   (`ServerNodeFailsafeContext.ts`). chip's `src/app/FailSafeContext.cpp` carries
@@ -211,7 +212,7 @@ or an established CASE session on a fabric.
 - **~~Fail-safe armed over PASE has no owner.~~ FIXED — this was the one
   finding of the four that survived verification, and it is closed.** AddNOC
   now re-stamps the window onto the fabric it installed
-  (`OpcredsConfig.RearmFailSafeForFabric`, Matter §11.18.6.16), which is what
+  (`OpcredsConfig.RearmFailSafeForFabric`, Matter §11.18.6.8), which is what
   both references do and what lets the ownership check below be plain
   equality. The description that follows is the state before that change,
   kept because it explains why the check reads the way it does now.
@@ -234,8 +235,8 @@ or an established CASE session on a fabric.
 ### Where the fabric index comes from
 
 This is the load-bearing point of the whole model, and it is worth stating
-plainly: **the fabric index of a fabric-scoped element is never read from the
-wire.**
+plainly: **for a fabric-scoped element, the wire's fabric index is never
+used.**
 
 That qualifier is load-bearing, and an earlier version of this section omitted
 it — which produced a false finding against `RemoveFabric`. Matter distinguishes
@@ -264,8 +265,8 @@ invokes) and every fabric-scoped cluster reads it back via
 
 The binding to that index is made at CASE establishment:
 
-- Sigma1's `DestinationID` is an HMAC over the fabric IPK, root public key,
-  fabric id and node id; the responder resolves *which* identity to answer with
+- Sigma1's `DestinationID` is an HMAC keyed with the IPK over what names
+  the fabric (its root's key, its id) and the node; the responder resolves *which* identity to answer with
   by matching it (`secure/sigma/protocol.go:953`).
 - Sigma3 checks the peer NOC's fabric-id against the responder's
   (`secure/sigma/protocol.go:1129-1137`), and — the ordering comment at
@@ -403,7 +404,7 @@ full-disk encryption, or a host-supplied encrypted `*sql.DB`. `store.New`
 To *write* group keys: `Administer` privilege on the fabric
 (`cluster/core/group_key_management.go:172-176`). To *read* them: filesystem
 access to the database, because the wire never returns them — `KeySetRead`
-deliberately omits the `EpochKey*` fields per §11.2.10.6.3
+deliberately omits the `EpochKey*` fields per §11.2.7.2
 (`cluster/core/group_key_management.go:651-653`).
 
 ### What is NOT defended against

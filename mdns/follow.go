@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -15,41 +15,38 @@ import (
 // responder compares the advertised addresses of every interface at the
 // interface check interval — matter.js MdnsServer observes
 // Network.interfacesChanged while services are registered (#followInterfaces,
-// MdnsServer.ts:291-304 at db91886c), and the Network checks every 60 s
-// while observed (Network.ts:91-95, :142-172). On a change the records of
-// the changed interfaces are built again and published there: the
-// publication says goodbye to the addresses an interface lost and
-// announces the current records, and one second later they are announced
-// once more (RFC 6762 §8.3/§8.4; #publishChange and #repeatChange,
-// :321-349; CHANGE_REPEAT_INTERVAL, :32-33).
+// while observed (Network.ts:91-95, :142-172). What an interface lost is taken
+// back there by goodbyes, in the same message as its records of now, and a
+// second announcement follows after a second (RFC 6762 §8.3/§8.4;
+// #publishChange and #repeatChange, MdnsServer.ts:328-356;
+// CHANGE_REPEAT_INTERVAL, MdnsServer.ts:33-34).
 //
 // The MAC-derived host name is the Service's (the default the Build*
 // helpers fill in, or [Responder.HostName]) and not chosen again here. On
 // macOS the verdict on the OS host name of a defaulted Service is taken
 // again on every change ([hostNamePolicy]); when it moves the host name,
 // every service is published on every interface and repeated on every
-// interface, as matter.js does when its host name changed (:331-338;
-// #updateHost, :352-355). The publication carries the goodbyes of the old
+// interface, as matter.js does when its host name changed (MdnsServer.ts:338-345;
+// #updateHost, :358-362). The publication carries the goodbyes of the old
 // host name's records, which no service holds any more (publication.go).
 
 // changeRepeatInterval is RFC 6762 §8.3's second announcement of a change,
-// matter.js CHANGE_REPEAT_INTERVAL (MdnsServer.ts:32-33 at db91886c).
+// matter.js CHANGE_REPEAT_INTERVAL (MdnsServer.ts:33-34 at effbe2151).
 const changeRepeatInterval = time.Second
 
 // SetInterfaceCheckInterval sets how often the responder compares the
 // host's interfaces while services are published; zero or negative
 // disables the periodic comparison ([Responder.CheckInterfaces] still
 // runs one). The default is 60 s, matter.js INTERFACE_CHECK_INTERVAL
-// (Network.ts:91-95 at db91886c).
+// (Network.ts:91-95 at effbe2151).
 func (r *Responder) SetInterfaceCheckInterval(d time.Duration) {
 	r.watch.SetInterval(d)
 }
 
-// CheckInterfaces compares the host's interfaces now and publishes the
-// changes as the periodic check does — for a host that learns of a change
-// before the next check (matter.js Network.checkInterfaces,
-// Network.ts:174-186 at db91886c). It does nothing while no service is
-// published.
+// CheckInterfaces is [netwatch.Watcher.Check] for the responder: the host
+// calls it when the operating system reports a change (matter.js
+// Network.checkInterfaces, Network.ts:174-186 at effbe2151). Without a
+// published service it does nothing.
 func (r *Responder) CheckInterfaces() {
 	r.watch.Check()
 }
@@ -62,7 +59,7 @@ func (r *Responder) follow() {
 	r.followMu.Lock()
 	defer r.followMu.Unlock()
 	r.mu.Lock()
-	want := !r.closed && len(r.order) > 0
+	want := !r.closed && r.services.Len() > 0
 	if !want {
 		r.stopChangeRepeatLocked()
 	}
@@ -97,13 +94,13 @@ func (r *Responder) interfaceSnapshot() map[string]string {
 
 // interfacesChanged takes the host-name verdict again, then publishes on
 // the interfaces that changed — on every interface when the host name
-// moved — and arms the repeat (MdnsServer.ts #publishChange, :321-339 at
-// db91886c: previousHostname, #updateHost, "all" when the name changed).
+// moved — and arms the repeat (MdnsServer.ts #publishChange, :328-346 at
+// effbe2151: previousHostname, #updateHost, "all" when the name changed).
 func (r *Responder) interfacesChanged(names []string) {
 	kept, retaken := r.retakeHostName()
 	r.mu.Lock()
 	defer r.unlock()
-	if r.closed || len(r.order) == 0 || r.wire == nil {
+	if r.closed || r.services.Len() == 0 || r.wire == nil {
 		return
 	}
 	if retaken && r.moveHostLocked(kept) {
@@ -142,7 +139,7 @@ func (r *Responder) armChangeRepeatLocked() {
 	r.stopChangeRepeatTimerLocked()
 	// The timer's generation: a repeat that fired before the re-arm and
 	// waits for r.mu is stale and must neither publish early nor drop the
-	// new timer (MdnsServer.ts:337 stop().start() at db91886c).
+	// new timer (MdnsServer.ts:344 stop().start() at effbe2151).
 	gen := r.changeRepeatGen
 	r.changeRepeat = r.clock.Load().AfterFunc(changeRepeatInterval, func() { r.repeatChange(gen) })
 }
@@ -158,8 +155,8 @@ func (r *Responder) retakeHostName() (kept string, retaken bool) {
 	}
 	r.mu.Lock()
 	var fallback string
-	for _, k := range r.order {
-		if e := r.services[k]; e.svc.hostNameDefaulted {
+	for e := range r.services.Values() {
+		if e.svc.hostNameDefaulted {
 			fallback = e.svc.HostName
 			break
 		}
@@ -181,8 +178,7 @@ func (r *Responder) retakeHostName() (kept string, retaken bool) {
 // name. Caller holds r.mu.
 func (r *Responder) moveHostLocked(kept string) bool {
 	moved := false
-	for _, k := range r.order {
-		e := r.services[k]
+	for e := range r.services.Values() {
 		if e.gen != nil || !e.svc.hostNameDefaulted {
 			continue
 		}
@@ -203,7 +199,7 @@ func (r *Responder) moveHostLocked(kept string) bool {
 }
 
 // repeatChange publishes once more on the interfaces of the changes since
-// the last repeat (MdnsServer.ts #repeatChange, :341-349 at db91886c).
+// the last repeat (MdnsServer.ts #repeatChange, :348-356 at effbe2151).
 func (r *Responder) repeatChange(gen uint64) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -224,7 +220,7 @@ func (r *Responder) repeatChange(gen uint64) {
 
 // publishOnListedLocked publishes every service on each listed interface
 // in only, on every one when only is nil (MdnsServer.ts
-// #publishOnListedInterfaces, :254-284 at db91886c). Caller holds r.mu.
+// #publishOnListedInterfaces, :261-291 at effbe2151). Caller holds r.mu.
 func (r *Responder) publishOnListedLocked(only map[int]bool) {
 	for _, l := range r.listLocked() {
 		if only == nil || only[l.index] {
@@ -233,8 +229,8 @@ func (r *Responder) publishOnListedLocked(only map[int]bool) {
 	}
 }
 
-// stopChangeRepeatLocked drops a waiting repeat (MdnsServer.ts:299-302 at
-// db91886c). Caller holds r.mu.
+// stopChangeRepeatLocked drops a waiting repeat (MdnsServer.ts:306-309 at
+// effbe2151). Caller holds r.mu.
 func (r *Responder) stopChangeRepeatLocked() {
 	r.stopChangeRepeatTimerLocked()
 	r.repeatOn, r.repeatAll = nil, false

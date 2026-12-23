@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -43,13 +43,13 @@ func TestPeerSessionAddressIsTheNewestSessions(t *testing.T) {
 		b := &Bridge{}
 		order := []uint16{40} // newest: a TCP route
 		table[40] = tableSession{1, node}
-		b.routes.storePeer(datatype.SessionID(40), &net.TCPAddr{IP: net.IPv6loopback, Port: 5540})
+		b.routes.storePeer(datatype.SessionID(40), routeOf(&net.TCPAddr{IP: net.IPv6loopback, Port: 5540}))
 		order = append(order, 41)
 		table[41] = tableSession{1, node}
-		b.routes.storePeer(datatype.SessionID(41), newest)
+		b.routes.storePeer(datatype.SessionID(41), routeOf(newest))
 		for id := uint16(20); id < 36; id++ { // older sessions, addresses the peer left
 			table[datatype.SessionID(id)] = tableSession{1, node}
-			b.routes.storePeer(datatype.SessionID(id), &net.UDPAddr{IP: net.IPv6loopback, Port: 7000 + int(id)})
+			b.routes.storePeer(datatype.SessionID(id), routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 7000 + int(id)}))
 			order = append(order, id)
 		}
 		b.sessions = table

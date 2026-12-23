@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package energy holds the servers of the Matter energy-management
 // clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for
@@ -21,8 +21,6 @@
 // CommodityTariff, for the ElectricalEnergyTariff and ElectricalMeter
 // device types — are empty subclasses there too
 // (commodityprice.go has the citations). The few rules left here are
-// connectedhomeip's,
-// read at the harness pin (the Makefile's CHIP_TEST_IMAGE_COMMIT,
-// 6170af8461b10b1766044122ac83332c6d00ab20), each cited where it is
-// applied.
+// connectedhomeip's, read at the harness pin (the Makefile's
+// CHIP_TEST_IMAGE_COMMIT) and cited where each is applied.
 package energy

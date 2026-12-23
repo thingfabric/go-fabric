@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
 // at effbe2151: describe("authorization of lock operations") (:1300-1563)
@@ -36,7 +36,7 @@ func withLockState(state lockdef.LockStateEnum) func(*lock.Config) {
 }
 
 func TestDoorLockServerAuthorizationParity(t *testing.T) {
-	// privacySupported is DoorLockServerTest.ts:1210.
+	// privacySupported is DoorLockServerTest.ts:1301.
 	privacySupported := lockdef.OperatingModesAlwaysSet | lockdef.OperatingModesVacation | lockdef.OperatingModesPassage
 
 	actuations := []struct {

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package secure_test exercises the public surface of the sigma sub-package
-// against the matter.js HEAD reference vectors.
+// against the CASE rules of matter.js.
 //
 // Canonical source: matter.js packages/protocol/test/session/secure/CasePairingTest.ts
-// (3 test cases: "generates the right bytes for sigma 2", "generates the right
-// signature", "generates the right bytes for sigma 3"). All other tests below are
-// derived invariants ported from the CaseServer / CaseMessages / Fabric.ts
-// production code rather than from the test file itself.
+// at effbe2151 (3 test cases: "generates the right bytes for sigma 2",
+// "generates the right signature", "generates the right bytes for sigma 3").
+// The tests here run whole handshakes and check invariants of those cases;
+// of the hex vectors only the IPK is used. All other tests below are derived
+// invariants ported from the CaseServer / CaseMessages / Fabric.ts production
+// code rather than from the test file itself.
 package secure_test
 
 import (
@@ -92,7 +94,7 @@ func runFullSigma(t *testing.T, initID, respID *sigma.Identity) (initiatorKeys, 
 	t.Helper()
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	responder := sigma.NewResponder(respID, verifier, 0x2001)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001})
 
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -152,7 +154,7 @@ func TestParityMatterJS_CasePairing_Sigma2_TamperedEncryptedRejected(t *testing.
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xAAAA, 1, ipk), verifier, 1)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 1, ipk), verifier, 2)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xBBBB, 1, ipk), Verifier: verifier, SessionID: 2})
 
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := sigma2Of(responder.ProcessSigma1(s1))
@@ -191,7 +193,7 @@ func TestParityMatterJS_CasePairing_Sigma3_TamperedRejected(t *testing.T) {
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xCCCC, 3, ipk), verifier, 0x0001)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0xDDDD, 3, ipk), verifier, 0x0002)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xDDDD, 3, ipk), Verifier: verifier, SessionID: 0x0002})
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := sigma2Of(responder.ProcessSigma1(s1))
 	s3, _ := initiator.ProcessSigma2Bytes(s2.Marshal())
@@ -244,7 +246,7 @@ func TestParityMatterJS_CasePairing_DestinationID_Deterministic(t *testing.T) {
 func TestParityMatterJS_CasePairing_Sigma1_BadEphPoint(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0xFFFF, 4, ipk), caseTestVerifier{}, 3)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xFFFF, 4, ipk), Verifier: caseTestVerifier{}, SessionID: 3})
 	badEph := make([]byte, sigma.EphPubKeySize)
 	badEph[0] = 0x05
 	bad := sigma.Sigma1{
@@ -275,7 +277,7 @@ func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 	}
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0x1234, 5, ipkA), verifier, 0x10)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0x5678, 5, ipkB), verifier, 0x20)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0x5678, 5, ipkB), Verifier: verifier, SessionID: 0x20})
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := sigma2Of(responder.ProcessSigma1(s1))
 	if _, err := initiator.ProcessSigma2Bytes(s2.Marshal()); !errors.Is(err, sigma.ErrUnauthenticated) {
@@ -295,7 +297,7 @@ func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xAAAA, 6, ipk), verifier, 0x100)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 6, ipk), verifier, 0x200)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xBBBB, 6, ipk), Verifier: verifier, SessionID: 0x200})
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
@@ -342,7 +344,7 @@ func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0x3333, 7, ipk), verifier, 0x300)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0x4444, 7, ipk), verifier, 0x400)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0x4444, 7, ipk), Verifier: verifier, SessionID: 0x400})
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := sigma2Of(responder.ProcessSigma1(s1))
 	s3, _ := initiator.ProcessSigma2Bytes(s2.Marshal())
@@ -381,7 +383,7 @@ func TestParityMatterJS_CasePairing_StateGuards(t *testing.T) {
 	})
 	t.Run("sigma3_before_sigma1", func(t *testing.T) {
 		t.Parallel()
-		r := sigma.NewResponder(newCaseIdentity(t, 3, 8, ipk), v, 3)
+		r := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 3, 8, ipk), Verifier: v, SessionID: 3})
 		if _, err := r.ProcessSigma3(nil); !errors.Is(err, sigma.ErrSessionState) {
 			t.Fatalf("err=%v, want ErrSessionState", err)
 		}
@@ -410,22 +412,23 @@ func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 // field 5 causes the commissioner to fall back to spec defaults (500/300 ms)
 // which is wrong for a bridge that wants longer idle intervals.
 //
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:258-264
-// (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`
-// — context-tag 5 kResponderSessionParams) and chip CASESession.cpp:1282,1326.
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:275-281
+// at effbe2151
+// (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`)
+// and chip CASESession.cpp:91, :1383-1384 at 043d5633 (context tag 5,
+// kResponderSessionParams).
 func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xAAAA, 9, ipk), verifier, 0x500)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 9, ipk), verifier, 0x600)
 
 	// Wire session parameters: non-zero SII + SAI to exercise field-5 emission.
 	sp := &sessionparams.Parameters{
 		SessionIdleInterval:   5000, // 5 s — larger than spec default 500 ms
 		SessionActiveInterval: 500,
 	}
-	responder.SetSessionParameters(sp)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xBBBB, 9, ipk), Verifier: verifier, SessionID: 0x600, SessionParameters: sp})
 
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -466,7 +469,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 
 	// When no session params are set, field 5 must be absent.
 	initiator2 := newFixtureInitiator(t, newCaseIdentity(t, 0xCCCC, 9, ipk), verifier, 0x700)
-	responder2 := sigma.NewResponder(newCaseIdentity(t, 0xDDDD, 9, ipk), verifier, 0x800)
+	responder2 := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xDDDD, 9, ipk), Verifier: verifier, SessionID: 0x800})
 	s1b, _ := initiator2.GenerateSigma1()
 	s2b, err := sigma2Of(responder2.ProcessSigma1(s1b))
 	if err != nil {
@@ -477,7 +480,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 		(s2b.SessionParams.SessionIdleInterval != 0 ||
 			s2b.SessionParams.SessionActiveInterval != 0 ||
 			s2b.SessionParams.SessionActiveThreshold != 0) {
-		t.Errorf("Sigma2 without SetSessionParameters emitted non-empty field 5: %+v", s2b.SessionParams)
+		t.Errorf("Sigma2 without SessionParameters emitted non-empty field 5: %+v", s2b.SessionParams)
 	}
 }
 
@@ -504,7 +507,7 @@ func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testin
 	// (initEph, respEph). Any regression in either order produces a failed
 	// verifyTranscript call which surfaces as ErrSignatureInvalid.
 	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xA1B2, 10, ipk), verifier, 0x900)
-	responder := sigma.NewResponder(newCaseIdentity(t, 0xC3D4, 10, ipk), verifier, 0xA00)
+	responder := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0xC3D4, 10, ipk), Verifier: verifier, SessionID: 0xA00})
 
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -541,7 +544,7 @@ func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testin
 	// the initiator computed the wrong signed-data and the AES-CCM tag does
 	// not cover the wrong bytes) it must be rejected.
 	initiator2 := newFixtureInitiator(t, newCaseIdentity(t, 0xE5F6, 10, ipk), verifier, 0xB00)
-	responder2 := sigma.NewResponder(newCaseIdentity(t, 0x0708, 10, ipk), verifier, 0xC00)
+	responder2 := sigma.NewResponder(sigma.ResponderConfig{Identity: newCaseIdentity(t, 0x0708, 10, ipk), Verifier: verifier, SessionID: 0xC00})
 	s1b, _ := initiator2.GenerateSigma1()
 	s2b, _ := sigma2Of(responder2.ProcessSigma1(s1b))
 	s3b, _ := initiator2.ProcessSigma2Bytes(s2b.Marshal())

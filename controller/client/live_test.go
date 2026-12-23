@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client_test
 
@@ -60,7 +60,7 @@ func newPairLive(t *testing.T) *pairLive {
 			},
 		},
 		Controller: fabrictest.ControllerOptions{FabricID: liveFabricID, NodeID: liveController, Label: "live"},
-		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Accept() }},
+		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Policy{On: attestation.Accept} }},
 	})
 	lv := &pairLive{site: site, dev: pair.Device, srv: srv, reg: fabrictestseam.ControllerOf(pair.Controller).Subscriptions(), peer: fabrictestseam.PairOf(pair).Peer(), c: fabrictestseam.PairOf(pair).Interaction()}
 	ep, ok := pair.Device.EndpointOf("plug:1")
@@ -201,7 +201,7 @@ func TestLiveClientNode(t *testing.T) {
 	}
 
 	// The tree: the root keeps the RootNode type with an unknown revision
-	// (ClientStructure.ts:876-892); the aggregator under it; the plug under
+	// (ClientStructure.ts:1034-1050); the aggregator under it; the plug under
 	// the aggregator.
 	root := n.Endpoint(0)
 	if root == nil || root.DeviceType() != 0x0016 || root.Name() != "RootNode" {
@@ -249,7 +249,7 @@ func TestLiveClientNode(t *testing.T) {
 	t.Logf("events delivered: %d", h.events)
 	h.mu.Unlock()
 	p := n.Properties()
-	floor, ceiling := n.IntervalBounds(nil, nil)
+	floor, ceiling := n.IntervalBounds(peer.Setting[time.Duration]{}, peer.Setting[time.Duration]{})
 	t.Logf("properties: %+v; bounds %v %v", p, floor, ceiling)
 
 	// The first subscription request carried the versions of the initial

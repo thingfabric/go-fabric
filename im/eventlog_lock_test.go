@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -40,7 +40,7 @@ func TestEventLog_PersistRunsWithoutTheLock(t *testing.T) {
 		for range 8 {
 			wg.Go(func() {
 				for range 50 {
-					n := log.AppendRecord(EventRecord{Priority: EventPriorityInfo}).Number
+					n := appended(log, EventRecord{Priority: EventPriorityInfo}).Number
 					mu.Lock()
 					covered := n < datatype.EventNumber(stored)
 					mu.Unlock()

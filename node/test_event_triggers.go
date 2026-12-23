@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -33,7 +33,7 @@ import (
 // (BooleanStateConfigurationTestEventTriggerHandler.cpp:26 at 043d5633),
 // and matter.js's test node asks its endpoints in order without reading
 // them (support/chip-testing/src/cluster/TestGeneralDiagnosticsServer.ts:
-// 25-36 at db91886c); see notes/parity/by_design.md
+// 25-36 at effbe2151); see notes/parity/by_design.md
 // BD-chip-TestEventTriggers-PerServer. Handlers receive every trigger,
 // endpoint bits included. A trigger whose code — the trigger without its endpoint bits —
 // is 0 reaches no handler and answers InvalidCommand, which

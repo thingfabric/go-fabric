@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package esphome_test
 
@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net"
 	"slices"
 	"strings"
@@ -287,6 +288,11 @@ func TestConnectErrors(t *testing.T) {
 	ctx := context.Background()
 	if _, err := c.Connect(ctx, ble.Peripheral{Address: p.Address}); !errors.Is(err, esphome.ErrUnknownPeripheral) {
 		t.Fatalf("unseen: %v", err)
+	}
+	// ble.Dial does not ask again for a peripheral no proxy can reach.
+	var log bytes.Buffer
+	if _, err := ble.Dial(ctx, c, ble.Peripheral{Address: p.Address}, ble.DialOptions{Logger: slog.New(slog.NewTextHandler(&log, nil))}); !errors.Is(err, esphome.ErrUnknownPeripheral) || strings.Contains(log.String(), "matter.ble.dial_again") {
+		t.Fatalf("Dial = %v, log %q, want one attempt", err, log.String())
 	}
 	if _, err := c.Connect(ctx, ble.Peripheral{Address: "nope"}); err == nil {
 		t.Fatal("a bad address connects")

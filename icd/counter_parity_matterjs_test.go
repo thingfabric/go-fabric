@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdCounterTest.ts at
-// 862ad75f: the boot bump, the change callback, the wrap at 2^32 and the
-// refused advance. matter.js's ImplementationError is ErrCounterAdvance; the
-// fractional and NaN advances of the refusal case are not representable in
-// the Go signature (an int64), so the case holds the two ends of the range.
+// effbe2151: the boot bump, the change callback and the wrap at 2^32. The
+// refused advance has no subject: a uint32 is an integer from 0 to
+// 0xffffffff.
 package icd_test
 
 import (
-	"errors"
 	"slices"
 	"testing"
 
@@ -65,29 +63,14 @@ func TestIcdCounter(t *testing.T) {
 		base := c.Value()
 		var seen []uint32
 		c.OnChange(func(v uint32) { seen = append(seen, v) })
-		first, err := c.Advance(0x7fffffff)
-		if err != nil || first != base+0x7fffffff {
-			t.Fatalf("first %d %v", first, err)
+		if first := c.Advance(0x7fffffff); first != base+0x7fffffff {
+			t.Fatalf("first %d", first)
 		}
-		second, err := c.Advance(0xffffffff)
-		if err != nil || second != base+0x7fffffff-1 {
-			t.Fatalf("second %d %v", second, err)
+		if second := c.Advance(0xffffffff); second != base+0x7fffffff-1 {
+			t.Fatalf("second %d", second)
 		}
 		if !slices.Equal(seen, []uint32{base + 0x7fffffff, base + 0x7fffffff - 1}) {
 			t.Fatalf("seen %v", seen)
-		}
-	})
-	t.Run("refuses an advance that is not an integer from 0 to 0xffffffff", func(t *testing.T) {
-		t.Parallel()
-		c := icd.NewCounter(0)
-		before := c.Value()
-		for _, by := range []int64{-1, 0x100000000} {
-			if _, err := c.Advance(by); !errors.Is(err, icd.ErrCounterAdvance) {
-				t.Errorf("Advance(%d) = %v", by, err)
-			}
-		}
-		if c.Value() != before {
-			t.Fatalf("value moved to %d", c.Value())
 		}
 	})
 }
@@ -99,5 +82,19 @@ func TestRandomInitialValue(t *testing.T) {
 		if v := icd.RandomInitialValue(); v < 1 || v > 1<<28 {
 			t.Fatalf("value %#x", v)
 		}
+	}
+}
+
+// TestCounterReserve: a caller takes values no one else gets, across the wrap
+// too, and the change callback hears nothing of it.
+func TestCounterReserve(t *testing.T) {
+	t.Parallel()
+	c := icd.NewCounter(0xFFFFFFFF - icd.BootBump - 1) // two steps before the wrap
+	c.OnChange(func(v uint32) { t.Errorf("reported %d", v) })
+	if first := c.Reserve(3); first != 0xFFFFFFFF || c.Value() != 1 {
+		t.Errorf("took from %#x and left %d, want 0xffffffff and 1", first, c.Value())
+	}
+	if first := c.Reserve(1); first != 2 {
+		t.Errorf("took %d, want 2", first)
 	}
 }

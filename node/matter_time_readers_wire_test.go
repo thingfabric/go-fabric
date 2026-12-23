@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -54,10 +54,10 @@ func (f *switchedFaults) set(hw ...uint8) {
 // TestRootReadersFollowTheNodesUTC (issue 445): after SetUTCTime moves the
 // root's UTCTime an hour away from the host clock, the root's other
 // readers of real time follow it — an event's EpochTimestamp (chip
-// EventManagement.cpp:433-439 at 6170af84, GetClock_RealTimeMS) and
+// EventManagement.cpp:433-439 at 043d5633, GetClock_RealTimeMS) and
 // DiagnosticLogs' UTCTimeStamp — not the host clock, as connectedhomeip's
 // servers read the one system clock SetUTCTime sets
-// (TimeSynchronizationCluster.cpp:856-872).
+// (TimeSynchronizationCluster.cpp:858-875).
 func TestRootReadersFollowTheNodesUTC(t *testing.T) {
 	t.Parallel()
 	faults := &switchedFaults{}

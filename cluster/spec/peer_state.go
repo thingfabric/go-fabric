@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package spec
 
@@ -44,7 +44,7 @@ func (v AttributeValues) Value(attrID datatype.AttributeID) (Node, bool) {
 //
 // It is the decode matter.js applies to every reported attribute as it
 // arrives, by the attribute's schema, an unknown one as unknown
-// (packages/protocol/src/action/client/InputChunk.ts:291-302 at db91886c,
+// (packages/protocol/src/action/client/InputChunk.ts:300-311 at effbe2151,
 // decodeAttributeGroup; globals by their cluster-independent schema,
 // :58-74).
 func DecodeAttribute(def *Cluster, attrID datatype.AttributeID, n Node) (any, error) {
@@ -95,8 +95,8 @@ func globalType(attrID datatype.AttributeID) (Type, bool) {
 //
 // matter.js types a peer's cluster with the same generated cluster
 // behavior a server uses (packages/node/src/node/client/PeerBehavior.ts:42-63
-// at db91886c, a "known" shape), its state filled from the decoded
-// report values (InputChunk.ts:291-302, ReadResult.ts:49-55 value).
+// at effbe2151, a "known" shape), its state filled from the decoded
+// report values (InputChunk.ts:300-311, ReadResult.ts:49-55 value).
 // Each generated package calls it as <cluster>def.StateFrom.
 func StateFrom[S any, P interface {
 	*S

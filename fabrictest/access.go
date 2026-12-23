@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest
 
@@ -16,7 +16,7 @@ import (
 // one CASE entry for the controller's node id at privilege, on every
 // endpoint and cluster: the pair's interactions then act as a subject of
 // exactly that privilege. It is matter.js MockServerNode.online's
-// accessLevel (mock-server-node.ts:173-186), reached over the wire: the
+// accessLevel (mock-server-node.ts:181-195 at effbe2151), reached over the wire: the
 // device's access check reads the list from its store on every request.
 //
 // The entry list is written to the device's store directly, as a local

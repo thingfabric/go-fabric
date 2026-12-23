@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns_test
 
@@ -40,20 +40,20 @@ func TestCommissionerAdvertisementParity(t *testing.T) {
 		if err := svc.Validate(); err != nil {
 			t.Fatal(err)
 		}
-		// :571-573, :594-602: the SRV/TXT owner and the service PTR.
+		// MdnsTest.ts:571-573, :594-602: the SRV/TXT owner and the service PTR.
 		if got := svc.FQDN(); got != "8080808080808080._matterd._udp.local." {
 			t.Errorf("FQDN %q", got)
 		}
 		if svc.Port != 5540 || svc.HostName != "00B0D063C2260000" {
 			t.Errorf("SRV port %d target %q", svc.Port, svc.HostName)
 		}
-		// :583: ["VP=1+32768", "DT=1", "DN=Test Commissioner"]; the order
+		// MdnsTest.ts:583: ["VP=1+32768", "DT=1", "DN=Test Commissioner"]; the order
 		// of TXT strings carries no meaning (MarshalTXT sorts).
 		want := []string{"DN=Test Commissioner", "DT=1", "VP=1+32768"}
 		if got := svc.MarshalTXT(); !slices.Equal(got, want) {
 			t.Errorf("TXT %v, want %v", got, want)
 		}
-		// :603-634: the _V1 and _T1 subtypes.
+		// MdnsTest.ts:603-634: the _V1 and _T1 subtypes.
 		if !slices.Equal(svc.Subtypes, []string{"_V1", "_T1"}) {
 			t.Errorf("subtypes %v, want [_V1 _T1]", svc.Subtypes)
 		}
@@ -61,7 +61,7 @@ func TestCommissionerAdvertisementParity(t *testing.T) {
 	t.Run("omits vendor details from commissioner broadcasts when privacy masked", func(t *testing.T) {
 		t.Parallel()
 		svc := mdns.BuildCommissionerService(testCommissioner(true))
-		// :676: ["DT=1", "DN=Test Commissioner"]; :694-709: _T1 only.
+		// MdnsTest.ts:676: ["DT=1", "DN=Test Commissioner"]; :696-711: _T1 only.
 		if got, want := svc.MarshalTXT(), []string{"DN=Test Commissioner", "DT=1"}; !slices.Equal(got, want) {
 			t.Errorf("TXT %v, want %v", got, want)
 		}

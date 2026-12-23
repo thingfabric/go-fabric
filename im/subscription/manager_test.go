@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription_test
 
@@ -286,16 +286,21 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 // with EvictAtQuota at its fabric's quota ends the fabric's oldest
 // subscription, terminated, whichever peer holds it, and leaves every other
 // fabric's alone — connectedhomeip's eviction from the requesting fabric
-// (src/app/InteractionModelEngine.cpp:1341-1350, the oldest :1223-1230 at
-// 6170af84); review II, R2-P3-admin-03, owner decision 53.
+// (src/app/InteractionModelEngine.cpp:1358-1367, the oldest :1240-1247 at
+// 043d5633); review II, R2-P3-admin-03, owner decision 53.
 func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 	var terminated []uint32
-	m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { terminated = append(terminated, id) })
+	state := subscription.EndFunc(func(sub *subscription.Subscription, forGood bool) {
+		if forGood {
+			terminated = append(terminated, sub.ID)
+		}
+	})
 	subscribe := func(fabric datatype.FabricIndex, peer uint64, session uint16, evict bool) (*subscription.Subscription, error) {
 		args := defaultArgs()
 		args.FabricIndex, args.PeerNodeID, args.SessionID, args.EvictAtQuota = fabric, datatype.NodeID(peer), datatype.SessionID(session), evict
+		args.State = state
 		return m.Subscribe(args)
 	}
 	other, err := subscribe(2, 0xB001, 50, false)
@@ -1151,12 +1156,11 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	var evMu sync.Mutex
 	eventCalls := 0
 	var tookPaths []im.ConcreteAttributePath
-	eventReporter := subscription.EventsWithPathsHook(func(_ context.Context, _ *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
+	eventReporter := subscription.EventsWithPathsHook(func(_ context.Context, _ *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) {
 		evMu.Lock()
 		eventCalls++
 		tookPaths = append(tookPaths, paths...)
 		evMu.Unlock()
-		return subscription.Sent
 	})
 
 	m := newManager(subscription.Config{}, reporter)
@@ -1185,7 +1189,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	// Fire a Critical event at t0: in the log first, as the bridge does.
 	log := im.NewEventLog()
 	m.SetEventSource(log)
-	num := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001}).Number
+	num := appended(log, im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001}).Number
 	m.OnEventFired(subscription.EventFiring{
 		Path:     eventPath,
 		Number:   num,
@@ -1411,35 +1415,6 @@ func TestCloseSession_ClosesMatchingSessionSubscription(t *testing.T) {
 	}
 }
 
-// TestSubjectHasActiveSubscription verifies the diagnostic helper that
-// reports whether a (fabric, peer) pair holds any active subscription.
-func TestSubjectHasActiveSubscription(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 4}, nil)
-
-	if m.SubjectHasActiveSubscription(1, 0xABCD) {
-		t.Fatal("no subscriptions yet — must return false")
-	}
-
-	args := defaultArgs()
-	args.FabricIndex = 1
-	args.PeerNodeID = 0xABCD
-	_, err := m.Subscribe(args)
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-
-	if !m.SubjectHasActiveSubscription(1, 0xABCD) {
-		t.Error("should have active subscription for (fabric=1, peer=0xABCD)")
-	}
-	if m.SubjectHasActiveSubscription(1, 0x0000) {
-		t.Error("different peer should have no subscription")
-	}
-	if m.SubjectHasActiveSubscription(2, 0xABCD) {
-		t.Error("different fabric should have no subscription")
-	}
-}
-
 // TestCloseFabricExcept_PreservesExceptSession verifies that
 // CloseFabricExcept closes every subscription on the target fabric whose
 // SessionID != exceptSessionID while leaving the excepted subscription
@@ -1560,37 +1535,6 @@ func TestCloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 	}
 	if m.Active() != 1 {
 		t.Fatalf("Active() = %d, want 1 (only subF2 survives)", m.Active())
-	}
-}
-
-// TestFabricHasAtLeastOneActiveSubscription verifies the diagnostic
-// helper that reports whether a fabric holds any active subscription.
-func TestFabricHasAtLeastOneActiveSubscription(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 4}, nil)
-
-	if m.FabricHasAtLeastOneActiveSubscription(1) {
-		t.Fatal("no subscriptions yet — must return false")
-	}
-
-	args := defaultArgs()
-	args.FabricIndex = 1
-	sub, err := m.Subscribe(args)
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-
-	if !m.FabricHasAtLeastOneActiveSubscription(1) {
-		t.Error("fabric 1 should have at least one subscription")
-	}
-	if m.FabricHasAtLeastOneActiveSubscription(2) {
-		t.Error("fabric 2 should have no subscription")
-	}
-
-	// After closing, fabric should report no active subscription.
-	_ = m.Close(sub.ID)
-	if m.FabricHasAtLeastOneActiveSubscription(1) {
-		t.Error("after Close, fabric 1 should have no subscription")
 	}
 }
 

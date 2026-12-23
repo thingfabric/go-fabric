@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
 import (
 	"context"
 	"testing"
+
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -82,7 +84,7 @@ func TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(NOCs) with one fabric's identity not stored yet: ok=false, want the list without it")
 	}
-	nocs, _ := v.([]core.NOCStruct)
+	nocs, _ := v.([]opcredsdef.NOCStruct)
 	if len(nocs) != 1 || nocs[0].FabricIndex != datatype.FabricIndex(stored) {
 		t.Fatalf("MatterRead(NOCs) = %#v, want the one entry of fabric %d", v, stored)
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package sigma
 
@@ -59,11 +59,16 @@ func (r singleFabricResolver) ResolveSigma1Destination(dest [32]byte, random [Ra
 	return nil, nil, false
 }
 
+func (singleFabricResolver) CommitResolution() {}
+
 func (r singleFabricResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	return r.id, r.verifier, true
 }
 
 type mapResumptionStore map[string]*ResumptionRecord
+
+// ClaimResumptionID grants every claim.
+func (mapResumptionStore) ClaimResumptionID([]byte) (func(), bool) { return func() {}, true }
 
 func (m mapResumptionStore) GetByID(id []byte) (*ResumptionRecord, error) {
 	rec, ok := m[string(id)]
@@ -105,11 +110,14 @@ func newPeerFixture(t *testing.T) peerFixture {
 }
 
 // responder builds the controller side, resolving destinations against
-// the controller's identity exactly as a production responder does.
-func (f peerFixture) responder(sessionID datatype.SessionID) *Responder {
-	r := NewResponder(f.controller, f.verifier, sessionID)
-	r.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: f.verifier, root: f.root})
-	return r
+// the controller's identity exactly as a production responder does, with the
+// resumption records of store (nil: none).
+func (f peerFixture) responder(sessionID datatype.SessionID, store ResumptionStore) *Responder {
+	return NewResponder(ResponderConfig{
+		Identity: f.controller, Verifier: f.verifier, SessionID: sessionID,
+		Resolver:   singleFabricResolver{id: f.controller, verifier: f.verifier, root: f.root},
+		Resumption: store,
+	})
 }
 
 func (f peerFixture) initiator(t *testing.T, sessionID datatype.SessionID, rec *ResumptionRecord) *Initiator {
@@ -137,7 +145,7 @@ func TestPeerInitiator_FullHandshakeAgainstResponder(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
 	initiator := f.initiator(t, 0x1111, nil)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -196,7 +204,7 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
 	first := f.initiator(t, 0x1111, nil)
-	resp1 := f.responder(0x2222)
+	resp1 := f.responder(0x2222, nil)
 	s1, _ := first.GenerateSigma1()
 	sigma2, err := sigma2Of(resp1.ProcessSigma1(s1))
 	if err != nil {
@@ -223,8 +231,7 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 		PeerNodeID:   f.controller.NodeID,
 		PeerCATs:     []uint32{0x00020001},
 	})
-	resp2 := f.responder(0x2223)
-	resp2.SetResumptionStore(store)
+	resp2 := f.responder(0x2223, store)
 
 	s1b, err := second.GenerateSigma1()
 	if err != nil {
@@ -241,7 +248,7 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, _ := second.Result()
-	if !res.Resumed || !constantTimeKeysEqual(res.Keys, result.ResumeKeys) {
+	if !res.Resumed || !constantTimeKeysEqual(res.Keys, result.Established.Keys) {
 		t.Fatal("resumed keys differ from the responder's")
 	}
 	if res.PeerSessionID != 0x2223 || !bytes.Equal(res.ResumptionID, result.Sigma2Resume.ResumptionID) {
@@ -260,8 +267,7 @@ func TestPeerInitiator_StaleRecordFallsBackToFullSigma(t *testing.T) {
 	f := newPeerFixture(t)
 	stale := &ResumptionRecord{SharedSecret: bytes.Repeat([]byte{1}, 32), ResumptionID: bytes.Repeat([]byte{2}, 16)}
 	initiator := f.initiator(t, 0x1111, stale)
-	responder := f.responder(0x2222)
-	responder.SetResumptionStore(mapResumptionStore{})
+	responder := f.responder(0x2222, mapResumptionStore{})
 	s1, _ := initiator.GenerateSigma1()
 	result, err := responder.ProcessSigma1(s1)
 	if err != nil {
@@ -290,7 +296,7 @@ func TestPeerInitiator_RejectsWrongPeerNode(t *testing.T) {
 	f := newPeerFixture(t)
 	f.verifier.nodes[string(f.controller.NOC)] = 0xBAD
 	initiator := f.initiator(t, 0x1111, nil)
-	responder := NewResponder(f.controller, f.verifier, 0x2222)
+	responder := NewResponder(ResponderConfig{Identity: f.controller, Verifier: f.verifier, SessionID: 0x2222})
 	s1, _ := initiator.GenerateSigma1()
 	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
@@ -311,7 +317,7 @@ func TestPeerInitiator_RejectsWrongFabric(t *testing.T) {
 	f := newPeerFixture(t)
 	f.verifier.fabrics[string(f.controller.NOC)] = 0xEEE
 	initiator := f.initiator(t, 0x1111, nil)
-	responder := NewResponder(f.controller, f.verifier, 0x2222)
+	responder := NewResponder(ResponderConfig{Identity: f.controller, Verifier: f.verifier, SessionID: 0x2222})
 	s1, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(s1))
 	if _, err := initiator.ProcessSigma2Bytes(sigma2.Marshal()); !errors.Is(err, ErrFabricIDMismatch) {
@@ -387,8 +393,10 @@ func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	responder := NewResponder(f.controller, wrapped, 0x2222)
-	responder.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: wrapped, root: f.root})
+	responder := NewResponder(ResponderConfig{
+		Identity: f.controller, Verifier: wrapped, SessionID: 0x2222,
+		Resolver: singleFabricResolver{id: f.controller, verifier: wrapped, root: f.root},
+	})
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -456,7 +464,7 @@ func TestHandshake_SignsThroughOpaqueSigners(t *testing.T) {
 	ctlSigner := &countingSigner{key: f.controller.Signer.(*ecdsa.PrivateKey)}
 	f.device.Signer, f.controller.Signer = devSigner, ctlSigner
 	initiator := f.initiator(t, 0x1111, nil)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts (matter.js) — pin lifts are followed function by function.
 
 package interaction
 
@@ -8,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
@@ -23,7 +24,7 @@ import (
 // as Peers.#configureInteractionServer installs it into the node's
 // InteractionServer through its clientHandler setter
 // (packages/node/src/node/client/Peers.ts:576-596,
-// packages/node/src/node/server/InteractionServer.ts:302-304 at db91886c).
+// packages/node/src/node/server/InteractionServer.ts:302-304 at effbe2151).
 // A role that serves endpoints of its own installs a [Server] over the
 // registry instead ([Server.Register]), which hands the reports on.
 func (r *Subscriptions) Register(mgr *exchange.Manager) {
@@ -32,7 +33,7 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 
 // HandleExchange handles an IM exchange a peer opened with first. Mirrors
 // matter.js ClientSubscriptionHandler (ClientSubscriptionHandler.ts:33-60,
-// #handleExchange :62-160) at db91886c:
+// #handleExchange :62-160) at effbe2151:
 //
 //   - a first message other than a ReportData is not a client operation:
 //     the registry serves no Interaction Model request ([Server] does), so
@@ -41,9 +42,9 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     (Peers.ts:594-595), which keeps every such message — with the
 //     status InteractionServerMessenger gives a message type it does not
 //     know (the `default` case of handleRequest,
-//     InteractionMessenger.ts:416-420);
+//     InteractionMessenger.ts:429-433);
 //   - while the registry is blocked a report is answered
-//     InvalidSubscription (:33-43);
+//     InvalidSubscription (ClientSubscriptionHandler.ts:33-43);
 //   - a report without a subscription id is answered InvalidSubscription
 //     (:76-86), one for an unknown (peer, id) logged and answered
 //     InvalidSubscription (:88-104);
@@ -57,7 +58,7 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     deadline restarts (:146-149).
 //
 // The chunks are acknowledged as readDataReports does
-// (readDataReports, InteractionMessenger.ts:1025-1062).
+// (readDataReports, InteractionMessenger.ts:1038-1075).
 func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	m := &messenger{x: x, maxReport: r.maxReport}
 	ctx := r.readingCtx
@@ -82,7 +83,7 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 }
 
 // sendStatus answers with a StatusResponse — messenger.sendInvalidSubscription
-// (ClientSubscriptionHandler.ts:38, :81, :99 at db91886c) and the
+// (ClientSubscriptionHandler.ts:38, :81, :99 at effbe2151) and the
 // InvalidAction answer.
 func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status contract.Status) {
 	if err := m.sendStatus(context.WithoutCancel(ctx), status); err != nil {
@@ -90,15 +91,15 @@ func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status con
 	}
 }
 
-// handleReport is ClientSubscriptionHandler.#handleExchange (:62-160 at
-// db91886c).
+// handleReport is ClientSubscriptionHandler.#handleExchange
+// (ClientSubscriptionHandler.ts:62-160 at effbe2151).
 //
 // An interrupted report — our status the peer never acknowledged, or a
 // continuation chunk it never sent — is handed to the subscription once
 // the report ends, unless the registry is blocked (shutdown); an
 // interruption after a chunk (chunk-unacknowledged, chunk-missing), which
 // ends the report, is no failure of it, whatever the error. Mirrors
-// matter.js ClientSubscriptionHandler.ts:106 and :141-158 at db91886c.
+// matter.js ClientSubscriptionHandler.ts:106 and :141-158 at effbe2151.
 //
 // With a tracer the report is a matter.im.report server span
 // ([endReportSpan]; concept v16 §E).
@@ -125,7 +126,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	}
 	session := m.x.Session()
 	peer := exchange.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
-	sub := r.GetPeer(peer, initial.SubscriptionID)
+	sub := r.getPeer(peer, initial.SubscriptionID)
 	if sub == nil {
 		r.log.InfoContext(ctx, "matter.controller.interaction.report_for_unknown_subscription", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
 		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
@@ -133,21 +134,15 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		return nil
 	}
 	reportNumber := sub.nextReportNumber()
-	sub.mu.Lock()
-	sub.isReading = true
-	sub.mu.Unlock()
+	r.startReading(sub)
 	defer func() {
 		raw = err
 		if err != nil && (m.reportInterruption == reportChunkUnacknowledged || m.reportInterruption == reportChunkMissing) {
 			err = nil
 		}
-		sub.mu.Lock()
-		sub.isReading = false
-		sub.timeoutAt = time.Time{}
-		sub.mu.Unlock()
-		r.ResetTimer()
+		r.endReading(sub)
 		if interruption := m.reportInterruption; interruption != "" {
-			if r.IsBlocked() {
+			if r.isBlocked() {
 				r.log.DebugContext(ctx, "matter.controller.interaction.report_interrupted_during_shutdown",
 					slog.Uint64("subscription_id", uint64(initial.SubscriptionID)), slog.String("interruption", string(interruption)))
 			} else {
@@ -183,7 +178,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 			// A failure of the consumer leaves the report unanswered and
 			// ends its exchange — matter.js's subscription handler lets
 			// updated's rejection out (ClientSubscriptionHandler.ts:132-133
-			// at db91886c).
+			// at effbe2151).
 			return sub.request.Updated(r.BaseContext(), a.report) //nolint:contextcheck // the handler base, not the exchange's ctx (concept v15 §D, A6)
 		}
 		return nil
@@ -241,8 +236,8 @@ func (r *Subscriptions) announceReport(session *exchange.Session) {
 
 // beginReading tracks an in-flight report read or served request; it
 // fails once the registry is blocked, the check and the tracking under one lock
-// (beginReading, :97-123, with the isBlocked check of
-// ClientSubscriptionHandler.ts:35-46).
+// (ClientSubscriptionHandler.ts:35-46 at effbe2151: the isBlocked check, then
+// beginReading).
 func (r *Subscriptions) beginReading() (done func(), ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

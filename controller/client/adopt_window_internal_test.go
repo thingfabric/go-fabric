@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package client
 
@@ -53,11 +53,9 @@ func TestReportWriteQueuedBeforeAnAdoption(t *testing.T) {
 		t.Fatal(err)
 	}
 	n.mu.Lock()
-	var saves []saveJob
-	n.persist.collect = &saves
 	n.s.mutate(wildcard, &onOffReport(77).r, false, nil)
-	n.persist.collect = nil
 	n.s.takeEmissions()
+	saves := n.s.takeSaves()
 	n.mu.Unlock()
 	if len(saves) == 0 {
 		t.Fatal("the report collected no store write")

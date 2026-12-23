@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -86,14 +86,14 @@ func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, pri
 // attribute that is not writable, in the references' order: the View pass,
 // the existence statuses, UNSUPPORTED_WRITE, and only then the write
 // privilege and the DataVersion. matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts at db91886c:
-// :222 the View pass, :228-236 existence, :238-241 `!limits.writable` →
-// UnsupportedWrite, :243-248 the write privilege, :251-258 timed and the
-// accessing fabric, :261-264 the DataVersion; :338-340 the wildcard path
+// packages/protocol/src/action/server/AttributeWriteResponse.ts at effbe2151:
+// AttributeWriteResponse.ts:222 the View pass, AttributeWriteResponse.ts:228-236 existence, AttributeWriteResponse.ts:238-241 `!limits.writable` →
+// UnsupportedWrite, AttributeWriteResponse.ts:243-248 the write privilege, AttributeWriteResponse.ts:251-258 timed and the
+// accessing fabric, AttributeWriteResponse.ts:261-264 the DataVersion; AttributeWriteResponse.ts:338-340 the wildcard path
 // skips the attribute without a status. chip src/app/WriteHandler.cpp at
-// 6170af84: :777 the View pass, :782-788 existence, :791 no write privilege
-// → UnsupportedWrite, :794 the write privilege, :801-802 timed, :808-812 the
-// fabric-scoped list, :818-826 the DataVersion. So a subject that may view
+// 043d5633: WriteHandler.cpp:776 the View pass, WriteHandler.cpp:781-787 existence, WriteHandler.cpp:790 no write privilege
+// → UnsupportedWrite, WriteHandler.cpp:793 the write privilege, WriteHandler.cpp:800-801 timed, WriteHandler.cpp:807-811 the
+// fabric-scoped list, WriteHandler.cpp:817-825 the DataVersion. So a subject that may view
 // the cluster learns UNSUPPORTED_WRITE whatever else is wrong with its
 // write, in every cluster — review II, W3-clugen-05.
 func TestWriteToReadOnlyAttributeParity(t *testing.T) {
@@ -209,7 +209,7 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 // TestWriteToAnAbsentAttributeStaysUnsupportedAttribute holds the status
 // ahead of UNSUPPORTED_WRITE: an attribute the schema marks read-only but
 // the server does not list answers UNSUPPORTED_ATTRIBUTE to a View subject
-// (AttributeWriteResponse.ts:234-236 at db91886c, before :238-241).
+// (AttributeWriteResponse.ts:234-236 at effbe2151, before :238-241).
 func TestWriteToAnAbsentAttributeStaysUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	d, root, _ := readOnlyRig(0x005B, []datatype.AttributeID{0x7777}, datatype.PrivilegeView)

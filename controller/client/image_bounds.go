@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -22,7 +22,7 @@ import (
 // image's heap and its store's rows, not only the values' bytes. Module's
 // own (review II, R2-P3-ctl-dev-02, owner decision 54; R2-P3-dr-ctl-02):
 // matter.js bounds neither what a peer's reports store nor their sum
-// (ClientStructure.ts:582-624, :1122-1168 at db91886c). The value is
+// (ClientStructure.ts:582-624, :1122-1168 at effbe2151). The value is
 // chosen (decision 59), sixteen times the 2 MiB report bound of then;
 // since decision 220 interaction.DefaultMaxReportBytesPerSession is
 // 16 MiB of charged memory, half of this quota.
@@ -162,7 +162,7 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 
 // admit is the attribute data of r the image takes (review II,
 // R2-P3-ctl-dev-02, owner decision 54; module's own, matter.js stores
-// every path a report names, ClientStructure.ts:582-624 at db91886c):
+// every path a report names, ClientStructure.ts:582-624 at effbe2151):
 //
 //   - a path the peer's structure names ([structureNames], judged on the
 //     report's own Descriptor lists where it carries them, else the
@@ -179,7 +179,7 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 // The self-described endpoint is owner decision 342, which narrows decision
 // 54 as decision 57 did: it is the evidence matter.js takes to treat an
 // endpoint a PartsList names as existing (ClientStructure.ts:1507,
-// :1517-1519 at db91886c, #findEndpointsOnTheNode and
+// :1517-1519 at effbe2151, #findEndpointsOnTheNode and
 // #hasReportedDescriptorList), so an aggregator and its devices reported
 // before the root's PartsList names the aggregator are kept and placed once
 // it does (097e5a8da). The quota stays the memory bound.
@@ -429,15 +429,10 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 // the endpoint; a failure is logged.
 func (s *structure) eraseStored(ep datatype.EndpointNumber, clusters []datatype.ClusterID, whole bool) {
 	if whole {
-		if err := s.p.store.EraseEndpoint(s.p.storeIO(), s.p.nodeID, ep); err != nil {
-			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Any("err", err))
-		}
+		s.p.eraseEndpoint(ep)
 		return
 	}
 	for _, id := range clusters {
-		if err := s.p.store.EraseCluster(s.p.storeIO(), s.p.nodeID, ep, id); err != nil {
-			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)),
-				slog.Uint64("cluster", uint64(id)), slog.Any("err", err))
-		}
+		s.p.eraseCluster(ep, id)
 	}
 }

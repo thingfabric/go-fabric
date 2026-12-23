@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclConfigTest.ts at
-// 862ad75f: the production and test-net ledger URLs and the GitHub
+// effbe2151: the production and test-net ledger URLs and the GitHub
 // development-certificate source defaults.
 //
 // matter.js DclConfig is the Go client's BaseURL with the ProductionURL

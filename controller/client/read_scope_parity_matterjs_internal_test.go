@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/action/client/ReadScopeTest.ts
-// at 862ad75f: whether an endpoint and cluster are in scope of a read
+// at effbe2151: whether an endpoint and cluster are in scope of a read
 // (ReadScope; the client's newScope). The Go read's paths are
 // im.ConcreteAttributePath with the wildcard flags; a Read's fabricFilter
 // false is NoFabricFilter.

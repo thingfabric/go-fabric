@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -116,7 +116,7 @@ func TestLiveCommissioningOverBLE(t *testing.T) {
 	f.announceOperational(t, udpAddrOf(t, n), bleNodeID, "node-ble")
 	res, err := f.com.Commission(ctx, commissioner.Options{
 		Fabric: f.fab, Passcode: otaLivePasscode, NodeID: bleNodeID, Channel: ch,
-		OnAttestationFailure: attestation.Accept(), Timeout: 30 * time.Second,
+		OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Timeout: 30 * time.Second,
 	})
 	if err != nil {
 		t.Fatalf("Commission over BLE: %v", err)

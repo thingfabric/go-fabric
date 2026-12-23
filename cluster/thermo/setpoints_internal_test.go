@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo
 
@@ -22,22 +22,22 @@ import (
 // is held here on the function.
 func TestCompanionsMovedNamesTheWrittenSetpoint(t *testing.T) {
 	t.Parallel()
-	st := setpointState{occupHeat: 2500, occupCool: 2700}
-	next := setpointState{occupHeat: 2400, occupCool: 2700}
-	saw := []tdef.SetpointChange{{AttrID: thermoAttrOccupiedCoolingSetpoint, Value: 2700}}
-	got := companionsMoved(thermoAttrOccupiedHeatingSetpoint, st, next, saw, nil)
-	if len(got) != 1 || got[0] != (tdef.SetpointChange{AttrID: thermoAttrOccupiedHeatingSetpoint, Value: 2400}) {
+	st := setpointState{heat: modeSetpoints{occupied: 2500}, cool: modeSetpoints{occupied: 2700}}
+	next := setpointState{heat: modeSetpoints{occupied: 2400}, cool: modeSetpoints{occupied: 2700}}
+	saw := []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}}
+	got := companionsMoved(tdef.AttrOccupiedHeatingSetpoint, st, next, saw, nil)
+	if len(got) != 1 || got[0] != (tdef.SetpointChange{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2400}) {
 		t.Errorf("moved %v, want the written heating setpoint at 2400 alone", got)
 	}
-	if got := companionsMoved(thermoAttrOccupiedHeatingSetpoint, st, st, saw, nil); len(got) != 0 {
+	if got := companionsMoved(tdef.AttrOccupiedHeatingSetpoint, st, st, saw, nil); len(got) != 0 {
 		t.Errorf("moved %v on an unchanged state, want none", got)
 	}
 }
 
 // TestSetpointRaiseLowerDeadbandRefusals: when the companion setpoint
 // cannot be clamped into its limits, Heat and Cool answer INVALID_COMMAND
-// and store nothing — matter.js ThermostatServer.ts:462-464, :484-486
-// (db91886c). The AUTO limit invariants make that state unreachable
+// and store nothing — matter.js ThermostatServer.ts:459-461, :481-483
+// (effbe2151). The AUTO limit invariants make that state unreachable
 // through the server's API, so the limits are set here directly.
 func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {
 	t.Parallel()
@@ -47,22 +47,22 @@ func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {
 		amt   int8
 		spoil func(*ThermostatServer)
 	}{
-		{"Heat: cooling companion above MaxCool", 0, 50, func(s *ThermostatServer) { s.maxCool = 2600 }},
-		{"Cool: heating companion below MinHeat", 1, -20, func(s *ThermostatServer) { s.occupHeat, s.minHeat = 2300, 2300 }},
+		{"Heat: cooling companion above MaxCool", 0, 50, func(s *ThermostatServer) { s.setpoints.cool.max = 2600 }},
+		{"Cool: heating companion below MinHeat", 1, -20, func(s *ThermostatServer) { s.setpoints.heat.occupied, s.setpoints.heat.min = 2300, 2300 }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			s := mustServer(NewThermostat(DefaultThermostatConfig()))
 			c.spoil(s)
-			heat, cool := s.occupHeat, s.occupCool
+			before := s.setpoints
 			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 				tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeEnum(c.mode), Amount: c.amt})
 			var sc im.StatusCodeError
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusInvalidCommand {
 				t.Fatalf("err %v, want INVALID_COMMAND", err)
 			}
-			if s.occupHeat != heat || s.occupCool != cool {
-				t.Errorf("setpoints moved to %d / %d", s.occupHeat, s.occupCool)
+			if s.setpoints != before {
+				t.Errorf("setpoints moved to %+v", s.setpoints)
 			}
 		})
 	}

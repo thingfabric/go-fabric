@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 // Package alarmbase contains one server for the Matter AlarmBase cluster
 // family, instantiated for its three derivations: DishwasherAlarm
@@ -14,24 +14,24 @@
 // DishwasherAlarmServer, RefrigeratorAlarmServer and TemperatureAlarmServer
 // (packages/node/src/behaviors/<name>/<Name>Server.ts) are empty
 // subclasses — so the rules this server adds are connectedhomeip's
-// AlarmBase server at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20
+// AlarmBase server at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9
 // (src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp):
 //
 //   - Supported and Latch are fixed: they are configured once and never
 //     change (alarm-base-server/README.md "Fixed attributes");
 //   - a Mask that is not a subset of Supported is refused; a Mask that no
 //     longer covers State clears the masked-off bits of State, ignoring the
-//     latch (SetMask :34-46);
+//     latch (SetMask, AlarmBaseCluster.cpp:34-46);
 //   - a State that is not a subset of Supported or of Mask is refused; with
 //     the Reset feature, the latched bits of the current State stay set
 //     (SetStateInternal :58-71);
 //   - a State change emits Notify with the bits that became active, those
 //     that became inactive, the new State and the Mask; an unchanged State
-//     emits nothing (:73-81, DishwasherAlarmCluster.cpp:25-37,
+//     emits nothing (AlarmBaseCluster.cpp:73-81, DishwasherAlarmCluster.cpp:25-37,
 //     RefrigeratorAlarmCluster.cpp:25-37);
 //   - Reset: alarms not a subset of Supported answer INVALID_COMMAND, a
 //     host refusal FAILURE; otherwise the alarms are cleared from State,
-//     latch or not (HandleReset :162-175, ResetLatchedAlarms :84-91);
+//     latch or not (HandleReset, AlarmBaseCluster.cpp:162-175, ResetLatchedAlarms, :84-91);
 //   - ModifyEnabledAlarms: a mask not a subset of Supported answers
 //     INVALID_COMMAND, a host refusal FAILURE; otherwise the mask is set as
 //     SetMask sets it (HandleModifyEnabledAlarms :177-190);
@@ -66,7 +66,7 @@ const featureReset = uint32(dwa.FeatureReset)
 // status the error names (a contract.StatusError or an im.StatusCodeError),
 // FAILURE for any other, and changes nothing. A nil Delegate accepts every
 // command, as
-// chip's default implementation does (Delegate.h:63, :82).
+// chip's default implementation does (Delegate.h:63, Delegate.h:82).
 //
 // The server asks it one command at a time: a second Reset or
 // ModifyEnabledAlarms waits until the first one's call returned and its

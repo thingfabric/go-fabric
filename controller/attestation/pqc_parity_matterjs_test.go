@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation_test
 
-// PQC Phase 1, by meaning, after matter.js at 862ad75f:
+// PQC Phase 1, by meaning, after matter.js at effbe2151:
 // packages/general/test/crypto/MlDsaTest.ts (the ML-DSA keys, signatures
 // and RFC 9881 encodings the module reads through crypto/mldsa and
 // crypto/x509) and the PQC cases of
 // packages/protocol/test/certificate/PqcAttestationCertificatesTest.ts
-// (the Annex H certificates of PqcAnnexHCertificates.ts, copied verbatim
-// into testdata/pqc-annex-h, and chains under ML-DSA roots).
+// (example certificates, minted here by pqc_examples_test.go, and chains
+// under ML-DSA roots). TestPqcAnnexHCertificatesParityMatterJS runs the
+// cases again over matter.js's own examples.
 //
 // PQC Phase 1 is a forward feature, off unless internal/forward switches
 // it on. The tests that switch it on run sequentially and switch it off
@@ -26,11 +27,8 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
-	"encoding/pem"
 	"errors"
 	"math/big"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -39,131 +37,25 @@ import (
 	"thingfabric.dev/go-fabric/internal/forward"
 )
 
-// annexH reads one Annex H certificate of testdata/pqc-annex-h.
-func annexH(t *testing.T, name string) *x509.Certificate {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join("testdata", "pqc-annex-h", name+".pem"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	block, _ := pem.Decode(b)
-	if block == nil {
-		t.Fatalf("%s: no PEM", name)
-	}
-	c, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		t.Fatalf("%s: %v", name, err)
-	}
-	return c
-}
-
-// The Annex H certificates (PqcAnnexHCertificates.ts:13-814): kind, key
-// algorithm, signature algorithm, issuer.
-var annexHCerts = []struct {
-	name, kind string
-	key        attestation.KeyAlgorithm
-	sig        x509.SignatureAlgorithm
-	issuer     string
-}{
-	{"paaMlDsa65", "PAA", attestation.KeyMLDSA65, x509.MLDSA65, "paaMlDsa65"},
-	{"paaMlDsa44", "PAA", attestation.KeyMLDSA44, x509.MLDSA44, "paaMlDsa44"},
-	{"paiMlDsa65ByPaaMlDsa65", "PAI", attestation.KeyMLDSA65, x509.MLDSA65, "paaMlDsa65"},
-	{"paiMlDsa44ByPaaMlDsa65", "PAI", attestation.KeyMLDSA44, x509.MLDSA65, "paaMlDsa65"},
-	{"paiEcdsaByPaaMlDsa65", "PAI", attestation.KeyECDSAP256, x509.MLDSA65, "paaMlDsa65"},
-	{"paiMlDsa44ByPaaMlDsa44", "PAI", attestation.KeyMLDSA44, x509.MLDSA44, "paaMlDsa44"},
-	{"paiEcdsaByPaaMlDsa44", "PAI", attestation.KeyECDSAP256, x509.MLDSA44, "paaMlDsa44"},
-	{"dacByPaiMlDsa65", "DAC", attestation.KeyECDSAP256, x509.MLDSA65, "paiMlDsa65ByPaaMlDsa65"},
-	{"dacByPaiMlDsa44", "DAC", attestation.KeyECDSAP256, x509.MLDSA44, "paiMlDsa44ByPaaMlDsa65"},
-}
+// pqcCerts is a set of the nine certificates of [attestation.PQCExamples]:
+// the ones this package mints, or matter.js's.
+type pqcCerts func(t *testing.T, name string) *x509.Certificate
 
 // TestMlDsa covers MlDsaTest.ts's cases about keys, signatures and
 // encodings.
 func TestMlDsa(t *testing.T) {
 	defer forward.Enable(forward.PQCPhase1)()
-	t.Run("resolves the RFC 9881 algorithm OIDs and names the signature algorithm of every Annex H certificate", func(t *testing.T) {
-		// :116-128.
-		for _, a := range annexHCerts {
-			c := annexH(t, a.name)
-			if alg, err := attestation.KeyAlgorithmOf(c); err != nil || alg != a.key {
-				t.Fatalf("%s: key %v (%v), want %v", a.name, alg, err, a.key)
-			}
-			if c.SignatureAlgorithm != a.sig {
-				t.Fatalf("%s: signature %v, want %v", a.name, c.SignatureAlgorithm, a.sig)
-			}
-		}
-	})
-	for _, name := range []string{"paaMlDsa44", "paaMlDsa65"} {
-		t.Run("decodes and re-encodes the "+name+" SubjectPublicKeyInfo byte for byte", func(t *testing.T) {
-			// :130-137.
-			c := annexH(t, name)
-			der, err := x509.MarshalPKIXPublicKey(c.PublicKey)
-			if err != nil || !bytes.Equal(der, c.RawSubjectPublicKeyInfo) {
-				t.Fatalf("re-encoding differs (%v)", err)
-			}
-		})
-	}
-	t.Run("rejects a SubjectPublicKeyInfo", func(t *testing.T) {
-		// :139-188: trailing data, a truncated key, parameters.
-		spki := annexH(t, "paaMlDsa44").RawSubjectPublicKeyInfo
-		for name, bad := range map[string][]byte{
-			"with trailing data": append(bytes.Clone(spki), 0),
-			"truncated":          spki[:len(spki)-1],
-		} {
-			if _, err := x509.ParsePKIXPublicKey(bad); err == nil {
-				t.Fatalf("%s: accepted", name)
-			}
-		}
-	})
+	pqcMlDsaCertCases(t, attestation.PQCExample)
 	t.Run("refuses to encode a public key of the wrong length", func(t *testing.T) {
-		// :190-194 and "rejects a public key of the wrong length"
+		// MlDsaTest.ts:190-194 and "rejects a public key of the wrong length"
 		// (:268-274).
 		if _, err := mldsa.NewPublicKey(mldsa.MLDSA44(), make([]byte, 1311)); err == nil {
 			t.Fatal("a 1311-byte ML-DSA-44 key was accepted")
 		}
 	})
-	for _, a := range annexHCerts {
-		t.Run("verifies the Annex H "+a.name+" signature with the "+a.issuer+" key", func(t *testing.T) {
-			// :196-211.
-			if err := attestation.VerifyIssuedBy(annexH(t, a.name), annexH(t, a.issuer)); err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
-	t.Run("rejects a signature with one bit flipped", func(t *testing.T) {
-		// :213-220.
-		c := annexH(t, "paiMlDsa65ByPaaMlDsa65")
-		bad := *c
-		bad.Signature = bytes.Clone(c.Signature)
-		bad.Signature[10] ^= 1
-		if err := attestation.VerifyIssuedBy(&bad, annexH(t, "paaMlDsa65")); err == nil {
-			t.Fatal("a flipped signature verified")
-		}
-	})
-	t.Run("rejects a tampered certificate body", func(t *testing.T) {
-		// :222-229.
-		c := annexH(t, "paiMlDsa65ByPaaMlDsa65")
-		bad := *c
-		bad.RawTBSCertificate = bytes.Clone(c.RawTBSCertificate)
-		bad.RawTBSCertificate[len(bad.RawTBSCertificate)-1] ^= 1
-		if err := attestation.VerifyIssuedBy(&bad, annexH(t, "paaMlDsa65")); err == nil {
-			t.Fatal("a tampered body verified")
-		}
-	})
-	t.Run("rejects a signature checked against another key of the same parameter set", func(t *testing.T) {
-		// :231-238: the ML-DSA-65 PAI is no signer of the PAA.
-		if err := attestation.VerifyIssuedBy(annexH(t, "paiMlDsa65ByPaaMlDsa65"), annexH(t, "paiMlDsa65ByPaaMlDsa65")); err == nil {
-			t.Fatal("verified with another ML-DSA-65 key")
-		}
-	})
-	t.Run("rejects a signature of the other parameter set's length", func(t *testing.T) {
-		// :240-247: an ML-DSA-65 signature checked by an ML-DSA-44 key.
-		if err := attestation.VerifyIssuedBy(annexH(t, "paiMlDsa65ByPaaMlDsa65"), annexH(t, "paaMlDsa44")); err == nil {
-			t.Fatal("an ML-DSA-65 signature verified with an ML-DSA-44 key")
-		}
-	})
 	for _, params := range []mldsa.Parameters{mldsa.MLDSA44(), mldsa.MLDSA65()} {
 		t.Run("signs and verifies with a generated "+params.String()+" key", func(t *testing.T) {
-			// :248-259: a certificate the generated key signs verifies.
+			// MlDsaTest.ts:249-259: a certificate the generated key signs verifies.
 			key, err := mldsa.GenerateKey(params)
 			if err != nil {
 				t.Fatal(err)
@@ -175,9 +67,89 @@ func TestMlDsa(t *testing.T) {
 		})
 	}
 	t.Run("rejects a private key seed of the wrong length", func(t *testing.T) {
-		// :285-293.
+		// MlDsaTest.ts:285-293.
 		if _, err := mldsa.NewPrivateKey(mldsa.MLDSA44(), make([]byte, 31)); err == nil {
 			t.Fatal("a 31-byte seed was accepted")
+		}
+	})
+}
+
+// pqcMlDsaCertCases are TestMlDsa's cases over the certificates of certs,
+// with PQC Phase 1 on.
+func pqcMlDsaCertCases(t *testing.T, certs pqcCerts) {
+	t.Helper()
+	t.Run("resolves the RFC 9881 algorithm OIDs and names the signature algorithm of every example certificate", func(t *testing.T) {
+		// MlDsaTest.ts:116-128.
+		for _, a := range attestation.PQCExamples {
+			c := certs(t, a.Name)
+			if alg, err := attestation.KeyAlgorithmOf(c); err != nil || alg != a.Key {
+				t.Fatalf("%s: key %v (%v), want %v", a.Name, alg, err, a.Key)
+			}
+			if c.SignatureAlgorithm != a.Sig {
+				t.Fatalf("%s: signature %v, want %v", a.Name, c.SignatureAlgorithm, a.Sig)
+			}
+		}
+	})
+	for _, name := range []string{"paaMlDsa44", "paaMlDsa65"} {
+		t.Run("decodes and re-encodes the "+name+" SubjectPublicKeyInfo byte for byte", func(t *testing.T) {
+			// MlDsaTest.ts:130-137.
+			c := certs(t, name)
+			der, err := x509.MarshalPKIXPublicKey(c.PublicKey)
+			if err != nil || !bytes.Equal(der, c.RawSubjectPublicKeyInfo) {
+				t.Fatalf("re-encoding differs (%v)", err)
+			}
+		})
+	}
+	t.Run("rejects a SubjectPublicKeyInfo", func(t *testing.T) {
+		// MlDsaTest.ts:139-188: trailing data, a truncated key, parameters.
+		spki := certs(t, "paaMlDsa44").RawSubjectPublicKeyInfo
+		for name, bad := range map[string][]byte{
+			"with trailing data": append(bytes.Clone(spki), 0),
+			"truncated":          spki[:len(spki)-1],
+		} {
+			if _, err := x509.ParsePKIXPublicKey(bad); err == nil {
+				t.Fatalf("%s: accepted", name)
+			}
+		}
+	})
+	for _, a := range attestation.PQCExamples {
+		t.Run("verifies the "+a.Name+" signature with the "+a.Issuer+" key", func(t *testing.T) {
+			// MlDsaTest.ts:196-211.
+			if err := attestation.VerifyIssuedBy(certs(t, a.Name), certs(t, a.Issuer)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	t.Run("rejects a signature with one bit flipped", func(t *testing.T) {
+		// MlDsaTest.ts:213-220.
+		c := certs(t, "paiMlDsa65ByPaaMlDsa65")
+		bad := *c
+		bad.Signature = bytes.Clone(c.Signature)
+		bad.Signature[10] ^= 1
+		if err := attestation.VerifyIssuedBy(&bad, certs(t, "paaMlDsa65")); err == nil {
+			t.Fatal("a flipped signature verified")
+		}
+	})
+	t.Run("rejects a tampered certificate body", func(t *testing.T) {
+		// MlDsaTest.ts:222-229.
+		c := certs(t, "paiMlDsa65ByPaaMlDsa65")
+		bad := *c
+		bad.RawTBSCertificate = bytes.Clone(c.RawTBSCertificate)
+		bad.RawTBSCertificate[len(bad.RawTBSCertificate)-1] ^= 1
+		if err := attestation.VerifyIssuedBy(&bad, certs(t, "paaMlDsa65")); err == nil {
+			t.Fatal("a tampered body verified")
+		}
+	})
+	t.Run("rejects a signature checked against another key of the same parameter set", func(t *testing.T) {
+		// MlDsaTest.ts:231-238: the ML-DSA-65 PAI is no signer of the PAA.
+		if err := attestation.VerifyIssuedBy(certs(t, "paiMlDsa65ByPaaMlDsa65"), certs(t, "paiMlDsa65ByPaaMlDsa65")); err == nil {
+			t.Fatal("verified with another ML-DSA-65 key")
+		}
+	})
+	t.Run("rejects a signature of the other parameter set's length", func(t *testing.T) {
+		// MlDsaTest.ts:240-247: an ML-DSA-65 signature checked by an ML-DSA-44 key.
+		if err := attestation.VerifyIssuedBy(certs(t, "paiMlDsa65ByPaaMlDsa65"), certs(t, "paaMlDsa44")); err == nil {
+			t.Fatal("an ML-DSA-65 signature verified with an ML-DSA-44 key")
 		}
 	})
 }
@@ -279,8 +251,7 @@ func pqcFixture(t *testing.T, paaAlg, paiAlg attestation.KeyAlgorithm, paiSigner
 	_, _ = rand.Read(challenge)
 	_, _ = rand.Read(nonce)
 	el := elements(t, buildCD(t, defaultCD()), nonce)
-	store := attestation.TestStore()
-	store.PAAs = []attestation.PAA{{DER: paa.Raw}}
+	store := roots(true, attestation.PAA{DER: paa.Raw})
 	return fixture{
 		ctx: attestation.Context{Challenge: challenge, Store: store},
 		data: attestation.Data{
@@ -294,35 +265,15 @@ func pqcFixture(t *testing.T, paaAlg, paiAlg attestation.KeyAlgorithm, paiSigner
 // "Annex H examples" and "device attestation" PQC cases.
 func TestPqcAttestationChains(t *testing.T) {
 	defer forward.Enable(forward.PQCPhase1)()
-	t.Run("verifies a PAA's self-signature", func(t *testing.T) {
-		// :116-119.
-		for _, n := range []string{"paaMlDsa44", "paaMlDsa65"} {
-			if err := attestation.VerifyIssuedBy(annexH(t, n), annexH(t, n)); err != nil {
-				t.Fatalf("%s: %v", n, err)
-			}
-		}
-	})
-	t.Run("rejects an ML-DSA issuer key for an ECDSA signature", func(t *testing.T) {
-		// :136-144: an ECDSA-signed certificate checked with an ML-DSA key.
-		ecPAA := pqcCert(t, "PAA", nil, pqcKey(t, attestation.KeyECDSAP256))
-		if err := attestation.VerifyIssuedBy(ecPAA, annexH(t, "paaMlDsa65")); err == nil {
-			t.Fatal("an ECDSA signature verified with an ML-DSA key")
-		}
-	})
-	t.Run("rejects an issuer key of another algorithm", func(t *testing.T) {
-		// :121-134: an ML-DSA signature checked with an EC key.
-		if err := attestation.VerifyIssuedBy(annexH(t, "paiEcdsaByPaaMlDsa65"), annexH(t, "paiEcdsaByPaaMlDsa65")); err == nil {
-			t.Fatal("an ML-DSA signature verified with an EC key")
-		}
-	})
+	pqcIssuerKeyCases(t, attestation.PQCExample)
 	t.Run("rejects an ML-DSA key in a DAC", func(t *testing.T) {
-		// :154-156: a DAC with an ML-DSA key is unparseable.
+		// PqcAttestationCertificatesTest.ts:154-156: a DAC with an ML-DSA key is unparseable.
 		f := pqcFixture(t, attestation.KeyMLDSA65, attestation.KeyMLDSA65, nil)
 		f.data.DAC = f.data.PAI
 		davReject(t, f, attestation.CertificateUnparseable, "EC P-256")
 	})
 	t.Run("accepts a chain under an ML-DSA PAA and PAI", func(t *testing.T) {
-		// :583-597.
+		// PqcAttestationCertificatesTest.ts:582-596.
 		for _, l := range []struct{ paa, pai attestation.KeyAlgorithm }{
 			{attestation.KeyMLDSA65, attestation.KeyMLDSA65},
 			{attestation.KeyMLDSA65, attestation.KeyMLDSA44},
@@ -338,18 +289,18 @@ func TestPqcAttestationChains(t *testing.T) {
 		{attestation.KeyECDSAP256, attestation.KeyMLDSA44},
 	} {
 		t.Run("rejects a "+string(l.pai)+" PAI under a "+string(l.paa)+" PAA", func(t *testing.T) {
-			// :599-605: the PAI stronger than its PAA (mayIssue).
-			davReject(t, pqcFixture(t, l.paa, l.pai, nil), attestation.CertificateChainInvalid, "stronger than")
+			// PqcAttestationCertificatesTest.ts:598-604: the PAI stronger than its PAA (mayIssue).
+			davReject(t, pqcFixture(t, l.paa, l.pai, nil), attestation.CertificateChainInvalid, "can vouch for")
 		})
 	}
 	t.Run("rejects a PAI the trusted ML-DSA PAA did not sign", func(t *testing.T) {
-		// :607-617.
+		// PqcAttestationCertificatesTest.ts:606-616.
 		davReject(t, pqcFixture(t, attestation.KeyMLDSA65, attestation.KeyMLDSA65, pqcKey(t, attestation.KeyMLDSA65)),
 			attestation.CertificateChainInvalid, "PAI signature verification failed")
 	})
 	t.Run("keeps a traditional certificate bound to 600 bytes", func(t *testing.T) {
 		// "rejects a traditional attestation certificate larger than 600
-		// bytes" (:343-361), PQC Phase 1 on: an ECDSA PAI above 600 bytes.
+		// bytes" (PqcAttestationCertificatesTest.ts:343-361), PQC Phase 1 on: an ECDSA PAI above 600 bytes.
 		f := pqcFixture(t, attestation.KeyECDSAP256, attestation.KeyECDSAP256, nil)
 		key := pqcKey(t, attestation.KeyECDSAP256)
 		tmpl := &x509.Certificate{
@@ -364,41 +315,74 @@ func TestPqcAttestationChains(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.data.PAI = der
-		davReject(t, f, attestation.CertificateUnparseable, "600 byte limit")
+		davReject(t, f, attestation.CertificateUnparseable, "at most 600$")
+	})
+}
+
+// pqcIssuerKeyCases are TestPqcAttestationChains' cases over the
+// certificates of certs, with PQC Phase 1 on.
+func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
+	t.Helper()
+	t.Run("verifies a PAA's self-signature", func(t *testing.T) {
+		// PqcAttestationCertificatesTest.ts:116-119.
+		for _, n := range []string{"paaMlDsa44", "paaMlDsa65"} {
+			if err := attestation.VerifyIssuedBy(certs(t, n), certs(t, n)); err != nil {
+				t.Fatalf("%s: %v", n, err)
+			}
+		}
+	})
+	t.Run("rejects an ML-DSA issuer key for an ECDSA signature", func(t *testing.T) {
+		// PqcAttestationCertificatesTest.ts:136-144: an ECDSA-signed certificate checked with an ML-DSA key.
+		ecPAA := pqcCert(t, "PAA", nil, pqcKey(t, attestation.KeyECDSAP256))
+		if err := attestation.VerifyIssuedBy(ecPAA, certs(t, "paaMlDsa65")); err == nil {
+			t.Fatal("an ECDSA signature verified with an ML-DSA key")
+		}
+	})
+	t.Run("rejects an issuer key of another algorithm", func(t *testing.T) {
+		// PqcAttestationCertificatesTest.ts:121-134: an ML-DSA signature checked with an EC key.
+		if err := attestation.VerifyIssuedBy(certs(t, "paiEcdsaByPaaMlDsa65"), certs(t, "paiEcdsaByPaaMlDsa65")); err == nil {
+			t.Fatal("an ML-DSA signature verified with an EC key")
+		}
 	})
 }
 
 // TestPqcAttestationFeatureOff covers the describe "PQC Phase 1
 // attestation certificates while forward Matter features are off"
-// (:619-680): every Annex H certificate and a chain under ML-DSA roots are
+// (PqcAttestationCertificatesTest.ts:618): every example certificate and a chain under ML-DSA roots are
 // refused.
 func TestPqcAttestationFeatureOff(t *testing.T) {
 	if forward.Enabled(forward.PQCPhase1) {
 		t.Fatal("PQC Phase 1 is on outside the tests that enable it")
 	}
-	for _, a := range annexHCerts {
-		t.Run("rejects "+a.name, func(t *testing.T) {
-			c := annexH(t, a.name)
-			if err := attestation.VerifyIssuedBy(c, annexH(t, a.issuer)); !errors.Is(err, attestation.ErrMLDSAAttestationDisabled) {
-				t.Fatalf("err %v, want ErrMLDSAAttestationDisabled", err)
-			}
-		})
-	}
+	pqcFeatureOffCases(t, attestation.PQCExample)
 	restore := forward.Enable(forward.PQCPhase1)
 	f := pqcFixture(t, attestation.KeyMLDSA65, attestation.KeyMLDSA44, nil)
 	restore()
 	t.Run("does not validate a device chain of an ML-DSA-44 PAI under an ML-DSA-65 PAA", func(t *testing.T) {
-		davReject(t, f, attestation.CertificateUnparseable, "PQC Phase 1 is not enabled")
+		davReject(t, f, attestation.CertificateUnparseable, "while PQC Phase 1 is off")
 	})
 }
 
+// pqcFeatureOffCases: every certificate of certs is refused while PQC
+// Phase 1 is off.
+func pqcFeatureOffCases(t *testing.T, certs pqcCerts) {
+	t.Helper()
+	for _, a := range attestation.PQCExamples {
+		t.Run("rejects "+a.Name, func(t *testing.T) {
+			if err := attestation.VerifyIssuedBy(certs(t, a.Name), certs(t, a.Issuer)); !errors.Is(err, attestation.ErrMLDSAAttestationDisabled) {
+				t.Fatalf("err %v, want ErrMLDSAAttestationDisabled", err)
+			}
+		})
+	}
+}
+
 // TestCertificatesPQCSizeLimit: "rejects a DER attestation certificate
-// larger than the PQC limit before parsing" (CertificatesTest.ts:698): a
+// larger than the PQC limit before parsing" (CertificatesTest.ts:738): a
 // DAC above MAX_PQC_DER_CERTIFICATE_SIZE (10240 bytes, kinds/common.ts:19)
 // is refused by its size, before it is parsed.
 func TestCertificatesPQCSizeLimit(t *testing.T) {
 	t.Parallel()
 	f := davFixture(t)
 	f.data.DAC = make([]byte, 10241)
-	davReject(t, f, attestation.CertificateUnparseable, "10240 byte limit")
+	davReject(t, f, attestation.CertificateUnparseable, "at most 10240$")
 }

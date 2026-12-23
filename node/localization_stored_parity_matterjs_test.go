@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -26,7 +26,7 @@ import (
 )
 
 // The stored-value cases of matter.js's three localization server tests
-// (all at db91886c, #4901): a value a controller wrote is stored, the
+// (all at effbe2151, #4901): a value a controller wrote is stored, the
 // node restarts with a list that no longer holds it, and the server starts
 // with a supported value, with one warning. In matter.js the stored value
 // is the server's state at initialize, which replaces it
@@ -154,7 +154,7 @@ func localizationRun(t *testing.T, st store.Port, eps *epmem.Store, locales []st
 // stored-value cases of matter.js's describe
 // "LocalizationConfigurationServer"
 // (packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts
-// :152-169, :171-186 at db91886c). matter.js's detected locale is en-US
+// :152-169, :171-186 at effbe2151). matter.js's detected locale is en-US
 // (EnglishServer :16-21); the node has no detection, its start value is
 // the first of Config.Locales, which is en-US in the first case and the
 // list's first in the second, where matter.js takes the first because the
@@ -201,7 +201,7 @@ func TestLocalizationConfigurationStoredParityMatterJS(t *testing.T) {
 // TestUnitLocalizationStoredParityMatterJS ports the stored-value case of
 // matter.js's describe "UnitLocalizationServer"
 // (packages/node/test/behaviors/unit-localization/UnitLocalizationServerTest.ts
-// :153-170 at db91886c): Fahrenheit stored, the list [Kelvin, Celsius],
+// :153-170 at effbe2151): Fahrenheit stored, the list [Kelvin, Celsius],
 // the start Celsius (UnitLocalizationServer.ts:29-31). The node's list is
 // [Celsius, Fahrenheit] always, so the stored unit the list lacks is
 // Kelvin, put into the store under the key the first run's write of
@@ -240,7 +240,7 @@ func TestUnitLocalizationStoredParityMatterJS(t *testing.T) {
 // TestTimeFormatLocalizationStoredParityMatterJS ports the stored-value
 // case of matter.js's describe "TimeFormatLocalizationServer"
 // (packages/node/test/behaviors/time-format-localization/TimeFormatLocalizationServerTest.ts
-// :241-260 at db91886c): Buddhist stored, the list [Gregorian, Chinese],
+// :241-260 at effbe2151): Buddhist stored, the list [Gregorian, Chinese],
 // the start the detected Gregorian (TimeFormatLocalizationServer.ts:34-35).
 // The case runs on the node's start without Config.TimeFormat, whose
 // list is [Gregorian] (node/config.go TimeFormatConfig.core), so

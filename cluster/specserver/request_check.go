@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -29,8 +29,8 @@ import (
 //
 // A nil payload is judged as a request without fields: a mandatory field
 // is missing (matter.js validates `data ?? {}`,
-// packages/node/src/node/integration/ProtocolService.ts:624-625 at
-// db91886c). A command the definition does not state, a command without
+// packages/node/src/node/integration/ProtocolService.ts:617-618 at
+// effbe2151). A command the definition does not state, a command without
 // fields, and a payload whose Go type does not carry every field the
 // definition states (a hand-written decoder's own form) are not judged.
 // It is the request's twin of the response check [Server.MatterInvoke]
@@ -46,7 +46,7 @@ func (i *Elements) CheckRequest(cmdID datatype.CommandID, fields any, peers Sibl
 // request: with all, every one of every field, in the order matter.js
 // records them (matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:375-509 at
-// db91886c, under a ValidationLocation.errors collector); else the first
+// effbe2151, under a ValidationLocation.errors collector); else the first
 // alone.
 func (i *Elements) requestErrors(cmdID datatype.CommandID, fields any, peers Siblings, all bool) []error {
 	cmd, rv, ok := i.requestOf(cmdID, fields)
@@ -158,11 +158,12 @@ func enumListAdmits(t spec.Type, c spec.Constraint, v uint64) bool {
 // fields; a payload not in the definition's generated form (a hand-written
 // reader's) is not judged. nil for a nil def.
 //
-// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:347-350
-// at db91886c (the gate bound to each command of the per-endpoint cluster
+// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:340-343
+// at effbe2151 (the gate bound to each command of the per-endpoint cluster
 // state, reached only from
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:316, :358) and
-// :671-705 (invokeCommand's gate).
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:316 and
+// CommandInvokeResponse.ts:358) and ProtocolService.ts:634-698
+// (invokeCommand with its gate).
 func CheckRequest(ctx context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, fields any, peers Siblings) error {
 	if def == nil {
 		return nil
@@ -183,10 +184,10 @@ func CheckRequest(ctx context.Context, def *spec.Cluster, features uint32, cmdID
 // hand-written definition states a Refusal for a command whose requests
 // the gate is to refuse.
 //
-// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:671-705
-// at db91886c (the gate in invokeCommand, :641-797: the errors collected :675-689, then
-// onValidationError(errors[0]) :693-694, a thrown UnknownEnumValueError
-// :692, :695-696, else a warning :697-702).
+// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:664-698
+// at effbe2151 (the gate in invokeCommand, :634-790: the errors collected :668-682, then
+// onValidationError(errors[0]) :686-687, a thrown UnknownEnumValueError
+// :685, :688-689, else a warning :690-695).
 func (i *Elements) admitRequest(ctx context.Context, cmdID datatype.CommandID, fields any, peers Siblings) error {
 	cmd := i.def.Command(cmdID, spec.Request)
 	if cmd == nil {

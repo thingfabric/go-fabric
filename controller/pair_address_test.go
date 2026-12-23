@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -39,7 +39,7 @@ func TestPairByAddress(t *testing.T) {
 		if found, err = c.DiscoverWith(ctx, discovery.ByLongDiscriminator(dev.Discriminator()), 2*time.Second, controller.DiscoverOptions{First: true}); err != nil {
 			return err
 		}
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Accept()})
+		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair by address: %v", err)

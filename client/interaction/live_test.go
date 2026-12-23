@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package interaction_test
 
@@ -111,7 +111,7 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 			},
 		},
 		Controller: fabrictest.ControllerOptions{FabricID: liveFabricID, NodeID: liveController, Label: "live", Logger: regLog},
-		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Accept() }},
+		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Policy{On: attestation.Accept} }},
 	})
 	lv := &live{site: site, pair: pair, reg: fabrictestseam.ControllerOf(pair.Controller).Subscriptions(), peer: fabrictestseam.PairOf(pair).Peer(), c: fabrictestseam.PairOf(pair).Interaction()}
 	ep, ok := pair.Device.EndpointOf("plug:1")
@@ -345,7 +345,7 @@ func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	err := lv.run(context.Background(), func(ctx context.Context) error {
 		var err error
 		sub, err = lv.c.Subscribe(ctx, interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{lv.onOff()}, Sustain: true, MaxIntervalCeiling: interaction.Interval(time.Minute),
+			Attributes: []im.ConcreteAttributePath{lv.onOff()}, Sustain: &interaction.SustainOptions{}, MaxIntervalCeiling: interaction.Interval(time.Minute),
 			Updated: func(_ context.Context, r *interaction.Report) error { reports <- r; return nil },
 		})
 		return err
@@ -371,8 +371,8 @@ func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	// establishes the resumed session — handing it to the peer — once it
 	// read the initiator's Success on the handshake's exchange
 	// (client/handshake/server.go resume: nextMessage, completeEstablishmentOf,
-	// handOver; CaseServer.ts:204-206, SessionManager.ts:1274-1280,
-	// PeerSet.ts:104-110 at db91886c). The report travels on the new session,
+	// handOver; CaseServer.ts:213-215, SessionManager.ts:1274-1280,
+	// PeerSet.ts:104-110 at effbe2151). The report travels on the new session,
 	// which is routed while it establishes (NodeSession.ts:223-225), and the
 	// controller serves the unsecured session and each secure session on
 	// their own ordered queues (transport/message SessionOrderKey,

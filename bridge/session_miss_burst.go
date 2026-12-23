@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -17,8 +17,9 @@ import (
 // MTRDeviceController retains its CHIP SecureSession and keeps
 // retransmitting MRP frames on the now-closed session-id until the
 // phone reboots. The wire behaviour (silent drop) matches matter.js
-// and chip; the burst log just makes the failure mode self-diagnosing
-// for an operator watching the daemon.
+// (ExchangeManager.ts:333-341 at effbe2151) and chip
+// (src/transport/SessionManager.cpp:978 at 043d5633); the burst log just makes
+// the failure mode self-diagnosing for an operator watching the daemon.
 //
 // Contract: [record] returns true the first time a given session-id
 // crosses the burst threshold within the rolling window, and once
@@ -56,7 +57,7 @@ const (
 	// sessionMissBurstThreshold is the miss count within a single
 	// rolling window that triggers the INFO promotion. 8 is high
 	// enough to ignore a single MRP retransmit clutch (which caps at
-	// 4 retries per Matter §4.11.2.1) and low enough to surface a
+	// 4 retries per Matter §4.12.8) and low enough to surface a
 	// genuinely wedged controller within seconds.
 	sessionMissBurstThreshold uint32 = 8
 	// sessionMissBurstWindow is the rolling window over which the

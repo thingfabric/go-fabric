@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -20,7 +20,7 @@ import (
 // session to the node of the fabric ([Node.Peers]) and one read of the
 // paths — as connectedhomeip's time client reads it over the session
 // CASESessionManager finds or establishes
-// (TimeSynchronizationCluster.cpp:401-428, :525-539 at 6170af84). The
+// (TimeSynchronizationCluster.cpp:401-428, :527-541 at 043d5633). The
 // node attaches it to the root TimeSynchronization
 // ([mattercore.TimeSynchronization.AttachTimePeerReader]) while
 // [Config].Client is on, as it mounts its [commissionerReach].

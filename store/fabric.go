@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -31,14 +31,14 @@ type FabricRecord struct {
 	// RootPublicKey is the trust anchor — the issuing root CA public
 	// key in uncompressed P-256 form (65 bytes, 0x04 prefix). Cached
 	// alongside RootCert so the CASE sigma key lookup +
-	// CompressedFabricID HKDF (Matter §4.13.2.4) can skip the cert
+	// CompressedFabricID HKDF (Matter §4.3.2.2) can skip the cert
 	// decode on every Sigma1.
 	RootPublicKey []byte
 	// RootCert is the full Matter Certificate TLV envelope received via
-	// AddTrustedRootCertificate (Matter §11.18.7.12). Mirrors matter.js
-	// `Fabric.rootCert` (Fabric.ts:70 at db91886c); served verbatim as
+	// AddTrustedRootCertificate (Matter §11.18.6.13). Mirrors matter.js
+	// `Fabric.rootCert` (Fabric.ts:70 at effbe2151); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
-	// (matter.js OperationalCredentialsServer.ts:471-473). Apple Home
+	// (matter.js OperationalCredentialsServer.ts:472-474). Apple Home
 	// validates every entry as a Matter Certificate TLV and silently
 	// drops the entire ReportData stream on schema mismatch.
 	//
@@ -54,7 +54,7 @@ type FabricRecord struct {
 	// Matter spec; not enforced here — that's a cluster-server concern).
 	Label string
 	// CompressedID is the 8-byte compressed fabric identifier
-	// (HKDF over RootPublicKey + FabricID per §4.13.2.4).
+	// (HKDF over RootPublicKey + FabricID per §4.3.2.2).
 	CompressedID [8]byte
 	// Pending is the row's commit state. [Fabrics.AddFabric] takes
 	// [FabricCommitted] or [FabricPendingAdd]; afterwards only
@@ -63,7 +63,7 @@ type FabricRecord struct {
 	// no difference.
 	Pending FabricPending
 	// VIDVerificationStatement and VVSC are the fabric's vendor ID
-	// verification data (SetVIDVerificationStatement, Matter §11.18.6.17);
+	// verification data (SetVIDVerificationStatement, Matter §11.18.6.14);
 	// nil is none, and an empty slice is stored as none and read back nil.
 	VIDVerificationStatement []byte
 	VVSC                     []byte
@@ -160,11 +160,11 @@ func (p FabricPending) String() string {
 // (and the insert fails on collision).
 //
 // Returns the assigned fabric_index. Returns [ErrFabricExhausted] when
-// no free slot exists.
+// no free slot exists. The allocation skips held ([Fabrics].AddFabric).
 //
 // Index allocation follows the matter.js FabricManager #nextFabricIndex
 // monotonic-counter strategy (FabricManager.ts:207-208, :223-228 at
-// db91886c): a persisted counter advances after each successful AddFabric so
+// effbe2151): a persisted counter advances after each successful AddFabric so
 // a freshly-removed index is not immediately reused — Apple Home caches
 // fabric metadata by fabricIndex and may conflate old and new entries on
 // rapid re-use. Falls back to the lowest-free-slot scan when the counter
@@ -172,7 +172,7 @@ func (p FabricPending) String() string {
 // transaction's first statement writes it to take the write lock, so a
 // database without it ([Apply] creates it) fails the call (review II,
 // R2-P7-sec-03).
-func (s *Store) AddFabric(ctx context.Context, rec FabricRecord) (datatype.FabricIndex, error) {
+func (s *Store) AddFabric(ctx context.Context, rec FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	if err := insertablePending(rec.Pending); err != nil {
 		return 0, err
 	}
@@ -196,10 +196,10 @@ func (s *Store) AddFabric(ctx context.Context, rec FabricRecord) (datatype.Fabri
 		// when it returns the same index as an occupied slot (first call
 		// after migration-013, or if the counter points at an occupied
 		// slot due to manual inserts).
-		candidate, cErr := nextFabricIndexFromCounter(ctx, tx)
+		candidate, cErr := nextFabricIndexFromCounter(ctx, tx, held)
 		if cErr != nil {
 			// Counter read failed — fall back to scan.
-			candidate, cErr = nextFreeFabricIndex(ctx, tx)
+			candidate, cErr = nextFreeFabricIndex(ctx, tx, held)
 			if cErr != nil {
 				return 0, cErr
 			}
@@ -245,7 +245,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			}
 			_ = rows.Close()
 		}
-		_ = bumpNextFabricIndex(ctx, tx, occupied)
+		_ = bumpNextFabricIndex(ctx, tx, idx, occupied)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -318,7 +318,7 @@ WHERE fabric_index = ?`, label, fabricIndex)
 // fabric; the stored row must follow so destinationID resolution and
 // the operational mDNS instance name (<compressedID>-<nodeID>) match
 // the new certificate. Mirrors matter.js Fabric.ts:588-605, :638-646
-// at db91886c lifting nodeId from the new NOC into the rebuilt
+// at effbe2151 lifting nodeId from the new NOC into the rebuilt
 // fabric. Returns [ErrFabricNotFound] when no row exists.
 func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	res, err := s.db.ExecContext(ctx, `
@@ -785,10 +785,10 @@ func (s *Store) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricInd
 // nextFabricIndexFromCounter reads the persisted next_fabric_index counter
 // from matter_metadata and verifies the candidate is actually free. If the
 // counter points at an occupied slot it advances until it finds a free one.
-// Returns [ErrFabricExhausted] when all 254 slots are taken.
-// Mirrors matter.js FabricManager.ts:207-208 at db91886c — allocate from
+// Returns [ErrFabricExhausted] when all 254 slots are taken or held.
+// Mirrors matter.js FabricManager.ts:207-208 at effbe2151 — allocate from
 // #nextFabricIndex then bump.
-func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex, error) {
+func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx, held []datatype.FabricIndex) (datatype.FabricIndex, error) {
 	candidate, err := getNextFabricIndexFromMetadata(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -815,8 +815,8 @@ func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (datatype.Fabri
 		return 0, fmt.Errorf("store: next fabric index (counter): rows: %w", rErr)
 	}
 
-	if len(occupied) >= 254 {
-		return 0, ErrFabricExhausted
+	for _, idx := range held {
+		occupied[idx] = struct{}{}
 	}
 
 	// Walk forward from candidate until we find a free slot, wrapping at 255→1.
@@ -834,15 +834,18 @@ func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (datatype.Fabri
 }
 
 // nextFreeFabricIndex scans 1..254 for the lowest unused index in tx.
-// Returns [ErrFabricExhausted] when all slots are taken.
-func nextFreeFabricIndex(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex, error) {
+// Returns [ErrFabricExhausted] when all slots are taken or held.
+func nextFreeFabricIndex(ctx context.Context, tx *sql.Tx, held []datatype.FabricIndex) (datatype.FabricIndex, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT fabric_index FROM matter_fabrics ORDER BY fabric_index ASC`)
 	if err != nil {
 		return 0, fmt.Errorf("store: next fabric index: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	want := datatype.FabricIndex(1)
+	occupied := make(map[datatype.FabricIndex]bool, len(held)+16)
+	for _, idx := range held {
+		occupied[idx] = true
+	}
 	for rows.Next() {
 		var got int
 		if err := rows.Scan(&got); err != nil {
@@ -853,23 +856,17 @@ func nextFreeFabricIndex(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex,
 		if got < 1 || got > 254 {
 			return 0, fmt.Errorf("store: next fabric index: stored value %d out of range", got)
 		}
-		if datatype.FabricIndex(got) != want { //nolint:gosec // bounded by the range check above; see #20
-			return want, nil
-		}
-		if want == 254 {
-			// occupied slot 254 — every smaller slot was contiguous
-			// up to here. No room left.
-			return 0, ErrFabricExhausted
-		}
-		want++
+		occupied[datatype.FabricIndex(got)] = true //nolint:gosec // bounded by the range check above; see #20
 	}
 	if err := rows.Err(); err != nil {
 		return 0, fmt.Errorf("store: next fabric index: rows: %w", err)
 	}
-	if want > 254 {
-		return 0, ErrFabricExhausted
+	for idx := datatype.FabricIndex(1); idx <= 254; idx++ {
+		if !occupied[idx] {
+			return idx, nil
+		}
 	}
-	return want, nil
+	return 0, ErrFabricExhausted
 }
 
 // scanRow is satisfied by both *sql.Row and *sql.Rows.

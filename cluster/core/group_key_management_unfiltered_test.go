@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -18,9 +19,12 @@ import (
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
-// keyStoreOnly hides every method of the fake store but the
-// GroupStoreFacade ones, so the cluster cannot enumerate fabrics through it.
-type keyStoreOnly struct{ core.GroupStoreFacade }
+// unlistedStore is a store whose list of fabrics fails.
+type unlistedStore struct{ core.GroupStoreFacade }
+
+func (unlistedStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return nil, errors.New("the store is busy")
+}
 
 func gkmFabricsOf(ctx context.Context, t *testing.T, gkm *core.GroupKeyManagement, attr datatype.AttributeID) []datatype.FabricIndex {
 	t.Helper()
@@ -34,7 +38,7 @@ func gkmFabricsOf(ctx context.Context, t *testing.T, gkm *core.GroupKeyManagemen
 		for _, e := range x {
 			out = append(out, e.FabricIndex)
 		}
-	case []core.GroupInfoMapStruct:
+	case []gkmdef.GroupInfoMapStruct:
 		for _, e := range x {
 			out = append(out, e.FabricIndex)
 		}
@@ -71,12 +75,15 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, facade := range map[string]core.GroupStoreFacade{"store lists fabrics": fs, "group state lists fabrics": keyStoreOnly{fs}} {
-		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: facade, Groups: mgr})
+	for name, state := range map[string]*groups.Manager{"with a group state": mgr, "a store alone": nil} {
+		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: state})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, attr := range []uint32{0x0000, 0x0001} {
+			if attr == 0x0001 && state == nil {
+				continue // the GroupTable is the group state's
+			}
 			if got := gkmFabricsOf(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), t, gkm, datatype.AttributeID(attr)); !slices.Equal(got, []datatype.FabricIndex{2}) {
 				t.Errorf("%s: attribute %d fabric-filtered = %v, want [2]", name, attr, got)
 			}
@@ -88,16 +95,13 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 			}
 		}
 	}
-	// Neither the store nor a group state can enumerate: the accessing
-	// fabric is all an unfiltered read can cover.
-	bare, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: keyStoreOnly{fs}})
+	// A store that cannot list its fabrics now answers no unfiltered read
+	// with a part of the list.
+	bare, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: unlistedStore{fs}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := gkmFabricsOf(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), t, bare, 0x0000); !slices.Equal(got, []datatype.FabricIndex{1}) {
-		t.Errorf("unfiltered without an enumerator = %v, want [1]", got)
-	}
-	if got := gkmFabricsOf(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE}), t, bare, 0x0000); len(got) != 0 {
-		t.Errorf("unfiltered without an enumerator or a fabric = %v, want none", got)
+	if got, ok := bare.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x0000); ok {
+		t.Errorf("unfiltered while the store lists no fabrics = %v, want a failed read", got)
 	}
 }

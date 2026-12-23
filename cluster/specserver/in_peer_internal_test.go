@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -54,7 +54,7 @@ func testCluster() *spec.Cluster {
 		ID: 0xFFF1_FC01, Name: "CoverageTest", Revision: 1,
 		Attributes: []spec.Attribute{{
 			ID: 0, Name: "Sibling", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead},
 		}},
 	}

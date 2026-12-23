@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package main
 
@@ -10,9 +10,9 @@ import "fmt"
 // entry with the reference line that justifies it. matter.js relaxes a
 // field by extending its server's schema (constraint "none",
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-75
-// at db91886c) or by a Supervision config of a command or a field
+// at effbe2151) or by a Supervision config of a command or a field
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1526 at
-// db91886c); connectedhomeip's behaviour stands in for
+// effbe2151); connectedhomeip's behaviour stands in for
 // an Ahead server under an owner decision. The generator writes each entry
 // into the cluster's definition (spec.Field.Relaxed, spec.Attribute.Relaxed,
 // spec.Command.Check) and drops the relaxed constraint from the generated
@@ -57,30 +57,30 @@ var serverRelaxations = []struct {
 	entries []relaxation
 }{
 	{"cluster/core ICDManagement", []relaxation{
-		// "Drop the length bound on the verificationKey so a malformed key
-		// fails #assertMayModify's byte comparison rather than being
-		// rejected with ConstraintError before the handler runs": an
+		// A key of the wrong length reaches the handler, which compares it
+		// byte by byte (matter.js's #assertMayModify); the constraint
+		// would answer CONSTRAINT_ERROR first. An
 		// Administrator's key is ignored, a Manage caller's mismatch is
 		// FAILURE (review 2026-11 W3-clusec-06).
-		{kind: relaxRequestField, key: "IcdManagement.RegisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at db91886c"},
-		{kind: relaxRequestField, key: "IcdManagement.UnregisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at db91886c"},
+		{kind: relaxRequestField, key: "IcdManagement.RegisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151"},
+		{kind: relaxRequestField, key: "IcdManagement.UnregisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
 	}},
 	{"cluster/core OperationalCredentials", []relaxation{
-		// "relax constraints on AttestationNonce and CsrNonce … so the
-		// behavior can validate and return InvalidCommand".
-		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
-		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
-		// "The cluster requires INVALID_COMMAND for a CertificateType that
-		// CertificateChainTypeEnum does not define": the command's
+		// A nonce of the wrong length has to reach the server, which answers
+		// INVALID_COMMAND.
+		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
+		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
+		// An undefined CertificateType is answered INVALID_COMMAND, the
+		// status this cluster asks for: the command's
 		// onValidationError answers every validation error with it.
-		{kind: relaxRefusal, key: "OperationalCredentials.CertificateChainRequest", refusal: statusInvalidCommand, ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at db91886c"},
+		{kind: relaxRefusal, key: "OperationalCredentials.CertificateChainRequest", refusal: statusInvalidCommand, ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at effbe2151"},
 	}},
 	{"cluster/core GeneralCommissioning", []relaxation{
-		// "The cluster answers an unknown regulatory location with
-		// ValueOutsideRange in the response, which the handler sets": the
+		// A location outside the enum is the handler's to refuse, with
+		// ValueOutsideRange as the response's error code: the
 		// field's validation is off (validate = false); the TLV check of
 		// its presence stays.
-		{kind: relaxRequestField, key: "GeneralCommissioning.SetRegulatoryConfig.NewRegulatoryConfig", ref: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at db91886c"},
+		{kind: relaxRequestField, key: "GeneralCommissioning.SetRegulatoryConfig.NewRegulatoryConfig", ref: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at effbe2151"},
 	}},
 	{"cluster/core Identify", []relaxation{
 		// The fields' validation is off (validate = false) until CHIP
@@ -92,17 +92,17 @@ var serverRelaxations = []struct {
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectVariant", ref: identifyRelaxed},
 	}},
 	{"cluster/core AdministratorCommissioning", []relaxation{
-		// "relax constraints on OpenCommissioningWindow fields … so the
-		// behavior can validate and return PakeParameterError or
-		// INVALID_COMMAND" (BD-Matter-AdminCommissioning-OpenWindowParams).
+		// The server judges the PAKE parameters and the discriminator:
+		// its refusals are PakeParameterError and INVALID_COMMAND, not
+		// CONSTRAINT_ERROR (BD-Matter-AdminCommissioning-OpenWindowParams).
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.PakePasscodeVerifier", ref: adminCommRelaxed},
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.Iterations", ref: adminCommRelaxed},
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.Salt", ref: adminCommRelaxed},
 		{kind: relaxRequestField, key: "AdministratorCommissioning.OpenCommissioningWindow.Discriminator", ref: adminCommRelaxed},
 	}},
 	{"cluster/core Groups", []relaxation{
-		// "relax constraints on command request fields … so the behavior
-		// can validate and return proper Status responses".
+		// The server judges the group id and the name itself: its answer
+		// is the command's response with a status in it.
 		{kind: relaxRequestField, key: "Groups.AddGroup.GroupId", ref: groupsRelaxed},
 		{kind: relaxRequestField, key: "Groups.AddGroup.GroupName", ref: groupsRelaxed},
 		{kind: relaxRequestField, key: "Groups.AddGroupIfIdentifying.GroupId", ref: groupsRelaxed},
@@ -123,7 +123,7 @@ var serverRelaxations = []struct {
 		// Fifteen commands answer every validation error of their request
 		// with INVALID_COMMAND (onValidationError, "Invalid field value");
 		// the cluster's other commands are held to the request schema and
-		// the model as every command is (ProtocolService.ts:671-705 at db91886c).
+		// the model as every command is (ProtocolService.ts:664-698 at effbe2151).
 		{kind: relaxRefusal, key: "DoorLock.SetUser", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.GetUser", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.ClearUser", refusal: statusInvalidCommand, ref: doorLockRefusal},
@@ -139,9 +139,9 @@ var serverRelaxations = []struct {
 		{kind: relaxRefusal, key: "DoorLock.GetHolidaySchedule", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.ClearCredential", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.GetCredentialStatus", refusal: statusInvalidCommand, ref: doorLockRefusal},
-		// The get*Schedule commands answer an index outside the supported
-		// range with a status in their response: the index fields' constraint
-		// is off (constraint = false), so the handler receives the raw value.
+		// A get*Schedule response carries the status for an index the lock
+		// does not support, so the handler sees the index as sent: the
+		// constraint of the index fields is off (constraint = false).
 		{kind: relaxRequestField, key: "DoorLock.GetWeekDaySchedule.WeekDayIndex", ref: doorLockIndex},
 		{kind: relaxRequestField, key: "DoorLock.GetWeekDaySchedule.UserIndex", ref: doorLockIndex},
 		{kind: relaxRequestField, key: "DoorLock.GetYearDaySchedule.YearDayIndex", ref: doorLockIndex},
@@ -166,7 +166,7 @@ var serverRelaxations = []struct {
 		// for an empty list, which TC-TIMESYNC-2.4 step 16 expects
 		// (TC_TIMESYNC_2_4.py:154-162). The server's check is
 		// cluster/core/time_synchronization_features.go's setTimeZoneLocked.
-		{kind: relaxRequestField, key: "TimeSynchronization.SetTimeZone.TimeZone", ref: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, :1164-1179 at 043d5633 (BD-chip-TimeSynchronization-Features)"},
+		{kind: relaxRequestField, key: "TimeSynchronization.SetTimeZone.TimeZone", ref: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 (HandleSetTimeZone) at 043d5633 (BD-chip-TimeSynchronization-Features)"},
 	}},
 	{"cluster/energy EvseServer", []relaxation{
 		// matter.js answers more than ten targets with the model's "max 10"
@@ -174,7 +174,7 @@ var serverRelaxations = []struct {
 		// RESOURCE_EXHAUSTED, which TC-EEVSE-2.3 step 19 expects
 		// (TC_EEVSE_2_3.py:411-439). The server's check is
 		// cluster/energy/evse.go's evseMaxTargetsPerDay.
-		{kind: relaxStructField, key: "EnergyEvse.ChargingTargetScheduleStruct.ChargingTargets", ref: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:564-565 at 6170af84 (owner decision 2026-11-03, BD-chip-EVSE-TargetsServerHeld)"},
+		{kind: relaxStructField, key: "EnergyEvse.ChargingTargetScheduleStruct.ChargingTargets", ref: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (owner decision 2026-11-03, BD-chip-EVSE-TargetsServerHeld)"},
 	}},
 	{"cluster/camera PushTransport", []relaxation{
 		// matter.js answers an empty VideoStreams or AudioStreams list with
@@ -189,48 +189,48 @@ var serverRelaxations = []struct {
 		// 10"; chip's server answers INVALID_COMMAND on a camera with
 		// PERZONESENS, where the field is not expected whatever its value,
 		// which TC-PAVST-2.3 step 25 expects; without PERZONESENS it judges
-		// 1 to 10 itself (CONSTRAINT_ERROR, :556-569).
-		{kind: relaxStructField, key: "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionSensitivity", ref: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:571-577 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
+		// 1 to 10 itself (CONSTRAINT_ERROR, PushAVStreamTransportLogic.cpp:740-754).
+		{kind: relaxStructField, key: "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionSensitivity", ref: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761 at 043d5633 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
 	}},
 	{"cluster/camera AvStream", []relaxation{
 		// matter.js has no SetStreamPriorities handler; its generic gate
 		// would answer a StreamUsage the enum does not define with
 		// CONSTRAINT_ERROR. chip's handler answers INVALID_IN_STATE while a
 		// stream is allocated, then INVALID_COMMAND for an unknown usage
-		// (:2577-2578, :2583-2585), which its test expects
-		// (TestCameraAVStreamManagementCluster.cpp:1460-1465). The server's
+		// (CameraAVStreamManagementCluster.cpp:2688-2690, :2695-2698), which its test expects
+		// (TestCameraAVStreamManagementCluster.cpp:1478-1483). The server's
 		// check is cluster/camera/avstream.go's setStreamPriorities.
-		{kind: relaxRequestListEntry, key: "CameraAvStreamManagement.SetStreamPriorities.StreamPriorities", ref: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2577-2585 at 6170af84 (BD-chip-CameraAvStreamManagement-RulesInServer)"},
+		{kind: relaxRequestListEntry, key: "CameraAvStreamManagement.SetStreamPriorities.StreamPriorities", ref: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2689-2697 at 043d5633 (BD-chip-CameraAvStreamManagement-RulesInServer)"},
 	}},
 	{"cluster/thermo ThermostatServer", []relaxation{
 		// A value written inside an atomic write goes to the pending state,
 		// which matter.js does not validate against the model at the write;
 		// the server's $AtomicChanging reactor judges it
-		// (#validatePresetWriteRequest, ThermostatServer.ts:1367-1375:
-		// RESOURCE_EXHAUSTED over NumberOfPresets), so the list's count is
+		// (#validatePresetWriteRequest, ThermostatServer.ts:1903-1908 at
+		// effbe2151: RESOURCE_EXHAUSTED over NumberOfPresets), so the list's count is
 		// the server's — as Schedules' is (schedules_write.go).
 		{kind: relaxAttribute, key: "Thermostat.Presets", ref: thermostatAtomic},
 		{kind: relaxAttribute, key: "Thermostat.Schedules", ref: thermostatAtomic},
 	}},
 	{"cluster/appliance WasherServer", []relaxation{
-		// matter.js answers a NumberOfRinses its enum does not define with
-		// CONSTRAINT_ERROR; chip judges every value against
-		// SupportedRinses and answers INVALID_IN_STATE, which
-		// TC-WASHERCTRL-2.2 step 6 expects (Test_TC_WASHERCTRL_2_2.yaml:86-95).
-		{kind: relaxAttribute, key: "LaundryWasherControls.NumberOfRinses", ref: "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 6170af84 (owner decision 69)"},
+		// matter.js answers a NumberOfRinses outside its enum with
+		// CONSTRAINT_ERROR; chip judges every value against SupportedRinses
+		// and answers INVALID_IN_STATE, which TC-WASHERCTRL-2.2 step 6 expects
+		// (Test_TC_WASHERCTRL_2_2.yaml:86-95).
+		{kind: relaxAttribute, key: "LaundryWasherControls.NumberOfRinses", ref: "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 043d5633 (owner decision 69)"},
 	}},
 }
 
 const (
-	adminCommRelaxed = "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db91886c"
-	groupsRelaxed    = "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c"
-	scenesRelaxed    = "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at db91886c"
-	thermostatAtomic = "matter.js packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:247-274 at db91886c"
-	doorLockRefusal  = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at db91886c"
-	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at db91886c"
-	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"
+	adminCommRelaxed = "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at effbe2151"
+	groupsRelaxed    = "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at effbe2151"
+	scenesRelaxed    = "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at effbe2151"
+	thermostatAtomic = "matter.js packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:247-274 at effbe2151"
+	doorLockRefusal  = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"
+	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"
+	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at effbe2151"
 	diagLogsEnums    = "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"
-	pavstEmptyLists  = "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:672-678 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"
+	pavstEmptyLists  = "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"
 )
 
 // relaxationsOf returns the table's entries for cluster.

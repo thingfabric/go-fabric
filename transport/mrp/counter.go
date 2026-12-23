@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mrp
 
@@ -15,14 +15,14 @@ import (
 // ErrCounterExhausted is returned by [Counter.NextNoRollover] when the
 // 32-bit space is used up. A secure session whose counter is exhausted
 // must be replaced, never wrapped — reusing a counter value under the
-// same key reuses an AES-CCM nonce. matter.js expires the session
-// before the rollover (NodeSession.ts:115 onRollover → initiateClose)
-// and throws when a forbidden rollover is attempted
-// (MessageCounter.ts:64-67).
+// same key reuses an AES-CCM nonce. matter.js schedules the
+// session's close 100,000 messages before the rollover
+// (NodeSession.ts:132, :469-483, MessageCounter.ts:13, :71-76 at
+// effbe2151).
 var ErrCounterExhausted = errors.New("mrp: message counter exhausted")
 
 // Counter is a Matter MRP message counter — a 32-bit monotonic value.
-// Per Core Spec §4.5.4 the counter is initialised to a random value at
+// Per Core Spec §4.6.1.1 the counter is initialised to a random value at
 // session creation so a peer cannot trivially infer how many messages
 // a node has sent.
 //
@@ -71,8 +71,8 @@ func (c *Counter) Next() datatype.MessageCounter {
 // returns [ErrCounterExhausted]. Secure sessions MUST use this variant
 // — a wrapped counter reuses an AES-CCM nonce under the same session
 // key (Matter §4.6.6 forbids rollover for encrypted sessions).
-// Mirrors matter.js NodeSession.ts:115 (secure-session counter closes
-// the session instead of rolling over) + MessageCounter.ts:64-67.
+// matter.js ends the session ahead of the rollover instead
+// (NodeSession.ts:132, MessageCounter.ts:71-76 at effbe2151).
 func (c *Counter) NextNoRollover() (datatype.MessageCounter, error) {
 	for {
 		cur := c.v.Load()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -42,8 +42,8 @@ func caseEntry(f uint8, priv datatype.Privilege, targets []contract.ACLTarget) c
 
 // caseEntryWithSubjects is caseEntry plus a non-wildcard Subjects list.
 // A request whose (NodeID, CATs) tuple does not satisfy at least one
-// listed subject must be denied per Matter §9.10.5.6 and chip
-// src/access/AccessControl.cpp:463-509.
+// listed subject must be denied per Matter §9.10.5.7 and chip
+// src/access/AccessControl.cpp:464-509.
 func caseEntryWithSubjects(f uint8, priv datatype.Privilege, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
 	return contract.ACLEntry{
 		FabricIndex: datatype.FabricIndex(f),
@@ -144,7 +144,7 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 			1, datatype.NodeID(peerA), nil, onOff, privView, contract.StatusUnsupportedAccess,
 		},
 
-		// Subject matching (Matter §9.10.5.6 + chip AccessControl.cpp:463-509).
+		// Subject matching (Matter §9.10.5.7 + chip AccessControl.cpp:464-509).
 		{
 			"explicit subject node id matches",
 			fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{peerA}, nil)}},
@@ -250,8 +250,8 @@ func TestTopologyDispatcher_ImplementsACLChecker(t *testing.T) {
 // the aggregator endpoint (ID 1) reports AggregatorEndpoint, and a
 // bridged endpoint reports both its own primary device type and the
 // universal BridgedNode tag. A nil endpoint (unresolved) never matches.
-// Mirrors chip AccessControl.h:53 DeviceTypeResolver /
-// ProviderDeviceTypeResolver.h:34.
+// Mirrors chip src/access/AccessControl.h:48-54 DeviceTypeResolver /
+// src/access/ProviderDeviceTypeResolver.h:34 at 043d5633.
 func TestEndpointHasDeviceType(t *testing.T) {
 	t.Parallel()
 	root := &Endpoint{ID: 0}

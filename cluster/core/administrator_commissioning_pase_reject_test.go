@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 )
 
 // TestPin_OpenWindow_PaseReject pins that OpenCommissioningWindow refuses a
@@ -36,12 +37,12 @@ import (
 func TestPin_OpenWindow_PaseReject(t *testing.T) {
 	t.Parallel()
 
-	params := func() core.OpenWindowParams {
-		return core.OpenWindowParams{
-			CommissioningTimeoutSeconds: 300,
-			Iterations:                  1000,
-			Salt:                        make([]byte, 16),
-			PAKEPasscodeVerifier:        make([]byte, 97),
+	params := func() admdef.OpenCommissioningWindowRequest {
+		return admdef.OpenCommissioningWindowRequest{
+			CommissioningTimeout: 300,
+			Iterations:           1000,
+			Salt:                 make([]byte, 16),
+			PakePasscodeVerifier: make([]byte, 97),
 		}
 	}
 

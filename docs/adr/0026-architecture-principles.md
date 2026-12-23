@@ -345,8 +345,8 @@ stays; two things it left to lists move onto the values themselves.
   (`node/nonvolatile.go`, `keptElsewhere`). matter.js starts a Datasource
   from `{...defaults, ...storedValues}`
   (`packages/node/src/behavior/state/managed/Datasource.ts:746-749`; its
-  options "override default properties in the state class but not values
-  persisted in the store", `:337-339`) and stores a field once it changes
+  options replace the defaults of the state class and yield to a stored
+  value, `:337-339`) and stores a field once it changes
   in a transaction and is one of `storeFields` (`:1662-1667`). The
   divergences — the configuration over the store for some attributes, a
   restored value judged by the server — are

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package attestation
 
@@ -27,7 +27,7 @@ var (
 // BuildTestCertificationDeclaration returns a CMS-SignedData blob
 // that wraps a Matter Certification Declaration (Matter §6.3) for
 // the given (vendor, product) pair, signed by the CSA Test CMS key
-// from Matter 1.1 Spec Appendix F.
+// ([TestCMSSignerPrivateKey]).
 //
 // Apple Home, Google Home, and chip-tool whitelist the signing key's
 // SubjectKeyIdentifier ([TestCMSSignerSKID]) in their CSA Test trust

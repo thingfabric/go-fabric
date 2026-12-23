@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -38,7 +38,7 @@ type plainServer struct{ contract.ClusterServer }
 // TestNodeTestEventTriggersDispatch: the node offers a trigger to the
 // topology's servers, endpoint by endpoint, then to the host's handlers,
 // and stops at the first that takes it (TestEventTriggerDelegate.h:75-88
-// at 6170af84); endpoint bits restrict it to that endpoint's servers; code
+// at 043d5633); endpoint bits restrict it to that endpoint's servers; code
 // 0 reaches no handler; when none takes it, the last error answers.
 func TestNodeTestEventTriggersDispatch(t *testing.T) {
 	t.Parallel()
@@ -120,7 +120,7 @@ func (f hostFunc) HandleTestEventTrigger(ctx context.Context, trigger uint64) er
 	return f(ctx, trigger)
 }
 
-// TestDGGEN23 ports TC-DGGEN-2.3 (Test_TC_DGGEN_2_3.yaml at 6170af84)
+// TestDGGEN23 ports TC-DGGEN-2.3 (Test_TC_DGGEN_2_3.yaml at 043d5633)
 // onto the root GeneralDiagnostics with the node's dispatcher behind it,
 // a host handler that takes every trigger: step 3 (:65-77), the right key
 // and EventTrigger 0, answers INVALID_COMMAND; steps 4 (:80-91) and 5

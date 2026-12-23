@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"sync/atomic"
 	"time"
 
@@ -15,7 +14,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -34,16 +32,6 @@ import (
 // with the commissioning channel's implicit Administer — open.
 const paseCloseDeferralCap = 60 * time.Second
 
-// paseDeferredClose is the graceful close of one revoked PASE session that
-// waits for the session to become idle. Guarded by the gate's mu
-// ([commissioningGate]).
-type paseDeferredClose struct {
-	// cap runs the close at [paseCloseDeferralCap].
-	cap clock.Timer
-	// timed re-checks the session when its latest timed window elapses.
-	timed clock.Timer
-}
-
 // closePASESessionsOnRevoke is what a [CommissioningWindow] attached to the
 // bridge runs when it is revoked: the PASE sessions open at that moment —
 // the ones AddNOC adopted onto a fabric included, those already closing
@@ -54,8 +42,8 @@ type paseDeferredClose struct {
 // at once, before the revoke's response. Only the sessions named here
 // close: a PASE session a new commissioning establishes while a close is
 // deferred is not this revoke's. The host's [PaseSessionCloser] is the
-// window's, at the revoke ([CommissioningWindow.RevokeWindow]), not part of
-// this close. Unlike CommissioningComplete and the fail-safe expiry (force
+// window's, once it is closed ([CommissioningWindow.RevokeWindow]), not part
+// of this close. Unlike CommissioningComplete and the fail-safe expiry (force
 // closes, [Bridge.closePASESessions]), the revoke's close is matter.js's
 // graceful one.
 //
@@ -82,7 +70,13 @@ type paseDeferredClose struct {
 // ([Bridge.enterSessionTurn]); a caller outside the receive path is held
 // the same way.
 func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
-	ids := b.markPASECloses(b.listPASESessions())
+	b.revokePASESessions(ctx, b.listPASESessions())
+}
+
+// revokePASESessions is [Bridge.closePASESessionsOnRevoke] for the PASE
+// sessions ids.
+func (b *Bridge) revokePASESessions(ctx context.Context, ids []datatype.SessionID) {
+	ids = b.markPASECloses(ids)
 	if len(ids) == 0 {
 		return
 	}
@@ -101,11 +95,7 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 		}
 	}
 	for _, id := range ids {
-		capTimer := b.clk().AfterFunc(paseCloseDeferralCap, func() { b.finishPASEClose(id, "deferral_cap") })
-		took := b.gate.setDeferralCap(id, capTimer)
-		if !took {
-			capTimer.Stop()
-		}
+		b.gate.closing().setCap(id, b.clk().AfterFunc(paseCloseDeferralCap, func() { b.finishPASEClose(id, "deferral_cap") }))
 		b.recheckPASEClose(id)
 	}
 }
@@ -115,15 +105,14 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 // can list the same session before either marks it — is that revoke's, and
 // is left out.
 func (b *Bridge) markPASECloses(ids []datatype.SessionID) []datatype.SessionID {
-	return b.gate.markDeferred(ids)
+	return b.gate.closing().begin(ids, true)
 }
 
 // dropPASECloses forgets every deferred close and stops its timers: the
 // bridge stops, and its shutdown closes the sessions itself
 // ([Bridge.Stop]).
 func (b *Bridge) dropPASECloses() {
-	ids := b.gate.deferredIDs()
-	for _, id := range ids {
+	for _, id := range b.gate.closing().waiting() {
 		b.dropPASEClose(id)
 	}
 }
@@ -131,10 +120,7 @@ func (b *Bridge) dropPASECloses() {
 // paseCloseDeferred reports whether sessionID is a PASE session whose
 // graceful close waits for it to become idle.
 func (b *Bridge) paseCloseDeferred(sessionID datatype.SessionID) bool {
-	if sessionID == 0 || b.gate.noneDeferred() {
-		return false
-	}
-	return b.gate.deferred(sessionID)
+	return sessionID != 0 && b.gate.closing().waits(sessionID)
 }
 
 // paseSessionActive reports whether sessionID has an exchange in flight, the
@@ -188,37 +174,13 @@ func (b *Bridge) recheckPASEClose(sessionID datatype.SessionID) {
 		return
 	}
 	wait := timedUntil.Sub(b.clk().Now()) + time.Millisecond
-	t := b.clk().AfterFunc(wait, func() { b.recheckPASEClose(sessionID) })
-	prev, found := b.gate.swapTimedRecheck(sessionID, t)
-	if prev != nil {
-		prev.Stop()
-	}
-	if !found {
-		t.Stop()
-	}
-}
-
-// takePASEClose removes sessionID's deferred close and returns it; nil when
-// there is none (finished already, or never deferred).
-func (b *Bridge) takePASEClose(sessionID datatype.SessionID) *paseDeferredClose {
-	st := b.gate.takeDeferred(sessionID)
-	if st == nil {
-		return nil
-	}
-	if st.cap != nil {
-		st.cap.Stop()
-	}
-	if st.timed != nil {
-		st.timed.Stop()
-	}
-	return st
+	b.gate.closing().setTimed(sessionID, b.clk().AfterFunc(wait, func() { b.recheckPASEClose(sessionID) }))
 }
 
 // finishPASEClose runs sessionID's deferred close once: the CloseSession,
 // then the close by id.
 func (b *Bridge) finishPASEClose(sessionID datatype.SessionID, reason string) {
-	st := b.takePASEClose(sessionID)
-	if st == nil {
+	if !b.gate.closing().run(sessionID) {
 		return
 	}
 	b.logger.Info("matter.session.pase_close",
@@ -231,17 +193,16 @@ func (b *Bridge) finishPASEClose(sessionID datatype.SessionID, reason string) {
 	if reg != nil {
 		_ = reg.Close(sessionID) // gone already: nothing to clear
 	}
-	b.gate.unmarkClosing(sessionID)
+	b.gate.closing().end(sessionID)
 }
 
 // dropPASEClose forgets sessionID's deferred close and stops its timers:
 // the session went another way ([Bridge.SessionClosed]), or the bridge
 // stops.
 func (b *Bridge) dropPASEClose(sessionID datatype.SessionID) {
-	if b.takePASEClose(sessionID) == nil {
-		return
+	if b.gate.closing().run(sessionID) {
+		b.gate.closing().end(sessionID)
 	}
-	b.gate.unmarkClosing(sessionID)
 }
 
 // enterSessionTurn counts a handler turn on the secure session sessionID:
@@ -254,7 +215,7 @@ func (b *Bridge) enterSessionTurn(sessionID datatype.SessionID) *atomic.Int32 {
 	if sessionID == 0 {
 		return nil
 	}
-	turn := b.gate.turnCounter(sessionID)
+	turn := b.routing.turnCounter(sessionID)
 	turn.Add(1)
 	return turn
 }
@@ -272,13 +233,13 @@ func (b *Bridge) exitSessionTurn(sessionID datatype.SessionID, turn *atomic.Int3
 
 // sessionTurnsOf is the number of handler turns running on sessionID.
 func (b *Bridge) sessionTurnsOf(sessionID datatype.SessionID) int32 {
-	return b.gate.turnsOf(sessionID)
+	return b.routing.turnsOf(sessionID)
 }
 
 // forgetSessionTurns drops sessionID's turn counter: the session closed.
 // A turn still running on it ends on the counter it holds.
 func (b *Bridge) forgetSessionTurns(sessionID datatype.SessionID) {
-	b.gate.forgetTurns(sessionID)
+	b.routing.forgetTurns(sessionID)
 }
 
 // errNewExchangeOnClosingSession is what the receive path returns for a
@@ -289,11 +250,11 @@ var errNewExchangeOnClosingSession = errors.New("bridge: new exchange on a closi
 // owed: one that leaves this node's unacknowledged message on its exchange
 // unacknowledged ([Bridge.refuseUnacknowledging]), and one that opens a new
 // exchange on a closing PASE session ([Bridge.refuseOnClosingPASE]).
-func (b *Bridge) refuseNewMessage(src net.Addr, hdr *message.Header, proto message.ProtocolHeader) error {
-	if err := b.refuseUnacknowledging(src, hdr, proto); err != nil {
+func (b *Bridge) refuseNewMessage(rx inbound) error {
+	if err := b.refuseUnacknowledging(rx); err != nil {
 		return err
 	}
-	if b.refuseOnClosingPASE(hdr, proto) {
+	if b.refuseOnClosingPASE(rx.hdr, rx.proto) {
 		return errNewExchangeOnClosingSession
 	}
 	return nil
@@ -338,15 +299,15 @@ func (b *Bridge) peerExchangeHeld(sessionID datatype.SessionID, exchangeID datat
 	if _, ok := b.routing.writeTxs.Load(key); ok {
 		return true
 	}
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
+	if _, ok := b.routing.timedDeadlines.Load(key); ok {
 		return true
 	}
-	if _, ok := b.bdx.exchanges.Load(secureExchangeKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
+	if _, ok := b.bdx.exchanges.Load(key); ok {
 		return true
 	}
 	b.mu.RLock()
 	outbound := b.outboundReliable
 	b.mu.RUnlock()
-	_, pending := outbound.pendingOnExchange(sessionID, exchangeID, exchangeResponder)
+	_, pending := outbound.pendingOnExchange(key)
 	return pending
 }

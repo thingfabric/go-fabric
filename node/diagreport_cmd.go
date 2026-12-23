@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -42,7 +42,7 @@ const (
 	cmdPending = 256
 	// cmdProcessing is the references' allowance for processing a
 	// request: chip kExpectedIMProcessingTime (InteractionModelTimeout.h:27
-	// at 6170af84), matter.js DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55
+	// at 043d5633), matter.js DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55
 	// at effbe2151) — fact note §E.4.
 	cmdProcessing = 2 * time.Second
 	// cmdAutoCutEvery is how often one endpoint's host failures cut a
@@ -147,15 +147,16 @@ func newCmdRecorder(n *Node, keep *diagrecord.Keeper) *cmdRecorder {
 
 // mrpRound is one MRP exchange's worst wait at base: every transmission
 // at its largest backoff, as chip sums it (GetRetransmissionTimeout,
-// src/messaging/ReliableMessageProtocolConfig.cpp:134-156 at 6170af84,
+// src/messaging/ReliableMessageProtocolConfig.cpp:134-156 at 043d5633,
 // computeMaxPossible). chip takes the ack leg from the peer's advertised
 // intervals and the receipt leg from its own active interval
 // (src/transport/SecureSession.h:165-173, :185-195; Session.cpp:76-79).
 // The window W takes its ack leg at the idle interval the controller
 // stated for the request's session and its receipt leg at this node's
 // active interval; the budget takes its ack leg at this node's advertised
-// idle interval (chip uses the active one only while the node was active
-// within the threshold, ReliableMessageProtocolConfig.cpp:145-152) and its
+// idle interval (on an exchange's first message chip uses the active one
+// only while the node was active within the threshold,
+// ReliableMessageProtocolConfig.cpp:145-152) and its
 // receipt leg at the active interval the controller stated for the
 // session.
 func mrpRound(base time.Duration) time.Duration {
@@ -184,9 +185,10 @@ func (rec *cmdRecorder) idleInterval() time.Duration {
 
 // budget is the controller's likely wait for an answer: ack timeout plus
 // processing plus receipt timeout (chip ComputeRoundTripTimeout,
-// Session.cpp:68-79 at 6170af84); the ack leg at this node's advertised
-// idle interval (chip uses the active one only while the node was active
-// within the threshold, ReliableMessageProtocolConfig.cpp:145-152) and the
+// Session.cpp:68-80 at 043d5633); the ack leg at this node's advertised
+// idle interval (on an exchange's first message chip uses the active one
+// only while the node was active within the threshold,
+// ReliableMessageProtocolConfig.cpp:145-152) and the
 // receipt leg at peerActive, the active interval the controller stated
 // for the session.
 func (rec *cmdRecorder) budget(peerActive time.Duration) time.Duration {

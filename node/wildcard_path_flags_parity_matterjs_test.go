@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the WildcardPathFlags cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at db91886c:
-// the wildcardTestCases table (:1045-1101) the "replies with attributes with
-// ${testCase} wildcard Filter" case runs (:1258-1286), and the
-// WildcardFilterConfigurationVersion cases (:1288-1318).
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at effbe2151:
+// the wildcardTestCases table (:1049-1105) the "replies with attributes with
+// ${testCase} wildcard Filter" case runs (:1262-1290), and the
+// WildcardFilterConfigurationVersion cases (:1293-1322).
 //
 // matter.js reads through handleReadRequest on a mocked exchange; the port
 // reads over the wire from a commissioned fabrictest pair, the paths carrying
@@ -30,8 +30,8 @@ import (
 // goBasicInformationExtra is what the Go root's BasicInformation serves
 // beyond the matter.js test node's: Reachable and SerialNumber
 // (cluster/core/basic_information.go instanceOptions), where the matter.js
-// node sets LocalConfigDisabled (InteractionProtocolTest.ts:1159-1178 at
-// db91886c); both default ProductLabel to the ProductName
+// node sets LocalConfigDisabled (InteractionProtocolTest.ts:1163-1182 at
+// effbe2151); both default ProductLabel to the ProductName
 // (BasicInformationServer.ts:67). Every count below that includes the
 // three is one higher here; skipFixedAttributes keeps 4, ProductLabel and
 // SerialNumber being fixed.
@@ -52,7 +52,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		}
 		return len(r.Attributes)
 	}
-	wildcardEndpoint := func(cluster datatype.ClusterID, flags uint32) im.ConcreteAttributePath {
+	wildcardEndpoint := func(cluster datatype.ClusterID, flags im.WildcardPathFlags) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Cluster: cluster, HasCluster: true, WildcardPathFlags: flags}
 	}
 
@@ -61,7 +61,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 	cases := []struct {
 		name    string
 		cluster datatype.ClusterID
-		flags   uint32
+		flags   im.WildcardPathFlags
 		count   int
 	}{
 		{"no", basicinfo.ClusterID, 0, 23 + goBasicInformationExtra},
@@ -83,9 +83,9 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		})
 	}
 
-	// InteractionProtocolTest.ts:1292-1322: ConfigurationVersion defaults
-	// to 1; skipGlobalAttributes drops 3 of the 23 BasicInformation
-	// attributes while the filter version is current.
+	// InteractionProtocolTest.ts:1293-1322. The version a fresh node has is
+	// 1. With that in the path the flag leaves out what it always leaves
+	// out, the global attributes, three of BasicInformation's here.
 	withVersion := func(version uint32, has bool) im.ConcreteAttributePath {
 		p := wildcardEndpoint(basicinfo.ClusterID, im.WildcardSkipGlobalAttributes)
 		p.WildcardFilterConfigurationVersion, p.HasWildcardFilterConfigurationVersion = version, has

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cli
 
@@ -284,9 +284,9 @@ func attestationPolicy(e *env) (attestation.Policy, error) {
 	}
 	switch mode {
 	case "accept":
-		return attestation.Accept(), nil
+		return attestation.Policy{On: attestation.Accept}, nil
 	case "reject":
-		return attestation.Reject(), nil
+		return attestation.Policy{On: attestation.Reject}, nil
 	case "ask":
 		return attestation.Policy{Decide: func(ctx context.Context, findings []attestation.Finding) (bool, string, error) {
 			for _, f := range findings {

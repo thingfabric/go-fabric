@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package groups
 
@@ -24,12 +24,12 @@ func (l u8List) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-// TestSenderWriteListChunked: a group write of a list value is the
-// unicast write's list chunking in one message — REPLACE-ALL with the
-// empty list, then one append per element (matter.js
-// ClientGroupInteraction.write → ClientInteraction.write → Write(),
-// Write.ts:162-184 at db91886c); AccessControl's ACL is not chunked
-// (:26-29, :164-169), nor a write with DisableListChunking.
+// TestSenderWriteListChunked: a group write of a list value is the unicast
+// write's list chunking in one message — REPLACE-ALL with the empty list, then
+// one append per element (matter.js ClientGroupInteraction.write →
+// ClientInteraction.write → Write(), Write.ts:162-184 at effbe2151);
+// AccessControl's ACL is not chunked (Write.ts:26-29, :164-169), nor a write
+// with DisableListChunking.
 func TestSenderWriteListChunked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

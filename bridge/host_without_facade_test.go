@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge_test
 
@@ -26,7 +26,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -64,7 +63,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		t.Fatal(err)
 	}
 	r.b = b
-	r.sessions = operational.NewManager(nil)
+	r.sessions = operational.NewManager()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
@@ -73,33 +72,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 
 	b.AttachACLLister(endpoint.UnenforcedACL{})
 	sessions := r.sessions
-	lookup, err := bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return nil, false
-		}
-		return e.Session(), true
-	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session() == nil {
-			return bridge.SessionDescriptor{}, false
-		}
-		mode := datatype.AuthModeCASE
-		if e.IsPASE() {
-			mode = datatype.AuthModePASE
-		}
-		return bridge.SessionDescriptor{
-			AuthMode:    mode,
-			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session().PeerNodeID(),
-			PeerCATs:    e.Session().PeerCATs(),
-			LocalNodeID: e.Session().LocalNodeID(),
-		}, true
-	}, bridge.SessionResolvers{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSessionLookup(lookup)
+	b.AttachSessionLookup(bridge.NewOperationalSessionLookup(sessions))
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
 	// The subscription manager, whose sessions' subscriptions end with the
 	// session: registered before the attach, its observer runs before the
@@ -127,14 +100,9 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 			t.Errorf("allocate a PASE session id: %v", err)
 			return nil
 		}
-		a := bridge.NewPaseAdapterWithFactory(func(transcript []byte) *spake2.Verifier {
-			return spake2.NewVerifier(vc, nil, nil, transcript)
-		})
-		a.SetPBKDFParams(hostIterations, hostSalt, stake.ID)
-		a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
-		a.SetOnSessionEstablished(func(secret []byte, peerSessionID datatype.SessionID) error {
-			defer clear(secret)
-			e, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, secret, nil)
+		install := func(est bridge.PaseEstablished) error {
+			defer clear(est.SharedSecret)
+			e, err := sessions.OpenFromPase(stake, operational.PASESession{PeerSessionID: est.PeerSessionID, SharedSecret: est.SharedSecret, PeerParameters: est.PeerParameters})
 			if err != nil {
 				sessions.ReleaseStake(stake)
 				return err
@@ -146,8 +114,15 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 				return err
 			}
 			return nil
+		}
+		return bridge.NewPaseAdapter(bridge.PaseConfig{
+			Verifier: func(transcript []byte) *spake2.Verifier {
+				return spake2.NewVerifier(vc, nil, nil, transcript)
+			},
+			Iterations: hostIterations, Salt: hostSalt, SessionID: stake.ID,
+			OnEstablished: install,
+			OnUnfinished:  func(datatype.SessionID) { sessions.ReleaseStake(stake) },
 		})
-		return a
 	})
 	b.AttachPaseHandlerProvider(provider.Resolve)
 	for _, fn := range configure {
@@ -194,11 +169,21 @@ func (r signallingRegistry) Close(sessionID datatype.SessionID) error {
 	return err
 }
 
+// paseSessions counts the registry's PASE sessions.
+func (r *hostRig) paseSessions() (n int) {
+	for _, s := range r.sessions.Sessions() {
+		if s.IsPASE {
+			n++
+		}
+	}
+	return n
+}
+
 // awaitPASEClosed waits until the registry holds no PASE session, woken
 // by each session the bridge closes; ctx bounds the wait.
 func (r *hostRig) awaitPASEClosed(ctx context.Context, t *testing.T, what string) {
 	t.Helper()
-	for len(r.sessions.PASESessionIDs()) != 0 {
+	for r.paseSessions() != 0 {
 		select {
 		case <-r.closed:
 		case <-ctx.Done():
@@ -211,7 +196,7 @@ func (r *hostRig) awaitPASEClosed(ctx context.Context, t *testing.T, what string
 // itself, with the ports bridge/bridge.go's package doc lists and no node
 // facade, gets the PASE session's bounds from the bridge: while a PASE
 // session is established no second PASE is accepted (the registry lists
-// it, Manager.PASESessionIDs), and when the session's fail-safe expires
+// it, Manager.Sessions), and when the session's fail-safe expires
 // the bridge closes it (AttachRootClusters wires the expiry, the registry
 // names the session) and accepts a new PASE again (TM R2.1 rest).
 func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
@@ -224,8 +209,8 @@ func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PASE: %v", err)
 	}
-	if ids := r.sessions.PASESessionIDs(); len(ids) != 1 {
-		t.Fatalf("PASE sessions after the handshake: %v, want one", ids)
+	if n := r.paseSessions(); n != 1 {
+		t.Fatalf("%d PASE sessions after the handshake, want one", n)
 	}
 	if !r.gc.FailSafeArmed() {
 		t.Fatal("no fail-safe armed for the PASE session")
@@ -265,7 +250,7 @@ func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
 // only: each handshake's adapter installs its session under a stake
 // establishing (Manager.OpenEstablishing) and completes or closes it when
 // the adapter reports the handshake's outcome
-// (CaseAdapter.SetOnEstablishmentCompletion).
+// (CaseConfig.OnCompletion).
 type caseHost struct {
 	mu      sync.Mutex
 	entries map[datatype.SessionID]*operational.Entry
@@ -289,11 +274,11 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 			if err != nil {
 				return nil
 			}
-			responder := sigma.NewResponder(nil, nil, stake.ID)
-			responder.SetIdentityResolver(resolver)
-			a := bridge.NewCaseAdapter(responder)
-			a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
-			a.SetOnEstablishmentCompletion(func(id datatype.SessionID, completed bool) bool {
+			cfg := bridge.CaseConfig{
+				Responder:    sigma.ResponderConfig{SessionID: stake.ID, Resolver: resolver},
+				OnUnfinished: func(datatype.SessionID) { sessions.ReleaseStake(stake) },
+			}
+			cfg.OnCompletion = func(id datatype.SessionID, completed bool) bool {
 				defer func() {
 					select {
 					case h.reported <- struct{}{}:
@@ -314,9 +299,9 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 					return false
 				}
 				return sessions.CompleteEstablishment(e)
-			})
-			a.SetOnEstablished(func(est sigma.Established) error {
-				e, err := sessions.OpenEstablishing(stake, est.FabricIndex, est.LocalNodeID, est.PeerNodeID, est.PeerSessionID, est.PeerCATs, est.Keys, nil)
+			}
+			cfg.OnEstablished = func(est sigma.Established) error {
+				e, err := sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: est.FabricIndex, LocalNodeID: est.LocalNodeID, PeerNodeID: est.PeerNodeID, PeerSessionID: est.PeerSessionID, PeerCATs: est.PeerCATs, Keys: est.Keys})
 				if err != nil {
 					return err
 				}
@@ -324,8 +309,8 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 				h.entries[e.SessionID()] = e
 				h.mu.Unlock()
 				return nil
-			})
-			return a
+			}
+			return bridge.NewCaseAdapter(cfg)
 		})
 		b.AttachCaseHandlerProvider(provider)
 	}
@@ -337,7 +322,7 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 // until the bridge reports the handshake completed at the Success's first
 // transmission, then established and listed (matter.js
 // CaseServer.ts:314-331; NodeSession.ts:216-217). Before
-// Manager.OpenEstablishing and CaseAdapter.SetOnEstablishmentCompletion
+// Manager.OpenEstablishing and CaseConfig.OnCompletion
 // were public, only node could.
 func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	t.Parallel()
@@ -394,3 +379,13 @@ func (r lateResolver) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	}
 	return c.ResolveSigma1Destination(dest, random)
 }
+
+func (r lateResolver) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	c := r.c.Load()
+	if c == nil {
+		return nil, nil, false
+	}
+	return c.ResolveFabricIndex(index)
+}
+
+func (lateResolver) CommitResolution() {}

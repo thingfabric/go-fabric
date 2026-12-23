@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -10,10 +10,11 @@ package bridge
 // Lives in package bridge to access unexported functions.
 
 import (
-	"bytes"
+	"encoding/hex"
 	"errors"
 	"testing"
 
+	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -27,9 +28,9 @@ import (
 	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
@@ -140,13 +141,13 @@ func TestDefaultAttributeValueWriter_ByteSlice(t *testing.T) {
 	verifyNonEmpty(t, "[]byte", callAttributeWriter(im.AttributeValue{Value: []byte{0xDE, 0xAD}}))
 }
 
-func TestDefaultAttributeValueWriter_BasicCommissioningInfoStruct(t *testing.T) {
+func TestDefaultAttributeValueWriter_BasicCommissioningInfo(t *testing.T) {
 	t.Parallel()
-	v := mattercore.BasicCommissioningInfoStruct{
+	v := gencommdef.BasicCommissioningInfo{
 		FailSafeExpiryLengthSeconds:  900,
 		MaxCumulativeFailsafeSeconds: 1800,
 	}
-	verifyNonEmpty(t, "BasicCommissioningInfoStruct", callAttributeWriter(im.AttributeValue{Value: v}))
+	verifyNonEmpty(t, "BasicCommissioningInfo", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
 func TestDefaultAttributeValueWriter_CapabilityMinimaStruct(t *testing.T) {
@@ -187,48 +188,48 @@ func TestDefaultAttributeValueWriter_UnknownType_IsUnencodable(t *testing.T) {
 	}
 }
 
-func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableNil(t *testing.T) {
+func TestDefaultAttributeValueWriter_NetworkInterface_NullableNil(t *testing.T) {
 	t.Parallel()
 	// OffPremiseServicesReachableIPv4/IPv6 are nil (nullable).
-	v := []mattercore.NetworkInterfaceStruct{
+	v := spec.List[gendiagdef.NetworkInterface]{
 		{
-			Name:            "eth0",
-			IsOperational:   true,
-			HardwareAddress: []byte{0x00, 0x1A, 0x2B, 0x3C, 0x4D, 0x5E},
-			IPv4Addresses:   [][]byte{{192, 168, 1, 1}},
-			IPv6Addresses:   [][]byte{{0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
-			InterfaceType:   gendiagdef.InterfaceTypeEthernet,
+			Name:                            "eth0",
+			IsOperational:                   true,
+			HardwareAddress:                 []byte{0x00, 0x1A, 0x2B, 0x3C, 0x4D, 0x5E},
+			IPv4Addresses:                   [][]byte{{192, 168, 1, 1}},
+			IPv6Addresses:                   [][]byte{{0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
+			Type:                            gendiagdef.InterfaceTypeEthernet,
+			OffPremiseServicesReachableIPv4: spec.NullOf[bool](),
+			OffPremiseServicesReachableIPv6: spec.NullOf[bool](),
 		},
 	}
-	verifyNonEmpty(t, "[]NetworkInterfaceStruct (nullable nil)", callAttributeWriter(im.AttributeValue{Value: v}))
+	verifyNonEmpty(t, "[]NetworkInterface (nullable nil)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
-func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableSet(t *testing.T) {
+func TestDefaultAttributeValueWriter_NetworkInterface_NullableSet(t *testing.T) {
 	t.Parallel()
 	// OffPremiseServicesReachableIPv4/IPv6 non-nil to exercise both branches.
-	trueBool := true
-	falseBool := false
-	v := []mattercore.NetworkInterfaceStruct{
+	v := spec.List[gendiagdef.NetworkInterface]{
 		{
 			Name:                            "wlan0",
 			IsOperational:                   false,
-			OffPremiseServicesReachableIPv4: &trueBool,
-			OffPremiseServicesReachableIPv6: &falseBool,
+			OffPremiseServicesReachableIPv4: spec.ValueOf(true),
+			OffPremiseServicesReachableIPv6: spec.ValueOf(false),
 			HardwareAddress:                 []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF},
-			InterfaceType:                   gendiagdef.InterfaceTypeWiFi,
+			Type:                            gendiagdef.InterfaceTypeWiFi,
 		},
 	}
-	verifyNonEmpty(t, "[]NetworkInterfaceStruct (nullable set)", callAttributeWriter(im.AttributeValue{Value: v}))
+	verifyNonEmpty(t, "[]NetworkInterface (nullable set)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
 func TestDefaultAttributeValueWriter_FabricDescriptorSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.FabricDescriptorStruct{
+	v := []opcredsdef.FabricDescriptorStruct{
 		{
 			RootPublicKey: make([]byte, 65),
-			VendorID:      0x1234,
-			FabricID:      0xDEADBEEFCAFEBABE,
-			NodeID:        0x0000000000000001,
+			VendorId:      0x1234,
+			FabricId:      0xDEADBEEFCAFEBABE,
+			NodeId:        0x0000000000000001,
 			Label:         "home",
 			FabricIndex:   1,
 		},
@@ -238,16 +239,16 @@ func TestDefaultAttributeValueWriter_FabricDescriptorSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_NOCSlice_NoICAC(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.NOCStruct{
-		{NOC: []byte{0xAA, 0xBB}, FabricIndex: 1}, // ICAC empty → null
+	v := []opcredsdef.NOCStruct{
+		{Noc: []byte{0xAA, 0xBB}, Icac: spec.NullOf[[]byte](), FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]NOCStruct (no ICAC)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
 func TestDefaultAttributeValueWriter_NOCSlice_WithICAC(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.NOCStruct{
-		{NOC: []byte{0xAA}, ICAC: []byte{0xBB, 0xCC}, FabricIndex: 2},
+	v := []opcredsdef.NOCStruct{
+		{Noc: []byte{0xAA}, Icac: spec.ValueOf([]byte{0xBB, 0xCC}), FabricIndex: 2},
 	}
 	verifyNonEmpty(t, "[]NOCStruct (with ICAC)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -277,11 +278,14 @@ func TestDefaultAttributeValueWriter_Uint16Slice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_NetworkInfoStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.NetworkInfoStruct{
-		{NetworkID: []byte{0x01, 0x02, 0x03, 0x04}, Connected: true},
-		{NetworkID: []byte{0xFF}, Connected: false},
+	v := spec.List[netcommdef.NetworkInfoStruct]{
+		{NetworkId: []byte{0x01, 0x02, 0x03, 0x04}, Connected: true},
+		{NetworkId: []byte{0xFF}, Connected: false},
 	}
-	verifyNonEmpty(t, "[]NetworkInfoStruct", callAttributeWriter(im.AttributeValue{Value: v}))
+	got, err := callAttributeWriter(im.AttributeValue{Value: v}).Bytes()
+	if want := "16153000040102030429011815300001ff28011818"; err != nil || hex.EncodeToString(got) != want {
+		t.Errorf("Networks encoded %x (%v), want %s", got, err, want)
+	}
 }
 
 func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
@@ -294,8 +298,8 @@ func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_GroupInfoMapStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.GroupInfoMapStruct{
-		{GroupID: 1, Endpoints: []datatype.EndpointNumber{2, 3}, GroupName: new("lights"), FabricIndex: 1},
+	v := []gkmdef.GroupInfoMapStruct{
+		{GroupId: 1, Endpoints: []datatype.EndpointNumber{2, 3}, GroupName: new("lights"), FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]GroupInfoMapStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -320,14 +324,14 @@ func TestDefaultAttributeValueWriter_DeviceTypeStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_AccuracyStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattermeasure.AccuracyStruct{
+	v := []epmdef.MeasurementAccuracyStruct{
 		{
 			MeasurementType:  0x0001,
 			Measured:         true,
 			MinMeasuredValue: -1000,
 			MaxMeasuredValue: 1000,
-			AccuracyRanges: []mattermeasure.AccuracyRangeStruct{
-				{RangeMin: -1000, RangeMax: 1000},
+			AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{
+				{RangeMin: -1000, RangeMax: 1000, FixedMax: new(uint64)},
 			},
 		},
 	}
@@ -344,14 +348,14 @@ func TestDefaultAttributeValueWriter_AccuracyStructSlice(t *testing.T) {
 // clusters.
 func TestDefaultAttributeValueWriter_AccuracyStructSignedMeasuredValues(t *testing.T) {
 	t.Parallel()
-	v := []mattermeasure.AccuracyStruct{
+	v := []epmdef.MeasurementAccuracyStruct{
 		{
 			MeasurementType:  0x0008,
 			Measured:         true,
 			MinMeasuredValue: -1000,
 			MaxMeasuredValue: 1000,
-			AccuracyRanges: []mattermeasure.AccuracyRangeStruct{
-				{RangeMin: -1000, RangeMax: 1000},
+			AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{
+				{RangeMin: -1000, RangeMax: 1000, FixedMax: new(uint64)},
 			},
 		},
 	}
@@ -394,7 +398,7 @@ func TestDefaultAttributeValueWriter_EnergyMeasurementStruct(t *testing.T) {
 	// CumulativeEnergyImported must encode as EnergyMeasurementStruct
 	// (anonymous struct container carrying Energy at context tag 0) —
 	// a bare int64 is rejected by chip-tool's typed StructDecodeIterator
-	// with "Wrong TLV type". Matter §2.14.5.2; matter.js
+	// with "Wrong TLV type". Matter §2.12.5.2; matter.js
 	// electrical-energy-measurement.element.ts:88-96.
 	b := verifyNonEmpty(t, "EnergyMeasurementStruct",
 		callAttributeWriter(im.AttributeValue{Value: electricalenergymeasurement.EnergyMeasurementStruct{Energy: 1500000}}))
@@ -431,99 +435,6 @@ func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
 	verifyNonEmpty(t, "ReachableChangedEvent", callAttributeWriter(im.AttributeValue{Value: bdbidef.ReachableChangedEvent{ReachableNewValue: true}}))
 }
 
-func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestValue(t *testing.T) {
-	t.Parallel()
-	nodeID := datatype.NodeID(0xABCD)
-	passcodeID := uint16(7)
-	v := mattercore.AccessControlEntryChangedEvent{
-		AdminNodeID:     &nodeID,
-		AdminPasscodeID: &passcodeID,
-		ChangeType:      acldef.ChangeTypeAdded,
-		LatestValue:     nil,
-		FabricIndex:     1,
-	}
-	verifyNonEmpty(t, "AccessControlEntryChangedEvent (nil LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-}
-
-func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithLatestValue(t *testing.T) {
-	t.Parallel()
-	lv := &acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1000, 2000}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}
-	v := mattercore.AccessControlEntryChangedEvent{
-		AdminNodeID:     nil,
-		AdminPasscodeID: nil,
-		ChangeType:      acldef.ChangeTypeChanged,
-		LatestValue:     lv,
-		FabricIndex:     1,
-	}
-	verifyNonEmpty(t, "AccessControlEntryChangedEvent (with LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-}
-
-func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(t *testing.T) {
-	t.Parallel()
-	cluster := datatype.ClusterID(0x0006)
-	endpoint := datatype.EndpointNumber(1)
-	devType := datatype.DeviceTypeID(0x0100)
-	lv := &acldef.AccessControlEntryStruct{Privilege: 3, AuthMode: 1, Subjects: spec.NullOf[[]uint64](), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{
-		{Cluster: spec.ValueOf(cluster), Endpoint: spec.ValueOf(endpoint), DeviceType: spec.ValueOf(devType)},
-		{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
-	}), FabricIndex: 2}
-	v := mattercore.AccessControlEntryChangedEvent{
-		ChangeType:  acldef.ChangeTypeRemoved,
-		LatestValue: lv,
-		FabricIndex: 2,
-	}
-	verifyNonEmpty(t, "AccessControlEntryChangedEvent (with targets)", callAttributeWriter(im.AttributeValue{Value: v}))
-}
-
-// TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLatestValue
-// pins that the writer has a dedicated case for
-// AccessControlExtensionChangedEvent — before that case existed the type
-// switch fell through to `default:` and emitted TLV null, which
-// verifyNonEmpty alone would not catch (PutNull also produces non-empty
-// bytes). Decoding the top-level element and asserting it is a
-// Structure (not Null) is the check that actually distinguishes the
-// two outcomes.
-func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLatestValue(t *testing.T) {
-	t.Parallel()
-	nodeID := datatype.NodeID(0xABCD)
-	passcodeID := uint16(7)
-	v := mattercore.AccessControlExtensionChangedEvent{
-		AdminNodeID:     &nodeID,
-		AdminPasscodeID: &passcodeID,
-		ChangeType:      acldef.ChangeTypeAdded,
-		LatestValue:     nil,
-		FabricIndex:     1,
-	}
-	b := verifyNonEmpty(t, "AccessControlExtensionChangedEvent (nil LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-	el, err := tlv.NewDecoder(b).Next()
-	if err != nil {
-		t.Fatalf("decoder.Next: %v", err)
-	}
-	if el.Type != tlv.TypeStructure || !el.IsContainer {
-		t.Fatalf("want TypeStructure/IsContainer, got type=0x%02X isContainer=%v isNull=%v", el.Type, el.IsContainer, el.IsNull)
-	}
-}
-
-// TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLatestValue
-// verifies that a non-nil LatestValue (an AccessControlExtensionStruct)
-// carries its Data bytes and FabricIndex onto the wire.
-func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLatestValue(t *testing.T) {
-	t.Parallel()
-	lv := &acldef.AccessControlExtensionStruct{
-		Data:        []byte{0xAB, 0xCD, 0xEF},
-		FabricIndex: 1,
-	}
-	v := mattercore.AccessControlExtensionChangedEvent{
-		ChangeType:  acldef.ChangeTypeChanged,
-		LatestValue: lv,
-		FabricIndex: 1,
-	}
-	b := verifyNonEmpty(t, "AccessControlExtensionChangedEvent (with LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-	if !bytes.Contains(b, lv.Data) {
-		t.Errorf("encoded event does not contain LatestValue.Data bytes %v", lv.Data)
-	}
-}
-
 // ─── defaultCommandFieldsWriter ───────────────────────────────────────────────
 
 func callCommandWriter(v any) *tlv.Encoder {
@@ -558,7 +469,7 @@ func TestDefaultCommandFieldsWriter_AttestationResponse(t *testing.T) {
 
 func TestDefaultCommandFieldsWriter_CertificateChainResponse(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "CertificateChainResponse", callCommandWriter(mattercore.CertificateChainResponse{Certificate: []byte{0xCC}}))
+	verifyNonEmpty(t, "CertificateChainResponse", callCommandWriter(opcredsdef.CertificateChainResponse{Certificate: []byte{0xCC}}))
 }
 
 func TestDefaultCommandFieldsWriter_CSRResponse(t *testing.T) {
@@ -572,12 +483,12 @@ func TestDefaultCommandFieldsWriter_CSRResponse(t *testing.T) {
 
 func TestDefaultCommandFieldsWriter_NOCResponse_NoOptional(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "NOCResponse (no optional)", callCommandWriter(mattercore.NOCResponse{StatusCode: 0}))
+	verifyNonEmpty(t, "NOCResponse (no optional)", callCommandWriter(opcredsdef.NocResponse{StatusCode: 0}))
 }
 
 func TestDefaultCommandFieldsWriter_NOCResponse_WithFabricAndDebug(t *testing.T) {
 	t.Parallel()
-	v := mattercore.NOCResponse{StatusCode: 0, FabricIndex: 2, DebugText: "added"}
+	v := opcredsdef.NocResponse{StatusCode: 0, FabricIndex: ptr[datatype.FabricIndex](2), DebugText: ptr("added")}
 	verifyNonEmpty(t, "NOCResponse (with optional)", callCommandWriter(v))
 }
 

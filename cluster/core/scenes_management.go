@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
-	"strings"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -40,9 +40,7 @@ import (
 // definition's (cluster/spec/scenesmanagement, ADR 0013, from matter.js
 // scenes-management.element.ts). The attribute and command lists,
 // FeatureMap, ClusterRevision, the invoke privileges and the statuses of a
-// refused write come from it as well. The requests keep the bridge's
-// hand-written decoders into the request structs below
-// (notes/parity/by_design.md BD-Matter-Groups-HandDecoders); the scene
+// refused write come from it as well, and so do the requests; the scene
 // table is this package's ScenesState.
 const (
 	scenesClusterRevision   = scenesdef.Revision
@@ -96,16 +94,6 @@ type SceneEntry struct {
 	Values         []SceneClusterValues `json:"values"`
 }
 
-// SceneInfoStruct is one entry of FabricSceneInfo (§1.4.9.5).
-type SceneInfoStruct struct {
-	SceneCount        uint8
-	CurrentScene      uint8
-	CurrentGroup      datatype.GroupID
-	SceneValid        bool
-	RemainingCapacity uint8
-	FabricIndex       datatype.FabricIndex
-}
-
 // ScenesState is an endpoint's scene table and scene info: the server is
 // rebuilt per dispatch, the state outlives it. A state built over a store
 // ([ScenesStateConfig].Load and Save) loads the table from it and stores every
@@ -120,11 +108,14 @@ type SceneInfoStruct struct {
 // table. [NewScenesState] and [LoadScenesState] build a state over a
 // Persist callback that cannot refuse.
 type ScenesState struct {
-	// mu guards info, monitor, table, loaded, dirty and pending.
-	mu        sync.Mutex
-	table     []SceneEntry
-	info      map[datatype.FabricIndex]*SceneInfoStruct
-	monitor   datatype.FabricIndex // fabric whose current scene is valid, 0 for none
+	// mu guards current, valid, table, loaded, dirty and pending.
+	mu    sync.Mutex
+	table []SceneEntry
+	// current is the scene each fabric made current last; valid is the
+	// fabric whose current scene still holds, 0 for none (matter.js
+	// monitorSceneAttributesForFabric).
+	current   map[datatype.FabricIndex]sceneRef
+	valid     datatype.FabricIndex
 	tableSize uint16
 	// load reads the stored table, nil for a state built loaded; save
 	// stores one, nil for none.
@@ -145,47 +136,57 @@ type ScenesState struct {
 	log *slog.Logger
 }
 
-// infoDigest is the FabricSceneInfo content of every fabric with an entry
-// or a scene, as a comparable string. Caller holds mu.
-func (st *ScenesState) infoDigest() string {
-	type row struct {
-		F    datatype.FabricIndex
-		Info SceneInfoStruct
-		N    int
-	}
-	fabrics := map[datatype.FabricIndex]bool{}
-	for f := range st.info {
-		fabrics[f] = true
-	}
-	for _, e := range st.table {
-		fabrics[e.FabricIndex] = true
-	}
-	rows := make([]row, 0, len(fabrics))
-	for f := range fabrics {
-		r := row{F: f, N: st.countFor(f)}
-		if inf := st.info[f]; inf != nil {
-			r.Info = *inf
-		}
-		rows = append(rows, r)
-	}
-	slices.SortFunc(rows, func(a, b row) int { return int(a.F) - int(b.F) })
-	data, _ := json.Marshal(rows)
-	return fmt.Sprintf("%d %s", len(st.table), data)
+// sceneRef names a scene of a fabric.
+type sceneRef struct {
+	group datatype.GroupID
+	scene uint8
 }
 
-// snapshot returns the FabricSceneInfo digest; reportIfChanged reports
-// FabricSceneInfo when the digest moved since before. Neither may be called
-// with mu held.
-func (st *ScenesState) snapshot() string {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	return st.infoDigest()
+// is matches the entry of fabric's scene r.
+func (r sceneRef) is(fabric datatype.FabricIndex) func(SceneEntry) bool {
+	return func(e SceneEntry) bool {
+		return e.FabricIndex == fabric && e.GroupID == r.group && e.SceneID == r.scene
+	}
 }
 
-func (st *ScenesState) reportIfChanged(ctx context.Context, before string) {
-	if st.snapshot() != before {
+// update runs f under mu and reports FabricSceneInfo, once mu is released,
+// when f changed what a read of it answers.
+func (st *ScenesState) update(ctx context.Context, f func()) {
+	changed := func() bool {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		entries, before := len(st.table), st.infos()
+		f()
+		// A fabric without an info of its own answers the free entries of
+		// the table: its length counts as well.
+		return len(st.table) != entries || !maps.Equal(st.infos(), before)
+	}()
+	if changed {
 		st.changes.Notify(ctx, scenesAttrFabricSceneInfo)
 	}
+}
+
+// infos is the FabricSceneInfo entry of every fabric that has a scene or a
+// current one. Caller holds mu.
+func (st *ScenesState) infos() map[datatype.FabricIndex]scenesdef.SceneInfoStruct {
+	out := make(map[datatype.FabricIndex]scenesdef.SceneInfoStruct, len(st.current))
+	for _, fabric := range st.fabrics() {
+		out[fabric] = st.infoOf(fabric)
+	}
+	return out
+}
+
+// fabrics are the fabrics that have a scene or a current one. Caller holds
+// mu.
+func (st *ScenesState) fabrics() []datatype.FabricIndex {
+	out := fabricsOf(st.table, func(e SceneEntry) datatype.FabricIndex { return e.FabricIndex })
+	for f := range st.current {
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // logger is the state's logger: ScenesStateConfig.Logger, the process
@@ -197,41 +198,35 @@ func (st *ScenesState) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// scenesPending is a consequence waiting for the table to load. A keyed
-// one replaces the earlier one of the same key — a global scene's store,
-// which the next one overwrites whole; a removal of a fabric's scenes or of
-// one group's, which a second one repeats — and a fabric's removal of all
-// its scenes replaces its earlier group removals and global scene store,
-// which it undoes. So repeated consequences while the load fails do not
-// grow the list (review II, R2-P6-store-1202, R4-bound-4153).
+// scenesPending is a consequence waiting for the table to load. It replaces
+// the earlier ones its key makes redundant ([scenesKey.replaces]), so
+// repeated consequences while the load fails do not grow the list (review
+// II, R2-P6-store-1202, R4-bound-4153).
 type scenesPending struct {
-	key   string
+	key   scenesKey
 	apply func()
 }
 
-// scenesGlobalKey, scenesGroupKey and scenesFabricKey are the pending keys
-// of a fabric's global scene store, of the removal of a group's scenes and
-// of the removal of all a fabric's scenes.
-func scenesGlobalKey(fabric datatype.FabricIndex) string { return fmt.Sprintf("global/%d", fabric) }
-
-func scenesGroupKey(fabric datatype.FabricIndex, groupID datatype.GroupID) string {
-	return fmt.Sprintf("group/%d/%d", fabric, groupID)
+// scenesKey names a consequence: what it does to which scenes of a fabric.
+type scenesKey struct {
+	kind   scenesKind
+	fabric datatype.FabricIndex
+	group  datatype.GroupID // of scenesRemoveGroup
 }
 
-func scenesFabricKey(fabric datatype.FabricIndex) string { return fmt.Sprintf("fabric/%d", fabric) }
+type scenesKind uint8
 
-// scenesReplaces reports whether a pending consequence of key replaces an
-// earlier one of old: the same key, or old a global scene store or group
-// removal of the fabric whose scenes key removes, which the removal undoes.
-func scenesReplaces(key, old string) bool {
-	if key == old {
-		return true
-	}
-	f, ok := strings.CutPrefix(key, "fabric/")
-	if !ok {
-		return false
-	}
-	return old == "global/"+f || strings.HasPrefix(old, "group/"+f+"/")
+const (
+	scenesStoreGlobal  scenesKind = iota // the fabric's global scene is stored
+	scenesRemoveGroup                    // the scenes of one group are removed
+	scenesRemoveFabric                   // all scenes of the fabric are removed
+)
+
+// replaces reports whether the consequence k makes old redundant: the same
+// one, which it repeats — a global scene's store overwrites the scene whole —
+// or any of a fabric whose scenes k removes.
+func (k scenesKey) replaces(old scenesKey) bool {
+	return k == old || k.kind == scenesRemoveFabric && k.fabric == old.fabric
 }
 
 // ScenesStateConfig is where a [ScenesState] keeps its table: Load and
@@ -263,9 +258,9 @@ func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
 		return nil, errors.New("core: ScenesState: Persist excludes Load and Save")
 	}
 	if cfg.Load != nil {
-		return &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, load: cfg.Load, save: cfg.Save, log: cfg.Logger}, nil
+		return &ScenesState{current: map[datatype.FabricIndex]sceneRef{}, tableSize: scenesDefaultTableSize, load: cfg.Load, save: cfg.Save, log: cfg.Logger}, nil
 	}
-	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save, log: cfg.Logger}
+	st := &ScenesState{current: map[datatype.FabricIndex]sceneRef{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save, log: cfg.Logger}
 	if persist := cfg.Persist; persist != nil {
 		st.save = func(ctx context.Context, data []byte) error {
 			persist(ctx, data)
@@ -304,7 +299,7 @@ func LoadScenesState(data []byte, cfg ScenesStateConfig) (*ScenesState, error) {
 // the bound counted UTF-16 units can be longer. What it drops or cuts is
 // logged (review II, R2-P6-store-1212). The cut mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:124-163 at
-// db91886c (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
+// effbe2151 (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
 func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
 	type key struct {
 		f datatype.FabricIndex
@@ -374,7 +369,7 @@ func (st *ScenesState) ensureLoaded(ctx context.Context) error {
 			p.apply()
 		}
 		st.pending = nil
-		if err := st.store(ctx, false); err != nil {
+		if err := st.storeOwing(ctx); err != nil {
 			st.logger().WarnContext(ctx, "core: ScenesManagement: the store refused the scene table changes that waited for its load; they are kept and stored with the next change",
 				"err", err)
 		}
@@ -390,6 +385,22 @@ func (st *ScenesState) ready(ctx context.Context) error {
 	return st.ensureLoaded(ctx)
 }
 
+// loadReporting is ready for a request: what the load brought is reported.
+func (st *ScenesState) loadReporting(ctx context.Context) (err error) {
+	st.update(ctx, func() { err = st.ensureLoaded(ctx) })
+	return err
+}
+
+// entry is fabric's scene r.
+func (st *ScenesState) entry(fabric datatype.FabricIndex, r sceneRef) (e SceneEntry, ok bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if i := st.indexOf(fabric, r); i != -1 {
+		return st.table[i], true
+	}
+	return SceneEntry{}, false
+}
+
 // isLoaded reports whether the table is loaded, without loading it: the
 // read path's view, which does no store I/O (review #116).
 func (st *ScenesState) isLoaded() bool {
@@ -403,10 +414,8 @@ func (st *ScenesState) fabricCapacity() int {
 	return min((int(st.tableSize)-1)/2, 253)
 }
 
-func (st *ScenesState) indexOf(fabric datatype.FabricIndex, groupID datatype.GroupID, sceneID uint8) int {
-	return slices.IndexFunc(st.table, func(e SceneEntry) bool {
-		return e.FabricIndex == fabric && e.GroupID == groupID && e.SceneID == sceneID
-	})
+func (st *ScenesState) indexOf(fabric datatype.FabricIndex, r sceneRef) int {
+	return slices.IndexFunc(st.table, r.is(fabric))
 }
 
 func (st *ScenesState) countFor(fabric datatype.FabricIndex) int {
@@ -419,123 +428,107 @@ func (st *ScenesState) countFor(fabric datatype.FabricIndex) int {
 	return n
 }
 
-// infoFor returns (creating) the fabric's scene info, counts refreshed.
-func (st *ScenesState) infoFor(fabric datatype.FabricIndex) *SceneInfoStruct {
-	inf := st.info[fabric]
-	if inf == nil {
-		inf = &SceneInfoStruct{CurrentScene: scenesUndefinedSceneID, FabricIndex: fabric}
-		st.info[fabric] = inf
+// infoOf is the fabric's FabricSceneInfo entry. Caller holds mu.
+func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoStruct {
+	cur, ok := st.current[fabric]
+	if !ok {
+		cur = sceneRef{group: scenesUndefinedGroup, scene: scenesUndefinedSceneID}
 	}
 	count := st.countFor(fabric)
-	inf.SceneCount = uint8(min(count, 255))                    //nolint:gosec // bounded
-	inf.RemainingCapacity = uint8(st.remainingCapacity(count)) //nolint:gosec // bounded by 253
-	return inf
+	return scenesdef.SceneInfoStruct{
+		SceneCount:        uint8(min(count, 255)), //nolint:gosec // bounded
+		CurrentScene:      cur.scene,
+		CurrentGroup:      cur.group,
+		SceneValid:        ok && st.valid == fabric,
+		RemainingCapacity: uint8(st.remainingCapacity(count)), //nolint:gosec // bounded by 253
+		FabricIndex:       fabric,
+	}
 }
 
 // remainingCapacity is the number of scenes fabric may still add: its own
 // quota left, bounded by the free entries of the endpoint's table, which
 // the other fabrics share. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:1051-1059
-// at db91886c (#remainingCapacityForFabric, #4963), which AddScene
-// (:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (:479) read
+// at effbe2151 (#remainingCapacityForFabric, #4963), which AddScene
+// (ScenesManagementServer.ts:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (ScenesManagementServer.ts:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
-// asserts. A change by one fabric moves the others' capacity
-// (:1031-1041 #updateRemainingCapacities): the FabricSceneInfo digest
-// holds the table's length, so every change reports it. count is the
-// fabric's own scene count.
+// asserts. When one fabric adds or removes, the others' capacity moves
+// (ScenesManagementServer.ts:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
+// reports. count is the fabric's own scene count.
 func (st *ScenesState) remainingCapacity(count int) int {
 	return max(min(st.fabricCapacity()-count, int(st.tableSize)-len(st.table)), 0)
 }
 
-// store stores the table and returns the store's refusal. A refused
-// store marks the table owed (dirty) when keep is false — a consequence's
-// change, kept and stored again with the next — and leaves the caller to
-// restore the previous table when keep is true. Caller holds mu.
-func (st *ScenesState) store(ctx context.Context, keep bool) error {
+// store stores the table and returns the store's refusal. Caller holds mu.
+func (st *ScenesState) store(ctx context.Context) error {
 	if st.save == nil {
 		return nil
 	}
 	data, err := json.Marshal(st.table)
-	if err == nil {
-		err = st.save(context.WithoutCancel(ctx), data)
+	if err != nil {
+		return err
 	}
-	switch {
-	case err == nil:
-		st.dirty = false
-		return nil
-	case !keep:
-		st.dirty = true
+	if err := st.save(context.WithoutCancel(ctx), data); err != nil {
+		return err
 	}
+	st.dirty = false
+	return nil
+}
+
+// storeOwing is store for a change that stands whether or not the store
+// takes it: a refused one is owed (dirty) and stored with the next change.
+// Caller holds mu.
+func (st *ScenesState) storeOwing(ctx context.Context) error {
+	err := st.store(ctx)
+	st.dirty = err != nil
 	return err
 }
 
-// change applies mutate to the loaded table and stores it when mutate
-// reports a change (or a refused store is owed). A command's
-// change (command true) the store refuses is undone: the previous table
-// comes back, with fabric's scene info and the fabric whose current scene
-// is monitored as they were — a removal that invalidated the current
-// scene leaves it valid — and the change answers FAILURE. A consequence's change
-// (command false) is kept when the store refuses it, and reaches an
-// unloaded table as a pending change. A command's refused store is
-// logged at error level with its cause (review #115). Caller holds mu.
-func (st *ScenesState) change(ctx context.Context, command bool, fabric datatype.FabricIndex, mutate func() (contract.Status, bool)) contract.Status {
-	status, _ := st.changeKeyed(ctx, command, fabric, "", mutate)
-	return status
-}
-
-// changeKeyed is [ScenesState.change] whose pending consequence, when key
-// is not empty, replaces the pending ones it makes redundant
-// (scenesReplaces). The error reports that the change did not reach the
-// store: the load's error (wrapping errScenesNotLoaded, already logged by
-// ensureLoaded) or the store's refusal. A consequence's caller logs or
-// returns it; a command's refusal is logged here. Caller holds mu.
-func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric datatype.FabricIndex, key string, mutate func() (contract.Status, bool)) (contract.Status, error) {
+// command applies a command's change to the table and stores it when mutate
+// reports a change (or a refused store is owed). mutate changes the table
+// and whose current scene is valid, nothing else. A change the store
+// refuses is undone — a removal that invalidated the current scene leaves
+// it valid — and answers FAILURE. Mirrors matter.js
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520
+// at effbe2151: an error that is no status error answers FAILURE and is
+// logged at error level (review #115). Caller holds mu.
+func (st *ScenesState) command(ctx context.Context, fabric datatype.FabricIndex, mutate func() (status contract.Status, changed bool)) contract.Status {
 	if err := st.ensureLoaded(ctx); err != nil {
-		if command {
-			return contract.StatusFailure, err
-		}
-		if key != "" {
-			st.pending = slices.DeleteFunc(st.pending, func(p scenesPending) bool { return scenesReplaces(key, p.key) })
-		}
-		st.pending = append(st.pending, scenesPending{key: key, apply: func() { mutate() }})
-		return contract.StatusSuccess, err
+		return contract.StatusFailure
 	}
-	prev := slices.Clone(st.table)
-	prevMonitor := st.monitor
-	prevInfo, hadInfo := SceneInfoStruct{}, false
-	if inf := st.info[fabric]; inf != nil {
-		prevInfo, hadInfo = *inf, true
-	}
+	table, valid := slices.Clone(st.table), st.valid
 	status, changed := mutate()
 	if status != contract.StatusSuccess || !changed && !st.dirty {
-		return status, nil
+		return status
 	}
-	err := st.store(ctx, command)
-	if err == nil {
-		return contract.StatusSuccess, nil
-	}
-	if command {
-		// Mirrors matter.js
-		// packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520
-		// at db91886c:
-		// an error that is no status error answers FAILURE and is logged
-		// at error level.
+	if err := st.store(ctx); err != nil {
 		st.logger().ErrorContext(ctx, "core: ScenesManagement: the store refused the scene table; the command is undone and answers FAILURE",
 			"fabric", fabric, "err", err)
-		st.table, st.monitor = prev, prevMonitor
-		// The fabric's entry as it was: restored and its counts
-		// recomputed, or — one the refused command created — gone
-		// (infoFor would create it again, so it is not called then).
-		if hadInfo {
-			*st.info[fabric] = prevInfo
-			st.infoFor(fabric)
-		} else {
-			delete(st.info, fabric)
-		}
-		return contract.StatusFailure, err
+		st.table, st.valid = table, valid
+		return contract.StatusFailure
 	}
-	return contract.StatusSuccess, err
+	return contract.StatusSuccess
+}
+
+// consequence applies the change another change brings with it — a group's
+// or a fabric's removal, the global scene OffWithEffect stores. mutate
+// reports whether it changed the table. The change is kept when the store
+// refuses it, and on a table that does not load it waits for the load, in
+// place of the ones key makes redundant. The error says that the change did
+// not reach the store: the load's (wrapping errScenesNotLoaded, logged by
+// ensureLoaded) or the store's refusal, which the caller logs or returns.
+// Caller holds mu.
+func (st *ScenesState) consequence(ctx context.Context, key scenesKey, mutate func() (changed bool)) error {
+	if err := st.ensureLoaded(ctx); err != nil {
+		st.pending = slices.DeleteFunc(st.pending, func(p scenesPending) bool { return key.replaces(p.key) })
+		st.pending = append(st.pending, scenesPending{key: key, apply: func() { mutate() }})
+		return err
+	}
+	if !mutate() && !st.dirty {
+		return nil
+	}
+	return st.storeOwing(ctx)
 }
 
 // logConsequence logs the error of a consequence's change no caller
@@ -550,33 +543,49 @@ func (st *ScenesState) logConsequence(what string, fabric datatype.FabricIndex, 
 		"fabric", fabric, "err", err)
 }
 
-// addOrReplace is matter.js #addOrReplaceSceneEntry, stored with the
-// change ([ScenesState.change]). Caller holds mu.
-func (st *ScenesState) addOrReplace(ctx context.Context, e SceneEntry, existing int) contract.Status {
-	return st.change(ctx, true, e.FabricIndex, func() (contract.Status, bool) {
-		if existing == -1 {
-			if st.remainingCapacity(st.countFor(e.FabricIndex)) == 0 {
-				return contract.StatusResourceExhausted, false
-			}
-			st.table = append(st.table, e)
-		} else {
-			st.table[existing] = e
+// addOrReplace is matter.js #addOrReplaceSceneEntry: e replaces the entry
+// of its scene or joins the table while the fabric has capacity. Caller
+// holds mu.
+func (st *ScenesState) addOrReplace(ctx context.Context, e SceneEntry) contract.Status {
+	return st.command(ctx, e.FabricIndex, func() (contract.Status, bool) {
+		if !st.put(e) {
+			return contract.StatusResourceExhausted, false
 		}
-		st.infoFor(e.FabricIndex)
 		return contract.StatusSuccess, true
 	})
 }
 
-// activate is matter.js #activateSceneInFabricSceneInfo. Caller holds mu.
-func (st *ScenesState) activate(fabric datatype.FabricIndex, groupID datatype.GroupID, sceneID uint8) {
-	for f, inf := range st.info {
-		if f != fabric {
-			inf.SceneValid = false
-		}
+// put replaces the entry of e's scene or adds e; false when the fabric has
+// no capacity left. Caller holds mu.
+func (st *ScenesState) put(e SceneEntry) bool {
+	if i := st.indexOf(e.FabricIndex, sceneRef{e.GroupID, e.SceneID}); i != -1 {
+		st.table[i] = e
+		return true
 	}
-	inf := st.infoFor(fabric)
-	inf.CurrentGroup, inf.CurrentScene, inf.SceneValid = groupID, sceneID, true
-	st.monitor = fabric
+	if st.remainingCapacity(st.countFor(e.FabricIndex)) == 0 {
+		return false
+	}
+	st.table = append(st.table, e)
+	return true
+}
+
+// remove deletes the entries gone matches and ends the validity of fabric's
+// current scene when it is one of them; it reports whether the table
+// changed. Caller holds mu.
+func (st *ScenesState) remove(fabric datatype.FabricIndex, gone func(SceneEntry) bool) bool {
+	if cur := st.current[fabric]; st.valid == fabric && gone(SceneEntry{FabricIndex: fabric, GroupID: cur.group, SceneID: cur.scene}) {
+		st.valid = 0
+	}
+	before := len(st.table)
+	st.table = slices.DeleteFunc(st.table, gone)
+	return len(st.table) != before
+}
+
+// activate is matter.js #activateSceneInFabricSceneInfo: r is fabric's
+// current scene, and every other fabric's is no longer valid. Caller holds
+// mu.
+func (st *ScenesState) activate(fabric datatype.FabricIndex, r sceneRef) {
+	st.current[fabric], st.valid = r, fabric
 }
 
 // activateIfHeld activates the scene a recall applied, looked up again: a
@@ -584,11 +593,18 @@ func (st *ScenesState) activate(fabric datatype.FabricIndex, groupID datatype.Gr
 // or fabric removal that landed meanwhile already invalidated the scene,
 // which is not made current and valid again for a scene the table no
 // longer holds (review II, R2-C2-conc-1205). Caller holds mu.
-func (st *ScenesState) activateIfHeld(fabric datatype.FabricIndex, groupID datatype.GroupID, sceneID uint8) {
-	if st.indexOf(fabric, groupID, sceneID) == -1 {
-		return
+func (st *ScenesState) activateIfHeld(fabric datatype.FabricIndex, r sceneRef) {
+	if st.indexOf(fabric, r) != -1 {
+		st.activate(fabric, r)
 	}
-	st.activate(fabric, groupID, sceneID)
+}
+
+func ofFabric(fabric datatype.FabricIndex) func(SceneEntry) bool {
+	return func(e SceneEntry) bool { return e.FabricIndex == fabric }
+}
+
+func ofGroup(fabric datatype.FabricIndex, group datatype.GroupID) func(SceneEntry) bool {
+	return func(e SceneEntry) bool { return e.FabricIndex == fabric && e.GroupID == group }
 }
 
 // RemoveScenesForGroup drops a fabric's scenes of one group — matter.js
@@ -597,28 +613,16 @@ func (st *ScenesState) activateIfHeld(fabric datatype.FabricIndex, groupID datat
 // A refused store keeps the removal and stores it with the next change.
 // No request bounds the store work of this consequence.
 func (st *ScenesState) RemoveScenesForGroup(fabric datatype.FabricIndex, groupID datatype.GroupID) {
-	_, err := st.removeScenesForGroup(context.Background(), false, fabric, groupID)
-	st.logConsequence("the removal of a group's scenes", fabric, err)
+	st.removeScenesForGroup(context.Background(), fabric, groupID)
 }
 
-// removeScenesForGroup is RemoveScenesForGroup; a command's removal
-// (RemoveAllScenes) the store refuses answers FAILURE with the scenes
-// kept. The error is changeKeyed's.
-func (st *ScenesState) removeScenesForGroup(ctx context.Context, command bool, fabric datatype.FabricIndex, groupID datatype.GroupID) (contract.Status, error) {
-	defer st.reportIfChanged(ctx, st.snapshot())
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	return st.changeKeyed(ctx, command, fabric, scenesGroupKey(fabric, groupID), func() (contract.Status, bool) {
-		before := len(st.table)
-		st.table = slices.DeleteFunc(st.table, func(e SceneEntry) bool { return e.FabricIndex == fabric && e.GroupID == groupID })
-		if st.monitor == fabric {
-			if inf := st.info[fabric]; inf != nil && inf.CurrentGroup == groupID && inf.SceneValid {
-				inf.SceneValid = false
-				st.monitor = 0
-			}
-		}
-		st.infoFor(fabric)
-		return contract.StatusSuccess, len(st.table) != before
+// removeScenesForGroup is RemoveScenesForGroup with ctx for the store.
+func (st *ScenesState) removeScenesForGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) {
+	st.update(ctx, func() {
+		err := st.consequence(ctx, scenesKey{kind: scenesRemoveGroup, fabric: fabric, group: groupID}, func() bool {
+			return st.remove(fabric, ofGroup(fabric, groupID))
+		})
+		st.logConsequence("the removal of a group's scenes", fabric, err)
 	})
 }
 
@@ -634,34 +638,17 @@ func (st *ScenesState) RemoveScenesForFabric(fabric datatype.FabricIndex) {
 
 // removeScenesForFabric is RemoveScenesForFabric with ctx for the store.
 func (st *ScenesState) removeScenesForFabric(ctx context.Context, fabric datatype.FabricIndex) {
-	defer st.reportIfChanged(ctx, st.snapshot())
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (contract.Status, bool) {
-		changed := st.dropFabricScenesLocked(fabric)
-		st.infoFor(fabric)
-		return contract.StatusSuccess, changed
+	st.update(ctx, func() {
+		err := st.consequence(ctx, scenesKey{kind: scenesRemoveFabric, fabric: fabric}, func() bool {
+			return st.remove(fabric, ofFabric(fabric))
+		})
+		st.logConsequence("the removal of a fabric's scenes", fabric, err)
 	})
-	st.logConsequence("the removal of a fabric's scenes", fabric, err)
-}
-
-// dropFabricScenesLocked removes fabric's scenes and ends its current
-// scene, and reports whether the table changed. Caller holds mu.
-func (st *ScenesState) dropFabricScenesLocked(fabric datatype.FabricIndex) bool {
-	before := len(st.table)
-	st.table = slices.DeleteFunc(st.table, func(e SceneEntry) bool { return e.FabricIndex == fabric })
-	if st.monitor == fabric {
-		if inf := st.info[fabric]; inf != nil {
-			inf.SceneValid = false
-		}
-		st.monitor = 0
-	}
-	return len(st.table) != before
 }
 
 // ForgetFabric drops everything the table holds for a removed fabric: its
-// scenes ([ScenesState.RemoveScenesForFabric]) and its scene info entry,
-// so a later fabric with the same index starts without a current scene.
+// scenes ([ScenesState.RemoveScenesForFabric]) and its current scene, so a
+// later fabric with the same index starts without one.
 // The error reports that the removal did not reach the store: the store
 // refused it (kept, and stored with the next change) or the table does
 // not load (applied once it loads). The removal is made in memory either
@@ -670,43 +657,34 @@ func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) error {
 	return st.forgetFabric(context.Background(), fabric)
 }
 
-// forgetFabric is ForgetFabric with ctx for the store: one keyed
-// consequence removes the scenes and then the info entry, so on a table
-// not loaded yet the removal applied at the load does not create the
-// entry again (review II, R4-store-4154). The entry goes at once as well:
-// while the table does not load, Fabrics lists the info entries.
-func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) error {
-	defer st.reportIfChanged(ctx, st.snapshot())
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (contract.Status, bool) {
-		changed := st.dropFabricScenesLocked(fabric)
-		delete(st.info, fabric)
-		return contract.StatusSuccess, changed
+// forgetFabric is ForgetFabric with ctx for the store. The current scene
+// goes at once, also while the scenes wait for the load: Fabrics lists the
+// fabrics that have one (review II, R4-store-4154).
+func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) (err error) {
+	st.update(ctx, func() {
+		err = st.consequence(ctx, scenesKey{kind: scenesRemoveFabric, fabric: fabric}, func() bool {
+			return st.remove(fabric, ofFabric(fabric))
+		})
+		delete(st.current, fabric)
+		if st.valid == fabric {
+			st.valid = 0
+		}
 	})
-	delete(st.info, fabric)
 	return err
 }
 
-// Fabrics lists the fabrics the table holds scenes or a scene info entry
-// for, ascending.
+// Fabrics lists the fabrics the table holds scenes or a current scene for,
+// ascending.
 //
 // A table not loaded yet is loaded first, so the node's reconcile of a
 // fabric removed while the endpoint was away sees the stored fabrics
 // (review II, R2-P6-store-1212); while the store refuses the load, only
-// the scene info entries are listed.
+// the fabrics with a current scene are listed.
 func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	_ = st.ensureLoaded(context.Background()) // a refused load is logged; the info entries are listed
-	out := fabricsOf(st.table, func(e SceneEntry) datatype.FabricIndex { return e.FabricIndex })
-	for f := range st.info {
-		if !slices.Contains(out, f) {
-			out = append(out, f)
-		}
-	}
-	slices.Sort(out)
-	return out
+	_ = st.ensureLoaded(context.Background()) // a refused load is logged
+	return st.fabrics()
 }
 
 // InvalidateCurrentScene is matter.js makeAllFabricSceneInfoEntriesInvalid:
@@ -718,16 +696,7 @@ func (st *ScenesState) InvalidateCurrentScene() {
 	// context (concept v15 §C, B-int); the bridge's hook gives the host
 	// the run's values for it (hostcall.NoRequest).
 	ctx := hostcall.NoRequest()
-	defer st.reportIfChanged(ctx, st.snapshot())
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	if st.monitor == 0 {
-		return
-	}
-	if inf := st.info[st.monitor]; inf != nil {
-		inf.SceneValid = false
-	}
-	st.monitor = 0
+	st.update(ctx, func() { st.valid = 0 })
 }
 
 // ScenesConfig wires a ScenesManagement server to its endpoint.
@@ -769,18 +738,19 @@ var (
 )
 
 // The global scene: matter.js GLOBAL_SCENE_ID in UNDEFINED_GROUP
-// (ScenesManagementServer.ts:77-80), the scene OnOff's OffWithEffect
+// (ScenesManagementServer.ts:85-89 at effbe2151), the scene OnOff's OffWithEffect
 // stores and OnWithRecallGlobalScene recalls.
 const (
-	scenesGlobalSceneID   uint8            = 0
 	scenesUndefinedGroup  datatype.GroupID = 0
 	scenesGlobalSceneName                  = "Global Scene"
 )
 
+var globalScene = sceneRef{group: scenesUndefinedGroup, scene: 0}
+
 // MakeAllFabricSceneInfoEntriesInvalid mirrors matter.js
 // ScenesManagementServer.makeAllFabricSceneInfoEntriesInvalid
-// (ScenesManagementServer.ts:966-975), the call OnOffServer makes when a
-// command changes OnOff (OnOffServer.ts:114-117): the current scene is no
+// (ScenesManagementServer.ts:972-981), the call OnOffServer makes when a
+// command changes OnOff (OnOffServer.ts:115-118): the current scene is no
 // longer valid. One of the three operations of the OnOff server's scenes
 // port (cluster/onoff Scenes).
 func (s *ScenesManagement) MakeAllFabricSceneInfoEntriesInvalid() {
@@ -788,17 +758,14 @@ func (s *ScenesManagement) MakeAllFabricSceneInfoEntriesInvalid() {
 }
 
 // StoreGlobalScene mirrors matter.js storeGlobalScene
-// (ScenesManagementServer.ts:563-582), called by OnOffServer.offWithEffect
+// (ScenesManagementServer.ts:569-588), called by OnOffServer.offWithEffect
 // while GlobalSceneControl is true (OnOffServer.ts:159-165): the endpoint's
 // scene-able values are stored as the fabric's global scene — a new entry
 // named "Global Scene" with transition time 0, or the existing entry with
 // its values replaced. The current scene does not change.
 func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
-	defer st.reportIfChanged(ctx, st.snapshot())
 	values := s.captureValues()
-	st.mu.Lock()
-	defer st.mu.Unlock()
 	// matter.js ignores the status of #addOrReplaceSceneEntry here: a
 	// fabric at capacity stores no global scene. It is the consequence of
 	// OffWithEffect, which a refused store does not fail: the scene is
@@ -807,54 +774,52 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 	// change waited for the load — never on a table not loaded yet, where
 	// it would be missed and a second (fabric, 0, 0) entry appended
 	// (review II, R2-P6-store-1202).
-	_, err := st.changeKeyed(ctx, false, fabricIndex, scenesGlobalKey(fabricIndex), func() (contract.Status, bool) {
-		entry := SceneEntry{
-			FabricIndex: fabricIndex, GroupID: scenesUndefinedGroup, SceneID: scenesGlobalSceneID,
-			Name: scenesGlobalSceneName, TransitionTime: 0, Values: values,
-		}
-		switch i := st.indexOf(fabricIndex, scenesUndefinedGroup, scenesGlobalSceneID); {
-		case i != -1:
-			st.table[i].Values = values
-		case st.remainingCapacity(st.countFor(fabricIndex)) == 0:
-			return contract.StatusResourceExhausted, false
-		default:
-			st.table = append(st.table, entry)
-		}
-		st.infoFor(fabricIndex)
-		return contract.StatusSuccess, true
+	st.update(ctx, func() {
+		err := st.consequence(ctx, scenesKey{kind: scenesStoreGlobal, fabric: fabricIndex}, func() bool {
+			entry := SceneEntry{FabricIndex: fabricIndex, GroupID: globalScene.group, SceneID: globalScene.scene, Name: scenesGlobalSceneName}
+			if i := st.indexOf(fabricIndex, globalScene); i != -1 {
+				entry = st.table[i]
+			}
+			entry.Values = values
+			return st.put(entry)
+		})
+		st.logConsequence("the global scene", fabricIndex, err)
 	})
-	st.logConsequence("the global scene", fabricIndex, err)
 }
 
 // RecallGlobalScene mirrors matter.js recallGlobalScene
-// (ScenesManagementServer.ts:552-561), called by
-// OnOffServer.onWithRecallGlobalScene (OnOffServer.ts:175-184): the
+// (ScenesManagementServer.ts:558-567), called by
+// OnOffServer.onWithRecallGlobalScene (OnOffServer.ts:176-185): the
 // fabric's global scene, if stored, is applied with its transition time and
 // becomes the fabric's current scene. ctx is passed on to the servers that
 // apply the values.
 func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
-	defer st.reportIfChanged(ctx, st.snapshot())
-	st.mu.Lock()
 	// The table is loaded first: on one nothing has loaded since start the
 	// stored global scene would be missed (review II, R2-P6-store-1203).
-	if err := st.ensureLoaded(ctx); err != nil {
-		st.mu.Unlock()
+	if err := st.loadReporting(ctx); err != nil {
 		st.logger().WarnContext(ctx, "core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
 			"fabric", fabricIndex, "err", err)
 		return
 	}
-	i := st.indexOf(fabricIndex, scenesUndefinedGroup, scenesGlobalSceneID)
-	if i == -1 {
-		st.mu.Unlock()
-		return
+	s.recall(ctx, fabricIndex, globalScene, nil)
+}
+
+// recall applies fabric's scene r with its transition time, or the one
+// given, and makes it the current scene; false when the table does not hold
+// it.
+func (s *ScenesManagement) recall(ctx context.Context, fabric datatype.FabricIndex, r sceneRef, transitionTime *uint32) bool {
+	st := s.cfg.State
+	e, ok := st.entry(fabric, r)
+	if !ok {
+		return false
 	}
-	e := st.table[i]
-	st.mu.Unlock()
-	s.applyValues(ctx, e.Values, e.TransitionTime)
-	st.mu.Lock()
-	st.activateIfHeld(fabricIndex, scenesUndefinedGroup, scenesGlobalSceneID)
-	st.mu.Unlock()
+	if transitionTime == nil {
+		transitionTime = &e.TransitionTime
+	}
+	s.applyValues(ctx, e.Values, *transitionTime)
+	st.update(ctx, func() { st.activateIfHeld(fabric, r) })
+	return true
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]:
@@ -930,7 +895,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
 		// at 043d5633 (the FabricSceneInfo encoder returns the scene
 		// table's GetRemainingCapacity error) and
-		// src/app/storage/FabricTableImpl.ipp:578-581, :596-597 (a storage
+		// src/app/storage/FabricTableImpl.ipp:578-581, FabricTableImpl.ipp:596-597 (a storage
 		// error is returned; only NOT_FOUND reads as an empty fabric).
 		// matter.js models no unloaded table.
 		if !st.isLoaded() {
@@ -938,12 +903,12 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		}
 		subject := contract.SubjectOf(ctx)
 		fabric, filtered, _ := subject.FabricView()
-		// Every fabric of the node has an entry, created on read
-		// (infoFor), also one that never stored a scene. matter.js holds
+		// Every fabric of the node has an entry, also one that never
+		// stored a scene. matter.js holds
 		// one for each fabric known when the server initialises and adds
 		// one only when a fabric's scene count is updated
 		// (ScenesManagementServer.ts:984-1005 #initializeFabricSceneInfo,
-		// :1009-1029 #updateFabricSceneInfoCountsForFabric at db91886c;
+		// :1009-1029 #updateFabricSceneInfoCountsForFabric at effbe2151;
 		// a read creates none), so a fabric commissioned after start
 		// reads an empty list until its first scene or a restart. This
 		// module serves the entry from the start, on purpose (the
@@ -964,12 +929,12 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		}
 		st.mu.Lock()
 		defer st.mu.Unlock()
-		out := []SceneInfoStruct{}
+		out := []scenesdef.SceneInfoStruct{}
 		for _, f := range fabrics {
 			if filtered && f != fabric {
 				continue
 			}
-			out = append(out, *st.infoFor(f))
+			out = append(out, st.infoOf(f))
 		}
 		return out, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
@@ -1014,93 +979,6 @@ func (s *ScenesManagement) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// Command payloads (scenes-management.element.ts field ids).
-type (
-	// AttributeValuePair is one AttributeValuePairStruct: AttributeID plus
-	// exactly one value field, named by its tag (1 ValueUnsigned8 … 8
-	// ValueSigned64). Tag 0 means none was present.
-	AttributeValuePair struct {
-		AttributeID datatype.AttributeID
-		Tag         uint8
-		Unsigned    uint64
-		Signed      int64
-		Fields      int // value fields present; matter.js wants exactly one
-	}
-	// ExtensionFieldSet is one ExtensionFieldSetStruct.
-	ExtensionFieldSet struct {
-		ClusterID          datatype.ClusterID
-		AttributeValueList []AttributeValuePair
-	}
-	// addSceneRequest is AddScene (0x00), read from the generated
-	// scenesmanagement.AddSceneRequest ([scenesRequest]).
-	addSceneRequest struct {
-		GroupID            datatype.GroupID
-		SceneID            uint8
-		TransitionTime     uint32
-		SceneName          string
-		ExtensionFieldSets []ExtensionFieldSet
-	}
-	// sceneRef is ViewScene / RemoveScene / StoreScene (group, scene).
-	sceneRef struct {
-		GroupID datatype.GroupID
-		SceneID uint8
-	}
-	// recallSceneRequest is RecallScene (0x05); TransitionTime nil is null.
-	recallSceneRequest struct {
-		GroupID        datatype.GroupID
-		SceneID        uint8
-		TransitionTime *uint32
-	}
-	// sceneGroupRequest is RemoveAllScenes / GetSceneMembership (group).
-	sceneGroupRequest struct {
-		GroupID datatype.GroupID
-	}
-	// copySceneRequest is CopyScene (0x40).
-	copySceneRequest struct {
-		CopyAllScenes bool
-		GroupFrom     datatype.GroupID
-		SceneFrom     uint8
-		GroupTo       datatype.GroupID
-		SceneTo       uint8
-	}
-	// SceneStatusResponse is AddScene/RemoveScene/StoreScene response.
-	SceneStatusResponse struct {
-		Command datatype.CommandID
-		Status  contract.Status
-		GroupID datatype.GroupID
-		SceneID uint8
-	}
-	// ViewSceneResponse is ViewSceneResponse (0x01).
-	ViewSceneResponse struct {
-		Status             contract.Status
-		GroupID            datatype.GroupID
-		SceneID            uint8
-		TransitionTime     uint32
-		SceneName          string
-		ExtensionFieldSets []ExtensionFieldSet
-	}
-	// RemoveAllScenesResponse is RemoveAllScenesResponse (0x03).
-	RemoveAllScenesResponse struct {
-		Status  contract.Status
-		GroupID datatype.GroupID
-	}
-	// GetSceneMembershipResponse is GetSceneMembershipResponse (0x06);
-	// Capacity nil is null.
-	GetSceneMembershipResponse struct {
-		Status    contract.Status
-		Capacity  *uint8
-		GroupID   datatype.GroupID
-		SceneList []uint8
-		HasList   bool
-	}
-	// CopySceneResponse is CopySceneResponse (0x40).
-	CopySceneResponse struct {
-		Status    contract.Status
-		GroupFrom datatype.GroupID
-		SceneFrom uint8
-	}
-)
-
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped.
 func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -1108,109 +986,92 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	if fabric == 0 {
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: ScenesManagement: command requires an accessing fabric")
 	}
-	fields = scenesRequest(cmdID, fields)
-	if err := groupZeroInGroupMessage(ctx, fields); err != nil {
+	cmd, err := s.command(ctx, fabric, cmdID, fields)
+	if err != nil {
 		return nil, err
 	}
-	defer s.cfg.State.reportIfChanged(ctx, s.cfg.State.snapshot())
+	// A scene command that arrived as a group message with a GroupID of 0
+	// is refused. Mirrors matter.js
+	// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
+	// at effbe2151 (#assertSceneCommandParameter, which every scene command
+	// calls, CopyScene for both of its groups, :497-505). The check runs
+	// before the command's own; matter.js runs some of those first
+	// (AddScene's and RecallScene's range checks, :292-294, :444-449),
+	// which a group message, answered by no response, cannot tell apart —
+	// either way nothing changes.
+	if contract.SubjectOf(ctx).IsGroup() && slices.Contains(cmd.groups, 0) {
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: a group message with GroupID 0")
+	}
 	// A table the store did not load answers every scene command with
 	// FAILURE until a load succeeds: a command on the empty table would
 	// answer NOT_FOUND for a stored scene, and its change would be stored
 	// over the stored table.
-	if err := s.cfg.State.ready(ctx); err != nil {
+	if err := s.cfg.State.loadReporting(ctx); err != nil {
 		return nil, spec.Errorf(contract.StatusFailure, "core: ScenesManagement: the scene table is not loaded from the store: %w", err)
 	}
-	bad := func() (any, error) {
-		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: command 0x%02X: unexpected fields %T", cmdID, fields)
-	}
-	switch cmdID {
-	case scenesCmdAddScene:
-		req, ok := fields.(addSceneRequest)
-		if !ok {
-			return bad()
-		}
-		return s.addScene(ctx, fabric, req), nil
-	case scenesCmdViewScene:
-		req, ok := fields.(sceneRef)
-		if !ok {
-			return bad()
-		}
-		return s.viewScene(ctx, fabric, req), nil
-	case scenesCmdRemoveScene:
-		req, ok := fields.(sceneRef)
-		if !ok {
-			return bad()
-		}
-		return s.removeScene(ctx, fabric, req), nil
-	case scenesCmdRemoveAllScenes:
-		req, ok := fields.(sceneGroupRequest)
-		if !ok {
-			return bad()
-		}
-		return s.removeAllScenes(ctx, fabric, req.GroupID), nil
-	case scenesCmdStoreScene:
-		req, ok := fields.(sceneRef)
-		if !ok {
-			return bad()
-		}
-		return s.storeScene(ctx, fabric, req), nil
-	case scenesCmdRecallScene:
-		req, ok := fields.(recallSceneRequest)
-		if !ok {
-			return bad()
-		}
-		return nil, s.recallScene(ctx, fabric, req)
-	case scenesCmdGetSceneMembership:
-		req, ok := fields.(sceneGroupRequest)
-		if !ok {
-			return bad()
-		}
-		return s.getSceneMembership(ctx, fabric, req.GroupID), nil
-	case scenesCmdCopyScene:
-		req, ok := fields.(copySceneRequest)
-		if !ok {
-			return bad()
-		}
-		return s.copyScene(ctx, fabric, req), nil
-	}
-	return nil, im.UnsupportedCommandf("core: ScenesManagement command 0x%02X not supported", cmdID)
+	return cmd.run()
 }
 
-// groupZeroInGroupMessage refuses a scene command that arrived as a group
-// message with a GroupID of 0. Mirrors matter.js
-// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
-// at db91886c (#assertSceneCommandParameter, which every scene command
-// calls, CopyScene for both of its groups, :497-505): `if (isGroupSession
-// && groupIdToValidate === 0) throw new StatusResponse.InvalidCommandError`.
-// The check runs before the command's own, on the request of any of the
-// eight commands (a payload of another shape is left to the command's
-// decoding); matter.js runs some of those
-// first (AddScene's and RecallScene's range checks, :292-294, :444-449),
-// which a group message, answered by no response, cannot tell apart —
-// either way nothing changes.
-func groupZeroInGroupMessage(ctx context.Context, fields any) error {
-	if group := contract.SubjectOf(ctx).IsGroup(); !group {
-		return nil
+// sceneCommand is a decoded scene command: the groups its request names and
+// its execution.
+type sceneCommand struct {
+	groups []datatype.GroupID
+	run    func() (any, error)
+}
+
+// command decodes fields, the generated request of cmdID by value or by
+// pointer; any other payload is INVALID_COMMAND. AddScene reads through its
+// definition too (review of PR A, R4): a value tag a pair carries twice
+// decodes to its last value, one value, as matter.js and connectedhomeip
+// accept it (notes/parity/by_design.md,
+// BD-Matter-Commissioning-HandDecoders, closed).
+func (s *ScenesManagement) command(ctx context.Context, fabric datatype.FabricIndex, cmdID datatype.CommandID, fields any) (sceneCommand, error) {
+	answers := func(run func() any, groups ...datatype.GroupID) sceneCommand {
+		return sceneCommand{groups, func() (any, error) { return run(), nil }}
 	}
-	var groupIDs []datatype.GroupID
-	switch req := fields.(type) {
-	case addSceneRequest:
-		groupIDs = []datatype.GroupID{req.GroupID}
-	case sceneRef:
-		groupIDs = []datatype.GroupID{req.GroupID}
-	case recallSceneRequest:
-		groupIDs = []datatype.GroupID{req.GroupID}
-	case sceneGroupRequest:
-		groupIDs = []datatype.GroupID{req.GroupID}
-	case copySceneRequest:
-		groupIDs = []datatype.GroupID{req.GroupFrom, req.GroupTo}
+	var (
+		cmd sceneCommand
+		ok  bool
+	)
+	switch cmdID {
+	case scenesCmdAddScene:
+		r := sceneRequest[scenesdef.AddSceneRequest](fields, &ok)
+		cmd = answers(func() any { return s.addScene(ctx, fabric, r) }, r.GroupId)
+	case scenesCmdViewScene:
+		r := sceneRequest[scenesdef.ViewSceneRequest](fields, &ok)
+		cmd = answers(func() any { return s.viewScene(ctx, fabric, sceneRef{r.GroupId, r.SceneId}) }, r.GroupId)
+	case scenesCmdRemoveScene:
+		r := sceneRequest[scenesdef.RemoveSceneRequest](fields, &ok)
+		cmd = answers(func() any { return s.removeScene(ctx, fabric, sceneRef{r.GroupId, r.SceneId}) }, r.GroupId)
+	case scenesCmdRemoveAllScenes:
+		r := sceneRequest[scenesdef.RemoveAllScenesRequest](fields, &ok)
+		cmd = answers(func() any { return s.removeAllScenes(ctx, fabric, r.GroupId) }, r.GroupId)
+	case scenesCmdStoreScene:
+		r := sceneRequest[scenesdef.StoreSceneRequest](fields, &ok)
+		cmd = answers(func() any { return s.storeScene(ctx, fabric, sceneRef{r.GroupId, r.SceneId}) }, r.GroupId)
+	case scenesCmdRecallScene:
+		r := sceneRequest[scenesdef.RecallSceneRequest](fields, &ok)
+		cmd = sceneCommand{[]datatype.GroupID{r.GroupId}, func() (any, error) { return nil, s.recallScene(ctx, fabric, r) }}
+	case scenesCmdGetSceneMembership:
+		r := sceneRequest[scenesdef.GetSceneMembershipRequest](fields, &ok)
+		cmd = answers(func() any { return s.getSceneMembership(ctx, fabric, r.GroupId) }, r.GroupId)
+	case scenesCmdCopyScene:
+		r := sceneRequest[scenesdef.CopySceneRequest](fields, &ok)
+		cmd = answers(func() any { return s.copyScene(ctx, fabric, r) }, r.GroupIdentifierFrom, r.GroupIdentifierTo)
+	default:
+		return cmd, im.UnsupportedCommandf("core: ScenesManagement command 0x%02X not supported", cmdID)
 	}
-	for _, id := range groupIDs {
-		if id == 0 {
-			return spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: GroupID cannot be 0 in a group message")
-		}
+	if !ok {
+		return cmd, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: command 0x%02X: unexpected fields %T", cmdID, fields)
 	}
-	return nil
+	return cmd, nil
+}
+
+// sceneRequest is fields as the request R; ok says whether it is one.
+func sceneRequest[R any](fields any, ok *bool) R {
+	r, valid := specserver.RequestOf[R](fields)
+	*ok = valid
+	return r
 }
 
 // groupValid is matter.js #assertSceneCommandParameter's group check.
@@ -1221,161 +1082,136 @@ func (s *ScenesManagement) groupValid(ctx context.Context, fabric datatype.Fabri
 	return s.cfg.GroupKnown != nil && s.cfg.GroupKnown(ctx, fabric, groupID)
 }
 
-func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricIndex, req addSceneRequest) SceneStatusResponse {
-	resp := SceneStatusResponse{Command: scenesCmdAddScene, GroupID: req.GroupID, SceneID: req.SceneID}
+// refValid checks a command's scene: a scene id in range, then the group.
+func (s *ScenesManagement) refValid(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) contract.Status {
+	switch {
+	case r.scene > scenesMaxSceneID:
+		return contract.StatusConstraintError
+	case !s.groupValid(ctx, fabric, r.group):
+		return contract.StatusInvalidCommand
+	}
+	return contract.StatusSuccess
+}
+
+func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.AddSceneRequest) scenesdef.AddSceneResponse {
+	r := sceneRef{req.GroupId, req.SceneId}
+	resp := scenesdef.AddSceneResponse{GroupId: r.group, SceneId: r.scene}
 	// A SceneName over 16 bytes in UTF-8 is refused with the SceneID and
 	// TransitionTime bounds. Mirrors matter.js
 	// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:292
-	// at db91886c (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
+	// at effbe2151 (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
 	// the scene id, #4995), as connectedhomeip refuses it
 	// (src/app/clusters/scenes-server/ScenesManagementCluster.cpp:535-541
 	// at 043d5633); it used to be cut to 16 and stored with SUCCESS.
-	if req.SceneID > scenesMaxSceneID || req.TransitionTime > scenesMaxTransition || spec.StringLength(req.SceneName) > scenesMaxNameLength {
+	if req.TransitionTime > scenesMaxTransition || spec.StringLength(req.SceneName) > scenesMaxNameLength {
 		resp.Status = contract.StatusConstraintError
 		return resp
 	}
-	if !s.groupValid(ctx, fabric, req.GroupID) {
-		resp.Status = contract.StatusInvalidCommand
+	if resp.Status = s.refValid(ctx, fabric, r); resp.Status != contract.StatusSuccess {
 		return resp
 	}
-	values, ok := s.decodeExtensionFieldSets(req.ExtensionFieldSets)
+	values, ok := s.decodeExtensionFieldSets(req.ExtensionFieldSetStructs)
 	if !ok {
 		resp.Status = contract.StatusInvalidCommand
 		return resp
 	}
-	name := req.SceneName
-	st := s.cfg.State
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	resp.Status = st.addOrReplace(ctx, SceneEntry{
-		FabricIndex: fabric, GroupID: req.GroupID, SceneID: req.SceneID, Name: name,
-		TransitionTime: req.TransitionTime, Values: values,
-	}, st.indexOf(fabric, req.GroupID, req.SceneID))
-	return resp
-}
-
-func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) ViewSceneResponse {
-	resp := ViewSceneResponse{GroupID: req.GroupID, SceneID: req.SceneID}
-	if req.SceneID > scenesMaxSceneID {
-		resp.Status = contract.StatusConstraintError
-		return resp
-	}
-	if !s.groupValid(ctx, fabric, req.GroupID) {
-		resp.Status = contract.StatusInvalidCommand
-		return resp
-	}
-	st := s.cfg.State
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	i := st.indexOf(fabric, req.GroupID, req.SceneID)
-	if i == -1 {
-		resp.Status = contract.StatusNotFound
-		return resp
-	}
-	e := st.table[i]
-	resp.Status, resp.TransitionTime, resp.SceneName = contract.StatusSuccess, e.TransitionTime, e.Name
-	resp.ExtensionFieldSets = s.encodeExtensionFieldSets(e.Values)
-	return resp
-}
-
-func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) SceneStatusResponse {
-	resp := SceneStatusResponse{Command: scenesCmdRemoveScene, GroupID: req.GroupID, SceneID: req.SceneID}
-	if req.SceneID > scenesMaxSceneID {
-		resp.Status = contract.StatusConstraintError
-		return resp
-	}
-	if !s.groupValid(ctx, fabric, req.GroupID) {
-		resp.Status = contract.StatusInvalidCommand
-		return resp
-	}
-	st := s.cfg.State
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	resp.Status = st.change(ctx, true, fabric, func() (contract.Status, bool) {
-		i := st.indexOf(fabric, req.GroupID, req.SceneID)
-		if i == -1 {
-			return contract.StatusNotFound, false
-		}
-		st.table = slices.Delete(st.table, i, i+1)
-		if st.monitor == fabric {
-			if inf := st.info[fabric]; inf != nil && inf.CurrentGroup == req.GroupID && inf.CurrentScene == req.SceneID && inf.SceneValid {
-				inf.SceneValid = false
-				st.monitor = 0
-			}
-		}
-		st.infoFor(fabric)
-		return contract.StatusSuccess, true
+	s.cfg.State.update(ctx, func() {
+		resp.Status = s.cfg.State.addOrReplace(ctx, SceneEntry{
+			FabricIndex: fabric, GroupID: r.group, SceneID: r.scene, Name: req.SceneName,
+			TransitionTime: req.TransitionTime, Values: values,
+		})
 	})
 	return resp
 }
 
-func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) RemoveAllScenesResponse {
-	if !s.groupValid(ctx, fabric, groupID) {
-		return RemoveAllScenesResponse{Status: contract.StatusInvalidCommand, GroupID: groupID}
-	}
-	status, _ := s.cfg.State.removeScenesForGroup(ctx, true, fabric, groupID) // a refused store is logged by changeKeyed
-	return RemoveAllScenesResponse{Status: status, GroupID: groupID}
-}
-
-func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) SceneStatusResponse {
-	resp := SceneStatusResponse{Command: scenesCmdStoreScene, GroupID: req.GroupID, SceneID: req.SceneID}
-	if req.SceneID > scenesMaxSceneID {
-		resp.Status = contract.StatusConstraintError
+func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) scenesdef.ViewSceneResponse {
+	resp := scenesdef.ViewSceneResponse{Status: s.refValid(ctx, fabric, r), GroupId: r.group, SceneId: r.scene}
+	if resp.Status != contract.StatusSuccess {
 		return resp
 	}
-	if !s.groupValid(ctx, fabric, req.GroupID) {
-		resp.Status = contract.StatusInvalidCommand
+	e, ok := s.cfg.State.entry(fabric, r)
+	if !ok {
+		resp.Status = contract.StatusNotFound
+		return resp
+	}
+	sets := encodeExtensionFieldSets(e.Values)
+	resp.TransitionTime, resp.SceneName, resp.ExtensionFieldSetStructs = &e.TransitionTime, &e.Name, &sets
+	return resp
+}
+
+func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) scenesdef.RemoveSceneResponse {
+	resp := scenesdef.RemoveSceneResponse{Status: s.refValid(ctx, fabric, r), GroupId: r.group, SceneId: r.scene}
+	if resp.Status != contract.StatusSuccess {
+		return resp
+	}
+	st := s.cfg.State
+	st.update(ctx, func() {
+		resp.Status = st.command(ctx, fabric, func() (contract.Status, bool) {
+			if !st.remove(fabric, r.is(fabric)) {
+				return contract.StatusNotFound, false
+			}
+			return contract.StatusSuccess, true
+		})
+	})
+	return resp
+}
+
+func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) scenesdef.RemoveAllScenesResponse {
+	resp := scenesdef.RemoveAllScenesResponse{Status: contract.StatusInvalidCommand, GroupId: groupID}
+	if !s.groupValid(ctx, fabric, groupID) {
+		return resp
+	}
+	st := s.cfg.State
+	st.update(ctx, func() {
+		resp.Status = st.command(ctx, fabric, func() (contract.Status, bool) {
+			return contract.StatusSuccess, st.remove(fabric, ofGroup(fabric, groupID))
+		})
+	})
+	return resp
+}
+
+func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) scenesdef.StoreSceneResponse {
+	resp := scenesdef.StoreSceneResponse{Status: s.refValid(ctx, fabric, r), GroupId: r.group, SceneId: r.scene}
+	if resp.Status != contract.StatusSuccess {
 		return resp
 	}
 	values := s.captureValues()
 	st := s.cfg.State
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	i := st.indexOf(fabric, req.GroupID, req.SceneID)
-	entry := SceneEntry{FabricIndex: fabric, GroupID: req.GroupID, SceneID: req.SceneID, Values: values}
-	if i != -1 {
+	st.update(ctx, func() {
 		// An existing scene keeps its name and transition time; only its
 		// values are replaced.
-		entry = st.table[i]
+		entry := SceneEntry{FabricIndex: fabric, GroupID: r.group, SceneID: r.scene}
+		if i := st.indexOf(fabric, r); i != -1 {
+			entry = st.table[i]
+		}
 		entry.Values = values
-	}
-	resp.Status = st.addOrReplace(ctx, entry, i)
-	if resp.Status == contract.StatusSuccess {
-		st.activate(fabric, req.GroupID, req.SceneID)
-	}
+		if resp.Status = st.addOrReplace(ctx, entry); resp.Status == contract.StatusSuccess {
+			st.activate(fabric, r)
+		}
+	})
 	return resp
 }
 
-func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.FabricIndex, req recallSceneRequest) error {
-	if req.SceneID > scenesMaxSceneID || (req.TransitionTime != nil && *req.TransitionTime > scenesMaxTransition) {
+func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.RecallSceneRequest) error {
+	var transitionTime *uint32 // the scene's own for an absent or null one
+	if t := req.TransitionTime; t != nil && !t.Null {
+		transitionTime = &t.Value
+	}
+	if req.SceneId > scenesMaxSceneID || (transitionTime != nil && *transitionTime > scenesMaxTransition) {
 		return spec.Errorf(contract.StatusConstraintError, "core: ScenesManagement: RecallScene out of range")
 	}
-	if !s.groupValid(ctx, fabric, req.GroupID) {
-		return spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: invalid group %d", req.GroupID)
+	if !s.groupValid(ctx, fabric, req.GroupId) {
+		return spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: invalid group %d", req.GroupId)
 	}
-	st := s.cfg.State
-	st.mu.Lock()
-	i := st.indexOf(fabric, req.GroupID, req.SceneID)
-	if i == -1 {
-		st.mu.Unlock()
-		return spec.Errorf(contract.StatusNotFound, "core: ScenesManagement: scene %d in group %d not found", req.SceneID, req.GroupID)
+	if !s.recall(ctx, fabric, sceneRef{req.GroupId, req.SceneId}, transitionTime) {
+		return spec.Errorf(contract.StatusNotFound, "core: ScenesManagement: scene %d in group %d not found", req.SceneId, req.GroupId)
 	}
-	e := st.table[i]
-	st.mu.Unlock()
-	tt := e.TransitionTime
-	if req.TransitionTime != nil {
-		tt = *req.TransitionTime
-	}
-	s.applyValues(ctx, e.Values, tt)
-	st.mu.Lock()
-	st.activateIfHeld(fabric, req.GroupID, req.SceneID)
-	st.mu.Unlock()
 	return nil
 }
 
-func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) GetSceneMembershipResponse {
+func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) scenesdef.GetSceneMembershipResponse {
 	if !s.groupValid(ctx, fabric, groupID) {
-		return GetSceneMembershipResponse{Status: contract.StatusInvalidCommand, GroupID: groupID}
+		return scenesdef.GetSceneMembershipResponse{Status: contract.StatusInvalidCommand, Capacity: spec.NullOf[uint8](), GroupId: groupID}
 	}
 	st := s.cfg.State
 	st.mu.Lock()
@@ -1387,159 +1223,43 @@ func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric dataty
 			list = append(list, e.SceneID)
 		}
 	}
-	return GetSceneMembershipResponse{Status: contract.StatusSuccess, Capacity: &capacity, GroupID: groupID, SceneList: list, HasList: true}
+	return scenesdef.GetSceneMembershipResponse{Status: contract.StatusSuccess, Capacity: spec.ValueOf(capacity), GroupId: groupID, SceneList: &list}
 }
 
-func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.FabricIndex, req copySceneRequest) CopySceneResponse {
-	resp := CopySceneResponse{GroupFrom: req.GroupFrom, SceneFrom: req.SceneFrom}
-	if !s.groupValid(ctx, fabric, req.GroupFrom) || !s.groupValid(ctx, fabric, req.GroupTo) {
+func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.CopySceneRequest) scenesdef.CopySceneResponse {
+	from := sceneRef{req.GroupIdentifierFrom, req.SceneIdentifierFrom}
+	resp := scenesdef.CopySceneResponse{GroupIdentifierFrom: from.group, SceneIdentifierFrom: from.scene}
+	all := req.Mode&1 != 0
+	// The groups come before the scene ids, which a copy of all scenes does
+	// not have (ScenesManagementServer.ts:497-505).
+	switch {
+	case !s.groupValid(ctx, fabric, from.group), !s.groupValid(ctx, fabric, req.GroupIdentifierTo):
 		resp.Status = contract.StatusInvalidCommand
 		return resp
-	}
-	st := s.cfg.State
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	if req.CopyAllScenes {
-		var from []SceneEntry
-		for _, e := range st.table {
-			if e.FabricIndex == fabric && e.GroupID == req.GroupFrom {
-				from = append(from, e)
-			}
-		}
-		for _, e := range from {
-			e.GroupID = req.GroupTo
-			if status := st.addOrReplace(ctx, e, st.indexOf(fabric, req.GroupTo, e.SceneID)); status != contract.StatusSuccess {
-				resp.Status = status
-				return resp
-			}
-		}
-		resp.Status = contract.StatusSuccess
-		return resp
-	}
-	if req.SceneTo > scenesMaxSceneID || req.SceneFrom > scenesMaxSceneID {
+	case !all && (req.SceneIdentifierTo > scenesMaxSceneID || from.scene > scenesMaxSceneID):
 		resp.Status = contract.StatusConstraintError
 		return resp
 	}
-	i := st.indexOf(fabric, req.GroupFrom, req.SceneFrom)
-	if i == -1 {
-		resp.Status = contract.StatusNotFound
-		return resp
+	source := from.is(fabric)
+	if all {
+		source = ofGroup(fabric, from.group)
 	}
-	e := st.table[i]
-	e.GroupID, e.SceneID = req.GroupTo, req.SceneTo
-	resp.Status = st.addOrReplace(ctx, e, st.indexOf(fabric, req.GroupTo, req.SceneTo))
+	st := s.cfg.State
+	st.update(ctx, func() {
+		found := slices.DeleteFunc(slices.Clone(st.table), func(e SceneEntry) bool { return !source(e) })
+		if len(found) == 0 && !all {
+			resp.Status = contract.StatusNotFound
+			return
+		}
+		for _, e := range found {
+			e.GroupID = req.GroupIdentifierTo
+			if !all {
+				e.SceneID = req.SceneIdentifierTo
+			}
+			if resp.Status = st.addOrReplace(ctx, e); resp.Status != contract.StatusSuccess {
+				return
+			}
+		}
+	})
 	return resp
-}
-
-// scenesRequest is fields in the form the handlers read: the generated
-// scenesmanagement request of cmdID, by value or by pointer
-// (specserver.RequestOf), read into the server's struct field for field as
-// the bridge's hand reader did (O6, notes/review/read-core-readers-inventory.md).
-// AddScene reads through its definition too (review of PR A, R4): a value
-// tag a pair carries twice decodes to its last value, one value, as
-// matter.js and connectedhomeip accept it (notes/parity/by_design.md,
-// BD-Matter-Commissioning-HandDecoders, closed). Any other payload is
-// returned as it is, and the handler refuses it INVALID_COMMAND.
-func scenesRequest(cmdID datatype.CommandID, fields any) any {
-	ref := func(g datatype.GroupID, id uint8, ok bool) any {
-		if !ok {
-			return fields
-		}
-		return sceneRef{GroupID: g, SceneID: id}
-	}
-	switch cmdID {
-	case scenesCmdAddScene:
-		if r, ok := specserver.RequestOf[scenesdef.AddSceneRequest](fields); ok {
-			return addSceneRequest{
-				GroupID: r.GroupId, SceneID: r.SceneId, TransitionTime: r.TransitionTime,
-				SceneName: r.SceneName, ExtensionFieldSets: extensionFieldSetsOf(r.ExtensionFieldSetStructs),
-			}
-		}
-	case scenesCmdViewScene:
-		r, ok := specserver.RequestOf[scenesdef.ViewSceneRequest](fields)
-		return ref(r.GroupId, r.SceneId, ok)
-	case scenesCmdRemoveScene:
-		r, ok := specserver.RequestOf[scenesdef.RemoveSceneRequest](fields)
-		return ref(r.GroupId, r.SceneId, ok)
-	case scenesCmdStoreScene:
-		r, ok := specserver.RequestOf[scenesdef.StoreSceneRequest](fields)
-		return ref(r.GroupId, r.SceneId, ok)
-	case scenesCmdRemoveAllScenes:
-		if r, ok := specserver.RequestOf[scenesdef.RemoveAllScenesRequest](fields); ok {
-			return sceneGroupRequest{GroupID: r.GroupId}
-		}
-	case scenesCmdGetSceneMembership:
-		if r, ok := specserver.RequestOf[scenesdef.GetSceneMembershipRequest](fields); ok {
-			return sceneGroupRequest{GroupID: r.GroupId}
-		}
-	case scenesCmdRecallScene:
-		if r, ok := specserver.RequestOf[scenesdef.RecallSceneRequest](fields); ok {
-			out := recallSceneRequest{GroupID: r.GroupId, SceneID: r.SceneId}
-			if r.TransitionTime != nil && !r.TransitionTime.Null {
-				v := r.TransitionTime.Value
-				out.TransitionTime = &v
-			}
-			return out
-		}
-	case scenesCmdCopyScene:
-		if r, ok := specserver.RequestOf[scenesdef.CopySceneRequest](fields); ok {
-			return copySceneRequest{
-				CopyAllScenes: r.Mode&1 != 0,
-				GroupFrom:     r.GroupIdentifierFrom, SceneFrom: r.SceneIdentifierFrom,
-				GroupTo: r.GroupIdentifierTo, SceneTo: r.SceneIdentifierTo,
-			}
-		}
-	}
-	return fields
-}
-
-// extensionFieldSetsOf is AddScene's ExtensionFieldSetStructs in the form
-// the server reads: each pair with the tag of its value field, the count
-// of value fields present (the server takes exactly one, [ScenesManagement]
-// decodeExtensionFieldSets) and the value — an unsigned one as it is, a
-// signed one sign-extended, its raw bits as Unsigned, as the bridge's hand
-// reader read it. Nil for an empty list.
-func extensionFieldSetsOf(sets []scenesdef.ExtensionFieldSetStruct) []ExtensionFieldSet {
-	var out []ExtensionFieldSet //nolint:prealloc // nil for an empty list, as the hand reader read it
-	for _, set := range sets {
-		es := ExtensionFieldSet{ClusterID: set.ClusterId}
-		for _, p := range set.AttributeValueList {
-			pair := AttributeValuePair{AttributeID: p.AttributeId}
-			unsigned := func(tag uint8, v uint64) {
-				pair.Fields++
-				pair.Tag, pair.Unsigned, pair.Signed = tag, v, 0
-			}
-			signed := func(tag uint8, v int64) {
-				pair.Fields++
-				pair.Tag, pair.Unsigned, pair.Signed = tag, uint64(v), v //nolint:gosec // the raw bits
-			}
-			if p.ValueUnsigned8 != nil {
-				unsigned(1, uint64(*p.ValueUnsigned8))
-			}
-			if p.ValueSigned8 != nil {
-				signed(2, int64(*p.ValueSigned8))
-			}
-			if p.ValueUnsigned16 != nil {
-				unsigned(3, uint64(*p.ValueUnsigned16))
-			}
-			if p.ValueSigned16 != nil {
-				signed(4, int64(*p.ValueSigned16))
-			}
-			if p.ValueUnsigned32 != nil {
-				unsigned(5, uint64(*p.ValueUnsigned32))
-			}
-			if p.ValueSigned32 != nil {
-				signed(6, int64(*p.ValueSigned32))
-			}
-			if p.ValueUnsigned64 != nil {
-				unsigned(7, *p.ValueUnsigned64)
-			}
-			if p.ValueSigned64 != nil {
-				signed(8, *p.ValueSigned64)
-			}
-			es.AttributeValueList = append(es.AttributeValueList, pair)
-		}
-		out = append(out, es)
-	}
-	return out
 }

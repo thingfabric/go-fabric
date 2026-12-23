@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package brdiscovery
 
@@ -64,6 +64,21 @@ func TestRegistryCloseStopsDelivery(t *testing.T) {
 	})
 }
 
+// TestRegistryCloseBesideATurn: a delivery had taken its turn from the
+// outbox when Close emptied the queue; the turn finds nothing to tell.
+func TestRegistryCloseBesideATurn(t *testing.T) {
+	t.Parallel()
+	r, stub, _ := newTestRegistry(t)
+	told := 0
+	r.OnChange(func(Event) { told++ })
+	stub.discover(t, "a._meshcop._udp.local", txt{"xa": brXA}, "")
+	r.Close()
+	r.tellNext() // the turn taken before Close
+	if told != 1 {
+		t.Fatalf("told %d events, want the one before Close", told)
+	}
+}
+
 // TestRegistryInstanceCap: the instances the registry watches are capped
 // at maxInstances; a new instance past it evicts the instance without a
 // valid xa watched first, then the oldest entry with its instances, and
@@ -95,7 +110,7 @@ func TestRegistryInstanceCap(t *testing.T) {
 		stub2.discover(t, fmt.Sprintf("br-%04d._meshcop._udp.local", i), txt{"xa": makeXA(i)}, "")
 	}
 	r2.mu.Lock()
-	entries, instances, evicted := len(r2.entries), len(r2.instances), len(r2.evicted)
+	entries, instances, evicted := r2.entries.Len(), len(r2.instances), len(r2.evicted)
 	r2.mu.Unlock()
 	if entries > maxEntries || instances > maxInstances || evicted > maxInstances {
 		t.Fatalf("entries %d, instances %d, tombstones %d; caps %d, %d, %d", entries, instances, evicted, maxEntries, maxInstances, maxInstances)

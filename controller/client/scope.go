@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/action/client/ReadScope.ts (matter.js) — pin lifts are followed function by function.
 
 package client
 
@@ -91,28 +93,31 @@ func scopeTester(paths []im.ConcreteAttributePath, all bool) func(ep datatype.En
 	var specificEndpointClusters map[datatype.EndpointNumber]map[datatype.ClusterID]bool
 	wholeEndpoint := map[datatype.EndpointNumber]bool{}
 	for _, p := range paths {
-		// A path naming an attribute says nothing of "all" (:63-66).
+		// A path naming an attribute says nothing of "all"
+		// (ReadScope.ts:63-66).
 		if p.HasAttribute && all {
 			continue
 		}
 		if !p.HasEndpoint {
-			// The full wildcard short-circuits (:69-73).
+			// The full wildcard covers whatever is asked
+			// (ReadScope.ts:69-73).
 			if !p.HasCluster {
 				return isAlways
 			}
-			// A cluster across every endpoint (:76).
+			// A cluster across every endpoint (ReadScope.ts:75-77).
 			if wildcardEndpointClusters == nil {
 				wildcardEndpointClusters = map[datatype.ClusterID]bool{}
 			}
 			wildcardEndpointClusters[p.Cluster] = true
 			continue
 		}
-		// An endpoint with every cluster (:81-84).
+		// An endpoint with every cluster (ReadScope.ts:80-84).
 		if !p.HasCluster {
 			wholeEndpoint[p.Endpoint] = true
 			continue
 		}
-		// An endpoint and a cluster without an attribute (:86-96).
+		// An endpoint and a cluster without an attribute
+		// (ReadScope.ts:86-96).
 		if !p.HasAttribute {
 			if wholeEndpoint[p.Endpoint] {
 				continue

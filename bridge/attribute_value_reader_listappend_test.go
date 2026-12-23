@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -23,7 +23,7 @@ import (
 // it.
 var listAppendCluster = func() *spec.Cluster {
 	rw := spec.Access{RW: spec.RWReadWrite}
-	m := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	m := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	octets := spec.Type{Name: "octstr", Kind: spec.KindBytes}
 	return &spec.Cluster{ID: 0xFFF1FC11, Name: "ListAppend", Revision: 1, Attributes: []spec.Attribute{
@@ -47,7 +47,7 @@ var listAppendCluster = func() *spec.Cluster {
 // []any and every append answered CONSTRAINT_ERROR (P2b-F, TC-IDM-3.1
 // step 13). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// db91886c (an ADD decoded with the list schema's elementSchema, :455).
+// effbe2151 (an ADD decoded with the list schema's elementSchema, :455).
 func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 	t.Parallel()
 	spec.Register(listAppendCluster)
@@ -97,8 +97,8 @@ func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 // undecodable value, which ends the write interaction with FAILURE (owner
 // decision 161; im valueGateFor). matter.js's element schema throws a
 // non-status error for another TLV type (packages/types/src/tlv/TlvObject.ts:205-207
-// at db91886c), which writeValue rethrows
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-470).
+// at effbe2151), which writeValue rethrows
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471).
 // Before P2b-F the entry reached the dispatcher as []any and answered
 // CONSTRAINT_ERROR on its path (measured over a node, P2b-F report).
 func TestScalarAppendedToAStructListEndsTheWrite(t *testing.T) {

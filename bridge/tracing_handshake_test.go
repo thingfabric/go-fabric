@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -44,7 +44,7 @@ func (h tracePaseHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
 func drivePase(b *Bridge, exchange datatype.ExchangeID) [3]error {
 	var errs [3]error
 	for i, op := range []mrp.SCOpcode{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3} {
-		errs[i] = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(op, exchange, false, 0), []byte{0x15, 0x18})
+		errs[i] = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(op, exchange, false, 0)}, []byte{0x15, 0x18})
 	}
 	return errs
 }
@@ -136,9 +136,9 @@ func TestPASESpanOfAWrongPasscode(t *testing.T) {
 		openedWindow(t, b)
 		rec := tracetest.New(t)
 		b.AttachTracer(rec)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
+		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 		prover, err := spake2.NewProver(wrongPasscodeTestPasscode, wrongPasscodeTestSalt(), wrongPasscodeTestIterations, nil, nil, nil)
 		if err != nil {
@@ -159,7 +159,7 @@ func TestPASESpanOfAWrongPasscode(t *testing.T) {
 		}
 		var last error
 		for _, st := range steps {
-			last = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(st.op, exchange, false, 0), st.payload)
+			last = b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(st.op, exchange, false, 0)}, st.payload)
 		}
 		if last == nil {
 			t.Fatal("the wrong-passcode Pake3 returned no error")
@@ -199,7 +199,7 @@ func TestPASESpanEnds(t *testing.T) {
 			if b.claimPase(scKey(7)) != paseClaimRepeated {
 				t.Fatal("the second request was not a repeated one")
 			}
-			b.endRepeatedPairing(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0))
+			b.endRepeatedPairing(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0)})
 		}, errPASERepeated},
 		{"new acceptor", func(_ *testing.T, b *Bridge, _ *clocktest.Fake) {
 			b.attachSharedPaseHandler(tracePaseHandler{})
@@ -295,9 +295,11 @@ func TestCASESpanOfAResumption(t *testing.T) {
 		ipk := newCaseTestIPK(t)
 		sigma1Bytes, secret, rid := buildResumeSigma1(t)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-			responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-			return NewCaseAdapter(responder)
+			responder := sigma.ResponderConfig{
+				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				Resumption: &fakeResumptionStore{id: rid, secret: secret},
+			}
+			return NewCaseAdapter(CaseConfig{Responder: responder})
 		})
 		provider.OnEvict(r.b.ForgetSigma1Replied)
 		r.b.AttachCaseHandlerProvider(provider)
@@ -347,7 +349,7 @@ func TestCASESpanEnds(t *testing.T) {
 				t.Fatal("no CASE adapter for the handshake")
 			}
 			pickup := errors.New("pickup refused")
-			a.SetOnEstablished(func(sigma.Established) error { return pickup })
+			a.setOnEstablished(func(sigma.Established) error { return pickup })
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err == nil {
 				t.Fatal("the failed Sigma3 returned no error")
 			}
@@ -459,7 +461,6 @@ func TestHandshakeTraceOffAllocatesNothing(t *testing.T) {
 	if n := testing.AllocsPerRun(100, func() {
 		b.claimPase(key)
 		b.paseTraceOf(key).event(contract.SpanEventPake1)
-		b.endPaseTrace(key, nil)
 		b.releasePaseInFlight(key)
 	}); n != 0 {
 		t.Fatalf("a PASE claim and release without a tracer allocate %v times, want 0", n)

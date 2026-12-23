@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -27,7 +28,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// db91886c, describe "cache fabric filter" (:347-1114) and the two cases
+// effbe2151, describe "cache fabric filter" (:349-809) and the two cases
 // of "cancelled while being established" whose updated callback fails
 // (:1276-1332): the default subscription changed at run time
 // (Node.SetDefaultSubscription, NetworkClient.#handleDefaultSubscriptionChange),
@@ -40,8 +41,9 @@ import (
 // is an OnOff change of the light.
 
 // recordingStore wraps the controller's store: it can refuse the record of
-// the cache's fabric filter (refusingRecord, :631-656) and a version's
-// forgetting (refusingStorage, :744-764).
+// the cache's fabric filter (refusingRecord, ClientSubscribeTest.ts:633-658)
+// and a version's forgetting (refusingStorage,
+// ClientSubscribeTest.ts:745-764).
 type recordingStore struct {
 	client.Store
 	refuseRecord atomic.Bool
@@ -123,8 +125,12 @@ type filterPair struct {
 func newFilterPair(t *testing.T, autoSubscribe bool) *filterPair {
 	t.Helper()
 	fp := &filterPair{store: &recordingStore{}, log: &levelLog{}}
+	auto := client.AutoSubscribeOff
+	if autoSubscribe {
+		auto = client.AutoSubscribeOn
+	}
 	fp.clientPair = newClientPair(t, clientPairOptions{
-		commission: client.CommissionOptions{AutoSubscribe: boolPtr(autoSubscribe)},
+		commission: client.CommissionOptions{AutoSubscribe: auto},
 		controller: fabrictest.ControllerOptions{
 			Logger: slog.New(fp.log),
 			Registry: func(c *client.RegistryConfig) {
@@ -174,8 +180,9 @@ func (fp *filterPair) setAuto(t *testing.T, on bool) {
 	fp.run(t, func(ctx context.Context) error { return fp.node.SetAutoSubscribe(ctx, on) })
 }
 
-// restarted is restartedPeer (:356-361): the controller restarts, the
-// node is restored from the store and started (controller.start()).
+// restarted is restartedPeer (ClientSubscribeTest.ts:358-363): the controller
+// restarts, the node is restored from the store and started
+// (controller.start()).
 func (fp *filterPair) restarted(t *testing.T) *client.Node {
 	t.Helper()
 	id := fp.node.ID()
@@ -316,8 +323,8 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		if len(onOffOf(fp.node, true)) != 1 {
 			t.Fatal("no OnOff version before the switch")
 		}
-		// As loading a cluster with unlisted values does: the stored
-		// version stays.
+		// Memory forgets the version and the store keeps it, as after a load
+		// that found values outside the AttributeList.
 		client.InvalidateVersion(fp.node, fp.lightEP, onoffdef.ClusterID)
 		fp.setDefault(t, &client.SubscribeOptions{NoFabricFilter: true})
 		if f := onOffOf(fp.restarted(t), false); len(f) != 0 {
@@ -491,7 +498,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		_ = replaced.Updated(context.Background(), &interaction.Report{})
 		replaced.KeepaliveReceived(context.Background())
 		replaced.Closed(context.Background())
-		replaced.ActiveChanged(context.Background(), true)
+		replaced.Sustain.ActiveChanged(context.Background(), true)
 		if statuses, alive := fp.hooksSeen(); alive != 0 || len(statuses) != 0 {
 			t.Fatalf("the replaced subscription's callbacks acted: alive %d, statuses %v", alive, statuses)
 		}
@@ -591,7 +598,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			defer done.Add(1)
 			_ = fp.node.SetDefaultSubscription(parityCtx(t), &client.SubscribeOptions{NoFabricFilter: true})
 		}()
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		if got := sentNow(); !slices.Equal(got, []bool{true}) {
 			t.Fatalf("sent %v while the start is held, want [true]", got)
 		}
@@ -645,7 +652,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			defer done.Add(1)
 			_ = fp.node.SetDefaultSubscription(parityCtx(t), &client.SubscribeOptions{NoFabricFilter: true})
 		}()
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		if got := sentNow(); !slices.Equal(got, []bool{true}) {
 			t.Fatalf("sent %v while the first reaction is held, want [true]", got)
 		}
@@ -680,15 +687,14 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		fp.eventually(t, "the default subscription", fp.node.SubscriptionActive)
 		r := first()
 		fp.hooksSeen()
-		// Ends as an abort that lands before the subscription reported
-		// itself not live would.
+		// The end an abort brings when it comes first.
 		r.Closed(context.Background())
 		fp.eventually(t, "the status hooks", func() bool {
 			fp.mu.Lock()
 			defer fp.mu.Unlock()
 			return len(fp.statuses) > 0
 		})
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		if statuses, _ := fp.hooksSeen(); !slices.Equal(statuses, []bool{false}) {
 			t.Fatalf("statuses %v, want [false]", statuses)
 		}
@@ -698,7 +704,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 	})
 
 	basicInformationRequest := func() client.SubscribeRequest {
-		return client.SubscribeRequest{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}, Sustain: true, IncludeKnownVersions: true}
+		return client.SubscribeRequest{Attributes: []client.AttributePath{clusterPath(0, basicinfo.ClusterID)}, Sustain: &client.SustainOptions{}, IncludeKnownVersions: true}
 	}
 	basicInformationFilters := func(n *client.Node) []im.DataVersionFilter {
 		return client.KnownVersions(n, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(0, basicinfo.ClusterID)}})
@@ -726,7 +732,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			v, _ := fp.node.Endpoint(0).Cluster(basicinfo.ClusterID).Decoded(basicinfo.AttrNodeLabel)
 			return v == "relabeled"
 		})
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		s.Close()
 		if f := basicInformationFilters(fp.node); len(f) != 0 {
 			t.Fatalf("filters %v, want none", f)
@@ -758,11 +764,11 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		// Lasted the retry schedule's first interval before the loss, so it
 		// is replaced at once, as matter.js replaces it (review II,
 		// R2-P6-fsm-2110: an earlier loss waits that interval).
-		fp.advance(t, 8*advanceStep) // 16 s
+		fp.advance(t, 16*time.Second)
 		subs := fabrictestseam.ControllerOf(fp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())
 		fp.eventually(t, "the subscription replaced", func() bool { return s.Active() && s.ID() != old })
-		fp.advance(t, advanceStep)
+		fp.advance(t, 2*time.Second)
 		s.Close()
 		if f := basicInformationFilters(fp.node); len(f) == 0 {
 			t.Fatal("no version recorded after the replacement")

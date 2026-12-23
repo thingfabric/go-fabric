@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node_test
 
@@ -549,7 +549,7 @@ func (s *readCountingStore) GetSetting(ctx context.Context, key store.SettingKey
 // the key are erased with its nonvolatile values — and the erasure reads
 // none of the keys it deletes (N-finp-1): of the forgotten key's settings
 // Forget reads only the endpoint-number reservation that names its parts. matter.js erases the persisted
-// data of an endpoint it deletes (packages/node/src/endpoint/Endpoint.ts:958-966 at db91886c).
+// data of an endpoint it deletes (packages/node/src/endpoint/Endpoint.ts:958-966 at effbe2151).
 func TestForgetErasesEveryKeyedRoot(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -652,7 +652,7 @@ func TestNonVolatileWriteOfTheStoredValueStoresNothing(t *testing.T) {
 // TestNonVolatileWriteOfTheHeldValueStoresNothing (F-db021da0-47): a
 // controller's write of the value the server holds, under a key the store
 // never held, stores nothing — matter.js notes and stores no unchanged
-// field (Datasource.ts:1662-1668, :1692-1697 at db91886c); a write that
+// field (Datasource.ts:1662-1668, :1692-1697 at effbe2151); a write that
 // changes the value is stored.
 func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	t.Parallel()

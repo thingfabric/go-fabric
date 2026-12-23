@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver_test
 
@@ -18,7 +18,7 @@ import (
 
 // collectorRequest is the record of
 // packages/node/test/behavior/state/validation/ValueValidatorTest.ts:51-80 at
-// db91886c ("with an error collector"): Num int8 "max 5", Mode enum8 of
+// effbe2151 ("with an error collector"): Num int8 "max 5", Mode enum8 of
 // A and B whose conformance names the feature F, Modes a list "max 1" of
 // that enum.
 type collectorRequest struct {
@@ -39,7 +39,7 @@ func collectorCluster() *spec.Cluster {
 			Access: spec.Access{Write: datatype.PrivilegeOperate}, Decode: decodesAs[collectorRequest](),
 			Fields: []spec.Field{
 				{ID: 0, Name: "Num", Type: spec.Type{Kind: spec.KindInt, Bits: 8}, Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}}},
-				{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: spec.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}},
+				{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: schema.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}},
 				{
 					ID: 2, Name: "Modes", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}}},
 					Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "max 1", Max: &spec.Bound{Int: 1}},
@@ -67,11 +67,11 @@ func errorClass(err error) string {
 
 // TestValueValidatorErrorCollectorParityMatterJS ports
 // packages/node/test/behavior/state/validation/ValueValidatorTest.ts:51-99 at
-// db91886c (describe "with an error collector"): the request gate's
+// effbe2151 (describe "with an error collector"): the request gate's
 // collector records the errors of every field, a field's conformance
 // error and its value's alike
 // (packages/node/src/behavior/state/validation/location.ts:64-80,
-// conformance.ts:44-56 at db91886c), while the
+// conformance.ts:44-56 at effbe2151), while the
 // public check stops at the first, as the validator throws it without a
 // collector.
 func TestValueValidatorErrorCollectorParityMatterJS(t *testing.T) {
@@ -80,7 +80,7 @@ func TestValueValidatorErrorCollectorParityMatterJS(t *testing.T) {
 	record := collectorRequest{Num: 9, Mode: 3, Modes: []uint8{3, 0}}
 	t.Run("with an error collector", func(t *testing.T) {
 		t.Parallel()
-		t.Run("records the errors of every member instead of stopping at the first", func(t *testing.T) { // :82-94
+		t.Run("records the errors of every member instead of stopping at the first", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:82-94
 			t.Parallel()
 			errs := specserver.RequestErrorsForTests(inst, 0, record)
 			got := make([]string, 0, len(errs))
@@ -92,7 +92,7 @@ func TestValueValidatorErrorCollectorParityMatterJS(t *testing.T) {
 				t.Errorf("errors %q, want %q", got, want)
 			}
 		})
-		t.Run("throws the first error without a collector", func(t *testing.T) { // :96-98
+		t.Run("throws the first error without a collector", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:96-98
 			t.Parallel()
 			if got := errorClass(inst.CheckRequest(0, record, nil)); got != "ConstraintError" {
 				t.Errorf("first error %s, want ConstraintError", got)
@@ -115,7 +115,7 @@ type gateRequest struct {
 // as command 1 with INVALID_COMMAND.
 func gateCluster() *spec.Cluster {
 	ab := &spec.Enum{Name: "AB", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B"}}}
-	gated := &spec.Enum{Name: "Gated", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B", Conformance: spec.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}}}}
+	gated := &spec.Enum{Name: "Gated", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B", Conformance: schema.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}}}}
 	free := &spec.Enum{Name: "Free", Bits: 8}
 	flags := &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "One", Bit: 0, Width: 1}}}
 	fields := []spec.Field{
@@ -138,13 +138,13 @@ func gateCluster() *spec.Cluster {
 }
 
 // TestRequestGateParityMatterJS holds the request gate to matter.js's
-// decision over the collected errors (ProtocolService.ts:671-705 at
-// db91886c): a command with its own refusal answers with it; else a
+// decision over the collected errors (ProtocolService.ts:664-698 at
+// effbe2151): a command with its own refusal answers with it; else a
 // value an enum does not define, wherever it sits among the errors, is
 // CONSTRAINT_ERROR and the handler does not run; else the errors are
 // logged and the handler runs. An enum without members accepts every
 // value (packages/node/src/behavior/state/validation/ValueValidator.ts:171-172),
-// and a request without fields is judged as {} (ProtocolService.ts:624-625).
+// and a request without fields is judged as {} (ProtocolService.ts:617-618).
 func TestRequestGateParityMatterJS(t *testing.T) {
 	t.Parallel()
 	valid := gateRequest{Flags: 1, Mode: 1, Gated: 0, Free: 0}
@@ -187,7 +187,7 @@ func TestRequestGateParityMatterJS(t *testing.T) {
 // TestEnumWithoutMembersAcceptsEveryValue: a written value of an enum
 // without members is held to its width only, as the request is
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:171-172
-// at db91886c, definesValues).
+// at effbe2151, definesValues).
 func TestEnumWithoutMembersAcceptsEveryValue(t *testing.T) {
 	t.Parallel()
 	def := &spec.Cluster{

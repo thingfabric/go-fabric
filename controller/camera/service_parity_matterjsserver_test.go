@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -41,8 +41,7 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 		}
 		return nil, nil
 	}}
-	f.svc.m = newManager(io, nil, nil)
-	f.svc.wire()
+	f.svc.m = newManager(io, io, f.svc, nil, nil)
 	sdp := videoOffer
 	if _, err := f.svc.m.startStream(context.Background(), startArgs{t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, connectionID: "conn-1", usage: csdef.StreamUsageLiveView, sdp: &sdp, allowEviction: true}); err != nil {
 		t.Fatal(err)
@@ -67,11 +66,11 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 		f, _ := svcTracked(t, nil)
 		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint)}
 		f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "v=0"})
-		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); !ok {
+		if _, ok := f.svc.m.sessions.get(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 7}); !ok {
 			t.Fatal("an answer dropped the entry")
 		}
 		f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: on, Reason: 9})
-		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); ok {
+		if _, ok := f.svc.m.sessions.get(sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 7}); ok {
 			t.Error("the peer's End left the entry")
 		}
 	})
@@ -90,8 +89,7 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 	t.Run("drops the camera sessions of a node removed from the fabric", func(t *testing.T) {
 		f, _ := svcTracked(t, nil)
 		var causes []sessionEndCause
-		onEnded := f.svc.m.onEnded
-		f.svc.m.onEnded = func(e cameraSessionEnded) { causes = append(causes, e.cause); onEnded(e) }
+		f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { causes = append(causes, sessionEndCause(e.Cause)) }
 		f.svc.nodeRemoved(datatype.NodeID(psCamera))
 		if !slices.Equal(causes, []sessionEndCause{endNodeRemoved}) {
 			t.Errorf("ends %v", causes)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package energy_test
 
@@ -160,11 +160,11 @@ func TestEnergyPreferenceOrigins(t *testing.T) {
 }
 
 // TestEvseOrigins is the origin audit of the EnergyEvse server's
-// UserMaximumChargeCurrent write (BY-1 Left out, BY-2 §6): the charge
-// limit the write moves (EvseDelegate.cpp:1565-1571,
-// ComputeMaxChargeCurrentLimit) is the write's consequence and reaches
-// the listeners from OriginControllerWrite with the written attribute; a
-// host's circuit capacity moves it from OriginHostSet.
+// UserMaximumChargeCurrent write (BY-1 Left out, BY-2 §6): the charge limit
+// the write moves (EnergyEvseDelegateImpl.cpp:1828-1836,
+// ComputeMaxChargeCurrentLimit) is the write's consequence and reaches the
+// listeners from OriginControllerWrite with the written attribute; a host's
+// circuit capacity moves it from OriginHostSet.
 func TestEvseOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {

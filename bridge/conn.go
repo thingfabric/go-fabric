@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"strconv"
 	"time"
 
@@ -17,24 +16,16 @@ import (
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/tcp"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // The receive and reply paths are transport-neutral: a message arrives
-// on a [transport.Conn] and every reply goes back on the same one.
-//
-// Inside the bridge the reply route is a net.Addr, for one reason: the
-// UDP path keeps its *net.UDPAddr exactly as before — it is the UDP
-// adapter's short form, sent through the bridge's own listener — so the
-// wire behaviour over UDP does not move and the existing tests keep
-// driving it with a plain address. A connection-oriented transport
-// (TCP) is carried as a *connRoute, one per connection, so the route's
-// identity is the connection's: a session bound to it can be found again
-// when the connection drops.
+// on a [transport.Conn] and every reply goes back on the same one, by its
+// [peerRoute]. A connection has one *connRoute, so the route's identity is the
+// connection's: a session bound to it can be found again when the connection
+// drops.
 
 // ErrGroupOverReliable reports a group message that arrived over TCP.
 // Group messages are multicast UDP only.
@@ -43,7 +34,8 @@ var ErrGroupOverReliable = errors.New("bridge: group message over a reliable con
 // errNoRoute is returned when a reply has nowhere to go.
 var errNoRoute = errors.New("bridge: no route to the peer")
 
-// connRoute is the reply route over a connection-oriented transport.
+// connRoute is the reply route over a connection-oriented transport. conn is
+// never nil.
 type connRoute struct {
 	conn transport.Conn
 	// sessions counts the secure sessions bound to the connection:
@@ -79,115 +71,20 @@ func (r *connRoute) String() string {
 	if s, ok := r.conn.(fmt.Stringer); ok {
 		return s.String()
 	}
-	if c := r.conn; c != nil && c.Remote() != nil {
-		return c.Remote().Network() + "://" + c.Remote().String()
+	if remote := r.conn.Remote(); remote != nil {
+		return remote.Network() + "://" + remote.String()
 	}
 	return "conn://?"
 }
 
-// connNetwork names the transport of c's peer address as
-// [net.Addr.Network] does — "tcp" for a TCP connection — and "" for no
-// connection or one without a peer address. "" is no transport the
-// callers single out: such a route carries no Large Messages
-// ([routeCarriesLargeMessages]) and is not held to the TCP size limit
-// ([Bridge.connMessageLimit]), and nothing on it dereferences a nil
-// address.
-func connNetwork(c transport.Conn) string {
-	if c == nil {
-		return ""
-	}
-	remote := c.Remote()
-	if remote == nil {
-		return ""
-	}
-	return remote.Network()
-}
-
 // routeFor returns the reply route for a message that arrived on c
 // ([sessionRoutes.routeFor]).
-func (b *Bridge) routeFor(c transport.Conn) net.Addr { return b.routes.routeFor(c) }
-
-// routeCarriesLargeMessages reports whether a session on route carries
-// Large Messages: a route over a reliable TCP connection does; a UDP
-// address, a BTP (BLE) connection and no route do not. The test is the one
-// [Bridge.connMessageLimit] makes for TCP.
-func routeCarriesLargeMessages(route net.Addr) bool {
-	r, ok := route.(*connRoute)
-	if !ok || r == nil || r.conn == nil || !r.conn.Reliable() {
-		return false
-	}
-	return connNetwork(r.conn) == "tcp"
-}
-
-// isNilRoute reports whether dst names no peer — nil, or a typed nil
-// held in the interface (a nil *net.UDPAddr a caller passed through).
-func isNilRoute(dst net.Addr) bool {
-	switch d := dst.(type) {
-	case nil:
-		return true
-	case *net.UDPAddr:
-		return d == nil
-	case *connRoute:
-		return d == nil || d.conn == nil
-	default:
-		return false
-	}
-}
-
-// udpAddrOf is dst as a UDP peer address, nil for a connection. Group
-// messages are multicast UDP only; receive drops one that arrived on a
-// connection before it reaches the group path.
-func udpAddrOf(dst net.Addr) *net.UDPAddr {
-	u, _ := dst.(*net.UDPAddr)
-	return u
-}
-
-// isConnRoute reports whether dst is a connection rather than a UDP
-// peer address — a reply on it needs no UDP listener.
-func isConnRoute(dst net.Addr) bool {
-	r, ok := dst.(*connRoute)
-	return ok && r != nil && r.conn != nil
-}
-
-// routeUsesMRP reports whether MRP runs for traffic on dst: not over a
-// reliable connection (transport/mrp UsesMRP; matter.js
-// Session.ts:355-356). Every unicast session supports MRP, so the
-// channel alone decides.
-func routeUsesMRP(dst net.Addr) bool {
-	reliable := false
-	if r, ok := dst.(*connRoute); ok && r != nil && r.conn != nil {
-		reliable = r.conn.Reliable()
-	}
-	return mrp.UsesMRP(true, reliable)
-}
-
-// sendVia ships datagram to dst: on its connection for a *connRoute,
-// through listener for a UDP peer address. The listener is the caller's
-// snapshot of b.listener, taken under b.mu like before.
-func sendVia(listener *udp.Listener, dst net.Addr, datagram []byte) error {
-	switch d := dst.(type) {
-	case *connRoute:
-		if d == nil || d.conn == nil {
-			return errNoRoute
-		}
-		return d.conn.Send(datagram)
-	case *net.UDPAddr:
-		if d == nil {
-			return errNoRoute
-		}
-		if listener == nil {
-			return fmt.Errorf("%w: listener nil", errNoRoute)
-		}
-		return listener.Send(d, datagram)
-	default:
-		return fmt.Errorf("%w: %T", errNoRoute, dst)
-	}
-}
+func (b *Bridge) routeFor(c transport.Conn) peerRoute { return b.routes.routeFor(c) }
 
 // bindSessionRoute records dst as the route of secure session sid
 // ([sessionRoutes.bind]), and closes the connection whose last session
 // the binding released.
-func (b *Bridge) bindSessionRoute(sid datatype.SessionID, dst net.Addr) {
+func (b *Bridge) bindSessionRoute(sid datatype.SessionID, dst peerRoute) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
@@ -207,13 +104,13 @@ func (b *Bridge) unbindSessionRoute(sid datatype.SessionID) {
 
 // holdHandshake records a PASE (pase) or CASE handshake key starting over
 // src ([sessionRoutes.hold]).
-func (b *Bridge) holdHandshake(src net.Addr, key HandshakeKey, pase bool) {
+func (b *Bridge) holdHandshake(src peerRoute, key HandshakeKey, pase bool) {
 	b.routes.hold(src, key, pase, b.clk().Now())
 }
 
 // releaseHandshake ends the hold of the handshake key over src
 // ([sessionRoutes.release]).
-func (b *Bridge) releaseHandshake(src net.Addr, key HandshakeKey) { b.routes.release(src, key) }
+func (b *Bridge) releaseHandshake(src peerRoute, key HandshakeKey) { b.routes.release(src, key) }
 
 // releaseCASEHandshakeEverywhere ends the hold of the CASE handshake key
 // on every connection ([sessionRoutes.releaseCASEEverywhere]).
@@ -223,28 +120,32 @@ func (b *Bridge) releaseCASEHandshakeEverywhere(key HandshakeKey) {
 
 // sessionTrafficNoter is the capability of a connection whose listener
 // measures idleness by the host's notes of session traffic
-// (transport/tcp Conn.NoteSessionTraffic).
+// (transport/tcp Conn.NoteSessionTraffic). It is called under the session
+// routes' lock: it must not block and must not call the bridge.
 type sessionTrafficNoter interface {
 	NoteSessionTraffic()
 }
 
-// noteSessionTraffic tells the connection behind route, when it takes the
+// noteSessionTraffic tells the connection behind dst, when it takes the
 // note, that it just carried a secure session's message: every
 // authenticated message with a new counter binds its session's route
 // ([Bridge.bindSessionRoute]), and so does a session's establishment. The
 // TCP listener then keeps the connection's place at its bound by these
 // messages, not by any frame a peer sends (review II, N3-finnet-4).
-func noteSessionTraffic(route net.Addr) {
-	if r, ok := route.(*connRoute); ok && r != nil {
-		if n, ok := r.conn.(sessionTrafficNoter); ok {
-			n.NoteSessionTraffic()
-		}
+func noteSessionTraffic(dst peerRoute) {
+	r := connectionOf(dst)
+	if r == nil {
+		return
+	}
+	if n, ok := r.conn.(sessionTrafficNoter); ok {
+		n.NoteSessionTraffic()
 	}
 }
 
 // sessionsEndedNoter is the capability of a connection whose listener
 // counts what is sent on it as session traffic until told that its last
-// session ended (transport/tcp Conn.NoteSessionsEnded).
+// session ended (transport/tcp Conn.NoteSessionsEnded). It is called under
+// the session routes' lock, as [sessionTrafficNoter].
 type sessionsEndedNoter interface {
 	NoteSessionsEnded()
 }
@@ -265,50 +166,33 @@ func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 	return len(r.handshakes)
 }
 
-// establishedSessionReporter is the optional capability of a PASE or CASE
-// handler to name the secure session its handshake established
-// ([PaseAdapter], [CaseAdapter]).
-type establishedSessionReporter interface {
-	establishedSession() (sessionID datatype.SessionID, ok bool)
-}
-
 // settleHandshake follows one handshake step on exchangeID over src — the
-// handler h's answer (reply) or its error — and ends the
+// step's result or its error — and ends the
 // handshake's hold on a connection when the step ended the handshake. A
 // session it established is bound to the connection first, as matter.js
 // creates the secure session on the channel the handshake ran on
-// (`createSecureSession({ channel, … })`, CaseServer.ts:175-176 resume,
-// :316-317 Sigma3; PaseServer.ts:184-185) before the unsecured session
-// is closed in the handler's finally (CaseServer.ts:94-98,
-// PaseServer.ts:111-118): the connection is then held by the session
-// itself, before its first authenticated message. A replayed step (the handler's state rejects it)
-// leaves the original handshake running.
+// (`createSecureSession({ channel, … })`, CaseServer.ts:186-187 resume,
+// :324-325 Sigma3; PaseServer.ts:191-192, at effbe2151) before the unsecured
+// session is closed in the handler's finally (CaseServer.ts:97-100,
+// PaseServer.ts:109-116): the connection is then held by the session
+// itself, before its first authenticated message. A Sigma1 or Sigma3 the CASE
+// responder's state refuses leaves the original handshake running; a PASE
+// message the pairing does not take next ends it.
 //
 // Over UDP the established session is bound to the handshake's source
 // address the same way, so a session that has not carried an
 // authenticated message yet still has an address for its CloseSession on
 // fabric removal or NOC rotation; the session's first authenticated
 // message rebinds it as before (receive.go). Only a connection is held.
-func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mrp.HandshakeReply, err error) {
-	if !isConnRoute(src) {
-		if src != nil && err == nil && establishedBy(reply) {
-			b.bindEstablishedSession(src, h)
-		}
+func (b *Bridge) settleHandshake(src peerRoute, key HandshakeKey, res stepResult, err error) {
+	if err == nil && res.outcome == stepEstablished {
+		b.bindEstablishedSession(src, res.session)
+	}
+	if connectionOf(src) == nil || errors.Is(err, sigma.ErrSessionState) {
 		return
 	}
-	switch {
-	case err != nil:
-		if errors.Is(err, spake2.ErrSessionState) || errors.Is(err, sigma.ErrSessionState) {
-			return
-		}
-	case reply.Opcode == mrp.SCOpcodeSigma2Resume:
-		b.bindEstablishedSession(src, h)
-	case reply.Opcode == mrp.SCOpcodeStatusReport:
-		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok && r.General == mrp.GeneralStatusSuccess {
-			b.bindEstablishedSession(src, h)
-		}
-	default:
-		return // PBKDFParamResponse, Pake2, Sigma2: the handshake goes on
+	if err == nil && res.outcome != stepEstablished && res.outcome != stepRefused {
+		return
 	}
 	b.releaseHandshake(src, key)
 }
@@ -327,17 +211,19 @@ func establishedBy(reply mrp.HandshakeReply) bool {
 	}
 }
 
-// bindEstablishedSession binds the secure session handler h established
-// to src, when h names it.
-func (b *Bridge) bindEstablishedSession(src net.Addr, h any) {
-	rep, ok := h.(establishedSessionReporter)
-	if !ok {
+// bindEstablishedSession binds the secure session a handshake established,
+// zero for none named, to src.
+func (b *Bridge) bindEstablishedSession(src peerRoute, session datatype.SessionID) {
+	if src == nil || session == 0 {
 		return
 	}
-	if sid, ok := rep.establishedSession(); ok && sid != 0 {
-		b.bindSessionRoute(sid, src)
-		b.recordSessionsOpen(b.runValues())
-	}
+	b.bindSessionRoute(session, src)
+	b.recordSessionsOpen(b.runValues())
+}
+
+// connCloser is a connection the bridge can end: transport/tcp Conn.
+type connCloser interface {
+	Close(ctx context.Context) error
 }
 
 // closeConnRoute closes r's connection, whose last session went; nil is
@@ -347,41 +233,19 @@ func (b *Bridge) bindEstablishedSession(src net.Addr, h any) {
 //
 // Only a TCP connection is closed: matter.js schedules the check for a
 // session whose transport channel is TCP (ExchangeManager.ts:779-784 at
-// db91886c), so a BLE connection stays when its PASE session goes — it
+// effbe2151), so a BLE connection stays when its PASE session goes — it
 // ends with the central or with the node leaving the radio.
 //
 //nolint:contextcheck // tcp.Conn.Close waits for nothing and ignores its ctx (transport/tcp/conn.go:293); a caller's ctx threaded through the session-teardown paths would bound nothing
 func (b *Bridge) closeConnRoute(r *connRoute) {
-	if r == nil || r.conn == nil {
-		return
-	}
-	c, isTCP := r.conn.(*tcp.Conn)
-	if !isTCP {
+	if r == nil || !r.overTCP() {
 		return
 	}
 	b.logger.Info("matter.tcp.close_last_session", slog.String("conn", r.String()))
 	// A tcp.Conn's Close waits for nothing, so no bound is needed; it
 	// may run on the connection's own handler.
-	_ = c.Close(context.Background())
-}
-
-// ReapExemptionSetter is the optional capability of a [SessionRegistry]
-// with an idle reaper to ask before it reaps a session
-// (secure/operational Manager.SetReapExemption).
-// [Bridge.AttachSessionRegistry] sets it to spare a session that carries a
-// live subscription; a registry without it reaps such a session too.
-type ReapExemptionSetter interface {
-	SetReapExemption(fn func(sessionID datatype.SessionID) bool)
-}
-
-// wireReapExemption hands reg, when it has an idle reaper, the bridge's
-// answer to whether a session may be reaped: not while it carries a live
-// subscription ([Bridge.sessionHoldsSubscription]). Called from
-// [Bridge.AttachSessionRegistry] beside the registry's other reverse hooks
-// (review II, R2-P2-sess-02, owner decision 43).
-func (b *Bridge) wireReapExemption(reg SessionRegistry) {
-	if setter, ok := reg.(ReapExemptionSetter); ok {
-		setter.SetReapExemption(b.sessionHoldsSubscription)
+	if c, ok := r.conn.(connCloser); ok {
+		_ = c.Close(context.Background())
 	}
 }
 
@@ -410,7 +274,7 @@ func (b *Bridge) sessionHoldsSubscription(sessionID datatype.SessionID) bool {
 // deadlines, exchange reply routes and ack obligations
 // ([Bridge.purgeSessionState]), forgets the session's route and closes a TCP
 // connection whose last session this was (unbindSessionRoute;
-// matter.js ExchangeManager.ts:748-755 at db91886c). Calling it for a session the
+// matter.js ExchangeManager.ts:748-755 at effbe2151). Calling it for a session the
 // bridge never routed, or twice, is a no-op.
 func (b *Bridge) SessionClosed(sessionID datatype.SessionID) {
 	// A revoked PASE session that closed another way than its deferred
@@ -461,17 +325,12 @@ func (b *Bridge) purgeSessionState(sessionID datatype.SessionID) {
 func (b *Bridge) dropSessionReplyRoutes(tracker *mrp.AckTracker, sessionID datatype.SessionID) {
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
-	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
-		key, ok := k.(mrp.ExchangeKey)
-		if !ok || key.SessionID != sessionID {
-			return true
-		}
+	for key := range onSession(&b.routing.exchangeSrcs, sessionID) {
 		if tracker != nil {
 			tracker.Discharge(key)
 		}
-		b.routing.exchangeSrcs.Delete(k)
-		return true
-	})
+		b.routing.exchangeSrcs.Delete(key)
+	}
 }
 
 // receive is the transport-neutral receive entry: buf is one complete
@@ -479,7 +338,7 @@ func (b *Bridge) dropSessionReplyRoutes(tracker *mrp.AckTracker, sessionID datat
 // goes back to.
 func (b *Bridge) receive(ctx context.Context, buf []byte, c transport.Conn) error {
 	route := b.routeFor(c)
-	if isConnRoute(route) {
+	if connectionOf(route) != nil {
 		if isGroupDatagram(buf) {
 			b.logger.DebugContext(ctx, "matter.tcp.rx.group_dropped", slog.String("conn", route.String()))
 			return ErrGroupOverReliable
@@ -487,13 +346,13 @@ func (b *Bridge) receive(ctx context.Context, buf []byte, c transport.Conn) erro
 		// An unsecured (PASE / CASE handshake) message is served on the
 		// connection like any other: matter.js creates the unsecured
 		// session for an inbound message from whatever channel carried it
-		// (ExchangeManager.ts:324-327 at db91886c `createUnsecuredSession({
+		// (ExchangeManager.ts:324-327 at effbe2151 `createUnsecuredSession({
 		// channel, initiatorNodeId })`), and its secure-channel servers never ask
 		// which transport they run on. Replies go back on the connection
-		// (sendVia) without MRP (routeUsesMRP). The handshake holds the
+		// (sendVia) without MRP ([connRoute.usesMRP]). The handshake holds the
 		// connection open while it runs (holdHandshake, settleHandshake),
 		// as matter.js counts the unsecured session on the channel
-		// (ExchangeManager.ts:708-722 at db91886c).
+		// (ExchangeManager.ts:708-722 at effbe2151).
 	}
 	return b.dispatch(ctx, buf, route)
 }
@@ -507,14 +366,14 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 }
 
 // handleTCPClose evicts every session bound to a dropped connection —
-// the Go translation of matter.js ExchangeManager.ts:724-740 at db91886c
+// a port of matter.js ExchangeManager.ts:724-740 at effbe2151
 // #onConnectionDisconnect, subscribed to the transport's disconnect event
 // at :674-683.
 //
 // It runs when the close begins (the close callback of transport/tcp
 // Listener.Serve), while a handler that passed the reader's closed check
 // before the close may still be dispatching: matter.js delivers nothing on a closed channel
-// (TcpChannel.ts:196-198 at db91886c), but such a handler binds its
+// (TcpChannel.ts:196-198 at effbe2151), but such a handler binds its
 // session to the dead connection after the first eviction. So the
 // connection's handlers are waited for and the eviction runs once more
 // (review II, R2-P6-conc-0306, the TCP half; the BLE receiver's wait is
@@ -533,25 +392,27 @@ func (b *Bridge) handleTCPClose(c *tcp.Conn) {
 // connection, not by the route c maps to now: a handler that took the
 // route before an earlier eviction forgot it can bind a session to that
 // route afterwards. Mirrors matter.js ExchangeManager.ts:707-722 at
-// db91886c (#sessionsOnChannel matches a session whose transport channel
+// effbe2151 (#sessionsOnChannel matches a session whose transport channel
 // is the connection). Idempotent: a second call evicts only what bound
 // since the first.
 func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
-	sids, routes := b.routes.evict(c)
-	if len(sids) == 0 {
+	evicted := b.routes.evict(c)
+	if len(evicted) == 0 {
 		return nil
 	}
 	b.logger.Info("matter.tcp.evict",
-		slog.String("conn", routes[0].String()),
-		slog.Int("sessions", len(sids)))
-	for i, sid := range sids {
+		slog.String("conn", evicted[0].route.String()),
+		slog.Int("sessions", len(evicted)))
+	sids := make([]datatype.SessionID, 0, len(evicted))
+	for _, e := range evicted {
 		// One line per evicted session, as matter.js
 		// packages/protocol/src/protocol/ExchangeManager.ts:729 at
-		// db91886c logs per session.
+		// effbe2151 logs per session.
 		b.logger.Debug("matter.tcp.evict.session",
-			slog.String("conn", routes[i].String()),
-			slog.Int("session_id", int(sid)))
-		b.evictSession(sid, routes[i])
+			slog.String("conn", e.route.String()),
+			slog.Int("session_id", int(e.id)))
+		b.evictSession(e.id, e.route)
+		sids = append(sids, e.id)
 	}
 	return sids
 }
@@ -560,7 +421,7 @@ func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
 // first its exchanges, then the session itself without a CloseSession
 // farewell (the peer is lost), which cascades to its subscriptions
 // through the registry's close hook. Mirrors matter.js
-// ExchangeManager.ts:731-738 at db91886c (close every exchange, then
+// ExchangeManager.ts:731-738 at effbe2151 (close every exchange, then
 // Session.initiateForceClose, Session.ts:331-344, which closes the
 // subscriptions and does not notify the peer — NodeSession.ts:450-453
 // marks it lost, and :490 sends no farewell to a lost peer).
@@ -587,7 +448,7 @@ func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	})
 	// Close is the peer-lost close: no CloseSession echo, subscription
 	// cascade through the manager's close hook (secure/operational
-	// Manager.Close, NodeSession.ts:319-328 handlePeerClose →
+	// Manager.Close, NodeSession.ts:408-417 handlePeerClose →
 	// initiateForceClose).
 	if err := reg.Close(sid); err != nil {
 		b.logger.Debug("matter.tcp.evict.miss",

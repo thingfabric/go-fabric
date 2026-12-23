@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device_test
 
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -23,7 +24,7 @@ func fakeBorderRouter(t *testing.T) *otbr.BorderRouter {
 	t.Helper()
 	srv := otbrtest.New(otbrtest.Options{})
 	t.Cleanup(srv.Close)
-	c, err := otbr.NewClient(otbr.Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second})
+	c, err := otbr.NewClient(otbr.Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}

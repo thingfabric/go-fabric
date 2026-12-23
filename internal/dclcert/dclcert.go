@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package dclcert is the X.509 side of the DCL trust store, shared by the
 // commissioner's online store (controller/dcl) and the offline snapshot
@@ -7,7 +7,7 @@
 // internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and
 // Certificate.parseAsn1Certificate (packages/protocol/src/certificate/
 // kinds/AttestationCertificates.ts:83-89, :207-214
-// (parseAttestationCertificate :51-63), Certificate.ts at db91886c) read
+// (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read
 // of a trust-store, CRL signer or CD signer certificate, on crypto/x509,
 // and Pem.asDer for the PEM the ledger returns. The subject's ids, the
 // P-256 key and the signature check are controller/attestation's
@@ -30,8 +30,8 @@ import (
 )
 
 // MaxDERSize is MAX_DER_CERTIFICATE_SIZE (kinds/common.ts:13),
-// the limit Certificate.parseAsn1Certificate applies (Certificate.ts:
-// 617-622).
+// the limit Certificate.parseAsn1Certificate applies to a certificate
+// without ML-DSA (Certificate.ts:672-677, :811-816).
 const MaxDERSize = 600
 
 // Cert is a parsed trust-store or CRL signer certificate.
@@ -44,19 +44,19 @@ type Cert struct {
 // Parse is Certificate.parseAsn1Certificate with requiredExtensions:
 // the size limit, the DER parse and basicConstraints, keyUsage,
 // subjectKeyIdentifier and — unless paa — authorityKeyIdentifier
-// (Certificate.ts:397-401, :549-551), then the subject's Matter vendor and
+// (Certificate.ts:431-433, :589-593), then the subject's Matter vendor and
 // product id (attestation.MatterIDs; Certificate.ts:341-353, :377-381 at
-// db91886c).
+// effbe2151).
 func Parse(der []byte, paa bool) (*Cert, error) {
 	if len(der) > MaxDERSize {
-		return nil, fmt.Errorf("dcl: DER certificate of %d bytes exceeds the %d byte limit", len(der), MaxDERSize)
+		return nil, fmt.Errorf("dcl: a certificate of %d bytes is over the %d byte limit", len(der), MaxDERSize)
 	}
 	c, err := x509.ParseCertificate(der)
 	if err != nil {
 		return nil, err
 	}
 	if !c.BasicConstraintsValid || c.KeyUsage == 0 || len(c.SubjectKeyId) == 0 || !paa && len(c.AuthorityKeyId) == 0 {
-		return nil, errors.New("dcl: Missing required extensions in certificate") //nolint:staticcheck // matter.js's message
+		return nil, errors.New("dcl: Missing required extensions in certificate")
 	}
 	t := &Cert{X509: c}
 	if t.VendorID, t.ProductID, err = attestation.MatterIDs(c); err != nil {
@@ -76,19 +76,19 @@ func PEMToDER(pem string) ([]byte, error) {
 		start++
 	}
 	if start >= len(lines) {
-		return nil, errors.New("dcl: No BEGIN line in PEM file") //nolint:staticcheck // matter.js's message
+		return nil, errors.New("dcl: no PEM, a BEGIN line is missing")
 	}
 	end := start + 1
 	for end < len(lines) && !strings.HasPrefix(lines[end], "-----END ") {
 		end++
 	}
 	if end >= len(lines) {
-		return nil, errors.New("dcl: No END line in PEM file") //nolint:staticcheck // matter.js's message
+		return nil, errors.New("dcl: a PEM block without its END line")
 	}
 	b64 := strings.Join(strings.Fields(strings.Join(lines[start+1:end], "")), "")
 	der, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return nil, fmt.Errorf("Error in PEM base64 encoding: %w", err) //nolint:staticcheck // matter.js's message
+		return nil, fmt.Errorf("dcl: the PEM block is no base64: %w", err)
 	}
 	return der, nil
 }
@@ -98,8 +98,8 @@ func PEMToDER(pem string) ([]byte, error) {
 var ErrSKIDMismatch = errors.New("dcl: subject key identifier mismatch")
 
 // CheckTrustStore is #parseAndCheckSkid (DclCertificateService.ts:
-// 492-515) for a source outside the store, a snapshot: der parses as a
-// PAA (paa) or a CD signer (Parse; DclCertificateService.ts:48-52) and
+// 507-531) for a source outside the store, a snapshot: der parses as a
+// PAA (paa) or a CD signer (Parse; DclCertificateService.ts:57-61) and
 // carries statedSKID — hex, colons allowed, any case — as its own subject
 // key identifier, else [ErrSKIDMismatch]. It returns the parsed
 // certificate.
@@ -115,7 +115,7 @@ func CheckTrustStore(der []byte, paa bool, statedSKID string) (*x509.Certificate
 }
 
 // NormalizeKeyID is #normalizeSubjectKeyId (DclCertificateService.ts:
-// 368-373): uppercase hex without colons.
+// 383-388): uppercase hex without colons.
 func NormalizeKeyID(s string) string { return strings.ToUpper(strings.ReplaceAll(s, ":", "")) }
 
 // HexUpper is Bytes.toHex(…).toUpperCase().

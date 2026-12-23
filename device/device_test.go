@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -207,9 +207,8 @@ func TestOptionalClusterWithItsAlterations(t *testing.T) {
 
 // TestDimmableLightServesMinAndMaxLevel: a default DimmableLight serves
 // MinLevel 1 and MaxLevel 254, as matter.js's DimmableLightDevice does
-// (dimmable-light.ts alterations; LevelControlServer.ts:113-120 sets both
-// at initialisation, "Spec 1.5.1 made minLevel/maxLevel mandatory at rev
-// 7").
+// (dimmable-light.ts alterations; LevelControlServer.ts:114-121 sets both at
+// initialisation, as revision 7 of the cluster has them mandatory).
 func TestDimmableLightServesMinAndMaxLevel(t *testing.T) {
 	t.Parallel()
 	d, err := NewDimmableLight(context.Background(), testOptions("d"))
@@ -490,7 +489,7 @@ func descriptorClientList(t *testing.T, topo *endpoint.Topology, d *Device) []da
 
 // TestClientListCarriesTheMandatoryClientClusters: the device type's
 // mandatory client clusters reach the Descriptor's ClientList
-// (MutableEndpoint.ts:53-61, DescriptorServer.ts:290-296) — OtaRequestor's
+// (MutableEndpoint.ts:53-61, DescriptorServer.ts:289-295) — OtaRequestor's
 // OtaSoftwareUpdateProvider, Doorbell's Chime; a type with only optional
 // clients declares none.
 func TestClientListCarriesTheMandatoryClientClusters(t *testing.T) {

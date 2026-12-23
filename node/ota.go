@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -13,7 +13,7 @@ import (
 // buildOtaRequestor builds the root's OTA Software Update Requestor
 // (ota.go:183-216 at b4ea1f96^) with the host's applier, which
 // [Config.Validate] requires ([ErrOTAApplierRequired]).
-func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OtaProviderConnector, basicInfo *BasicInformationServer) (*OTARequestorServer, error) {
+func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OTAProviderConnector, basicInfo *BasicInformationServer) (*OTARequestorServer, error) {
 	ota := cfg.OTA
 	if ota.Applier == nil {
 		return nil, ErrOTAApplierRequired
@@ -22,7 +22,7 @@ func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OtaProvid
 		return nil, fmt.Errorf("ota download directory: %w", err)
 	}
 	rcfg := mattercore.OTARequestorConfig{
-		NodeInformation: basicInfo.OtaNodeInformation,
+		NodeInformation: basicInfo.OTANodeInformation,
 		Connector:       connector,
 		Applier:         ota.Applier,
 		Store:           st,
@@ -35,10 +35,8 @@ func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OtaProvid
 		HTTPClient:        ota.HTTPClient,
 		MaxDownloadSize:   ota.MaxDownloadSize,
 		HTTPSIdleTimeout:  ota.HTTPSIdleTimeout,
-	}
-	if d := ota.AnnouncedUpdateQueryDelay; d != nil {
-		delay := *d
-		rcfg.AnnouncedUpdateQueryDelay = &delay
+
+		AnnouncedUpdateQueryDelay: ota.AnnouncedUpdateQueryDelay,
 	}
 	return mattercore.NewOTASoftwareUpdateRequestor(rcfg)
 }

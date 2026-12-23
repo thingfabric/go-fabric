@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package fabrictest_test
 
@@ -40,7 +40,7 @@ func (k keyedPlug) Spec() endpoint.Spec {
 // (node.go Start → reestablishFormerSubscriptions). matter.js has the same
 // order: the former subscriptions are re-established at `online`
 // (CommissioningServer.ts:258-262, ServerNetworkRuntime.ts:372, :424 at
-// db91886c) over the endpoints the application added before start()
+// effbe2151) over the endpoints the application added before start()
 // (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:78, :102, :129).
 func TestRestartPrimesPartsListFromTheTreeBuiltBeforeStart(t *testing.T) {
 	t.Parallel()
@@ -139,7 +139,7 @@ func subscribePartsList(ctx context.Context, t *testing.T, p *fabrictest.Pair) (
 		}},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
 		Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
-		Sustain: true,
+		Sustain: &interaction.SustainOptions{},
 	})
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)

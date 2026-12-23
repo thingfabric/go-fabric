@@ -143,8 +143,8 @@ the platform image processors, not read.
 
 - matter.js provider: an update with no status change and no BDX byte-counter change for 15 min is
   stalled (`OP:14`, `SUM:444-474`, `OUA:108-109`; an applying attempt adds its apply delay); an
-  announcement gets 15 min for an answer (`SUM:1390`, `:1431-1433`). A stalled attempt ends only at
-  the node's next query (`SUM:1824-1830`).
+  announcement gets 15 min for an answer (`SUM:1390`, `:1431-1433`). A stall is noticed with the
+  node's next query, not before (`SUM:1824-1830`).
 - matter.js docs: Thread 10–30+ min, Wi-Fi 5–15 min, battery devices longer (`docs/OTA.md:204-206`);
   a cancelled update blocks the device 5–15 min (`docs/OTA.md:196`).
 - chip requestor: 5 min without block progress → `TimeOut` (A.3); watchdog 6 h for a state stuck
@@ -479,8 +479,7 @@ matter.js requestor that cannot store the image sends nothing on BDX; its provid
 
 - Prepare: the output file is unlinked and opened; failure → `OnPreparedForDownload(OPEN_FAILED)`
   (`LIP:123-135`) → downloader Idle with reason `Failure`, **no BDX exchange at all** (`BXD:131-147`).
-- Per block: the OTA header is accumulated and decoded; a decode error → "Image does not contain a
-  valid header" → `EndDownload(INVALID_FILE_IDENTIFIER)` → BDX **0x16** (`LIP:200-205`, `:218-234`,
+- Per block: the OTA header is accumulated and decoded; a decode error is logged → `EndDownload(INVALID_FILE_IDENTIFIER)` → BDX **0x16** (`LIP:200-205`, `:218-234`,
   `BXD:198-201`). Then the block is written; a failed stream write → `EndDownload(WRITE_FAILED)` →
   BDX **0x1F** (`LIP:208-212`, `BXD:202-205`). Nothing else is checked: no digest, no signature, no
   VID/PID/version comparison in this file.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -69,8 +70,8 @@ func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // AttachGroupMessaging wires group communication: the bridge then
 // authenticates group messages through g and routes a group Invoke or
-// Write to the member endpoints, joins the multicast address of every
-// group with a member endpoint (and leaves it when the group goes),
+// Write to the member endpoints, keeps the socket in the multicast groups
+// that have a member endpoint,
 // reports GroupKeyManagement.GroupTable changes to subscribers, and hands
 // a removed fabric to g. Pass the *groups.Manager GroupKeyManagement was
 // configured with. nil reverts to the noop, which drops every group
@@ -83,14 +84,15 @@ func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 	}
 	b.mu.Lock()
 	b.groupMessaging = g
+	attached := b.groups.attachPort()
 	b.mu.Unlock()
 	g.OnMembershipChanged(func() {
-		if b.groupMessagingPort() == g {
+		if attached() {
 			b.reconcileGroupMemberships()
 		}
 	})
 	g.OnGroupTableChanged(func(datatype.FabricIndex) {
-		if b.groupMessagingPort() == g {
+		if attached() {
 			b.markGroupTableDirty()
 		}
 	})
@@ -132,7 +134,7 @@ func (b *Bridge) groupLogger() *slog.Logger { return b.logger }
 
 // reconcileGroupMemberships runs the membership reconciler
 // ([groupMembership.reconcile]).
-func (b *Bridge) reconcileGroupMemberships() { b.groups.reconcile(b) }
+func (b *Bridge) reconcileGroupMemberships() { b.groups.reconcile() }
 
 // startGroupNetworking hands the started socket to the reconciler and
 // joins the current memberships.
@@ -140,7 +142,7 @@ func (b *Bridge) startGroupNetworking(member multicastMember) { b.groups.start(b
 
 // stopGroupNetworking leaves every joined address and detaches the
 // socket ([groupMembership.stop]).
-func (b *Bridge) stopGroupNetworking() { b.groups.stop(b) }
+func (b *Bridge) stopGroupNetworking() { b.groups.stop() }
 
 // joinedGroupAddresses returns the addresses currently joined (tests).
 func (b *Bridge) joinedGroupAddresses() []string { return b.groups.joinedAddresses() }
@@ -163,11 +165,11 @@ func isGroupDatagram(buf []byte) bool {
 // SessionManager.groupSessionFromPacket, InteractionMessenger
 // .handleRequest and InteractionServer.handleInvokeRequest /
 // handleWriteRequest for a group session.
-func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.UDPAddr) error {
+func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerRoute) error {
 	port := b.groupMessagingPort()
 	var srcIP net.IP
-	if src != nil {
-		srcIP = src.IP
+	if peer, ok := src.(udpRoute); ok {
+		srcIP = peer.IP
 	}
 	msg, err := port.Decode(ctx, buf)
 	if err != nil {
@@ -184,7 +186,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		// Mirrors the ExchangeManager DuplicateMessageError branch for a
 		// group session: reported as MessageReplay, then dropped.
 		port.ReportGroupMessage(groups.GroupMessageEvent{
-			Result: groups.TestResultMessageReplay, FabricIndex: msg.FabricIndex,
+			Result: groupcastdef.GroupcastTestResultMessageReplay, FabricIndex: msg.FabricIndex,
 			GroupID: msg.GroupID, HasGroupID: true, SourceIP: srcIP,
 		})
 		return nil
@@ -207,7 +209,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		return nil
 	}
 	if action := classifyIMOpcode(proto.Opcode, message.SessionGroup, 0); action != imGateProceed {
-		// Read, Subscribe and Timed are unicast-only (§8.5.7): matter.js
+		// Read, Subscribe and Timed are unicast-only (§8.2.4): matter.js
 		// throws InvalidAction and, on a group session, sends nothing.
 		b.logger.DebugContext(ctx, "matter.rx.group.rejected_opcode", slog.Int("opcode", int(proto.Opcode)))
 		return nil
@@ -236,7 +238,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 
 // serveGroupRequest decodes a group Invoke or Write that passed
 // dispatchGroupMessage's gates and runs it against dispatcher as subject.
-func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src *net.UDPAddr, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
+func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src peerRoute, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
 	t := b.imTraceOf(ctx)
 	dec := tlv.NewDecoder(msg.Payload[bodyOffset:])
 	var status contract.Status
@@ -277,14 +279,14 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 		// commits name are reported to subscribers as a unicast write's
 		// are — matter.js writes a group path through the same commit
 		// (AttributeWriteResponse.ts:285-303, :333-368 → :443-445 at
-		// db91886c; Datasource.ts:1672-1673, :1527 →
-		// BehaviorBacking.ts:439-442 → ProtocolService.ts:129-139).
+		// effbe2151; Datasource.ts:1672-1673, :1527 →
+		// BehaviorBacking.ts:454-457 → ProtocolService.ts:134-144).
 		var outcome im.GroupWriteOutcome
 		b.holdWrite(gctx, writeScopeOf(req), func() []im.WriteResult {
 			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)
 			return outcome.Results
 		})
-		b.reportWrittenAttributes(outcome.Results)
+		b.reportWrittenAttributes(ctx, outcome.Results)
 		status = outcome.Status
 	default:
 		return nil
@@ -303,7 +305,7 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 // on its own fabric ([groups.DecodeError.Event]). Any other failure (a
 // malformed message, an unattached port) is not reported. Mirrors matter.js
 // SessionManager.groupSessionFromPacket's catch block
-// (packages/protocol/src/session/SessionManager.ts:903-912 at db91886c),
+// (packages/protocol/src/session/SessionManager.ts:903-912 at effbe2151),
 // which reports a GroupSessionDecodeError only.
 func decodeFailureEvent(srcIP net.IP, err error) (groups.GroupMessageEvent, bool) {
 	var rejected *groups.DecodeError
@@ -321,17 +323,17 @@ func decodeFailureEvent(srcIP net.IP, err error) (groups.GroupMessageEvent, bool
 // InteractionServer.handleInvokeRequest for a group session. A message
 // whose key its group is not mapped to never gets here: it fails in
 // [groups.Manager.Decode] and is reported by decodeFailureEvent (matter.js
-// GroupSession.ts:432-434 at db91886c). matter.js's FailedAuth branch
+// GroupSession.ts:432-434 at effbe2151). matter.js's FailedAuth branch
 // after dispatch covers a GroupKeyMap that changed between decode and
-// dispatch (packages/node/src/node/server/InteractionServer.ts:1071-1081
-// at db91886c); here the mapping Decode checked is the one the dispatcher
+// dispatch (packages/node/src/node/server/InteractionServer.ts:1076-1086
+// at effbe2151); here the mapping Decode checked is the one the dispatcher
 // evaluates (groups.Message.HasValidMapping), so the branch has no case.
 func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvokeReport) []groups.GroupMessageEvent {
 	if !report.Processed {
 		return nil
 	}
 	base := groups.GroupMessageEvent{
-		Result: groups.TestResultSuccess, FabricIndex: msg.FabricIndex,
+		Result: groupcastdef.GroupcastTestResultSuccess, FabricIndex: msg.FabricIndex,
 		GroupID: msg.GroupID, HasGroupID: true, SourceIP: srcIP,
 	}
 	var out []groups.GroupMessageEvent
@@ -372,7 +374,7 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 // notification of their own advances the cluster's DataVersion and reaches
 // the subscribers (R2-P6-par-0401) — matter.js runs a group invoke per
 // endpoint through the same command and commit as a concrete one
-// (CommandInvokeResponse.ts:330-358, :493 at db91886c).
+// (CommandInvokeResponse.ts:330-358, :493 at effbe2151).
 func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)
 	defer b.reportInvokeChanges(ctx, d, before)

@@ -169,7 +169,7 @@ Mutation checks:
    CHIPDeviceController.cpp:4574, AutoCommissioner.cpp:672-675. So
    `Commission` opens CASE first and returns that session, and `CASE(ctx)`
    opens further sessions. Confirm.
-2. **`Options.NodeID`.** I read it as the node id assigned to the device
+2. **`Options.NodeID`.** I read it as the id the device gets
    (chip-tool's pairing argument) and added `ControllerNodeID` for the
    commissioner's own. Confirm the naming.
 3. **Determinism.** Keys, certificates and nonces follow the seed. The

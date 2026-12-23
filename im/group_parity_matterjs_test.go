@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package im
 
@@ -247,7 +247,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 	}{
 		{"handleWriteRequest: MoreChunkedMessages with SuppressResponse", WriteRequest{SuppressResponse: true, MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
 		{"handleWriteRequest: a TimedRequest flag mismatches", WriteRequest{SuppressResponse: true, TimedRequest: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusTimedRequestMismatch, nil},
-		// InteractionProtocolTest.ts:2058-2097 at db91886c: an absent
+		// InteractionProtocolTest.ts:2105-2144 at effbe2151: an absent
 		// SuppressResponse counts as true (InteractionServer.ts:410-413),
 		// so a chunked one is refused as SuppressResponse with
 		// MoreChunkedMessages; an explicit false is refused.
@@ -284,8 +284,8 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 // TestGroupWriteSuppressResponsePresenceFromTheDecoder: the presence
 // [HandleGroupWrite] reads comes from [UnmarshalWriteRequestTLV] — a group
 // write on the wire without SuppressResponse and TimedRequest is written
-// (InteractionProtocolTest.ts:2058-2070 at db91886c), the same write with
-// SuppressResponse false is refused (:2086-2097).
+// (InteractionProtocolTest.ts:2105-2117 at effbe2151), the same write with
+// SuppressResponse false is refused (:2133-2144).
 func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 	t.Parallel()
 	encode := func(suppress *bool) []byte {
@@ -335,7 +335,7 @@ func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 // dispatcher's timed-attribute gate skips an attribute with the timed
 // quality on a group write — matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352 at
-// db91886c (`if (attribute.limits.timed && !this.session.timed) return;`)
+// effbe2151 (`if (attribute.limits.timed && !this.session.timed) return;`)
 // on the
 // wildcard path a group write takes. Without the stamp the gate does not
 // know and lets the write through.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package jcm_test
 
@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/client/jcm"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -75,15 +76,15 @@ func vvscSignedBy(t *testing.T, key, issuer *ecdsa.PrivateKey, keyUsage uint16) 
 		SerialNumber: []byte{0x01}, SignatureAlgorithm: mattercert.SigAlgoECDSAWithSHA256,
 		// The DN orders set, as a decoded certificate carries them: the
 		// TBS DER of a hand-built DN without one omits matter-vvs-id.
-		Issuer:    mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true, Order: []uint8{20}},
-		Subject:   mattercert.DistinguishedName{MatterVVSID: 3, HasVVSID: true, Order: []uint8{23}},
+		Issuer:    mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
+		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 3}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pub,
-		Extensions: mattercert.CertificateExtensions{
-			HasBasicConstraints: true,
-			HasKeyUsage:         true, KeyUsage: keyUsage,
-			HasSubjectKeyID: true, SubjectKeyID: skid[:],
-			HasAuthorityKeyID: true, AuthorityKeyID: akid[:],
+		Extensions: mattercert.Extensions{
+			mattercert.BasicConstraints{},
+			mattercert.KeyUsage(keyUsage),
+			mattercert.SubjectKeyID(skid[:]),
+			mattercert.AuthorityKeyID(akid[:]),
 		},
 	}
 	tbs, err := mattercert.TBSToDER(c)
@@ -104,16 +105,17 @@ func anchorCert(t *testing.T, key *ecdsa.PrivateKey) []byte {
 	t.Helper()
 	raw, err := mattercert.Encode(&mattercert.Certificate{
 		SerialNumber: []byte{0x02}, SignatureAlgorithm: mattercert.SigAlgoECDSAWithSHA256,
-		Issuer:    mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true},
-		Subject:   mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true},
+		Issuer:    mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
+		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pubOf(t, key),
-		Extensions: mattercert.CertificateExtensions{
-			HasBasicConstraints: true, BasicConstraintsIsCA: true, HasKeyUsage: true, KeyUsage: 0x0060,
+		Extensions: mattercert.Extensions{
+			mattercert.BasicConstraints{IsCA: true},
+			mattercert.KeyUsageKeyCertSign | mattercert.KeyUsageCRLSign,
 			// The key identifiers every certificate carries
 			// (mattercert.Decode); equal on a self-signed anchor.
-			HasSubjectKeyID: true, SubjectKeyID: bytes.Repeat([]byte{0xA5}, 20),
-			HasAuthorityKeyID: true, AuthorityKeyID: bytes.Repeat([]byte{0xA5}, 20),
+			mattercert.SubjectKeyID(bytes.Repeat([]byte{0xA5}, 20)),
+			mattercert.AuthorityKeyID(bytes.Repeat([]byte{0xA5}, 20)),
 		},
 		Signature: make([]byte, 64),
 	})
@@ -124,7 +126,7 @@ func anchorCert(t *testing.T, key *ecdsa.PrivateKey) []byte {
 }
 
 // redo re-encodes a certificate with mutate applied to its decoded form
-// (VendorIdVerificationTest.ts:52-63 edits the TLV stream).
+// (VendorIdVerificationTest.ts:53-63 edits the TLV stream).
 func redo(t *testing.T, raw []byte, mutate func(c *mattercert.Certificate)) []byte {
 	t.Helper()
 	c, err := mattercert.Decode(raw)
@@ -139,10 +141,10 @@ func redo(t *testing.T, raw []byte, mutate func(c *mattercert.Certificate)) []by
 	return out
 }
 
-func repeated(tag uint8) func(c *mattercert.Certificate) {
+func repeated(tag mattercert.DNTag) func(c *mattercert.Certificate) {
 	return func(c *mattercert.Certificate) {
-		i := slices.Index(c.Subject.Order, tag)
-		c.Subject.Order = slices.Insert(c.Subject.Order, i+1, tag)
+		i := slices.IndexFunc(c.Subject, func(a mattercert.RDN) bool { return a.Tag == tag })
+		c.Subject = slices.Insert(c.Subject, i+1, c.Subject[i])
 	}
 }
 
@@ -170,7 +172,7 @@ func newStatementCase(t *testing.T, keyUsage uint16) *statementCase {
 	// The statement signs statement_version || vendor_fabric_binding_message
 	// || signer_skid; the binding message is the tail of the to-be-signed
 	// message without a statement.
-	tbs, err := jcm.ToBeSigned(sc.f.fabricIndex, make([]byte, 32), make([]byte, 16), rcac.PublicKey, sc.f.fabricID, sc.f.vendorID)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: sc.f.fabricID, VendorID: sc.f.vendorID}.ToBeSigned(make([]byte, 32), make([]byte, 16), sc.f.fabricIndex, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,21 +183,21 @@ func newStatementCase(t *testing.T, keyUsage uint16) *statementCase {
 }
 
 // verifyWith signs the response over the to-be-signed message with the
-// statement appended (CHIPCryptoPAL.h:150-155) and verifies it.
+// statement appended (CHIPCryptoPAL.h:151-155) and verifies it.
 func (sc *statementCase) verifyWith(t *testing.T, info jcm.Info, lookup jcm.TrustAnchorLookup) error {
 	t.Helper()
 	rcac, err := mattercert.Decode(sc.f.rcac)
 	if err != nil {
 		t.Fatal(err)
 	}
-	challenge, attestation := make([]byte, 32), make([]byte, 16)
-	tbs, err := jcm.ToBeSigned(info.AdminFabricIndex, challenge, attestation, rcac.PublicKey, sc.f.fabricID, sc.f.vendorID)
+	challenge, session := make([]byte, 32), make([]byte, 16)
+	tbs, err := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: sc.f.fabricID, VendorID: sc.f.vendorID}.ToBeSigned(challenge, session, info.AdminFabricIndex, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tbs = append(tbs, info.AdminVIDVerificationStatement...)
-	resp := opcreds.SignVidVerificationResponse{FabricIndex: info.AdminFabricIndex, FabricBindingVersion: jcm.FabricBindingVersion1, Signature: rawSign(t, sc.f.key, tbs)}
-	return jcm.Verify(t.Context(), &info, challenge, attestation, resp, lookup)
+	resp := opcreds.SignVidVerificationResponse{FabricIndex: info.AdminFabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: rawSign(t, sc.f.key, tbs)}
+	return jcm.Verify(t.Context(), &info, challenge, session, resp, lookup)
 }
 
 func TestVendorIdVerificationParity(t *testing.T) {
@@ -221,8 +223,7 @@ func TestVendorIdVerificationParity(t *testing.T) {
 		f := newJFFabric(t)
 		info := f.info()
 		info.AdminNOC = redo(t, f.noc, func(c *mattercert.Certificate) {
-			c.Subject.HasFabricID, c.Subject.MatterFabricID = false, 0
-			c.Subject.Order = slices.DeleteFunc(c.Subject.Order, func(tag uint8) bool { return tag == 21 })
+			c.Subject = slices.DeleteFunc(c.Subject, func(a mattercert.RDN) bool { return a.Tag == mattercert.DNFabricID })
 		})
 		if err := verify(t, f, info, anchor(f.rcac, nil)); err == nil {
 			t.Fatal("a NOC without a matter-fabric-id verified")

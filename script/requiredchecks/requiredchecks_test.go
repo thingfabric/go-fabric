@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package requiredchecks holds the workflows' job list against the list of
 // status checks a pull request needs before it merges, so a guard job
@@ -121,7 +121,7 @@ var notRequired = []decision{
 			"the gate job reports for it under one required name.",
 	},
 	{
-		"chiptool.yml", "Go-TH certification cases (${{ matrix.group }})", advisory,
+		"chiptool.yml", "Go-TH certification cases (${{ matrix.group }})${{ github.event.inputs.update_fixtures == 'true' && ' (fixture update)' || '' }}", advisory,
 		"a matrix job cannot serve as a required check: \"A matrix job cannot be a required check (its check names are " +
 			"the expanded ones); the gate below holds it\" (the comment over the gocert job in chiptool.yml). The required gate " +
 			"job needs it and fails unless it passed or, with the family groups, was not due (review II, phase 5a).",

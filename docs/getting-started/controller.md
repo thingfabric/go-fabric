@@ -88,7 +88,7 @@ in v0.18.0.
 <!-- program: examples/quickstart-controller/main.go -->
 ```go
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Command quickstart-controller is the smallest Matter controller on
 // go-fabric: it keeps one fabric in a SQLite file, pairs a node by its QR or
@@ -146,8 +146,8 @@ func run(ctx context.Context, dbPath, code string, edit func(*controller.Config)
 	}
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 	if code != "" {
-		noSubscribe := false // this program exits; a resident host keeps the default subscription
-		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: &noSubscribe})
+		// This program exits; a resident host keeps the default subscription.
+		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
 		if err != nil {
 			return err
 		}
@@ -282,8 +282,9 @@ file controls every node paired to it.
 ## Pairing
 
 `Controller.Pair(ctx, code, controller.PairOptions{})` runs the four steps
-below. Its `OnAttestationFailure` defaults to `attestation.Reject()`, and
-`AutoSubscribe` overrides the registry's default subscription. With a
+below. Its `OnAttestationFailure` rejects unless you set it, and
+`AutoSubscribe: client.AutoSubscribeOff` leaves the node without the
+default subscription. With a
 context without a deadline the search for the device ends after
 `controller.DefaultPairTimeout` (three minutes, matter.js's discovery
 default) with `ErrNoDevice`; the
@@ -327,7 +328,7 @@ so a host can refuse the passcode before it searches for the device.
 
 - `NodeID`: 0 draws a random operational node id that no peer of the
   fabric has.
-- `AutoSubscribe`: nil or true keeps the node live through one sustained
+- `AutoSubscribe`: unless it is `AutoSubscribeOff` the node is kept live through one sustained
   wildcard subscription. The quickstart turns it off because it exits.
   It is the default subscription, narrowed by `DefaultSubscription`
   (`client.SubscribeOptions`); `Node.Subscribe` is a custom one beside it
@@ -372,8 +373,8 @@ _, err := c.Pair(ctx, code, controller.PairOptions{
 A `Pair` or `Commission` whose context ends — cancelled, or past its
 deadline — after the PASE session was established does not leave the
 device armed, and follows matter.js's cancel (`abort` option,
-`ControllerCommissioningFlow`): the device arms its fail-safe when the
-PASE session is established, and the commissioner sends ArmFailSafe
+`ControllerCommissioningFlow`): the device armed its fail-safe with the
+PASE session, and the commissioner sends ArmFailSafe
 with expiry 0 over the session the commissioning still has (PASE, or
 CASE after `Reconnect`), on a context of its own, and waits for the
 device's answer at most 2 s after the cancel. It then returns the
@@ -431,8 +432,20 @@ to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
 node.
 
-`Registry.UpdateOperationalCertificate` replaces a commissioned node's
-operational certificate (NOC) with one for a new key pair, as matter.js's
+The removal is noted in the store before the node is told. When the store
+refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
+node is not told. A host that stops before the outcome is stored finds the
+node again at its next start with `Node.DecommissionUnfinished()`: still
+commissioned, with its address, but not started. Ask for such nodes once
+after start with `Controller.UnfinishedDecommissions()` (`Inventory` marks
+them too) and decide, with the methods of `Controller.Registry()`:
+
+- `Registry.Decommission` asks the node again,
+- `Registry.Forget` drops a node you know to be off the fabric,
+- `Registry.KeepCommissioned` takes the removal back; then start the node.
+
+`Registry.UpdateOperationalCertificate` gives a commissioned node a new
+operational key pair and the certificate (NOC) for it, as matter.js's
 `ClientNode.updateOperationalCertificate`: under a fail-safe
 (`CertificateUpdateOptions.Failsafe`, 30 s to 0xFFFF s, one minute by
 default) the controller verifies the NOC the node reports, has it generate
@@ -446,8 +459,8 @@ kept its previous certificate, reverted to it, has the new one in place,
 or whether that is unknown (the node then reverts when its fail-safe
 expires, unless the fail-safe was completed), and `FabricIndexOnPeer` the
 fabric index the node reported; `errors.Is` matches
-`ErrCertificateUpdateBusy` (the node's fail-safe may be in use: retry
-later) and `ErrCertificateUpdateRefused`. `ctx` bounds the waits for a
+`ErrCertificateUpdateBusy` (another commissioner may hold the node's
+fail-safe) and `ErrCertificateUpdateRefused`. `ctx` bounds the waits for a
 CASE session and the decision to recover; the commands themselves run to
 their response timeouts.
 
@@ -555,19 +568,19 @@ neither attribute is present). A violation is
 `PaiFormatInvalid` or `DacFormatInvalid`. The Certification Declaration
 must meet its CMS envelope, `format_version` 1 and a defined
 certification type (`CertificationDeclarationFormatInvalid`), and its
-signer must be a CD signer: the CSA signing keys 001–005 and the Matter
-test CD signer are built in (`attestation.KnownCDSigner`); a
+signer must be a CD signer: the CSA's five, 001–005, and the one for tests
+are built in (`attestation.KnownCDSigner`); a
 `dcl.CertificateStore` answers for a further signer only with a certificate
-the CSA "Matter Certification and Testing CA" issued, which it fetches and
+the CSA's own CA for them issued, which it fetches and
 checks (`attestation.VerifyCDSignerCertificate`), while an
 `attestation.StaticStore` answers with the CD signer keys its host put
 there, unverified. A signer neither built in nor known to the store is
-`CdSignerUnknown`. A CD signed by the test
-signer under a store that refuses test certificates is a
+`CdSignerUnknown`. The test signer's CD under a store that
+refuses test certificates is a
 `TrustedAsTestCertificate` finding, and an official CD signed by it is
 `OfficialCdSignedByTestSigner`.
 
-PQC Phase 1 — ML-DSA-44 and ML-DSA-65 keys in a PAA and a PAI, ML-DSA
+PQC Phase 1 — ML-DSA keys (44 or 65) in a PAA and a PAI, ML-DSA
 signatures on any attestation certificate, the DAC key on EC P-256 — is
 implemented in `controller/attestation` over the standard library's
 `crypto/mldsa`, but off, as in matter.js: an ML-DSA attestation
@@ -579,14 +592,14 @@ The policy decides what a finding does:
 
 | Policy | Effect on a finding |
 | --- | --- |
-| `attestation.Accept()` | proceeds; each finding is logged |
-| `attestation.Reject()` | rejects the commissioning |
+| `attestation.Policy{}`, the same as `Policy{On: attestation.Reject}` | rejects the commissioning |
+| `Policy{On: attestation.Accept}` | proceeds; each finding is logged |
+| `Policy{On: attestation.AcceptUnjudged}` | proceeds, with a warning per finding: matter.js's behaviour without a policy |
 | `Policy{Decide: …}` | your function decides alone |
-| zero value `Policy{}` | **proceeds**, with a warning per finding |
 
-The zero value proceeds because matter.js does the same for backward
-compatibility. Set the policy explicitly. (`controller.Pair` sets
-`attestation.Reject()` when its options leave the policy unset.)
+The zero value rejects in `controller.PairOptions` and in
+`commissioner.Options` alike. A device with a test certificate has findings, so
+a development setup states its policy.
 
 A rejection matches `commissioner.ErrAttestationRejected` through
 `errors.Is`, besides `commissioner.ErrCommissioning`, so a host tells a
@@ -652,7 +665,7 @@ doc comment names the fields a host sets.
   attribute, `spec.NullOf[uint16]()`.
   `DataVersion` makes a write conditional. The write goes to the peer
   only, and the image follows when the peer reports the new value. A write
-  that does not fit one message goes in chunks, each answered by its own
+  too long for one message goes in chunks, each answered by its own
   WriteResponse, the statuses concatenated; a timed write must fit one.
   A fabric-scoped list (ACL, Binding, GroupKeyMap) is changed with
   `client.UpdateFabricScopedList(ctx, n, path, update)`: it reads the
@@ -675,7 +688,8 @@ doc comment names the fields a host sets.
   `Updated` sees it. `Updated` runs on the goroutine that reads the report,
   inside the report's exchange, so keep it short. The reference controller
   hands each report to a channel. `Sustain` re-establishes a subscription
-  that was lost. `Subscription.Close` ends it, and so do the node's
+  that was lost (`&client.SustainOptions{}`; its fields set the retries and
+  hooks). `Subscription.Close` ends it, and so do the node's
   `Close` and `Disable`; `Done` is closed then. A subscription given up
   while the peer primes it is answered `INVALID_SUBSCRIPTION`, so the
   device keeps none for it.
@@ -992,6 +1006,18 @@ as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
 of the database. A node commissioned again is a new peer and gets no
 consent of the old one.
 
+The stored consents count once the controller has read them and written them
+back: a database that takes no write could not take a withdrawal either. When
+the database fails, observers get `UpdateConsentStoreFailed` once, and
+`UpdateConsentStoreWorks` when it took everything again. The manager tries with
+its next change, by itself after a minute and then less and less often, and a last
+time when the controller closes. `RemoveConsent` returns an error that wraps
+`softwareupdate.ErrConsentNotStored` when the consent is removed but the
+database may still hold it. One case is left to the host: if the controller ends
+before `UpdateConsentStoreWorks` and its database works again at the next start,
+the withdrawn consent is given again. Remove it again then, or call
+`Controller.Erase`.
+
 `AvailableUpdates` lists, per node, the update a check found
 (`softwareupdate.AvailableUpdate`): its details, the version the node ran
 when it was found, `CheckedAt`, and the last failed check of the node's
@@ -1032,7 +1058,9 @@ found an update for), `UpdateQueued` (an update entered the queue),
 not again for a retry), `UpdateStatus` (each status the provider
 reports, with the attempt's version), `UpdateTransferProgress` (the
 download moved) and `UpdateWithdrawn` (an update `AvailableUpdates` listed
-is no longer available) are this module's own. `UpdateTransferProgress` carries
+is no longer available) `UpdateConsentStoreFailed` and
+`UpdateConsentStoreWorks` (the consents could not be read or stored, and can be
+again) are this module's own. `UpdateTransferProgress` carries
 `Transferred` and `Length` (nil while unknown), the values `QueuedUpdates`
 reports as `BDXTransferred` and `BDXDataLength`, so a progress bar needs no
 polling. It is throttled to one event a second per update on the
@@ -1051,8 +1079,8 @@ idempotent. The controller's diagnostic trace observes first.
 The queue follows matter.js's phases: an update is queued, announcing,
 announced or in progress; a failed update stays queued. An announcement the node does not answer is aborted
 after 15 minutes, and a failed one is retried by the queue run every five
-minutes. A failed update keeps its consent and its queue entry for 24
-hours and is not announced again; `QueuedUpdates` does not list it, and
+minutes. For 24 hours after a failure the consent and the
+queue entry stay, without another announcement; `QueuedUpdates` does not list it, and
 `UpdateFailed` is reported once per consent. After the 24 hours, or when
 the node is deleted, the update ends without an event. `AddUpdateConsent`
 and `ForceUpdate` answer `ErrNoNode` (an `ErrNotApplicable`) for an

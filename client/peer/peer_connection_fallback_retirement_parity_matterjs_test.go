@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionFallbackRetirementTest.ts at
-// db91886c: retiring the speculative fallback address once discovery
+// effbe2151: retiring the speculative fallback address once discovery
 // settled without it, the supersession decision, the keep-alive guard of
 // deleteAddress and the scheduler stagger.
 //
@@ -21,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 )
 
-const addrAlt = "[fd00::5]:5540" // the discovered alternative, :116
+const addrAlt = "[fd00::5]:5540" // the discovered alternative, PeerConnectionFallbackRetirementTest.ts:114
 
 // fallbackPeer is a peer whose operational address addr9 is the fallback,
 // with the given addresses discovered, on matter.js's timing: without the
@@ -42,7 +42,8 @@ func fallbackPeer(t *testing.T, discovered ...string) (*harness, *Peer) {
 func attemptAt(c *connection, addr string) *attempt {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.attempts[attemptKey{ap: addressOf(udpAddr(addr)).AddrPort()}]
+	att, _ := c.candidates.attempts.Get(attemptKey{ap: addressOf(udpAddr(addr)).AddrPort()})
+	return att
 }
 
 // TestPeerConnectionFallbackRetirementAfterStabilization is the describe
@@ -59,10 +60,10 @@ func TestPeerConnectionFallbackRetirementAfterStabilization(t *testing.T) {
 		fb := attemptAt(c, addr9)
 		h.announceAddrs(t, "fd00::5")
 		h.clock.waitTimer(t, 10*time.Second) // the debounce
-		h.clock.Advance(5 * time.Second)     // :145
+		h.clock.Advance(5 * time.Second)     // PeerConnectionFallbackRetirementTest.ts:151
 		h.announceAddrs(t, "fd00::5", "fd00::9")
 		eventually(t, "the re-advertised fallback", func() bool { return len(p.Service().Addresses()) == 2 })
-		h.clock.Advance(6 * time.Second) // :150
+		h.clock.Advance(6 * time.Second) // PeerConnectionFallbackRetirementTest.ts:156
 		h.clock.Yield()
 		// Discovery naming the fallback promotes it to a real address
 		// (PeerConnection.ts:356-362), so Go's flag clears where the mirror's
@@ -79,13 +80,13 @@ func TestPeerConnectionFallbackRetirementAfterStabilization(t *testing.T) {
 		h.sigma1(t, addr9)
 		c := process(p)
 		fb := attemptAt(c, addr9)
-		for range 60 { // :172, the Sigma1 retransmissions drained
+		for range 60 { // PeerConnectionFallbackRetirementTest.ts:176, the Sigma1 retransmissions drained
 			h.clock.Advance(time.Second)
 			h.udp.drain()
 		}
 		h.clock.Yield()
 		c.mu.Lock()
-		marked := c.fallback != nil && c.fallback.AddrPort() == addressOf(udpAddr(addr9)).AddrPort()
+		marked := c.candidates.fallback() != nil && c.candidates.fallback().AddrPort() == addressOf(udpAddr(addr9)).AddrPort()
 		c.mu.Unlock()
 		if got := attemptAt(c, addr9); !marked || got != fb || fb.ctx.Err() != nil {
 			t.Fatal("the fallback was retired without a discovered alternative")
@@ -114,7 +115,8 @@ func TestPeerConnectionFallbackRetirementSuperseded(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			_, p := fallbackPeer(t, tc.discovered...)
-			c := &connection{p: p, fallback: tc.fallback}
+			c := &connection{p: p}
+			c.candidates.setFallback(tc.fallback)
 			if got := c.fallbackSuperseded(); got != tc.want {
 				t.Fatalf("superseded = %v, want %v", got, tc.want)
 			}
@@ -142,22 +144,22 @@ func TestPeerConnectionFallbackRetirementKeepAlive(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			_, p := fallbackPeer(t)
-			c := &connection{p: p, attempts: map[attemptKey]*attempt{}}
+			c := &connection{p: p}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			opAttempt := &attempt{addr: op, ctx: ctx, cancel: cancel}
-			c.attempts[attemptKey{ap: op.AddrPort()}] = opAttempt
+			c.candidates.attempts.Set(attemptKey{ap: op.AddrPort()}, opAttempt)
 			if tc.others > 0 {
-				c.attempts[attemptKey{ap: other.AddrPort()}] = &attempt{addr: other, ctx: context.Background(), cancel: func() {}}
+				c.candidates.attempts.Set(attemptKey{ap: other.AddrPort()}, &attempt{addr: other, ctx: context.Background(), cancel: func() {}})
 			}
 			c.mu.Lock()
 			c.deleteAddressLocked(op, "test", tc.force)
 			c.mu.Unlock()
-			_, kept := c.attempts[attemptKey{ap: op.AddrPort()}]
+			kept := c.candidates.attempts.Has(attemptKey{ap: op.AddrPort()})
 			if tc.deleted == kept || tc.deleted != (ctx.Err() != nil) {
 				t.Fatalf("operational attempt kept %v, cancelled %v; want deleted %v", kept, ctx.Err() != nil, tc.deleted)
 			}
-			if !tc.deleted && (c.fallback == nil || c.fallback.AddrPort() != op.AddrPort()) {
+			if !tc.deleted && (c.candidates.fallback() == nil || c.candidates.fallback().AddrPort() != op.AddrPort()) {
 				t.Fatal("the kept operational address is not marked as fallback")
 			}
 		})

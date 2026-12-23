@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The kit's PowerSource server (the generated server with matter.js's
 // initialize defaults, powerSourceDefaults) after matter.js
 // packages/node/test/behaviors/power-source/PowerSourceServerTest.ts and
 // packages/node/src/behaviors/power-source/PowerSourceServer.ts at
-// 862ad75f. The test file's one case, "successfully augments descriptor",
+// effbe2151. The test file's one case, "successfully augments descriptor",
 // builds PowerSourceServer.with(Battery, Replaceable) on a humidity sensor
-// (:17-31) and stays by_design (BD-Matter-PowerSource-DeviceTypeOnPart);
+// (PowerSourceServerTest.ts:15-37) and stays by_design (BD-Matter-PowerSource-DeviceTypeOnPart);
 // its selection, and every other one the base server's with list holds
-// (Battery, Rechargeable, Wired, :12-16), is constructed here and read
+// (Battery, Rechargeable, Wired, PowerSourceServer.ts:12-16), is constructed here and read
 // against the definition's conformance.
 package device_test
 
@@ -43,7 +43,7 @@ func TestPowerSourceSelectionsParityMatterJS(t *testing.T) {
 		// BatChargeState and BatReplacementDescription have no default
 		// and are required (decision 17): test input, no reference value.
 		{"Battery, Rechargeable", psdef.FeatureBattery | psdef.FeatureRechargeable, psdef.Patch{BatChargeState: new(psdef.BatChargeStateUnknown)}},
-		// :19-28: the test's selection and state.
+		// PowerSourceServerTest.ts:19-28: the test's selection and state.
 		{"Battery, Replaceable", psdef.FeatureBattery | psdef.FeatureReplaceable, psdef.Patch{
 			Status: new(psdef.PowerSourceStatusActive), Order: new(uint8(1)), Description: new("aa batteries"),
 			BatChargeLevel: new(psdef.BatChargeLevelOk), BatReplacementNeeded: new(false),

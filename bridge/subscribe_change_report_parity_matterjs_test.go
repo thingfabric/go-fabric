@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -26,7 +26,7 @@ import (
 // paths and no status — a changed path whose read no longer succeeds (its
 // endpoint removed) is left out. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeSubscriptionResponse.ts:91-93
-// at db91886c (addStatus suppressed "For Filtered responses"), which
+// at effbe2151 (addStatus suppressed "For Filtered responses"), which
 // packages/node/src/node/server/ServerSubscription.ts:898-906 builds every
 // update through.
 func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
@@ -50,7 +50,7 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 // TestPrimingReportStatusesFirst (review II, R2-P4-imread-06): the
 // statuses of a priming report's concrete paths precede its first value.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:
-// 643-671 at db91886c, which emits AttributeReadResponse's reports — every
+// 643-671 at effbe2151, which emits AttributeReadResponse's reports — every
 // status of the request first (AttributeReadResponse.ts:88-100) — holding
 // the statuses back until the first value.
 func TestPrimingReportStatusesFirst(t *testing.T) {
@@ -63,7 +63,7 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: contract.StatusSuccess}},
 			gone:   {{Path: gone, Status: contract.StatusUnsupportedEndpoint}},
 		}
-		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
+		report, matched := b.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{served, gone},
 		})
 		if matched != 1 || len(report.Reports) != 2 {
@@ -81,6 +81,14 @@ type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 
 // caps is the part of an [im.Dispatcher] pathDispatcher does not model.
 var caps paritytest.DispatcherCapabilities
+
+func (pathDispatcher) DiagnosticsCluster(c datatype.ClusterID) bool {
+	return caps.DiagnosticsCluster(c)
+}
+
+func (pathDispatcher) AttributeFixed(c datatype.ClusterID, a datatype.AttributeID) bool {
+	return caps.AttributeFixed(c, a)
+}
 
 func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p datatype.Privilege) contract.Status {
 	return caps.CheckACL(ctx, s, e, c, p)
@@ -153,7 +161,7 @@ func (d *countingTopology) Read(ctx context.Context, subject contract.Subject, p
 // statuses without reading them (im.AttributePathChecker) — an absent
 // endpoint or cluster is not read — and reads every other concrete path
 // once, the statuses still first. matter.js decides a concrete path's
-// status from the model (AttributeReadResponse.ts:255-270 at db91886c)
+// status from the model (AttributeReadResponse.ts:255-270 at effbe2151)
 // and reads its value once, in the producer (:283-309).
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
@@ -170,7 +178,7 @@ func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 		onOff, onTime := at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnOff), at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime)
 		noCluster, noEndpoint := at(datatype.EndpointNumber(epID), 0x0999, 0), at(99, onoffdef.ClusterID, onoffdef.AttrOnOff)
 		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
-		report, matched := h.bridge.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, im.SubscribeRequest{
+		report, matched := h.bridge.primingReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
 		})
 		if matched != 2 || len(report.Reports) != 4 {

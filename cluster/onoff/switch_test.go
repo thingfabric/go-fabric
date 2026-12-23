@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package onoff_test
 
@@ -15,7 +15,7 @@ import (
 
 // TestSwitchRunsTheLogicWhateverTheFeatures: Switch is matter.js's
 // OnOffServer.on() / off() as LevelControl's coupling calls them
-// (LevelControlServer.ts:715, :756 at effbe2151), which run whatever the
+// (LevelControlServer.ts:703-716, :756 at effbe2151), which run whatever the
 // features: an OFFONLY server, whose On command answers
 // UNSUPPORTED_COMMAND, is switched on and off through its Sink, and a
 // host's handler for the command is not run.

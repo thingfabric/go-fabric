@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -259,7 +260,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 // TestDescriptor_ServerListProvider_Overrides pins the Bug K fix:
 // SetServerListProvider replaces the static list and every MatterRead
 // reflects the provider's current return value. Mirrors matter.js
-// DescriptorServer.#serverList (DescriptorServer.ts:241-250) — the
+// DescriptorServer.#serverList (DescriptorServer.ts:275-284 at effbe2151) — the
 // advertised ServerList is always the set of mounted behaviors, never
 // a hardcoded list that can drift when a cluster is added without
 // updating the list.
@@ -457,6 +458,50 @@ func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 	parts = []datatype.EndpointNumber{1, 2, 3}
 	if v3 := d.MatterDataVersion(); v3 == v1 {
 		t.Error("a changed PartsList kept the version")
+	}
+}
+
+// TestDescriptorDataVersionAdvancesOncePerChange has one call observe the
+// parts just before they change and a second one just after: the older
+// observation, finishing last, must not count as another change.
+func TestDescriptorDataVersionAdvancesOncePerChange(t *testing.T) {
+	t.Parallel()
+	d := defaultDescriptor(t)
+	var parts atomic.Pointer[[]datatype.EndpointNumber]
+	parts.Store(&[]datatype.EndpointNumber{1})
+	var hold atomic.Bool
+	observed, release := make(chan struct{}), make(chan struct{})
+	d.SetPartsListProvider(func() []datatype.EndpointNumber {
+		seen := *parts.Load()
+		if hold.Swap(false) {
+			close(observed)
+			<-release
+		}
+		return seen
+	})
+	before := d.MatterDataVersion()
+
+	hold.Store(true)
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		d.MatterDataVersion()
+	}()
+	<-observed
+	parts.Store(&[]datatype.EndpointNumber{1, 2})
+	header := make(chan string, 1)
+	second := make(chan struct{})
+	go func() {
+		defer close(second)
+		header <- goroutineHeaderA2()
+		d.MatterDataVersion()
+	}()
+	waitLockedOrDoneA2(t, <-header, "MatterDataVersion", second)
+	close(release)
+	<-first
+	<-second
+	if after := d.MatterDataVersion(); after-before != 1 {
+		t.Fatalf("one change of PartsList advanced the version by %d", after-before)
 	}
 }
 

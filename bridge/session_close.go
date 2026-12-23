@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
+	"fmt"
 	"log/slog"
-	"net"
 	"strconv"
 	"time"
 
@@ -39,15 +39,13 @@ const stopSessionCloseBudget = 2500 * time.Millisecond
 // capabilities a registry may add are their own interfaces:
 // [PeerSessionLister],
 // [NewestPeerSessionFinder], [PeerActivityReader], [PeerLossOrder],
-// [PASESessionIDLister], [SessionCounter], [GracefulCloseNotifierSetter],
-// [ReannounceTriggerSetter], [PASECloseNotifierSetter] and
-// [ReapExemptionSetter].
+// and [SessionCounter].
 type SessionRegistry interface {
 	// Close removes the session and runs the manager's close hooks
 	// (subscription cascade). Returns an error when the id is unknown.
 	Close(sessionID datatype.SessionID) error
 	// CloseAllGraceful notifies every peer (best-effort CloseSession
-	// StatusReport via the registry's graceful-close notifier) and
+	// StatusReport via operational.Owner.SendCloseSession) and
 	// closes all sessions. Notifications stop once deadline passes;
 	// local teardown always completes. Returns the sessions closed.
 	CloseAllGraceful(deadline time.Time) int
@@ -74,10 +72,17 @@ type SessionRegistry interface {
 	// OperationalCredentials on endpoint 0.
 	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
 	// Sessions lists the open sessions (operational.Manager.Sessions):
-	// how the bridge clears the PASE sessions when a commissioning ends —
-	// CommissioningComplete, a fail-safe that ends without one, a revoked
-	// commissioning window.
+	// how the bridge knows that a PASE session exists, which keeps a new
+	// PASE exchange out, and clears the PASE sessions when a commissioning
+	// ends — CommissioningComplete, a fail-safe that ends without one, a
+	// revoked commissioning window.
 	Sessions() []operational.SessionInfo
+	// Own takes what the bridge does for the sessions
+	// (operational.Manager.Own): it sends the CloseSession of one the registry
+	// ends, announces the node again when a PASE session closed or a peer has
+	// none left, and says which idle ones to keep. A registry that does not
+	// call one of the functions goes without it; an error refuses the attach.
+	Own(owner operational.Owner) (release func(), err error)
 }
 
 // operational.Manager is the module's [SessionRegistry], with every
@@ -88,12 +93,7 @@ var _ interface {
 	NewestPeerSessionFinder
 	PeerActivityReader
 	PeerLossOrder
-	PASESessionIDLister
 	SessionCounter
-	GracefulCloseNotifierSetter
-	ReannounceTriggerSetter
-	PASECloseNotifierSetter
-	ReapExemptionSetter
 } = (*operational.Manager)(nil)
 
 // SessionCloseObservable is the session registry's close observation
@@ -107,24 +107,12 @@ type SessionCloseObservable interface {
 	OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func())
 }
 
-// GracefulCloseNotifierSetter is the optional capability a
-// [SessionRegistry] implements to receive the bridge's outbound
-// CloseSession sender. The operational manager fires it once per
-// session before zeroising the keys on graceful teardown — the Go
-// translation of matter.js ExchangeManager.ts:767 (at db91886c) observing
-// session.gracefulClose and shipping the report via #sendCloseSession.
-type GracefulCloseNotifierSetter interface {
-	SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))
-}
-
-// ReannounceTriggerSetter is the optional capability a
-// [SessionRegistry] implements to receive the bridge's mDNS
-// broadcast-resume trigger, fired with the fabric index after a reap /
-// eviction leaves a (fabric, peer) pair with zero live sessions
-// (matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
-// at db91886c).
-type ReannounceTriggerSetter interface {
-	SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))
+// registryObserver is the bridge's hold on an attached registry. stop ends it, nil
+// when there is none; gen counts the attaches, so an attach that lost a race
+// to a later one ends its own hold instead of storing it.
+type registryObserver struct {
+	stop func()
+	gen  uint64
 }
 
 // AttachSessionRegistry wires the operational session manager into the
@@ -132,15 +120,13 @@ type ReannounceTriggerSetter interface {
 // ([ErrSessionRegistryMissing]). Beyond storing the registry for the
 // inbound-CloseSession and shutdown paths, it registers
 // [Bridge.SessionClosed] as an observer of every session close
-// ([SessionCloseObservable]) and self-wires the reverse hooks when the
-// registry supports them: the graceful-close notifier (outbound
-// CloseSession StatusReport before key zeroise) and the mDNS reannounce
-// trigger, the PASE close hook and the idle reaper's exemption for a
-// session that carries a live subscription. Before Start nil detaches it,
-// and a detach or a replacing attach removes the bridge's close observer
-// from the registry it was registered with; [Bridge.Stop] does too. From
-// Start on the registry is fixed: the call returns [ErrRequiredPortFixed]
-// and changes nothing.
+// ([SessionCloseObservable]) and makes the bridge the registry's owner
+// ([SessionRegistry].Own). A registry another bridge owns is refused with the
+// registry's error (operational.ErrOwned), and none is attached then. Before
+// Start nil detaches it, and a detach or a replacing attach gives up both on
+// the registry attached before; [Bridge.Stop] does too. From Start on the
+// registry is fixed: the call returns [ErrRequiredPortFixed] and changes
+// nothing.
 //
 // The close observer runs in the registry's registration order: an
 // observer the host registers before this call runs before the bridge's,
@@ -157,10 +143,10 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if isNilPort(reg) {
 		reg = nil
 	}
-	prevStop := b.registryCloseStop
-	b.registryCloseStop = nil
-	b.registryGen++
-	gen := b.registryGen
+	prevStop := b.registryClose.stop
+	b.registryClose.stop = nil
+	b.registryClose.gen++
+	gen := b.registryClose.gen
 	b.sessionRegistry = reg
 	b.mu.Unlock()
 	if prevStop != nil {
@@ -174,51 +160,51 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if reg == nil {
 		return nil
 	}
-	stop := reg.OnSessionClose(b.SessionClosed)
+	release, err := reg.Own(operational.Owner{
+		SendCloseSession: b.sendCloseSessionReport,
+		PASEClosed:       b.triggerCommissioningReannounce,
+		Reannounce:       b.triggerSessionReannounce,
+		KeepsIdle:        b.sessionHoldsSubscription,
+	})
+	if err != nil {
+		b.mu.Lock()
+		if b.registryClose.gen == gen {
+			b.sessionRegistry = nil
+			b.obs.sessionCount.Store(nil)
+		}
+		b.mu.Unlock()
+		return fmt.Errorf("bridge: AttachSessionRegistry: %w", err)
+	}
+	unobserve := reg.OnSessionClose(b.SessionClosed)
+	stop := func() {
+		unobserve()
+		release()
+	}
 	b.mu.Lock()
-	current := b.registryGen == gen
+	current := b.registryClose.gen == gen
 	if current {
-		b.registryCloseStop = stop
+		b.registryClose.stop = stop
 	}
 	b.mu.Unlock()
 	if !current {
 		// A later attach (or a detach) replaced reg while it was being
-		// wired; the observer goes with it.
+		// wired; what was wired goes with it.
 		stop()
 	}
-	if setter, ok := reg.(GracefulCloseNotifierSetter); ok {
-		setter.SetGracefulCloseNotifier(b.sendCloseSessionReport)
-	}
-	if setter, ok := reg.(ReannounceTriggerSetter); ok {
-		setter.SetReannounceTrigger(b.triggerSessionReannounce)
-	}
-	if setter, ok := reg.(PASECloseNotifierSetter); ok {
-		setter.SetOnPaseSessionClose(b.triggerCommissioningReannounce)
-	}
-	b.wireReapExemption(reg)
 	return nil
 }
 
-// releaseRegistryCloseObserver removes the bridge's [Bridge.SessionClosed]
-// observer from the attached registry; the registry itself stays attached.
-// [Bridge.Stop] calls it once the sessions are torn down.
-func (b *Bridge) releaseRegistryCloseObserver() {
+// releaseSessionRegistry ends the bridge's observation and ownership of the
+// attached registry; the registry itself stays attached. [Bridge.Stop] calls
+// it once the sessions are torn down.
+func (b *Bridge) releaseSessionRegistry() {
 	b.mu.Lock()
-	stop := b.registryCloseStop
-	b.registryCloseStop = nil
+	stop := b.registryClose.stop
+	b.registryClose.stop = nil
 	b.mu.Unlock()
 	if stop != nil {
 		stop()
 	}
-}
-
-// PASECloseNotifierSetter is the optional capability of a
-// [SessionRegistry] to report a closed PASE session (secure/operational
-// Manager.SetOnPaseSessionClose). [Bridge.AttachSessionRegistry] sets it
-// to the commissioning re-advertisement; a registry without it leaves the
-// commissionable record as it was when a PASE session closes.
-type PASECloseNotifierSetter interface {
-	SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))
 }
 
 // abortPaseOnStatusReport ends the PASE handshake in progress when the
@@ -229,33 +215,33 @@ type PASECloseNotifierSetter interface {
 // and frees the server for the next attempt, and since the pairing failed
 // before its session was established it emits pairingFailed, which the
 // window counts as a failed commissioning attempt
-// (packages/protocol/src/session/pase/PaseServer.ts:100-106, :116-118;
-// packages/protocol/src/protocol/DeviceCommissioner.ts:251 at db91886c).
+// (packages/protocol/src/session/pase/PaseServer.ts:102-108, :118-120;
+// packages/protocol/src/protocol/DeviceCommissioner.ts:251 at effbe2151).
 // Without it the handshake kept the single-active-PASE slot until
 // pasePairingTimeout, every retry in that minute was dropped as busy, and
 // the twenty wrong-passcode attempts of TC-CADMIN-1.9 timed out instead
 // of failing. Returns whether the report belonged to the PASE handshake.
-func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
-	if requestHdr.SessionID != 0 {
+func (b *Bridge) abortPaseOnStatusReport(rx inbound, payload []byte) bool {
+	if rx.hdr.SessionID != 0 {
 		return false
 	}
 	r, ok := mrp.DecodeStatusReport(payload)
 	if !ok || r.General == mrp.GeneralStatusSuccess {
 		return false
 	}
-	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-	ours := b.sc.paseClaimNamed(key)
+	key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
+	span, ours := b.sc.releasePase(key)
 	if !ours {
 		return false
 	}
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
+	span.end(errPASEEnded)
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEPeerStatus, General: uint16(r.General), Code: r.Protocol, Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	b.logger.Info("matter.rx.sc.pase_aborted_by_peer",
-		slog.String("src", srcString(src)),
-		slog.Int("exchange_id", int(proto.ExchangeID)),
+		slog.String("src", srcString(rx.src)),
+		slog.Int("exchange_id", int(rx.proto.ExchangeID)),
 		slog.Int("general_code", int(r.General)),
 		slog.Int("protocol_code", int(r.Protocol)))
 	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
-	b.releasePaseInFlight(key)
 	b.abandonHandshakeReplies(key)
 	// The report itself is acked by the pump, like any reliable message
 	// that elicits no reply ([Bridge.AttachAckTracker]).
@@ -276,7 +262,7 @@ func secureChannelReport(general mrp.GeneralStatusCode, code mrp.SecureChannelSt
 // standard vendor: protocol id 0 with vendor id 0, the whole 32-bit
 // vendor-qualified protocol id. Only the initiator's handshake report
 // compares it, as connectedhomeip does for a handshake's report
-// (src/protocols/secure_channel/PairingSession.h:196 at 6170af84); an
+// (src/protocols/secure_channel/PairingSession.h:196 at 043d5633); an
 // initial CloseSession does not ([Bridge.handleSecureChannelStatusReport]).
 func onSecureChannel(r mrp.StatusReport) bool {
 	return r.ProtocolID == mrp.SecureChannelProtocolID && r.VendorID == 0
@@ -294,72 +280,72 @@ func onSecureChannel(r mrp.StatusReport) bool {
 // "Closed by peer"). The report is a CloseSession by its general code
 // Success and its protocol code alone, whatever its vendor and protocol
 // id: matter.js reads only those two (SecureChannelProtocol.ts:67-70 at
-// db91886c; its decoder returns both ids unchecked,
+// effbe2151; its decoder returns both ids unchecked,
 // packages/protocol/src/protocol/ProtocolStatusMessage.ts:50-66), and so
 // does connectedhomeip (src/protocols/secure_channel/
-// UnsolicitedStatusHandler.cpp:52 at 6170af84).
-func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *message.Header, payload []byte) error {
+// UnsolicitedStatusHandler.cpp:52 at 043d5633).
+func (b *Bridge) handleSecureChannelStatusReport(rx inbound, payload []byte) error {
 	r, ok := mrp.DecodeStatusReport(payload)
 	isClose := ok &&
 		r.General == mrp.GeneralStatusSuccess &&
 		r.Protocol == uint16(mrp.SecureChannelStatusCloseSession)
-	if !isClose || requestHdr.SessionID == 0 {
+	if !isClose || rx.hdr.SessionID == 0 {
 		// matter.js ignores unexpected initial StatusReports with a
 		// debug log (SecureChannelProtocol.ts:71-77); an unsecured
 		// CloseSession is meaningless (session 0 has no keys to drop).
 		b.logger.Debug("matter.rx.sc.status_report",
-			slog.String("src", srcString(src)),
-			slog.Int("session_id", int(requestHdr.SessionID)),
+			slog.String("src", srcString(rx.src)),
+			slog.Int("session_id", int(rx.hdr.SessionID)),
 			slog.Int("payload_bytes", len(payload)))
 		return nil
 	}
 	// Deferred: the route goes after the session, and with the session's
 	// last route a TCP connection — matter.js closes the channel from
 	// #deleteSession, after the session left the table
-	// (ExchangeManager.ts:770-788 at db91886c).
-	defer b.unbindSessionRoute(requestHdr.SessionID)
+	// (ExchangeManager.ts:770-788 at effbe2151).
+	defer b.unbindSessionRoute(rx.hdr.SessionID)
 	// Every exchange the session carried dies with it, so any timed
 	// deadline it registered can never be consumed. [Bridge.SessionClosed]
 	// drops them again when the host's close hook reaches it; this call is
 	// the only drop for a host that does not wire that hook, so it stays
 	// (review II, N-sess-2).
-	b.routing.dropSessionTimedDeadlines(requestHdr.SessionID)
+	b.routing.dropSessionTimedDeadlines(rx.hdr.SessionID)
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
 	if reg == nil {
 		b.logger.Debug("matter.rx.sc.close_session.no_registry",
-			slog.Int("session_id", int(requestHdr.SessionID)))
+			slog.Int("session_id", int(rx.hdr.SessionID)))
 		return nil
 	}
-	pase := b.sessionIsPASE(requestHdr.SessionID)
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: pase, SessionID: uint16(requestHdr.SessionID), Peer: srcString(src), Transport: transportOf(src)})
+	pase := b.sessionIsPASE(rx.hdr.SessionID)
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PeerClosedSession, PASE: pase, SessionID: uint16(rx.hdr.SessionID), Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	// The fabric is read before the close takes the session away.
-	detail := b.sessionEventDetail(requestHdr.SessionID, map[string]string{
-		diagevent.DetailPeer:      srcString(src),
-		diagevent.DetailSessionID: strconv.Itoa(int(requestHdr.SessionID)),
+	detail := b.sessionEventDetail(rx.hdr.SessionID, map[string]string{
+		diagevent.DetailPeer:      srcString(rx.src),
+		diagevent.DetailSessionID: strconv.Itoa(int(rx.hdr.SessionID)),
 	})
 	if pase {
 		// Before the session goes, as matter.js emits closedByPeer — and
 		// awaits the fail-safe's end — before the session's loss
 		// (packages/protocol/src/session/NodeSession.ts:406-409 at
-		// db91886c): the rollback has run by the time the PASE session is
+		// effbe2151): the rollback has run by the time the PASE session is
 		// gone, so a commissioner's next PBKDFParamRequest, which waits for
 		// that, meets no rollback still in flight.
 		b.expireFailSafeOnPASEClosed()
 	}
-	if err := reg.Close(requestHdr.SessionID); err != nil && !pase {
+	if err := reg.Close(rx.hdr.SessionID); err != nil && !pase {
 		// Already gone — racing a local reap / fabric teardown. A PASE
 		// session the fail-safe's rollback above closed is the peer's
 		// close all the same, and is reported below.
 		b.logger.Debug("matter.rx.sc.close_session.miss",
-			slog.Int("session_id", int(requestHdr.SessionID)),
+			slog.Int("session_id", int(rx.hdr.SessionID)),
 			slog.Any("err", err))
 		return nil
 	}
 	b.logger.Info("matter.rx.sc.close_session",
-		slog.String("src", srcString(src)),
-		slog.Int("session_id", int(requestHdr.SessionID)))
+		slog.String("src", srcString(rx.src)),
+		slog.Int("session_id", int(rx.hdr.SessionID)))
 	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
@@ -381,47 +367,35 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 //
 // Returns nil when the peer address was never observed; the caller
 // skips the notification (best-effort, matching the try/catch around
-// matter.js ExchangeManager.ts:790-800 #sendCloseSession at db91886c).
-func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) net.Addr {
-	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {
+// matter.js ExchangeManager.ts:790-800 #sendCloseSession at effbe2151).
+func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) peerRoute {
+	if addr, ok := b.routes.peerAddr(sessionID); ok && addr != nil {
 		return addr
 	}
-	var addr net.Addr
-	b.reports.rangeTargets(func(_, v any) bool {
-		if t, ok := v.(subTarget); ok && t.sessionID == sessionID && !isNilRoute(t.src) {
-			addr = t.src
-			return false
+	for t := range b.reports.targets() {
+		if t.sessionID == sessionID && t.src != nil {
+			return t.src
 		}
-		return true
-	})
-	if !isNilRoute(addr) {
-		return addr
 	}
-	b.routing.exchangeSrcs.Range(func(k, v any) bool {
-		key, ok := k.(mrp.ExchangeKey)
-		if !ok || key.SessionID != sessionID {
-			return true
+	for _, t := range onSession(&b.routing.exchangeSrcs, sessionID) {
+		if t.src != nil {
+			return t.src
 		}
-		if t, ok := v.(exchangeReplyTarget); ok && !isNilRoute(t.src) {
-			addr = t.src
-			return false
-		}
-		return true
-	})
-	return addr
+	}
+	return nil
 }
 
 // sendCloseSessionReport ships a Secure-Channel CloseSession
 // StatusReport (GeneralCode=SUCCESS, ProtocolCode=CLOSE_SESSION) to
 // the session's peer on a fresh bridge-initiated exchange. Wired as
-// the operational manager's graceful-close notifier, so it runs while
+// the registry's [operational.Owner].SendCloseSession, so it runs while
 // the session keys are still live. Strictly best-effort: any failure
 // (unknown peer address, encrypt error, socket error) is logged at
 // debug and swallowed — matter.js wraps the same send in a
 // try/catch-and-warn (ExchangeManager.ts:790-800 #sendCloseSession at
-// db91886c).
+// effbe2151).
 //
-// Wire shape mirrors matter.js SecureChannelMessenger.ts:199-204 at db91886c
+// Wire shape mirrors matter.js SecureChannelMessenger.ts:199-204 at effbe2151
 // (sendCloseSession → #sendStatusReport(Success, CloseSession,
 // suppressAck: true)): the report is NOT MRP-tracked, the peer does not
 // ack a farewell.
@@ -448,10 +422,10 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 		return
 	}
 	dst := b.resolveSessionPeerAddr(sessionID)
-	if listener == nil && !isConnRoute(dst) {
+	if dst != nil && listener == nil && dst.needsListener() {
 		return
 	}
-	if isNilRoute(dst) {
+	if dst == nil {
 		b.logger.Debug("matter.tx.sc.close_session.no_peer_addr",
 			slog.Int("session_id", int(sessionID)))
 		return
@@ -480,14 +454,14 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 	// for a session that is being torn down — its manager entry is already
 	// gone, and refreshing activity on a dying session would be
 	// meaningless at best.
-	enc, err := sess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
+	enc, err := sess.Encrypt(&hdr, body)
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encrypt",
 			slog.Int("session_id", int(sessionID)),
 			slog.Any("err", err))
 		return
 	}
-	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	datagram, err := packetBytes(hdr, enc)
 	if err != nil {
 		b.logger.Debug("matter.tx.sc.close_session.encode",
 			slog.Int("session_id", int(sessionID)),
@@ -543,10 +517,10 @@ func (b *Bridge) closeSecureSessionsForShutdown() {
 // expireFailSafeOnPASEClosed ends the fail-safe armed over the PASE session
 // the peer just closed with CloseSession: matter.js ends the fail-safe
 // context when the session it was armed over is closed by the peer
-// (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c),
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151),
 // an administrator's CASE session included; connectedhomeip when the PASE
-// session is released (src/app/server/CommissioningWindowManager.cpp:623-637
-// at 6170af84). Only a PASE session's close reaches the expirer, as in
+// session is released (src/app/server/CommissioningWindowManager.cpp:676-690
+// at 043d5633). Only a PASE session's close reaches the expirer, as in
 // connectedhomeip (notes/parity/by_design.md BD-chip-FailSafeEndsOnPASECloseOnly).
 func (b *Bridge) expireFailSafeOnPASEClosed() {
 	w := b.CommissioningWindow()

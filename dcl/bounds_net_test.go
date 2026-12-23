@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dcl
 
@@ -222,7 +222,7 @@ func TestOTADownloadByURLSchemesAndDestinations(t *testing.T) {
 	o := &OTAVersions{}
 	var oe *OTAError
 	if err := o.Download(ctx, SoftwareVersion{OTAURL: plain.URL + "/image.ota"}, io.Discard); !errors.As(err, &oe) ||
-		!strings.Contains(err.Error(), `Unsupported protocol "http:" in OTA URL`) || hits.Load() != 0 {
+		!strings.Contains(err.Error(), `the OTA URL has the scheme "http"`) || hits.Load() != 0 {
 		t.Fatalf("a ledger record's http URL: err %v, %d request(s); want the scheme refused before a request", err, hits.Load())
 	}
 	var buf bytes.Buffer
@@ -230,7 +230,7 @@ func TestOTADownloadByURLSchemesAndDestinations(t *testing.T) {
 		t.Fatalf("a host's http URL on loopback: %d bytes, err %v; want the image", buf.Len(), err)
 	}
 	if err := o.DownloadHostURL(ctx, SoftwareVersion{OTAURL: "ftp://example.com/image.ota"}, io.Discard); err == nil ||
-		!strings.Contains(err.Error(), `Unsupported protocol "ftp:" in OTA URL`) {
+		!strings.Contains(err.Error(), `the OTA URL has the scheme "ftp"`) {
 		t.Fatalf("a host's ftp URL: err %v; want the scheme refused", err)
 	}
 }

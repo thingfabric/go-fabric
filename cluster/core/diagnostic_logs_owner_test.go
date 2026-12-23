@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
 
 // TestDiagLogsBDX_QuiesceEndsTheTransfer pins DiagnosticLogs as the owner
@@ -19,9 +20,9 @@ func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	gate := make(chan struct{}) // never opened: the collection blocks until cancelled
 	c := &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: opener}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
 
-	ctx, after := invokeCtx()
+	ctx, after := invokeCtx(opener)
 	answered := make(chan struct{})
 	go func() {
 		_, _ = d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
@@ -42,15 +43,15 @@ func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	}
 	// The next request starts a transfer (the receiver refuses it, so it
 	// is Denied) instead of finding the server Busy.
-	ctx2, _ := invokeCtx()
-	second := make(chan core.RetrieveLogsResponse, 1)
+	ctx2, _ := invokeCtx(opener)
+	second := make(chan diaglogsdef.RetrieveLogsResponse, 1)
 	go func() {
 		resp, _ := d.MatterInvoke(ctx2, 0x00, bdxRequest("logs2.txt"))
-		r, _ := resp.(core.RetrieveLogsResponse)
+		r, _ := resp.(diaglogsdef.RetrieveLogsResponse)
 		second <- r
 	}()
 	_, _, _ = opener.receive(t, true)
-	if r := <-second; r.Status != core.LogStatusDenied {
+	if r := <-second; r.Status != diaglogsdef.StatusDenied {
 		t.Fatalf("request after the quiesce: %+v, want Denied by the receiver, not Busy", r)
 	}
 }

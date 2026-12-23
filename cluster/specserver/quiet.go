@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package specserver
 
@@ -52,10 +52,10 @@ func (s *Server) initQuiet(clk clock.Clock) {
 // learn of the change, and for a Source-computed change
 // ([Server.MarkQuietChanged]) the data version advances now; a stored
 // change advanced it when it was stored ([Server.storeWith]). Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:235-267 at
-// db91886c: a quieter property's change is not broadcast at the commit
-// (:168-173, :247) but on the quiet event's emit (:263-266), where
-// advanceVersionFor (:264) advances the version for a dynamic property
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:233-265 at
+// effbe2151: a quieter property's change is not broadcast at the commit
+// (:167-172, :245) but on the quiet event's emit (:261-264), where
+// advanceVersionFor (:262) advances the version for a dynamic property
 // only (behavior/state/managed/Datasource.ts:845-854, :871-879); a stored
 // property's change advanced it at the commit, whatever its quality
 // (Datasource.ts:1662-1673).
@@ -76,8 +76,9 @@ func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, q
 // it at once, the report listeners and the data version when the
 // attribute's throttle emits ([spec.Attribute.QuietInterval]), as the host's
 // ([contract.OriginHostSet]) — matter.js advances a dynamic (computed)
-// property's version on the quiet emit (Datasource.ts:679-688). An attribute the server does not serve is
-// refused ([ErrNotServed]), one without the Q quality too
+// property's version on the quiet emit (ServerBehaviorBacking.ts:261-264,
+// Datasource.ts:845-854 at effbe2151). An attribute the server does not
+// serve is refused ([ErrNotServed]), one without the Q quality too
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
 //
 // ctx is the host's, entered as [Server.Set] enters it: the Source is read
@@ -93,7 +94,7 @@ func (s *Server) MarkQuietChanged(ctx context.Context, attrID datatype.Attribute
 // no accessing fabric may filter what it sees.
 func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
-		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)
+		return fmt.Errorf("%w: %s does not serve attribute 0x%04X and reports no change of it", ErrNotServed, s.def.Name, attrID)
 	}
 	qa := s.quiet[attrID]
 	if qa == nil {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientNodeTest.ts at 862ad75f:
 // the controller's client node end to end on fabrictest — discovery,
@@ -219,8 +219,8 @@ func TestClientNodeParity(t *testing.T) {
 		if reg.Size() != 1 {
 			t.Fatalf("registry size %d, want 1", reg.Size())
 		}
-		// "Currently we only store 'last known good' address": one, the
-		// device's.
+		// One address is kept, the one last reached: the device's
+		// (ClientNodeTest.ts:231).
 		rec := cp.node.Record()
 		if len(rec.Addresses) != 1 || rec.Addresses[0].UDPAddr().String() != cp.pair.Device.Addr().String() {
 			t.Fatalf("addresses %v, want the device's %v", rec.Addresses, cp.pair.Device.Addr())
@@ -261,7 +261,7 @@ func TestClientNodeParity(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
+		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -326,7 +326,7 @@ func TestClientNodeParity(t *testing.T) {
 	t.Run("initializes a newly-commissioned node with autoSubscribe:false without a manual reconnect", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{
-			commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)},
+			commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff},
 			configure:  func(c *node.Config) { c.BasicInformation.VendorName = "Matter.js Test Vendor" },
 		})
 		if err := cp.site.Settle(parityCtx(t)); err != nil {
@@ -346,7 +346,7 @@ func TestClientNodeParity(t *testing.T) {
 
 	t.Run("skips the post-commission read when autoStateInitialize is false", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false), NoInitialRead: true}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff, NoInitialRead: true}})
 		if cp.pair.Controller.Registry().Get(cp.node.ID()) == nil {
 			t.Fatal("the node is not in the registry")
 		}
@@ -370,7 +370,7 @@ func TestClientNodeParity(t *testing.T) {
 		second := cp.site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 			c.Commissioning.Discriminator, c.Commissioning.Passcode = 999, 22223333
 		}})
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode, o.NodeID = 11112222, addr.NodeID
 		_, err := cp.pair.Controller.CommissionNode(parityCtx(t), second, o)
 		if !errors.Is(err, commissioner.ErrNodeIDConflict) {
@@ -396,7 +396,7 @@ func TestClientNodeParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = p.Device.Passcode()
 		if err := reg.Commission(parityCtx(t), n, o); !errors.Is(err, client.ErrNotLocated) {
 			t.Fatalf("commission without addresses: %v, want ErrNotLocated", err)
@@ -410,7 +410,7 @@ func TestClientNodeParity(t *testing.T) {
 		second := cp.site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 			c.Commissioning.Discriminator, c.Commissioning.Passcode = 999, 22223333
 		}})
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode, o.NodeID = 11112222, addr.NodeID
 		_, err := cp.pair.Controller.CommissionNode(parityCtx(t), second, o)
 		if !errors.Is(err, commissioner.ErrNodeIDConflict) {
@@ -659,7 +659,7 @@ func TestClientNodeParity(t *testing.T) {
 		if reg.Size() != 0 {
 			t.Fatalf("registry size %d", reg.Size())
 		}
-		n, err := reg.ForAddress(p.Address, "")
+		n, err := reg.ForAddress(t.Context(), p.Address, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -687,7 +687,7 @@ func TestClientNodeParity(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				nodes[i], _ = reg.ForAddress(p.Address, "")
+				nodes[i], _ = reg.ForAddress(t.Context(), p.Address, "")
 			}()
 		}
 		wg.Wait()
@@ -844,7 +844,7 @@ func TestClientNodeAcceptedWriteParity(t *testing.T) {
 
 	t.Run("but not a declined one, with no subscription to repair the cache", func(t *testing.T) {
 		t.Parallel()
-		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: boolPtr(false)}})
+		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		vendor := attributePath(0, basicinfo.ClusterID, basicinfo.AttrVendorName)
 		original, _ := imageValue(cp.node, vendor)
 		if err := write(t, cp, interaction.WriteRequest{Path: vendor, Value: strVal("Overwritten Vendor")}); statusOf(err) != contract.StatusUnsupportedWrite {
@@ -956,7 +956,7 @@ func TestClientNodeOrphanedPeerCleanupParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.Passcode = second.Passcode()
 		if err := reg.Commission(parityCtx(t), n2, o); !errors.Is(err, client.ErrFabricOperationInProgress) {
 			t.Fatalf("a second commission: %v, want ErrFabricOperationInProgress", err)

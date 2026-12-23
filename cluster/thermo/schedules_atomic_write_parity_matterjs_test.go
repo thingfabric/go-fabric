@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts
 // at b25ed960: schedules written through BeginWrite, the write and
@@ -69,8 +69,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 		begin(t, p)
 		statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{newSchedule()}), contract.StatusSuccess, contract.StatusSuccess)
 
-		// The write is staged only; the device's stored value stays empty
-		// until commit.
 		noneStored(t, p)
 
 		wantAtomic(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), contract.StatusSuccess, schedulesOK, nil)
@@ -84,8 +82,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			t.Errorf("Schedules announced %d times, want 1", n)
 		}
 
-		// The controller learns the handle the device generated, so it can
-		// address the schedule in a later write.
 		if err := p.site.Eventually(ctx, "a Schedules report with the issued handle", func() bool {
 			last, ok := clientReports.last()
 			return ok && len(last) == 1 && len(last[0].ScheduleHandle.Value) == 16
@@ -224,8 +220,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 
 	t.Run("on a thermostat without Cooling and AutoMode", func(t *testing.T) {
 		presetHandle := []byte{0xaa}
-		// A transition that takes its setpoints from a preset carries no
-		// setpoint field the thermostat could refuse.
 		presetTransition := func(mode *tdef.SystemModeEnum) tdef.ScheduleTransitionStruct {
 			h := presetHandle
 			return tdef.ScheduleTransitionStruct{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, PresetHandle: &h, SystemMode: mode}
@@ -328,8 +322,6 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			p := presetScheduling(t)
 			p.atomic(t, p.pair, beginWrite, both...)
 			writePresets(t, p, []tdef.PresetStruct{})
-			// The schedule is unchanged, but its preset no longer exists once
-			// the pending Presets apply.
 			statusesAre(t, p.writeSchedulesUnchecked(t, p.pair, []tdef.ScheduleStruct{usingPreset()}), contract.StatusSuccess, contract.StatusConstraintError)
 			p.atomic(t, p.pair, rollbackWrite, both...)
 			if got := p.srv.Presets(); len(got) != 1 {

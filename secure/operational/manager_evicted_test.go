@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -36,7 +36,7 @@ func (e *evictions) snapshot() ([]datatype.SessionID, []EvictionCause) {
 // names it with EvictedPerPeer before its close.
 func TestOnSessionEvictedNamesThePerPeerCap(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	ev := &evictions{}
 	var order []string
 	var mu sync.Mutex
@@ -94,7 +94,7 @@ func TestOnSessionEvictedNamesThePerPeerCap(t *testing.T) {
 // session, named EvictedTableFull.
 func TestOnSessionEvictedNamesTheFullTable(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	ev := &evictions{}
 	m.OnSessionEvicted(ev.hook)
 	keys := lifecycleKeys(1)
@@ -123,7 +123,7 @@ func TestOnSessionEvictedNamesTheFullTable(t *testing.T) {
 // TestEvictionCauseString holds the causes' names, which the device-side
 // reachability report records as close reasons.
 func TestEvictionCauseString(t *testing.T) {
-	for c, want := range map[EvictionCause]string{EvictedPerPeer: "evicted-per-peer", EvictedTableFull: "evicted-table-full", EvictedIdle: "idle"} {
+	for c, want := range map[EvictionCause]string{EvictedPerPeer: "evicted-per-peer", EvictedTableFull: "evicted-table-full", EvictedIdle: "idle", 9: "EvictionCause(9)"} {
 		if got := c.String(); got != want {
 			t.Errorf("%d: %q, want %q", c, got, want)
 		}

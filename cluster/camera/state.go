@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -8,6 +8,10 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // serial runs a command handler under op: a server's commands, and the
@@ -28,8 +32,9 @@ func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHand
 	}
 }
 
-// afterOp collects the [specserver.Tx] of every change made while a
-// holder of op holds it, committed once op is released (reentry): a
+// afterOp collects the telling of every change made while a holder of op
+// holds it — the [specserver.Tx] of its own changes, and what another
+// server changed for it ([hostcall.TellLater]) — run once op is released (reentry): a
 // change listener may call the server back — a host setter, which takes
 // pub, or a command, which takes op — on the goroutine that tells it
 // (specserver.AroundStore's rule, server.go). Each change stores under
@@ -41,7 +46,7 @@ func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHand
 // told at once, as outside a holder (begin).
 type afterOp struct {
 	mu   sync.Mutex
-	txs  []*specserver.Tx
+	tell []func()
 	done bool
 }
 
@@ -64,12 +69,36 @@ func holdOp(ctx context.Context) (held context.Context, tell func()) {
 
 func (a *afterOp) commit() {
 	a.mu.Lock()
-	txs := a.txs
-	a.txs, a.done = nil, true
+	tells := a.tell
+	a.tell, a.done = nil, true
 	a.mu.Unlock()
-	for _, tx := range txs {
-		tx.Commit()
+	for _, tell := range tells {
+		tell()
 	}
+}
+
+// add keeps tell for commit, false once commit ran.
+func (a *afterOp) add(tell func()) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.done {
+		a.tell = append(a.tell, tell)
+	}
+	return !a.done
+}
+
+// tellAfterOp is ctx for a call of another server under op: that server's
+// observers hear of its change with this one's, once op is released.
+func tellAfterOp(ctx context.Context) context.Context {
+	a, ok := ctx.Value(afterOpKey{}).(*afterOp)
+	if !ok {
+		return ctx
+	}
+	return hostcall.TellLater(ctx, func(tell func()) {
+		if !a.add(tell) {
+			tell()
+		}
+	})
 }
 
 // begin opens a change's [specserver.Tx] on srv under ctx, and tell, which
@@ -79,15 +108,76 @@ func (a *afterOp) commit() {
 // commits it, after pub is released.
 func begin(ctx context.Context, srv *specserver.Server) (tx *specserver.Tx, tell func()) {
 	tx = srv.Begin(ctx)
-	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if !a.done {
-			a.txs = append(a.txs, tx)
-			return tx, func() {}
-		}
+	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok && a.add(tx.Commit) {
+		return tx, func() {}
 	}
 	return tx, tx.Commit
+}
+
+// kept is the state a server keeps beside the attributes that publish it,
+// and the one way it changes: an edit of a copy that is published and kept
+// together, or neither. mu guards state; pub, taken before it, holds one
+// change at a time from the copy to the store, so changes land in order.
+type kept[S any] struct {
+	pub, mu *sync.Mutex
+	state   *S
+	// clone is a copy an edit may write to: deep where the state is.
+	clone func(S) S
+	// then, when not nil, runs under mu once the state is the new one.
+	then func()
+}
+
+// change runs edit on a copy of the state. The values edit returns are
+// published on srv under ctx as origin's, and in the store's own hold the copy
+// becomes the state, so nobody reads one without the other. A nil map changes
+// nothing, an empty one the state alone; values the store refuses change nothing and are the
+// error (review II, R2-P6-err-1611). The change is told after pub's release,
+// or op's ([begin]).
+func (k kept[S]) change(ctx context.Context, srv *specserver.Server, origin contract.Origin, edit func(next *S) map[datatype.AttributeID]any) error {
+	tx, tell := begin(ctx, srv)
+	defer tell()
+	k.pub.Lock()
+	defer k.pub.Unlock()
+	return k.store(tx, origin, edit)
+}
+
+// store is [kept.change] in tx, for a caller that holds pub.
+func (k kept[S]) store(tx *specserver.Tx, origin contract.Origin, edit func(next *S) map[datatype.AttributeID]any) error {
+	k.mu.Lock()
+	next := k.clone(*k.state)
+	k.mu.Unlock()
+	values := edit(&next)
+	if values == nil {
+		return nil
+	}
+	keep := func() {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		*k.state = next
+		if k.then != nil {
+			k.then()
+		}
+	}
+	if len(values) == 0 {
+		keep()
+		return nil
+	}
+	return tx.SetAttributesKept(origin, specbase.Values(values), keep)
+}
+
+// published keeps of values those named by ids that inst serves; nil without
+// an id.
+func published(inst *specserver.Elements, values map[datatype.AttributeID]any, ids []datatype.AttributeID) map[datatype.AttributeID]any {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make(map[datatype.AttributeID]any, len(ids))
+	for _, id := range ids {
+		if v, ok := values[id]; ok && inst.Serves(id) {
+			out[id] = v
+		}
+	}
+	return out
 }
 
 // opLock is a command serialisation that a caller may also take with a

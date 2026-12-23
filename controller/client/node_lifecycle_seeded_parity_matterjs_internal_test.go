@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/NodeLifecycleSeededTest.ts at
 // 862ad75f: when the client node considers its structure seeded, and the
@@ -35,7 +35,7 @@ const (
 	rootOnlyMsg   = "matter.controller.client.root_only"
 )
 
-// descriptorReports is NodeLifecycleSeededTest.ts:29-85 descriptorReports:
+// descriptorReports is NodeLifecycleSeededTest.ts:32-88 descriptorReports:
 // endpoint ep's Descriptor — DeviceTypeList dts (nil: not reported),
 // PartsList parts (nil: not reported); the root's ServerList names
 // BasicInformation unless !withBasicInformation, and then the report

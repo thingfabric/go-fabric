@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package memstore is the in-memory implementation of the persistence port
 // [store.Port]: the second implementation beside SQLite's [store.Store],
@@ -11,10 +11,10 @@
 // under one mutex; every method is atomic, and every slice it returns or
 // takes is copied, so a caller never aliases the store.
 //
-// It is the port of matter.js's MemoryStorageDriver
-// (packages/general/src/storage/MemoryStorageDriver.ts:13), the backend its
-// tests and MockStorageService use; like SQLite it follows the schema's
-// rules rather than a key-value layout: removing a fabric removes the rows
+// Its role is that of matter.js's MemoryStorageDriver
+// (packages/general/src/storage/MemoryStorageDriver.ts:13 at effbe2151), the backend its
+// tests and MockStorageService use; that one is a key-value driver, this one
+// follows the schema's rules as SQLite does: removing a fabric removes the rows
 // the SQLite schema cascades (store/schema.sql, ON DELETE CASCADE), a row
 // naming an unknown fabric is refused as the foreign key refuses it, and
 // the fabric index comes from the same forward-only counter
@@ -181,9 +181,9 @@ func (s *Store) hasFabric(fabricIndex datatype.FabricIndex) bool {
 
 // AddFabric implements [store.Fabrics]. A record without an index takes
 // the next free index from the counter, which then moves past it, wrapping
-// after 254 and skipping occupied indexes (store/fabric.go AddFabric,
-// matter.js FabricManager.ts:178-179).
-func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (datatype.FabricIndex, error) {
+// after 254 and skipping occupied and held indexes (store/fabric.go AddFabric,
+// matter.js FabricManager.ts:203-214 at effbe2151).
+func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	switch rec.Pending {
 	case store.FabricCommitted, store.FabricPendingAdd:
 	default:
@@ -194,10 +194,9 @@ func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (datatype.F
 	idx := rec.FabricIndex
 	auto := idx == 0
 	if auto {
-		if len(s.fabrics) >= 254 {
+		if idx = s.nextFreeFrom(s.counter(), held); idx == 0 {
 			return 0, store.ErrFabricExhausted
 		}
-		idx = s.nextFreeFrom(s.counter())
 	}
 	if idx < 1 || idx > 254 {
 		return 0, fmt.Errorf("memstore: add fabric: index %d is outside [1, 254]", idx)
@@ -227,16 +226,16 @@ func (s *Store) counter() datatype.FabricIndex {
 	return datatype.FabricIndex(v)
 }
 
-// nextFreeFrom walks forward from candidate to the first free index,
-// wrapping 254 → 1; the caller checked that one is free.
-func (s *Store) nextFreeFrom(candidate datatype.FabricIndex) datatype.FabricIndex {
+// nextFreeFrom walks forward from candidate to the first index neither taken
+// nor held, wrapping 254 → 1; 0 when there is none.
+func (s *Store) nextFreeFrom(candidate datatype.FabricIndex, held []datatype.FabricIndex) datatype.FabricIndex {
 	for range 254 {
-		if !s.hasFabric(candidate) {
+		if !s.hasFabric(candidate) && !slices.Contains(held, candidate) {
 			return candidate
 		}
 		candidate = nextIndex(candidate)
 	}
-	return candidate
+	return 0
 }
 
 // bumpCounter advances the counter past its value to the next free index,
@@ -831,12 +830,14 @@ func (s *Store) GetResumptionByPeer(_ context.Context, fabricIndex datatype.Fabr
 }
 
 // RemoveResumption implements [store.Resumption].
-func (s *Store) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
+func (s *Store) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (removed bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.resumption, resumptionKey{fabricIndex, peerNodeID})
-	delete(s.resumptionWritten, resumptionKey{fabricIndex, peerNodeID})
-	return nil
+	key := resumptionKey{fabricIndex, peerNodeID}
+	_, removed = s.resumption[key]
+	delete(s.resumption, key)
+	delete(s.resumptionWritten, key)
+	return removed, nil
 }
 
 // RemoveResumptionsByFabric implements [store.Resumption].

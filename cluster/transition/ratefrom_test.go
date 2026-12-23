@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package transition_test
 
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/transition"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestRateFromReadsTheValueTheEngineReads holds the fix for the race a
@@ -26,8 +27,8 @@ func TestRateFromReadsTheValueTheEngineReads(t *testing.T) {
 		var seen []float64
 		e := transition.New(transition.Config{
 			Manage:     true,
-			Properties: map[string]transition.Property{"p": {Min: 0, Max: 1000}},
-			Read: func(string) (float64, bool) {
+			Properties: []transition.Property{{Attribute: attrA, Min: 0, Max: 1000}},
+			Read: func(datatype.AttributeID) (float64, bool) {
 				mu.Lock()
 				defer mu.Unlock()
 				return value, true
@@ -40,7 +41,7 @@ func TestRateFromReadsTheValueTheEngineReads(t *testing.T) {
 			},
 		})
 		// 100 → 200 at 10 per second; after 5 s the value is near 150.
-		if err := e.Start(transition.Transition{Name: "p", Rate: 10, Target: 200}); err != nil {
+		if err := e.Start(transition.Transition{Attribute: attrA, Rate: 10, Target: 200}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(5 * time.Second)
@@ -48,7 +49,7 @@ func TestRateFromReadsTheValueTheEngineReads(t *testing.T) {
 		// A second command towards 300 over 10 s: the rate must come from
 		// the engine's own read (150), never from a value the caller read.
 		if err := e.Start(transition.Transition{
-			Name: "p", Target: 300,
+			Attribute: attrA, Target: 300,
 			RateFrom: func(current float64) float64 {
 				seen = append(seen, current)
 				return (300 - current) / 10

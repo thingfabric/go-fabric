@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package ble
 
@@ -11,7 +11,7 @@ import (
 
 // Transport is the scanner s as a discovery transport — matter.js's
 // BleScanner in the node's ScannerSet (its ChannelType.BLE,
-// packages/protocol/src/common/BleScanner.ts at 862ad75f). Each device it
+// packages/protocol/src/common/BleScanner.ts:124-125 at effbe2151). Each device it
 // reports is [Device.Commissionable]: its InstanceID is the peripheral's
 // address, which [Scanner.Device] looks the peripheral up by.
 func Transport(s *Scanner) discovery.Transport { return transport{s} }

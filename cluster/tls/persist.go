@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package tls
 
@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"math"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -66,13 +68,43 @@ type endpointRecord struct {
 
 // endpointEntry is a provisioned TLS endpoint.
 type endpointEntry struct {
-	Fabric         datatype.FabricIndex `json:"fabric"`
-	EndpointID     uint16               `json:"endpointId"`
-	Hostname       []byte               `json:"hostname"`
-	Port           uint16               `json:"port"`
-	CAID           uint16               `json:"caid"`
-	CCDID          *uint16              `json:"ccdid,omitempty"`
-	ReferenceCount uint8                `json:"referenceCount"`
+	Fabric     datatype.FabricIndex `json:"fabric"`
+	EndpointID uint16               `json:"endpointId"`
+	Hostname   []byte               `json:"hostname"`
+	Port       uint16               `json:"port"`
+	CAID       uint16               `json:"caid"`
+	CCDID      *uint16              `json:"ccdid,omitempty"`
+	// Holders is who uses the endpoint and how often; ReferenceCount is the
+	// sum. A map is replaced, never changed: a refused save puts the one
+	// before back.
+	Holders map[string]uint8 `json:"holders,omitempty"`
+}
+
+// references is the endpoint's ReferenceCount: its holders' shares.
+func (e endpointEntry) references() int {
+	n := 0
+	for _, share := range e.Holders {
+		n += int(share)
+	}
+	return n
+}
+
+// hold makes n the holder's share.
+func (e *endpointEntry) hold(holder string, n int) error {
+	if e.references()-int(e.Holders[holder])+n > math.MaxUint8 {
+		return ErrReferenceCount
+	}
+	next := maps.Clone(e.Holders)
+	if n == 0 {
+		delete(next, holder)
+	} else {
+		if next == nil {
+			next = map[string]uint8{}
+		}
+		next[holder] = uint8(n) //nolint:gosec // G115: the sum is at most 255
+	}
+	e.Holders = next
+	return nil
 }
 
 // load reads the record under key into v; v stays as it is when none was
@@ -123,13 +155,16 @@ func (r certificateRecord) validate(key string) error {
 }
 
 // validate refuses a loaded endpoint record this server cannot have
-// written: the id 0xFFFF (the allocator's bound) or an id two entries
-// hold (R2-P6-store-1119).
+// written: the id 0xFFFF (the allocator's bound), an id two entries
+// hold (R2-P6-store-1119), or shares that pass 255.
 func (r endpointRecord) validate(key string) error {
 	ids := make(map[uint16]bool, len(r.Endpoints))
 	for _, e := range r.Endpoints {
 		if e.EndpointID == 0xFFFF || ids[e.EndpointID] {
 			return fmt.Errorf("%w: decode %s: endpoint id %d", ErrStore, key, e.EndpointID)
+		}
+		if n := e.references(); n > math.MaxUint8 {
+			return fmt.Errorf("%w: decode %s: endpoint %d with %d references", ErrStore, key, e.EndpointID, n)
 		}
 		ids[e.EndpointID] = true
 	}

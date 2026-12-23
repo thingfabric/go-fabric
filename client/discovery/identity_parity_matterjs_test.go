@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery_test
 
@@ -12,7 +12,7 @@ import (
 
 // TestCommissioningIdentityParity ports matter.js's CommissioningIdentityTest
 // (packages/node/test/behavior/system/controller/discovery/CommissioningIdentityTest.ts
-// at db91886c): CommissioningDiscovery.identityMismatch, here
+// at effbe2151): CommissioningDiscovery.identityMismatch, here
 // discovery.MismatchOf. matter.js's undefined is 0, the unspecified value
 // both codecs report as absent.
 func TestCommissioningIdentityParity(t *testing.T) {
@@ -67,7 +67,7 @@ func TestCommissioningIdentityParity(t *testing.T) {
 }
 
 // TestAdvertisedIdentity: the VP record's vendor and product, the
-// "<vendor>" form without one (§ 4.3.1).
+// "<vendor>" form without one (§ 4.3.1.6).
 func TestAdvertisedIdentity(t *testing.T) {
 	t.Parallel()
 	vp := func(s string) discovery.Device { return discovery.Device{TXTData: discovery.TXTData{VP: &s}} }

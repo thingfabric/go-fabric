@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/client/ClientNodeSemanticTagTest.ts
-// at 862ad75f: a semantic tag a peer reports without a label reaches the
+// at effbe2151: a semantic tag a peer reports without a label reaches the
 // controller as carrying none — the optional nullable Label absent, not
 // null. matter.js writes the tags on a device's Descriptor TagList; the Go
 // device's Descriptor serves no TagList, so the port reports the tag list

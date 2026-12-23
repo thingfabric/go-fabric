@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -24,9 +24,9 @@ import (
 // joined to 224.0.0.251 and ff02::fb on every multicast interface, with the
 // interface of each received packet reported (on Windows judged from its
 // source, socket_iface_windows.go) so the answer goes out where
-// the query came in (matter.js answers per interface, MdnsServer.ts:115 and
+// the query came in (matter.js answers per interface, MdnsServer.ts:122 and
 // InterfaceResponder.ts:743-789 (#transmit, the send on its own interface
-// :751) at db91886c). The wildcard multicast bind coexists with the OS
+// :751) at effbe2151). The wildcard multicast bind coexists with the OS
 // responder (avahi, mDNSResponder) and with the
 // module's own querier (query_conn.go).
 
@@ -80,7 +80,7 @@ func (s *sockets) err() error {
 // and links joins each interface as it comes (joinNew). matter.js keeps
 // its sockets when a membership fails too: NodeJsUdpSocket.addMembership
 // logs the failure per interface and goes on (NodeJsUdpSocket.ts:189-205
-// at db91886c), and UdpMulticastServer.create fails only when the IPv6
+// at effbe2151), and UdpMulticastServer.create fails only when the IPv6
 // socket cannot be created (UdpMulticastServer.ts:70-83).
 func openSockets(exclude func(string) bool, log *slog.Logger, clk *clockvar.Var, handle func([]byte, int, *net.UDPAddr)) (*sockets, error) {
 	return openSocketsOn(listMulticastInterfaces(), exclude, log, clk, handle)
@@ -317,7 +317,7 @@ func (s *sockets) link(ifIndex int) link {
 
 // linkOf is ifi as a [link]: the advertise policy's addresses, IPv4
 // dropped when no IPv4 socket bound (matter.js MdnsAdvertisement.ts:167-170
-// supportsIpv4 at db91886c), and the families of all its addresses.
+// supportsIpv4 at effbe2151), and the families of all its addresses.
 func (s *sockets) linkOf(ifi net.Interface) link {
 	h := hostIfaceOf(ifi)
 	l := link{index: ifi.Index, name: ifi.Name, listed: true, nets: h.nets}
@@ -343,13 +343,13 @@ func (s *sockets) linkOf(ifi net.Interface) link {
 // IPv4 address and an IPv4 socket bound, the IPv6 group likewise. It
 // reports how far the datagram reached — matter.js UdpMulticastServer.send's
 // reach (packages/general/src/net/dns-sd/MdnsSocket.ts:121-147 at
-// db91886c): none when no family was usable, failed when every family it
+// effbe2151): none when no family was usable, failed when every family it
 // tried refused it, with the refusals joined.
-func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
+func (s *sockets) multicast(pkt []byte, l link) (Reach, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.closed {
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	tried, ok := 0, 0
 	var errs []error
@@ -379,14 +379,14 @@ func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
 // than 5353) is not recognised and gets no answer in that section's
 // legacy shape — a query of its without the QU bit is answered by
 // multicast like any other.
-func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error) {
+func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error) {
 	if dst == nil {
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.closed {
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	var err error
 	switch {
@@ -395,12 +395,12 @@ func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, err
 	case dst.IP.To4() == nil && s.pc6 != nil:
 		err = s.iface.unicast6(s.pc6, pkt, ifIndex, dst)
 	default:
-		return reachNone, nil
+		return ReachNone, nil
 	}
 	if err != nil {
-		return reachFailed, fmt.Errorf("to %s: %w", dst, err)
+		return ReachFailed, fmt.Errorf("to %s: %w", dst, err)
 	}
-	return reachAll, nil
+	return ReachAll, nil
 }
 
 func isTimeout(err error) bool {

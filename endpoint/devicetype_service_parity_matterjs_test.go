@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/node/test/endpoint/validation/
-// DeviceTypeConformanceServiceTest.ts at 862ad75f: the service's logging,
+// DeviceTypeConformanceServiceTest.ts at effbe2151: the service's logging,
 // recording and refusal over the Go DeviceTypeValidator, each state of a
 // fake tree judged as one reassembly (service, devicetype_service_helpers_
 // test.go). matter.js validates one endpoint on request; the Go validator
@@ -65,7 +65,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 	t.Parallel()
 	std := deviceTypeLookups()
 
-	// :63-77: one line for the endpoint, naming each violation.
+	// DeviceTypeConformanceServiceTest.ts:63-77: one line for the endpoint, naming each violation.
 	t.Run("logs one warning listing every violation of an endpoint", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
@@ -81,7 +81,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :102-117: DimmableLight adds the LevelControl the light lacks.
+	// DeviceTypeConformanceServiceTest.ts:102-117: DimmableLight adds the LevelControl the light lacks.
 	t.Run("logs only the new violation of an endpoint it reported before", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
@@ -95,7 +95,8 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :119-134: without a device type the endpoint violates nothing.
+	// DeviceTypeConformanceServiceTest.ts:119-134; no device type, no
+	// violation.
 	t.Run("logs a violation again once it disappeared and returned", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
@@ -113,9 +114,8 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :136-146: the mode a node takes without one stated is warn — Go's
-	// zero DeviceTypeValidationMode (node.Config.DeviceTypeValidation,
-	// Bridge's default validator).
+	// DeviceTypeConformanceServiceTest.ts:136-146: the mode a node takes without one stated is warn, here
+	// the zero value of the mode.
 	t.Run("is in warn mode unless the environment says otherwise", func(t *testing.T) {
 		t.Parallel()
 		var unset DeviceTypeValidationMode
@@ -129,7 +129,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :171-184: judging on request is ValidateDeviceTypes (here the
+	// DeviceTypeConformanceServiceTest.ts:171-184: judging on request is ValidateDeviceTypes (here the
 	// service's verdictOf), which records nothing in any mode; an off-mode
 	// validator records nothing either, and judging again finds the same.
 	t.Run("judges on request in off mode, like warn mode, but records nothing", func(t *testing.T) {
@@ -149,7 +149,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :186-200: the verdict holds every current violation; only the
+	// DeviceTypeConformanceServiceTest.ts:186-200: the verdict holds every current violation; only the
 	// unreported ones are fresh.
 	t.Run("returns every violation of each judged endpoint, reported before or not", func(t *testing.T) {
 		t.Parallel()
@@ -171,7 +171,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		wantRequirements(t, s.requirementsOf(light), "missing Identify")
 	})
 
-	// :229-247: Camera's Root assertions make the node endpoint owe
+	// DeviceTypeConformanceServiceTest.ts:229-247: Camera's Root assertions make the node endpoint owe
 	// TlsCertificateManagement; flagged, apart from the warnings, never
 	// refused even when strict.
 	t.Run("logs at debug and never refuses what only a Root assertion requires, even when strict", func(t *testing.T) {
@@ -200,7 +200,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :249-266: BatteryStorage requires PowerSource components whatever
+	// DeviceTypeConformanceServiceTest.ts:249-266: BatteryStorage requires PowerSource components whatever
 	// holds, so device:PowerSource binds once the root lists it.
 	t.Run("warns of a violation once it no longer only follows from a Root assertion", func(t *testing.T) {
 		t.Parallel()
@@ -226,7 +226,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :268-287: OnOffLight on the root adds the OnOff it lacks — warned;
+	// DeviceTypeConformanceServiceTest.ts:268-287: OnOffLight on the root adds the OnOff it lacks — warned;
 	// TlsCertificateManagement apart.
 	t.Run("logs the violations a Root assertion explains apart from the others", func(t *testing.T) {
 		t.Parallel()
@@ -246,7 +246,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :289-312.
+	// DeviceTypeConformanceServiceTest.ts:289-312.
 	t.Run("refuses an endpoint only for the violations no Root assertion explains", func(t *testing.T) {
 		t.Parallel()
 		f, root := cameraNode()
@@ -266,7 +266,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :314-324.
+	// DeviceTypeConformanceServiceTest.ts:314-324.
 	t.Run("refuses an endpoint again until it conforms", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
@@ -280,8 +280,8 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :356-363: matter.js judges a runtime change with { refuse: false }
-	// (DeviceTypeConformanceService.ts:295, :335-338 at db91886c); the Go
+	// DeviceTypeConformanceServiceTest.ts:356-363: matter.js judges a runtime change with { refuse: false }
+	// (DeviceTypeConformanceService.ts:295, :335-338 at effbe2151); the Go
 	// validator has no per-call option and judges a change of an installed
 	// endpoint the same way — a strict validator reports what it violates
 	// rather than refusing it.
@@ -302,7 +302,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :365-374: GroupKeyManagement, a RootNode singleton, on a light.
+	// DeviceTypeConformanceServiceTest.ts:365-374: GroupKeyManagement, a RootNode singleton, on a light.
 	t.Run("throws a misplaced singleton when validation is not strict", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
@@ -313,7 +313,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :376-407: both lights in the refusal, the first first, nothing
+	// DeviceTypeConformanceServiceTest.ts:376-407: both lights in the refusal, the first first, nothing
 	// recorded, each refused again.
 	t.Run("throws the first refused endpoint carrying the others and logs none", func(t *testing.T) {
 		t.Parallel()
@@ -342,7 +342,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :409-420: a refused addition of a child leaves its parent's record
+	// DeviceTypeConformanceServiceTest.ts:409-420: a refused addition of a child leaves its parent's record
 	// empty.
 	t.Run("records nothing for an addition it refuses", func(t *testing.T) {
 		t.Parallel()
@@ -356,7 +356,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		wantRequirements(t, s.requirementsOf(parent))
 	})
 
-	// :422-435.
+	// DeviceTypeConformanceServiceTest.ts:422-435.
 	t.Run("validates every endpoint of a node scope", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
@@ -371,7 +371,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :437-447 with modelWithoutNodes (:41-55): RootNode is simple, so no
+	// DeviceTypeConformanceServiceTest.ts:437-447 with modelWithoutNodes (:43-55): RootNode is simple, so no
 	// endpoint is in a node scope.
 	t.Run("does not judge an endpoint in no node scope", func(t *testing.T) {
 		t.Parallel()
@@ -391,7 +391,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		wantRequirements(t, s.requirementsOf(light))
 	})
 
-	// :460-472: an endpoint the tree loses is forgotten; added back, its
+	// DeviceTypeConformanceServiceTest.ts:460-472: an endpoint the tree loses is forgotten; added back, its
 	// violations are reported again.
 	t.Run("reports an endpoint's violations again once it is forgotten", func(t *testing.T) {
 		t.Parallel()
@@ -408,7 +408,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :474-486: node.erase(). A Go node.Node.FactoryReset ends the node; the
+	// DeviceTypeConformanceServiceTest.ts:474-486: node.erase(). A Go node.Node.FactoryReset ends the node; the
 	// node the host builds after it installs a fresh validator
 	// (Bridge.SetDeviceTypeValidation, NewDeviceTypeValidator), so every
 	// endpoint is reported again — once.

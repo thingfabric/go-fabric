@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge_test
 
@@ -34,7 +34,7 @@ func activeOperationalInstances(noop *mdns.Noop) map[string]bool {
 // the record — the advertiser only re-announces what it still holds —
 // so RemoveFabric and a NodeID-changing UpdateNOC both need the explicit
 // withdraw. Mirrors matter.js DeviceAdvertiser.ts:80-107, :109-112 at
-// db91886c.
+// effbe2151.
 func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

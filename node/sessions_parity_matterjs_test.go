@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/sessions/SessionsBehaviorTest.ts
-// at 862ad75f, "retains defaults for intervals left unset".
+// at effbe2151, "retains defaults for intervals left unset".
 //
 // matter.js configures the node's session intervals (`sessions.intervals`)
 // and reads the SessionManager's sessionParameters; node.Config carries no
 // interval, so every interval is left unset, and the observable of the
 // node's session parameters is what its CASE responder states in Sigma2:
 // the controller's peer of the commissioned device reports them
-// (Peer.SessionParameters, Peer.ts:281-317). "applies configured intervals
+// (Peer.SessionParameters, Peer.ts:287-323). "applies configured intervals
 // …" needs the node option, "reports session activity on the wall clock"
 // MockTime.stepWallClock, which clocktest.Fake has not (the register names
 // both).
@@ -34,7 +34,7 @@ const (
 func TestSessionsBehaviorParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :27-37.
+	// SessionsBehaviorTest.ts:27-37.
 	t.Run("retains defaults for intervals left unset", func(t *testing.T) {
 		p := quietSite(t).CommissionedPair(fabrictest.PairOptions{})
 		got := fabrictestseam.PairOf(p).Peer().SessionParameters()

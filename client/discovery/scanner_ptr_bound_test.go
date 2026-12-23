@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -21,8 +21,7 @@ func TestScannerPTRTargetsPastTheBoundAreNotCached(t *testing.T) {
 	n, _, clk := testNames(t)
 	s := NewScanner(n)
 	defer s.Close()
-	var before int
-	onLoop(t, n, func() { before = n.names.len() })
+	before := nameCount(t, n)
 	const packets, perPacket = 20, 100
 	for p := range packets {
 		sub := fmt.Sprintf("_X%d._sub._matterc._udp.local", p)
@@ -32,9 +31,8 @@ func TestScannerPTRTargetsPastTheBoundAreNotCached(t *testing.T) {
 		}
 		deliver(t, n, 0, ptrs)
 	}
-	var flooded, speculative int
-	onLoop(t, n, func() { flooded, speculative = n.names.len(), s.speculative.len() })
-	if speculative != speculativeTargetMax {
+	flooded := nameCount(t, n)
+	if speculative := speculativeCount(t, s); speculative != speculativeTargetMax {
 		t.Fatalf("speculative targets %d, want %d", speculative, speculativeTargetMax)
 	}
 	// The subtype names carrying the PTRs, plus the solicited targets.
@@ -42,9 +40,7 @@ func TestScannerPTRTargetsPastTheBoundAreNotCached(t *testing.T) {
 		t.Fatalf("names after the flood %d, want at most %d", flooded, limit)
 	}
 	clk.advance(n, 2*time.Hour)
-	var after int
-	onLoop(t, n, func() { after = n.names.len() })
-	if after > before {
+	if after := nameCount(t, n); after > before {
 		t.Fatalf("names after expiry %d, before the flood %d: names without records stay", after, before)
 	}
 }

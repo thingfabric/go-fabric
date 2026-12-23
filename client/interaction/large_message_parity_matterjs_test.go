@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction
 
-// Ports of matter.js at db91886c:
+// Ports of matter.js at effbe2151:
 // packages/protocol/test/action/client/LargeMessageTransportTest.ts (the
-// largeMessage flag of a read requires TCP; ClientInteraction.ts:1259) and
+// largeMessage flag of a read requires TCP; ClientInteraction.ts:1260) and
 // the explicit-flag cases of packages/protocol/test/action/InvokeLargeMessageTest.ts
 // (an invoke's flag defaults off, reaches its exchange and every part a
-// split sends, ClientInteraction.ts:725-746) and its inference cases (an
+// split sends, ClientInteraction.ts:726-747) and its inference cases (an
 // undecided invoke of a command with the "L" quality carries the flag,
-// :130-146, :725-728). A recording provider stands
+// :130-146, :726-729). A recording provider stands
 // in for matter.js's: it records each exchange's options and refuses the
 // exchange, ending the interaction.
 
@@ -19,9 +19,9 @@ import (
 	"errors"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -31,10 +31,10 @@ var errRecorded = errors.New("recorded")
 
 type recordingProvider struct {
 	mu        sync.Mutex
-	requested []ExchangeOptions
+	requested []peer.ExchangeOptions
 }
 
-func (p *recordingProvider) InitiateExchange(_ context.Context, o ExchangeOptions) (*exchange.Exchange, error) {
+func (p *recordingProvider) InitiateExchange(_ context.Context, o peer.ExchangeOptions) (*exchange.Exchange, error) {
 	p.mu.Lock()
 	p.requested = append(p.requested, o)
 	p.mu.Unlock()
@@ -44,16 +44,15 @@ func (p *recordingProvider) InitiateExchange(_ context.Context, o ExchangeOption
 func (p *recordingProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	return exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, true
 }
-func (p *recordingProvider) MaximumPeerResponseTime(time.Duration, bool) time.Duration { return 0 }
-func (p *recordingProvider) VerifyReachability(context.Context) bool                   { return true }
-func (p *recordingProvider) ReadPathsSupported() int                                   { return 9 }
-func (p *recordingProvider) SubscribePathsSupported() int                              { return 3 }
-func (p *recordingProvider) Session() *exchange.Session                                { return nil }
+
+func (p *recordingProvider) VerifyReachability(context.Context) bool { return true }
+
+func (p *recordingProvider) Session() *exchange.Session { return nil }
 
 func (p *recordingProvider) Manager() *exchange.Manager { return nil }
-func (p *recordingProvider) MaxPathsPerInvoke() int     { return 0 }
+func (p *recordingProvider) Limits() PeerLimits         { return PeerLimits{} }
 
-func (p *recordingProvider) Connect(context.Context, ExchangeOptions) error { return nil }
+func (p *recordingProvider) Connect(context.Context, peer.ExchangeOptions) error { return nil }
 
 func (p *recordingProvider) required() []*route.Transport {
 	p.mu.Lock()
@@ -150,10 +149,10 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 }
 
 // The inference cases of InvokeLargeMessageTest.ts ("inferLargeMessage",
-// "ClientInteraction.invoke inference policy") at db91886c: an invoke the
+// "ClientInteraction.invoke inference policy") at effbe2151: an invoke the
 // caller left undecided carries LargeMessage when any of its commands has
 // the "L" quality in the snapshot (ClientInteraction.ts:130-146,
-// :725-728), and the inferred flag requires TCP on the exchange and on
+// :726-729), and the inferred flag requires TCP on the exchange and on
 // every part of a split.
 func TestInferLargeMessageParity(t *testing.T) {
 	t.Parallel()

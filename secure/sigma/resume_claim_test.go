@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sigma
 
@@ -10,8 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// claimingStore is a [ResumptionStore] that also claims resumption ids
-// ([resumptionClaimer]): an id is held from its claim until its release.
+// claimingStore is a [ResumptionStore] that counts its claims: an id is held from its claim until its release.
 // onClaim, when set, runs once a claim is granted, before the responder
 // looks the record up again.
 type claimingStore struct {
@@ -44,7 +43,7 @@ func (s *claimingStore) ClaimResumptionID(id []byte) (func(), bool) {
 
 // committingResolver resolves the one destination id it holds, and every
 // fabric index, to ours, and counts the commits the responder tells it of
-// ([resolutionCommitter]).
+// ([IdentityResolver].CommitResolution).
 type committingResolver struct {
 	dest    [32]byte
 	ours    *Identity
@@ -101,8 +100,7 @@ func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	resume := func() Sigma1ProcessResult {
 		t.Helper()
-		responder := NewResponder(respID, testVerifier{}, 0x2001)
-		responder.SetResumptionStore(store)
+		responder := NewResponder(ResponderConfig{Identity: respID, Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 		result, err := responder.ProcessSigma1(sigma1Bytes)
 		if err != nil {
 			t.Fatalf("ProcessSigma1: %v", err)
@@ -144,27 +142,12 @@ func TestResumeClaim_HeldIDFallsThroughUntilReleased(t *testing.T) {
 	}
 }
 
-// TestResumeClaim_NoClaimWithoutAClaimingStore: a store that claims
-// nothing yields a resume without a claim, and a full handshake carries
-// none (R2-P6-sec-3320).
-func TestResumeClaim_NoClaimWithoutAClaimingStore(t *testing.T) {
+// TestResumeClaim_NoClaimForAFullHandshake: a handshake that resumes nothing
+// carries no claim (R2-P6-sec-3320).
+func TestResumeClaim_NoClaimForAFullHandshake(t *testing.T) {
 	t.Parallel()
-	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
-	store := newStubStore()
-	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
-	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
-
-	responder := NewResponder(respID, testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
-	resumed, err := responder.ProcessSigma1(sigma1Bytes)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !resumed.IsResume() || resumed.Claim != nil {
-		t.Fatalf("resumed %v, claim %v; want a resume without a claim", resumed.IsResume(), resumed.Claim)
-	}
-
-	full := NewResponder(respID, testVerifier{}, 0x2002)
+	sigma1Bytes, _, _ := buildValidSigma1WithResume(t)
+	full := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2002})
 	result, err := full.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -185,8 +168,7 @@ func TestResumeClaim_RecordGoneUnderTheClaimIsAMiss(t *testing.T) {
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
 	store.onClaim = func(id []byte) { delete(store.records, string(id)) }
 
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -215,10 +197,12 @@ func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T
 	ours := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	commits := 0
 
-	refused := NewResponder(ours, testVerifier{}, 0)
-	refused.SetResumptionStore(store)
-	refused.SetIdentityResolver(committingResolver{ours: ours, commits: &commits})
-	refused.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
+	refused := NewResponder(ResponderConfig{
+		Identity: ours, Verifier: testVerifier{},
+		Resumption:     store,
+		Resolver:       committingResolver{ours: ours, commits: &commits},
+		RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false },
+	})
 	if _, err := refused.ProcessSigma1(sigma1Bytes); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("resume without a session id: %v, want %v", err, errNoSessionID)
 	}
@@ -232,9 +216,11 @@ func TestResumeClaim_RefusedForNoSessionIDReleasesAndCommitsNothing(t *testing.T
 		t.Fatal("the refused resume left session keys or a resume record")
 	}
 
-	accepted := NewResponder(ours, testVerifier{}, 0x2001)
-	accepted.SetResumptionStore(store)
-	accepted.SetIdentityResolver(committingResolver{ours: ours, commits: &commits})
+	accepted := NewResponder(ResponderConfig{
+		Identity: ours, Verifier: testVerifier{}, SessionID: 0x2001,
+		Resumption: store,
+		Resolver:   committingResolver{ours: ours, commits: &commits},
+	})
 	result, err := accepted.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatal(err)
@@ -255,12 +241,14 @@ func TestResume_RenewerWithoutAnIDKeepsTheOneHeld(t *testing.T) {
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 	store := newStubStore()
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
 	asked := 0
-	responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
-		asked++
-		return 0, false
+	responder := NewResponder(ResponderConfig{
+		Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001,
+		Resumption: store,
+		RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) {
+			asked++
+			return 0, false
+		},
 	})
 	for i := range 2 {
 		result, err := responder.ProcessSigma1(sigma1Bytes)
@@ -297,8 +285,7 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	commits := 0
 	resolver := committingResolver{dest: decoded.DestinationID, ours: ours, commits: &commits}
 
-	responder := NewResponder(ours, testVerifier{}, 0x2001)
-	responder.SetIdentityResolver(resolver)
+	responder := NewResponder(ResponderConfig{Identity: ours, Verifier: testVerifier{}, SessionID: 0x2001, Resolver: resolver})
 	for name, refused := range refusedSigma1s(t, ipk, decoded.DestinationID) {
 		if _, err := responder.ProcessSigma1(refused.payload); !errors.Is(err, refused.want) {
 			t.Fatalf("the Sigma1 %s: %v, want %v", name, err, refused.want)
@@ -308,9 +295,11 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 		t.Fatalf("refused Sigma1s committed the resolution %d times, want 0", commits)
 	}
 
-	noID := NewResponder(ours, testVerifier{}, 0)
-	noID.SetIdentityResolver(resolver)
-	noID.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false })
+	noID := NewResponder(ResponderConfig{
+		Identity: ours, Verifier: testVerifier{},
+		Resolver:       resolver,
+		RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) { return 0, false },
+	})
 	if _, err := sigma2Of(noID.ProcessSigma1(s1)); !errors.Is(err, errNoSessionID) {
 		t.Fatalf("a Sigma1 on a responder without a session id: %v, want %v", err, errNoSessionID)
 	}
@@ -327,5 +316,32 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	}
 	if commits != 1 {
 		t.Fatalf("the accepted Sigma1 committed the resolution %d times, want 1", commits)
+	}
+}
+
+// wrappedStore is a store in front of another, as a host builds one to count
+// or to log.
+type wrappedStore struct{ ResumptionStore }
+
+// TestResumeClaim_ThroughAWrappingStore: a store that wraps a claiming one
+// keeps its claim: a second Sigma1 with the id of a resume that is not over
+// takes the full handshake.
+func TestResumeClaim_ThroughAWrappingStore(t *testing.T) {
+	t.Parallel()
+	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
+	store := newClaimingStore()
+	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
+	for i, resumes := range []bool{true, false} {
+		responder := NewResponder(ResponderConfig{
+			Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001,
+			Resumption: wrappedStore{store},
+		})
+		result, err := responder.ProcessSigma1(sigma1Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.IsResume() != resumes {
+			t.Errorf("Sigma1 %d resumed: %v, want %v", i+1, result.IsResume(), resumes)
+		}
 	}
 }

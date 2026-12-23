@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for the Bridge event-log integration.
 // Lives in package bridge (not bridge_test) so it can access unexported
@@ -130,7 +130,7 @@ func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 		b.EmitEvent(context.Background(), 1, 0x0039, 0x02, nil, contract.EventPriorityCritical) // ReachableChanged
 
 		// Encode a ReadRequest with a wildcard EventPath (no attribute requests).
-		// The TLV shape per Matter §10.6.4:
+		// The TLV shape per Matter §10.7.2:
 		//   Struct {
 		//     [0] AttributeRequests = [] (array)   ← required even if empty
 		//     [1] EventRequests = [ List{} ]       ← wildcard EventPathIB

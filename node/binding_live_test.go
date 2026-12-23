@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -46,7 +46,7 @@ import (
 )
 
 // The node ids of TC-BIND-2.1 (Test_TC_BIND_2_1.yaml at the harness pin
-// 6170af84: the DUT is node 1, TH2 node 2, TH3 node 3, TH1 the commissioner
+// 043d5633: the DUT is node 1, TH2 node 2, TH3 node 3, TH1 the commissioner
 // 112233).
 const (
 	bindFabricID   datatype.FabricID = 0x0000_0000_0000_0B1D
@@ -299,7 +299,7 @@ func onOff(srv *onoff.Server) bool {
 	return b
 }
 
-// TestLiveBinding is TC-BIND-2.1 (Test_TC_BIND_2_1.yaml at 6170af84,
+// TestLiveBinding is TC-BIND-2.1 (Test_TC_BIND_2_1.yaml at 043d5633,
 // steps 2-12) in process: three node.Node commissioned into one fabric by
 // the module's commissioner through client.Registry — the DUT with an
 // OnOffLightSwitch (OnOff client declared) and its client stack, TH2 and
@@ -412,7 +412,6 @@ func TestLiveBinding(t *testing.T) {
 	}
 
 	// Steps 2-4: TH1 commissions the DUT, TH2 and TH3.
-	noSubscribe := false
 	commissioned := map[datatype.NodeID]*client.Node{}
 	for _, id := range []datatype.NodeID{bindDUT, bindTH2, bindTH3} {
 		cn, err := reg.ForDevice(ctx, discovery.Device{
@@ -423,8 +422,8 @@ func TestLiveBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := reg.Commission(ctx, cn, client.CommissionOptions{
-			Options:       commissioner.Options{Passcode: testPasscode, NodeID: id, OnAttestationFailure: attestation.Accept()},
-			AutoSubscribe: &noSubscribe,
+			Options:       commissioner.Options{Passcode: testPasscode, NodeID: id, OnAttestationFailure: attestation.Policy{On: attestation.Accept}},
+			AutoSubscribe: client.AutoSubscribeOff,
 		}); err != nil {
 			t.Fatalf("commissioning node %d: %v", id, err)
 		}
@@ -527,7 +526,7 @@ func TestLiveBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitLive(t, "the group entry waiting for its key", func() bool {
-		return dutLog.has("INFO Group binding waits for the fabric to hold a key for the group")
+		return dutLog.has("INFO Binding entry waits for a key of its group")
 	})
 	if res, err := commissioned[bindDUT].Invoke(ctx, 0, spec.CustomRequest{Cluster: 0x003F, Command: 0x00, Fields: keySetWrite{id: keySet}}, interaction.InvokeOptions{}); err != nil || res.Status != contract.StatusSuccess {
 		t.Fatalf("KeySetWrite: %+v %v", res, err)

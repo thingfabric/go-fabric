@@ -85,8 +85,9 @@ node/
 store/
 endpoint/
 # The access check every CASE request passes (endpoint CheckACL decides
-# with internal/aclrule).
+# with internal/aclrule and internal/aclsubject).
 internal/aclrule/
+internal/aclsubject/
 # UpTime and the operational-hours tick.
 clock/
 internal/clockvar/
@@ -162,22 +163,31 @@ internal/facadeseam/
 internal/hostcall/
 internal/idvalue/
 internal/inflight/
+internal/interactionseam/
 internal/metriclabel/
+internal/moved/
 internal/nodeseam/
 internal/observe/
+internal/onoffseam/
+internal/ordered/
+internal/outbox/
 internal/pairsignal/
 internal/portbind/
 internal/reportchunk/
+internal/restticker/
 internal/sealseam/
 internal/serialqueue/
 internal/serverlife/
 internal/sessionseam/
 internal/sessionturn/
 internal/specbase/
+internal/storeseam/
 internal/subscriptionseam/
 internal/surfaceseam/
+internal/thobserve/
 internal/tracing/
 internal/valueenc/
 internal/valuejson/
 internal/vocabseam/
 internal/wrapseam/
+internal/writetx/

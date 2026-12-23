@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023-2026 Project CHIP Authors, Apache-2.0.
 
 // Package modebase contains one server for the Matter ModeBase cluster
 // family, instantiated for the derivations the appliance device types
@@ -20,8 +20,7 @@
 //   - SupportedModes: no label and no mode value twice
 //     (ModeUtils.assertSupportedModes), plus the derivation's required
 //     tags — RvcRunMode at least one Idle and one Cleaning mode, and no
-//     mode with two or more of Idle, Cleaning and Mapping (the refusal's
-//     text, [ErrExclusiveTags], is matter.js's own); RvcCleanMode at
+//     mode with two or more of Idle, Cleaning and Mapping ([ErrExclusiveTags]); RvcCleanMode at
 //     least one Vacuum or Mop mode; LaundryWasherMode and DishwasherMode
 //     at least one Normal mode; OvenMode at least one Bake mode;
 //     RefrigeratorAndTemperatureControlledCabinetMode at least one Auto
@@ -32,8 +31,8 @@
 //     a NoOptimization, a LocalOptimization and a GridOptimization mode,
 //     and NoOptimization never with an optimization tag;
 //   - CurrentMode is always a supported mode: a change to another one is
-//     refused (ModeUtils.assertMode), and an unsupported initial one is
-//     replaced by the first supported mode, with a warning
+//     refused (ModeUtils.assertMode), and for an unsupported initial one
+//     the server takes the first of SupportedModes, with a warning
 //     (ModeUtils.supportedModeOrFirst);
 //   - ChangeToMode answers UnsupportedMode for a mode not in
 //     SupportedModes and Success for the current one
@@ -100,9 +99,9 @@ import (
 // The one served is RvcRunMode / RvcCleanMode DIRECTMODECH, constraint "20"
 // (rvc-run-mode.element.ts:23, rvc-clean-mode.element.ts:23) —
 // connectedhomeip agrees, 0x100000
-// (zzz_generated/app-common/clusters/RvcRunMode/Enums.h:76,
-// RvcCleanMode/Enums.h:70 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20): the device changes modes
+// (zzz_generated/app-common/clusters/RvcRunMode/Enums.h:75,
+// RvcCleanMode/Enums.h:69 at the harness pin
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9): the device changes modes
 // while the RVC Run Mode is not Idle. Without it RvcRunMode refuses a
 // change between two non-Idle modes itself (see [Server.MatterInvoke]). The other derivations define no feature; DEPONOFF
 // is "X" everywhere.
@@ -238,7 +237,7 @@ var (
 	ErrDuplicateTagSet   = errors.New("modebase: two modes have the same set of tags")
 	ErrNoStandardTag     = errors.New("modebase: a mode needs at least one standard tag")
 	ErrRequiredTag       = errors.New("modebase: supportedModes lacks a tag the cluster requires")
-	ErrExclusiveTags     = errors.New("modebase: provided supportedModes must not have Idle, Cleaning and Mapping mode tags together in one mode")
+	ErrExclusiveTags     = errors.New("modebase: a mode of supportedModes has more than one of the tags Idle, Cleaning and Mapping")
 	ErrTagCombination    = errors.New("modebase: supportedModes combine tags the cluster forbids together")
 	ErrUnsupportedMode   = errors.New("modebase: can not use unsupported mode")
 	ErrInvalidHostStatus = errors.New("modebase: the mode changer answered a reserved status")
@@ -451,7 +450,9 @@ func requireTag(value uint16, name string) func([]ModeOption) error {
 	}
 }
 
-// checkRvcRun mirrors RvcRunModeServer #assertSupportedModes.
+// checkRvcRun is ported from matter.js
+// packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts,
+// #assertSupportedModes.
 func checkRvcRun(modes []ModeOption) error {
 	if err := requireTag(RvcRunTagIdle, "Idle")(modes); err != nil {
 		return err
@@ -487,8 +488,7 @@ func someMode(modes []ModeOption, f func(ModeOption) bool) bool { return slices.
 
 // checkMicrowaveOven mirrors MicrowaveOvenModeServer #assertSupportedModes
 // (packages/node/src/behaviors/microwave-oven-mode/MicrowaveOvenModeServer.ts):
-// "exactly one Normal mode tag", and "must not have Normal and Defrost
-// mode tags together in one mode".
+// one mode has the Normal tag, and it does not have Defrost beside it.
 func checkMicrowaveOven(modes []ModeOption) error {
 	normal := 0
 	for _, m := range modes {
@@ -507,8 +507,8 @@ func checkMicrowaveOven(modes []ModeOption) error {
 
 // checkEnergyEvse mirrors EnergyEvseModeServer #assertSupportedModes
 // (packages/node/src/behaviors/energy-evse-mode/EnergyEvseModeServer.ts):
-// "Provided supportedModes need to include at least one Manual mode tag,
-// but not together with TimeOfUse or SolarCharging".
+// one mode is tagged Manual and carries neither TimeOfUse nor
+// SolarCharging.
 func checkEnergyEvse(modes []ModeOption) error {
 	if !someMode(modes, func(m ModeOption) bool {
 		return hasTag(m, EvseTagManual) && !hasTag(m, EvseTagTimeOfUse, EvseTagSolarCharging)
@@ -667,13 +667,13 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	}
 	s.srv, s.inst, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	// The mode servers' initialize: an unsupported CurrentMode becomes the
-	// first supported mode, with a warning — SupportedModes is fixed per
-	// firmware, so a stored mode can be unsupported after an update.
-	// checkModes has refused an empty SupportedModes, matter.js's
-	// ImplementationError. Mirrors matter.js
+	// first supported mode, with a warning — an update of the firmware can
+	// drop a mode the store still holds. checkModes has refused an empty
+	// SupportedModes, matter.js's ImplementationError. Mirrors matter.js
 	// packages/node/src/behaviors/mode-base/ModeUtils.ts:supportedModeOrFirst
 	// (:52-62, the warning :90-92 at effbe2151), called by every ModeBase
-	// server's initialize (e.g. dishwasher-mode/DishwasherModeServer.ts:17-24).
+	// server's initialize (e.g.
+	// dishwasher-mode/DishwasherModeServer.ts:17-24).
 	if !s.supports(cfg.CurrentMode) {
 		s.current = modes[0].Mode
 		logger := cfg.Logger
@@ -691,7 +691,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 // ModeTags, and the ChangeToModeResponse StatusText. The ModeTags bound is
 // "1 to 8" in every derivation but MicrowaveOvenMode, whose "max 8" has
 // no lower bound. matter.js's ModeUtils.assertSupportedModes
-// (packages/node/src/behaviors/mode-base/ModeUtils.ts:16-29) checks only
+// (packages/node/src/behaviors/mode-base/ModeUtils.ts:18-31) checks only
 // duplicate labels and modes, so the counts and lengths are the schema's
 // alone.
 type bounds struct {
@@ -751,11 +751,10 @@ func checkModes(modes []ModeOption, b bounds) error {
 		if len(m.Tags) < b.tagMin || len(m.Tags) > b.tagMax {
 			return fmt.Errorf("%w: mode %d has %d", ErrTagCount, m.Mode, len(m.Tags))
 		}
-		// "Each mode tag in this field shall be distinct from other mode
-		// tags in this field" and "A mode option shall be associated with
-		// at least one standard mode tag" (mode-base.resource.ts,
-		// ModeOptionStruct.ModeTags) — for a mode that lists tags: an empty
-		// list is what MicrowaveOvenMode's "max 8" allows.
+		// A mode names no tag twice, and one of its tags is a standard one
+		// (mode-base.resource.ts, ModeOptionStruct.ModeTags) — for a mode
+		// that lists tags: an empty list is what MicrowaveOvenMode's
+		// "max 8" allows.
 		standard := false
 		for i, t := range m.Tags {
 			if slices.ContainsFunc(m.Tags[:i], func(u ModeTag) bool { return sameTag(t, u) }) {
@@ -766,9 +765,8 @@ func checkModes(modes []ModeOption, b bounds) error {
 		if !standard && len(m.Tags) > 0 {
 			return fmt.Errorf("%w: mode %d", ErrNoStandardTag, m.Mode)
 		}
-		// "The set of ModeTags listed in each entry in this list shall be
-		// distinct from the sets of ModeTags listed in the other entries"
-		// (mode-base.resource.ts, SupportedModes).
+		// No two modes carry the same set of tags (mode-base.resource.ts,
+		// SupportedModes).
 		for _, other := range tagSets {
 			if sameTagSet(m.Tags, other) {
 				return fmt.Errorf("%w: mode %d", ErrDuplicateTagSet, m.Mode)
@@ -867,7 +865,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return s.k.response(Status(rvcrunmode.ModeChangeStatusUnsupportedMode), fmt.Sprintf("Unsupported mode: %d", newMode)), nil
 	}
 	if s.runModeLocked(current, newMode) {
-		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "Change to a non-idle mode is only allowed from idle"), nil
+		return s.k.response(Status(rvcrunmode.ModeChangeStatusInvalidInMode), "the running mode ends in an Idle mode before another one starts"), nil
 	}
 	status, text, err := s.changer.ChangeToMode(ctx, newMode)
 	if err != nil {
@@ -884,17 +882,17 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 
 // runModeLocked is RvcRunMode's DIRECTMODECH rule, the one this server can
 // judge on its own: without the feature, a change between two modes that
-// both lack the Idle tag answers InvalidInMode ("If the implementation
-// does not support such a change, the ChangeToModeResponse command shall
-// have the StatusCode field set to the InvalidInMode value",
-// packages/model/src/standard/resources/rvc-run-mode.resource.ts:24-28);
+// both lack the Idle tag answers InvalidInMode, as the model's text for a
+// device without such a change asks
+// (packages/model/src/standard/resources/rvc-run-mode.resource.ts:24-28);
 // a change to or from an Idle mode stays the host's. matter.js's
 // RvcRunModeServer.changeToMode does not check it
-// (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:71-77);
-// this mirrors connectedhomeip's RVC example, the device the CSA case
-// TC_RVCRUNM_2_2 (steps 6-7) is written against
-// (examples/rvc-app/rvc-common/src/rvc-device.cpp:53-57 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20). RvcCleanMode's rule reads
+// (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:75-81 at
+// effbe2151); this is the rule of connectedhomeip's robotic vacuum, the
+// device the CSA case TC_RVCRUNM_2_2 (steps 6-7) runs against
+// (SimulatedRoboticVacuumCleaner.cpp:702-707, :721-726), and its
+// all-clusters app, which asks for the feature too (rvc-modes.cpp:45-54),
+// both at the harness pin 043d5633. RvcCleanMode's rule reads
 // RvcRunMode's CurrentMode, which this server cannot see: there the host's
 // [ModeChanger] answers InvalidInMode.
 func (s *Server) runModeLocked(current, newMode uint8) bool {
@@ -978,9 +976,8 @@ func truncate(text string, n int) string {
 	return text[:cut]
 }
 
-// SetCurrentMode records a mode change the device made on its own — "the
-// value of this attribute may change at any time via an out-of-band
-// interaction" (mode-base.resource.ts, CurrentMode). The mode must be a
+// SetCurrentMode records a mode change the device made on its own, which
+// needs no command (mode-base.resource.ts, CurrentMode). The mode must be a
 // supported one, as the mode servers' currentMode$Changing reactor
 // asserts (ModeUtils.assertMode).
 //

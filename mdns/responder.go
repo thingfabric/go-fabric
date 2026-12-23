@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,12 +21,14 @@ import (
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // Responder is the production [Advertiser]: the module's own mDNS
 // responder on UDP/5353, modelled on matter.js's MdnsServer and
 // MdnsAdvertisement (packages/protocol/src/mdns/MdnsServer.ts,
-// packages/protocol/src/advertisement/mdns/ at 862ad75f).
+// packages/protocol/src/advertisement/mdns/ at effbe2151).
 //
 // For every published [Service] it holds the full record set — the
 // service-type enumeration PTRs, the service and subtype PTRs (`_L`, `_S`,
@@ -56,7 +57,7 @@ import (
 //
 // The host's A/AAAA records are published for the host name the module
 // owns — the MAC-derived default, matter.js's name on every platform
-// (MdnsServer.ts:80 `hostnameFor`, :608-610 `hostnameForMac` at db91886c).
+// (MdnsServer.ts:87 `hostnameFor`, :620-622 `hostnameForMac` at effbe2151).
 // A host name the OS responder owns is left to the OS: its address records
 // are not published or answered here. That is the [Responder.HostName]
 // override, always — with it nothing is looked up — and on macOS the OS
@@ -66,8 +67,8 @@ import (
 // verdict is taken at Publish, outside the lock, and again on every
 // interface change, when a moved host name is published on every
 // interface with the goodbyes of the old one, as matter.js chooses its
-// host name again on every interface change (MdnsServer.ts:40-43,
-// #publishChange :321-339 at db91886c). When mDNSResponder serves a
+// host name again on every interface change (MdnsServer.ts:44-47,
+// #publishChange :328-346 at effbe2151). When mDNSResponder serves a
 // different Bonjour name, the MAC-derived name and its own records apply.
 type Responder struct {
 	// InterfaceFilter decides which host interfaces are kept out of the
@@ -87,17 +88,16 @@ type Responder struct {
 
 	// log is the responder's logger, set by [Responder.SetLogger].
 	log atomic.Pointer[slog.Logger]
-	// observers are the [Responder.OnObserve] callbacks, observerCount
-	// their number (an event is built only while one listens), and
-	// observed the events of the current critical section, emitted by
-	// [Responder.unlock] once mu is released.
-	observers     observe.Listeners[ResponderEvent]
-	observerCount atomic.Int32
-	observed      []ResponderEvent
+	// observers are the [Responder.OnObserve] callbacks (an event is built
+	// only while one listens), and observed the events that wait for them;
+	// telling holds one call of tellObserved while there are any.
+	observers observe.Listeners[ResponderEvent]
+	observed  []ResponderEvent
+	telling   outbox.Queue
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
-	// random32, when set, replaces the schedule's jitter source (tests).
-	random32 func() uint32
+	// random, when set, replaces the schedule's jitter source (tests).
+	random func() float64
 	// policy, when set, replaces the process's host-name policy (tests);
 	// nil is defaultHostPolicy.
 	policy *hostNamePolicy
@@ -109,12 +109,11 @@ type Responder struct {
 	// closing is set when Close begins, before its goodbyes, so a goodbye
 	// that fails then logs at Debug (multicastMissedLocked), as matter.js
 	// sets #isClosing first (InterfaceResponder.ts:309 at effbe2151).
-	closing  bool
-	services map[string]*entry
-	// order is the publish order of the service keys — matter.js's
-	// generator Map iterates in insertion order.
-	order []string
-	links map[int]*linkRecords
+	closing bool
+	// services is in publish order; a replaced service keeps its place
+	// (MdnsServer.ts:149).
+	services ordered.Map[string, *entry]
+	links    map[int]*linkRecords
 	// linkStates is what peers may cache on each interface and its
 	// goodbye retry (publication.go).
 	linkStates map[int]*linkState
@@ -175,7 +174,7 @@ type wire interface {
 	// listing, handed down to every interface of a publication round, as
 	// matter.js lists the interfaces once per round and hands each
 	// responder its own (MdnsServer.ts #publishOnListedInterfaces and
-	// #listInterfaces, :248-275, :413-421 at db91886c).
+	// #listInterfaces, :261-291, :421-429 at effbe2151).
 	links() []link
 	// link is one interface's entry, the zero link for one not listed:
 	// the answer path's single interface.
@@ -183,10 +182,10 @@ type wire interface {
 	// multicast sends pkt to the mDNS groups on the interface, on the
 	// families it has an address of, and reports how far it reached with
 	// the failure of a family that refused it.
-	multicast(pkt []byte, l link) (reach, error)
+	multicast(pkt []byte, l link) (Reach, error)
 	// unicast sends pkt to dst through the interface and reports whether
 	// it left.
-	unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, error)
+	unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (Reach, error)
 }
 
 // link is one interface of a listing: its index and name, the addresses
@@ -217,7 +216,6 @@ func (l link) addrsFunc() func() []net.IP { return func() []net.IP { return l.ad
 func NewResponder() *Responder {
 	r := &Responder{
 		InterfaceFilter: DefaultInterfaceFilter,
-		services:        map[string]*entry{},
 		links:           map[int]*linkRecords{},
 		linkStates:      map[int]*linkState{},
 		answers:         newAnswerState(),
@@ -286,8 +284,8 @@ func (r *Responder) receive(buf []byte, ifIndex int, src *net.UDPAddr) {
 // replaces the registration in place and starts the schedule afresh, whose
 // first publication says goodbye to the records that left and announces
 // the new ones in one message — matter.js registers the new generator
-// under the service's name (MdnsServer.register, MdnsServer.ts:123-155 at
-// db91886c) and its broadcast carries the goodbyes
+// under the service's name (MdnsServer.register, MdnsServer.ts:130-162 at
+// effbe2151) and its broadcast carries the goodbyes
 // (InterfaceResponder.ts:271-302).
 //
 // The advertised addresses are the host's, chosen per interface by the
@@ -325,7 +323,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 	svc.Addresses = parseHostIPs(ips)
 	txt := svc.MarshalTXT()
 	fp := fingerprintOf(txt, svc, host, ips)
-	prev, replacing := r.services[key]
+	prev, replacing := r.services.Get(key)
 	if replacing {
 		if prev.fingerprint == fp {
 			prev.svc = svc
@@ -344,11 +342,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 		ownsHost:    r.ownsHostName(host),
 		fingerprint: fp,
 	}
-	r.services[key] = e
-	if !replacing {
-		// A Map keeps a replaced key's position (MdnsServer.ts:142).
-		r.order = append(r.order, key)
-	}
+	r.services.Set(key, e)
 	r.resetLocked()
 	r.startLocked(e, eventStartup)
 	return nil
@@ -379,11 +373,10 @@ func (r *Responder) hostPolicy() *hostNamePolicy {
 
 // removeLocked stops e's run, drops it and publishes the goodbyes of the
 // records no remaining service holds on every interface (MdnsServer.ts
-// #withdraw, :165-178 at db91886c). Caller holds r.mu.
+// #withdraw, :172-185 at effbe2151). Caller holds r.mu.
 func (r *Responder) removeLocked(e *entry) {
 	r.stopLocked(e)
-	delete(r.services, e.key)
-	r.order = slices.DeleteFunc(r.order, func(k string) bool { return k == e.key })
+	r.services.Delete(e.key)
 	r.resetLocked()
 	r.publishEverywhereLocked(nil, false)
 }
@@ -391,7 +384,7 @@ func (r *Responder) removeLocked(e *entry) {
 // resetLocked drops the cached record sets after the records changed; what
 // peers cache stays, as matter.js rebuilds an interface's view and keeps
 // its peer cache (InterfaceResponder.ts #currentView, :791-830 at
-// db91886c). Caller holds r.mu.
+// effbe2151). Caller holds r.mu.
 func (r *Responder) resetLocked() {
 	clear(r.links)
 }
@@ -403,7 +396,7 @@ func (r *Responder) Withdraw(_ context.Context, instanceName, serviceType string
 	defer r.follow()
 	r.mu.Lock()
 	defer r.unlock()
-	e, ok := r.services[noopKey(instanceName, serviceType)]
+	e, ok := r.services.Get(noopKey(instanceName, serviceType))
 	if !ok {
 		return fmt.Errorf("%w: %s/%s", ErrServiceNotFound, instanceName, serviceType)
 	}
@@ -415,9 +408,9 @@ func (r *Responder) Withdraw(_ context.Context, instanceName, serviceType string
 func (r *Responder) Active() []Service {
 	r.mu.Lock()
 	defer r.unlock()
-	out := make([]Service, 0, len(r.order))
-	for _, k := range r.order {
-		out = append(out, r.services[k].svc)
+	out := make([]Service, 0, r.services.Len())
+	for e := range r.services.Values() {
+		out = append(out, e.svc)
 	}
 	return out
 }
@@ -427,7 +420,7 @@ func (r *Responder) Active() []Service {
 // host that observed a link change (interface up, address assigned). The
 // interfaces' addresses are read again. It is matter.js
 // MdnsServer.broadcast with no service named: one publication per
-// interface (MdnsServer.ts:210-223 at db91886c). [Responder.CheckInterfaces]
+// interface (MdnsServer.ts:217-230 at effbe2151). [Responder.CheckInterfaces]
 // is the narrower call, which publishes only on the interfaces that
 // changed and repeats it a second later.
 func (r *Responder) TriggerReannounce(context.Context) {
@@ -443,13 +436,13 @@ func (r *Responder) TriggerReannounce(context.Context) {
 // ServiceConnected tells the responder that a client connection to the
 // service is established: its broadcast run ends, as matter.js's
 // DefaultBroadcastSchedule has broadcastAfterConnection Instant
-// (MdnsAdvertisement.ts:119-132, MdnsAdvertiser.ts:230-231 at db91886c).
+// (MdnsAdvertisement.ts:119-132, MdnsAdvertiser.ts:230-231 at effbe2151).
 // The service keeps answering queries. The node calls it for a fabric's
 // operational service when a CASE session opens (DeviceAdvertiser.ts:114-129).
 func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
-	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
+	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
 		r.stopLocked(e)
 	}
 }
@@ -457,11 +450,11 @@ func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 // ServiceDisconnected tells the responder that no client connection to the
 // service is left: the broadcast schedule runs again unless it runs
 // already — matter.js serviceDisconnected starts the "reconnect" event
-// (MdnsAdvertisement.ts:134-136, DeviceAdvertiser.ts:131-150 at db91886c).
+// (MdnsAdvertisement.ts:134-136, DeviceAdvertiser.ts:131-150 at effbe2151).
 func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
-	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
+	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
 		r.startLocked(e, eventReconnect)
 	}
 }
@@ -469,11 +462,11 @@ func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 // ServiceRetransmission tells the responder that a message to a client of
 // the service was retransmitted: one broadcast, unless a run is under way —
 // matter.js's "retransmit" event and its RetransmissionBroadcastSchedule
-// (DeviceAdvertiser.ts:164-172, MdnsAdvertiser.ts:234-242 at db91886c).
+// (DeviceAdvertiser.ts:164-172, MdnsAdvertiser.ts:234-242 at effbe2151).
 func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
-	if e, ok := r.services[noopKey(instanceName, serviceType)]; ok {
+	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
 		r.startLocked(e, eventRetransmit)
 	}
 }
@@ -502,15 +495,14 @@ func (r *Responder) Close() error {
 		return nil
 	}
 	r.closing = true
-	for _, k := range r.order {
-		r.stopLocked(r.services[k])
+	for e := range r.services.Values() {
+		r.stopLocked(e)
 	}
 	for _, t := range r.answers.truncated {
 		t.timer.Stop()
 	}
 	clear(r.answers.truncated)
-	clear(r.services)
-	r.order = nil
+	r.services.Clear()
 	r.resetLocked()
 	r.publishEverywhereLocked(nil, false)
 	r.stopAllGoodbyeRetriesLocked()

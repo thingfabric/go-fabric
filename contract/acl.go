@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package contract
 
@@ -27,8 +27,8 @@ type ACLEntry struct {
 	// [datatype.AuthModeGroup]. It is the auth
 	// mode a [Subject] carries, as connectedhomeip's access-control entry
 	// and its subject descriptor share one AuthMode
-	// (src/access/AccessControl.h:136, :142 and
-	// src/access/SubjectDescriptor.h:36 at 6170af84). [datatype.AuthModeNone]
+	// (src/access/AccessControl.h:136, AccessControl.h:142 and
+	// src/access/SubjectDescriptor.h:36 at 043d5633). [datatype.AuthModeNone]
 	// and [datatype.AuthModeInternal] name no entry. The constants are the
 	// wire values of AccessControlEntryAuthModeEnum (PASE 1, CASE 2,
 	// Group 3): an entry carries the wire number as it is, and neither a

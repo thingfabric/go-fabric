@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client
 
@@ -9,13 +9,14 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // The node's settings — matter.js NetworkClient.State's persisted fields
-// (behavior/system/network/NetworkClient.ts:497-538 at db91886c, all
+// (behavior/system/network/NetworkClient.ts:497-538 at effbe2151, all
 // quality N) — are the node's entry [entrySettings], one field each: the
 // place of matter.js's "network" behaviour context in ClientNodeStores.
 const (
@@ -26,7 +27,7 @@ const (
 	// settingCacheFabricFiltered is the cache's recorded fabric filter —
 	// ClientNodeStore's "fabricFiltered" key of its cache context
 	// (packages/node/src/storage/client/ClientNodeStore.ts:17, :88-97 at
-	// db91886c). It is written on its own ([Node.adoptFabricFilter]),
+	// effbe2151). It is written on its own ([Node.adoptFabricFilter]),
 	// never with the other settings.
 	settingCacheFabricFiltered uint32 = 4
 )
@@ -126,11 +127,11 @@ func encodeSubscribeOptions(o *SubscribeOptions) ([]byte, error) {
 	}
 	e.PutBool(tlv.ContextTag(2), o.NoFabricFilter)
 	e.PutBool(tlv.ContextTag(3), o.KeepSubscriptions)
-	if o.MinIntervalFloor != nil {
-		e.PutUint(tlv.ContextTag(4), uint64(o.MinIntervalFloor.Milliseconds())) //nolint:gosec // a bound is not negative
+	if d, given := o.MinIntervalFloor.Get(); given {
+		e.PutUint(tlv.ContextTag(4), uint64(d.Milliseconds())) //nolint:gosec // a bound is not negative
 	}
-	if o.MaxIntervalCeiling != nil {
-		e.PutUint(tlv.ContextTag(5), uint64(o.MaxIntervalCeiling.Milliseconds())) //nolint:gosec // a bound is not negative
+	if d, given := o.MaxIntervalCeiling.Get(); given {
+		e.PutUint(tlv.ContextTag(5), uint64(d.Milliseconds())) //nolint:gosec // a bound is not negative
 	}
 	_ = e.EndContainer()
 	return e.Bytes()
@@ -160,13 +161,18 @@ func decodeSubscribeOptions(n spec.Node) (*SubscribeOptions, error) {
 		spec.Bind(1, "events", false, &o.Events, spec.DecodeList(decodeEventPath)),
 		spec.Bind(2, "noFabricFilter", true, &o.NoFabricFilter, spec.DecodeBool),
 		spec.Bind(3, "keepSubscriptions", true, &o.KeepSubscriptions, spec.DecodeBool),
-		spec.Bind(4, "minIntervalFloor", false, &o.MinIntervalFloor, spec.DecodeOptional(decodeMillis)),
-		spec.Bind(5, "maxIntervalCeiling", false, &o.MaxIntervalCeiling, spec.DecodeOptional(decodeMillis)),
+		spec.Bind(4, "minIntervalFloor", false, &o.MinIntervalFloor, decodeInterval),
+		spec.Bind(5, "maxIntervalCeiling", false, &o.MaxIntervalCeiling, decodeInterval),
 	)
 	if err != nil {
 		return nil, err
 	}
 	return o, nil
+}
+
+func decodeInterval(n spec.Node) (peer.Setting[time.Duration], error) {
+	d, err := decodeMillis(n)
+	return Interval(d), err
 }
 
 func decodeMillis(n spec.Node) (time.Duration, error) {
@@ -242,17 +248,6 @@ func (o *SubscribeOptions) clone() *SubscribeOptions {
 	}
 	if o.Events != nil {
 		c.Events = slices.Clone(o.Events)
-	}
-	// The interval bounds are pointers: the copy gets its own, so a write
-	// through the caller's pointer changes neither the stored setting nor
-	// a clone handed out (review II, R2-P6-api-2356).
-	if o.MinIntervalFloor != nil {
-		v := *o.MinIntervalFloor
-		c.MinIntervalFloor = &v
-	}
-	if o.MaxIntervalCeiling != nil {
-		v := *o.MaxIntervalCeiling
-		c.MaxIntervalCeiling = &v
 	}
 	return &c
 }

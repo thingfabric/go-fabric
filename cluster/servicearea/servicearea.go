@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package servicearea contains the Matter ServiceArea cluster server
 // (0x0150): the areas a robotic vacuum cleaner (or any device that serves
@@ -9,13 +9,13 @@
 // The cluster's identity is its generated definition
 // (cluster/spec/servicearea, ADR 0013): ids, revision, the structs and
 // their codecs, the enums, the feature-dependent attribute list, the
-// privileges and the write answers. The rules are matter.js's
-// ServiceAreaBaseServer (packages/node/src/behaviors/service-area/
-// ServiceAreaServer.ts), ported onto a hand-written server the way
-// cluster/opstate ports OperationalStateServer: the server holds the
+// privileges and the write answers. The rules are those of matter.js
+// packages/node/src/behaviors/service-area/ServiceAreaServer.ts
+// (ServiceAreaBaseServer) in a hand-written server, the way
+// cluster/opstate has OperationalStateServer's: the server holds the
 // state, and every setter enforces what that server's reactors enforce —
 //
-//   - SupportedMaps: MapID and Name unique (#assertSupportedMaps :75-92);
+//   - SupportedMaps: MapID and Name unique (#assertSupportedMaps, ServiceAreaServer.ts:75-92);
 //   - SupportedAreas: AreaID unique; an area has LocationInfo or
 //     LandmarkInfo, and a LocationInfo is not empty; no two areas of one
 //     map with equal AreaInfo; with SupportedMaps non-empty no area has a
@@ -31,27 +31,27 @@
 // ValidationError. Each value is also held to the definition's own type
 // and constraint (list lengths, string lengths).
 //
-// SelectAreas answers as matter.js's selectAreas does (:196-213): every
-// requested area must be supported (UnsupportedArea otherwise,
-// assertSelectServiceArea :215-236), duplicates are dropped, and on
-// Success SelectedAreas becomes the selection and — with Progress served
-// and a non-empty selection — Progress lists every selected area as
-// Pending. The device-side decision matter.js leaves to the
-// assertSelectServiceArea extension point (InvalidInMode, InvalidSet) is
-// the host's [sa.Selector], asked after the default checks passed, as
-// matter.js's own CHIP test device does (support/chip-testing/src/cluster/
-// TestServiceAreaServer.ts selectAreas).
+// SelectAreas answers as matter.js's selectAreas does
+// (ServiceAreaServer.ts:196-213): every requested area must be supported
+// (UnsupportedArea otherwise, assertSelectServiceArea :215-236), duplicates
+// are dropped, and on Success SelectedAreas becomes the selection and — with
+// Progress served and a non-empty selection — Progress lists every selected
+// area as Pending. The device-side decision matter.js leaves to the
+// assertSelectServiceArea extension point (InvalidInMode, InvalidSet) is the
+// host's [sa.Selector], asked after the default checks passed, as matter.js's
+// own CHIP test device does
+// (support/chip-testing/src/cluster/TestServiceAreaServer.ts selectAreas).
 //
 // SkipArea is optional ("[CurrentArea | Progress]"); matter.js implements
-// only its default validation (assertSkipServiceArea :238-255:
-// InvalidAreaList with nothing selected, InvalidSkippedArea for an area
-// not selected) and leaves the rest to the device, here the host's
-// [sa.Skipper].
+// only its default validation (assertSkipServiceArea,
+// ServiceAreaServer.ts:238-255: InvalidAreaList with nothing selected,
+// InvalidSkippedArea for an area not selected) and leaves the rest to the
+// device, here the host's [sa.Skipper].
 //
-// EstimatedEndTime has quality Q; its reports follow the shouldEmit
-// matter.js installs (initialize :57-71): at once when it changes to or
-// from null or 0 or when it decreases, otherwise through the quiet
-// throttle ([cluster.Quieter]).
+// EstimatedEndTime has quality Q; its reports follow the shouldEmit matter.js
+// installs (initialize, ServiceAreaServer.ts:57-71): a decrease and a change
+// from or to 0 or null go out at once, the others through the quiet throttle
+// ([cluster.Quieter]).
 package servicearea
 
 import (
@@ -60,12 +60,12 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/moved"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -133,13 +133,6 @@ type Server struct {
 	held   specserver.SelfHeld
 	events specserver.Events
 	veto   specserver.WriteVeto
-	// commands counts the commands whose handlers run: the changes made
-	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, which take no context. A count, not a flag, so a
-	// command that ends does not clear another's (R2-P6-conc-1509); a host
-	// setter on another goroutine while a command runs is still counted
-	// as the command's.
-	commands atomic.Int32
 	// op serialises the server's own SelectAreas and SkipArea from the
 	// check to the store, so the stored selection is the one the
 	// Selector took last (R2-C2-conc-1554). The host setters do not take
@@ -152,7 +145,8 @@ type Server struct {
 	skipper  sa.Skipper
 	quiet    *cluster.Quieter
 
-	// mu guards areas, current, endTime, maps, progress and selected.
+	// mu guards areas, current, endOrigin, endTime, maps, progress and
+	// selected.
 	mu       sync.Mutex
 	areas    []sa.AreaStruct
 	maps     []sa.MapStruct
@@ -160,6 +154,8 @@ type Server struct {
 	current  *uint32
 	endTime  *uint32
 	progress []sa.ProgressStruct
+	// endOrigin is the origin of endTime.
+	endOrigin contract.Origin
 }
 
 // Compile-time assertions.
@@ -170,8 +166,9 @@ var (
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
-// New builds a ServiceArea server and holds its initial state to the
-// rules, in the order matter.js's initialize checks them (:37-52).
+// New builds a ServiceArea server and holds its initial state to the rules,
+// in the order matter.js's initialize checks them
+// (ServiceAreaServer.ts:37-52).
 func New(cfg Config) (*Server, error) {
 	if cfg.Selector == nil {
 		return nil, ErrNoSelector
@@ -203,7 +200,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("servicearea: %w", err)
 	}
 	s.Elements, s.held = srv.Elements, specserver.NewSelfHeld(srv)
-	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) { s.reported(ctx, sa.AttrEstimatedEndTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: s.reportEndTime, Clock: cfg.Clock}
 	if len(cfg.SupportedMaps) > 0 && !s.Serves(sa.AttrSupportedMaps) {
 		return nil, fmt.Errorf("%w: SupportedMaps without MAPS", ErrConfig)
 	}
@@ -257,7 +254,7 @@ func (s *Server) checkValue(attrID datatype.AttributeID, v any) error {
 	return nil
 }
 
-// checkMaps is matter.js #assertSupportedMaps (:75-92).
+// checkMaps is matter.js #assertSupportedMaps (ServiceAreaServer.ts:75-92).
 func (s *Server) checkMaps(maps []sa.MapStruct) error {
 	if err := s.checkValue(sa.AttrSupportedMaps, spec.List[sa.MapStruct](maps)); err != nil {
 		return err
@@ -276,8 +273,8 @@ func (s *Server) checkMaps(maps []sa.MapStruct) error {
 	return nil
 }
 
-// checkAreas is matter.js #assertSupportedAreas (:94-147), against the
-// maps the server holds.
+// checkAreas is matter.js #assertSupportedAreas
+// (ServiceAreaServer.ts:94-147), against the maps the server holds.
 func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 	if err := s.checkValue(sa.AttrSupportedAreas, spec.List[sa.AreaStruct](areas)); err != nil {
 		return err
@@ -292,10 +289,10 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		}
 		loc, land := a.AreaInfo.LocationInfo, a.AreaInfo.LandmarkInfo
 		if loc.Null && land.Null {
-			return invalid("Area %d has no location or landmark info", a.AreaId)
+			return invalid("area %d has neither LocationInfo nor LandmarkInfo", a.AreaId)
 		}
 		if !loc.Null && loc.Value.LocationName == "" && loc.Value.FloorNumber.Null && loc.Value.AreaType.Null && land.Null {
-			return invalid("Area %d has no location info", a.AreaId)
+			return invalid("the LocationInfo of area %d is empty", a.AreaId)
 		}
 		ids[a.AreaId] = true
 	}
@@ -311,7 +308,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 				continue
 			}
 			if sameAreaInfo(a.AreaInfo, other.AreaInfo) {
-				return invalid("Areas must have a unique AreaInfo field, but area %d and area %d are equal", a.AreaId, other.AreaId)
+				return invalid("areas %d and %d have the same AreaInfo", a.AreaId, other.AreaId)
 			}
 		}
 	}
@@ -321,20 +318,20 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 	}
 	if len(s.maps) > 0 {
 		if nullMap {
-			return invalid("Areas must not have a null mapId when supportedMaps is defined")
+			return invalid("an area without a MapID beside SupportedMaps")
 		}
 		// Each MapID names a SupportedMaps entry, as connectedhomeip
-		// requires ("mapID SHALL be the ID of an entry from the
-		// SupportedMaps attribute", ServiceAreaCluster.cpp:506-512 at
+		// requires (Application Cluster §1.17.5.4.2,
+		// ServiceAreaCluster.cpp:506-512 at
 		// 043d5633); matter.js judges null or not null only
-		// (ServiceAreaServer.ts:137-143 at db91886c; R2-P6-fsm-1593).
+		// (ServiceAreaServer.ts:137-143 at effbe2151; R2-P6-fsm-1593).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
-				return invalid("Area %d's MapID %d is not in the supported maps list", a.AreaId, a.MapId.Value)
+				return invalid("area %d is on map %d, which SupportedMaps lacks", a.AreaId, a.MapId.Value)
 			}
 		}
 	} else if !nullMap || distinct > 1 {
-		return invalid("Areas must have a null mapId when supportedMaps is empty")
+		return invalid("an area with a MapID, but SupportedMaps is empty")
 	}
 	return nil
 }
@@ -386,14 +383,14 @@ func (s *Server) supported(id uint32) bool {
 	return slices.ContainsFunc(s.areas, func(a sa.AreaStruct) bool { return a.AreaId == id })
 }
 
-// checkSelected is matter.js #assertSelectedAreas (:149-160).
-// SelectedAreas is a list[uint32] without a length constraint ("desc"):
-// the definition adds nothing to check.
+// checkSelected is matter.js #assertSelectedAreas
+// (ServiceAreaServer.ts:149-160). SelectedAreas is a list[uint32] without a
+// length constraint ("desc"): the definition adds nothing to check.
 func (s *Server) checkSelected(ids []uint32) error {
 	seen := map[uint32]bool{}
 	for _, id := range ids {
 		if !s.supported(id) {
-			return invalid("AreaID %d is not in the supported areas list", id)
+			return invalid("SupportedAreas has no AreaID %d", id)
 		}
 		if seen[id] {
 			return invalid("AreaID %d is not unique", id)
@@ -403,16 +400,17 @@ func (s *Server) checkSelected(ids []uint32) error {
 	return nil
 }
 
-// checkCurrent is matter.js #assertCurrentArea (:162-172), less the
-// EstimatedEndTime reset the setter applies.
+// checkCurrent is matter.js #assertCurrentArea
+// (ServiceAreaServer.ts:162-172), less the EstimatedEndTime reset the setter
+// applies.
 func (s *Server) checkCurrent(id *uint32) error {
 	if id != nil && !s.supported(*id) {
-		return invalid("AreaID %d is not in the supported areas list", *id)
+		return invalid("SupportedAreas has no AreaID %d", *id)
 	}
 	return nil
 }
 
-// checkProgress is matter.js #assertProgress (:174-185).
+// checkProgress is matter.js #assertProgress (ServiceAreaServer.ts:174-185).
 func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
 	if err := s.checkValue(sa.AttrProgress, spec.List[sa.ProgressStruct](progress)); err != nil {
 		return err
@@ -424,7 +422,7 @@ func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
 		}
 		seen[p.AreaId] = true
 		if !s.supported(p.AreaId) {
-			return invalid("AreaID %d is not in the supported areas list", p.AreaId)
+			return invalid("SupportedAreas has no AreaID %d", p.AreaId)
 		}
 	}
 	return nil
@@ -434,41 +432,34 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// changed bumps the data version and reports attrIDs: a change a command
-// makes is the command's, any other the device's own. Inside a host set
-// (tx collects, internal/changetx) the version advances once, and the
-// listeners are told once, when the set closes tx; nil outside one. The
-// listeners see ctx.
-func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+// changed bumps the data version and reports attrIDs, made by origin. Inside
+// a host set (tx collects, internal/changetx) the version advances once, and
+// the listeners are told once, when the set closes tx; nil outside one. The
+// listeners see ctx, without the command it may have been handed out for.
+func (s *Server) changed(ctx context.Context, origin contract.Origin, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+	if len(attrIDs) == 0 {
+		return
+	}
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.NotifyFrom(ctx, s.origin(), attrIDs...)
+	tx.NotifyFrom(hostcall.PastCommand(ctx), origin, attrIDs...)
 }
 
 // bump advances the data version once.
 func (s *Server) bump() { s.tracker().Bump() }
 
-// reported is the wire report of a quieter attribute when its throttle
-// emits: the report listeners are told. The data version advanced, and the
-// change listeners were told, when the change happened
-// ([Server.SetEstimatedEndTime]): EstimatedEndTime is ordinary state in
-// matter.js, whose commit advances the version
-// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
-// calls advanceVersionFor, Datasource.ts:845-854), which ServiceAreaServer
-// declares none of. ctx is the reported change's ([cluster.Quieter.Report]).
-func (s *Server) reported(ctx context.Context, attrIDs ...datatype.AttributeID) {
-	s.ReportFrom(ctx, s.origin(), attrIDs...)
-}
-
-// origin is where the change being reported comes from: a command's
-// while it runs, the device's own otherwise.
-func (s *Server) origin() contract.Origin {
-	if s.commands.Load() > 0 {
-		return contract.OriginCommand
-	}
-	return contract.OriginHostSet
+// reportEndTime is the wire report of EstimatedEndTime when its throttle
+// emits: the report listeners are told, of the origin of the change the
+// report is of. The data version advanced, and the change listeners were
+// told, when the change happened ([Server.SetEstimatedEndTime]):
+// EstimatedEndTime is ordinary state in matter.js, whose commit advances the
+// version (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
+// at effbe2151). ctx is the reported change's ([cluster.Quieter.Report]).
+func (s *Server) reportEndTime(ctx context.Context) {
+	s.mu.Lock()
+	origin := s.endOrigin
+	s.mu.Unlock()
+	s.ReportFrom(ctx, origin, sa.AttrEstimatedEndTime)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -546,11 +537,16 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 }
 
 // MatterInvoke carries out SelectAreas and SkipArea; a host handler
-// registered with [Server.Handle] takes the command instead.
+// registered with [Server.Handle] takes the command instead. What the
+// device sets on the server with the context it gets here is the command's
+// change; a set with another context is the host's own, also while the
+// command runs.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("servicearea: command 0x%02X is not supported", cmdID)
 	}
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
@@ -559,8 +555,6 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
-	s.commands.Add(1)
-	defer s.commands.Add(-1)
 	if cmdID == sa.CmdSelectAreas {
 		req, ok := request[sa.SelectAreasRequest](fields)
 		if !ok {
@@ -590,7 +584,7 @@ func request[T any](fields any) (T, bool) {
 	return zero, false
 }
 
-// selectAreas is matter.js's selectAreas (:196-213) with
+// selectAreas is matter.js's selectAreas (ServiceAreaServer.ts:196-213) with
 // assertSelectServiceArea (:215-236) and the host's decision.
 func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error) {
 	s.mu.Lock()
@@ -600,7 +594,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			s.mu.Unlock()
 			return sa.SelectAreasResponse{
 				Status:     sa.SelectAreasStatusUnsupportedArea,
-				StatusText: fmt.Sprintf("AreaID %d is not in the supported areas list", id),
+				StatusText: fmt.Sprintf("SupportedAreas has no AreaID %d", id),
 			}, nil
 		}
 		if !slices.Contains(validated, id) {
@@ -615,7 +609,6 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	if status != sa.SelectAreasStatusSuccess {
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
-	changed := []datatype.AttributeID{sa.AttrSelectedAreas}
 	s.mu.Lock()
 	// The host's setters take no command lock: re-check the selection on
 	// the areas as they are after the port, so a selection never names an
@@ -625,10 +618,11 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			s.mu.Unlock()
 			return sa.SelectAreasResponse{
 				Status:     sa.SelectAreasStatusUnsupportedArea,
-				StatusText: fmt.Sprintf("AreaID %d left the supported areas list while the device took the selection", id),
+				StatusText: fmt.Sprintf("AreaID %d left SupportedAreas while the device took the selection", id),
 			}, nil
 		}
 	}
+	before := s.observedLocked()
 	s.selected = validated
 	if s.Serves(sa.AttrProgress) && len(validated) > 0 {
 		progress := make([]sa.ProgressStruct, 0, len(validated))
@@ -636,15 +630,15 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 			progress = append(progress, sa.ProgressStruct{AreaId: id, Status: sa.OperationalStatusPending})
 		}
 		s.progress = progress
-		changed = append(changed, sa.AttrProgress)
 	}
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, changed...)
+	s.changed(ctx, contract.OriginCommand, nil, changed...)
 	return sa.SelectAreasResponse{Status: sa.SelectAreasStatusSuccess, StatusText: text}, nil
 }
 
-// skipArea is matter.js's assertSkipServiceArea (:238-255), then the
-// host's Skipper.
+// skipArea is matter.js's assertSkipServiceArea
+// (ServiceAreaServer.ts:238-255), then the host's Skipper.
 func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 	s.mu.Lock()
 	none, selected := len(s.selected) == 0, slices.Contains(s.selected, area)
@@ -655,7 +649,7 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 	case !selected:
 		return sa.SkipAreaResponse{
 			Status:     sa.SkipAreaStatusInvalidSkippedArea,
-			StatusText: fmt.Sprintf("AreaID %d is not in the selected areas list", area),
+			StatusText: fmt.Sprintf("SelectedAreas has no AreaID %d", area),
 		}, nil
 	}
 	status, text, err := s.skipper.SkipArea(ctx, area)
@@ -673,15 +667,17 @@ func (s *Server) skipArea(ctx context.Context, area uint32) (any, error) {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	if err := s.checkAreas(areas); err != nil {
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.areas = slices.Clone(areas)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrSupportedAreas)
+	s.changed(ctx, origin, nil, changed...)
 	return nil
 }
 
@@ -703,7 +699,7 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	if !s.Serves(sa.AttrSupportedMaps) {
 		return fmt.Errorf("%w: SupportedMaps needs MAPS", ErrConfig)
 	}
@@ -718,13 +714,14 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 			gone = append(gone, a.AreaId)
 		}
 	}
-	changed := []datatype.AttributeID{sa.AttrSupportedMaps}
+	before := s.observedLocked()
 	for _, id := range gone {
-		changed = append(changed, s.removeAreaLocked(id)...)
+		s.removeAreaLocked(id)
 	}
 	s.maps = slices.Clone(maps)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.report(ctx, changed)
+	s.report(ctx, origin, changed)
 	return nil
 }
 
@@ -736,15 +733,17 @@ func (s *Server) SetSupportedMaps(ctx context.Context, maps []sa.MapStruct) erro
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	if err := s.checkSelected(ids); err != nil {
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.selected = slices.Clone(ids)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrSelectedAreas)
+	s.changed(ctx, origin, nil, changed...)
 	return nil
 }
 
@@ -756,7 +755,7 @@ func (s *Server) SetSelectedAreas(ctx context.Context, ids []uint32) error {
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	if !s.Serves(sa.AttrCurrentArea) {
 		return fmt.Errorf("%w: CurrentArea is not served", ErrConfig)
 	}
@@ -765,11 +764,13 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.current = clonePtr(id)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrCurrentArea)
+	s.changed(ctx, origin, nil, changed...)
 	if id == nil && s.Serves(sa.AttrEstimatedEndTime) {
-		return s.SetEstimatedEndTime(ctx, nil)
+		return s.setEstimatedEndTime(ctx, origin, nil, nil)
 	}
 	return nil
 }
@@ -787,12 +788,13 @@ func (s *Server) SetCurrentArea(ctx context.Context, id *uint32) error {
 // abortable. A report the throttle defers goes out under it as
 // well.
 func (s *Server) SetEstimatedEndTime(ctx context.Context, t *uint32) error {
-	return s.setEstimatedEndTime(hostcall.Enter(ctx), nil, t)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setEstimatedEndTime(ctx, origin, nil, t)
 }
 
 // setEstimatedEndTime is [Server.SetEstimatedEndTime] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setEstimatedEndTime(ctx context.Context, tx *changetx.Tx, t *uint32) error {
+func (s *Server) setEstimatedEndTime(ctx context.Context, origin contract.Origin, tx *changetx.Tx, t *uint32) error {
 	if !s.Serves(sa.AttrEstimatedEndTime) {
 		return fmt.Errorf("%w: EstimatedEndTime is not served", ErrConfig)
 	}
@@ -802,12 +804,12 @@ func (s *Server) setEstimatedEndTime(ctx context.Context, tx *changetx.Tx, t *ui
 		s.mu.Unlock()
 		return nil
 	}
-	s.endTime = clonePtr(t)
+	s.endTime, s.endOrigin = clonePtr(t), origin
 	s.mu.Unlock()
 	now := old == nil || *old == 0 || t == nil || *t == 0 || *t < *old
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.ChangedFrom(ctx, s.origin(), sa.AttrEstimatedEndTime)
+	tx.ChangedFrom(ctx, origin, sa.AttrEstimatedEndTime)
 	// Quieter reports at once for a change from or to null; "now" covers
 	// 0 and a decrease as well.
 	tx.After(func() { s.quiet.Changed(ctx, now, t == nil) })
@@ -822,7 +824,7 @@ func (s *Server) setEstimatedEndTime(ctx context.Context, tx *changetx.Tx, t *ui
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) error {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	if !s.Serves(sa.AttrProgress) {
 		return fmt.Errorf("%w: Progress needs PROG", ErrConfig)
 	}
@@ -831,54 +833,66 @@ func (s *Server) SetProgress(ctx context.Context, progress []sa.ProgressStruct) 
 		s.mu.Unlock()
 		return err
 	}
+	before := s.observedLocked()
 	s.progress = deepcopy.Each(progress)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.changed(ctx, nil, sa.AttrProgress)
+	s.changed(ctx, origin, nil, changed...)
 	return nil
 }
 
-// RemoveSupportedAreasEntry removes an area and everything that names it:
-// it leaves SelectedAreas and Progress, and CurrentArea becomes null when
-// it was the area — matter.js removeSupportedAreasEntry (:257-270).
+// RemoveSupportedAreasEntry removes an area and everything that names it: it
+// leaves SelectedAreas and Progress, and CurrentArea becomes null when it was
+// the area — matter.js removeSupportedAreasEntry
+// (ServiceAreaServer.ts:257-270).
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) RemoveSupportedAreasEntry(ctx context.Context, areaID uint32) {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	if len(s.areas) == 0 {
 		s.mu.Unlock()
 		return
 	}
-	changed := s.removeAreaLocked(areaID)
+	before := s.observedLocked()
+	s.removeAreaLocked(areaID)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.report(ctx, changed)
+	s.report(ctx, origin, changed)
 }
 
-func (s *Server) removeAreaLocked(areaID uint32) []datatype.AttributeID {
-	changed := []datatype.AttributeID{sa.AttrSupportedAreas, sa.AttrSelectedAreas}
+// observedLocked is what the server reports a change of at once. Caller
+// holds s.mu; every setter replaces a list, none writes into one.
+func (s *Server) observedLocked() moved.State {
+	return moved.State{
+		{ID: sa.AttrSupportedAreas, V: s.areas},
+		{ID: sa.AttrSupportedMaps, V: s.maps},
+		{ID: sa.AttrSelectedAreas, V: s.selected},
+		{ID: sa.AttrCurrentArea, V: s.current},
+		{ID: sa.AttrProgress, V: s.progress},
+	}
+}
+
+func (s *Server) removeAreaLocked(areaID uint32) {
 	s.selected = slices.DeleteFunc(slices.Clone(s.selected), func(id uint32) bool { return id == areaID })
 	if s.current != nil && *s.current == areaID {
 		s.current = nil
-		changed = append(changed, sa.AttrCurrentArea)
 	}
 	if s.Serves(sa.AttrProgress) {
 		s.progress = slices.DeleteFunc(slices.Clone(s.progress), func(p sa.ProgressStruct) bool { return p.AreaId == areaID })
-		changed = append(changed, sa.AttrProgress)
 	}
 	s.areas = slices.DeleteFunc(slices.Clone(s.areas), func(a sa.AreaStruct) bool { return a.AreaId == areaID })
-	return changed
 }
 
 // report sends one report for the attributes a removal touched, and the
 // EstimatedEndTime reset a null CurrentArea brings, under ctx.
-func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
-	slices.Sort(changed)
-	s.changed(ctx, nil, slices.Compact(changed)...)
+func (s *Server) report(ctx context.Context, origin contract.Origin, changed []datatype.AttributeID) {
+	s.changed(ctx, origin, nil, changed...)
 	if slices.Contains(changed, sa.AttrCurrentArea) && s.Serves(sa.AttrEstimatedEndTime) {
-		_ = s.SetEstimatedEndTime(ctx, nil) // served: checked above
+		_ = s.setEstimatedEndTime(ctx, origin, nil, nil) // served: checked above
 	}
 }
 
@@ -887,34 +901,34 @@ func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
 // removed map (ServiceAreaCluster.cpp:970-995 at 043d5633), so no area
 // names a map that is gone (R2-P6-fsm-1593). matter.js removes the first
 // one only (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at
-// db91886c).
+// effbe2151).
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
 // and the change listeners see the entered context. The call is not
 // abortable.
 func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
-	ctx = hostcall.Enter(ctx)
+	ctx, origin := changetx.EnterHost(ctx, s)
 	s.mu.Lock()
 	idx := slices.IndexFunc(s.maps, func(m sa.MapStruct) bool { return m.MapId == mapID })
 	if idx < 0 {
 		s.mu.Unlock()
 		return
 	}
-	var changed []datatype.AttributeID
 	var onMap []uint32
 	for _, a := range s.areas {
 		if !a.MapId.Null && a.MapId.Value == mapID {
 			onMap = append(onMap, a.AreaId)
 		}
 	}
+	before := s.observedLocked()
 	for _, id := range onMap {
-		changed = append(changed, s.removeAreaLocked(id)...)
+		s.removeAreaLocked(id)
 	}
 	s.maps = slices.Delete(slices.Clone(s.maps), idx, idx+1)
-	changed = append(changed, sa.AttrSupportedMaps)
+	changed := s.observedLocked().Since(before)
 	s.mu.Unlock()
-	s.report(ctx, changed)
+	s.report(ctx, origin, changed)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).
@@ -925,7 +939,7 @@ var _ sa.Host = (*Server)(nil)
 // EstimatedEndTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go. matter.js stops a behaviour's timers on dispose
-// (SwitchServer.ts:379-384 at db91886c is the pattern; W3-club2-02).
+// (SwitchServer.ts:379-384 at effbe2151 is the pattern; W3-club2-02).
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.quiet.Stop()
 	return nil

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/peer/PeerAddressMonitor.ts (matter.js) — pin lifts are followed function by function.
 
 package peer
 
@@ -29,7 +31,7 @@ const (
 	// (a subscription timed out, say): the probe cooldown is reset, the
 	// current address is probed, then the other discovered ones. matter.js
 	// probes the current address only (PeerAddressMonitor.ts:105-106 at
-	// db91886c); walking the alternates is this module's
+	// effbe2151); walking the alternates is this module's
 	// (BD-Matter-SuspectProbeWalksAlternates).
 	ReasonSessionSuspect
 )
@@ -41,12 +43,14 @@ func (r ReachabilityReason) String() string {
 	return "address-change"
 }
 
-// monitor follows a peer's discovered addresses and probes the session
-// when its address leaves them — matter.js PeerAddressMonitor
-// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at db91886c),
-// the ICD branch (:143-172) included. Unlike matter.js, a session-suspect
-// run walks the discovered alternates too (ReasonSessionSuspect), and both
-// runs walk them with the proven host's addresses first (orderForPeer).
+// monitor watches whether the session's address is still one of the peer's:
+// when discovery no longer names it, or the session looks dead, the peer is
+// probed, and the session moves to an address that answers or is given up.
+// matter.js's PeerAddressMonitor does the same
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at effbe2151).
+// Unlike it, a session-suspect run walks the discovered alternates too
+// (ReasonSessionSuspect), and both runs walk them with the proven host's
+// addresses first (orderForPeer).
 type monitor struct {
 	p     *Peer
 	delay time.Duration
@@ -121,7 +125,7 @@ func (m *monitor) schedule() {
 	})
 }
 
-// stop stops the timer; a run in flight goes on (:86-91).
+// stop stops the timer; a run in flight goes on.
 func (m *monitor) stop() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -130,8 +134,8 @@ func (m *monitor) stop() {
 	}
 }
 
-// close stops the timer and waits for a run in flight (:93-100); the
-// peer's context has ended, so the run unwinds promptly.
+// close stops the timer for good and waits for a run in flight; the peer's
+// context has ended, so the run unwinds promptly.
 func (m *monitor) close() {
 	m.mu.Lock()
 	m.closed = true
@@ -146,7 +150,8 @@ func (m *monitor) close() {
 }
 
 // verify runs the verification or joins the one in flight; only an
-// address-change run re-arms the timer afterwards (:102-127).
+// address-change run re-arms the timer afterwards: a change that came
+// meanwhile is looked at then.
 //
 // A session-suspect check never takes an address-change run's result,
 // which may come without any probe (the address still discovered, or
@@ -154,7 +159,7 @@ func (m *monitor) close() {
 // session-suspect one. Runs of one reason coalesce, and an address-change
 // check joins a suspect run, which always probes. Ahead of matter.js,
 // which hands every caller the run in flight whatever its reason
-// (PeerAddressMonitor.ts:111-112, :122 at db91886c); the rule is this
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:110-127 at effbe2151); the rule is this
 // module's (review II, R2-P6-conc-2111).
 func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, error) {
 	m.mu.Lock()
@@ -193,9 +198,9 @@ func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, 
 	}
 }
 
-// run is one verification (PeerAddressMonitor.ts:129-267). The
-// subscription close after a migration (:244-246) is the set's
-// [Set.OnSessionMigrated] event.
+// run is one verification; true means that the session is usable. A session
+// that moved is told as [Set.OnSessionMigrated], whose observer renews the
+// subscriptions: the peer would go on reporting to where it knew us.
 func (m *monitor) run(reason ReachabilityReason) bool {
 	p := m.p
 	ctx := p.ctx
@@ -205,10 +210,11 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	if s.Transport() == route.TransportTCP {
 		// A TCP session is evicted when its connection drops: probing is
-		// moot (PeerAddressMonitor.ts:137-141 at db91886c).
+		// moot (PeerAddressMonitor.ts:137-141 at effbe2151).
 		return true
 	}
 	current := s.Route().AddrPort()
+	current = netip.AddrPortFrom(named(current.Addr()), current.Port())
 	discovered := unicastDestinations(p.service.Addresses())
 	log := p.log.With(slog.String("reason", reason.String()), slog.String("address", current.String()))
 	if p.icdAwaited() {
@@ -277,8 +283,8 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 //
 // Both reasons walk the alternates, the proven host's addresses first,
 // as the connection tries them (orderForPeer). matter.js walks them on
-// an address change only; a session-suspect probe stays on the current
-// address (PeerAddressMonitor.ts:219-221 at db91886c). Here a suspect
+// an address change only
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:219-221 at effbe2151). Here a suspect
 // session is migrated to an alternate that answers before it is given
 // up: the reconnect that follows HandlePeerLoss costs a Thread node a
 // minute or more (issue 478), a probe one small exchange per address.
@@ -324,8 +330,8 @@ func probeNetworkOf(p *Peer) (*NetworkProfile, time.Duration) {
 	return network, margin
 }
 
-// cooldownLocked is the current probe cooldown: the Fibonacci position or
-// the minimum (:269-272).
+// cooldownLocked is how long after the last sign of life an address change
+// leads to no probe.
 func (m *monitor) cooldownLocked() time.Duration {
 	if m.fibCurr != 0 {
 		return m.fibCurr
@@ -333,8 +339,10 @@ func (m *monitor) cooldownLocked() time.Duration {
 	return m.min
 }
 
-// advanceBackoff steps the Fibonacci cooldown: first (min, min), then
-// prev+curr capped at the maximum (:274-286).
+// advanceBackoff lengthens the cooldown after a probe that was answered: the
+// minimum twice, then each the sum of the two before it, up to the maximum.
+// An address that keeps leaving discovery and keeps answering is asked less
+// and less.
 func (m *monitor) advanceBackoff() time.Duration {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -346,7 +354,8 @@ func (m *monitor) advanceBackoff() time.Duration {
 	return m.fibCurr
 }
 
-// resetBackoff drops the accumulated trust (:288-292).
+// resetBackoff forgets the answered probes: the next address change is probed
+// at once.
 func (m *monitor) resetBackoff() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -371,12 +380,12 @@ func unicastDestinations(discovered []discovery.Address) []discovery.Address {
 	return out
 }
 
-// adoptICDAddress is the monitor's ICD branch. A sleeping LIT ICD does not
-// answer a probe, and a failed probe would close a healthy session: it is
-// never probed. When its address left mDNS a discovered one is adopted on
-// trust, the session's IP family preferred, since the other family cannot
-// be ruled out without a probe. Mirrors PeerAddressMonitor.ts:143-172
-// (Core §4.12.2.1).
+// adoptICDAddress stands in for the probes of a LIT ICD that sleeps: silence
+// from it means nothing, and would end a session that is well. When discovery
+// no longer names the session's address, the session moves to a discovered
+// one unasked, of the same IP family if there is one, because that family
+// worked (packages/protocol/src/peer/PeerAddressMonitor.ts:143-172 at
+// effbe2151).
 func adoptICDAddress(p *Peer, s *exchange.Session, current netip.AddrPort, discovered []discovery.Address, log *slog.Logger) {
 	if len(discovered) == 0 {
 		return

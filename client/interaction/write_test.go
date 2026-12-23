@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package interaction_test
 
@@ -66,7 +66,7 @@ func writeResponse(t *testing.T, statuses ...im.AttributeStatus) []byte {
 // TestWrite: the WriteRequest's shape (TlvWriteRequest: not timed, the
 // DataVersion, MoreChunkedMessages false, the revision), the statuses of
 // the WriteResponse with their ListIndex and cluster status, and
-// WriteStatuses.Err (WriteResult.ts:41-59).
+// WriteStatuses.Err (WriteResult.ts:40-60).
 func TestWrite(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -108,7 +108,7 @@ func TestWrite(t *testing.T) {
 	if err := both.Err(); err == nil || errors.As(err, &se) && se.Status != contract.StatusConstraintError {
 		t.Fatalf("joined Err() = %v", err)
 	}
-	// An empty WriteResponse is an empty result (ClientInteraction.ts:385-387).
+	// An empty WriteResponse is an empty result (ClientInteraction.ts:455-457).
 	done = writeAsync(c, []interaction.WriteRequest{{Path: label, Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeUTF8Str1, String: "y"}})}}, interaction.WriteOptions{})
 	s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeWriteResponse, writeResponse(t))
 	if r := await(t, done); r.err != nil || r.res == nil || len(r.res) != 0 {
@@ -117,9 +117,9 @@ func TestWrite(t *testing.T) {
 }
 
 // TestWriteChunksLists: a list is written as REPLACE-ALL with the empty
-// list and one append (ListIndex null) per element (Write.ts:149-171,
-// TlvArray.ts:156-164), timed when asked with a timeout (Write.ts:74);
-// AccessControl ACL is not chunked (:151-157), nor anything with chunking
+// list and one append (ListIndex null) per element (Write.ts:162-184,
+// TlvArray.ts:156-164), timed when asked with a timeout (Write.ts:83);
+// AccessControl ACL is not chunked (:169), nor anything with chunking
 // off.
 func TestWriteChunksLists(t *testing.T) {
 	t.Parallel()
@@ -171,7 +171,7 @@ func TestWriteChunksLists(t *testing.T) {
 
 // TestWriteSuppressed: a suppressed write expects an ack only; a stray
 // response other than an error StatusResponse is tolerated, an error
-// StatusResponse is a *StatusError (InteractionMessenger.ts:1138-1162).
+// StatusResponse is a *StatusError (InteractionMessenger.ts:1567-1591).
 func TestWriteSuppressed(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -203,7 +203,7 @@ func TestWriteSuppressed(t *testing.T) {
 }
 
 // TestWriteMalformed: the requests matter.js's Write() refuses
-// (Write.ts:64-69, :105-107, :114-121).
+// (Write.ts:73-78, :118-120, :127-134, :141-144).
 func TestWriteMalformed(t *testing.T) {
 	t.Parallel()
 	var zeroValue spec.Value[uint16]
@@ -285,7 +285,7 @@ func (p newestTCP) Session() *exchange.Session { return p.tcp }
 // sized for the session its exchange goes on, not for the provider's
 // newest session: with a TCP session newest and the exchange on UDP, a
 // write larger than one UDP message is split. Mirrors matter.js
-// InteractionMessenger.ts:1333 (`const { maxPayloadSize } = this.exchange`).
+// InteractionMessenger.ts:1444 (`const { maxPayloadSize } = this.exchange`).
 func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

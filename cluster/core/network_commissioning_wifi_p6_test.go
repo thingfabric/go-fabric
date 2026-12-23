@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -26,7 +26,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var armed atomic.Bool
 		d := newHeldDriver()
-		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk, MaxNetworks: 2})
+		w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk, MaxNetworks: 2}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
-		w.OnCommissioningComplete(t.Context())
+		w.OnCommissioningComplete(t.Context(), 0)
 		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("new"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 			t.Fatalf("the command joined %q, want new", got)
 		}
 		armed.Store(false)
-		w.OnFailSafeExpired(context.Background())
+		w.OnFailSafeExpired(context.Background(), 0)
 		select {
 		case <-answered:
 		case <-time.After(5 * time.Second):
@@ -82,9 +82,9 @@ func TestWiFiDriverCallsAreBoundedByTheAdvertisedTimes(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		d := slowScanDriver{newHeldDriver()}
-		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-			Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
-		})
+		w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
+			Driver: d, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
+		}, func() (datatype.FabricIndex, bool) { return 0, true }, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagreport
 
@@ -125,8 +125,8 @@ func cameraFailureCode(b *CameraSession, note func(string, ...any)) Code {
 				note("The start sent a turns:/stuns: ICE server URL, which a camera refuses while its UTC time is not set; the module pushed its clock and retried once before. Other causes answer INVALID_IN_STATE too, so this is an inference.")
 				return CodeCameraTimeNotSet
 			}
-			// connectedhomeip CameraAVStreamManagementCluster.cpp:2118-2123,
-			// WebRTCTransportProviderCluster.cpp:512-517 at 6170af84.
+			// connectedhomeip CameraAVStreamManagementCluster.cpp:2230-2235,
+			// WebRTCTransportProviderCluster.cpp:576-581 at 043d5633.
 			note("A connectedhomeip camera answers INVALID_IN_STATE also for an allocation whose stream usage is not in its StreamUsagePriorities and for an automatic stream with nothing allocated.")
 			return CodeCameraStreamUsageUnsupported
 		}
@@ -195,7 +195,7 @@ func cameraSessionCode(r *Report, b *CameraSession, note func(string, ...any)) C
 	}
 	for i := range b.Signals {
 		if b.Signals[i].Kind == "refused" {
-			note("At %s this controller refused the camera's %s for a session it does not hold.", at(b.Signals[i].At), b.Signals[i].Refused)
+			note("At %s this controller refused the camera's %s, whose session it does not know.", at(b.Signals[i].At), b.Signals[i].Refused)
 			return CodeCameraSignalRefused
 		}
 	}

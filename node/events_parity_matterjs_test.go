@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/events/EventsBehaviorTest.ts
-// at 862ad75f. matter.js adds a device to a MockSite, reads the root's
+// at effbe2151. matter.js adds a device to a MockSite, reads the root's
 // BasicInformation StartUp and ShutDown occurrences from its
 // OccurrenceManager, and stops and starts the node; the port runs a
 // fabrictest device, reads the same events from the node's event log
@@ -21,8 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// basicInformationEvents is basicInformationEvents (:12-24): the root's
-// BasicInformation (0x0028) StartUp (0x00) or ShutDown (0x01) records.
+// basicInformationEvents is basicInformationEvents
+// (EventsBehaviorTest.ts:12-24): the root's BasicInformation (0x0028) StartUp (0x00) or ShutDown (0x01) records.
 func basicInformationEvents(d *fabrictest.Device, eventID datatype.EventID) []im.EventRecord {
 	return d.Node().Bridge().EventLog().Query(0, 0x0028, eventID, 0)
 }
@@ -37,7 +37,7 @@ const (
 func TestEventsBehaviorParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :31-43.
+	// EventsBehaviorTest.ts:31-43.
 	t.Run("starts with no events of the former run after stop() and start()", func(t *testing.T) {
 		site := quietSite(t)
 		d := site.AddDevice(fabrictest.Topology{})

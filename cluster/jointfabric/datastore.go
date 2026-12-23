@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package jointfabric
 
@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -26,7 +28,7 @@ import (
 )
 
 // The datastore's capacities, connectedhomeip's
-// (JointFabricDatastore.h:512-517 at 6170af84).
+// (JointFabricDatastore.h:683-688 at 043d5633).
 const (
 	MaxNodes            = 256
 	MaxAdminNodes       = 32
@@ -43,14 +45,14 @@ const (
 	// maxDERCertLength bounds AnchorRootCA (Credentials::kMaxDERCertLength,
 	// CHIPCert.h:57).
 	maxDERCertLength = 600
-	// epochKeySize bounds an epoch key (CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES,
-	// JointFabricDatastore.cpp:31-35).
+	// epochKeySize is the length of an epoch key
+	// (CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
 	epochKeySize = 16
 )
 
 // The CATs a Joint Fabric reserves for its administrators and its anchor
 // (CASEAuthTag.h:35-36); a group of either CAT is not the datastore's to
-// change (JointFabricDatastore.cpp:1367-1371, :1418-1423, :1596-1600).
+// change (JointFabricDatastore.cpp:66-70, :1999-2004, :2306-2310 at 043d5633).
 const (
 	AdminCATIdentifier  uint16 = 0xFFFF
 	AnchorCATIdentifier uint16 = 0xFFFE
@@ -58,13 +60,15 @@ const (
 
 // Errors of the datastore that carry no IM status — connectedhomeip's plain
 // CHIP_ERRORs, which a command answers FAILURE
-// (ClusterStatusCode(CHIP_ERROR), StatusCode.cpp:41-62).
+// (ClusterStatusCode(CHIP_ERROR), src/protocols/interaction_model/StatusCode.cpp:41-63).
 var (
 	// ErrNoSync is an operation that pushes to a node without a
 	// [dsdef.DatastoreSync] (CHIP_ERROR_INCORRECT_STATE).
 	ErrNoSync = errors.New("jointfabric: the datastore has no DatastoreSync")
-	// ErrRefreshBusy is a RefreshNode while one runs
-	// (CHIP_ERROR_INCORRECT_STATE, JointFabricDatastore.cpp:243-245).
+	// ErrRefreshBusy is a RefreshNode while one runs, for whatever node
+	// (CHIP_ERROR_INCORRECT_STATE, JointFabricDatastore.cpp:549-550 at
+	// 043d5633). A node that is taking or awaiting another sync answers
+	// BUSY instead.
 	ErrRefreshBusy = errors.New("jointfabric: a refresh is running")
 	// ErrNoMemory is a table at its capacity (CHIP_ERROR_NO_MEMORY).
 	ErrNoMemory = errors.New("jointfabric: the datastore table is full")
@@ -98,34 +102,14 @@ type DatastoreConfig struct {
 	Store dsdef.DatastoreStore
 	// Key names the persisted record (the device's StableKey).
 	Key string
+	// Clock is the clock a datastore outside a node takes a node entry's
+	// UpdateTimestamp from; nil is [clock.System]. Within a node it is the
+	// node's Matter time ([Datastore.AttachMatterTime]).
+	Clock clock.Clock
 }
 
-// aclEntry is a NodeACLList entry as the datastore holds it: the subjects
-// and targets as lists (datastore::ACLEntryStruct,
-// JointFabricDatastore.h:46-62).
-type aclEntry struct {
-	NodeID      datatype.NodeID
-	ListID      uint16
-	Privilege   dsdef.DatastoreAccessControlEntryPrivilegeEnum
-	AuthMode    dsdef.DatastoreAccessControlEntryAuthModeEnum
-	Subjects    []uint64
-	Targets     []dsdef.DatastoreAccessControlTargetStruct
-	StatusEntry dsdef.DatastoreStatusEntryStruct
-}
-
-// encode is the entry as the attribute and a sync carry it
-// (joint-fabric-datastore-server.cpp:250-271).
-func (a aclEntry) encode() dsdef.DatastoreACLEntryStruct {
-	return dsdef.DatastoreACLEntryStruct{NodeId: a.NodeID, ListId: a.ListID, StatusEntry: a.StatusEntry, AclEntry: dsdef.DatastoreAccessControlEntryStruct{
-		Privilege: a.Privilege, AuthMode: a.AuthMode,
-		Subjects: spec.Nullable[[]uint64]{Value: slices.Clone(a.Subjects)},
-		Targets:  spec.Nullable[[]dsdef.DatastoreAccessControlTargetStruct]{Value: slices.Clone(a.Targets)},
-	}}
-}
-
-// tables are the datastore's records (JointFabricDatastore.h:519-526,
-// :562-577): the anchor, the status and the lists. They are the persisted
-// record.
+// tables are the datastore's records: the anchor, the status and the lists.
+// They are the persisted record.
 type tables struct {
 	AnchorRootCA      []byte               `json:"anchorRootCA,omitempty"`
 	AnchorNodeID      datatype.NodeID      `json:"anchorNodeID,omitempty"`
@@ -142,11 +126,21 @@ type tables struct {
 	GroupKeySets        []dsdef.DatastoreGroupKeySetStruct                   `json:"groupKeySets,omitempty"`
 	Admins              []dsdef.DatastoreAdministratorInformationEntryStruct `json:"admins,omitempty"`
 	Groups              []dsdef.DatastoreGroupInformationEntryStruct         `json:"groups,omitempty"`
-	EndpointGroupIDs    []dsdef.DatastoreEndpointGroupIDEntryStruct          `json:"endpointGroupIDs,omitempty"`
-	Bindings            []dsdef.DatastoreEndpointBindingEntryStruct          `json:"bindings,omitempty"`
-	NodeKeySets         []dsdef.DatastoreNodeKeySetEntryStruct               `json:"nodeKeySets,omitempty"`
+	EndpointGroupIDs    []groupEntry                                         `json:"endpointGroupIDs,omitempty"`
+	Bindings            []bindingEntry                                       `json:"bindings,omitempty"`
+	NodeKeySets         []nodeKeySetEntry                                    `json:"nodeKeySets,omitempty"`
 	ACLs                []aclEntry                                           `json:"acls,omitempty"`
 	Endpoints           []dsdef.DatastoreEndpointEntryStruct                 `json:"endpoints,omitempty"`
+
+	// The tombstones are removals the node refused for good. The refresh
+	// drops such an entry, and the next one would take the node's copy for
+	// an entry added there: found again, the value comes back as an entry
+	// being removed. A tombstone ends when the node no longer has the value
+	// or the value is added again.
+	GroupTombstones      []groupEntry      `json:"groupTombstones,omitempty"`
+	BindingTombstones    []bindingEntry    `json:"bindingTombstones,omitempty"`
+	NodeKeySetTombstones []nodeKeySetEntry `json:"nodeKeySetTombstones,omitempty"`
+	ACLTombstones        []aclEntry        `json:"aclTombstones,omitempty"`
 }
 
 // settingPrefix keys the persisted record, followed by the device's
@@ -158,10 +152,10 @@ const settingPrefix = "jointfabric.datastore:"
 // Datastore implements [contract.ClusterServer] for JointFabricDatastore:
 // the Joint Fabric's registry of its nodes, administrators, groups, key
 // sets, endpoints, bindings and ACLs, with each entry's pending/committed
-// state; the commands change it and push the change to the node through
+// state; the commands change it and send it to the node concerned through
 // the [dsdef.DatastoreSync]; RefreshNode reconciles a node's lists with what the
 // node holds. The rules are connectedhomeip's JointFabricDatastore.cpp and
-// joint-fabric-datastore-server.cpp at 6170af84; matter.js's
+// joint-fabric-datastore-server.cpp at 043d5633; matter.js's
 // JointFabricDatastoreServer is the generated behaviour
 // (JointFabricDatastoreServer.ts:14 at effbe2151).
 //
@@ -182,10 +176,13 @@ const settingPrefix = "jointfabric.datastore:"
 // reused index with another identity is not the anchor. A call of the
 // host carries no request and is not fenced.
 //
-// A command answers when its change is in the tables; the push to the
-// node runs after the answer, as connectedhomeip's delegate completes
-// asynchronously, and commits the entry when it returns. The host methods
-// of the same name push before they return.
+// A command answers when its change is in the tables; the sync to the node
+// runs after the answer, as connectedhomeip's delegate completes
+// asynchronously, and settles the entry when it returns: Committed, erased
+// for a removal, or CommitFailed with the node's status as FailureCode. The
+// host methods of the same name sync before they return; they wait while
+// the node takes another operation's sync ([MaxQueuedNodeSyncs]), so a
+// [dsdef.DatastoreSync] must not call them for the node it is syncing.
 type Datastore struct {
 	*specserver.Elements
 	specserver.SelfHeld
@@ -195,7 +192,7 @@ type Datastore struct {
 	store dsdef.DatastoreStore
 	key   store.SecretSetting
 
-	// mu guards t, dirty, saved, gen and the refresh state.
+	// mu guards the fields from here to refresh.
 	mu    sync.Mutex
 	t     tables
 	dirty map[datatype.AttributeID]struct{}
@@ -225,76 +222,22 @@ type Datastore struct {
 	version uint64
 	// wiping marks the update that wipes: its attributes are reported even
 	// when its save is refused (the tables are wiped either way).
-	wiping     bool
-	refreshing datatype.NodeID // 0: no refresh (kUndefinedNodeId)
-	inRefresh  bool
+	wiping bool
+	// rev is the last revision an entry took ([syncState]).
+	rev uint64
+	// queues are the nodes with a sync or a refresh ([nodeQueue]).
+	queues map[datatype.NodeID]*nodeQueue
+	// refresh is the refresh running, nil for none.
+	refresh *refresh
+
+	clock clock.Clock
+	// matterTime is the node's, once attached.
+	matterTime atomic.Pointer[clock.MatterTime]
 
 	// life owns the pushes and the refreshes the commands started: they
 	// run under the server's own context, which MatterClose cancels before
 	// it waits for them (review #14).
 	life serverlife.Life
-
-	// bindingMu guards bindingLocks: one lock per node, so the
-	// read-merge-write of one of its endpoints' binding lists
-	// ([Datastore.pushBinding]) and the refresh's write of its whole list
-	// ([Datastore.syncBindingsOfNode]) run one at a time.
-	bindingMu    sync.Mutex
-	bindingLocks map[bindingEndpoint]*endpointLock
-}
-
-// bindingEndpoint keys a binding lock: the node, whose endpoints' binding
-// lists the lock guards together ([Datastore.lockNodeBindings]).
-type bindingEndpoint struct {
-	node datatype.NodeID
-}
-
-// endpointLock is a lock a waiter can leave when its context ends; refs
-// counts its holders and waiters, so the map drops it with the last.
-type endpointLock struct {
-	held chan struct{}
-	refs int
-}
-
-// lockEndpoint takes the binding lock k, or fails with the context's
-// error; the returned func releases it.
-func (d *Datastore) lockEndpoint(ctx context.Context, k bindingEndpoint) (func(), error) {
-	d.bindingMu.Lock()
-	if d.bindingLocks == nil {
-		d.bindingLocks = map[bindingEndpoint]*endpointLock{}
-	}
-	l := d.bindingLocks[k]
-	if l == nil {
-		l = &endpointLock{held: make(chan struct{}, 1)}
-		d.bindingLocks[k] = l
-	}
-	l.refs++
-	d.bindingMu.Unlock()
-	drop := func() {
-		d.bindingMu.Lock()
-		l.refs--
-		if l.refs == 0 {
-			delete(d.bindingLocks, k)
-		}
-		d.bindingMu.Unlock()
-	}
-	select {
-	case l.held <- struct{}{}:
-	case <-ctx.Done():
-		drop()
-		return nil, ctx.Err()
-	}
-	return func() {
-		<-l.held
-		drop()
-	}, nil
-}
-
-// lockNodeBindings takes the binding lock of the node ([Datastore.lockEndpoint]
-// keyed by the node alone): a push to any of its endpoints and the
-// refresh's write of its whole list hold it, so neither writes a list read
-// before the other wrote (review II, R2-P1-clu-05).
-func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID datatype.NodeID) (func(), error) {
-	return d.lockEndpoint(ctx, bindingEndpoint{node: nodeID})
 }
 
 // Compile-time assertions.
@@ -311,7 +254,7 @@ var (
 // NewDatastore builds a JointFabricDatastore server; with a Store the
 // persisted tables are loaded.
 func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) {
-	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: store.SecretSetting(settingPrefix + cfg.Key), dirty: map[datatype.AttributeID]struct{}{}}
+	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: store.SecretSetting(settingPrefix + cfg.Key), dirty: map[datatype.AttributeID]struct{}{}, clock: cfg.Clock}
 	if d.store != nil {
 		v, ok, err := d.store.GetSetting(ctx, d.key)
 		if err != nil {
@@ -370,7 +313,7 @@ func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 // and written only when it moved (R2-P6-bound-1113 c); the write runs
 // under the lock, so a store's latency is every reader's. connectedhomeip
 // reports NodeList only (MarkNodeListChanged,
-// joint-fabric-datastore-server.cpp:287-291); here every attribute a
+// joint-fabric-datastore-server.cpp:288-292 at 043d5633); here every attribute a
 // change touches advances the data version and is reported.
 //
 // ctx is entered (internal/hostcall.Enter) like every host setter's: the
@@ -381,6 +324,12 @@ func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 // server's command does (SetAttributesFrom enters). The pushes [Datastore.mutate]
 // returns keep the caller's own context.
 func (d *Datastore) update(ctx context.Context, fn func() error) error {
+	return d.updateThen(ctx, fn, nil)
+}
+
+// updateThen is update with then run under the same lock once the change is
+// saved; not for a change that failed.
+func (d *Datastore) updateThen(ctx context.Context, fn func() error, then func()) error {
 	ctx = hostcall.Enter(ctx)
 	d.mu.Lock()
 	err := fn()
@@ -394,6 +343,9 @@ func (d *Datastore) update(ctx context.Context, fn func() error) error {
 				err = serr
 			}
 		}
+	}
+	if err == nil && then != nil {
+		then()
 	}
 	d.wiping = false
 	d.checked = false
@@ -432,23 +384,19 @@ func (d *Datastore) persistLocked(ctx context.Context) error {
 	return err
 }
 
-// pushFn is a push to a node: the port call and, once it returned, its
-// commit to the tables.
-type pushFn func(ctx context.Context) error
-
-// mutate runs fn under the lock, reports what it changed and returns the
-// pushes it collected.
-func (d *Datastore) mutate(ctx context.Context, fn func(pushes *[]pushFn) error) ([]pushFn, context.Context, error) {
-	var pushes []pushFn
+// mutate runs fn under the lock, saves and reports what it changed, and
+// takes the turns of the syncs it planned.
+func (d *Datastore) mutate(ctx context.Context, fn func(p *syncPlan) error) ([]*turn, context.Context, error) {
+	var plan syncPlan
+	var turns []*turn
 	var gen uint64
-	err := d.update(ctx, func() error {
-		gen = d.gen
-		return fn(&pushes)
+	err := d.updateThen(ctx, func() error { return fn(&plan) }, func() {
+		gen, turns = d.gen, d.takeTurnsLocked(&plan)
 	})
 	if err != nil {
 		return nil, ctx, err
 	}
-	return pushes, context.WithValue(ctx, genKey{}, gen), nil
+	return turns, context.WithValue(ctx, genKey{}, gen), nil
 }
 
 // genKey carries, in a push's or a refresh's context, the generation of
@@ -466,57 +414,49 @@ var errWiped = fmt.Errorf("%w: the datastore was wiped", ErrNotFound)
 // wiped since its operation began ([genKey] in ctx): the push carries the
 // removed Joint Fabric's entries, its key sets among them, to no node.
 func (d *Datastore) live(ctx context.Context) error {
-	gen, scoped := ctx.Value(genKey{}).(uint64)
-	if !scoped {
-		return nil
-	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if gen != d.gen {
+	return d.liveLocked(ctx)
+}
+
+func (d *Datastore) liveLocked(ctx context.Context) error {
+	if gen, scoped := ctx.Value(genKey{}).(uint64); scoped && gen != d.gen {
 		return errWiped
 	}
 	return nil
 }
 
-// runPushes runs the pushes in order; the errors are joined under ErrSync.
-func runPushes(ctx context.Context, pushes []pushFn) error {
-	var errs []error
-	for _, p := range pushes {
-		if err := p(ctx); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	if len(errs) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%w: %w", ErrSync, errors.Join(errs...))
+// nextRevLocked is a revision no entry had.
+func (d *Datastore) nextRevLocked() uint64 {
+	d.rev++
+	return d.rev
 }
 
-// do is a host method: the change, then its pushes.
-func (d *Datastore) do(ctx context.Context, fn func(pushes *[]pushFn) error) error {
-	pushes, pctx, err := d.mutate(ctx, fn)
+// do is a host method: the change, then its syncs.
+func (d *Datastore) do(ctx context.Context, fn func(p *syncPlan) error) error {
+	turns, sctx, err := d.mutate(ctx, fn)
 	if err != nil {
 		return err
 	}
-	return runPushes(pctx, pushes)
+	return d.runTurns(sctx, turns)
 }
 
-// doAsync is a command: the change answers, its pushes run after.
-func (d *Datastore) doAsync(ctx context.Context, fn func(pushes *[]pushFn) error) error {
-	pushes, pctx, err := d.mutate(ctx, fn)
+// doAsync is a command: the change answers, its syncs run after.
+func (d *Datastore) doAsync(ctx context.Context, fn func(p *syncPlan) error) error {
+	turns, sctx, err := d.mutate(ctx, fn)
 	if err != nil {
 		return err
 	}
-	if len(pushes) > 0 {
-		bg, cancel := d.life.Detach(pctx)
+	for _, t := range turns {
+		bg, cancel := d.life.Detach(sctx)
 		if err := d.life.Go(func() {
 			defer cancel()
-			_ = runPushes(bg, pushes)
+			_ = d.runTurn(bg, t)
 		}); err != nil {
-			// A server closed meanwhile (MatterClose) starts no push: the
-			// change stands, its pushes end as Close would have ended
-			// them.
+			// A server closed meanwhile (MatterClose) syncs nothing: the
+			// change stands, its syncs end as Close would have ended them.
 			cancel()
+			d.leave(t)
 		}
 	}
 	return nil
@@ -527,14 +467,18 @@ func (d *Datastore) doAsync(ctx context.Context, fn func(pushes *[]pushFn) error
 // tables were wiped since it began ([genKey] in ctx) commits nothing and
 // ends with errWiped (R2-P6-conc-1107).
 func (d *Datastore) commit(ctx context.Context, fn func()) error {
-	gen, scoped := ctx.Value(genKey{}).(uint64)
-	return d.update(ctx, func() error {
-		if scoped && gen != d.gen {
-			return errWiped
+	return d.commitThen(ctx, fn, nil)
+}
+
+// commitThen is commit with then run as [Datastore.updateThen] runs it.
+func (d *Datastore) commitThen(ctx context.Context, fn, then func()) error {
+	return d.updateThen(ctx, func() error {
+		if err := d.liveLocked(ctx); err != nil {
+			return err
 		}
 		fn()
 		return nil
-	})
+	}, then)
 }
 
 // Wait waits for the pushes and the refreshes the commands started, until
@@ -550,6 +494,30 @@ func (d *Datastore) MatterStart(context.Context) error {
 	return nil
 }
 
+// AttachMatterTime hands the datastore the node's Matter time, which the
+// node calls as the endpoint joins its topology; nil leaves it unchanged.
+func (d *Datastore) AttachMatterTime(matterTime clock.MatterTime) {
+	if matterTime != nil {
+		d.matterTime.Store(&matterTime)
+	}
+}
+
+// MatterTimeChanged does nothing: a node entry takes the time as its state
+// changes.
+func (d *Datastore) MatterTimeChanged() {}
+
+// RequiresMatterTime is false: without a time a node entry keeps the
+// UpdateTimestamp it had.
+func (d *Datastore) RequiresMatterTime() bool { return false }
+
+// epochS is the Matter time, false while there is none.
+func (d *Datastore) epochS() (uint32, bool) {
+	if t := d.matterTime.Load(); t != nil {
+		return (*t)()
+	}
+	return clock.MatterTimeOf(d.clock)()
+}
+
 // MatterClose implements [contract.Lifecycle]: it cancels the context the
 // pushes and the refreshes the commands started run under, and waits for
 // them until ctx is done; the store's quieter attributes drop a held
@@ -558,22 +526,9 @@ func (d *Datastore) MatterClose(ctx context.Context) error {
 	return errors.Join(d.life.Close(ctx), d.srv.MatterClose(ctx))
 }
 
-// markCommitted marks the first entry pred matches Committed. Mirrors
-// connectedhomeip detail::MarkEntryCommittedIfFound
-// (JointFabricDatastore.h:75-85): the entry is found again by its stable
-// key once the push returned, not by a position taken before.
-func markCommitted[T any](entries []T, status func(*T) *dsdef.DatastoreStatusEntryStruct, pred func(T) bool) bool {
-	for i := range entries {
-		if pred(entries[i]) {
-			status(&entries[i]).State = dsdef.DatastoreStateCommitted
-			return true
-		}
-	}
-	return false
-}
-
 // friendlyName bounds a node's friendly name to 32 bytes
-// (GenericDatastoreNodeInformationEntry::Set, JointFabricDatastore.h:129-150).
+// (GenericDatastoreNodeInformationEntry::Set, JointFabricDatastore.h:239-291
+// at 043d5633).
 func friendlyName(name string) string {
 	if len(name) > MaxFriendlyNameSize {
 		return name[:MaxFriendlyNameSize]
@@ -582,7 +537,7 @@ func friendlyName(name string) string {
 }
 
 // datastoreAttrs serves the 14 attributes from the tables
-// (joint-fabric-datastore-server.cpp:74-285).
+// (joint-fabric-datastore-server.cpp:74-286 at 043d5633).
 type datastoreAttrs struct{ d *Datastore }
 
 // MatterAttribute implements [specserver.Source].
@@ -611,11 +566,11 @@ func (a datastoreAttrs) MatterAttribute(_ context.Context, attrID datatype.Attri
 	case dsdef.AttrStatus:
 		return t.Status, true
 	case dsdef.AttrEndpointGroupIdList:
-		return spec.List[dsdef.DatastoreEndpointGroupIDEntryStruct](slices.Clone(t.EndpointGroupIDs)), true
+		return spec.List[dsdef.DatastoreEndpointGroupIDEntryStruct](groupList(t.EndpointGroupIDs)), true
 	case dsdef.AttrEndpointBindingList:
-		return spec.List[dsdef.DatastoreEndpointBindingEntryStruct](slices.Clone(t.Bindings)), true
+		return spec.List[dsdef.DatastoreEndpointBindingEntryStruct](bindingList(t.Bindings)), true
 	case dsdef.AttrNodeKeySetList:
-		return spec.List[dsdef.DatastoreNodeKeySetEntryStruct](slices.Clone(t.NodeKeySets)), true
+		return spec.List[dsdef.DatastoreNodeKeySetEntryStruct](nodeKeySetList(t.NodeKeySets)), true
 	case dsdef.AttrNodeAclList:
 		return spec.List[dsdef.DatastoreACLEntryStruct](encodeACLs(t.ACLs)), true
 	case dsdef.AttrNodeEndpointList:
@@ -624,16 +579,8 @@ func (a datastoreAttrs) MatterAttribute(_ context.Context, attrID datatype.Attri
 	return nil, false
 }
 
-func encodeACLs(acls []aclEntry) []dsdef.DatastoreACLEntryStruct {
-	out := make([]dsdef.DatastoreACLEntryStruct, len(acls))
-	for i, a := range acls {
-		out[i] = a.encode()
-	}
-	return out
-}
-
 // The host's reads of the tables, chip's getters
-// (JointFabricDatastore.h:287-441); each returns a copy.
+// (JointFabricDatastore.h:462-612 at 043d5633); each returns a copy.
 
 // AnchorRootCA returns the anchor's root certificate.
 func (d *Datastore) AnchorRootCA() []byte {
@@ -710,21 +657,21 @@ func (d *Datastore) GroupList() []dsdef.DatastoreGroupInformationEntryStruct {
 func (d *Datastore) EndpointGroupIDList() []dsdef.DatastoreEndpointGroupIDEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Clone(d.t.EndpointGroupIDs)
+	return groupList(d.t.EndpointGroupIDs)
 }
 
 // EndpointBindingList returns the endpoints' bindings.
 func (d *Datastore) EndpointBindingList() []dsdef.DatastoreEndpointBindingEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Clone(d.t.Bindings)
+	return bindingList(d.t.Bindings)
 }
 
 // NodeKeySetList returns the nodes' key sets.
 func (d *Datastore) NodeKeySetList() []dsdef.DatastoreNodeKeySetEntryStruct {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Clone(d.t.NodeKeySets)
+	return nodeKeySetList(d.t.NodeKeySets)
 }
 
 // NodeACLList returns the nodes' ACL entries.
@@ -741,10 +688,10 @@ func (d *Datastore) NodeEndpointList() []dsdef.DatastoreEndpointEntryStruct {
 	return slices.Clone(d.t.Endpoints)
 }
 
-// The host's setters (JointFabricDatastore.h:287-361).
+// The host's setters (JointFabricDatastore.h:452-528 at 043d5633).
 
 // SetAnchorRootCA sets the anchor's root certificate; one of 600 bytes or
-// more is refused (:287-296).
+// more is refused (JointFabricDatastore.h:452-461).
 func (d *Datastore) SetAnchorRootCA(ctx context.Context, rcac []byte) error {
 	if len(rcac) >= maxDERCertLength {
 		return ErrInvalidArgument
@@ -756,7 +703,7 @@ func (d *Datastore) SetAnchorRootCA(ctx context.Context, rcac []byte) error {
 	})
 }
 
-// SetAnchorNodeID sets the anchor's node id (:299-303).
+// SetAnchorNodeID sets the anchor's node id (JointFabricDatastore.h:464-468).
 func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorNodeID = nodeID
@@ -765,7 +712,7 @@ func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID)
 	})
 }
 
-// SetAnchorVendorID sets the anchor's vendor id (:306-310).
+// SetAnchorVendorID sets the anchor's vendor id (JointFabricDatastore.h:471-475).
 func (d *Datastore) SetAnchorVendorID(ctx context.Context, vendorID datatype.VendorID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorVendorID = vendorID
@@ -803,8 +750,8 @@ func (d *Datastore) recordAnchor(ctx context.Context, f store.FabricRecord) erro
 	})
 }
 
-// SetAnchorFabricIndex records the Joint Fabric's index on this node, so
-// that its removal wipes the datastore (:316-317), and opens the
+// SetAnchorFabricIndex names the fabric this datastore is for, so
+// that its removal wipes the datastore (JointFabricDatastore.h:481-482), and opens the
 // datastore to that fabric's peers. The fabric's identity (root public
 // key, fabric id) is taken from the fabric table — now, when one is
 // attached, else at [Datastore.AttachNode]; until then no peer is
@@ -911,7 +858,7 @@ func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype
 }
 
 // SetFriendlyName sets the datastore's friendly name; one of 32 bytes or
-// more is refused (:340-351).
+// more is refused (JointFabricDatastore.h:505-516).
 func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 	if len(name) >= MaxFriendlyNameSize {
 		return ErrInvalidArgument
@@ -923,7 +870,7 @@ func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 	})
 }
 
-// SetStatus sets the datastore's status (:358-363).
+// SetStatus sets the datastore's status (JointFabricDatastore.h:523-528).
 func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode contract.Status) error {
 	return d.update(ctx, func() error {
 		d.t.Status = dsdef.DatastoreStatusEntryStruct{State: state, UpdateTimestamp: updateTimestamp, FailureCode: failureCode}
@@ -939,8 +886,8 @@ func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnu
 // nothing more. A second call, from the administrator's forward or the
 // reconcile, changes nothing. The error is the store's: the tables stay
 // wiped in memory and the next change saves them ([Datastore.persistLocked]). Mirrors
-// JointFabricDatastore.h:323-338 (OnFabricRemoved, ClearAllRecords
-// :532-559); as a [contract.FabricScopedState] the node also wipes at its
+// JointFabricDatastore.h:488-503 (OnFabricRemoved, ClearAllRecords
+// :844-884); as a [contract.FabricScopedState] the node also wipes at its
 // reconcile the record of an anchor fabric removed while the datastore
 // did not hear of it (R2-P6-store-1114).
 func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
@@ -950,6 +897,7 @@ func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 		}
 		d.t = tables{}
 		d.gen++
+		d.queues, d.refresh = nil, nil // what they still hold ends at its next step
 		d.wiping = true
 		d.restore, _ = json.Marshal(tables{})
 		d.markLocked(allAttrs...)

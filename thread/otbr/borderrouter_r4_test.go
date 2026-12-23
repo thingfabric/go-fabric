@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package otbr
 
@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
 
@@ -45,7 +46,7 @@ func newHookedBR(t *testing.T, opts otbrtest.Options, h *hookTransport) (*Border
 	t.Helper()
 	srv := otbrtest.New(opts)
 	t.Cleanup(srv.Close)
-	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second, HTTPClient: &http.Client{Transport: h}})
+	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0)), HTTPClient: &http.Client{Transport: h}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func isPut(r *http.Request, path string) bool {
 // or the border router answered 5xx — may have written the dataset, so
 // the revert stays owed, as in chip, which saves the flag false before the
 // attach and leaves it on an error (GenericThreadBorderRouterDelegate.cpp
-// :131, :136-140 at 6170af84): only a 4xx proves nothing was written
+// :137, :142-146 at 043d5633): only a 4xx proves nothing was written
 // (review II, R4-fsm-4302).
 func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 	t.Parallel()
@@ -85,7 +86,7 @@ func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 		refuse.Store(false)
 		srv.Fail(http.MethodPut, "/node/dataset/active", 0)
 		br.mu.Lock()
-		configured := br.configured
+		configured := len(br.pending) == 0
 		br.mu.Unlock()
 		if configured {
 			t.Errorf("%s: an activation of unknown outcome left the dataset configured, want the revert owed", name)
@@ -173,7 +174,7 @@ func TestRefusedActivationKeepsAnEarlierUncommittedOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	br.mu.Lock()
-	configured := br.configured
+	configured := len(br.pending) == 0
 	br.mu.Unlock()
 	if configured {
 		t.Error("the refused activation marked the earlier uncommitted one configured")
@@ -210,7 +211,7 @@ func TestDiagnosticsFailureIsAnError(t *testing.T) {
 		t.Parallel()
 		srv := otbrtest.New(otbrtest.Options{})
 		t.Cleanup(srv.Close)
-		c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second})
+		c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0))})
 		if err != nil {
 			t.Fatal(err)
 		}

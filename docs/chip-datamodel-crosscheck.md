@@ -48,8 +48,8 @@ Every difference is classified, none is tolerated silently:
 
 | Class | Meaning | Where |
 | --- | --- | --- |
-| (i) | matter.js is right or deliberately different: CHIP's XML lags or is known wrong, or a matter.js override states a reasoned divergence | `internal/chipdm/acknowledged.go`, with matter.js's reason and source |
-| (ii) | CHIP is right and the snapshot is wrong — a certifiability risk wherever go-fabric depends on the value | `acknowledged.go`, each with its impact; open ones in [`matter_behaviour_findings.md`](../notes/parity/matter_behaviour_findings.md) |
+| (i) | kept as matter.js models it: matter.js cites the specification text, one of its overrides states a reasoned divergence, or its own by-design table holds the difference | `internal/chipdm/acknowledged.go`, with matter.js's reason and source |
+| (ii) | the snapshot differs from CHIP's data model, which the certification cases use — a certifiability risk wherever go-fabric depends on the value | `acknowledged.go`, each with its impact; open ones in [`matter_behaviour_findings.md`](../notes/parity/matter_behaviour_findings.md) |
 | (iii) | representation only (naming, how base clusters, global types or supersets are expressed) | normalized in `internal/chipdm/compare.go`, counted per rule |
 | (iv) | the certification harness's own data-model parsing corrects or excuses it | `acknowledged.go`, citing `spec_parsing.py` |
 
@@ -143,7 +143,7 @@ block below.
 
 | Side | Source |
 | --- | --- |
-| snapshot | `parity/schema.json`, matter.js `effbe215178f50e654c72b67f8f1df3b32d4b258`, Matter 1.6.1, SHA-256 `028ad0c771e0cc5750a4f65816b911a9c691637f7b17cc9e5b4ef218c01219f2` |
+| snapshot | `parity/schema.json`, matter.js `effbe215178f50e654c72b67f8f1df3b32d4b258`, Matter 1.6.1, SHA-256 `fee6ddb4f48493868d4ac8b7645e757004a3b523bd8094273b2beda1ca959604` |
 | CHIP | connectedhomeip `043d5633caf595cf69465d9fe9ae69d58b729ab9`, `data_model/1.6.1` (git tree `77969732bddf4bd12ba57eb1c6fa032eb2613425`) |
 | CHIP's source | specification `1.6.1-attempt-4` (`49f70c101b4211df3febb975a7f7f9d6e4c4bc94`), alchemy version: v1.7.10 |
 | read | at test time from a connectedhomeip checkout; nothing of it is committed (ADR 0015) |
@@ -174,8 +174,8 @@ block below.
 
 | Class | Differences |
 | --- | ---: |
-| (i) matter.js right or deliberate | 113 |
-| (ii) CHIP right, snapshot wrong | 2 |
+| (i) kept as matter.js | 113 |
+| (ii) differs from CHIP, certification-relevant | 2 |
 | (iii) representation, normalized in code | 483 |
 | (iv) excused by the harness | 2 |
 | unexplained | 0 |
@@ -185,20 +185,20 @@ block below.
 | Rule | Applied | What it normalizes |
 | --- | ---: | --- |
 | `base-device-type` | 6 | CHIP names the Base device type "Base Device Type", matter.js "Base"; a condition requirement asserting one of its conditions names it so. |
-| `core-global` | 3 | The Interaction Model status codes, event priority and semantic namespace ids are global types of the Core specification that CHIP's data model XML does not restate. |
+| `core-global` | 3 | The Interaction Model status codes, event priority and semantic namespace ids are global types of the Core specification, absent from CHIP's XML. |
 | `datatype-fabric` | 21 | matter.js marks a fabric-scoped struct by its FabricIndex field, CHIP on the struct. |
 | `descriptor-required` | 91 | Every device type requires Descriptor; CHIP's device-type files do not restate it. |
 | `enum-as-integer` | 1 | CHIP types a value enumN where the snapshot states the integer of the same width. |
-| `fabric-index` | 30 | CHIP omits the FabricIndex of a fabric-scoped value because the specification implies it. |
+| `fabric-index` | 30 | CHIP's XML does not list the FabricIndex of a fabric-scoped value; the specification implies it. |
 | `feature-o` | 0 | A feature CHIP marks O where the specification's feature table has no conformance column. |
 | `global-attribute` | 231 | Global attributes (0xFFF8 and up) are not restated by CHIP's cluster files. |
-| `global-datatype` | 4 | CHIP repeats a global data type in each cluster that uses it; the snapshot defines it once. |
+| `global-datatype` | 4 | A global data type is written out per cluster in CHIP's XML and once in the snapshot. |
 | `member-access` | 0 | The snapshot carries a struct, command or event field's access only where it is fabric-sensitive. |
-| `null-default` | 0 | CHIP writes an explicit null default for a nullable value whose default the specification leaves implicit. |
+| `null-default` | 0 | A nullable value without a stated default; CHIP's XML says null. |
 | `quality-reportable` | 0 | CHIP does not model matter.js's P (reportable) quality. |
 | `scoped-global` | 0 | CHIP defines the type globally; matter.js scopes it to the cluster that uses it (compared there). |
 | `superset-requirement` | 4 | A superset device type: matter.js derives it from the subset type and restates the subset's requirements, CHIP lists only its own. |
-| `type-alias` | 18 | The specification and CHIP name the same type differently (matter.js by-design.ts TYPE_ALIASES). |
+| `type-alias` | 18 | One type under two names (matter.js by-design.ts TYPE_ALIASES). |
 | `type-bound` | 3 | The snapshot's effective constraint closes a CHIP lower bound with the upper bound of the type (percent 100, percent100ths 10000). |
 | `type-metabase` | 28 | CHIP states the primitive or base type a named type builds on (enum8, map8, uint8); the snapshot names the type. |
 | `value-table-m` | 43 | An enum value, bitmap bit or status code CHIP marks M where the specification's table has no conformance column. |
@@ -216,7 +216,7 @@ What CHIP states and the snapshot does not carry, counted in CHIP's model.
 | definitions outside the snapshot | 5 | CHIP global types matter.js defines in a shared definitions scope (WebRtcTransportDefinitions) that the extractor does not emit. |
 | device type composition CHIP does not state | 58 | A device type the snapshot requires a composed device type to contain that CHIP's `composedDeviceTypes` does not list, and each instance of one it lists. CHIP lists a contained device type with the cluster requirements stated for it and states no conformance or constraint of the contained type itself: for a contained type CHIP lists, only its id is compared. |
 | event quality | 0 | Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality since brief CP. |
-| global commands | 2 | AtomicRequest / AtomicResponse: matter.js models them in the clusters that use them (load-data-model.ts globalCommands). |
+| global commands | 2 | AtomicRequest / AtomicResponse: in matter.js they belong to clusters (load-data-model.ts globalCommands). |
 | members CHIP does not state | 4 | A command, event or data type whose fields CHIP leaves unstated because the specification gives them by reference (Level Control's *WithOnOff commands); the snapshot's fields have nothing to be compared with. |
 | semantic namespaces | 28 | The snapshot carries no semantic namespaces. |
 | side of a composed requirement | 14 | CHIP states no side for the cluster requirements of a contained device type; the comparison matches them on the cluster id and does not compare the side. |
@@ -229,42 +229,42 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 - AmbientContextSensing
 - ContentControl
 
-### (i) matter.js is right or deliberately different
+### (i) kept as matter.js models it
 
 | Path | Property | CHIP | snapshot | n | Reason | Source |
 | --- | --- | --- | --- | ---: | --- | --- |
-| ClosureDimension.Resolution | default | `0.01` | `1` | 1 | CHIP states the fallback of a percent100ths attribute unscaled; 0.01 is not a value of the type | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| ClosureDimension.StepValue | default | `0.01` | `1` | 1 | CHIP states the fallback of a percent100ths attribute unscaled; 0.01 is not a value of the type | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| GeneralCommissioning.ArmFailSafeResponse.ErrorCode | default | `success` | `0` | 1 | The specification names the value Ok where the global status names it Success; spec enhancement filed | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| GeneralCommissioning.SetRegulatoryConfigResponse.ErrorCode | default | `success` | `0` | 1 | The specification names the value Ok where the global status names it Success; spec enhancement filed | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| GeneralCommissioning.CommissioningCompleteResponse.ErrorCode | default | `success` | `0` | 1 | The specification names the value Ok where the global status names it Success; spec enhancement filed | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| GeneralCommissioning.SetTcAcknowledgementsResponse.ErrorCode | default | `success` | `0` | 1 | The specification names the value Ok where the global status names it Success; spec enhancement filed | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| OperationalCredentials.NocResponse.FabricIndex | conformance | `statuscode==success,o` | `statuscode==ok,o` | 1 | The specification names the value Ok where the global status names it Success; spec enhancement filed | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| JointFabricAdministrator.IcaccsrResponse.Icaccsr | conformance | `statuscode==success,o` | `statuscode==ok,o` | 1 | The specification names the value Ok where the global status names it Success; spec enhancement filed | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.DoorStateChange | priority | `desc` | `critical` | 1 | The specification requires CRITICAL for the states that matter and permits INFO otherwise, so matter.js states CRITICAL; a DoorLock override records that deliberately | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.LockOperation | priority | `desc` | `critical` | 1 | The specification requires CRITICAL for the states that matter and permits INFO otherwise, so matter.js states CRITICAL; a DoorLock override records that deliberately | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.LockOperationError | priority | `desc` | `critical` | 1 | The specification requires CRITICAL for the states that matter and permits INFO otherwise, so matter.js states CRITICAL; a DoorLock override records that deliberately | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.ClearWeekDaySchedule.WeekDayIndex | constraint | `254` | `1tonumberofweekdayschedulessupportedperuser,254` | 1 | We keep both alternatives the specification states; CHIP keeps the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.ClearYearDaySchedule.YearDayIndex | constraint | `254` | `1tonumberofyeardayschedulessupportedperuser,254` | 1 | We keep both alternatives the specification states; CHIP keeps the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.ClearHolidaySchedule.HolidayIndex | constraint | `254` | `1tonumberofholidayschedulessupported,254` | 1 | We keep both alternatives the specification states; CHIP keeps the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| DoorLock.ClearUser.UserIndex | constraint | `65534` | `1tonumberoftotaluserssupported,65534` | 1 | We keep both alternatives the specification states; CHIP keeps the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| IlluminanceMeasurement.MeasuredValue | constraint | `0` | `0,minmeasuredvaluetomaxmeasuredvalue` | 1 | We keep the range the specification states alongside the zero sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| Thermostat.SetpointChangeAmount | type | `int16s` | `temperaturedifference` | 1 | We name the temperature type the specification defines; CHIP states a primitive | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| ContentLauncher.ContentSearchStruct.ParameterList | default | `0` | `undefined` | 1 | CHIP states a numeric fallback for a list; the specification states none | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| *.SolicitOfferResponse.VideoStreamId | conformance | `solicitoffer,d` | `solicitoffer.videostreamid,d` | 1 | matter.js keeps the field the conformance selects; CHIP names only the command | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| *.SolicitOfferResponse.AudioStreamId | conformance | `solicitoffer,d` | `solicitoffer.audiostreamid,d` | 1 | matter.js keeps the field the conformance selects; CHIP names only the command | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| *.ProvideOfferResponse.VideoStreamId | conformance | `provideoffer,d` | `provideoffer.videostreamid,d` | 1 | matter.js keeps the field the conformance selects; CHIP names only the command | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| *.ProvideOfferResponse.AudioStreamId | conformance | `provideoffer,d` | `provideoffer.audiostreamid,d` | 1 | matter.js keeps the field the conformance selects; CHIP names only the command | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| KeypadInput.CecKeyCodeEnum.Reserved | field | `present` | `absent` | 1 | We drop a value the specification names Reserved; CHIP keeps it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| Messages.MessageID | datatype | `absent` | `present` | 1 | The specification defines the type in the cluster; CHIP treats it as a built-in | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| ScenesManagement.LogicalSceneTable | datatype | `absent` | `present` | 1 | The specification defines the type in the cluster; CHIP omits it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| *.ModeChangeStatus | datatype | `absent` | `present` | 10 | matter.js names the status codes of the mode clusters ModeChangeStatus; CHIP types the field as the global status | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| RvcCleanMode.StatusCodeEnum | datatype | `present` | `absent` | 1 | matter.js names the status codes of the mode clusters ModeChangeStatus | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| RvcRunMode.StatusCodeEnum | datatype | `present` | `absent` | 1 | matter.js names the status codes of the mode clusters ModeChangeStatus | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| Thermostat.MinSetpointDeadBand | constraint | `0to127` | `0to12.7°c` | 1 | We keep the temperature notation of the specification where CHIP states the encoded value | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| OperationalCredentials.AttestationResponse.AttestationElements | constraint | `maxresp_max` | `max900` | 1 | matter.js resolves the RESP_MAX constant the specification defines; CHIP keeps the name | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| OperationalCredentials.CsrResponse.NocsrElements | constraint | `maxresp_max` | `max900` | 1 | matter.js resolves the RESP_MAX constant the specification defines; CHIP keeps the name | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| OtaSoftwareUpdateRequestor.AnnounceOtaProvider | access fabric | `absent` | `F` | 1 | The specification scopes the command to the accessing fabric; CHIP's data model XML does not record it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| ClosureDimension.Resolution | default | `0.01` | `1` | 1 | percent100ths counts hundredths, so 0.01 percent is 1; CHIP writes the percent value | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| ClosureDimension.StepValue | default | `0.01` | `1` | 1 | percent100ths counts hundredths, so 0.01 percent is 1; CHIP writes the percent value | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| GeneralCommissioning.ArmFailSafeResponse.ErrorCode | default | `success` | `0` | 1 | One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| GeneralCommissioning.SetRegulatoryConfigResponse.ErrorCode | default | `success` | `0` | 1 | One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| GeneralCommissioning.CommissioningCompleteResponse.ErrorCode | default | `success` | `0` | 1 | One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| GeneralCommissioning.SetTcAcknowledgementsResponse.ErrorCode | default | `success` | `0` | 1 | One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| OperationalCredentials.NocResponse.FabricIndex | conformance | `statuscode==success,o` | `statuscode==ok,o` | 1 | One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| JointFabricAdministrator.IcaccsrResponse.Icaccsr | conformance | `statuscode==success,o` | `statuscode==ok,o` | 1 | One value with two names: Ok in the specification's enum, Success in the global status; matter.js has asked for a change | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.DoorStateChange | priority | `desc` | `critical` | 1 | The priority depends on the state, CRITICAL for some and INFO allowed for the rest; matter.js takes CRITICAL for all, in an override of DoorLock | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.LockOperation | priority | `desc` | `critical` | 1 | The priority depends on the state, CRITICAL for some and INFO allowed for the rest; matter.js takes CRITICAL for all, in an override of DoorLock | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.LockOperationError | priority | `desc` | `critical` | 1 | The priority depends on the state, CRITICAL for some and INFO allowed for the rest; matter.js takes CRITICAL for all, in an override of DoorLock | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.ClearWeekDaySchedule.WeekDayIndex | constraint | `254` | `1tonumberofweekdayschedulessupportedperuser,254` | 1 | The constraint is a range or a sentinel; CHIP's XML has only the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.ClearYearDaySchedule.YearDayIndex | constraint | `254` | `1tonumberofyeardayschedulessupportedperuser,254` | 1 | The constraint is a range or a sentinel; CHIP's XML has only the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.ClearHolidaySchedule.HolidayIndex | constraint | `254` | `1tonumberofholidayschedulessupported,254` | 1 | The constraint is a range or a sentinel; CHIP's XML has only the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| DoorLock.ClearUser.UserIndex | constraint | `65534` | `1tonumberoftotaluserssupported,65534` | 1 | The constraint is a range or a sentinel; CHIP's XML has only the sentinel | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| IlluminanceMeasurement.MeasuredValue | constraint | `0` | `0,minmeasuredvaluetomaxmeasuredvalue` | 1 | The constraint is 0 or a range; CHIP's XML has only the 0 | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| Thermostat.SetpointChangeAmount | type | `int16s` | `temperaturedifference` | 1 | A temperature type in the specification, its base integer in CHIP | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| ContentLauncher.ContentSearchStruct.ParameterList | default | `0` | `undefined` | 1 | No fallback in the specification; CHIP has a 0, which no list can be | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| *.SolicitOfferResponse.VideoStreamId | conformance | `solicitoffer,d` | `solicitoffer.videostreamid,d` | 1 | The conformance refers to a field of the request; CHIP's XML gives the request alone | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| *.SolicitOfferResponse.AudioStreamId | conformance | `solicitoffer,d` | `solicitoffer.audiostreamid,d` | 1 | The conformance refers to a field of the request; CHIP's XML gives the request alone | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| *.ProvideOfferResponse.VideoStreamId | conformance | `provideoffer,d` | `provideoffer.videostreamid,d` | 1 | The conformance refers to a field of the request; CHIP's XML gives the request alone | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| *.ProvideOfferResponse.AudioStreamId | conformance | `provideoffer,d` | `provideoffer.audiostreamid,d` | 1 | The conformance refers to a field of the request; CHIP's XML gives the request alone | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| KeypadInput.CecKeyCodeEnum.Reserved | field | `present` | `absent` | 1 | A reserved code is no value; CHIP lists it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| Messages.MessageID | datatype | `absent` | `present` | 1 | A type of the cluster, which CHIP's tools have built in | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| ScenesManagement.LogicalSceneTable | datatype | `absent` | `present` | 1 | A type of the cluster, missing in CHIP's XML | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| *.ModeChangeStatus | datatype | `absent` | `present` | 10 | A mode cluster has status codes of its own, in matter.js the type ModeChangeStatus; CHIP gives the field the global status type | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| RvcCleanMode.StatusCodeEnum | datatype | `present` | `absent` | 1 | In matter.js the type is called ModeChangeStatus | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| RvcRunMode.StatusCodeEnum | datatype | `present` | `absent` | 1 | In matter.js the type is called ModeChangeStatus | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| Thermostat.MinSetpointDeadBand | constraint | `0to127` | `0to12.7°c` | 1 | One bound in two notations: degrees here, the encoded tenths in CHIP | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| OperationalCredentials.AttestationResponse.AttestationElements | constraint | `maxresp_max` | `max900` | 1 | RESP_MAX is 900: matter.js has the number, CHIP the name | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| OperationalCredentials.CsrResponse.NocsrElements | constraint | `maxresp_max` | `max900` | 1 | RESP_MAX is 900: matter.js has the number, CHIP the name | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| OtaSoftwareUpdateRequestor.AnnounceOtaProvider | access fabric | `absent` | `F` | 1 | A fabric-scoped command; the XML has no mark for that | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
 | ColorControl.RemainingTime | constraint | `max65534` | `0to65535` | 1 | 65535 stands for "endless" while a color loop runs | matter.js support/models/src/local/ColorControlOverrides.ts |
 | ColorControl.ColorTemperatureMireds | constraint | `max65279` | `colortempphysicalminmiredstocolortempphysicalmaxmireds` | 1 | The physical bounds the specification's prose states, which validate a value against the device | matter.js support/models/src/local/ColorControlOverrides.ts |
 | CommodityTariff.TariffComponentStruct.PeakPeriod | default | `0` | `undefined` | 1 | The specification states 0 as the default of a struct-typed field, which no struct can be | matter.js support/models/src/local/CommodityTariffOverrides.ts |
@@ -275,7 +275,7 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 | LocalizationConfiguration.ActiveLocale | constraint | `max35` | `insupportedlocales` | 1 | Validates the value against SupportedLocales, whose entries the specification bounds to 35 | matter.js support/models/src/local/LocalizationConfigurationOverrides.ts |
 | OtaSoftwareUpdateRequestor.UpdateStateProgress | quality | `nullable` | `nullable quieter` | 1 | The specification asks nodes not to over-report progress; Q states that | matter.js support/models/src/local/OtaSoftwareUpdateRequestor.ts |
 | UserLabel.LabelList | constraint | `desc` | `min0` | 1 | "Minimum 4" means a node supports at least four entries; an empty list is valid | matter.js support/models/src/local/UserLabelOverrides.ts |
-| TlsClientManagement.FindEndpointResponse.Endpoint | constraint | `0to65534` | `none` | 1 | The specification bounds a TLSEndpointStruct by the range of TLSEndpointID; no comparison orders a struct against a number | matter.js support/models/src/local/TlsClientManagementOverrides.ts |
+| TlsClientManagement.FindEndpointResponse.Endpoint | constraint | `0to65534` | `none` | 1 | The bound is TLSEndpointID's, a number's, and stands on a struct, where it cannot be applied | matter.js support/models/src/local/TlsClientManagementOverrides.ts |
 | DoorLock.OperatingModesBitmap.AlwaysSet | field | `absent` | `present` | 1 | The bitmap is inverse; the bits the specification leaves unnamed are always set | matter.js support/models/src/local/DoorLockOverrides.ts |
 | Thermostat.HVACSystemTypeBitmap | datatype | `absent` | `present` | 1 | Types of the attributes Matter 1.5.1 removed, kept for clients until 1.7 | matter.js support/models/src/local/ThermostatOverrides.ts |
 | Thermostat.ProgrammingOperationModeBitmap | datatype | `absent` | `present` | 1 | Types of the attributes Matter 1.5.1 removed, kept for clients until 1.7 | matter.js support/models/src/local/ThermostatOverrides.ts |
@@ -291,7 +291,7 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 | WindowCovering.TypeEnum.TiltBlindLiftAndTilt | field | `present` | `absent` | 1 | Value 8 keeps its earlier name TiltBlindLift (same value) | matter.js support/models/src/local/WindowCoveringOverrides.ts |
 | WindowCovering.GoToLiftPercentage.Ignored | field | `absent` | `present` | 1 | The specification defines a second field CHIP does not use; matter.js disallows it (X) to follow the de-facto standard | matter.js support/models/src/local/WindowCoveringOverrides.ts |
 | WindowCovering.GoToTiltPercentage.Ignored | field | `absent` | `present` | 1 | The specification defines a second field CHIP does not use; matter.js disallows it (X) to follow the de-facto standard | matter.js support/models/src/local/WindowCoveringOverrides.ts |
-| ModeSelect.StandardNamespace | type | `enum16` | `namespace` | 1 | The namespace type enumerates exactly the standard namespace ids, at the width of the semantic tag's NamespaceID (enum8), which every standard namespace id fits; TLV carries the value at its own width | matter.js support/models/src/local/ModeSelectOverrides.ts |
+| ModeSelect.StandardNamespace | type | `enum16` | `namespace` | 1 | The namespace type lists the standard namespace ids and no other, as wide as a semantic tag's NamespaceID (enum8); none of them needs more; TLV carries the value at its own width | matter.js support/models/src/local/ModeSelectOverrides.ts |
 | WindowCovering.MovementStatus | datatype | `absent` | `present` | 1 | The formal type of the OperationalStatus bit fields, which the specification describes in prose | matter.js support/models/src/local/WindowCoveringOverrides.ts |
 | *.ModeTag.MfgTags | field | `absent` | `present` | 10 | The specification reserves the manufacturer range of this enum; matter.js models it as a range member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values | matter.js packages/model/src/standard/elements/mode-base.element.ts |
 | *.ErrorStateEnum.ManufacturerError | field | `absent` | `present` | 3 | The specification reserves the manufacturer range of this enum; matter.js models it as a range member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values | matter.js packages/model/src/standard/elements/operational-state.element.ts |
@@ -299,14 +299,14 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 | ClosureControl.ClosureErrorEnum.ManufacturerError | field | `absent` | `present` | 1 | The specification reserves the manufacturer range of this enum; matter.js models it as a range member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values | matter.js packages/model/src/standard/elements/closure-control.element.ts |
 | IlluminanceMeasurement.LightSensorTypeEnum.Ms | field | `absent` | `present` | 1 | The specification reserves the manufacturer range of this enum; matter.js models it as a range member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values | matter.js packages/model/src/standard/elements/illuminance-measurement.element.ts |
 
-### (ii) CHIP is right, the snapshot is wrong
+### (ii) the snapshot differs from CHIP's data model, which the certification cases use
 
 - **GroupKeyManagement.GroupKeySetStruct.GroupKeyMulticastPolicy** (conformance): CHIP `d`, snapshot `o` — 1 difference(s).
   - Why: matter.js's 1.6.1 scrape and CHIP's data model state D; a matter.js override, by its own comment written when the specification said "P, M", forces O for every revision.
   - Source: matter.js support/models/src/local/GroupKeyManagementOverrides.ts; support/models/src/v1.6.1/spec.ts GroupKeySetStruct.
   - Impact: No certification case names the field (grep). go-fabric's KeySetReadResponse reports field 8 as matter.js's GroupKeyManagementServer does while its model defines the field, which a D field still is, so the behaviour stays; CHIP's group-key-mgmt-server does not name the field (grep). Finding recorded; upstream candidate (gate the override until 1.6.1).
 - **semtag.Label** (conformance): CHIP `mfgcode!=null,o`, snapshot `o` — 1 difference(s).
-  - Why: CHIP's data model makes Label mandatory when MfgCode is not null; matter.js relaxes it to O ("TODO we do not support MfgCode != null").
+  - Why: A tag of a manufacturer has to have a Label in CHIP's data model; in matter.js it may, by a TODO in its source.
   - Source: matter.js support/models/src/local/semtag.ts.
   - Impact: Behaviour depends on it where a host enables the Descriptor TagList (cluster/core/descriptor.go EnableTagList, AddTags; off by default): neither refuses a tag with a manufacturer code and no label, which CHIP's data model makes non-conformant. Finding recorded; known upstream TODO.
 

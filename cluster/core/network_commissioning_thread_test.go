@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package core
 
 // The Thread NetworkCommissioning server against connectedhomeip at the
-// harness pin 6170af84: src/app/clusters/network-commissioning/
+// harness pin 043d5633: src/app/clusters/network-commissioning/
 // NetworkCommissioningCluster.cpp and src/platform/OpenThread/
-// GenericNetworkCommissioningThreadDriver.cpp (GTD). matter.js's server is
-// a generated stub (NetworkCommissioningServer.ts at 862ad75f).
+// GenericNetworkCommissioningThreadDriver.cpp. matter.js's server is
+// a generated stub (NetworkCommissioningServer.ts at effbe2151).
 
 import (
 	"bytes"
@@ -26,7 +26,7 @@ import (
 )
 
 // threadDataset is the dataset of chip's
-// TestThreadBorderRouterManagementCluster.cpp:303-308 (Channel 11, PAN ID
+// TestThreadBorderRouterManagementCluster.cpp:313-318 (Channel 11, PAN ID
 // 0xc115, Extended PAN ID dead00beef00cafe, "OpenThread").
 var threadDataset = []byte{
 	0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x0b, 0x35, 0x06,
@@ -132,9 +132,9 @@ func networksOf(t *testing.T, n *ThreadNetworkCommissioning) spec.List[netcommde
 }
 
 // The attributes: MaxNetworks 1 (GenericNetworkCommissioningThreadDriver.h
-// :103), the Thread feature, the border router's capabilities and
-// version, the staged network from the active dataset (GTD :46-50,
-// :354-385).
+// GenericNetworkCommissioningThreadDriver.h:103), the Thread feature, the border router's capabilities and
+// version, the staged network from the active dataset (GenericNetworkCommissioningThreadDriver.cpp:46-50,
+// GenericNetworkCommissioningThreadDriver.cpp:354-385).
 func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{active: slices.Clone(threadDataset), attached: true, enabled: true}
@@ -179,7 +179,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	}
 }
 
-// ScanNetworks (:309-371, :904-928) under ADR 0027 owner decision 3: the
+// ScanNetworks (NetworkCommissioningCluster.cpp:309-371, NetworkCommissioningCluster.cpp:909-933) under ADR 0027 owner decision 3: the
 // border router's own network from its active dataset; an empty list
 // without one.
 func TestThreadNetworkCommissioningScan(t *testing.T) {
@@ -218,8 +218,8 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 	}
 }
 
-// AddOrUpdate, Remove, Reorder, Connect and the fail-safe (GTD :101-250;
-// NetworkCommissioningCluster.cpp :561-730, :843-902, :984-1014).
+// AddOrUpdate, Remove, Reorder, Connect and the fail-safe (GenericNetworkCommissioningThreadDriver.cpp:101-250;
+// NetworkCommissioningCluster.cpp NetworkCommissioningCluster.cpp:560-730, NetworkCommissioningCluster.cpp:848-907, NetworkCommissioningCluster.cpp:989-1019).
 func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{}
@@ -293,7 +293,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	}
 	// The fail-safe expires: the backup (no network) is restored and the
 	// border router's active dataset cleared.
-	n.OnFailSafeExpired(ctx)
+	n.OnFailSafeExpired(ctx, 0)
 	if len(networksOf(t, n)) != 0 || len(br.active) != 0 {
 		t.Errorf("after the fail-safe: Networks %v, active %x", networksOf(t, n), br.active)
 	}
@@ -303,8 +303,8 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	// Commissioned: the backup goes, and a later expiry keeps the network.
 	invoke(netcommdef.CmdAddOrUpdateThreadNetwork, add)
 	invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
-	n.OnCommissioningComplete(ctx)
-	n.OnFailSafeExpired(ctx)
+	n.OnCommissioningComplete(ctx, 0)
+	n.OnFailSafeExpired(ctx, 0)
 	if len(networksOf(t, n)) != 1 {
 		t.Error("a committed network was reverted")
 	}
@@ -320,8 +320,8 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	resp, _ = invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
 	// ErrorValue and LastConnectErrorValue are 0, non-null, as chip's
 	// driver reports the failed attach with interface status 0 (owner
-	// decision 673; GTD :246-249 → NetworkCommissioningCluster.cpp
-	// :871-875 at 6170af84).
+	// decision 673; GenericNetworkCommissioningThreadDriver.cpp:246-249 → NetworkCommissioningCluster.cpp
+	// NetworkCommissioningCluster.cpp:876-880 at 043d5633).
 	if r := resp.(netcommdef.ConnectNetworkResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError || r.ErrorValue.Null || r.ErrorValue.Value != 0 {
 		t.Errorf("a failed attach = %+v, want UnknownError with ErrorValue 0", r)
 	}
@@ -368,7 +368,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 		t.Errorf("InterfaceEnabled after the border router went down = %v", v)
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)
-	if !n.armedFor(ctx) {
+	if _, err := n.admit(ctx, "RemoveNetwork"); err != nil {
 		t.Error("AttachFailSafe did not wire the fail-safe")
 	}
 	n.Refresh(ctx)
@@ -378,7 +378,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 // commands need the fail-safe window of their accessing fabric, as
 // connectedhomeip's EnsureFailsafeIsArmed asks
 // IsFailSafeArmed(GetAccessingFabricIndex())
-// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 6170af84;
+// (NetworkCommissioningCluster.cpp:155-172, :380, :568, :609 at 043d5633;
 // by_design BD-chip-FailSafeOfTheAccessingFabric). A window another fabric
 // armed is FAILSAFE_REQUIRED; the fabric-blind port answers for any.
 func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {

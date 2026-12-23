@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -18,7 +18,7 @@ import (
 // TestPin_AddNOC_LengthCap pins that AddNOC refuses NOC and ICAC payloads
 // larger than 400 bytes with the IM status ConstraintError, before the TLV
 // decoder sees them: NocValue and IcacValue carry "max 400" in the model
-// (matter.js db91886c packages/model/src/standard/elements/
+// (matter.js effbe2151 packages/model/src/standard/elements/
 // operational-credentials.element.ts:96-97), which matter.js's request
 // validation enforces before addNoc runs
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-486).
@@ -81,7 +81,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			if err != nil {
 				t.Fatalf("AddNOC at the cap: unexpected IM error: %v", err)
 			}
-			nocResp, ok := resp.(core.NOCResponse)
+			nocResp, ok := nocAnswerOf(resp)
 			if !ok {
 				t.Fatalf("AddNOC response type = %T, want core.NOCResponse", resp)
 			}

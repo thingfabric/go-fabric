@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device_test
 
@@ -43,7 +43,7 @@ func (transportPorts) AllocatePushTransport(context.Context, uint16, datatype.Fa
 	return nil
 }
 func (transportPorts) DeallocatePushTransport(context.Context, uint16) error { return nil }
-func (transportPorts) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct) error {
+func (transportPorts) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 
@@ -122,7 +122,7 @@ func TestCameraServesTheKitTransports(t *testing.T) {
 		t.Fatalf("WebRtcTransportProvider is %T", d.Server(wpdef.ClusterID))
 	}
 	// No video stream is allocated on the device's AvStream: a null
-	// VideoStreamID is INVALID_IN_STATE (WebRTCTransportProviderCluster.cpp:517).
+	// VideoStreamID is INVALID_IN_STATE (WebRTCTransportProviderCluster.cpp:581).
 	null := spec.NullOf[uint16]()
 	_, err = prov.MatterInvoke(peerContext(), wpdef.CmdSolicitOffer, wpdef.SolicitOfferRequest{StreamUsage: wpdef.StreamUsageLiveView, VideoStreamId: &null})
 	if got := codeOf(err); got != contract.StatusInvalidInState {

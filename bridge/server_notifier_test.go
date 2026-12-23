@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -165,7 +165,8 @@ func (s *reachAttrReporterSpy) reported(clusterID datatype.ClusterID) []uint32 {
 // TestServerChangeNotifierIsHeardWithoutASourceNotifier: a mounted server
 // that notifies its own change reaches a subscriber although the
 // endpoint's source notifies nothing — matter.js reports each behavior's
-// change through its own Datasource (Datasource.ts:776-796).
+// change through its own Datasource (Datasource.ts:1527-1531,
+// ServerBehaviorBacking.ts:167-172, :212-216 at effbe2151).
 func TestServerChangeNotifierIsHeardWithoutASourceNotifier(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

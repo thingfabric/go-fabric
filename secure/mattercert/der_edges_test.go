@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mattercert
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
 	"encoding/asn1"
 	"errors"
+	"maps"
 	"math/big"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -135,7 +141,7 @@ func (p derParts) extensionsByOID(t *testing.T) map[string][]byte {
 
 // Every malformed part of a DER certificate is refused as ErrMalformed
 // (or ErrUnsupportedAlgorithm for an algorithm this module does not
-// speak) — parseAsn1Certificate (Certificate.ts:667-837 at db91886c)
+// speak) — parseAsn1Certificate (Certificate.ts:667-837 at effbe2151)
 // throws on the malformed structures (the root :681-685, the
 // TBSCertificate :692-694, the version :700-704, the signature algorithm
 // :713-720, the validity :733-735, the public key :745-753 and :769-775,
@@ -155,7 +161,11 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	sha384 := derSeq(t, derMust(t, asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 3}))
 	validity := func(a, b string) []byte { return derSeq(t, derUTC(t, a), derUTC(t, b)) }
 	keyAlg := func(key, curve []byte) []byte { return derSeq(t, derSeq(t, key, curve), spki[1]) }
+	unknownPurpose := derMust(t, []asn1.ObjectIdentifier{{1, 3, 6, 1, 5, 5, 7, 3, 17}})
 	exts := func(entries ...[]byte) []byte { return derCtx3(t, derSeq(t, entries...)) }
+	criticalExt := func(oid asn1.ObjectIdentifier, flag ...byte) []byte {
+		return derSeq(t, derMust(t, oid), derRaw(t, asn1.ClassUniversal, asn1.TagBoolean, false, flag), derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{0x03, 0x02, 0x01, 0x06}))
+	}
 	one, wide := big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), 256)
 	if p.fields[0][0] != 0xa0 {
 		t.Fatal("the RCAC carries no version field")
@@ -175,7 +185,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	}{
 		{"trailing byte", append(slices.Clone(rcac), 0), "not a DER certificate", ErrMalformed},
 		// The version [0] holds an INTEGER with content (matter.js
-		// Certificate.ts:698-706, derUnsignedInteger :399-406 at db91886c;
+		// Certificate.ts:698-706, derUnsignedInteger :399-406 at effbe2151;
 		// review II, R2-P6-par-3208).
 		{"version not an INTEGER", withVersion(derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{2})), "invalid certificate version structure", ErrMalformed},
 		{"version empty", withVersion(nil), "invalid certificate version structure", ErrMalformed},
@@ -184,7 +194,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"two root elements", derSeq(t, p.tbs(t), p.alg), "expected 3 root elements", ErrMalformed},
 		{"five TBS fields", derSeq(t, derSeq(t, p.fields[:5]...), p.alg, p.sig), "invalid TBSCertificate structure", ErrMalformed},
 		{"TBS content unreadable", derSeq(t, garbageSeq, p.alg, p.sig), "invalid TBSCertificate structure", ErrMalformed},
-		{"algorithm differs inside and outside", derSeq(t, p.tbs(t), sha384, p.sig), "signature algorithm differs", ErrMalformed},
+		{"algorithm differs inside and outside", derSeq(t, p.tbs(t), sha384, p.sig), "two signature algorithms", ErrMalformed},
 		{"unsupported algorithm", p.certWithAlg(t, sha384), "signature algorithm", ErrUnsupportedAlgorithm},
 		{"algorithm without an OID", p.certWithAlg(t, derSeq(t, derMust(t, 1))), "invalid signature algorithm structure", ErrMalformed},
 		{"algorithm OID unreadable", p.certWithAlg(t, derSeq(t, badOID)), "invalid signature algorithm structure", ErrMalformed},
@@ -198,28 +208,38 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"public key algorithm OID unreadable", p.with(5, keyAlg(badOID, derMust(t, oidPrime256v1))).cert(t), "public key algorithm: ", ErrMalformed},
 		{"public key curve OID unreadable", p.with(5, keyAlg(derMust(t, oidEcPublicKey), badOID)).cert(t), "public key curve: ", ErrMalformed},
 		{"public key on another curve", p.with(5, keyAlg(derMust(t, oidEcPublicKey), derMust(t, asn1.ObjectIdentifier{1, 3, 132, 0, 34}))).cert(t), "public key", ErrUnsupportedAlgorithm},
-		{"public key with unused bits", p.with(5, derSeq(t, spki[0], derMust(t, asn1.BitString{Bytes: []byte{1, 2, 3}, BitLength: 23}))).cert(t), "without unused bits", ErrMalformed},
-		{"extensions field absent", p.with(6, derSeq(t)).cert(t), "missing required extensions", ErrMalformed},
+		{"public key with unused bits", p.with(5, derSeq(t, spki[0], derMust(t, asn1.BitString{Bytes: []byte{1, 2, 3}, BitLength: 23}))).cert(t), "has unused bits", ErrMalformed},
+		{"extensions field absent", p.with(6, derSeq(t)).cert(t), "a mandatory extension is missing", ErrMalformed},
 		{"extensions of two sequences", p.with(6, derCtx3(t, derSeq(t), derSeq(t))).cert(t), "invalid extensions structure", ErrMalformed},
 		{"extensions list unreadable", p.with(6, derCtx3(t, garbageSeq)).cert(t), "invalid extensions structure", ErrMalformed},
-		{"basic constraints unreadable", p.with(6, exts(derExt(t, oidExtBasicConstraints, []byte{0xff}))).cert(t), "basic-constraints: ", ErrMalformed},
-		{"key usage unreadable", p.with(6, exts(derExt(t, oidExtKeyUsage, []byte{0xff}))).cert(t), "key-usage: ", ErrMalformed},
-		{"extended key usage unreadable", p.with(6, exts(derExt(t, oidExtExtendedKeyUsage, []byte{0xff}))).cert(t), "extended-key-usage: ", ErrMalformed},
-		{"subject key id unreadable", p.with(6, exts(derExt(t, oidExtSubjectKeyID, []byte{0xff}))).cert(t), "subject-key-id: ", ErrMalformed},
-		{"authority key id unreadable", p.with(6, exts(derExt(t, oidExtAuthorityKeyID, []byte{0xff}))).cert(t), "authority-key-id: ", ErrMalformed},
-		{"a required extension missing", p.with(6, exts(p.extensionsByOID(t)[oidExtBasicConstraints.String()])).cert(t), "missing required extensions", ErrMalformed},
+		{"basic constraints unreadable", p.with(6, exts(derExt(t, kindOf(extTagBasicConstraints).oid, []byte{0xff}))).cert(t), "basic-constraints: ", ErrMalformed},
+		{"key usage unreadable", p.with(6, exts(derExt(t, kindOf(extTagKeyUsage).oid, []byte{0xff}))).cert(t), "key-usage: ", ErrMalformed},
+		{"extended key usage unreadable", p.with(6, exts(derExt(t, kindOf(extTagExtendedKeyUsage).oid, []byte{0xff}))).cert(t), "extended-key-usage: ", ErrMalformed},
+		{"subject key id unreadable", p.with(6, exts(derExt(t, kindOf(extTagSubjectKeyID).oid, []byte{0xff}))).cert(t), "subject-key-id: ", ErrMalformed},
+		{"authority key id unreadable", p.with(6, exts(derExt(t, kindOf(extTagAuthorityKeyID).oid, []byte{0xff}))).cert(t), "authority-key-id: ", ErrMalformed},
+		// The critical flag of any extension holds one content byte
+		// (Certificate.ts:391-397, :460-463 at effbe2151).
+		{"critical flag without content", p.with(6, exts(criticalExt(kindOf(extTagKeyUsage).oid))).cert(t), "critical flag", ErrMalformed},
+		{"critical flag of two bytes", p.with(6, exts(criticalExt(kindOf(extTagKeyUsage).oid, 0xff, 0xff))).cert(t), "critical flag", ErrMalformed},
+		{"critical flag of two bytes on an extension not read", p.with(6, exts(append([][]byte{criticalExt(asn1.ObjectIdentifier{2, 5, 29, 99}, 0xff, 0xff)}, slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "critical flag", ErrMalformed},
+		{"an extension twice", p.with(6, exts(append(slices.Collect(maps.Values(p.extensionsByOID(t))), derExt(t, kindOf(extTagKeyUsage).oid, derMust(t, asn1.BitString{})))...)).cert(t), "extension 2 repeated", ErrMalformed},
+		{"an extended key usage twice, the first without a purpose Matter knows", p.with(6, exts(append(slices.Collect(maps.Values(p.extensionsByOID(t))),
+			derExt(t, kindOf(extTagExtendedKeyUsage).oid, unknownPurpose), derExt(t, kindOf(extTagExtendedKeyUsage).oid, unknownPurpose))...)).cert(t), "extension 3 repeated", ErrMalformed},
+		{"an authority key id twice, the first without a key", p.with(6, exts(append([][]byte{derExt(t, kindOf(extTagAuthorityKeyID).oid, derSeq(t))},
+			slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "extension 5 repeated", ErrMalformed},
+		{"a required extension missing", p.with(6, exts(p.extensionsByOID(t)[kindOf(extTagBasicConstraints).oid.String()])).cert(t), "a mandatory extension is missing", ErrMalformed},
 		{"signature not a bit string", derSeq(t, p.tbs(t), p.alg, derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{1})), "signature: ", ErrMalformed},
 		{"signature not an ECDSA-Sig-Value", derSeq(t, p.tbs(t), p.alg, derMust(t, asn1.BitString{Bytes: []byte{0xff}, BitLength: 8})), "not an ECDSA-Sig-Value", ErrMalformed},
 		// r or s wider than 32 bytes: a certificate arrives before it is
 		// trusted, so this is an error and never a panic (review II,
 		// R2-P1-sec-01).
-		{"signature r wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, wide, one)), "too many bytes", ErrMalformed},
-		{"signature s wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, one, wide)), "too many bytes", ErrMalformed},
-		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "too many bytes", ErrMalformed},
+		{"signature r wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, wide, one)), "longer than 32 bytes", ErrMalformed},
+		{"signature s wider than 32 bytes", derSeq(t, p.tbs(t), p.alg, derSigValue(t, one, wide)), "longer than 32 bytes", ErrMalformed},
+		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "longer than 32 bytes", ErrMalformed},
 		// Values the TLV form cannot carry: pathLen is a TlvUInt8, the
 		// validity times TlvUInt32 (operational.ts:42, :138-139 at
-		// db91886c; review II, R2-P1-sec-04).
-		{"pathLen 256", p.with(6, exts(derExt(t, oidExtBasicConstraints, derSeq(t, derMust(t, true), derMust(t, 256))))).cert(t), "pathLenConstraint 256", ErrMalformed},
+		// effbe2151; review II, R2-P1-sec-04).
+		{"pathLen 256", p.with(6, exts(derExt(t, kindOf(extTagBasicConstraints).oid, derSeq(t, derMust(t, true), derMust(t, 256))))).cert(t), "pathLenConstraint 256", ErrMalformed},
 		{"notAfter beyond 32 bits", p.with(3, derSeq(t, derUTC(t, "210101000000Z"), derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("22000101000000Z")))).cert(t), "exceeds 32 bits", ErrMalformed},
 		{"notBefore beyond 32 bits", p.with(3, derSeq(t, derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("21370101000000Z")), derUTC(t, "301230000000Z"))).cert(t), "exceeds 32 bits", ErrMalformed},
 		{"signature r not an INTEGER", derSeq(t, p.tbs(t), p.alg, derSigBits(t, derSeq(t, derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{1}), derMust(t, one)))), "not an ECDSA-Sig-Value", ErrMalformed},
@@ -251,7 +271,7 @@ func derSigValue(t *testing.T, r, s *big.Int) []byte {
 // The signature's r and s are read as matter.js reads them: the
 // INTEGER's content bytes, 32 of them, 33 with a leading zero, fewer
 // padded to 32 (EcdsaSignature.ts:28-29, DerCodec.ts:303-318 at
-// db91886c) — so a negative INTEGER is its two's-complement bytes, not
+// effbe2151) — so a negative INTEGER is its two's-complement bytes, not
 // its magnitude (review II, R2-P1-sec-01).
 func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 	t.Parallel()
@@ -283,7 +303,7 @@ func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 
 // The basic-constraints pathLenConstraint is read as matter.js reads it:
 // the INTEGER's content bytes as an unsigned number (derUnsignedInteger,
-// Certificate.ts:400-406, called at :505-509 at db91886c) — so a negative
+// Certificate.ts:400-406, called at :505-509 at effbe2151) — so a negative
 // INTEGER is its two's-complement bytes, never "absent" — and a value
 // that does not fit the TLV form's TlvUInt8 is refused (review II, core2
 // item 3).
@@ -293,8 +313,8 @@ func TestDecodeDERReadsPathLenAsItsBytes(t *testing.T) {
 	byOID := p.extensionsByOID(t)
 	withBC := func(bc []byte) []byte {
 		return p.with(6, derCtx3(t, derSeq(t,
-			derExt(t, oidExtBasicConstraints, bc), byOID[oidExtKeyUsage.String()],
-			byOID[oidExtSubjectKeyID.String()], byOID[oidExtAuthorityKeyID.String()],
+			derExt(t, kindOf(extTagBasicConstraints).oid, bc), byOID[kindOf(extTagKeyUsage).oid.String()],
+			byOID[kindOf(extTagSubjectKeyID).oid.String()], byOID[kindOf(extTagAuthorityKeyID).oid.String()],
 		))).cert(t)
 	}
 	read := []struct {
@@ -317,8 +337,8 @@ func TestDecodeDERReadsPathLenAsItsBytes(t *testing.T) {
 			if err != nil {
 				t.Fatalf("DecodeDER: %v", err)
 			}
-			if got := c.Extensions; got.BasicConstraintsHasPathLen != tc.has || got.BasicConstraintsPathLen != tc.pathLen {
-				t.Fatalf("pathLen = %d (has %v), want %d (has %v)", got.BasicConstraintsPathLen, got.BasicConstraintsHasPathLen, tc.pathLen, tc.has)
+			if got, _ := c.Extensions.BasicConstraints(); got.HasPathLen != tc.has || got.PathLen != tc.pathLen {
+				t.Fatalf("pathLen = %d (has %v), want %d (has %v)", got.PathLen, got.HasPathLen, tc.pathLen, tc.has)
 			}
 		})
 	}
@@ -355,41 +375,50 @@ func TestDecodeDERRefusesEveryTruncation(t *testing.T) {
 }
 
 // Extension entries that are not Matter's are skipped whatever their
-// shape — parseExtensions (Certificate.ts:406-547) reads the five by OID
+// shape — parseExtensions (Certificate.ts:431-587) reads the five by OID
 // and leaves the rest — and every extended-key-usage purpose maps to its
 // Matter id.
 func TestDecodeDERSkipsForeignExtensionsAndReadsEveryKeyPurpose(t *testing.T) {
 	t.Parallel()
 	p := derPartsOf(t, certificatesExternalDER(t, "RCAC"))
 	byOID := p.extensionsByOID(t)
-	oneElement := derSeq(t, derMust(t, oidExtKeyUsage))
+	oneElement := derSeq(t, derMust(t, kindOf(extTagKeyUsage).oid))
 	badOID := derSeq(t, derRaw(t, asn1.ClassUniversal, asn1.TagOID, false, []byte{0x80}), derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{1}))
 	altName := derExt(t, asn1.ObjectIdentifier{2, 5, 29, 17}, []byte{0x30, 0x00})
-	eku := derExt(t, oidExtExtendedKeyUsage, derMust(t, []asn1.ObjectIdentifier{
-		oidEKUServerAuth, oidEKUClientAuth, oidEKUCodeSigning, oidEKUEmailProtection, oidEKUTimeStamping, oidEKUOCSPSigning,
+	eku := derExt(t, kindOf(extTagExtendedKeyUsage).oid, derMust(t, []asn1.ObjectIdentifier{
+		{1, 3, 6, 1, 5, 5, 7, 3, 1},
+		{1, 3, 6, 1, 5, 5, 7, 3, 2},
+		{1, 3, 6, 1, 5, 5, 7, 3, 3},
+		{1, 3, 6, 1, 5, 5, 7, 3, 4},
+		{1, 3, 6, 1, 5, 5, 7, 3, 8},
+		{1, 3, 6, 1, 5, 5, 7, 3, 9},
 		{1, 3, 6, 1, 5, 5, 7, 3, 17},
 	}))
 	list := derCtx3(t, derSeq(t,
 		oneElement, badOID, altName,
-		byOID[oidExtBasicConstraints.String()], byOID[oidExtKeyUsage.String()], eku,
-		byOID[oidExtSubjectKeyID.String()], byOID[oidExtAuthorityKeyID.String()],
+		byOID[kindOf(extTagBasicConstraints).oid.String()], byOID[kindOf(extTagKeyUsage).oid.String()], eku,
+		byOID[kindOf(extTagSubjectKeyID).oid.String()], byOID[kindOf(extTagAuthorityKeyID).oid.String()],
 	))
 	c, err := DecodeDER(p.with(6, list).cert(t))
 	if err != nil {
 		t.Fatalf("DecodeDER: %v", err)
 	}
-	if !c.Extensions.HasExtendedKeyUsage || !slices.Equal(c.Extensions.ExtendedKeyUsage, []uint8{1, 2, 3, 4, 5, 6}) {
-		t.Fatalf("ExtendedKeyUsage = %v, want the six purposes", c.Extensions.ExtendedKeyUsage)
+	id := make([]byte, keyIDSize)
+	want := Extensions{
+		BasicConstraints{}, KeyUsage(0), ExtendedKeyUsage{1, 2, 3, 4, 5, 6}, SubjectKeyID(id), AuthorityKeyID(id),
 	}
-	if want := []uint8{extTagBasicConstraints, extTagKeyUsage, extTagExtendedKeyUsage, extTagSubjectKeyID, extTagAuthorityKeyID}; !slices.Equal(c.Extensions.Order, want) {
-		t.Fatalf("extension order = %v, want %v", c.Extensions.Order, want)
+	if !slices.EqualFunc(c.Extensions, want, func(a, b Extension) bool { return a.tag() == b.tag() }) {
+		t.Fatalf("extensions = %v, want the order they came in", c.Extensions)
+	}
+	if got, _ := c.Extensions.ExtendedKeyUsage(); !slices.Equal(got, ExtendedKeyUsage{1, 2, 3, 4, 5, 6}) {
+		t.Fatalf("ExtendedKeyUsage = %v, want the six purposes", got)
 	}
 }
 
 // derDN refuses a Matter id that is not hex, skips an attribute it cannot
 // read or does not know, and reads a domainComponent and a
 // PrintableString under their tags — parseSubjectOrIssuer
-// (Certificate.ts:302-382 at db91886c).
+// (Certificate.ts:302-382 at effbe2151).
 func TestDERDistinguishedNameEdges(t *testing.T) {
 	t.Parallel()
 	attr := func(oid asn1.ObjectIdentifier, tag int, value string) []byte {
@@ -405,7 +434,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	// The Matter ids are exactly 16 uppercase hex digits, a CAT exactly 8
 	// with a version other than 0 — parseMatterRdnHex and
 	// CaseAuthenticatedTag.isValid (Certificate.ts:242-249, :331-339,
-	// :354-358 at db91886c; review II, R2-P1-sec-03).
+	// :354-358 at effbe2151; review II, R2-P1-sec-03).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		for _, v := range []string{"zz", "ab", "AB", "00000000000000ab", "000000000000000AB", "0x000000000000AB", "+00000000000000A"} {
 			if _, err := derDN(name(attr(oid, asn1.TagUTF8String, v))); err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "expected exactly 16 uppercase hexadecimal digits") {
@@ -421,7 +450,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if _, err := derDN(name(attr(oidMatterCASEAuthTag, asn1.TagUTF8String, "ABCD0000"))); err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "invalid CASE Authenticated Tag") {
 		t.Fatalf("derDN(CAT version 0) = %v, want the invalid-CAT refusal", err)
 	}
-	if cat, err := derDN(name(attr(oidMatterCASEAuthTag, asn1.TagUTF8String, "ABCD0001"))); err != nil || !slices.Equal(cat.CASEAuthTags, []uint32{0xABCD0001}) {
+	if cat, err := derDN(name(attr(oidMatterCASEAuthTag, asn1.TagUTF8String, "ABCD0001"))); err != nil || !slices.Equal(cat.CASEAuthTags(), []uint32{0xABCD0001}) {
 		t.Fatalf("derDN(CAT ABCD0001) = %+v, %v", cat, err)
 	}
 	if _, err := derDN(asn1.RawValue{Bytes: []byte{0xff}}); err == nil || !strings.Contains(err.Error(), "invalid subject/issuer structure") {
@@ -439,17 +468,18 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derDN: %v", err)
 	}
-	if want := []uint8{dnTagStandardLast, dnTagPrintableFirst}; !slices.Equal(dn.Order, want) {
-		t.Fatalf("Order = %v, want %v", dn.Order, want)
+	if want := []DNTag{16, 129}; !slices.Equal(tagsOf(dn), want) {
+		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
-	if len(dn.Attributes) != 2 || dn.Attributes[0].Value != "example" || dn.Attributes[1].Value != "cn" {
-		t.Fatalf("Attributes = %+v", dn.Attributes)
+	if got := textsOf(dn); !slices.Equal(got, []string{"example", "cn"}) {
+		t.Fatalf("attributes = %v", got)
 	}
 	// A repeated single-valued Matter attribute is refused in DER as in
 	// TLV (matter.js Certificate.ts parseSubjectOrIssuer, "more than once"
-	// — OperationalCertificateVerifyTest.ts:1014-1019 at db91886c); a
+	// — OperationalCertificateVerifyTest.ts:1014-1019 at effbe2151); a
 	// repeated standard attribute is kept, every value in order
-	// (DistinguishedNameTest.ts:203-237, :1021-1030).
+	// (DistinguishedNameTest.ts:203-237,
+	// OperationalCertificateVerifyTest.ts:1021-1030).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		_, err := derDN(name(attr(oid, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFabricID, asn1.TagUTF8String, "00000000000000AB"), attr(oid, asn1.TagUTF8String, "0000000000000002")))
 		if err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "repeated") {
@@ -469,24 +499,60 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derDN(repeated standard attributes): %v", err)
 	}
-	if want := []uint8{1, 8, dnTagMatterNodeID, dnTagStandardLast, 8, dnTagMatterFabricID, 1, dnTagStandardLast}; !slices.Equal(dn.Order, want) { // commonName 1, organizationalUnitName 8
-		t.Fatalf("Order = %v, want %v", dn.Order, want)
+	if want := []DNTag{1, 8, DNNodeID, 16, 8, DNFabricID, 1, 16}; !slices.Equal(tagsOf(dn), want) { // commonName 1, organizationalUnitName 8
+		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
 	// matter-firmware-signing-id is read from DER and counts as an RDN
-	// (asn.ts:98-99; OperationalCertificateVerifyTest.ts:864-879 at db91886c).
+	// (asn.ts:98-99; OperationalCertificateVerifyTest.ts:864-879 at effbe2151).
 	fw, err := derDN(name(attr(oidMatterNodeID, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFirmwareSigningID, asn1.TagUTF8String, "FFFFFFFFFFFFFFFF")))
-	if err != nil || !fw.HasFirmwareSigningID || fw.MatterFirmwareSigningID != 0xFFFF_FFFF_FFFF_FFFF || !slices.Equal(fw.Order, []uint8{dnTagMatterNodeID, dnTagMatterFirmwareSignID}) {
+	if err != nil || !fw.Has(DNFirmwareSigningID) || !slices.Equal(fw, DistinguishedName{{Tag: DNNodeID, ID: 1}, {Tag: DNFirmwareSigningID, ID: 0xFFFF_FFFF_FFFF_FFFF}}) {
 		t.Fatalf("derDN(firmware signing id) = %+v, %v", fw, err)
 	}
-	if want := []uint8{1, 8, dnTagMatterNodeID, dnTagStandardLast, 8, dnTagMatterFabricID, 1, dnTagStandardLast}; !slices.Equal(dn.Order, want) {
-		t.Fatalf("Order = %v, want %v", dn.Order, want)
+	if want := []DNTag{1, 8, DNNodeID, 16, 8, DNFabricID, 1, 16}; !slices.Equal(tagsOf(dn), want) {
+		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
-	values := make([]string, 0, len(dn.Attributes))
-	for _, a := range dn.Attributes {
-		values = append(values, a.Value)
-	}
+	values := textsOf(dn)
 	if want := []string{"A", "Unit 1", "example", "Unit 2", "B", "com"}; !slices.Equal(values, want) {
 		t.Fatalf("Attributes = %v, want %v", values, want)
+	}
+}
+
+// A root whose extended key usage names no purpose Matter knows is read without
+// one, as matter.js reads it
+// (packages/protocol/src/certificate/kinds/Certificate.ts:566-568 at
+// effbe2151), and verifies as it came. Its TLV form lacks the extension its
+// signature covers, and is refused by that signature.
+func TestRootWithAnUnknownKeyPurposeIsRefusedInTLVByItsSignature(t *testing.T) {
+	t.Parallel()
+	key := certificatesMintKey(t, "root with an unknown key purpose")
+	spki, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := derPartsOf(t, certificatesExternalDER(t, "RCAC")).with(5, spki)
+	list := derChildrenOf(t, derChildrenOf(t, p.fields[p.idx(6)])[0])
+	list = append(list, derExt(t, kindOf(extTagExtendedKeyUsage).oid, derMust(t, []asn1.ObjectIdentifier{{1, 3, 6, 1, 5, 5, 7, 3, 17}})))
+	p = p.with(6, derCtx3(t, derSeq(t, list...)))
+	digest := sha256.Sum256(p.tbs(t))
+	sig, err := ecdsa.SignASN1(rand.Reader, key, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.sig = derSigBits(t, sig)
+
+	c := certificatesDecodeDER(t, p.cert(t))
+	if usage, ok := c.Extensions.ExtendedKeyUsage(); ok {
+		t.Errorf("extended key usage %v, want none", usage)
+	}
+	if err := ValidateRCAC(c); err != nil {
+		t.Errorf("ValidateRCAC as it came: %v", err)
+	}
+	fromTLV, err := Decode(c.Raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateRCAC(fromTLV); !errors.Is(err, ErrInvalidRCAC) || !strings.Contains(err.Error(), "self-signature invalid") {
+		t.Errorf("ValidateRCAC of its TLV form: %v, want its signature refused", err)
 	}
 }
 
@@ -500,24 +566,24 @@ func TestEncodeDERRefusals(t *testing.T) {
 		t.Fatalf("EncodeDER(short signature) = %v", err)
 	}
 
-	unknownExt := *base
-	unknownExt.TBSDER = nil
-	unknownExt.Extensions.Order = []uint8{99}
-	if _, err := EncodeDER(&unknownExt); err == nil || !strings.Contains(err.Error(), "unknown extension tag") {
-		t.Fatalf("EncodeDER(unknown extension tag) = %v", err)
+	repeated := *base
+	repeated.TBSDER = nil
+	repeated.Extensions = append(slices.Clone(base.Extensions), KeyUsageDigitalSignature)
+	if _, err := EncodeDER(&repeated); !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "extension 2 repeated") {
+		t.Fatalf("EncodeDER(two key usages) = %v", err)
 	}
 
 	huge := *base
 	huge.TBSDER = nil
-	huge.Subject = DistinguishedName{MatterRCACID: base.Subject.MatterRCACID, HasRCACID: true, Attributes: []DNAttribute{{Tag: dnTagStandardFirst + 2, Value: strings.Repeat("x", 600)}}, Order: []uint8{dnTagMatterRCACID, dnTagStandardFirst + 2}}
-	if _, err := EncodeDER(&huge); err == nil || !strings.Contains(err.Error(), "600 byte limit") {
+	huge.Subject = DistinguishedName{{Tag: DNRCACID, ID: base.Subject.RCACID()}, {Tag: 3, Text: strings.Repeat("x", 600)}}
+	if _, err := EncodeDER(&huge); err == nil || !strings.Contains(err.Error(), "more than 600") {
 		t.Fatalf("EncodeDER(over 600 bytes) = %v", err)
 	}
 }
 
-// The TLV encoder refuses an order entry without its value and an
-// unknown tag in an order.
-func TestEncodeRefusesOrdersWithoutValues(t *testing.T) {
+// The TLV encoder refuses what no certificate can have, as it is refused when
+// it is read: an unknown attribute, an extension twice, an entry that is none.
+func TestEncodeRefusesWhatNoCertificateHas(t *testing.T) {
 	t.Parallel()
 	if _, err := Encode(nil); !errors.Is(err, ErrMalformed) {
 		t.Fatalf("Encode(nil) = %v", err)
@@ -528,11 +594,10 @@ func TestEncodeRefusesOrdersWithoutValues(t *testing.T) {
 		tweak func(c *Certificate)
 		want  string
 	}{
-		{"issuer CAT without value", func(c *Certificate) { c.Issuer.Order = append(slices.Clone(c.Issuer.Order), dnTagMatterCASEAuth) }, "issuer: "},
-		{"subject unknown tag", func(c *Certificate) { c.Subject.Order = []uint8{99} }, "unknown DN tag"},
-		{"subject attribute without value", func(c *Certificate) { c.Subject.Order, c.Subject.Attributes = []uint8{dnTagStandardFirst}, nil }, "DN attribute order entry without value"},
-		{"future extension without value", func(c *Certificate) { c.Extensions.Order = []uint8{extTagFutureExtension} }, "future-extension order entry without value"},
-		{"unknown extension tag", func(c *Certificate) { c.Extensions.Order = []uint8{99} }, "unknown extension tag"},
+		{"issuer CAT over 32 bits", func(c *Certificate) { c.Issuer = with(c.Issuer, DNCASEAuthTag, 1<<32) }, "issuer: "},
+		{"subject unknown tag", func(c *Certificate) { c.Subject = DistinguishedName{{Tag: 99}} }, "unknown DN tag"},
+		{"extension twice", func(c *Certificate) { c.Extensions = append(slices.Clone(c.Extensions), KeyUsage(0)) }, "extension 2 repeated"},
+		{"no extension", func(c *Certificate) { c.Extensions = append(slices.Clone(c.Extensions), nil) }, "an extension that is none"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -546,27 +611,31 @@ func TestEncodeRefusesOrdersWithoutValues(t *testing.T) {
 	}
 }
 
-// A DN or extension set built without an Order is written in the spec's
-// tag order: the Matter ids, the CATs, the standard attributes; the five
-// extensions, then the future ones.
-func TestEncodeCanonicalOrderWithoutAnOrder(t *testing.T) {
+// Names and extensions are written as they are listed, every one of them, in TLV
+// and in X.509 alike: here in an order that is not the tags', with two future
+// extensions apart.
+func TestEncodeWritesNamesAndExtensionsAsListed(t *testing.T) {
 	t.Parallel()
 	c := *certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))
 	c.TBSDER = nil
 	c.Subject = DistinguishedName{
-		MatterRCACID: 1, HasRCACID: true, MatterICACID: 2, HasICACID: true,
-		MatterNodeID: 3, HasNodeID: true, MatterFabricID: 4, HasFabricID: true,
-		CASEAuthTags: []uint32{0xabcd0001},
-		Attributes:   []DNAttribute{{Tag: dnTagStandardFirst + 2, Value: "cn"}},
+		{Tag: DNRCACID, ID: 1},
+		{Tag: 3, Text: "cn"},
+		{Tag: DNNodeID, ID: 3},
+		{Tag: DNCASEAuthTag, ID: 0xabcd0001},
+		{Tag: DNFabricID, ID: 4},
 	}
-	c.Extensions = CertificateExtensions{
-		HasBasicConstraints: true, BasicConstraintsIsCA: true,
-		HasKeyUsage: true, KeyUsage: KeyUsageKeyCertSign,
-		HasExtendedKeyUsage: true, ExtendedKeyUsage: []uint8{2},
-		HasSubjectKeyID: true, SubjectKeyID: make([]byte, 20),
-		HasAuthorityKeyID: true, AuthorityKeyID: make([]byte, 20),
-		FutureExtensions: [][]byte{{0x30, 0x00}},
+	future := FutureExtension{0x30, 0x09, 0x06, 0x03, 0x55, 0x1d, 0x11, 0x04, 0x02, 0x30, 0x00}
+	c.Extensions = Extensions{
+		future,
+		AuthorityKeyID(bytes.Repeat([]byte{1}, keyIDSize)),
+		SubjectKeyID(bytes.Repeat([]byte{2}, keyIDSize)),
+		ExtendedKeyUsage{KeyPurposeClientAuth},
+		future,
+		KeyUsageKeyCertSign,
+		BasicConstraints{IsCA: true, HasPathLen: true},
 	}
+
 	raw, err := Encode(&c)
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
@@ -575,14 +644,24 @@ func TestEncodeCanonicalOrderWithoutAnOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
-	if want := []uint8{dnTagMatterRCACID, dnTagMatterICACID, dnTagMatterNodeID, dnTagMatterFabricID, dnTagMatterCASEAuth, dnTagStandardFirst + 2}; !slices.Equal(back.Subject.Order, want) {
-		t.Fatalf("subject order = %v, want %v", back.Subject.Order, want)
+	if !slices.Equal(back.Subject, c.Subject) {
+		t.Fatalf("subject = %v, want %v", back.Subject, c.Subject)
 	}
-	if want := []uint8{extTagBasicConstraints, extTagKeyUsage, extTagExtendedKeyUsage, extTagSubjectKeyID, extTagAuthorityKeyID, extTagFutureExtension}; !slices.Equal(back.Extensions.Order, want) {
-		t.Fatalf("extension order = %v, want %v", back.Extensions.Order, want)
+	if !reflect.DeepEqual(back.Extensions, c.Extensions) {
+		t.Fatalf("extensions = %+v, want %+v", back.Extensions, c.Extensions)
 	}
-	if _, err := TBSToDER(&c); err != nil {
-		t.Fatalf("TBSToDER without an order: %v", err)
+
+	der, err := EncodeDER(&c)
+	if err != nil {
+		t.Fatalf("EncodeDER: %v", err)
+	}
+	// The X.509 reader does not read an extension it does not know.
+	want := slices.DeleteFunc(slices.Clone(c.Extensions), func(x Extension) bool { return x.tag() == extTagFutureExtension })
+	if back := certificatesDecodeDER(t, der); !reflect.DeepEqual(back.Extensions, want) {
+		t.Fatalf("extensions from X.509 = %+v, want %+v", back.Extensions, want)
+	}
+	if n := bytes.Count(der, future); n != 2 {
+		t.Fatalf("the certificate has the future extension %d times, want 2", n)
 	}
 }
 
@@ -601,7 +680,7 @@ func TestVerifierConstructionAndExtractionRefusals(t *testing.T) {
 		t.Fatalf("NewVerifierFromCertificate(NOC) = %v", err)
 	}
 	shortSKID := *root
-	shortSKID.Extensions.SubjectKeyID = root.Extensions.SubjectKeyID[:19]
+	shortSKID.Extensions = root.Extensions.With(SubjectKeyID(root.Extensions.SubjectKeyID()[:19]))
 	if _, err := NewVerifierFromCertificate(&shortSKID); err == nil || !strings.Contains(err.Error(), "160 bit") {
 		t.Fatalf("NewVerifierFromCertificate(19-byte SKID) = %v", err)
 	}
@@ -638,30 +717,31 @@ func TestValidateRCACRefusals(t *testing.T) {
 		want  string
 	}{
 		{"not a root", func(c *Certificate) { *c = *noc }, "not a Root CA"},
-		{"issuer id differs", func(c *Certificate) { c.Issuer.MatterRCACID++ }, "root must be self-signed"},
-		{"icac-id in the subject", func(c *Certificate) { c.Subject.HasICACID = true }, "matter-icac-id"},
-		{"fabric id 0 in the subject", func(c *Certificate) { c.Subject.HasFabricID, c.Subject.MatterFabricID = true, 0 }, "fabric id of 0"},
-		{"CATs in the subject", func(c *Certificate) { c.Subject.CASEAuthTags = []uint32{0x0001_0001} }, "CASE Authenticated Tags"},
+		{"issuer id differs", func(c *Certificate) { c.Issuer = with(c.Issuer, DNRCACID, c.Issuer.RCACID()+1) }, "root must be self-signed"},
+		{"icac-id in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNICACID, 0) }, "matter-icac-id"},
+		{"fabric id 0 in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNFabricID, 0) }, "fabric id of 0"},
+		{"CATs in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNCASEAuthTag, 0x0001_0001) }, "CASE Authenticated Tags"},
 		// SKID and AKID present and 20 bytes each: matter.js Rcac.ts:112-126
 		// and chip (CHIPCert.cpp:143-144, TLVReader.h:481, CHIPCert.h:50)
 		// share the refusal (R2-C2-par-0150, decision 523).
-		{"no subject key id", func(c *Certificate) { c.Extensions.HasSubjectKeyID, c.Extensions.SubjectKeyID = false, nil }, "subjectKeyIdentifier absent"},
-		{"no authority key id", func(c *Certificate) { c.Extensions.HasAuthorityKeyID, c.Extensions.AuthorityKeyID = false, nil }, "authorityKeyIdentifier absent"},
+		{"no subject key id", func(c *Certificate) { c.Extensions = withoutExtension(c.Extensions, extTagSubjectKeyID) }, "subjectKeyIdentifier absent"},
+		{"no authority key id", func(c *Certificate) { c.Extensions = withoutExtension(c.Extensions, extTagAuthorityKeyID) }, "authorityKeyIdentifier absent"},
 		{"key ids of 19 bytes", func(c *Certificate) {
-			c.Extensions.SubjectKeyID, c.Extensions.AuthorityKeyID = c.Extensions.SubjectKeyID[:19], c.Extensions.AuthorityKeyID[:19]
+			c.Extensions = withKeyIDs(c.Extensions, c.Extensions.SubjectKeyID()[:19])
 		}, "subjectKeyIdentifier of 19 bytes"},
 		{"key ids of 21 bytes", func(c *Certificate) {
-			id := append(append([]byte(nil), c.Extensions.SubjectKeyID...), 0)
-			c.Extensions.SubjectKeyID, c.Extensions.AuthorityKeyID = id, id
+			c.Extensions = withKeyIDs(c.Extensions, append(slices.Clone(c.Extensions.SubjectKeyID()), 0))
 		}, "subjectKeyIdentifier of 21 bytes"},
-		{"authority key id of 19 bytes", func(c *Certificate) { c.Extensions.AuthorityKeyID = c.Extensions.AuthorityKeyID[:19] }, "authorityKeyIdentifier of 19 bytes"},
-		{"not a CA", func(c *Certificate) { c.Extensions.BasicConstraintsIsCA = false }, "is not a CA"},
-		{"no basic constraints", func(c *Certificate) { c.Extensions.HasBasicConstraints = false }, "is not a CA"},
-		{"no key usage", func(c *Certificate) { c.Extensions.HasKeyUsage = false }, "KeyUsage extension absent"},
-		{"no keyCertSign", func(c *Certificate) { c.Extensions.KeyUsage = 0x0001 }, "missing keyCertSign"},
+		{"authority key id of 19 bytes", func(c *Certificate) {
+			c.Extensions = c.Extensions.With(AuthorityKeyID(c.Extensions.AuthorityKeyID()[:19]))
+		}, "authorityKeyIdentifier of 19 bytes"},
+		{"not a CA", func(c *Certificate) { c.Extensions = c.Extensions.With(BasicConstraints{}) }, "is not a CA"},
+		{"no basic constraints", func(c *Certificate) { c.Extensions = withoutExtension(c.Extensions, extTagBasicConstraints) }, "is not a CA"},
+		{"no key usage", func(c *Certificate) { c.Extensions = withoutExtension(c.Extensions, extTagKeyUsage) }, "KeyUsage extension absent"},
+		{"no keyCertSign", func(c *Certificate) { c.Extensions = c.Extensions.With(KeyUsageDigitalSignature) }, "missing keyCertSign"},
 		{"public key unreadable", func(c *Certificate) { c.PublicKey = []byte{1} }, "cannot decode RCAC public key"},
 		{"signature short", func(c *Certificate) { c.Signature = c.Signature[:8] }, "signature length"},
-		{"TBS not rebuildable", func(c *Certificate) { c.TBSDER, c.Extensions.Order = nil, []uint8{99} }, "rebuild tbs der"},
+		{"TBS not rebuildable", func(c *Certificate) { c.TBSDER, c.Extensions = nil, append(slices.Clone(c.Extensions), KeyUsage(0)) }, "rebuild tbs der"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -680,4 +760,14 @@ func TestCreateCSRRefusesANilKey(t *testing.T) {
 	if _, err := CreateCSR(nil, nil); !errors.Is(err, ErrMalformed) {
 		t.Fatalf("CreateCSR(nil) = %v", err)
 	}
+}
+
+// withoutExtension is e less its extensions with tag.
+func withoutExtension(e Extensions, tag uint8) Extensions {
+	return slices.DeleteFunc(slices.Clone(e), func(x Extension) bool { return x.tag() == tag })
+}
+
+// withKeyIDs is e with id for its key and its issuer's.
+func withKeyIDs(e Extensions, id []byte) Extensions {
+	return e.With(SubjectKeyID(id)).With(AuthorityKeyID(id))
 }

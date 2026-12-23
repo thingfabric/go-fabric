@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription
 
@@ -13,8 +13,8 @@ import (
 // replacement of the session's subscriptions in Subscribe — ends the
 // peer's established subscriptions, not one still priming. matter.js adds
 // a subscription to its session only when it activates, after its
-// SubscribeResponse (ServerSubscription.ts:414-425 at db91886c), and the
-// teardown walks the sessions' subscriptions (InteractionServer.ts:652-667):
+// SubscribeResponse (ServerSubscription.ts:414-425 at effbe2151), and the
+// teardown walks the sessions' subscriptions (InteractionServer.ts:657-672):
 // a controller that subscribes twice at once keeps the first.
 func TestKeepSubscriptionsFalseLeavesAPrimingSubscription(t *testing.T) {
 	t.Parallel()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package endpoint
 
@@ -15,7 +15,7 @@ import (
 // TestSpecClientClustersReadBackInTheDescriptor: Spec.ClientClusters is the
 // Descriptor's ClientList, on a bridged endpoint and on a part — matter.js
 // MutableEndpoint.ts:53-61 registers a type's mandatory client clusters,
-// DescriptorServer.ts:290-296 lists them. A Spec without any serves an
+// DescriptorServer.ts:289-295 lists them. A Spec without any serves an
 // empty ClientList, as before the field existed.
 func TestSpecClientClustersReadBackInTheDescriptor(t *testing.T) {
 	t.Parallel()

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclClientRevocationTest.ts at
-// 862ad75f: the DCL client's revocation distribution points, listed and by
+// effbe2151: the DCL client's revocation distribution points, listed and by
 // issuer, their field mapping and schema versions.
 
 import (
@@ -83,12 +83,14 @@ func dclRevPoint(vid datatype.VendorID, pid uint16, label, delegator, cert, akid
 	}
 }
 
+// Issuer key identifiers: the first is this module's own, the second the
+// file's.
 const (
-	dclRevAKID1 = "A303136D54A84BE24C4887B341066DC270962F99"
+	dclRevAKID1 = "5C91E70B3FD2486AA8074EB6D91C25F3607EB84D"
 	dclRevAKID2 = "E43183AE7B375D84EAB325F45F9E6D037D43DD00"
 )
 
-// mockRevocationPointsPage1 (:12-49).
+// mockRevocationPointsPage1 (DclClientRevocationTest.ts:12-49).
 func dclRevPage1() []any {
 	return []any{
 		dclRevPoint(0xFFF1, 0x8000, "label1", "", "-----BEGIN CERTIFICATE-----\nMIIBvTCCAWOgA\n-----END CERTIFICATE-----", dclRevAKID1, "https://example.com/crl1.der", "0", "", 0, 0),
@@ -96,7 +98,7 @@ func dclRevPage1() []any {
 	}
 }
 
-// mockRevocationPointsByIssuer's points (:96-133).
+// mockRevocationPointsByIssuer's points (DclClientRevocationTest.ts:96-133).
 func dclRevByIssuerPoints() []any {
 	return []any{
 		dclRevPoint(0xFFF1, 0x8000, "label1", "", "-----BEGIN CERTIFICATE-----\nMIIBvTCCAWOgA\n-----END CERTIFICATE-----", dclRevAKID1, "https://example.com/crl1.der", "0", "", 0, 0),
@@ -120,7 +122,7 @@ func dclRevLabels(points []RevocationPoint) []string {
 }
 
 // TestDclClientRevocationFetchRevocationDistributionPoints is the describes
-// "fetchRevocationDistributionPoints" and "… schema versions" (:146-263),
+// "fetchRevocationDistributionPoints" and "… schema versions" (DclClientRevocationTest.ts:146-263),
 // through Client.RevocationPoints.
 func TestDclClientRevocationFetchRevocationDistributionPoints(t *testing.T) {
 	ctx := context.Background()
@@ -210,7 +212,7 @@ func TestDclClientRevocationFetchRevocationDistributionPoints(t *testing.T) {
 }
 
 // TestDclClientRevocationFetchRevocationDistributionPointsByIssuer is the
-// describe "fetchRevocationDistributionPointsByIssuer" (:265-396), through
+// describe "fetchRevocationDistributionPointsByIssuer" (DclClientRevocationTest.ts:265-396), through
 // Client.RevocationPointsByIssuer.
 func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing.T) {
 	ctx := context.Background()
@@ -259,7 +261,7 @@ func TestDclClientRevocationFetchRevocationDistributionPointsByIssuer(t *testing
 		tr.add(path1, dclRevByIssuer(dclRevAKID1, dclRevByIssuerPoints(), 1))
 		_, err := dclRevClient(ProductionURL, tr).RevocationPointsByIssuer(ctx, dclRevAKID1)
 		var dclErr *Error
-		if !errors.As(err, &dclErr) || !strings.Contains(err.Error(), "Unsupported DCL revocation points schema version") {
+		if !errors.As(err, &dclErr) || !strings.Contains(err.Error(), "of the revocation points of") {
 			t.Fatalf("got %v", err)
 		}
 	})

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -10,8 +10,8 @@ package im
 // another TLV type, a signed integer included, is a Failure, as matter.js
 // throws UnexpectedDataError for it (TlvNumber.ts:124-131), which carries
 // no status, and the request's catch answers that with Status.Failure
-// (packages/protocol/src/interaction/InteractionMessenger.ts:426-461 at
-// db91886c).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:439-474 at
+// effbe2151).
 
 import (
 	"errors"
@@ -85,7 +85,7 @@ func TestDecodeRangeParity(t *testing.T) {
 		t.Parallel()
 		// List { anonymous uint8 7, endpoint 1, cluster 6 }: a tagged
 		// list refuses a non-context member (TlvObject.ts:205-214 at
-		// db91886c; review II, R2-P6-wire-0504, Fable's read of sub
+		// effbe2151; review II, R2-P6-wire-0504, Fable's read of sub
 		// round 1, H-5).
 		raw := []byte{0x17, 0x04, 0x07, 0x24, 0x02, 0x01, 0x24, 0x03, 0x06, 0x18}
 		if p, err := UnmarshalAttributePathTLV(tlv.NewDecoder(raw)); err == nil {

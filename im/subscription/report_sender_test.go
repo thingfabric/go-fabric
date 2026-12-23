@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package subscription_test
 
@@ -35,17 +35,12 @@ type recordingSender struct {
 	mu      sync.Mutex
 	t0, now time.Time
 	got     []sentReport
-	outcome func(subscription.Report) subscription.ReportOutcome
 }
 
-func (r *recordingSender) send(_ context.Context, _ *subscription.Subscription, report subscription.Report) subscription.ReportOutcome {
+func (r *recordingSender) send(_ context.Context, _ *subscription.Subscription, report subscription.Report) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.got = append(r.got, sentReport{at: r.now.Sub(r.t0), report: report})
-	if r.outcome == nil {
-		return subscription.Sent
-	}
-	return r.outcome(report)
 }
 
 func (r *recordingSender) tick(m *subscription.Manager, at time.Duration) {
@@ -78,7 +73,7 @@ func TestManagerWithoutAReportSenderRefusesSubscriptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Subscribe with a sender: %v", err)
 	}
-	if _, err := m.Restore(sub.PeerSubscription(false), 7); !errors.Is(err, subscription.ErrNoReportSender) {
+	if _, err := m.Restore(sub.PeerSubscription(false), 7, nil); !errors.Is(err, subscription.ErrNoReportSender) {
 		t.Fatalf("Restore without a sender: err = %v, want ErrNoReportSender", err)
 	}
 
@@ -117,63 +112,6 @@ func TestReportSenderCarriesEventsAndPathsInOneReport(t *testing.T) {
 	if got := rec.take(); len(got) != 0 {
 		t.Fatalf("a second report followed: %+v", got)
 	}
-}
-
-func TestReportSenderNothingForSubscriber(t *testing.T) {
-	t.Parallel()
-	// A 1 s floor and a 60 s ceiling: send interval 48 s.
-	filterEvents := func(r subscription.Report) subscription.ReportOutcome {
-		if len(r.Events) > 0 {
-			return subscription.NothingForSubscriber
-		}
-		return subscription.Sent
-	}
-
-	t.Run("a filtered urgent event's pass is no report", func(t *testing.T) {
-		t.Parallel()
-		m, fire := newEventManager(subscription.Config{})
-		rec := &recordingSender{t0: time.Now(), outcome: filterEvents}
-		m.SetReportSender(rec.send)
-		sub, err := m.Subscribe(defaultEventArgs())
-		if err != nil {
-			t.Fatalf("Subscribe: %v", err)
-		}
-		sub.TouchLastReport(rec.t0)
-		fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
-		rec.tick(m, time.Second)
-		rec.tick(m, 47*time.Second)
-		rec.tick(m, 48*time.Second)
-		got := rec.take()
-		// Counted, the pass at 1 s put the keep-alive at 49 s.
-		if len(got) != 2 || got[0].at != time.Second || len(got[0].report.Events) != 1 ||
-			got[1].at != 48*time.Second || !got[1].report.KeepAlive || len(got[1].report.Events) != 0 {
-			t.Fatalf("reports = %+v, want the filtered event at 1s and the keep-alive at 48s", got)
-		}
-	})
-
-	t.Run("the keep-alive a filtered pass carried goes out alone", func(t *testing.T) {
-		t.Parallel()
-		m, fire := newEventManager(subscription.Config{})
-		rec := &recordingSender{t0: time.Now(), outcome: filterEvents}
-		m.SetReportSender(rec.send)
-		args := defaultEventArgs()
-		args.EventPaths = []im.ConcreteEventPath{mkEventPath(1, 0x003B, 0x01)} // not urgent
-		sub, err := m.Subscribe(args)
-		if err != nil {
-			t.Fatalf("Subscribe: %v", err)
-		}
-		sub.TouchLastReport(rec.t0)
-		fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityCritical))
-		rec.tick(m, 48*time.Second)
-		rec.tick(m, 95*time.Second)
-		rec.tick(m, 96*time.Second)
-		got := rec.take()
-		if len(got) != 3 || got[0].at != 48*time.Second || len(got[0].report.Events) != 1 || !got[0].report.KeepAlive ||
-			got[1].at != 48*time.Second || len(got[1].report.Events) != 0 || !got[1].report.KeepAlive ||
-			got[2].at != 96*time.Second || !got[2].report.KeepAlive {
-			t.Fatalf("reports = %+v, want the filtered pass and its keep-alive at 48s, the next keep-alive at 96s", got)
-		}
-	})
 }
 
 func TestReportSenderFlush(t *testing.T) {

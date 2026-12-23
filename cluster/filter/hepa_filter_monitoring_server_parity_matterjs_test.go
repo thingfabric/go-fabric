@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/hepa-filter-monitoring/HepaFilterMonitoringServerTest.ts
-// at 862ad75f: "properly types state" and "rejects a condition above 100
+// at effbe2151: "properly types state" and "rejects a condition above 100
 // percent"; the construction cases are TestParityMatterJS_FilterServers.
 //
 // matter.js adds an AirPurifierDevice with
@@ -33,12 +33,12 @@ func conditionConfig(condition uint8) filter.Config {
 }
 
 // TestHepaFilterMonitoringServerParityMatterJS ports the two cases of the
-// describes "HepaFilterMonitoringServer" (:15-63) and
-// "HepaFilterMonitoringServer condition" (:65-91).
+// describes "HepaFilterMonitoringServer" (HepaFilterMonitoringServerTest.ts:15-63) and
+// "HepaFilterMonitoringServer condition" (HepaFilterMonitoringServerTest.ts:66-91).
 func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// :47-62.
+	// HepaFilterMonitoringServerTest.ts:47-62.
 	t.Run("properly types state", func(t *testing.T) {
 		t.Parallel()
 		srv, err := filter.NewHepaFilterMonitoring(conditionConfig(100))
@@ -58,7 +58,7 @@ func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :83-90.
+	// HepaFilterMonitoringServerTest.ts:83-90.
 	t.Run("rejects a condition above 100 percent", func(t *testing.T) {
 		t.Parallel()
 		if _, err := filter.NewHepaFilterMonitoring(conditionConfig(101)); !errors.Is(err, filter.ErrInvalidValue) {

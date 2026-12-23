@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
 // A port of matter.js packages/node/test/node/CommissioningFailsafeExpiryTest.ts
-// at db91886c (#4928, #5049): which commissioning step failures end the device's
+// at effbe2151 (#4928, #5049): which commissioning step failures end the device's
 // fail-safe — ArmFailSafe with ExpiryLengthSeconds 0 — and which leave it
 // to expire. matter.js runs a whole commissioning against a mock device
-// and replaces the steps from the failing one on (:62-79); here the flow
+// and replaces the steps from the failing one on (:66-83); here the flow
 // runs over a scripted device that answers what the fail-safe bookkeeping
 // sends (failsafeDevice), with the arm and the failing step as its steps.
 // The device's "armed after the failure" is the flow's own end time and
@@ -80,10 +80,10 @@ func executeStanding(t *testing.T, f *flow) error {
 func TestCommissioningFailsafeExpiry(t *testing.T) {
 	t.Parallel()
 	arm := func(f *flow) step {
-		return step{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
+		return step{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }}
 	}
-	failing := func(n int, err error) step {
-		return step{n, 1, "Failing step", func(context.Context) (stepResult, error) { return 0, err }}
+	failing := func(n uint8, err error) step {
+		return step{number: n, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) { return 0, err }}
 	}
 	// ended is the device's ArmFailSafe(0) answered and the flow counting no
 	// fail-safe any more — matter.js's armedAfterFailure false.
@@ -122,7 +122,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		f, _ := newTestFlow(t, dev.handle)
 		status := &interaction.StatusError{Status: contract.StatusFailure}
 		f.steps = []step{arm(f), failing(15, status)}
-		// Reported as a CommissioningError (:117, repackErrorAs).
+		// Reported as a CommissioningError (CommissioningFailsafeExpiryTest.ts:117, repackErrorAs).
 		var ce *CommissioningError
 		if err := executeStanding(t, f); !errors.As(err, &ce) || !errors.Is(err, status) {
 			t.Fatalf("error %v, want the status response as a CommissioningError", err)
@@ -172,7 +172,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		dev := &failsafeDevice{info: expiryInfo}
 		f, _ := newTestFlow(t, dev.handle)
 		boom := errors.New("Simulated failure after the session closed (test)")
-		f.steps = []step{arm(f), {15, 1, "Failing step", func(context.Context) (stepResult, error) {
+		f.steps = []step{arm(f), {number: 15, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) {
 			f.interaction().Session().Close()
 			return 0, boom
 		}}}
@@ -184,7 +184,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 
 	// The device armed its fail-safe when the PASE session was established
 	// (#failSafeMayBeArmed, ControllerCommissioningFlow.ts:354-355 at
-	// db91886c), and the flow ends it.
+	// effbe2151), and the flow ends it.
 	t.Run("ends the failsafe the device armed at PASE before the commissioner armed it", func(t *testing.T) {
 		t.Parallel()
 		dev := &failsafeDevice{info: expiryInfo}
@@ -210,13 +210,13 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		ia, s := operationalInteraction(t, clock, operational.handle)
 		f.steps = []step{
 			arm(f),
-			{18, 1, "Reconnect", func(context.Context) (stepResult, error) {
+			{number: 18, sub: 1, name: "Reconnect", run: func(context.Context) (stepResult, error) {
 				f.mu.Lock()
 				f.ia = ia
 				f.mu.Unlock()
 				return stepSuccess, nil
 			}},
-			{20, 1, "Failing step", func(context.Context) (stepResult, error) { return 0, failure(s) }},
+			{number: 20, sub: 1, name: "Failing step", run: func(context.Context) (stepResult, error) { return 0, failure(s) }},
 		}
 		return f, pase, operational
 	}
@@ -249,8 +249,8 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 			return pase.handle(req)
 		})
 		// #failSafeMayBeArmed is cleared once CommissioningComplete
-		// succeeded (:2193).
-		f.steps = []step{arm(f), {20, 1, "GeneralCommissioning.Complete", f.completeCommissioning}, failing(98, boom)}
+		// succeeded (ControllerCommissioningFlow.ts:2193).
+		f.steps = []step{arm(f), {number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning}, failing(98, boom)}
 		if err := executeStanding(t, f); err != boom { //nolint:errorlint // returned as is
 			t.Fatalf("error %v, want the step's error as it is", err)
 		}
@@ -278,7 +278,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 // keeps counting it; the refusal is only logged and the step's error is
 // what returns. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1174-1199 at
-// db91886c (#expireFailsafe: #ensureGeneralCommissioningSuccess, then the
+// effbe2151 (#expireFailsafe: #ensureGeneralCommissioningSuccess, then the
 // end time cleared; a failure logged).
 func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 	t.Parallel()
@@ -291,8 +291,8 @@ func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 	})
 	boom := errors.New("step failure")
 	f.steps = []step{
-		{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-		{15, 1, "fail", func(context.Context) (stepResult, error) { return 0, boom }},
+		{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 15, sub: 1, name: "fail", run: func(context.Context) (stepResult, error) { return 0, boom }},
 	}
 	if err := executeStanding(t, f); err != boom { //nolint:errorlint // returned as is
 		t.Fatalf("error %v, want the step's error", err)
@@ -305,12 +305,12 @@ func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 	}
 }
 
-// TestFailsafeExpiryAwaitsTheRearmInFlight: a periodic re-arm already sent
-// when a step fails is awaited — answered — before the expiry goes out, so
-// it cannot arm the fail-safe again behind it. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1163 at
-// db91886c (#expireFailsafe: `await this.#periodicArm`, the promise kept
-// at :971-981).
+// TestFailsafeExpiryAwaitsTheRearmInFlight: a step fails while a periodic
+// re-arm is on its way. The expiry is not sent until that one is answered; the
+// other way round, the device could take the re-arm last and stay armed.
+// Mirrors matter.js packages/protocol/src/peer/ControllerCommissioningFlow.ts:1163
+// at effbe2151 (#expireFailsafe: `await this.#periodicArm`, the promise kept
+// at ControllerCommissioningFlow.ts:971-981).
 func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
 	// In a synctest bubble: synctest.Wait finds the flow durably blocked —
@@ -333,8 +333,8 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 		boom := errors.New("step failure")
 		var before atomic.Int32
 		f.steps = []step{
-			{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-			{15, 1, "fail", func(ctx context.Context) (stepResult, error) {
+			{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 15, sub: 1, name: "fail", run: func(ctx context.Context) (stepResult, error) {
 				f.startArmInterval(ctx)
 				// The timer's re-arm runs inside Advance until it is answered.
 				go clock.Advance(f.armPeriod())
@@ -368,7 +368,7 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 // sent — the device stopped responding — a re-arm in flight is cancelled,
 // not awaited, and the failure returns at once. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1154-1163 at
-// db91886c (#expireFailsafe: the timer stopped, the returns of :1157 and
+// effbe2151 (#expireFailsafe: the timer stopped, the returns of :1157 and
 // :1158-1161 before `await this.#periodicArm`).
 func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
@@ -388,8 +388,8 @@ func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 		})
 		sc := scriptedOf(t, f)
 		f.steps = []step{
-			{7, 1, "arm", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-			{15, 1, "fail", func(ctx context.Context) (stepResult, error) {
+			{number: 7, sub: 1, name: "arm", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+			{number: 15, sub: 1, name: "fail", run: func(ctx context.Context) (stepResult, error) {
 				f.startArmInterval(ctx)
 				go clock.Advance(f.armPeriod())
 				<-held

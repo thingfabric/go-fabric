@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package esphome
 
@@ -432,7 +432,7 @@ func (c *Central) forgetProxy(p *proxy) {
 }
 
 // IsPeripheralReachable implements ble.Reachability — matter.js's
-// isPeripheralReachable for "a transport that routes through remote proxies"
+// isPeripheralReachable, which is there for transports that go through proxies
 // (packages/protocol/src/common/BleScanner.ts:46-52): a connected proxy that
 // is not busy reported the peripheral and has a connection slot for it
 // (BluetoothConnectionsFreeResponse, api.proto:2089-2100).
@@ -508,21 +508,24 @@ func (c *Central) choose(addr uint64) (*proxy, sighting, error) {
 func (c *Central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	addr, err := parseMAC(p.Address)
 	if err != nil {
-		return nil, err
+		return nil, ble.NotRetried(err)
 	}
 	h, err := c.reserve(addr)
 	if err != nil {
-		return nil, fmt.Errorf("esphome: connect %s: %w", p.Address, err)
+		return nil, ble.NotRetried(fmt.Errorf("esphome: connect %s: %w", p.Address, err))
 	}
 	px, s, err := c.choose(addr)
 	if err != nil {
 		c.release(addr, h)
-		return nil, fmt.Errorf("esphome: connect %s: %w", p.Address, err)
+		return nil, ble.NotRetried(fmt.Errorf("esphome: connect %s: %w", p.Address, err))
 	}
 	c.log.Debug("ble.esphome.connect", slog.String("address", p.Address), slog.String("proxy", px.name), slog.Int("rssi", int(s.rssi)))
 	k, err := px.connect(ctx, addr, s.addrType)
 	if err != nil {
 		c.release(addr, h)
+		if errors.Is(err, ErrTimeout) || errors.Is(err, ErrNoMatterService) {
+			return nil, ble.NotRetried(err)
+		}
 		return nil, err
 	}
 	c.mu.Lock()
@@ -541,7 +544,7 @@ func (c *Central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 // reserve reserves addr for one Connect, through whichever proxy: refused
 // while another Connect holds it, up or still connecting.
 // Mirrors matter.js packages/nodejs-ble/src/NobleBleChannel.ts:166-179 at
-// db91886c: #openChannels → "already connected", #connectionsInProgress
+// effbe2151: #openChannels → "already connected", #connectionsInProgress
 // → "already in progress", the slot reserved before the connect.
 func (c *Central) reserve(addr uint64) (*addrHold, error) {
 	c.mu.Lock()

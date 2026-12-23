@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/general/src/net/dns-sd/DnssdName.ts (matter.js) — pin lifts are followed function by function.
 
 package discovery
 
@@ -16,13 +18,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// DefaultTTLGraceFactor is the factor applied to a record's TTL when its
-// expiry is computed, so timing jitter does not expire it early and cause
-// spurious queries. Mirrors matter.js db91886c
-// packages/general/src/net/dns-sd/DnssdName.ts:25 DEFAULT_TTL_GRACE_FACTOR.
+// DefaultTTLGraceFactor keeps a record past its TTL for a while: a refresh
+// that comes a little late finds the record still there. Mirrors matter.js
+// effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:25
+// DEFAULT_TTL_GRACE_FACTOR.
 const DefaultTTLGraceFactor = 1.05
 
 // Record is one cached DNS record: matter.js DnssdName.Record, the decoded
@@ -87,7 +90,7 @@ func (r *Record) dnsRecord() mdns.DNSRecord {
 func (r *Record) ipString() string { return r.IP.String() }
 
 // isUnique reports whether records of type t form a unique set that a
-// cache-flush record replaces. Mirrors matter.js db91886c
+// cache-flush record replaces. Mirrors matter.js effbe2151
 // packages/general/src/codec/DnsCodec.ts:198-207 (SRV, TXT, A, AAAA).
 func isUnique(t mdns.DNSType) bool {
 	switch t {
@@ -102,7 +105,7 @@ func isUnique(t mdns.DNSType) bool {
 // recordKey is the identity of a record within its name: A, AAAA and PTR
 // by type and value, SRV by type and target:port, TXT by type and its
 // entries (hex, sorted). A record of another type has no key and is not
-// cached. Mirrors matter.js db91886c
+// cached. Mirrors matter.js effbe2151
 // packages/general/src/net/dns-sd/DnssdName.ts:348-373 (keyOf).
 func recordKey(r *Record) string {
 	t := strconv.Itoa(int(r.Type))
@@ -127,11 +130,10 @@ func recordKey(r *Record) string {
 	return ""
 }
 
-// isAvailableService reports whether an SRV record designates a reachable
-// service: a target of "" or "." (RFC 2782: not available here) or a port
-// of 0 (RFC 6763 §8: a placeholder) does not. Mirrors matter.js db91886c
-// packages/general/src/net/dns-sd/DnssdName.ts:340-346; the port is 16-bit
-// on the wire, so its "> 65535" arm cannot occur here.
+// isAvailableService is false for an SRV record nobody can connect to, by its
+// target, "" or "." (RFC 2782), or by its port, 0 (RFC 6763 §8). Mirrors
+// matter.js effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:340-346;
+// the port is 16-bit on the wire, so its "> 65535" arm cannot occur here.
 func isAvailableService(srv mdns.DNSSRV) bool {
 	if srv.Target == "" || srv.Target == "." {
 		return false
@@ -175,7 +177,7 @@ func (p Parameters) Raw(key string) ([]byte, bool) {
 
 // signature is the canonical form matter.js compares parameter sets by:
 // the sorted keys with their hex values, NUL-separated. Mirrors matter.js
-// db91886c packages/general/src/net/dns-sd/IpService.ts:381-386.
+// effbe2151 packages/general/src/net/dns-sd/IpService.ts:381-386.
 func (p Parameters) signature() string {
 	keys := make([]string, 0, len(p))
 	for k := range p {
@@ -214,14 +216,17 @@ type Changes struct {
 	Deleted []*Record
 }
 
-// nameObserver is an observer of a name. Its identity keeps the name
-// alive; fn may be nil (matter.js's null observer).
-type nameObserver struct {
-	fn func(Changes)
-	// resolution marks the observer of a resolution a caller runs — an
-	// operational [Service] ([NewService]) — whose name's records the
-	// cache evicts last ([Names.evictOverflow]).
-	resolution bool
+// nameHold keeps a name in the cache until it is released, and with a callback
+// hears its changes until then. Every hold counts on its own: two of one holder
+// are two, and what one releases takes nothing from another.
+type nameHold struct {
+	name *Name
+	stop func()
+	// resolves marks the hold of a resolution a caller runs — an operational
+	// [Service] ([NewService]) — whose name's records the cache evicts last
+	// ([Names.evictOverflow]).
+	resolves bool
+	released bool
 }
 
 type pendingChange struct {
@@ -231,19 +236,23 @@ type pendingChange struct {
 
 // Name holds the records of one DNS-SD name, matter.js DnssdName
 // (packages/general/src/net/dns-sd/DnssdName.ts). A Name exists while it
-// has an unexpired record or an observer; [Names.Get] creates one.
+// has an unexpired record or a hold; [Names.Get] creates one.
 type Name struct {
 	qname string
 	names *Names
 
-	records                    *omap[string, *Record]
-	changes                    *omap[string, pendingChange]
-	notified                   bool
-	maybeDeleting              bool
-	params                     Parameters
-	dependencies               map[string]*Name
-	observers                  []*nameObserver
-	nullObserver               *nameObserver
+	records       *omap[string, *Record]
+	changes       *omap[string, pendingChange]
+	notified      bool
+	maybeDeleting bool
+	params        Parameters
+	// dependencies hold the target host of each SRV record, by the record's
+	// key.
+	dependencies map[string]*nameHold
+	// listeners hear the changes; holds counts what keeps the name, resolved
+	// the resolutions among it.
+	listeners                  observe.Listeners[Changes]
+	holds, resolved            int
 	unavailableServiceReported bool
 }
 
@@ -259,59 +268,88 @@ func newName(qname string, names *Names) *Name {
 // QName returns the name as first seen, without the trailing dot.
 func (n *Name) QName() string { return n.qname }
 
-// Records returns a snapshot of the name's records in installation order.
+// Records returns a snapshot of the name's records in installation order,
+// none on a closed cache.
 func (n *Name) Records() []Record {
-	var out []Record
-	_ = n.names.loop.call(func() {
-		for _, r := range n.records.values() {
-			out = append(out, *r)
-		}
-	})
-	return out
+	if !n.names.open() {
+		return nil
+	}
+	defer n.names.mu.Unlock()
+	return n.snapshot()
 }
 
-// Parameters returns the TXT parameters of the name.
+// Parameters returns the TXT parameters of the name, nil on a closed
+// cache.
 func (n *Name) Parameters() Parameters {
-	var out Parameters
-	_ = n.names.loop.call(func() { out = n.parameters() })
-	return out
+	if !n.names.open() {
+		return nil
+	}
+	defer n.names.mu.Unlock()
+	return n.parameters()
 }
 
-// IsDiscovered reports whether the name holds at least one record.
+// IsDiscovered reports whether the name holds at least one record; false
+// on a closed cache.
 func (n *Name) IsDiscovered() bool {
-	var out bool
-	_ = n.names.loop.call(func() { out = n.isDiscovered() })
-	return out
+	if !n.names.open() {
+		return false
+	}
+	defer n.names.mu.Unlock()
+	return n.isDiscovered()
 }
 
-// --- loop-side ---
+// The functions below run in a turn: the caller holds [Names]'s mu.
+
+func (n *Name) snapshot() []Record {
+	records := n.records.values()
+	out := make([]Record, len(records))
+	for i, r := range records {
+		out[i] = *r
+	}
+	return out
+}
 
 func (n *Name) isDiscovered() bool { return n.records.len() > 0 }
 
-func (n *Name) isObserved() bool { return len(n.observers) > 0 }
+func (n *Name) isHeld() bool { return n.holds > 0 }
 
-// isResolved reports whether a resolution observes the name.
-func (n *Name) isResolved() bool {
-	return slices.ContainsFunc(n.observers, func(o *nameObserver) bool { return o.resolution })
-}
+// isResolved reports whether a resolution holds the name.
+func (n *Name) isResolved() bool { return n.resolved > 0 }
 
-func (n *Name) on(o *nameObserver) {
-	if !slices.Contains(n.observers, o) {
-		was := n.isResolved()
-		n.observers = append(n.observers, o)
-		if o.resolution && !was {
+// keep holds the name.
+func (n *Name) keep() *nameHold { return n.follow(nil, false) }
+
+// observe holds the name and calls fn with its changes.
+func (n *Name) observe(fn func(Changes)) *nameHold { return n.follow(fn, false) }
+
+// follow is observe, for a resolution when resolves is set.
+func (n *Name) follow(fn func(Changes), resolves bool) *nameHold {
+	h := &nameHold{name: n, stop: n.listeners.Add(fn), resolves: resolves}
+	n.holds++
+	if resolves {
+		n.resolved++
+		if n.resolved == 1 {
 			n.names.reclassify(n)
 		}
 	}
+	return h
 }
 
-// off removes an observer and deletes the name if nothing keeps it.
-// Mirrors matter.js db91886c DnssdName.ts:58-61.
-func (n *Name) off(o *nameObserver) {
-	was := n.isResolved()
-	n.observers = slices.DeleteFunc(n.observers, func(x *nameObserver) bool { return x == o })
-	if was && !n.isResolved() {
-		n.names.reclassify(n)
+// release ends the hold, once, and deletes the name if nothing keeps it.
+// Mirrors matter.js effbe2151 DnssdName.ts:58-61.
+func (h *nameHold) release() {
+	if h.released {
+		return
+	}
+	h.released = true
+	h.stop()
+	n := h.name
+	n.holds--
+	if h.resolves {
+		n.resolved--
+		if n.resolved == 0 {
+			n.names.reclassify(n)
+		}
 	}
 	n.deleteIfUnused()
 }
@@ -367,7 +405,7 @@ func (n *Name) parameters() Parameters {
 }
 
 // installRecord caches rec and reports whether it was kept. Mirrors
-// matter.js db91886c packages/general/src/net/dns-sd/DnssdName.ts:114-178.
+// matter.js effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:114-178.
 func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool {
 	key := recordKey(rec)
 	if key == "" {
@@ -387,13 +425,13 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	}
 
 	if old, ok := n.records.get(key); ok {
-		n.names.unregisterForExpiration(old)
+		n.names.ages.remove(old)
 	} else if rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA {
 		n.boundAddresses()
 	}
 
-	// Retire only once the record is kept; the copy it replaces is
-	// excluded by key (DnssdName.ts:142-146).
+	// Now, and not sooner: a record that was not installed must not take the
+	// others with it (DnssdName.ts:142-146).
 	if rec.CacheFlush && isUnique(rec.Type) {
 		n.expireOthersSupersededBy(rec, at, key)
 	}
@@ -416,15 +454,10 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	// Keep the target host alive as long as an SRV references it.
 	if rec.Type == mdns.DNSTypeSRV {
 		if _, ok := n.dependencies[key]; !ok {
-			dep := n.names.get(rec.SRV.Target)
-			if n.nullObserver == nil {
-				n.nullObserver = &nameObserver{}
-			}
-			dep.on(n.nullObserver)
 			if n.dependencies == nil {
-				n.dependencies = make(map[string]*Name)
+				n.dependencies = make(map[string]*nameHold)
 			}
-			n.dependencies[key] = dep
+			n.dependencies[key] = n.names.get(rec.SRV.Target).keep()
 		}
 	}
 
@@ -472,8 +505,8 @@ func (n *Name) installedFor(rec *Record) (string, *Record) {
 	return "", nil
 }
 
-// expireRecord shortens a record's remaining life to the eviction delay;
-// it never extends it. Mirrors matter.js db91886c DnssdName.ts:198-205.
+// expireRecord leaves a record the eviction delay to live, or less where less
+// was left. Mirrors matter.js effbe2151 DnssdName.ts:198-205.
 func (n *Name) expireRecord(rec *Record) {
 	key, installed := n.installedFor(rec)
 	if installed == nil {
@@ -484,7 +517,7 @@ func (n *Name) expireRecord(rec *Record) {
 
 // expireOthersSupersededBy retires the records of rec's type that arrived
 // before the eviction-delay window rec's set arrived in. Mirrors matter.js
-// db91886c DnssdName.ts:212-219.
+// effbe2151 DnssdName.ts:212-219.
 func (n *Name) expireOthersSupersededBy(rec *Record, at time.Time, exceptKey string) {
 	before := at.Add(-n.names.evictionDelay)
 	for _, key := range n.records.snapshotKeys() {
@@ -495,7 +528,7 @@ func (n *Name) expireOthersSupersededBy(rec *Record, at time.Time, exceptKey str
 	}
 }
 
-// retire. Mirrors matter.js db91886c DnssdName.ts:221-232.
+// retire. Mirrors matter.js effbe2151 DnssdName.ts:221-232.
 func (n *Name) retire(key string, current *Record) {
 	delay := n.names.evictionDelay
 	expiresAt := n.names.clock.Now().Add(delay)
@@ -506,11 +539,11 @@ func (n *Name) retire(key string, current *Record) {
 	expiring.TTL = delay
 	expiring.ExpiresAt = expiresAt
 	n.names.registerForExpiration(&expiring)
-	n.names.unregisterForExpiration(current)
+	n.names.ages.remove(current)
 	n.records.set(key, &expiring)
 }
 
-// deleteRecord. Mirrors matter.js db91886c DnssdName.ts:234-262.
+// deleteRecord. Mirrors matter.js effbe2151 DnssdName.ts:234-262.
 func (n *Name) deleteRecord(rec *Record) {
 	key, installed := n.installedFor(rec)
 	if installed == nil {
@@ -522,9 +555,9 @@ func (n *Name) deleteRecord(rec *Record) {
 	}
 	if dep, ok := n.dependencies[key]; ok {
 		delete(n.dependencies, key)
-		dep.off(n.nullObserver)
+		dep.release()
 	}
-	n.names.unregisterForExpiration(installed)
+	n.names.ages.remove(installed)
 	if n.deleteIfUnused() {
 		return
 	}
@@ -532,51 +565,58 @@ func (n *Name) deleteRecord(rec *Record) {
 }
 
 // deleteIfUnused schedules the name's removal once it has neither records
-// nor observers, re-checked after the current batch. Mirrors matter.js
-// db91886c DnssdName.ts:269-291.
+// nor observers, checked again at the end of the turn's changes: a name
+// that a later record or observer of the turn needs stays. matter.js
+// (packages/general/src/net/dns-sd/DnssdName.ts:264-291 at effbe2151) means
+// to assess it after a batch too, but its deletion runs at once
+// (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) deleteIfUnused() bool {
-	if n.isObserved() || n.isDiscovered() {
+	if n.isHeld() || n.isDiscovered() {
 		return false
 	}
 	if n.maybeDeleting {
 		return true
 	}
 	n.maybeDeleting = true
-	n.names.loop.microtask(func() {
-		n.maybeDeleting = false
-		if n.isObserved() || n.isDiscovered() {
-			return
-		}
-		n.names.deleteName(n)
-	})
+	n.names.reactions = append(n.names.reactions, recordReaction{name: n, unused: true})
 	return true
 }
 
-// notify queues a change and emits the coalesced batch after the current
-// task. Mirrors matter.js db91886c DnssdName.ts:298-327.
+func (n *Name) deleteStillUnused() {
+	n.maybeDeleting = false
+	if !n.isHeld() && !n.isDiscovered() {
+		n.names.deleteName(n)
+	}
+}
+
+// notify records a change; the name's observers hear all of the turn's
+// changes in one notification, the last one per record. matter.js
+// (packages/general/src/net/dns-sd/DnssdName.ts:294-327 at effbe2151) tells
+// the first change of a tick at once and alone and coalesces the later ones
+// (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) notify(deleted bool, key string, rec *Record) {
 	n.changes.set(key, pendingChange{deleted: deleted, record: rec})
 	if n.notified {
 		return
 	}
 	n.notified = true
-	n.names.loop.microtask(func() {
-		for n.changes.len() > 0 {
-			ch := Changes{Name: n}
-			for _, c := range n.changes.values() {
-				if c.deleted {
-					ch.Deleted = append(ch.Deleted, c.record)
-				} else {
-					ch.Updated = append(ch.Updated, c.record)
-				}
-			}
-			n.changes.clear()
-			for _, o := range slices.Clone(n.observers) {
-				if o.fn != nil {
-					o.fn(ch)
-				}
+	n.names.reactions = append(n.names.reactions, recordReaction{name: n})
+}
+
+// emitChanges tells the observers what changed, again while they change
+// more.
+func (n *Name) emitChanges() {
+	for n.changes.len() > 0 {
+		ch := Changes{Name: n}
+		for _, c := range n.changes.values() {
+			if c.deleted {
+				ch.Deleted = append(ch.Deleted, c.record)
+			} else {
+				ch.Updated = append(ch.Updated, c.record)
 			}
 		}
-		n.notified = false
-	})
+		n.changes.clear()
+		n.listeners.Emit(n.names.logger, "matter.discovery.listener_panic", "changed", ch)
+	}
+	n.notified = false
 }

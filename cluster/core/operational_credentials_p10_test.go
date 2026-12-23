@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -52,7 +52,7 @@ func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, ok := resp.(core.NOCResponse); !ok || r.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
+	if r, ok := nocAnswerOf(resp); !ok || r.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
 		t.Fatalf("AddNOC = %+v, want the injected failure", resp)
 	}
 	owed, err := inner.OwedFabricEvents(ctx)

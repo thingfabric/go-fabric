@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/model/src/aspects/Conformance.ts (matter.js) — pin lifts are followed function by function.
 
 package chipdm
 
@@ -446,7 +448,7 @@ func atomFromJSON(raw json.RawMessage) (string, error) {
 // "or" is "|" once: matter.js rewrites the first " or " only
 // (Conformance.ts:554 at effbe2151, a string pattern), and the parser does the
 // same. A further "or" is left as a word, which this parser lexes as a name;
-// white space separating the terms (Conformance.ts:598-615), the text would
+// white space separating the terms (Conformance.ts:600-615), the text would
 // parse as an otherwise list nobody wrote. It is an error instead
 // (R2-P6-test-2851, a module rule — the guard fails closed where matter.js
 // rewrites nothing and parses on).
@@ -664,7 +666,7 @@ func (p *confParser) choice(expr *Conf) (*Conf, error) {
 	// packages/model/src/aspects/Conformance.ts:741-753 at effbe2151
 	// (INVALID_CHOICE).
 	if p.at("+") || p.at("-") {
-		return nil, fmt.Errorf("conformance: choice %q may have at most one \"+\" or \"-\" modifier", c.String())
+		return nil, fmt.Errorf("conformance: more than one \"+\" or \"-\" after choice %q", c.String())
 	}
 	if p.at("value") {
 		return nil, fmt.Errorf("conformance: invalid range-form choice %q followed by %q", c.String(), p.tok().text)

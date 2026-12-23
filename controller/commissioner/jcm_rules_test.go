@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package commissioner
 
@@ -16,8 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestJCMParseRefusals: ParseExtraCommissioningInfo's refusals
-// (connectedhomeip jcm/DeviceCommissioner.cpp:87-328 at 043d5633) — a null
+// TestJCMParseRefusals: the refusals of the parse (connectedhomeip
+// jcm/DeviceCommissioner.cpp:87-328 at 043d5633) — a null
 // AdministratorFabricIndex, a VID Verification Statement, a fabric
 // without an ICAC, no matching root.
 func TestJCMParseRefusals(t *testing.T) {
@@ -74,19 +74,19 @@ func TestJCMVerifyAdministratorInformation(t *testing.T) {
 	if err := tr.parse(f.report(t)); err != nil {
 		t.Fatal(err)
 	}
-	if r := tr.verifyAdministratorInformation(); r != jcm.Success {
+	if r, _ := tr.verifyAdministratorInformation(t.Context()); r != jcm.Success {
 		t.Fatalf("with the CAT: %s", r)
 	}
 	tr.info.AdminNOC = slices.Clone(tr.info.AdminICAC) // an ICAC carries no CAT
-	if r := tr.verifyAdministratorInformation(); r != jcm.InvalidAdministratorCAT {
+	if r, _ := tr.verifyAdministratorInformation(t.Context()); r != jcm.InvalidAdministratorCAT {
 		t.Fatalf("without the CAT: %s", r)
 	}
 	tr.info.AdminEndpointID = jcm.InvalidEndpointID
-	if r := tr.verifyAdministratorInformation(); r != jcm.InvalidAdministratorEndpointID {
+	if r, _ := tr.verifyAdministratorInformation(t.Context()); r != jcm.InvalidAdministratorEndpointID {
 		t.Fatalf("invalid endpoint: %s", r)
 	}
 	tr.opts.Consent = nil
-	if r := tr.askUserForConsent(t.Context()); r != jcm.TrustVerificationDelegateNotSet {
+	if r, _ := tr.askUserForConsent(t.Context()); r != jcm.TrustVerificationDelegateNotSet {
 		t.Fatalf("no consent: %s", r)
 	}
 }

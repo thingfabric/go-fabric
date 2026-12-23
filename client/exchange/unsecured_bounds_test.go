@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package exchange
 
@@ -210,11 +210,13 @@ func s0(m *Manager) *Session {
 
 // expectBusy fails unless d is a StatusReport Busy (general code 8,
 // Secure Channel code 4) whose protocol data is the minimum wait time
-// waitMS, little-endian, that acknowledges the Sigma1 it answers.
+// waitMS, little-endian, that acknowledges the Sigma1 it answers and asks
+// for no acknowledgement itself (connectedhomeip
+// src/protocols/secure_channel/CASEServer.cpp:225-237 at 043d5633).
 func expectBusy(t *testing.T, d decoded, waitMS uint16) {
 	t.Helper()
-	if mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport || !d.proto.HasAck || d.proto.Initiator {
-		t.Fatalf("answer %+v, want a StatusReport acknowledging the Sigma1", d.proto)
+	if mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport || !d.proto.HasAck || d.proto.NeedsAck || d.proto.Initiator {
+		t.Fatalf("answer %+v, want a StatusReport acknowledging the Sigma1 without the R flag", d.proto)
 	}
 	r, ok := mrp.DecodeStatusReport(d.payload)
 	if !ok || r.General != 8 || r.ProtocolID != mrp.SecureChannelProtocolID || r.Protocol != 4 || len(r.Data) != 2 {
@@ -229,7 +231,7 @@ func expectBusy(t *testing.T, d decoded, waitMS uint16) {
 // Sigma2 and waits for Sigma3, a refused Sigma1 is told that wait; before
 // its Sigma2, 5000 ms; a wait at or beyond 65535 ms is sent as 65535
 // (connectedhomeip src/protocols/secure_channel/CASEServer.cpp:99-121 at
-// 6170af84; review II, R2-P6-par-2902).
+// 043d5633; review II, R2-P6-par-2902).
 func TestBusyWaitIsTheSigma3Wait(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -316,7 +318,7 @@ func TestRefusedSigma1OnSentSigma2IsToldTheWait(t *testing.T) {
 // with its exchange — closing, its last message still waiting for its
 // acknowledgement — no longer holds the session's place: the next Sigma1
 // is handled, not answered Busy (the case connectedhomeip's watchdog
-// clears, src/protocols/secure_channel/CASEServer.cpp:92-93 at 6170af84;
+// clears, src/protocols/secure_channel/CASEServer.cpp:92-93 at 043d5633;
 // review II, R2-P6-par-2902).
 func TestSigma1AfterTheHandlerEndedIsServed(t *testing.T) {
 	t.Parallel()

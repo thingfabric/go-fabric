@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -21,13 +21,13 @@ import (
 // TestScenesManagementGlobalSceneWithOnOff runs the global-scene paths of
 // matter.js's OnOffServer against this package's ScenesManagement as its
 // scenes port: OffWithEffect stores the fabric's global scene
-// (OnOffServer.ts:159-165 → ScenesManagementServer.ts:563-582, an entry
+// (OnOffServer.ts:159-165 → ScenesManagementServer.ts:569-588, an entry
 // "Global Scene" in group 0, scene 0, transition 0, the current scene
-// unchanged), OnWithRecallGlobalScene recalls it (OnOffServer.ts:175-184 →
-// ScenesManagementServer.ts:552-561, applied, then current and valid), the
+// unchanged), OnWithRecallGlobalScene recalls it (OnOffServer.ts:176-185 →
+// ScenesManagementServer.ts:558-567, applied, then current and valid), the
 // recall's On leaves the recalled scene valid because OnOff does not change
-// again, and the next Off invalidates it (OnOffServer.ts:119-122 →
-// ScenesManagementServer.ts:966-975).
+// again, and the next Off invalidates it (OnOffServer.ts:120-123 →
+// ScenesManagementServer.ts:972-981).
 func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	var light *onoff.Server
@@ -50,10 +50,10 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 			t.Fatalf("OnOff command 0x%02X: %v", cmd, err)
 		}
 	}
-	info := func() core.SceneInfoStruct {
+	info := func() scenesdef.SceneInfoStruct {
 		t.Helper()
 		v, _ := sm.MatterRead(ctx, 0x0002)
-		si, _ := v.([]core.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo %+v", v)
 		}
@@ -69,9 +69,9 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := view.(core.ViewSceneResponse) //nolint:forcetypeassert // ViewScene answers a ViewSceneResponse
-	if v.Status != contract.StatusSuccess || v.SceneName != "Global Scene" || v.TransitionTime != 0 ||
-		len(v.ExtensionFieldSets) != 1 || v.ExtensionFieldSets[0].ClusterID != 0x0006 || v.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
+	v := view.(scenesdef.ViewSceneResponse) //nolint:forcetypeassert // ViewScene answers a ViewSceneResponse
+	if v.Status != contract.StatusSuccess || *v.SceneName != "Global Scene" || *v.TransitionTime != 0 ||
+		len(*v.ExtensionFieldSetStructs) != 1 || (*v.ExtensionFieldSetStructs)[0].ClusterId != 0x0006 || *(*v.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8 != 1 {
 		t.Fatalf("global scene %+v", v)
 	}
 	if i := info(); i.SceneCount != 1 || i.SceneValid {

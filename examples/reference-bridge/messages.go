@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package main
 
@@ -16,12 +16,12 @@ import (
 )
 
 // The --media player's Messages (cluster/core Messages): a simulation of
-// connectedhomeip's tv-app MessagesManager at the harness pin 6170af84
+// connectedhomeip's tv-app MessagesManager at the harness pin 043d5633
 // (examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp), the
 // manager the MESS cases were written against. A message is presented at
 // its StartTime — at once when it has none or it has passed
 // (ScheduleOrPresentMessage) — and completes when its Duration is over;
-// nothing is shown.
+// nothing is shown. The manager's do-not-disturb state is left out.
 
 // matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (epoch-s).
 var matterEpoch = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)

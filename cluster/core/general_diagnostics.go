@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core
 
@@ -28,36 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/tlv"
 )
-
-// NetworkInterfaceStruct mirrors Matter §11.12.4.1 (NetworkInterface
-// struct) — the per-interface entry the GeneralDiagnostics
-// `NetworkInterfaces` (0x0000) attribute exposes. matter.js shape:
-// packages/model/src/standard/elements/general-diagnostics.element.ts
-// :178-198 at db91886c.
-type NetworkInterfaceStruct struct {
-	// Name is a non-empty UTF-8 label of at most 32 bytes: the OS
-	// interface name ("en0", "eth0", …), cut to the field's "max 32"
-	// ([interfaceName]).
-	Name string
-	// IsOperational is true for an interface the node is reached on: every
-	// one, or the advertised ones when the advertiser is restricted
-	// ([GeneralDiagnostics.SetAdvertisedInterfaces]).
-	IsOperational bool
-	// OffPremiseServicesReachableIPv4 / IPv6 are nullable booleans
-	// (nil = "unknown" / "no DNS/HTTP probe done"). go-fabric does
-	// not probe off-premise reachability — both stay nil.
-	OffPremiseServicesReachableIPv4 *bool
-	OffPremiseServicesReachableIPv6 *bool
-	// HardwareAddress is the EUI-48 (6-byte) or EUI-64 (8-byte) MAC.
-	// Empty for loopback / synthetic interfaces.
-	HardwareAddress []byte
-	// IPv4Addresses + IPv6Addresses carry the raw 4-byte / 16-byte
-	// address bytes for every active address on the interface.
-	IPv4Addresses [][]byte
-	IPv6Addresses [][]byte
-	// InterfaceType is the interface's InterfaceTypeEnum.
-	InterfaceType gendiagdef.InterfaceTypeEnum
-}
 
 // GeneralDiagnostics implements the Matter GeneralDiagnostics cluster
 // (0x0033) per Matter 1.6.1 §11.12. Mandatory on
@@ -89,7 +59,7 @@ type GeneralDiagnostics struct {
 	baseOperationalTime time.Duration
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped at construction, when a fault list changes and when
+	// §7.10.3. Bumped at construction, when a fault list changes and when
 	// the network interfaces change (NetworkInterfaces). Runtime
 	// attributes (UpTime,
 	// TotalOperationalHours) change continuously but DataVersion is not bumped
@@ -123,7 +93,7 @@ type GeneralDiagnostics struct {
 	// opSession is the operational time this process counted up to the
 	// checkpoint opLast, both guarded by opMu (taken after mu). Mirrors
 	// matter.js GeneralDiagnosticsServer.ts totalOperationalHoursCounter and
-	// lastTotalOperationalHoursCounterUpdateTime (:459-467 at db91886c): what was
+	// lastTotalOperationalHoursCounterUpdateTime (:459-467 at effbe2151): what was
 	// counted stays counted when the clock steps back.
 	opMu      sync.Mutex
 	opSession time.Duration
@@ -136,7 +106,7 @@ type GeneralDiagnostics struct {
 
 	// Event emitter + endpoint; wired by the bridge topology assembler
 	// via [SetMatterEventEmitter] + [SetEndpoint] so [EmitBootReason]
-	// can fire the §11.12.8.1 BootReason event.
+	// can fire the §11.12.8.4 BootReason event.
 	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 
@@ -161,7 +131,7 @@ type GeneralDiagnostics struct {
 	// ifWatch compares the interfaces while changes has a listener — the
 	// observation of Network.interfacesChanged matter.js
 	// GeneralDiagnosticsServer.initialize starts
-	// (GeneralDiagnosticsServer.ts:168-171 at db91886c).
+	// (GeneralDiagnosticsServer.ts:168-171 at effbe2151).
 	ifWatch *netwatch.Watcher
 	// observers counts the change listeners, guarded by obsMu (taken
 	// without mu).
@@ -169,7 +139,7 @@ type GeneralDiagnostics struct {
 	observers int
 	// interfaces lists the interfaces NetworkInterfaces is selected
 	// from; nil is the host's (enumerateNetworkInterfaces). A test seam.
-	interfaces func() []NetworkInterfaceStruct
+	interfaces func() spec.List[gendiagdef.NetworkInterface]
 	// ifaceRules is how a host interface becomes an entry of
 	// NetworkInterfaces ([GeneralDiagnosticsConfig].NetworkInterfaceType
 	// and AdvertisedInterfaces), fixed at construction.
@@ -223,7 +193,7 @@ const (
 	// overhead, rounded down. With the bound stamped, the encoded response
 	// is compared with it, as matter.js compares it with
 	// `exchange.maxPayloadSize` (GeneralDiagnosticsServer.ts:262-292 at
-	// db91886c).
+	// effbe2151).
 	payloadTestMaxResponse = 1100
 
 	// BootReason is event 0x03; the lower three (HardwareFaultChange,
@@ -252,7 +222,7 @@ var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selec
 // change events, served with a fault port: matter.js serves the three
 // optional attributes once they are enabled and emits each list's change
 // event from its $Changed reactor (GeneralDiagnosticsServer.ts:173-177,
-// :296-411 at db91886c).
+// :296-411 at effbe2151).
 var (
 	gendiagFaultAttrs = []datatype.AttributeID{
 		gendiagdef.AttrActiveHardwareFaults, gendiagdef.AttrActiveRadioFaults, gendiagdef.AttrActiveNetworkFaults,
@@ -279,8 +249,8 @@ var (
 // GeneralDiagnosticsFeatures is the feature selection of a
 // GeneralDiagnostics server, matter.js GeneralDiagnosticsServer.with(…).
 type GeneralDiagnosticsFeatures struct {
-	// DataModelTest (DMTEST) adds PayloadTestRequest. It is mandatory above
-	// a MaxPathsPerInvoke of one ([GeneralDiagnostics.CheckDataModelTest]).
+	// DataModelTest (DMTEST) adds PayloadTestRequest. A node
+	// that takes several paths per invoke has to have it ([GeneralDiagnostics.CheckDataModelTest]).
 	DataModelTest bool
 }
 
@@ -293,8 +263,8 @@ type GeneralDiagnosticsConfig struct {
 	BootReason gendiagdef.BootReasonEnum
 	// Features is the feature selection — matter.js
 	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
-	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52,
-	// "because we use MaxPathsPerInvoke > 1 by default"); a pointer to the
+	// selection, DataModelTest (GeneralDiagnosticsServer.ts:52-53): its
+	// node takes several paths per invoke; a pointer to the
 	// zero value selects none.
 	Features *GeneralDiagnosticsFeatures
 	// Clock is the clock the server counts its uptime on, from the
@@ -306,7 +276,7 @@ type GeneralDiagnosticsConfig struct {
 	// RebootCount is the RebootCount attribute: the boots the host
 	// counted, this one included (the node counts them in its store).
 	// Zero, a host that keeps no count, is what matter.js starts an unset
-	// RebootCount at (GeneralDiagnosticsServer.ts:159-163 at db91886c).
+	// RebootCount at (GeneralDiagnosticsServer.ts:159-163 at effbe2151).
 	RebootCount uint16
 	// OperationalTime is the operational time earlier process lifetimes
 	// accumulated, at full resolution, so a node restarting more often
@@ -332,7 +302,7 @@ type GeneralDiagnosticsConfig struct {
 	AdvertisedInterfaces []string
 	// InterfaceCheckInterval is how often the server compares the host's
 	// interfaces while their changes are observed: zero is 60 s, matter.js
-	// INTERFACE_CHECK_INTERVAL (Network.ts:91-95 at db91886c); negative
+	// INTERFACE_CHECK_INTERVAL (Network.ts:91-95 at effbe2151); negative
 	// disables the comparison, and NetworkInterfaces is then current only
 	// on read.
 	InterfaceCheckInterval time.Duration
@@ -346,7 +316,7 @@ type GeneralDiagnosticsConfig struct {
 	// the attribute and emits its change event with the current and the
 	// previous list: what matter.js GeneralDiagnosticsServer's
 	// register…Fault / clear…Fault convenience methods drive
-	// (GeneralDiagnosticsServer.ts:300-412 at db91886c) through the
+	// (GeneralDiagnosticsServer.ts:300-412 at effbe2151) through the
 	// lists' $Changed reactors (:173-177). A value a list names twice is
 	// served once, at its first place (§11.12.6.6); a value outside its
 	// enum, and an entry past the list's maximum (11, 7, 4), is dropped
@@ -369,14 +339,14 @@ type GeneralDiagnosticsConfig struct {
 	// certification and development (§11.12.6.9). nil or an all-zero key,
 	// of any length, is "not enabled", as matter.js derives
 	// TestEventTriggersEnabled from the key (GeneralDiagnosticsServer.ts:
-	// 144-154 at db91886c); any other key must be [TestEnableKeySize]
+	// 144-154 at effbe2151); any other key must be [TestEnableKeySize]
 	// bytes long, or the construction fails.
 	TestEnableKey []byte
 	// TestEventTriggers runs a TestEventTrigger that passed the key check
 	// (a node passes its collection of the topology's handlers and the
 	// host's). nil supports no trigger and answers each InvalidCommand,
 	// matter.js triggerTestEvent's default (GeneralDiagnosticsServer.ts:
-	// 231-233 at db91886c).
+	// 231-233 at effbe2151).
 	TestEventTriggers contract.TestEventTriggerHandler
 }
 
@@ -390,7 +360,7 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 	var key []byte
 	if !allZero(cfg.TestEnableKey) {
 		if len(cfg.TestEnableKey) != TestEnableKeySize {
-			return nil, fmt.Errorf("core: the test enable key must be %d bytes long, but it has %d", TestEnableKeySize, len(cfg.TestEnableKey))
+			return nil, fmt.Errorf("core: a test enable key is %d bytes, this one %d", TestEnableKeySize, len(cfg.TestEnableKey))
 		}
 		key = bytes.Clone(cfg.TestEnableKey)
 	}
@@ -468,17 +438,17 @@ func (g *GeneralDiagnostics) def() *specserver.Elements {
 // §11.12.4.1); with it a limit of one logs that the feature could be
 // dropped. The owner of both servers calls it when the node comes online.
 // Mirrors matter.js GeneralDiagnosticsServer.ts #assertDataModelTest
-// (:186-204 at db91886c), which #online runs (:414-415).
+// (:186-204 at effbe2151), which #online runs (:414-415).
 func (g *GeneralDiagnostics) CheckDataModelTest(maxPathsPerInvoke uint16, logger *slog.Logger) error {
 	if g.noDataModelTest {
 		if maxPathsPerInvoke > 1 {
-			return fmt.Errorf("core: the DataModelTest feature is mandatory with a maxPathsPerInvoke of %d; select it with GeneralDiagnosticsFeatures.DataModelTest or set maxPathsPerInvoke to 1", maxPathsPerInvoke)
+			return fmt.Errorf("core: a node with a maxPathsPerInvoke of %d needs DataModelTest: set GeneralDiagnosticsFeatures.DataModelTest, or a maxPathsPerInvoke of 1", maxPathsPerInvoke)
 		}
 		return nil
 	}
 	if maxPathsPerInvoke == 1 && logger != nil {
 		logger.Info("matter.general_diagnostics.data_model_test_optional",
-			slog.String("reason", "The DataModelTest feature is enabled but is only required when maxPathsPerInvoke is greater than 1; disable it with GeneralDiagnosticsFeatures if you do not want to advertise it"))
+			slog.String("reason", "DataModelTest is selected on a node that takes one path per invoke and so does not need it; GeneralDiagnosticsFeatures without it leaves it out"))
 	}
 	return nil
 }
@@ -487,7 +457,7 @@ func (g *GeneralDiagnostics) CheckDataModelTest(maxPathsPerInvoke uint16, logger
 // clock step would otherwise lower the operational time below what was
 // persisted (and wrap the uint32 TotalOperationalHours and the uint64
 // SystemTimeMs). Mirrors matter.js GeneralDiagnosticsServer.ts elapsedSince
-// (:87-95 at db91886c).
+// (:87-95 at effbe2151).
 func elapsedSince(start, end time.Time) time.Duration {
 	return max(end.Sub(start), 0)
 }
@@ -495,7 +465,7 @@ func elapsedSince(start, end time.Time) time.Duration {
 // operationalSession folds the time elapsed since the last checkpoint into
 // this process's operational time and returns it; call it with mu held.
 // Mirrors matter.js GeneralDiagnosticsServer.ts
-// #updateTotalOperationalHoursCounter (:459-467 at db91886c).
+// #updateTotalOperationalHoursCounter (:459-467 at effbe2151).
 func (g *GeneralDiagnostics) operationalSession() time.Duration {
 	g.opMu.Lock()
 	defer g.opMu.Unlock()
@@ -546,7 +516,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		// [GeneralDiagnosticsConfig].RebootCount; 0 when persistence is
 		// not wired, as matter.js starts an unset RebootCount at 0 and
 		// counts the later boots (GeneralDiagnosticsServer.ts:159-163 at
-		// db91886c; W3-clucore-11).
+		// effbe2151; W3-clucore-11).
 		return g.rebootCount, true
 	case gendiagAttrUpTime:
 		return uint64(g.upTime().Seconds()), true
@@ -562,7 +532,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 	// dump) does NOT emit these four — Apple's MTRDevice-
 	// Cache appears to treat the presence of empty fault-list arrays
 	// as "unexpected schema" and refuses to persist the cluster.
-	// BootReason still surfaces via the §11.12.8.1 BootReason event
+	// BootReason still surfaces via the §11.12.8.4 BootReason event
 	// (id 0x0000) on Subscribe-Initial, which Apple parses into
 	// `estimated start time forward to ...`. The attribute itself is
 	// not needed when the event flows.
@@ -578,7 +548,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 	case gendiagAttrTestEventTriggersEnabled:
 		// True exactly when a non-zero enable key is configured:
 		// matter.js GeneralDiagnosticsServer.ts initialize derives the
-		// attribute from deviceTestEnableKey (:143-157 at db91886c, Core
+		// attribute from deviceTestEnableKey (:143-157 at effbe2151, Core
 		// §11.12.6.9).
 		return g.testEnableKey != nil, true
 
@@ -623,7 +593,7 @@ func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	case gendiagCmdTimeSnapshot:
 		// SystemTimeMs reads the System Time UpTime reads, so both share
 		// one base: matter.js GeneralDiagnosticsServer.ts systemTime
-		// (:61-85 at db91886c), used by timeSnapshot (:235-251), Core
+		// (:61-85 at effbe2151), used by timeSnapshot (:235-251), Core
 		// §11.12.6.3.
 		g.mu.RLock()
 		systemMs := uint64(g.upTime().Milliseconds()) //nolint:gosec // G115: upTime is never negative
@@ -656,12 +626,12 @@ func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID datatype.Co
 
 // upTime is the node's System Time, the time since the node came up, which
 // UpTime and TimeSnapshot's SystemTimeMs both read. Mirrors matter.js
-// GeneralDiagnosticsServer.ts systemTime (:61-85 at db91886c): the larger of the
+// GeneralDiagnosticsServer.ts systemTime (:61-85 at effbe2151): the larger of the
 // elapsed time on the monotonic clock and on the wall clock — Go's
 // monotonic reading, like Time.nowUs, stops while the host is suspended,
 // and the wall clock folds the suspend back in — never below the highest
-// value already reported, so a backward wall-clock step (an NTP correction)
-// cannot lower it, and never negative.
+// value already reported, so setting the wall clock back does not lower it,
+// and never negative.
 func (g *GeneralDiagnostics) upTime() time.Duration {
 	now := g.clock.Now()
 	return g.upTimeFrom(now.Sub(g.startTime), now.Round(0).Sub(g.startTime.Round(0)))
@@ -728,14 +698,14 @@ func (g *GeneralDiagnostics) MatterRead(ctx context.Context, attrID datatype.Att
 // test enable key (general-diagnostics.element.ts, "16" octets).
 const TestEnableKeySize = 16
 
-// assertEnableKey is the gate of both test commands, so they accept exactly
-// when TestEventTriggersEnabled reads true, before any handler runs —
+// assertEnableKey admits a test command, either of them, only while
+// TestEventTriggersEnabled reads true, before any handler runs —
 // matter.js GeneralDiagnosticsServer.ts #assertEnableKey (:213-222 at
-// db91886c, before triggerTestEvent at :228; Core §11.12.7.1.1,
+// effbe2151, before triggerTestEvent at :228; Core §11.12.7.1.1,
 // §11.12.7.4): ConstraintError while no key is configured (:214-216), for
 // an all-zero key (:217-219) and for a key that does not match
 // (:220-222). The comparison covers the whole key in constant time, and a
-// key of any length other than 16 bytes never matches (enableKeysMatch,
+// key that is shorter or longer than 16 bytes matches none (enableKeysMatch,
 // :107-111).
 func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 	want := g.testEnableKey
@@ -743,7 +713,7 @@ func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 	case want == nil:
 		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": test event triggers are disabled")
 	case allZero(key):
-		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key, all zeros")
+		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": an enable key of zeros is no key")
 	case len(key) != TestEnableKeySize || len(want) != TestEnableKeySize || subtle.ConstantTimeCompare(key, want) != 1:
 		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key")
 	}
@@ -752,7 +722,7 @@ func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 
 // testEventTrigger passes the enable-key gate and runs the trigger. Mirrors
 // matter.js GeneralDiagnosticsServer.ts testEventTrigger (:225-233 at
-// db91886c): the gate's ConstraintError first, an unsupported trigger
+// effbe2151): the gate's ConstraintError first, an unsupported trigger
 // InvalidCommand (:231-233); a handler's error that carries a status
 // answers it, as matter.js answers what triggerTestEvent throws (:228).
 func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) error {
@@ -777,7 +747,7 @@ func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) e
 }
 
 // payloadTestRequest implements PayloadTestRequest, mirroring matter.js
-// GeneralDiagnosticsServer.ts payloadTestRequest (:253-298 at db91886c):
+// GeneralDiagnosticsServer.ts payloadTestRequest (:253-298 at effbe2151):
 // Count's constraint is checked as the schema checks it, the enable key
 // passes the gate TestEventTrigger passes (assertEnableKey), and a payload
 // too large for one message of the request's exchange is ResourceExhausted
@@ -807,7 +777,7 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 // would carry resp alone — not suppressed, MoreChunkedMessages set, the
 // command's path with the response command id 0x04 and CommandRef 0 — and
 // compares its size, as matter.js does (GeneralDiagnosticsServer.ts:262-292
-// at db91886c: the dummy TlvInvokeResponse, then `responseSize >
+// at effbe2151: the dummy TlvInvokeResponse, then `responseSize >
 // exchange.maxPayloadSize`). The path is the dispatched command's
 // ([im.CommandPathFromContext]), the root endpoint without one. Without the
 // stamp the Payload is held to [payloadTestMaxResponse].
@@ -909,35 +879,6 @@ func (TimeSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, com
 	return gendiagdef.TimeSnapshotResponse{}.ResponseCommand()
 }
 
-// NetworkInterfaceList is the NetworkInterfaces attribute value; its
-// EncodeTLV is the generated NetworkInterface codec, so the bridge encodes
-// a []NetworkInterfaceStruct by converting it.
-type NetworkInterfaceList []NetworkInterfaceStruct
-
-// EncodeTLV implements spec.Encodable: a nil reachability is null.
-func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	nullable := func(b *bool) spec.Nullable[bool] {
-		if b == nil {
-			return spec.NullOf[bool]()
-		}
-		return spec.ValueOf(*b)
-	}
-	out := make(spec.List[gendiagdef.NetworkInterface], len(l))
-	for i, n := range l {
-		out[i] = gendiagdef.NetworkInterface{
-			Name:                            n.Name,
-			IsOperational:                   n.IsOperational,
-			OffPremiseServicesReachableIPv4: nullable(n.OffPremiseServicesReachableIPv4),
-			OffPremiseServicesReachableIPv6: nullable(n.OffPremiseServicesReachableIPv6),
-			HardwareAddress:                 n.HardwareAddress,
-			IPv4Addresses:                   n.IPv4Addresses,
-			IPv6Addresses:                   n.IPv6Addresses,
-			Type:                            n.InterfaceType,
-		}
-	}
-	out.EncodeTLV(enc, tag)
-}
-
 // MatterDescribe implements [contract.ClusterServer].
 //
 // The description's Reportable returns the attributes that move: UpTime,
@@ -953,7 +894,7 @@ func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [EmitBootReason]
-// can fire the §11.12.8.1 BootReason event without the cluster holding
+// can fire the §11.12.8.4 BootReason event without the cluster holding
 // a direct reference to the bridge. Idempotent — re-wiring during
 // topology rebuild replaces the emitter cleanly.
 func (g *GeneralDiagnostics) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -973,7 +914,7 @@ func (g *GeneralDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 	g.mu.Unlock()
 }
 
-// EmitBootReason fires the Matter §11.12.8.1 BootReason event (id
+// EmitBootReason fires the Matter §11.12.8.4 BootReason event (id
 // 0x0000, priority Critical) via the wired [contract.EventEmitter].
 // No-op when the emitter has not been wired yet — the daemon calls this
 // once at startup after topology assembly. Mirrors matter.js
@@ -1004,9 +945,9 @@ func (g *GeneralDiagnostics) EmitBootReason(ctx context.Context) {
 // The list bounds of NetworkInterfaces and of an entry's address lists,
 // from the model: "max 8" interfaces, "max 4" IPv4 and "max 8" IPv6
 // addresses (matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts:27, :191, :195 at db91886c). matter.js
+// general-diagnostics.element.ts:27, :191, :195 at effbe2151). matter.js
 // cuts each list to its bound (GeneralDiagnosticsServer.ts:518, :525,
-// :526 at db91886c).
+// :526 at effbe2151).
 const (
 	maxNetworkInterfaces = 8
 	maxIPv4PerIface      = 4
@@ -1016,14 +957,14 @@ const (
 // enumerateNetworkInterfaces lists the host's own interfaces, the
 // candidates [selectNetworkInterfaces] chooses from: every non-loopback
 // interface with at least one address (matter.js NodeJsNetwork.ts:193-194
-// at db91886c skips an interface without addresses and an internal one),
-// projected into a [NetworkInterfaceStruct]. A failed listing is nil.
+// at effbe2151 skips an interface without addresses and an internal one),
+// projected into a [gendiagdef.NetworkInterface]. A failed listing is nil.
 //
-// InterfaceType and IsOperational follow matter.js's
-// GeneralDiagnosticsServer.ts #updateNetworkList at db91886c. An entry's
+// Type and IsOperational follow matter.js's
+// GeneralDiagnosticsServer.ts #updateNetworkList at effbe2151. An entry's
 // type is the platform's type of the interface, else the root's network
-// type — Ethernet unless the root's NetworkCommissioning has the Wi-Fi or
-// Thread feature (`type: type ?? networkType`, :527; :477-494). This
+// type — Ethernet unless the root's NetworkCommissioning has the feature Wi-Fi
+// or Thread (`type: type ?? networkType`, :527; :477-494). This
 // module has no platform mapping of interfaces to types, so every entry
 // takes that fallback, the root's network type. matter.js on Node.js never
 // reaches it: its platform types every interface Ethernet unless the
@@ -1033,7 +974,7 @@ const (
 // passes the type on), so a Wi-Fi root
 // serves WiFi here and Ethernet there. An entry is operational when the
 // advertiser is not restricted to interfaces or is restricted to it
-// (:496-503, :521, mdnsService.limitedToNetInterface, one name there and a
+// (GeneralDiagnosticsServer.ts:496-503, :521, mdnsService.limitedToNetInterface, one name there and a
 // list here, BD-matterjs-mdns-interface-allowlist).
 //
 // What this server decides without matter.js:
@@ -1043,12 +984,12 @@ const (
 //     for an interface without one.
 //   - IPv4 addresses are emitted as the raw 4-byte form, IPv6 addresses
 //     as the raw 16-byte form; link-local (fe80::/10) addresses are kept.
-func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceStruct {
+func enumerateNetworkInterfaces(rules networkInterfaceRules) spec.List[gendiagdef.NetworkInterface] {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil
 	}
-	out := make([]NetworkInterfaceStruct, 0, len(ifaces))
+	out := make(spec.List[gendiagdef.NetworkInterface], 0, len(ifaces))
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagLoopback != 0 {
 			continue
@@ -1060,11 +1001,14 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceS
 		if err != nil || len(addrs) == 0 {
 			continue
 		}
-		entry := NetworkInterfaceStruct{
-			Name:            interfaceName(iface.Name),
-			IsOperational:   rules.operational(iface.Name),
-			InterfaceType:   rules.typeOf(),
-			HardwareAddress: append([]byte(nil), iface.HardwareAddr...),
+		entry := gendiagdef.NetworkInterface{
+			Name:          interfaceName(iface.Name),
+			IsOperational: rules.operational(iface.Name),
+			// Nothing here probes whether a service outside is reached: null.
+			OffPremiseServicesReachableIPv4: spec.NullOf[bool](),
+			OffPremiseServicesReachableIPv6: spec.NullOf[bool](),
+			HardwareAddress:                 append([]byte(nil), iface.HardwareAddr...),
+			Type:                            rules.typeOf(),
 		}
 		for _, a := range addrs {
 			ipnet, ok := a.(*net.IPNet)
@@ -1090,14 +1034,14 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceS
 // NetworkInterfaces. The zero value types every entry Ethernet and calls
 // every entry operational.
 type networkInterfaceRules struct {
-	// interfaceType is InterfaceType for every entry; zero is Ethernet.
+	// interfaceType is the Type of every entry; zero is Ethernet.
 	interfaceType gendiagdef.InterfaceTypeEnum
 	// advertised are the interfaces the advertiser is restricted to;
 	// empty is every interface.
 	advertised []string
 }
 
-// typeOf is the InterfaceType of every entry.
+// typeOf is the Type of every entry.
 func (r networkInterfaceRules) typeOf() gendiagdef.InterfaceTypeEnum {
 	if r.interfaceType == gendiagdef.InterfaceTypeUnspecified {
 		return gendiagdef.InterfaceTypeEthernet
@@ -1113,24 +1057,24 @@ func (r networkInterfaceRules) operational(name string) bool {
 }
 
 // unassignedMAC is the hardware address matter.js reads as "no address
-// assigned" (GeneralDiagnosticsServer.ts:507 at db91886c).
+// assigned" (GeneralDiagnosticsServer.ts:507 at effbe2151).
 var unassignedMAC = make([]byte, 6)
 
 // selectNetworkInterfaces is matter.js's selection over the host's
-// interfaces (GeneralDiagnosticsServer.ts:505-518 at db91886c): the
+// interfaces (GeneralDiagnosticsServer.ts:505-518 at effbe2151): the
 // entries with the unassigned MAC are dropped, the operational ones come
 // first in their listed order, and the list ends after 8 entries. It adds
 // no entry of its own: a host without a qualifying interface serves an
 // empty list.
-func selectNetworkInterfaces(candidates []NetworkInterfaceStruct) []NetworkInterfaceStruct {
-	out := make([]NetworkInterfaceStruct, 0, len(candidates))
+func selectNetworkInterfaces(candidates spec.List[gendiagdef.NetworkInterface]) spec.List[gendiagdef.NetworkInterface] {
+	out := make(spec.List[gendiagdef.NetworkInterface], 0, len(candidates))
 	for _, c := range candidates {
 		if bytes.Equal(c.HardwareAddress, unassignedMAC) {
 			continue
 		}
 		out = append(out, c)
 	}
-	slices.SortStableFunc(out, func(a, b NetworkInterfaceStruct) int {
+	slices.SortStableFunc(out, func(a, b gendiagdef.NetworkInterface) int {
 		switch {
 		case a.IsOperational && !b.IsOperational:
 			return -1
@@ -1151,7 +1095,7 @@ func selectNetworkInterfaces(candidates []NetworkInterfaceStruct) []NetworkInter
 // interface check interval ([GeneralDiagnostics.SetInterfaceCheckInterval])
 // and reports a change — matter.js GeneralDiagnosticsServer.ts reacts to
 // Network.interfacesChanged and reads the interfaces again
-// (#interfacesChanged, :447-457 at db91886c), and the Network polls only
+// (#interfacesChanged, :447-457 at effbe2151), and the Network polls only
 // while observed (Network.ts:142-171). The bridge registers here when it
 // mounts the root endpoint.
 //
@@ -1182,7 +1126,7 @@ func (g *GeneralDiagnostics) OnAttributeChange(cb func(ctx context.Context, chan
 
 // Stop ends the interface comparison: matter.js closes the Network, and
 // with it the periodic check, when the node's environment shuts down
-// (Network.ts close, :239-244 at db91886c). The node calls it from Stop,
+// (Network.ts close, :239-244 at effbe2151). The node calls it from Stop,
 // after which no listener registers (a stopped node is ErrStopped), so no
 // interface check stays armed on its clock; the observer count is not
 // reset, a later registration does not restart the watcher. It also
@@ -1201,7 +1145,7 @@ func (g *GeneralDiagnostics) currentClock() clock.Clock {
 }
 
 // listInterfaces is the NetworkInterfaces value.
-func (g *GeneralDiagnostics) listInterfaces() []NetworkInterfaceStruct {
+func (g *GeneralDiagnostics) listInterfaces() spec.List[gendiagdef.NetworkInterface] {
 	if g.interfaces != nil {
 		return selectNetworkInterfaces(g.interfaces())
 	}
@@ -1210,11 +1154,11 @@ func (g *GeneralDiagnostics) listInterfaces() []NetworkInterfaceStruct {
 
 // interfaceSnapshot describes each listed interface by its hardware
 // address and addresses, the comparison matter.js's Network makes
-// (Network.ts:188-195, :251-254 at db91886c).
+// (Network.ts:188-195, :251-254 at effbe2151).
 func (g *GeneralDiagnostics) interfaceSnapshot() map[string]string {
 	// A failed listing keeps the previous snapshot (nil, the Watcher's
 	// contract), as matter.js keeps its state (Network.ts:174-177 at
-	// db91886c); listInterfaces would turn it into an empty list and
+	// effbe2151); listInterfaces would turn it into an empty list and
 	// report a change twice.
 	if _, err := net.Interfaces(); err != nil {
 		return nil
@@ -1373,7 +1317,7 @@ func (g *GeneralDiagnostics) warnFault(list int, v uint8) {
 // changed: the attribute to subscribers and its change event with the
 // current and the previous list (GeneralDiagnosticsServer.ts
 // #triggerActiveHardwareFaultsChangedEvent and siblings, :325-337,
-// :363-375, :401-413 at db91886c). A list that did not change emits
+// :363-375, :401-413 at effbe2151). A list that did not change emits
 // nothing, as a register of an active fault or a clear of an absent one
 // does not change matter.js's state. It runs on the worker only, with no
 // lock held across the host's call.
@@ -1451,7 +1395,7 @@ func enums[E ~uint8](in []uint8) []E {
 // changed: the root's own DataVersion advances before the listeners mark
 // the attribute dirty (bridge wireAttributeNotifiers), as matter.js
 // assigns the re-read list to the attribute state (#updateNetworkList,
-// GeneralDiagnosticsServer.ts:469-529 at db91886c).
+// GeneralDiagnosticsServer.ts:469-529 at effbe2151).
 func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
 	// No request: the interface watcher's own poll; the bridge's hook
@@ -1467,7 +1411,7 @@ func (g *GeneralDiagnostics) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// maxInterfaceName is the NetworkInterfaceStruct Name field's maximum
+// maxInterfaceName is the NetworkInterface Name field's maximum
 // length in bytes, read from its constraint in the generated definition
 // ("max 32", parity/schema.json).
 var maxInterfaceName = func() int {

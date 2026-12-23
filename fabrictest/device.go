@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package fabrictest
 
@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -146,7 +145,7 @@ func (s *Site) AddDevice(topo Topology) *Device {
 // until the test adds to it ([Device.Act]); a restart builds the node from
 // cfg again. matter.js's MockSite.addNode builds a plain ServerNode from the
 // test's own options in the site's environment (mock-site.ts:59-106 at
-// db91886c). A node that fails to build fails the test.
+// effbe2151). A node that fails to build fails the test.
 func (s *Site) AddNode(cfg node.Config) *Device {
 	s.tb.Helper()
 	return s.addDevice(Topology{}, &cfg)
@@ -162,7 +161,7 @@ func (s *Site) addDevice(topo Topology, base *node.Config) *Device {
 	} else if s.opts.StoreOnDisk {
 		path := filepath.Join(s.dir, "device"+strconv.Itoa(d.index)+".db")
 		var err error
-		if db, err = store.OpenSQLite(path); err != nil {
+		if db, err = openStore(d.group, path); err != nil {
 			s.tb.Fatalf("fabrictest: device store: %v", err)
 		}
 		d.store = node.StoreDB{DB: db}
@@ -470,7 +469,7 @@ func (d *Device) stopNode(ctx context.Context, n *node.Node) error {
 // its fabrics removed, the node stopped, its store and endpoint records
 // erased) and, when the device was running, starts a new node on the
 // erased store and the same address — matter.js ServerNode.erase, which
-// comes back online when the node was (ServerNode.ts:159-200). A Stop
+// comes back online when the node was (ServerNode.ts:160-201). A Stop
 // called meanwhile waits for it and takes the device offline after it. A
 // device that is stopped has its store erased and stays stopped. A reset
 // of a running device that fails leaves the device running: the next

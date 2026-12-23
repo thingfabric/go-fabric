@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package channel
 
@@ -51,8 +51,8 @@ type Session struct {
 	// peerCATs is the set of CASE Authenticated Tags lifted out of the
 	// peer's NOC subject during CASE establishment. Used by the IM
 	// dispatcher's ACL gate to evaluate per-subject ACEs that target
-	// administrator groups (Matter §9.10.5.6 + chip
-	// src/access/AccessControl.cpp:481). nil / empty for PASE.
+	// administrator groups (Matter §9.10.5.7 + chip
+	// src/access/AccessControl.cpp:482). nil / empty for PASE.
 	peerCATs []uint32
 
 	// peerSessionID is the SessionID the peer has assigned for
@@ -94,7 +94,7 @@ type Config struct {
 	PeerNodeID datatype.NodeID
 	// PeerCATs is the set of CASE Authenticated Tags from the peer's
 	// NOC subject. Used by the ACL gate to evaluate CAT-bearing ACE
-	// subjects (Matter §9.10.5.6). PASE leaves this nil.
+	// subjects (Matter §9.10.5.7). PASE leaves this nil.
 	PeerCATs []uint32
 	// PeerSessionID is the SessionID the peer expects on its inbound
 	// (i.e. our outbound) — InitiatorSessionID from PBKDFParamRequest
@@ -142,7 +142,7 @@ func New(cfg Config) (*Session, error) {
 		// session re-establishes before the counter rolls over. The
 		// window starts anchored at counter 0, so the counters below the
 		// peer's first one stay acceptable within the 32-window. Mirrors
-		// matter.js packages/protocol/src/session/NodeSession.ts:124
+		// matter.js packages/protocol/src/session/NodeSession.ts:133
 		// `messageReceptionState: new MessageReceptionStateEncryptedWithoutRollover(0)`
 		// and connectedhomeip src/protocols/secure_channel/PairingSession.cpp:50.
 		in: mrp.NewWindowNoRolloverAt(0),
@@ -157,13 +157,13 @@ func New(cfg Config) (*Session, error) {
 // packages/protocol/src/protocol/MessageCounter.ts:13
 // `const ROLLOVER_INFO_DIFFERENCE = 100_000;`, the margin NodeSession's
 // counter calls #scheduleRolloverClose at (MessageCounter.ts:71-76,
-// NodeSession.ts:123).
+// NodeSession.ts:132, both at effbe2151).
 const rolloverInfoDifference = 100_000
 
 // RolloverDue reports, once, that the session's outbound counter has
 // come within 100 000 messages of 0xFFFFFFFF (or is used up): the caller
 // then ends the session gracefully while its keys still seal, as matter.js
-// does (packages/protocol/src/session/NodeSession.ts:398-412,
+// does (packages/protocol/src/session/NodeSession.ts:469-483 at effbe2151,
 // #scheduleRolloverClose → initiateClose with closeSubscriptions). Every
 // later call returns false. A session that is not closed keeps sending
 // until [Encrypt] refuses with [mrp.ErrCounterExhausted].
@@ -179,24 +179,24 @@ func (s *Session) RolloverDue() bool {
 // origin.
 func (s *Session) PeerSessionID() datatype.SessionID { return s.peerSessionID }
 
-// EncryptResult bundles the wire-ready bytes plus the counter the
-// session consumed — the caller writes the counter into the outbound
-// Message Header and concatenates Header || ciphertext for the wire.
-type EncryptResult struct {
-	Counter    datatype.MessageCounter
-	Ciphertext []byte // ciphertext || 16-byte MIC
-}
+// securityFlagsOffset is the place of the Security Flags in an encoded
+// message header (Matter §4.4.1).
+const securityFlagsOffset = 3
 
-// Encrypt seals plaintext under the next outbound counter. The header
-// argument receives the chosen counter and the [Session.LocalNodeID]
-// — the caller can serialise the populated header and prepend it to
-// the ciphertext for the final wire frame.
+// Encrypt seals plaintext under the next outbound counter, which it writes
+// into header, and returns the ciphertext with its 16-byte tag. The header
+// as it encodes then ([message.Header.MarshalPacket]) goes on the wire in
+// front of the ciphertext: its bytes are what the tag covers, and its
+// Security Flags byte is the nonce's, so a caller states the flags in one
+// place, the header. A header still carrying the bytes it was received with
+// ([message.Header.Raw]) is sealed as it encodes.
 //
-// secFlags carries the Security Flags byte the caller intends to put
-// on the wire — it participates in nonce construction. Pass 0 for
-// unencrypted unicast (typical), or set the relevant bits per
-// [..]/transport/message.
-func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []byte) (*EncryptResult, error) {
+// The nonce names this node's id; the header does not carry it and is not
+// given it.
+//
+// A counter it took is never used again, also when it fails after that: the
+// next call takes the next one.
+func (s *Session) Encrypt(header *message.Header, plaintext []byte) (sealed []byte, err error) {
 	if s.closed.Load() {
 		return nil, ErrSessionInactive
 	}
@@ -204,7 +204,7 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// reuses an AES-CCM nonce under the live key (Matter §4.6.6). An
 	// exhausted counter makes the session permanently unusable; the
 	// peer re-establishes via CASE/PASE. matter.js closes the session
-	// before rollover (NodeSession.ts:398-412); [Session.RolloverDue]
+	// before rollover (NodeSession.ts:469-483 at effbe2151); [Session.RolloverDue]
 	// tells the caller when.
 	counter, err := s.out.NextNoRollover()
 	if err != nil {
@@ -214,11 +214,10 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// Secure unicast omits the Source Node ID on the wire (S flag = 0):
 	// the peer derives the nonce node id from the resolved session
 	// context, not from the header. Mirrors matter.js NodeSession.ts
-	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at db91886c),
+	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at effbe2151),
 	// which stamps only the peer session id and builds the nonce from
-	// the local fabric node id. The nonce below still binds to
+	// the local fabric node id. The nonce below binds to
 	// s.localNodeID so the peer's session-derived node id matches.
-	nonce := buildNonce(secFlags, counter, s.localNodeID)
 	// Outbound AAD binds to the header we are about to marshal onto the
 	// wire: matter.js encode uses encodePacketHeader for AAD, which
 	// refuses a header it cannot encode (message.Header.MarshalPacket).
@@ -226,15 +225,15 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	if err != nil {
 		return nil, fmt.Errorf("channel: %w", err)
 	}
+	nonce := buildNonce(aad[securityFlagsOffset], counter, s.localNodeID)
 	encCipher := s.encCipher.Load()
 	if encCipher == nil {
 		return nil, ErrSessionInactive
 	}
-	sealed, err := encCipher.Seal(nil, nonce, plaintext, aad)
-	if err != nil {
+	if sealed, err = encCipher.Seal(nil, nonce, plaintext, aad); err != nil {
 		return nil, fmt.Errorf("channel: seal: %w", err)
 	}
-	return &EncryptResult{Counter: counter, Ciphertext: sealed}, nil
+	return sealed, nil
 }
 
 // Decrypt verifies and unseals a frame the caller has already split
@@ -242,7 +241,8 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 // that drives both nonce construction (with the peer's Source Node
 // ID) and replay detection.
 //
-// secFlags is the Security Flags byte from the received header.
+// The nonce takes the Security Flags byte as it was received, reserved bits
+// included ([message.Header.NonceSecurityFlags]).
 //
 // On success returns the plaintext and `duplicate=false`. When the
 // counter has already been seen (MRP retransmit) the call still
@@ -253,7 +253,7 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 // MRP layer can synthesise a StandaloneAck targeted at the
 // duplicate's ExchangeID; without that ack the peer keeps
 // retransmitting until the exchange falls over.
-func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []byte) (plain []byte, duplicate bool, err error) {
+func (s *Session) Decrypt(header *message.Header, ciphertext []byte) (plain []byte, duplicate bool, err error) {
 	if s.closed.Load() {
 		return nil, false, ErrSessionInactive
 	}
@@ -262,13 +262,13 @@ func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []b
 	// the Source Node ID on the wire, and a frame that does carry one
 	// still has to authenticate under the session's own identity, or
 	// the nonce becomes partly sender-chosen. Mirrors matter.js
-	// NodeSession.ts:203 (generateNonce with this.#peerNodeId) and chip
+	// NodeSession.ts:293 (generateNonce with this.#peerNodeId) and chip
 	// CryptoContext::BuildNonce fed from session->GetPeerNodeId().
-	nonce := buildNonce(secFlags, header.MessageCounter, s.peerNodeID)
+	nonce := buildNonce(header.NonceSecurityFlags(), header.MessageCounter, s.peerNodeID)
 	// Authenticate the exact raw received header bytes, not a re-encoded
 	// copy — a reserved wire bit that does not round-trip through Marshal
 	// must not change the AAD. Mirrors matter.js authenticating the raw
-	// received header (ExchangeManager.ts:196-197). Falls back to Marshal
+	// received header (ExchangeManager.ts:295-296 at effbe2151). Falls back to Marshal
 	// for in-memory headers (Raw nil).
 	aad := header.AAD()
 	decCipher := s.decCipher.Load()
@@ -328,7 +328,7 @@ func (s *Session) PeerCATs() []uint32 {
 // once the ciphers are dropped the report can no longer be sealed.
 // The operational manager owns that ordering via its graceful-close
 // notifier; the split mirrors matter.js, where initiateClose
-// (session/Session.ts:304 at db91886c) leads to gracefulClose, emitted
+// (session/Session.ts:304 at effbe2151) leads to gracefulClose, emitted
 // in session/NodeSession.ts:490-492 (skipped for a peer-lost session)
 // while the keys are live, and the exchange layer, subscribed at
 // protocol/ExchangeManager.ts:767, ships the report (#sendCloseSession,
@@ -340,7 +340,7 @@ func (s *Session) Close() {
 }
 
 // buildNonce assembles the 13-byte Matter Secure Channel nonce per
-// Core Spec §4.4.3:
+// Core Spec §4.8.1.1:
 //
 //	nonce[0]    = secFlags
 //	nonce[1:5]  = counter (LE)

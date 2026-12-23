@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The LIT ICD part of the port of matter.js
 // packages/node/test/node/ServerSubscriptionTest.ts at effbe2151 (:217-243):

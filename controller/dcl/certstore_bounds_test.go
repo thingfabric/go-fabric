@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dcl
 
@@ -137,7 +137,7 @@ func TestCertificateWaitersHonourTheirContext(t *testing.T) {
 			t.Errorf("got %v, want the context's end", err)
 		}
 	})
-	wait("the re-fetch", func(ctx context.Context) { s.tryRefetchRootCertificate(ctx, "AB", true, true) })
+	wait("the re-fetch", func(ctx context.Context) { s.tryRefetchRootCertificate(ctx, "AB", true) })
 	wait("Update", func(ctx context.Context) {
 		if s.Update(ctx, false) == nil {
 			t.Error("an update that never ran reported success")

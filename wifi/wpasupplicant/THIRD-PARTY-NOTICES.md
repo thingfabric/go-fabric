@@ -6,9 +6,28 @@ the main module `thingfabric.dev/go-fabric`, whose own
 [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) covers everything that
 module links. This file records only what this module adds to a build.
 
-No third-party source is copied into this tree. The driver follows
-connectedhomeip's Linux platform (Apache-2.0) by behaviour and cites it by file
-and line; the D-Bus names come from its interface descriptions and from
+One function is ported from connectedhomeip
+(https://github.com/project-chip/connectedhomeip, Apache-2.0, the text in
+[`LICENSE`](./LICENSE)): `bandAndChannel` and its table `band60GChannels` in
+`bss.go`, from `GetBandAndChannelFromFrequency` in
+`src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1286-1380`
+at commit `6170af84`, whose header names:
+
+```
+Copyright (c) 2020-2026 Project CHIP Authors
+Copyright (c) 2019 Nest Labs, Inc.
+Copyright (c) 2025 NXP
+```
+
+connectedhomeip's `NOTICE` is reproduced in
+[`licenses/NOTICE-connectedhomeip.txt`](./licenses/NOTICE-connectedhomeip.txt).
+
+`driver.go` takes eight log texts and the order of its calls from the same file
+and from `src/platform/Linux/WpaSupplicantClient.cpp` ("Copyright (c) 2026 Project
+CHIP Authors").
+
+Otherwise the driver follows connectedhomeip's Linux platform by behaviour and
+cites it by file and line; the D-Bus names come from its interface descriptions and from
 wpa_supplicant's D-Bus documentation (`doc/dbus.doxygen` in hostap). wpa_supplicant
 itself is a system service reached over the bus, not linked.
 

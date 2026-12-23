@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core
 
@@ -26,14 +26,6 @@ func (g *GeneralDiagnostics) UpTimeFrom(mono, wall time.Duration) time.Duration 
 // createProvider (AccessControlAuxiliaryTest.ts:32-34).
 func (a *AccessControl) RegisterAuxiliaryProvider(ctx context.Context, src AuxiliaryACLSource) {
 	a.registerAuxiliaryProvider(ctx, src)
-}
-
-// OnRollbackWaitsForNOC sets fn to run when the fail-safe's rollback finds
-// a NOC command in flight and waits for it (nocContended).
-func (o *OperationalCredentials) OnRollbackWaitsForNOC(fn func()) {
-	o.mu.Lock()
-	o.nocContended = fn
-	o.mu.Unlock()
 }
 
 // CSRKeyPending reports whether the fail-safe context holds a CSR's

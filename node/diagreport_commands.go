@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"strconv"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -101,14 +100,6 @@ func commandOf(e pairsignal.Event, secrets func(...string)) (cmd diagreport.Comm
 			cmd.DebugText = v.DebugText
 		} else if v, ok := specserver.RequestOf[gencommdef.SetTcAcknowledgementsResponse](resp); ok {
 			code(uint8(v.ErrorCode))
-		} else if v, ok := specserver.RequestOf[core.NOCResponse](resp); ok {
-			// The server's own response type (cluster/core
-			// OperationalCredentials.handleAddNOC).
-			code(uint8(v.StatusCode))
-			cmd.DebugText = v.DebugText
-			if v.StatusCode == opcredsdef.NodeOperationalCertStatusOk {
-				fabric = uint8(v.FabricIndex)
-			}
 		} else if v, ok := specserver.RequestOf[opcredsdef.NocResponse](resp); ok {
 			code(uint8(v.StatusCode))
 			if v.DebugText != nil {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -49,7 +49,9 @@ func (n *hostNotifier) OnMatterValueChanged(cb func(context.Context)) func() {
 	return func() { n.mu.Lock(); delete(n.cbs, id); n.mu.Unlock() }
 }
 
-func (n *hostNotifier) fire() {
+func (n *hostNotifier) fire() { n.fireFrom(context.Background()) }
+
+func (n *hostNotifier) fireFrom(ctx context.Context) {
 	n.mu.Lock()
 	cbs := make([]func(context.Context), 0, len(n.cbs))
 	for _, cb := range n.cbs {
@@ -57,7 +59,7 @@ func (n *hostNotifier) fire() {
 	}
 	n.mu.Unlock()
 	for _, cb := range cbs {
-		cb(context.Background())
+		cb(ctx)
 	}
 }
 
@@ -295,12 +297,12 @@ func uintValue(v uint64) func(enc *tlv.Encoder, tag tlv.Tag) {
 // and is reported once, whether the host's change notifier covering the
 // attribute fires inside the write or after it, and a later notification
 // that moved nothing advances nothing and reports nothing. matter.js
-// writes each attribute data in a transaction of its own
+// gives each attribute data its own transaction
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
 // at effbe2151, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// db91886c).
+// effbe2151).
 func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Parallel()
 	write := func(h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v uint64) func() {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -46,11 +47,13 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 		rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 		ipk := newCaseTestIPK(t)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
-		responder := sigma.NewResponder(peerID, caseTestVerifier{}, 0x2001)
-		responder.SetIdentityResolver(oneFabricResolver{ours: peerID, rootPub: rootPub})
-		adapter := NewCaseAdapter(responder)
-		responder.SetSessionParameters(responderParams) // after the adapter's default
-		sessions := operational.NewManager(nil)
+		responder := sigma.ResponderConfig{
+			Identity: peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resolver:          oneFabricResolver{ours: peerID, rootPub: rootPub},
+			SessionParameters: cmp.Or(responderParams, &sessionparams.Parameters{}), // empty: it states none
+		}
+		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
+		sessions := operational.NewManager()
 		var entry *operational.Entry
 		provider := func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 			stake, err := sessions.AllocateStake()
@@ -68,7 +71,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 				Initiator:           initiator,
 				KnownPeerParameters: record,
 				OnEstablished: func(_ context.Context, res sigma.InitiatorResult, known *sessionparams.Parameters) error {
-					e, oerr := sessions.OpenFromSigmaAsInitiator(stake, 1, 0xBBBB, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
+					e, oerr := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: 1, LocalNodeID: 0xBBBB, PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys, PeerParameters: res.PeerSessionParams, KnownParameters: known})
 					entry = e
 					return oerr
 				},
@@ -96,7 +99,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		s3Hdr, s3Proto, s3 := readPayloadAR630(t, r, "the Sigma3 this node sends")
@@ -112,7 +115,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, ok), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, ok), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(StatusReport): %v", err)
 		}
 		select {
@@ -123,7 +126,8 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 		case <-ctx.Done():
 			t.Fatal("the handshake did not end")
 		}
-		got.idle, got.active, got.threshold, _ = entry.PeerMRPSchedule()
+		s := entry.PeerMRPSchedule()
+		got.idle, got.active, got.threshold = s.Idle, s.Active, s.Threshold
 	})
 	return got
 }
@@ -135,9 +139,12 @@ func trackedBase(t *testing.T, r *unsecuredRig, exchangeID datatype.ExchangeID) 
 	tr := r.b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	for key, e := range tr.pending {
-		if key.sessionID == 0 && e.exchangeID == exchangeID {
-			return tr.entryBase(0, e.peer, time.Now())
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == exchangeID {
+			if e.peer == nil {
+				return mrp.SessionIdleIntervalDefault
+			}
+			return e.peer.base(time.Now())
 		}
 	}
 	t.Fatalf("no message of exchange %#x tracked", exchangeID)

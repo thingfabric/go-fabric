@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo
 
@@ -29,8 +29,8 @@ func withPreset2Schedule(cfg *ThermostatConfig) {
 
 // TestScheduleCommitCheckRunsAfterStaging: the Schedules commit check —
 // a built-in or the active schedule dropped — runs where matter.js runs
-// it, in schedules$AtomicChanged (ThermostatServer.ts:3001-3006 at
-// db91886c, AtomicWriteHandler.ts:314-320), after the Schedules staged.
+// it, in schedules$AtomicChanged (ThermostatServer.ts:2982-2987 at
+// effbe2151, AtomicWriteHandler.ts:314-320), after the Schedules staged.
 // So a Presets write that drops a preset only the dropped schedules named
 // reads the unit's staged Schedules and passes, while Schedules answers
 // INVALID_IN_STATE for the active schedule it drops.
@@ -40,10 +40,10 @@ func TestScheduleCommitCheckRunsAfterStaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
-	atomicAs(t, s, atomicBeginWrite, both)
+	atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets()[:1])
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{})
-	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
+	wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both), contract.StatusFailure,
 		tdef.AtomicAttributeStatusStruct{AttributeId: tdef.AttrPresets, StatusCode: contract.StatusSuccess},
 		tdef.AtomicAttributeStatusStruct{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusInvalidInState})
 }
@@ -110,10 +110,10 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	ok := tdef.AtomicAttributeStatusStruct{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusSuccess}
 
 	// The commit drops schedule 01; the port activates it meanwhile.
-	atomicAs(t, s, atomicBeginWrite, schedules)
+	atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, schedules)
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	_ = rec.take()
-	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), contract.StatusSuccess, ok)
+	wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, schedules), contract.StatusSuccess, ok)
 	if h := s.ActiveScheduleHandle(); h != nil {
 		t.Fatalf("ActiveScheduleHandle %x names no stored schedule, want null", h)
 	}
@@ -127,7 +127,7 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	}
 
 	// The next commit is judged on the stored list and passes.
-	atomicAs(t, s, atomicBeginWrite, schedules)
+	atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, schedules)
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(600)})
-	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), contract.StatusSuccess, ok)
+	wantStatuses(t, atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, schedules), contract.StatusSuccess, ok)
 }

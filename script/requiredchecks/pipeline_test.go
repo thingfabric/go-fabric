@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package requiredchecks
 
@@ -171,6 +171,13 @@ func TestMakeCIRunsWhatCIRuns(t *testing.T) {
 			t.Errorf("make %s is in `make ci` and in ciNotInMakeCI; delete the row", target)
 		case !local[target] && !excused:
 			t.Errorf("ci.yml runs `make %s`, which neither `make ci` nor `make ci-net` runs; add it, or a row to ciNotInMakeCI with the reason", target)
+		}
+	}
+	// The other direction, for the guards only a clone lets run: one that
+	// ci.yml no longer runs would be green for good.
+	for _, p := range strings.Fields(regexp.MustCompile(`(?m)^ci-net:([^#\n]*)`).FindStringSubmatch(string(raw))[1]) {
+		if !inCI[p] {
+			t.Errorf("`make ci-net` runs %s, which ci.yml does not; add the step", p)
 		}
 	}
 	for target := range ciNotInMakeCI {

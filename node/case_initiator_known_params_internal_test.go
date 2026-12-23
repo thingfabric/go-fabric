@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package node
 
@@ -25,12 +25,12 @@ func TestCaseInitiatorProviderHandsTheRecordsParameters(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
 	st := fabricStore(t, fx)
-	sessions := operational.NewManager(st)
+	sessions := operational.NewManager()
 	fx.ids.resumptions = st
 	ctx := context.Background()
 	id := make([]byte, 16)
 	_, _ = rand.Read(id)
-	if err := sessions.PersistResumption(ctx, store.ResumptionRecord{
+	if err := st.UpsertResumption(ctx, store.ResumptionRecord{
 		FabricIndex: 1, PeerNodeID: fx.peer.NodeID, ResumptionID: id, SharedSecret: make([]byte, 32),
 		SessionParameters: sessionparams.Parameters{SessionIdleInterval: 7000},
 	}); err != nil {
@@ -59,7 +59,7 @@ func TestCaseInitiatorProviderHandsTheRecordsParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idle, active, _, _ := e.PeerMRPSchedule(); idle != 7*time.Second || active != time.Second {
-		t.Errorf("session schedule idle %v active %v, want the known 7s / 1s", idle, active)
+	if s := e.PeerMRPSchedule(); s.Idle != 7*time.Second || s.Active != time.Second {
+		t.Errorf("session schedule idle %v active %v, want the known 7s / 1s", s.Idle, s.Active)
 	}
 }

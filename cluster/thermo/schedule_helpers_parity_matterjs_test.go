@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The port of matter.js packages/node/test/behaviors/thermostat/schedule-helpers.ts
-// at db91886c and the fabrictest scaffolding the three Schedules ports
+// at effbe2151 and the fabrictest scaffolding the three Schedules ports
 // share. matter.js serves MatterScheduleConfiguration without a forward
 // gate since #5044, and the device layer without an extension since the
 // lift to db91886c; thermo.NewThermostat never had a gate.
@@ -185,7 +185,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 	return commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return cfg })
 }
 
-// writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81: the
+// writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81 at effbe2151: the
 // controller's whole-list write of Schedules from q — REPLACE-ALL and one
 // append per schedule — and the status of each write request.
 func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []contract.Status {
@@ -263,8 +263,8 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 	floor, ceiling := time.Duration(0), 60*time.Second
 	_, err := fabrictest.Subscribe(ctx, p.pair, interaction.SubscribeRequest{
 		Attributes:         []im.ConcreteAttributePath{p.attrPath(schedulesAttribute)},
-		MinIntervalFloor:   &floor,
-		MaxIntervalCeiling: &ceiling,
+		MinIntervalFloor:   interaction.Interval(floor),
+		MaxIntervalCeiling: interaction.Interval(ceiling),
 		Updated: func(_ context.Context, rep *interaction.Report) error {
 			for i := range rep.Attributes {
 				if rep.Attributes[i].Path.Attribute != schedulesAttribute {

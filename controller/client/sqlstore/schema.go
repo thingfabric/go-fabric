@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package sqlstore
 
@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"thingfabric.dev/go-fabric/internal/writetx"
 )
 
 // schemaDDL is the DDL this package's queries are written against.
@@ -56,26 +58,49 @@ func Apply(ctx context.Context, db *sql.DB) error {
 //     node's own entries out of the image (the values v3 sealed stay until
 //     [NewSealed] moves them) and write the mark.
 func Upgrade(ctx context.Context, db *sql.DB) error {
-	var tables int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_client_values'`).Scan(&tables); err != nil {
+	due, err := nextStep(ctx, db)
+	if err != nil {
 		return fmt.Errorf("sqlstore: upgrade: %w", err)
 	}
-	if tables == 0 {
+	if due == "" {
 		return nil
+	}
+	if err := runDueSteps(ctx, db); err != nil {
+		return fmt.Errorf("sqlstore: upgrade: %w", err)
+	}
+	return nil
+}
+
+// runDueSteps runs the steps due, all of them or none, each asked for under the
+// write lock: another process that upgrades the same file may have run it.
+func runDueSteps(ctx context.Context, db *sql.DB) error {
+	return writetx.Run(ctx, db, func(conn *sql.Conn) error {
+		for range migrationVersions {
+			due, err := nextStep(ctx, conn)
+			if err != nil || due == "" {
+				return err
+			}
+			if _, err := conn.ExecContext(ctx, mustMigrationFile(due+".up.sql")); err != nil {
+				return fmt.Errorf("%s: %w", due, err)
+			}
+		}
+		return nil
+	})
+}
+
+// nextStep is the first migration version q's database lacks ([Upgrade]), ""
+// when it lacks none or has no matter_client_values.
+func nextStep(ctx context.Context, q rowQuerier) (string, error) {
+	var tables int
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_client_values'`).Scan(&tables); err != nil || tables == 0 {
+		return "", err
 	}
 	for _, step := range []struct{ version, table, column string }{
 		{"v2", "matter_client_values", "sealed"},
 		{"v3", "matter_client_metadata", "data"},
 	} {
-		has, err := hasColumn(ctx, db, step.table, step.column)
-		if err != nil {
-			return fmt.Errorf("sqlstore: upgrade: %w", err)
-		}
-		if has {
-			continue
-		}
-		if _, err := db.ExecContext(ctx, mustMigrationFile(step.version+".up.sql")); err != nil {
-			return fmt.Errorf("sqlstore: upgrade: %s: %w", step.version, err)
+		if has, err := hasColumn(ctx, q, step.table, step.column); err != nil || !has {
+			return step.version, err
 		}
 	}
 	// v4's table comes with the schema's CREATE TABLE IF NOT EXISTS, so
@@ -84,15 +109,18 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	// under a v3 cluster id is a reported attribute of the image, which
 	// must not become an entry (issue 36).
 	var moved int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_metadata WHERE key = ?`, metadataKeyEntriesMoved).Scan(&moved); err != nil {
-		return fmt.Errorf("sqlstore: upgrade: %w", err)
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_metadata WHERE key = ?`, metadataKeyEntriesMoved).Scan(&moved); err != nil {
+		return "", err
 	}
 	if moved == 0 {
-		if _, err := db.ExecContext(ctx, mustMigrationFile("v4.up.sql")); err != nil {
-			return fmt.Errorf("sqlstore: upgrade: v4: %w", err)
-		}
+		return "v4", nil
 	}
-	return nil
+	return "", nil
+}
+
+// rowQuerier is a database or one of its connections.
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // metadataKeyEntriesMoved is the matter_client_metadata row migration v4
@@ -101,10 +129,7 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 const metadataKeyEntriesMoved = "sqlstore.entries_moved"
 
 // hasColumn reports whether q's table has the column.
-func hasColumn(ctx context.Context, q interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}, table, column string,
-) (bool, error) {
+func hasColumn(ctx context.Context, q rowQuerier, table, column string) (bool, error) {
 	var n int
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&n); err != nil {
 		return false, err

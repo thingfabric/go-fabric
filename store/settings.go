@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package store
 
@@ -69,7 +69,7 @@ func (SecretSetting) settingKey() {}
 var ErrSettingKind = errors.New("store: the setting's row is sealed and its key is not a SecretSetting")
 
 // Setting keys for persisted writable cluster attributes. Matter
-// §11.1.6 marks NodeLabel (0x0005) and Location (0x0006) with the "N"
+// §11.1.5 marks NodeLabel (0x0005) and Location (0x0006) with the "N"
 // (non-volatile) quality — a commissioner write must survive a daemon
 // restart. matter.js persists them through the behavior state storage
 // (BasicInformationServer state with persistent qualities).
@@ -82,7 +82,7 @@ const (
 	SettingLocation Setting = "basic_information.location"
 	// SettingUniqueID holds BasicInformation.UniqueID. The attribute
 	// carries quality F (fixed for the lifetime of the device, Matter
-	// §11.1.5.13), which a derivation can only approximate: it is stable
+	// §11.1.5.19), which a derivation can only approximate: it is stable
 	// exactly as long as its inputs are, so a config edit to the bridge
 	// label would move the node's identity under every controller cache.
 	// Persisting the value on first boot and feeding it back through
@@ -99,7 +99,7 @@ const (
 // MetadataKeyEventNumber is the matter_metadata key holding the
 // persisted EventNumber ceiling. The event log seeds its counter from
 // this value at boot and re-persists a new ceiling ahead of use, so
-// event numbers stay monotonic across restarts (Matter §7.14.2.1;
+// event numbers stay monotonic across restarts (Matter §7.14.1.1;
 // chip EventManagement's counter-epoch pattern).
 const MetadataKeyEventNumber = "event_number_ceiling"
 

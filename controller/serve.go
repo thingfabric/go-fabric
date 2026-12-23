@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller
 
@@ -9,12 +9,11 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"sync"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
@@ -22,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -31,7 +31,7 @@ import (
 //
 // matter.js's controller is a ServerNode with the ControllerBehavior: the
 // behavior and the peers on one node (ControllerBehavior.ts:43-50,
-// Peers.ts:115,:554-557,:579-584 at db91886c). matterjs-server composes its
+// Peers.ts:115,:554-557,:579-584 at effbe2151). matterjs-server composes its
 // controller so, and adds the OTA provider and the camera controller with
 // its WebRtcTransportRequestor as endpoints
 // (packages/ws-controller/src/controller/ControllerNode.ts:33,:140-147 at
@@ -104,10 +104,10 @@ type served struct {
 	dispatcher *endpoint.TopologyDispatcher
 	requestor  *CameraRequestor
 
-	mu        sync.Mutex
-	listeners map[uint64]func(context.Context, CameraSignal)
-	nextID    uint64
-	withdraw  func(context.Context) error
+	log     *slog.Logger
+	signals observe.ContextListeners[CameraSignal]
+
+	withdraw func(context.Context) error
 }
 
 // servesEndpoints reports whether cfg composes a tree at all.
@@ -129,11 +129,11 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 
 // composeTree builds the tree and installs it.
 func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
-	s := &served{listeners: map[uint64]func(context.Context, CameraSignal){}}
+	s := &served{log: log}
 	var endpoints []*endpoint.Endpoint
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
-		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, log: log, ring: c.diagRing}})
+		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, ring: c.diagRing}})
 		if err != nil {
 			return err
 		}
@@ -163,7 +163,14 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	s.dispatcher.SetACLLister(servedACL{c: c, s: s, ota: c.otaProvider != nil})
 	// The tree's server takes the protocol from the registry's report-only
 	// handler (commissioner.New registered it) and hands the reports on.
-	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{Dispatcher: s.dispatcher, Qualities: servedQualities{}})
+	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{
+		Dispatcher: s.dispatcher,
+		// What the served clusters read of the session a command came on, as
+		// the bridge stamps it on a node.
+		RequestContext: func(ctx context.Context, s *exchange.Session) context.Context {
+			return mattercore.WithInvokeSession(mattercore.WithInvokeSessionID(ctx, s.ID()), s)
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("controller: serve: %w", err)
 	}
@@ -245,26 +252,10 @@ func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) 
 	return entries, nil
 }
 
-// servedQualities answers the wildcard-read qualities from the generated
-// definitions, as the bridge does (bridge/element_qualities.go).
-type servedQualities struct{}
-
-func (servedQualities) DiagnosticsCluster(datatype.ClusterID) bool { return false }
-
-func (servedQualities) AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
-	def := spec.Lookup(cluster)
-	if def == nil {
-		return false
-	}
-	a := def.Attribute(attribute)
-	return a != nil && a.Quality.Fixed
-}
-
 // cameraPort is the requestor's port: every signal, and every refusal,
 // fans out to the listeners of [Controller.OnCameraSignal].
 type cameraPort struct {
-	s   *served
-	log *slog.Logger
+	s *served
 	// ring is the controller's diagnostic trace a refusal enters; nil
 	// records nothing.
 	ring *diagevent.Ring
@@ -286,22 +277,22 @@ func (p cameraPort) End(ctx context.Context, session wrdef.WebRTCSessionStruct, 
 	p.s.emit(ctx, CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
 }
 
-// Refused is the requestor's refusal observer: a command for a session it
-// does not hold is logged and fans out as [CameraSignalRefused] — matter.js's
-// refused event (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:328-335
-// and :455 at db91886c). A refused Answer is otherwise invisible on
-// this side, and the camera only logs it (issue 464); the ws-controller
-// of the reference server leaves the event unobserved. A refused Offer or
-// Answer is a failed establishment and logs a warning; a refused
-// ICECandidates or End is routine after this side ended the session and
-// logs at info.
+// Refused is the requestor's refusal observer: a command naming a session
+// unknown to it is logged and fans out as [CameraSignalRefused] — matter.js's
+// refused event
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:327-334
+// and :454 at effbe2151). A refused Answer is otherwise invisible on this
+// side, and the camera only logs it (issue 464); the ws-controller of the
+// reference server leaves the event unobserved. A refused Offer or Answer is a
+// failed establishment and logs a warning; a refused ICECandidates or End is
+// routine after this side ended the session and logs at info.
 func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16, fabricIndex datatype.FabricIndex, node datatype.NodeID) {
-	if p.log != nil {
+	if p.s.log != nil {
 		level := slog.LevelInfo
 		if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
 			level = slog.LevelWarn
 		}
-		p.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", uint64(node)))
+		p.s.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", uint64(node)))
 	}
 	severity := diagevent.SeverityInfo
 	if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
@@ -317,19 +308,10 @@ func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16,
 
 var _ wrdef.RequestorRefusals = cameraPort{}
 
-// emit fans sig out to the listeners under the command's ctx without its
-// cancellation: the command is served when they run.
+// emit fans sig out to the listeners under the command's ctx: the command
+// is served when they run.
 func (s *served) emit(ctx context.Context, sig CameraSignal) {
-	ctx = context.WithoutCancel(ctx)
-	s.mu.Lock()
-	fns := make([]func(context.Context, CameraSignal), 0, len(s.listeners))
-	for _, fn := range s.listeners {
-		fns = append(fns, fn)
-	}
-	s.mu.Unlock()
-	for _, fn := range fns {
-		fn(ctx, sig)
-	}
+	s.signals.Emit(ctx, s.log, "matter.controller.camera_signal.observer_panic", "camera_signal", sig)
 }
 
 // CameraRequestor is the WebRtcTransportRequestor the controller serves
@@ -344,7 +326,8 @@ func (c *Controller) CameraRequestor() *CameraRequestor {
 
 // OnCameraSignal calls fn for every command a camera invokes on the
 // requestor, on the serving goroutine; the camera service subscribes
-// here. The returned function unsubscribes. Without [Config.Camera], and
+// here. Several callbacks run in the order they were registered; a panic
+// in one is logged and the others still run. The returned function unsubscribes. Without [Config.Camera], and
 // once Close has begun, fn is never called. ctx is the context of the
 // command the camera invoked, without its cancellation: the handler base
 // ([Config].HandlerContext) with the request's values.
@@ -353,23 +336,14 @@ func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSigna
 	if _, ok := c.open(); !ok || s == nil || fn == nil {
 		return func() {}
 	}
-	s.mu.Lock()
-	s.nextID++
-	id := s.nextID
-	s.listeners[id] = fn
-	s.mu.Unlock()
-	return func() {
-		s.mu.Lock()
-		delete(s.listeners, id)
-		s.mu.Unlock()
-	}
+	return s.signals.Add(fn)
 }
 
 // advertiseOperational publishes the operational record of RootNodeID
 // (`_matter._tcp`, Matter §4.3.1), so that a node of the fabric can open
 // CASE to the controller when no session of ours is alive — chip's
 // camera-app falls back to it (OperationalSessionSetup.cpp:119,:138-142
-// at 6170af84). matter.js's ServerNode advertises it for every fabric it
+// at 043d5633). matter.js's ServerNode advertises it for every fabric it
 // holds (OperationalMdnsAdvertisement); the controller holds one. The
 // record is the bridge's (bridge.AnnounceFabric) with the controller's
 // port, TCP roles and session intervals.

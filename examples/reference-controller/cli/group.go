@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package cli
 
@@ -328,17 +328,6 @@ func servesGroupcast(ctx context.Context, n *client.Node) (bool, error) {
 	return false, nil
 }
 
-// legacyJoin provisions a node without Groupcast the way chip's
-// TestGroupMessaging.yaml does at the harness pin (src/app/tests/suites/
-// TestGroupMessaging.yaml:84-211, the IsLegacyGroupsRevision steps): after
-// the KeySetWrite (TrustFirst, :84-102) the GroupKeyMap entry group →
-// key set (:122-132), Groups AddGroup on each endpoint (:134-168), and an
-// ACL entry for the group (:188-211). The ACL entry here is narrower than
-// the YAML's "any group can manage": AuthMode Group granting the group
-// Operate on the member endpoints. Its subject is the bare group id — the
-// wire form chip stores (src/app/server/AclStorage.cpp:162-171 converts
-// the internal 0xFFFFFFFFFFFF0000|group node id to GroupIdFromNodeId) and
-// the one cluster/core's AccessControl accepts (0x0001..0xFFFF).
 // addGroupOK judges an AddGroup answer: an AddGroupResponse whose Status
 // (context tag 0) is Success, for the group asked — decoded by tag
 // (groupsdef.AddGroupResponse.DecodeTLV), not by the members' position
@@ -360,6 +349,17 @@ func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 	return nil
 }
 
+// legacyJoin provisions a node without Groupcast the way chip's
+// TestGroupMessaging.yaml does at 043d5633 (src/app/tests/suites/TestGroupMessaging.yaml:84-211, the IsLegacyGroupsRevision steps): after
+// the KeySetWrite (TrustFirst, TestGroupMessaging.yaml:84-102) the GroupKeyMap entry group →
+// key set (TestGroupMessaging.yaml:122-132), Groups AddGroup on each endpoint
+// (TestGroupMessaging.yaml:134-168), and an ACL entry for the group
+// (TestGroupMessaging.yaml:188-211). The ACL entry here is narrower than
+// the YAML's "any group can manage": AuthMode Group granting the group
+// Operate on the member endpoints. Its subject is the bare group id — the
+// wire form chip stores (src/app/server/AclStorage.cpp:162-171 converts
+// the internal 0xFFFFFFFFFFFF0000|group node id to GroupIdFromNodeId) and
+// the one cluster/core's AccessControl accepts (0x0001..0xFFFF).
 func legacyJoin(ctx context.Context, n *client.Node, g groupRecord) error {
 	gid := uint64(g.GroupID)
 	if err := appendEntry(ctx, n, listPath(0, gkmdef.ClusterID),

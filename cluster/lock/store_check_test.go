@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package lock_test
 
@@ -17,14 +17,14 @@ import (
 )
 
 // A local MatterInvoke passes no request gate; the server refuses a value
-// the enum does not define where it stores the record, at every store
-// site the parity port (DoorLockServerTest.ts:823-845) does not reach:
-// SetUser Add and Modify, and the credential's own type.
+// that is none of the enum's where it stores the record, at every store site
+// the parity port (DoorLockServerTest.ts:823-845) does not reach: SetUser Add
+// and Modify, and the credential's own type.
 
 // wantUndefinedEnum asserts err is the store's refusal of value for enum.
 func wantUndefinedEnum(t *testing.T, err error, value, enum string) {
 	t.Helper()
-	want := "Matter does not define the enum value " + value + " for " + enum
+	want := ": " + value + " is no value of " + enum
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("%v, want %q", err, want)
 	}
@@ -142,7 +142,7 @@ func TestLocalStoreRefusesUndefinedEnumValues(t *testing.T) {
 // at effbe2151), CONSTRAINT_ERROR wrapping ErrEnumValueConformance.
 func wantDisallowedEnum(t *testing.T, err error, member string) {
 	t.Helper()
-	want := "Matter does not allow enum value " + member + " here"
+	want := "rules out " + member + ":"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("%v, want %q", err, want)
 	}
@@ -155,7 +155,7 @@ func wantDisallowedEnum(t *testing.T, err error, member string) {
 // A defined value whose member conformance the lock's features do not
 // meet is refused at the store as well, following matter.js's store
 // validation (addEnumMemberValidation, conformance-compiler.ts:762-862 at
-// db91886c; derived, not run); the request gate does the same for a peer.
+// effbe2151; derived, not run); the request gate does the same for a peer.
 func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 	t.Parallel()
 	noCOTA := func(c *lock.Config) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess }

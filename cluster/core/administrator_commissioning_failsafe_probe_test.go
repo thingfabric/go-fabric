@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package core_test
 
@@ -16,7 +16,7 @@ import (
 
 // TestAdmComm_FailSafeProbeRequired: a server without its FailSafeArmed
 // probe is not built — the open commands' Busy pre-condition
-// (AdministratorCommissioningServer.ts:216-224 at db91886c, chip
+// (AdministratorCommissioningServer.ts:216-224 at effbe2151, chip
 // AdministratorCommissioningLogic.cpp:53, :94) has no path on which it is
 // skipped. A zero-value server, which the constructor never returns,
 // fails closed: Busy.
@@ -40,7 +40,7 @@ func TestAdmComm_FailSafeProbeRequired(t *testing.T) {
 
 // TestAdmComm_FailSafeArmedBusyOrder pins the order of both open commands
 // as matter.js runs it (AdministratorCommissioningServer.ts:70-113 and
-// :116-127 at db91886c): the administrator's fabric (#adminFabric
+// :116-127 at effbe2151): the administrator's fabric (#adminFabric
 // :171-180, PAKEParameterError), then Busy — the armed fail-safe first,
 // then an administrator's open window (#assertNoCommissioningInProgress
 // :216-224) — then the parameters. Busy answers OpenBasicCommissioningWindow
@@ -48,7 +48,7 @@ func TestAdmComm_FailSafeProbeRequired(t *testing.T) {
 func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 	t.Parallel()
 	badEnhanced := validOpenWindowParams()
-	badEnhanced.PAKEPasscodeVerifier = make([]byte, 10)
+	badEnhanced.PakePasscodeVerifier = make([]byte, 10)
 	badBasic := admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 0}
 	for _, tc := range []struct {
 		name   string
@@ -142,11 +142,11 @@ func caseSubject(fabric datatype.FabricIndex) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 }
 
-func validOpenWindowParams() core.OpenWindowParams {
-	return core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		PAKEPasscodeVerifier:        make([]byte, 97),
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
+func validOpenWindowParams() admdef.OpenCommissioningWindowRequest {
+	return admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		PakePasscodeVerifier: make([]byte, 97),
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
 	}
 }

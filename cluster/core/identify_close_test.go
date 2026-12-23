@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package core_test
 
@@ -259,8 +259,8 @@ func (r *identifyRecorder) handled() []uint16 {
 // endpoint removed while it identifies tells the host to stop — its
 // handler hears 0 once — and leaves IdentifyTime and the version alone;
 // a Close with no countdown running, and a second Close, tell nothing.
-// Mirrors matter.js IdentifyServer.ts:117-120 → #stopIdentifying
-// (:101-107, only while the timer runs) at db91886c.
+// Mirrors matter.js IdentifyServer.ts:134-138 → #emitStop
+// (:118-123, only for a start without a stop yet) at effbe2151.
 func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

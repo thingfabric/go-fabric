@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package mattercert
 
@@ -41,7 +41,7 @@ func buildTestCert(t *testing.T, opts certOptions) []byte {
 	e.PutUint(tlv.ContextTag(2), sigAlgo)
 
 	// tag 3: Issuer (List container) — DN tag 17/19/20/21/22 per
-	// Matter Core Spec §6.5.6.1 Table 60.
+	// Matter Core Spec §6.5.6.1.
 	e.StartList(tlv.ContextTag(3))
 	e.PutUint(tlv.ContextTag(20), opts.issuerRCACID)
 	if opts.issuerHasICACID {
@@ -254,14 +254,14 @@ func TestDecode_ValidNOCSubjectFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode valid NOC: %v", err)
 	}
-	if cert.Subject.MatterNodeID != 0xDEAD {
-		t.Errorf("MatterNodeID = %X, want DEAD", cert.Subject.MatterNodeID)
+	if cert.Subject.NodeID() != 0xDEAD {
+		t.Errorf("MatterNodeID = %X, want DEAD", cert.Subject.NodeID())
 	}
-	if !cert.Subject.HasFabricID {
+	if !cert.Subject.Has(DNFabricID) {
 		t.Error("HasFabricID should be true for NOC")
 	}
-	if cert.Subject.MatterFabricID != 0xBEEF {
-		t.Errorf("MatterFabricID = %X, want BEEF", cert.Subject.MatterFabricID)
+	if cert.Subject.FabricID() != 0xBEEF {
+		t.Errorf("MatterFabricID = %X, want BEEF", cert.Subject.FabricID())
 	}
 	if !cert.IsNOC() {
 		t.Error("IsNOC should be true")
@@ -318,7 +318,7 @@ func TestDecode_IsRoot(t *testing.T) {
 	if cert.IsNOC() {
 		t.Error("IsNOC should be false for root cert")
 	}
-	if !cert.Subject.HasRCACID {
+	if !cert.Subject.Has(DNRCACID) {
 		t.Error("HasRCACID should be true")
 	}
 }
@@ -361,10 +361,10 @@ func TestDecode_IsNOC(t *testing.T) {
 	}
 }
 
-// TestDecode_SerialNumber21OctetsAccepted mirrors matter.js
-// OperationalBase.ts:44-57 generalVerify(), which tolerates a 21-octet
-// serial number (observed in the wild, e.g. some LG TVs) with only a
-// warning, not a rejection.
+// TestDecode_SerialNumber21OctetsAccepted: a serial number may have one byte
+// more than the specification allows, since devices with such certificates are
+// sold; it is logged. Mirrors matter.js OperationalBase.ts:59-84
+// (generalVerify).
 func TestDecode_SerialNumber21OctetsAccepted(t *testing.T) {
 	t.Parallel()
 	opts := makeRootCertOpts()
@@ -495,7 +495,7 @@ func TestDecode_PublicKeyAbsentOrEmptyRejected(t *testing.T) {
 
 // A validity time beyond 32 bits is refused: the TLV schema carries
 // notBefore and notAfter as TlvUInt32 (operational.ts:138-139 at
-// db91886c), which matter.js's Schema.decode validates (review II,
+// effbe2151), which matter.js's Schema.decode validates (review II,
 // R2-P1-sec-04).
 func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 	t.Parallel()
@@ -533,7 +533,7 @@ func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 		if c, err := Decode(buildTestCert(t, opts)); !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "exceeds 8 bits") {
 			got := "<no certificate>"
 			if c != nil {
-				got = fmt.Sprintf("pathLen %d (has %v)", c.Extensions.BasicConstraintsPathLen, c.Extensions.BasicConstraintsHasPathLen)
+				got = fmt.Sprintf("extensions %+v", c.Extensions)
 			}
 			t.Fatalf("Decode(pathLen %d) = %v, %s; want ErrMalformed (exceeds 8 bits)", v, err, got)
 		}
@@ -545,7 +545,7 @@ func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode(pathLen 255) = %v", err)
 	}
-	if !c.Extensions.BasicConstraintsHasPathLen || c.Extensions.BasicConstraintsPathLen != math.MaxUint8 {
-		t.Fatalf("pathLen = %d (has %v), want 255", c.Extensions.BasicConstraintsPathLen, c.Extensions.BasicConstraintsHasPathLen)
+	if constraints, _ := c.Extensions.BasicConstraints(); !constraints.HasPathLen || constraints.PathLen != math.MaxUint8 {
+		t.Fatalf("basic constraints = %+v, want a pathLen of 255", constraints)
 	}
 }

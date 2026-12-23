@@ -64,7 +64,7 @@ chip-cert masks the sign bit (`CertUtils.cpp:297-298`).
 
 **connectedhomeip**
 
-- `src/credentials/CHIPCert.h:75` — `kTag_SerialNumber = 1, /**< [ byte string ] Certificate serial number, in BER integer encoding. */`
+- `src/credentials/CHIPCert.h:75` — `kTag_SerialNumber = 1`, documented as a byte string holding the BER integer
 - TLV → X.509: `CHIPCertToX509.cpp:503-506` — `reader.Expect(kTLVType_ByteString, ContextTag(kTag_SerialNumber))`, `reader.Get(certData.mSerialNumber)`, `writer.PutValue(kASN1TagClass_Universal, kASN1UniversalTag_Integer, false, certData.mSerialNumber.data(), …size())`. `ASN1Writer::PutValue` is `EncodeHead` + `WriteData(val, valLen)` (`src/lib/asn1/ASN1Writer.cpp:322-331`): a verbatim copy, no normalisation.
 - X.509 → TLV: `CHIPCertFromX509.cpp:457-458` — `ASN1_PARSE_ELEMENT(…Integer); writer.PutBytes(ContextTag(kTag_SerialNumber), reader.GetValue(), reader.GetValueLen())`: verbatim content.
 - The signature is checked over the hash of that converted TBS: `CHIPCertToX509.cpp:674-688` (`Hash_SHA256(asn1TBSBuf…, certData.mTBSHash)`), `CHIPCert.cpp:247` (`ECDSA_validate_hash_signature(cert.mTBSHash, …)`).

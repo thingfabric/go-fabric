@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package camera
 
@@ -91,22 +91,17 @@ func TestReportKeepsSessionAnsweredDuringItsDrop(t *testing.T) {
 	}
 	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{9, datatype.NodeID(psServer)}})
 	f.batch() // lists 9
-	f.svc.w.startedUp(datatype.NodeID(psCamera))
-	answered := false
-	f.svc.ps.dropping = func(providerKey) {
-		if answered {
-			return
-		}
-		answered = true
-		// The camera restarted and answers a new offer with 9 again.
-		if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(nil)); err != nil {
-			t.Errorf("establish during the drop: %v", err)
-		}
+	at := target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}
+	unlisted := f.svc.ps.unlisted(at, nil, f.svc.m.sessions.knows)
+	if !slices.Equal(unlisted, []sessionKey{{at, 9}}) {
+		t.Fatalf("the report decided to drop %v, want the listed session", unlisted)
 	}
-	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{})
-	f.batch()
-	if !answered {
-		t.Fatal("the report did not decide to drop the listed session")
+	// The camera restarted and answers a new offer with 9 again.
+	if _, err := f.establish(t, at.endpointID, psOfferRequest(nil)); err != nil {
+		t.Fatalf("establish during the drop: %v", err)
+	}
+	if f.svc.ps.dropListed(unlisted[0]) {
+		t.Error("the new session was dropped")
 	}
 	if !slices.ContainsFunc(f.sessions(), func(s wrdef.WebRTCSessionStruct) bool { return s.Id == 9 }) {
 		t.Errorf("requestor after a report raced a new session under the id = %+v, want the new session kept", f.sessions())

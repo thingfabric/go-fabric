@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+
+// Structure: parallel to packages/protocol/src/peer/CommissioningConnection.ts (matter.js) — pin lifts are followed function by function.
 
 package commissioner
 
@@ -15,11 +17,12 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/transport/btp"
 )
 
-// DelayBeforeNextAddress is how long the latest PASE attempt runs before
-// the next candidate address gets one, unless it settles first. Mirrors
-// matter.js packages/protocol/src/peer/CommissioningConnection.ts:36
+// DelayBeforeNextAddress staggers the PASE attempts over a device's addresses:
+// the next begins this long after the latest one, or as soon as that failed.
+// Mirrors matter.js packages/protocol/src/peer/CommissioningConnection.ts:36
 // (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at effbe2151.
 const DelayBeforeNextAddress = 10 * time.Second
 
@@ -29,7 +32,7 @@ var errBudget = errors.New("commissioner: PASE budget exceeded")
 
 // errLostRace is the cause a late PASE session closes with
 // (CommissioningConnection.ts:146-151).
-var errLostRace = errors.New("commissioner: PASE session lost the race to another commissioning candidate")
+var errLostRace = errors.New("commissioner: PASE done, but another address of the race was faster")
 
 // candidate is one device to connect to — matter.js CommissionableDevice
 // as ControllerCommissioner.#addressesToCandidates builds it: its
@@ -56,7 +59,7 @@ type connectionConfig struct {
 	establish establishFunc
 	// giveUp ends a session established after the run was decided, where
 	// matter.js force-closes it (CommissioningConnection.ts:141-159 at
-	// db91886c); the commissioner disarms it first. nil force-closes it
+	// effbe2151); the commissioner disarms it first. nil force-closes it
 	// with the cause.
 	giveUp func(s *exchange.Session, cause error)
 	clock  clock.Clock
@@ -108,9 +111,9 @@ type connection struct {
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
 // packages/protocol/src/peer/CommissioningConnection.ts:61-255 at
-// db91886c:
+// effbe2151:
 //
-//   - one Abort holds the budget (cfg.timeout) and the caller's ctx (:64);
+//   - one Abort holds the budget (cfg.timeout) and the caller's ctx (CommissioningConnection.ts:64);
 //   - the candidates are the devices' addresses in order (:87); one
 //     scheduler (:94-118) launches the next while there is no winner and
 //     the abort has not fired, waiting until the latest unsettled attempt
@@ -134,8 +137,8 @@ type connection struct {
 // confirmation failing — ends that address only, not the device: the
 // device's next address is tried, and the mismatch is the result only
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
-// next address after any PASE failure (src/controller/SetUpCodePairer.cpp
-// :959-967 at 6170af84). matter.js drops every address of the device
+// next address after any PASE failure (src/controller/SetUpCodePairer.cpp:982-989
+// at 043d5633). matter.js drops every address of the device
 // (CommissioningConnection.ts:169-172 at effbe2151), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
@@ -172,13 +175,13 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	c.schedule() //nolint:contextcheck // every attempt derives its context from abortCtx
 	c.mu.Unlock()
 
-	// Drain until a winner is picked or the abort fires (:208-210). The
-	// winner and the abort are read in one look under c.mu: the winner's
-	// attempt records itself and aborts the others with errWon under it,
-	// so a look at the winner before and at the abort after that instant
-	// read the winner's own abort as the run's failure (the errWon flake,
-	// brief CG §3) — matter.js reads both in one turn of its event loop
-	// (CommissioningConnection.ts:212-216 at effbe2151).
+	// Here the run waits for its result. The winner and the abort are read in
+	// one look under c.mu: the winner's attempt records itself and aborts the
+	// others with errWon under it, so a look at the winner before and at the
+	// abort after that instant read the winner's own abort as the run's
+	// failure (the errWon flake, brief CG §3) — matter.js reads both in one
+	// turn of its event loop (CommissioningConnection.ts:212-216 at
+	// effbe2151).
 	for {
 		c.mu.Lock()
 		winner, pending, aborted := c.winner, c.pending, abortCtx.Err() != nil
@@ -194,7 +197,8 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 		case <-abortCtx.Done():
 		}
 	}
-	// No winner: every attempt settles first (:222).
+	// The error to report can come from any attempt, so all of them end first
+	// (CommissioningConnection.ts:226).
 	for {
 		c.mu.Lock()
 		pending := c.pending
@@ -209,7 +213,7 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	return connectionResult{}, err
 }
 
-// failure is the error of a run without a winner (:223-239).
+// failure is the error of a run without a winner (CommissioningConnection.ts:227-244).
 func (c *connection) failure() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -220,15 +224,15 @@ func (c *connection) failure() error {
 		if reason := context.Cause(c.abortCtx); reason != nil && !errors.Is(reason, errBudget) {
 			return reason
 		}
-		return &PairRetransmissionLimitReachedError{Message: "Failed to connect on any discovered server before timeout"}
+		return &PairRetransmissionLimitReachedError{Message: "none of the device's addresses completed PASE in time"}
 	}
 	if c.lastErr != nil {
-		return &PairRetransmissionLimitReachedError{Message: "Failed to connect on any discovered server", Cause: c.lastErr}
+		return &PairRetransmissionLimitReachedError{Message: "none of the device's addresses completed PASE", Cause: c.lastErr}
 	}
-	return &PairRetransmissionLimitReachedError{Message: "Failed to connect on any discovered server"}
+	return &PairRetransmissionLimitReachedError{Message: "none of the device's addresses completed PASE"}
 }
 
-// schedule is the scheduler (:93-117); c.mu is held.
+// schedule is the scheduler (CommissioningConnection.ts:94-118); c.mu is held.
 func (c *connection) schedule() {
 	if c.timer != nil {
 		c.timer.Stop()
@@ -262,7 +266,7 @@ func (c *connection) schedule() {
 	}
 }
 
-// launch is launchAttempt (:119-201); c.mu is held.
+// launch is launchAttempt (CommissioningConnection.ts:120-205); c.mu is held.
 func (c *connection) launch(q queued) {
 	st := &attemptState{startedAt: c.cfg.clock.Now()}
 	c.latest = st
@@ -328,7 +332,7 @@ func (c *connection) launch(q queued) {
 // errWon is the cause the winner aborts the other attempts with.
 var errWon = errors.New("commissioner: another PASE attempt won")
 
-// classify records an attempt's error (:163-190); c.mu is held. A wrong
+// classify records an attempt's error (CommissioningConnection.ts:165-194); c.mu is held. A wrong
 // passcode ends the address, not the device (R2-P6-fsm-1806).
 func (c *connection) classify(q queued, err error) {
 	switch {
@@ -347,11 +351,15 @@ func (c *connection) classify(q queued, err error) {
 	}
 }
 
-// isRetryable is causedBy(error, NoResponseTimeoutError,
-// TransientPeerCommunicationError, NetworkError) (:178): the exchange
-// layer's transient class (an unanswered message, a StatusReport, which
-// ControllerCommissioner.ts:481-485 turns into NoResponseTimeoutError) and
-// its network class.
+// isRetryable is whether another address may still reach the device after err:
+// it did not answer, or answered with a StatusReport (the exchange layer's
+// transient class; ControllerCommissioner.ts:506-510 has the StatusReport as
+// NoResponseTimeoutError), the network failed, or the BLE link is gone.
+// matter.js's classes are NoResponseTimeoutError,
+// TransientPeerCommunicationError, NetworkError and BleError
+// (CommissioningConnection.ts:180-182 at effbe2151). A UDP address fails with
+// none of the BLE errors; a commissioning channel does (channelFailure).
 func isRetryable(err error) bool {
-	return errors.Is(err, exchange.ErrTransient) || errors.Is(err, exchange.ErrNetwork) || errors.Is(err, exchange.ErrRetransmissionLimit)
+	return errors.Is(err, exchange.ErrTransient) || errors.Is(err, exchange.ErrNetwork) ||
+		errors.Is(err, exchange.ErrRetransmissionLimit) || errors.Is(err, btp.ErrDisconnected)
 }

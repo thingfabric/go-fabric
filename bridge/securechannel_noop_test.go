@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -65,15 +65,6 @@ func TestNoopCaseHandler_ProcessSigma3(t *testing.T) {
 	}
 }
 
-func TestNoopCaseHandler_ProcessSigma2Resume(t *testing.T) {
-	t.Parallel()
-	h := noopCaseHandler{}
-	_, err := h.ProcessSigma2Resume(nil)
-	if !errors.Is(err, ErrCaseHandlerMissing) {
-		t.Errorf("expected ErrCaseHandlerMissing, got %v", err)
-	}
-}
-
 // ─── resolveCaseHandler ───────────────────────────────────────────────────────
 
 func TestResolveCaseHandler_NoProvider_ReturnsNoop(t *testing.T) {
@@ -114,7 +105,9 @@ func TestResolveCaseHandler_ProviderReturningNilReturnsNoop(t *testing.T) {
 // one that returns nil, every PASE and CASE opcode that reaches a handler —
 // a Pake1 or Pake3 of a handshake that holds the PASE claim, a Sigma3 of a
 // begun record — fails with ErrPaseHandlerMissing or ErrCaseHandlerMissing,
-// leaves no Sigma1 record and sends no reply.
+// leaves no Sigma1 record and sends no reply. A PBKDFParamRequest without a
+// PASE provider reaches none: it is answered InvalidParameter
+// (TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam).
 func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 	t.Parallel()
 	for _, wiring := range []struct {
@@ -138,6 +131,9 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 			{"Sigma1", mrp.SCOpcodeSigma1, ErrCaseHandlerMissing},
 			{"Sigma3", mrp.SCOpcodeSigma3, ErrCaseHandlerMissing},
 		} {
+			if wiring.name == "no provider" && tc.opcode == mrp.SCOpcodePBKDFParamRequest {
+				continue
+			}
 			t.Run(wiring.name+", "+tc.name, func(t *testing.T) {
 				t.Parallel()
 				inBubble(t, func(t *testing.T) {
@@ -146,13 +142,15 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 					wiring.attach(b)
 					const exchange = uint16(5)
 					switch tc.opcode {
-					case mrp.SCOpcodePake1, mrp.SCOpcodePake3:
-						beginPase(t, b, scKey(datatype.ExchangeID(exchange)))
+					case mrp.SCOpcodePake1:
+						beginPaseAt(t, b, scKey(datatype.ExchangeID(exchange)), paseAwaitPake1)
+					case mrp.SCOpcodePake3:
+						beginPaseAt(t, b, scKey(datatype.ExchangeID(exchange)), paseAwaitPake3)
 					case mrp.SCOpcodeSigma3:
 						b.markSigma1Replied(scKey(datatype.ExchangeID(exchange)), sha256.Sum256([]byte("Sigma1")))
 					default:
 					}
-					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18})
+					err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(tc.opcode, datatype.ExchangeID(exchange), false, 0)}, []byte{0x15, 0x18})
 					if !errors.Is(err, tc.want) {
 						t.Fatalf("dispatch %v, want %v", err, tc.want)
 					}
@@ -183,7 +181,7 @@ func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 		var asked int
 		b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { asked++; return h }))
 		const exchange = uint16(6)
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18}); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0)}, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("dispatch %v, want nil", err)
 		}
 		if asked != 0 || h.sigma3Calls.Load() != 0 {

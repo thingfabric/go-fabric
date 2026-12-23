@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // White-box tests for the sigma marshal/unmarshal helpers and low-level
 // TLV decoder error paths that are not exercised by the full CASE exchange
@@ -466,110 +466,6 @@ func TestValidatePoint_WrongLength(t *testing.T) {
 }
 
 // =============================================================================
-// sigmaDecoder.openStruct — error paths
-// =============================================================================
-
-// TestSigmaDecoder_OpenStruct_NonContainer verifies that opening a decoder on
-// a stream that starts with a non-container element returns an error.
-func TestSigmaDecoder_OpenStruct_NonContainer(t *testing.T) {
-	t.Parallel()
-	// Build raw TLV that is a bare uint field — no struct wrapper.
-	enc := tlv.NewEncoder()
-	enc.PutUint(tlv.AnonymousTag(), 99)
-	b, _ := enc.Bytes()
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err == nil {
-		t.Fatal("expected error when opening non-container element as struct")
-	}
-}
-
-// TestSigmaDecoder_OpenStruct_TruncatedInput verifies that a decoder backed by
-// truncated (empty) bytes returns an error from openStruct.
-func TestSigmaDecoder_OpenStruct_TruncatedInput(t *testing.T) {
-	t.Parallel()
-	dec := sigmaTLVDecoder([]byte{}) // empty — Next() will fail
-	if err := dec.openStruct(); err == nil {
-		t.Fatal("expected error on empty/truncated input")
-	}
-}
-
-// =============================================================================
-// sigmaDecoder.next — non-context-tag element
-// =============================================================================
-
-// TestSigmaDecoder_Next_NonContextTag verifies that next() returns an error
-// when it encounters an anonymous-tagged field instead of a context-tagged one.
-func TestSigmaDecoder_Next_NonContextTag(t *testing.T) {
-	t.Parallel()
-	// Build a struct that contains an anonymous-tagged value (invalid per Sigma).
-	// We have to craft the raw bytes manually because the sigma encoder always
-	// writes context tags, so we compose via the underlying tlv package:
-	//   struct header (anonymous) → anonymous uint → end-container
-	rawEnc := tlv.NewEncoder()
-	rawEnc.StartStruct(tlv.AnonymousTag())
-	rawEnc.PutUint(tlv.AnonymousTag(), 77) // anonymous tag inside struct
-	if err := rawEnc.EndContainer(); err != nil {
-		t.Fatalf("EndContainer: %v", err)
-	}
-	b, _ := rawEnc.Bytes()
-
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		t.Fatalf("openStruct: %v", err)
-	}
-	_, _, _, err := dec.next()
-	if err == nil {
-		t.Fatal("expected error on anonymous tag inside sigma struct, got nil")
-	}
-}
-
-// =============================================================================
-// sigmaDecoder.skipContainer — deeply nested containers
-// =============================================================================
-
-// TestSigmaDecoder_SkipContainer_Nested verifies that skipContainer correctly
-// tracks depth when encountering nested containers.
-func TestSigmaDecoder_SkipContainer_Nested(t *testing.T) {
-	t.Parallel()
-	// Build: outer struct → nested struct → deeply nested struct → endC → endC
-	// → uint field (context 2 = 42) → endC (outer)
-	rawEnc := tlv.NewEncoder()
-	rawEnc.StartStruct(tlv.AnonymousTag()) // outer
-	rawEnc.StartStruct(tlv.ContextTag(1))  // level-1 nested
-	rawEnc.StartStruct(tlv.ContextTag(1))  // level-2 nested
-	_ = rawEnc.EndContainer()              // close level-2
-	_ = rawEnc.EndContainer()              // close level-1
-	rawEnc.PutUint(tlv.ContextTag(2), 42)  // sentinel field after nested
-	_ = rawEnc.EndContainer()              // close outer
-	b, _ := rawEnc.Bytes()
-
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		t.Fatalf("openStruct: %v", err)
-	}
-	// First element should be the level-1 nested struct at tag 1.
-	tag, val, end, err := dec.next()
-	if err != nil {
-		t.Fatalf("next: %v", err)
-	}
-	if end || tag != 1 || !val.container {
-		t.Fatalf("expected container at tag 1, got tag=%d end=%v container=%v", tag, end, val.container)
-	}
-	// skipContainer must drain both nested levels.
-	if err := dec.skipContainer(); err != nil {
-		t.Fatalf("skipContainer (2-level deep): %v", err)
-	}
-	// Next should be the sentinel uint at tag 2.
-	tag2, val2, end2, err := dec.next()
-	if err != nil {
-		t.Fatalf("next after skipContainer: %v", err)
-	}
-	if end2 || tag2 != 2 || val2.u != 42 {
-		t.Fatalf("expected tag=2 val=42 after skip, got tag=%d val=%d end=%v", tag2, val2.u, end2)
-	}
-}
-
-// =============================================================================
 // unmarshalTBE2 / unmarshalTBE3 — unknown container tag (default branch)
 // =============================================================================
 
@@ -723,7 +619,7 @@ func TestUnmarshalAppleSigma1Stub(t *testing.T) {
 // a Sigma1 without initiatorRandom, initiatorSessionId or destinationId is
 // a decode error (ErrSessionState), which the responder answers with
 // InvalidParam. Mirrors matter.js CaseMessages.ts:29-32 (TlvField 1-3) and
-// CaseServer.ts:88-95. W1-sec-02.
+// CaseServer.ts:90-97. W1-sec-02.
 func TestUnmarshalSigma1_MandatoryFieldsMissing(t *testing.T) {
 	t.Parallel()
 	ephPriv, err := newECDHKey(t)

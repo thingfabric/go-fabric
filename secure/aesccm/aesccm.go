@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package aesccm
 
@@ -15,7 +15,7 @@ import (
 const (
 	// KeySize is the AES key length (128-bit Matter mandated).
 	KeySize = 16
-	// NonceSize is the Matter-mandated nonce length (Core Spec §4.4.3).
+	// NonceSize is the Matter-mandated nonce length (Core Spec §4.8.1.1).
 	NonceSize = 13
 	// TagSize is the full 16-byte authentication tag length.
 	TagSize = 16

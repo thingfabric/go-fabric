@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // The camera's signals to the requestor, after connectedhomeip's
-// webrtc-provider-manager.cpp at 6170af84 (SendOfferCommand :1093,
-// SendAnswerCommand :1189, SendICECandidatesCommand :1221, SendEndCommand
-// :1301): each an Invoke on the session's peer node and fabric at its
+// webrtc-provider-manager.cpp at 043d5633 (SendOfferCommand webrtc-provider-manager.cpp:1208,
+// SendAnswerCommand webrtc-provider-manager.cpp:1322, SendICECandidatesCommand webrtc-provider-manager.cpp:1354, SendEndCommand
+// webrtc-provider-manager.cpp:1434): each an Invoke on the session's peer node and fabric at its
 // PeerEndpointId. chip has no test of the manager; the cases are the
 // route's own.
 package camera_test
@@ -118,7 +118,7 @@ func TestProviderSignalsNeedAConnector(t *testing.T) {
 }
 
 // TestProviderSignalsUnknownSession: a session id CurrentSessions does not
-// hold is ErrUnknownSession, and nothing is sent (chip :1198-1202,
+// hold is ErrUnknownSession, and nothing is sent (chip webrtc-provider-manager.cpp:1331-1335,
 // "WebTransport not found for sessionId").
 func TestProviderSignalsUnknownSession(t *testing.T) {
 	p, peers := signalProvider(t)
@@ -141,7 +141,7 @@ func TestProviderSignalsUnknownSession(t *testing.T) {
 
 // TestProviderSignalsReachThePeer: Offer, Answer and IceCandidates go to
 // the session's peer node on its fabric, at its PeerEndpointId, as the
-// requestor's commands with the session's id (chip :1093-1298: the
+// requestor's commands with the session's id (chip webrtc-provider-manager.cpp:1208-1431: the
 // ScopedNodeId of the request, requestArgs.originatingEndpointId).
 func TestProviderSignalsReachThePeer(t *testing.T) {
 	p, peers := signalProvider(t)
@@ -175,7 +175,7 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 		in := []wpdef.ICECandidateStruct{
 			{Candidate: "candidate:1", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)},
 			{Candidate: "candidate:2", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.NullOf[uint16]()},
-			// A candidate without a mid: chip :1261-1268 sends SDPMid null.
+			// A candidate without a mid: chip webrtc-provider-manager.cpp:1394-1401 sends SDPMid null.
 			{Candidate: "candidate:3"},
 		}
 		if err := p.IceCandidates(context.Background(), 5, in); err != nil {
@@ -213,7 +213,7 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 // TestProviderEndRemovesTheSession: End sends the requestor's End with the
 // reason and removes the session whether the peer took it or not (chip's
 // camera app cleans up after SendEndCommand regardless of its result,
-// :999-1000), the unreachable peer included (decision 663, this module's
+// webrtc-provider-manager.cpp:1099-1100), the unreachable peer included (decision 663, this module's
 // own); the peer's status is the error.
 func TestProviderEndRemovesTheSession(t *testing.T) {
 	t.Run("delivered", func(t *testing.T) {

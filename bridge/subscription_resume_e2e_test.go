@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -23,6 +23,7 @@ import (
 	"net"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -182,6 +183,12 @@ func (f resumeFabric) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	return nil, nil, false
 }
 
+func (f resumeFabric) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	return f.controller, f.verifier, index == f.controller.FabricIndex
+}
+
+func (resumeFabric) CommitResolution() {}
+
 // silentAnswer makes the fake controller swallow ReportData without a
 // StatusResponse.
 const silentAnswer = contract.Status(0xFF)
@@ -290,7 +297,7 @@ func (c *fakeController) handle(datagram []byte) {
 	if sess == nil || hdr.SessionID != localSID {
 		return
 	}
-	plain, _, err := sess.Decrypt(&hdr, hdr.NonceSecurityFlags(), body)
+	plain, _, err := sess.Decrypt(&hdr, body)
 	if err != nil {
 		return
 	}
@@ -346,16 +353,16 @@ func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCoun
 		AckCounter: ackCounter,
 	}
 	hdr := message.Header{SessionID: peerSID}
-	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(headerBytes(proto), payload...))
+	enc, err := sess.Encrypt(&hdr, append(headerBytes(proto), payload...))
 	if err != nil {
 		c.t.Errorf("controller encrypt: %v", err)
 		return
 	}
 	if out != nil {
-		_ = out(append(headerBytes(hdr), enc.Ciphertext...))
+		_ = out(append(headerBytes(hdr), enc...))
 		return
 	}
-	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc.Ciphertext...), c.bridgeAddr())
+	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc...), c.bridgeAddr())
 }
 
 func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode mrp.SCOpcode, payload []byte) {
@@ -393,8 +400,10 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 			c.acked <- uint32(proto.AckCounter)
 		}
 	case mrp.SCOpcodeSigma1:
-		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, datatype.SessionID(resumeCtrlSIDRun2))
-		resp.SetIdentityResolver(c.fab)
+		resp := sigma.NewResponder(sigma.ResponderConfig{
+			Identity: c.fab.controller, Verifier: c.fab.verifier, SessionID: datatype.SessionID(resumeCtrlSIDRun2),
+			Resolver: c.fab,
+		})
 		sigma2, err := sigma2Of(resp.ProcessSigma1(payload))
 		if err != nil {
 			c.t.Errorf("controller ProcessSigma1: %v", err)
@@ -539,22 +548,24 @@ type resumeDevice struct {
 	net      *memnet.Network
 	sessions *operational.Manager
 	subs     *subscription.Manager
+	// farewells counts the CloseSessions the sessions' manager had sent.
+	farewells *atomic.Int32
 }
 
-type nopResumptionStore struct{}
-
-func (nopResumptionStore) UpsertResumption(context.Context, store.ResumptionRecord) error { return nil }
-
-func (nopResumptionStore) GetResumptionByID(context.Context, []byte) (store.ResumptionRecord, error) {
-	return store.ResumptionRecord{}, errors.New("none")
+// farewellCount is a session manager that counts the CloseSessions its owner
+// sends.
+type farewellCount struct {
+	*operational.Manager
+	n *atomic.Int32
 }
 
-func (nopResumptionStore) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
-	return store.ResumptionRecord{}, errors.New("none")
-}
-
-func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
-	return nil
+func (r farewellCount) Own(o operational.Owner) (release func(), err error) {
+	send := o.SendCloseSession
+	o.SendCloseSession = func(id datatype.SessionID, sess *channel.Session) {
+		r.n.Add(1)
+		send(id, sess)
+	}
+	return r.Manager.Own(o)
 }
 
 // startResumeDevice starts a device serving n; a test whose controller
@@ -579,7 +590,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}
 	mustAttachRoot(t, br, append([]contract.ClusterServer{ac}, extra...))
 	br.AttachACLLister(core.StoredACL{Store: acl})
-	sessions := operational.NewManager(nopResumptionStore{})
+	sessions := operational.NewManager()
 	br.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session() == nil {
@@ -592,11 +603,14 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 			return SessionDescriptor{}, false
 		}
 		return entryDescriptor(e), true
-	}, SessionResolvers{}))
+	}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
-	br.AttachSessionRegistry(sessions)
+	farewells := new(atomic.Int32)
+	if err := br.AttachSessionRegistry(farewellCount{sessions, farewells}); err != nil {
+		t.Fatal(err)
+	}
 	br.AttachSubscriptionStore(st)
 	serveOn(t, br, n)
 	if configure != nil {
@@ -608,7 +622,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	d := &resumeDevice{br: br, net: n, sessions: sessions, subs: subs}
+	d := &resumeDevice{br: br, net: n, sessions: sessions, subs: subs, farewells: farewells}
 	t.Cleanup(func() {
 		d.stop()
 		cancel()
@@ -664,7 +678,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult, _ *sessionparams.Parameters) error {
-				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, nil, nil)
+				_, err := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: datatype.NodeID(resumeDeviceNode), PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys})
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },
@@ -1032,7 +1046,6 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 		ctrl.answer = silentAnswer
 		ctrl.mu.Unlock()
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
-			br.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})

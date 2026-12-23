@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/basic-information/CapabilityMinimaTest.ts
-// at db91886c: the four Matter 1.6 CapabilityMinima fields
+// at effbe2151: the four Matter 1.6 CapabilityMinima fields
 // BasicInformationServer.initialize seeds (BasicInformationServer.ts:26-30,
 // :73-83). "seeds the four 1.6 fields with the advertised defaults" is
 // TestCapabilityMinimaRev6Defaults (basic_information_test.go).

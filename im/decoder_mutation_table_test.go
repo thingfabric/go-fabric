@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -1075,16 +1075,16 @@ func TestInvokeRequestDelayReportDataAndRevision(t *testing.T) {
 	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(1), 0x1_0000) })), drainFields); status(err) != contract.StatusConstraintError {
 		t.Errorf("DelayJitterWindowMs past uint16: %v, want CONSTRAINT_ERROR", err)
 	}
-	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutBool(tlv.ContextTag(0), true) })), drainFields); status(err) != contract.StatusInvalidAction {
-		t.Errorf("DelayMinMs a boolean: %v, want INVALID_ACTION", err)
+	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(delay(func(e *tlv.Encoder) { e.PutBool(tlv.ContextTag(0), true) })), drainFields); status(err) != contract.StatusFailure {
+		t.Errorf("DelayMinMs a boolean: %v, want FAILURE", err)
 	}
 	notStruct := invokeRequestWith(writeMarker, func(e *tlv.Encoder) {
 		e.StartList(tlv.ContextTag(tagInvokeReqDelayReportData))
 		e.PutUint(tlv.ContextTag(0), 1)
 		_ = e.EndContainer()
 	})
-	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(notStruct), drainFields); status(err) != contract.StatusInvalidAction {
-		t.Errorf("DelayReportData a list: %v, want INVALID_ACTION", err)
+	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(notStruct), drainFields); status(err) != contract.StatusFailure {
+		t.Errorf("DelayReportData a list: %v, want FAILURE", err)
 	}
 	for rev, want := range map[uint64]uint8{0xFF: 0xFF, 0x100: 0} {
 		b := invokeRequestWith(writeMarker, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagInteractionModelRevision), rev) })

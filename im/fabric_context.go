@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -25,8 +25,8 @@ import (
 // peer without an accessing fabric: it fails closed instead of skipping the
 // check. Mirrors chip src/transport/UnauthenticatedSessionTable.h:82-85 (an
 // unauthenticated session's SubjectDescriptor is empty: fabric 0, auth mode
-// none) and src/access/AccessControl.cpp:355-372 (Check finds no entry for
-// that subject and denies). matter.js never reaches the gate there:
+// none) and src/access/AccessControl.cpp:365, AccessControl.cpp:393-554
+// (Check calls CheckACL; no entry matches: AccessControl.cpp:553). matter.js never reaches the gate there:
 // InteractionServer.ts:161 `requiresSecureSession = true`.
 //
 // An index the caller could not resolve (endpoint.FabricIndexUnresolvable)
@@ -45,7 +45,7 @@ func checkSubjectACL(ctx context.Context, c ACLChecker, subject contract.Subject
 // subject's access check, the fabric-scoped write and invoke gates, the
 // group authorizer. Matter constrains a fabric index to "1 to 254" (matter.js
 // packages/model/src/standard/elements/fabric-index.element.ts:12-14 at
-// db91886c); 0 is a session without a fabric — PASE before AddNOC,
+// effbe2151); 0 is a session without a fabric — PASE before AddNOC,
 // matter.js FabricIndex.NO_FABRIC (packages/types/src/datatype/FabricIndex.ts:28
 // at effbe2151) — and anything above 254 an index the caller could not
 // resolve (endpoint.FabricIndexUnresolvable). Neither is an accessing

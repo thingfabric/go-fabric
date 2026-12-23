@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -22,8 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// sliceDIO is the managerWith camera with an invoke that honours its
-// context, as clientIO's does, so a camera that never answers is given up
+// sliceDIO is the managerWith camera honouring a call's
+// context, as clientIO does, so a camera that never answers is given up
 // when the cleanup budget ends; readHook, when set, replaces the state
 // read (the TS tests that build their own CameraDeviceIo).
 type sliceDIO struct {
@@ -38,33 +38,15 @@ func (s *sliceDIO) readCameraState(ctx context.Context, t target) (*cameraState,
 	return s.fakeIO.readCameraState(ctx, t)
 }
 
-func (s *sliceDIO) invoke(ctx context.Context, call deviceCall) (any, error) {
-	type answer struct {
-		resp any
-		err  error
-	}
-	done := make(chan answer, 1)
-	go func() {
-		resp, err := s.fakeIO.invoke(ctx, call)
-		done <- answer{resp, err}
-	}()
-	select {
-	case a := <-done:
-		return a.resp, a.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
 // sliceDManager is managerWith over sliceDIO; respond also gets the holder,
 // as the TS respond closures reach holder.state.
 func sliceDManager(state *cameraState, respond func(*fakeIO, *recordedInvoke) (any, error)) (*manager, *sliceDIO, *clocktest.Fake) {
-	io := &sliceDIO{fakeIO: &fakeIO{state: state}}
+	io := &sliceDIO{fakeIO: &fakeIO{state: state, cutting: true}}
 	if respond != nil {
 		io.respond = func(r *recordedInvoke) (any, error) { return respond(io.fakeIO, r) }
 	}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	return newManager(io, clk, nil), io, clk
+	return newManager(io, io, &heardEvents{}, clk, nil), io, clk
 }
 
 // sliceDGate is a promise resolved once.
@@ -332,7 +314,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		<-entered.ch
 		sliceDAdvanceBudget(t, clk)
 		<-stopping
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) {
 			t.Fatal("session 42 no longer tracked after the abandoned EndSession")
 		}
 	})
@@ -368,7 +350,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		otherEnded := sliceDNewGate()
-		m.onEnded = func(e cameraSessionEnded) {
+		heard(m).onEnded = func(e cameraSessionEnded) {
 			if e.nodeID == datatype.NodeID(other) {
 				otherEnded.open()
 			}
@@ -386,7 +368,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		if len(ended) != 2 {
 			t.Fatalf("EndSession nodes = %v, want two", ended)
 		}
-		if m.sessions.peerEnded(datatype.NodeID(other), datatype.EndpointNumber(tEndpoint), 43, 0, false) {
+		if m.sessions.peerEnded(sessionKey{target{datatype.NodeID(other), datatype.EndpointNumber(tEndpoint)}, 43}, 0, false) {
 			t.Fatal("the answered camera's session is still tracked")
 		}
 	})
@@ -427,7 +409,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		answer.open()
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) {
 			t.Fatal("the late EndSession took the session established since")
 		}
 	})
@@ -502,8 +484,6 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		<-entered.ch
 		sliceDAdvanceBudget(t, clk)
 		<-starting
-		// The camera has not processed the give-back yet, so it still
-		// reports the stream.
 		io.setState(fixtureState().with(func(s *cameraState) { s.video = []allocatedVideoStream{sliceDStream9()} }))
 		reused, err := m.resolveVideoStream(ctx, sliceDLive(nil))
 		if err != nil {
@@ -1007,8 +987,8 @@ func TestSliceDOverlaysParityMatterjsServer(t *testing.T) {
 		})
 		return m
 	}
-	// restoringManager refuses every ask for capacity, so the scope
-	// restores the victim, and that allocate succeeds.
+	// restoringManager runs a request that fails after an eviction, so the
+	// scope has a victim to restore.
 	restoringManager := func(state *cameraState) (*manager, *sliceDIO) {
 		allocates := 0
 		m, io, _ := sliceDManager(state, func(_ *fakeIO, r *recordedInvoke) (any, error) {
@@ -1274,8 +1254,7 @@ func sliceDJpeg640() allocatedSnapshotStream {
 	}
 }
 
-// sliceDAnswerSnapshotWith5 refuses the 1080p snapshot capability and
-// answers the 640x480 one with stream 5.
+// sliceDAnswerSnapshotWith5 accepts only the 640x480 capability.
 func sliceDAnswerSnapshotWith5(r *recordedInvoke) (any, error) {
 	switch r.command {
 	case cmdCaptureSnapshot:
@@ -1914,8 +1893,7 @@ func sliceDStaysFull(answers ...any) (*manager, *sliceDIO, func() int) {
 	return m, io, recordingAllocates
 }
 
-// sliceDServable is SERVABLE_STREAM: within every bound of a live view
-// without hints, kept out of reuse by its bit rate range.
+// sliceDServable is SERVABLE_STREAM: good for the last rung, not for reuse.
 func sliceDServable() allocatedVideoStream {
 	s := sliceDRecordingStream(9)
 	s.minBitRate, s.maxBitRate = 100000, 200000
@@ -2125,7 +2103,7 @@ func TestSliceDDeallocateNotFoundWhileMakingRoomParityMatterjsServer(t *testing.
 			return nil, nil
 		})
 		var evictions []StreamEvicted
-		m.onEvicted = func(e StreamEvicted) { evictions = append(evictions, e) }
+		heard(m).onEvicted = func(e StreamEvicted) { evictions = append(evictions, e) }
 		retriedAsked := func() bool {
 			invokes := io.recorded()
 			freeing := slices.IndexFunc(invokes, func(r recordedInvoke) bool { return strings.HasSuffix(r.command, "StreamDeallocate") })
@@ -2178,7 +2156,7 @@ func TestSliceDUntrackedSessionEndsParityMatterjsServer(t *testing.T) {
 		if err != nil || !ended {
 			t.Fatalf("= %v, %v; want ended", ended, err)
 		}
-		want := []cameraSessionEnded{{sessionEnd: sessionEnd{cause: endReleased}, nodeID: datatype.NodeID(tNode), endpointID: datatype.EndpointNumber(tEndpoint), webRTCSessionID: 77}}
+		want := []cameraSessionEnded{{sessionEnd: sessionEnd{cause: endReleased}, sessionKey: sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 77}}}
 		if got := endings(); !slices.Equal(got, want) {
 			t.Fatalf("endings = %+v, want %+v", got, want)
 		}

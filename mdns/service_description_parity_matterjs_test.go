@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns_test
 
 // A port of matter.js packages/protocol/test/advertisement/ServiceDescriptionTest.ts at
-// 862ad75f: ICD operating mode and session intervals on an operational
+// effbe2151: ICD operating mode and session intervals on an operational
 // service description.
 
 import (

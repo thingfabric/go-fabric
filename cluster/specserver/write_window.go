@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // commitKey carries the innermost open [writeCommit] in the ctx a
@@ -27,7 +28,7 @@ func (commitKey) ModuleRequestKey() {}
 // once the window is released. Its stores advance no version on their own;
 // the write's own store advances it once, as matter.js advances a
 // datasource's version once per transaction for every field it noted
-// (Datasource.ts:1672-1673, :1692-1700 at db91886c) and hands the whole
+// (Datasource.ts:1672-1673, :1692-1700 at effbe2151) and hands the whole
 // list on (:1527). A Set another goroutine makes while the window is open
 // is folded into the commit too: the server cannot tell it from one its
 // Sink makes.
@@ -37,9 +38,9 @@ func (commitKey) ModuleRequestKey() {}
 // serialises a controller's writes to a datasource: a Datasource is a
 // transaction resource (Datasource.ts:234), each attribute data's write
 // adds it to the session's transaction and begins it
-// (ProtocolService.ts:403-409), and acquiring its lock waits until no
+// (ProtocolService.ts:396-402), and acquiring its lock waits until no
 // other transaction holds it (general/src/transaction/ResourceSet.ts:51-75)
-// and then locks it to the one transaction (:102-104) — all at db91886c; there the synchronous writer does not wait but throws
+// and then locks it to the one transaction (:102-104) — all at effbe2151; there the synchronous writer does not wait but throws
 // (ResourceSet.ts:82-99), as a Set here neither waits nor fails. The wait
 // ends with the write's ctx. A write whose ctx carries the server's open
 // commit anywhere in its chain — the veto or Sink of that write, directly
@@ -69,6 +70,32 @@ type writeCommit struct {
 	// commit is open (Server.commit), the owner's alone after.
 	changed  []datatype.AttributeID
 	notifies []func()
+	// to takes the notifications, nil tells them ([Server.write]).
+	to *changetx.Telling
+}
+
+// handOver gives c's notifications to its Telling, whose lock the caller holds.
+func (c *writeCommit) handOver() {
+	for _, notify := range c.notifies {
+		c.to.Add(notify)
+	}
+	c.notifies = nil
+}
+
+// settleWindow is leaveWindow for the write that opened c. With a
+// [changetx.Telling] what c still collected — a refused write's Sets, or a
+// panicking one's — advances the version once and is handed over in the hold
+// of its lock that ends the collection.
+func (s *Server) settleWindow(c *writeCommit) {
+	if c.to != nil {
+		c.to.Lock.Lock()
+		defer c.to.Lock.Unlock()
+	}
+	s.leaveWindow(c)
+	if c.to != nil && len(c.notifies) > 0 {
+		s.bump()
+		c.handOver()
+	}
 }
 
 // windowGraph guards every server's holder and free and every commit's

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -37,7 +37,7 @@ func devicePASESessions(t *testing.T, dev *fabrictest.Device) int {
 // PASE session the moment it returns, with no time passing on the site
 // clock, so the next Pair is accepted at once. The device accepts no new
 // PASE exchange while a PASE session exists that is not closing (matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:84-86 at db91886c);
+// packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151);
 // the commissioner expires the fail-safe the device armed on the PASE
 // session's establishment, and the device ends the session with it.
 func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
@@ -46,7 +46,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 		cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 1, Acknowledgements: 1}
 		cfg.Surface = surface.Policies{Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
 	}}
-	accept := controller.PairOptions{OnAttestationFailure: attestation.Accept()}
+	accept := controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 	rows := []struct {
 		name  string
 		topo  fabrictest.Topology
@@ -63,14 +63,14 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 				return errors.As(err, &te)
 			},
 			retry: controller.PairOptions{
-				OnAttestationFailure: attestation.Accept(),
+				OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 				TermsAndConditions:   &commissioner.TermsAndConditionsAcknowledgement{Version: 1, Acknowledgements: 1},
 			},
 		},
 		{
 			name: "attestation refused by the policy",
 			first: func(context.CancelFunc) controller.PairOptions {
-				return controller.PairOptions{OnAttestationFailure: attestation.Reject()}
+				return controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Reject}}
 			},
 			want:  func(err error) bool { return errors.Is(err, commissioner.ErrAttestationRejected) },
 			retry: accept,
@@ -78,7 +78,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 		{
 			name: "context cancelled after PASE",
 			first: func(cancel context.CancelFunc) controller.PairOptions {
-				return controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: func(_ context.Context, s controller.PairingStep) {
+				return controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: func(_ context.Context, s controller.PairingStep) {
 					if s.Name == commissioner.StepPASE && s.Phase == controller.PairingSucceeded {
 						cancel()
 					}

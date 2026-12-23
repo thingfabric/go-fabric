@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package diagrecord
 
@@ -76,7 +76,7 @@ func serveOTA(t *testing.T, b *OTABook, abort bdx.StatusCode) {
 	init := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/img")}
 	payload, _ := init.Encode()
 	go r.HandleExchange(ctx, peer, bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: payload}, z)
-	m := bdx.NewMessenger(a, time.Second)
+	m := bdx.NewMessenger(a, nil, time.Second)
 	if _, _, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil {
 		t.Fatal(err)
 	}

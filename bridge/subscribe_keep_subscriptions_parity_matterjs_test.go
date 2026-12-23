@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -15,9 +15,9 @@ import (
 // TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric: a SubscribeRequest
 // with KeepSubscriptions=false cancels the peer's subscriptions on a
 // session with a fabric, and nothing on a session without one (PASE).
-// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:652
-// at db91886c, `if (fabric !== undefined && !keepSubscriptions)`; the walk
-// over the peer's sessions is :653-663.
+// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657
+// at effbe2151, `if (fabric !== undefined && !keepSubscriptions)`; the walk
+// over the peer's sessions is :658-668.
 func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
@@ -47,7 +47,7 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				b.teardownForSubscribe(loopbackSrc(), &message.Header{SessionID: datatype.SessionID(sess)}, im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
+				b.teardownForSubscribe(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: datatype.SessionID(sess)}}, im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
 
 				_, getErr := mgr.Get(earlier.ID)
 				if gone := getErr != nil; gone != tc.tornDown {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -10,7 +10,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -43,8 +46,8 @@ func (c *completions) snapshot() []completion {
 // session's establishment at the moments matter.js completes it — a new
 // session once its Success went out for the first time, before the
 // initiator acknowledged it; a resumed one once the initiator's Success
-// arrived, a failure report instead ending it (CaseServer.ts:204-210,
-// :329-344 at db91886c; findings F-b25ed960-23).
+// arrived, a failure report instead ending it (CaseServer.ts:213-219,
+// :339-354 at effbe2151; findings F-b25ed960-23).
 func TestCASEResponderEstablishment(t *testing.T) {
 	t.Parallel()
 	t.Run("full handshake, provider", func(t *testing.T) {
@@ -56,7 +59,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 				t.Fatal("no CASE adapter for the handshake")
 			}
 			rec := &completions{}
-			a.SetOnEstablishmentCompletion(rec.hook)
+			a.setOnCompletion(rec.hook)
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
@@ -150,7 +153,7 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 	if a == nil {
 		t.Fatal("no CASE adapter for the resumption")
 	}
-	a.SetOnEstablishmentCompletion(rec.hook)
+	a.setOnCompletion(rec.hook)
 }
 
 // TestCASEResumeWaitsForSuccessUntilItsDeadline: a resumed session waits for
@@ -160,8 +163,8 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 // idle reaper (a host without the hook installs established: no deadline).
 // Another message than a StatusReport on the exchange fails it at once; so
 // does the Sigma2_Resume's give-up.
-// matter.js packages/protocol/src/session/case/CaseServer.ts:204-210,
-// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at db91886c
+// matter.js packages/protocol/src/session/case/CaseServer.ts:213-219,
+// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at effbe2151
 // (Fable post-read M1, L1, L4).
 func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	t.Parallel()
@@ -268,8 +271,8 @@ const sessionIdleTimeoutForTest = 5 * time.Minute
 // which by then may belong to another session, so it closes nothing by id:
 // neither when the give-up itself ends the wait nor when the wait was ended
 // by entry earlier, its Sigma2_Resume still unacknowledged. matter.js closes the session object, never an id
-// (packages/protocol/src/session/case/CaseServer.ts:177-190, :192-211 at
-// db91886c).
+// (packages/protocol/src/session/case/CaseServer.ts:186-199, :201-220 at
+// effbe2151).
 func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("the give-up ends the wait", func(t *testing.T) {
@@ -304,8 +307,8 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			// The wait ends by entry while the Sigma2_Resume is still
 			// unacknowledged — as its deadline or a failure on another path
 			// ends it.
-			if id, byEntry := rr.r.b.endAwaitedResume(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}); id != 0x2001 || !byEntry {
-				t.Fatalf("ended %#x by entry %v, want 0x2001 by entry", id, byEntry)
+			if id := rr.r.b.endAwaitedResume(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}); id != 0x2001 {
+				t.Fatalf("ended %#x, want 0x2001", id)
 			}
 			// The id is free again; a later session may hold it. The give-up
 			// of the unacknowledged Sigma2_Resume must not close it.
@@ -318,12 +321,67 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			}
 		})
 	})
-	t.Run("a provider's wait whose record is gone ends at its deadline", func(t *testing.T) {
+	t.Run("a resumption over the record of another handshake keeps its wait", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			// With a provider the give-up finds the adapter through the
-			// handshake's record; once that is gone it finds none, and the
-			// deadline armed at the send is the only close.
+			rr, sigma1 := newResumeRig(t, true)
+			rec := &completions{}
+			setResumeCompletion(t, rr, rec)
+			key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
+			rr.r.b.markSigma1Replied(key, [32]byte{1})
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+				t.Fatal(err)
+			}
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || !got[0].completed {
+				t.Fatalf("completions %+v after the Success, want session 0x2001 completed", got)
+			}
+		})
+	})
+	for name, over := range map[string]bool{"its own record": false, "the record of another handshake": true} {
+		t.Run(name+" ends while the Sigma1 is judged", func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, true)
+				rec, tracer := &completions{}, tracetest.New(t)
+				rr.r.b.AttachTracer(tracer)
+				setResumeCompletion(t, rr, rec)
+				key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
+				if over {
+					rr.r.b.markSigma1Replied(key, [32]byte{1})
+				}
+				a, _ := rr.r.b.resolveCaseHandler(key).(*CaseAdapter)
+				a.setOnEstablished(func(sigma.Established) error {
+					rr.r.b.forgetSigma1Replied(key)
+					return nil
+				})
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				if rr.r.b.outboundReliable.holdsUnsecuredExchange(key) {
+					t.Error("a Sigma2_Resume went out for the closed session")
+				}
+				rr.p.none(time.Second, "a Sigma2_Resume for the closed session")
+				if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+					t.Errorf("completions %+v, want session 0x2001 failed once", got)
+				}
+				if n := rr.r.b.sc.resumeWaits(); n != 0 || rr.r.b.sigma1RecordHeld(key) {
+					t.Errorf("%d waits, record held %v; want neither", n, rr.r.b.sigma1RecordHeld(key))
+				}
+				if a.heldByProvider() {
+					t.Error("the adapter stays with its provider")
+				}
+				expectEnded(t, oneSpan(t, tracer, contract.SpanCASE), errResumeUnrecorded)
+			})
+		})
+	}
+	t.Run("the wait ends with its record", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, true)
 			rec := &completions{}
 			setResumeCompletion(t, rr, rec)
@@ -331,17 +389,14 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 				t.Fatal(err)
 			}
 			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
-			rr.r.b.mu.Lock()
-			rr.r.b.sc.dropRecord(key)
-			rr.r.b.mu.Unlock()
-			rr.giveUp()
-			if got := rr.closed(); len(got) != 0 {
-				t.Fatalf("closed %v by id at the give-up", got)
-			}
-			rr.clk.Advance(rr.r.b.caseSigma3Wait(false) + unsecuredEntryLifetime)
+			rr.r.b.forgetSigma1Replied(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400})
 			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-				t.Fatalf("completions %+v after the deadline, want session 0x2001 failed", got)
+				t.Fatalf("completions %+v once the record is gone, want session 0x2001 failed", got)
+			}
+			rr.giveUp()
+			rr.clk.Advance(rr.r.b.caseSigma3Wait(false) + unsecuredEntryLifetime)
+			if got := rec.snapshot(); len(got) != 1 {
+				t.Fatalf("completions %+v, want the one", got)
 			}
 			if got := rr.closed(); len(got) != 0 {
 				t.Fatalf("closed %v by id", got)

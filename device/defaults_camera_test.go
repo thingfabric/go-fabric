@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package device
 
@@ -76,9 +76,9 @@ func (k keptZones) LastZoneID() (uint16, bool) { return k.last, true }
 // TestZonesThroughTheFacadeContinueAfterThePortsLastID: a camera built
 // through the device facade, restarted with its zones 0 and 1 and a port
 // that reports 2 as the last ID it was handed (zone 2 was removed), gives
-// the next zone 3 — matter.js "does not reuse the ID of a removed zone
-// after a restart" (ZoneManagementServerTest.ts:272-292 at effbe2151);
-// before owner decision O-7 the facade passed no last ID and the zone got 2.
+// the next zone 3 — ZoneManagementServerTest.ts:272-292 at effbe2151, on ids
+// after a restart; before owner decision O-7 the facade passed no last ID and
+// the zone got 2.
 func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	square := func(offset uint16) zmdef.TwoDCartesianZoneStruct {
 		return zmdef.TwoDCartesianZoneStruct{Name: "zone", Use: zmdef.ZoneUsePrivacy, Vertices: []zmdef.TwoDCartesianVertexStruct{
@@ -136,7 +136,7 @@ func (fakePush) AllocatePushTransport(context.Context, uint16, datatype.FabricIn
 	return nil
 }
 func (fakePush) DeallocatePushTransport(context.Context, uint16) error { return nil }
-func (fakePush) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct) error {
+func (fakePush) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 

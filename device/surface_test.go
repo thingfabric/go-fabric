@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -244,7 +244,7 @@ func optionalAttribute(t *testing.T) (cid datatype.ClusterID, attr datatype.Attr
 		ctx := spec.Context(r.Definition, r.Features|clusterMandatedFeatures(r.Definition))
 		for j := range r.Definition.Attributes {
 			a := &r.Definition.Attributes[j]
-			if a.Conformance.Applicability(ctx) == spec.ApplicabilityOptional && a.ID < 0xFFF0 {
+			if a.Conformance.Applicability(ctx) == schema.ApplicabilityOptional && a.ID < 0xFFF0 {
 				return r.ID, a.ID
 			}
 		}
@@ -542,8 +542,8 @@ func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
 // builds — each device type with its fixture, the assembler's own servers
 // beside it — AcceptedCommandList and GeneratedCommandList read in
 // ascending id order. Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:140-141 at
-// db91886c (acceptedIds.sort, [...generatedIds].sort, ascending).
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140 at
+// effbe2151 (acceptedIds.sort, [...generatedIds].sort, ascending).
 func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	t.Parallel()
 	var devices []*Device

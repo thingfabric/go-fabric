@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
@@ -76,16 +76,16 @@ func TestService_NotificationsCoalesceAndTXTBySignature(t *testing.T) {
 	s := NewService(n, instQ)
 	defer s.Close()
 	count := 0
-	onLoop(t, n, func() { s.onChanged(func() { count++ }) })
+	inTurn(t, n, func() { s.onChanged(func() { count++ }) })
 	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true), txtRR(instQ, 120, true, "D=1")}, aRR(hostQ, "192.0.2.1", 120, true), aRR(hostQ, "192.0.2.2", 120, true))
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if count != 1 {
 			t.Errorf("notifications = %d, want 1 for one packet", count)
 		}
 	})
 	// The same TXT again (a refresh): same signature, no notification.
 	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=1")})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if count != 1 {
 			t.Errorf("notifications = %d after an unchanged TXT", count)
 		}
@@ -93,7 +93,7 @@ func TestService_NotificationsCoalesceAndTXTBySignature(t *testing.T) {
 	// A new TXT that supersedes the old one notifies.
 	clk.advance(n, 2*time.Second)
 	deliver(t, n, 0, []dns.RR{txtRR(instQ, 120, true, "D=2")})
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if count != 2 {
 			t.Errorf("notifications = %d after a changed TXT", count)
 		}

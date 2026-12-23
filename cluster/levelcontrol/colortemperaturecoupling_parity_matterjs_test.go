@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts
 // at 862ad75f: LevelControl's CoupleColorTempToLevel option moving a colour
@@ -76,7 +76,7 @@ func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	}})
 }
 
-// request is REQUEST (ColorTemperatureCouplingTest.ts:35): level 1, a null
+// request is REQUEST (ColorTemperatureCouplingTest.ts:83): level 1, a null
 // transition time, no override; at sets the level, override the
 // coupling override (nil: none).
 func request(level uint8, override *bool) lvldef.MoveToLevelRequest {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package specserver
 
@@ -59,4 +59,8 @@ type ClusterDeclaration struct {
 	// Ports is the typed declaration the host ports are read from by the
 	// kit's default server for the cluster; nil states none.
 	Ports any
+	// KitOnly reports that the declaration states something only the kit's
+	// server takes: a host port or a setting of that server. It asks for
+	// that server, and is refused beside the host's own.
+	KitOnly bool
 }

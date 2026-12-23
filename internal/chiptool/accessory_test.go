@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -120,8 +120,10 @@ func (a *accessoryServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // pointAccessoryBridge rewrites the container's bridge script to the
-// server: the address CHIP hard-codes on Linux and the port (matter.js
-// state.ts:configureNetwork, the same two sed expressions).
+// server: the address CHIP hard-codes on Linux and the port. The two sed
+// expressions are copied from matter.js packages/testing/src/chip/state.ts
+// (configureNetwork), the answer xmlrpcTrue from matter.js
+// packages/testing/src/chip/accessory-server.ts.
 func (h *harness) pointAccessoryBridge(ctx context.Context, port int) error {
 	out, err := h.exec(ctx, "sed", "-i",
 		"-e", "s/10.10.10.5/127.0.0.1/g",

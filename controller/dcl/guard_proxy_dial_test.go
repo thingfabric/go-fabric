@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package dcl
 
@@ -39,11 +39,11 @@ func TestHeld5bDclF6(t *testing.T) {
 			return proxyURL, nil
 		},
 	})}}
-	if body, err := s.downloadCRL(t.Context(), "http://crl.example/x.crl", 0); err != nil || string(body) != "crl" {
+	if body, err := newRevocationCache(s).downloadCRL(t.Context(), "http://crl.example/x.crl", 0); err != nil || string(body) != "crl" {
 		t.Fatalf("through the proxy: %q, %v", body, err)
 	}
 	direct := "http://" + net.JoinHostPort("proxy.example", port) + "/x.crl"
-	if _, err := s.downloadCRL(t.Context(), direct, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	if _, err := newRevocationCache(s).downloadCRL(t.Context(), direct, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 		t.Fatalf("second request: %v, want the guard's refusal", err)
 	}
 	if n := hits.Load(); n != 1 {
@@ -75,7 +75,7 @@ func TestHeld5bDclR8(t *testing.T) {
 			"http://１２７.０.０.１/x", "http://ｌｏｃａｌｈｏｓｔ。/x", "http://bücher.example/x",
 			"https://bücher.example/x", "http://127.0.0.1\u200b/x",
 		} {
-			if _, err := s.downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
+			if _, err := newRevocationCache(s).downloadCRL(t.Context(), u, 0); !errors.Is(err, dclguard.ErrDestinationRefused) {
 				t.Errorf("%s through a %s proxy: %v, want the guard's refusal", u, scheme, err)
 			}
 		}

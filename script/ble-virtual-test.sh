@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (C) 2026 SukramJ.
+# Copyright (C) 2026 The go-fabric Authors.
 #
 # BLE end to end over virtual HCI controllers (ADR 0024 decision 5, as
 # amended 2026-10-18): two btvirt controllers; BlueZ keeps the first for the
@@ -38,7 +38,7 @@
 # (the build, the pairing, the read), as the chip-tool control leg does for
 # the harness. The control leg runs after ours: a fresh peripheral, and
 # matter.js's own controller (script/ble-virtual/controller.mjs, noble) on
-# the central's controller, taken from BlueZ once our central is done. Ours
+# the central's controller, which BlueZ gives up once our central is done. Ours
 # failing while matter.js <-> matter.js passes is a defect; both failing is
 # the virtual stack, so environment; ours passing is a pass either way (the
 # summary names a failed control leg).
@@ -469,7 +469,7 @@ stop_example
 notes+=("second direction, pair --ble -> example: ${example_ours:-pass}")
 
 # The example's leg with matter.js's controller (noble on the central's
-# controller, taken from BlueZ).
+# controller, which BlueZ gives up).
 example_control=
 example_control_leg() {
 	start_example control ||

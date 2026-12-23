@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -9,8 +9,8 @@ package endpoint
 // second read to fall back to: a read that throws ends the interaction in
 // InteractionServerMessenger.handleRequest, whose catch answers
 // Status.Failure for any error that is not a StatusResponseError
-// (packages/protocol/src/interaction/InteractionMessenger.ts:426-460 at
-// db91886c).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:439-473 at
+// effbe2151).
 
 import (
 	"context"
@@ -19,6 +19,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -207,15 +209,15 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.GroupInfoMapStruct:
+	case []gkmdef.GroupInfoMapStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.FabricDescriptorStruct:
+	case []opcredsdef.FabricDescriptorStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.NOCStruct:
+	case []opcredsdef.NOCStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller
 
@@ -11,27 +11,19 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 )
 
-// otaHandoffs are the update manager's NodeDeleted calls the node
-// observers handed to goroutines (ota.go observeOTA, decision 219). Close waits for
-// each, within its ctx, until its NodeDeleted returned — the only release.
-// Since C-17 NodeDeleted reports no event for the deleted node — its
-// queued update ends silently (#forgetPeer,
-// SoftwareUpdateManager.ts:312-342 at db91886c) — but its queue run may
-// still report another node's update failed (a stalled update whose
-// consent is gone, reset at that run): that callback runs on the
-// hand-off goroutine, and it releases no hand-off — not even the other
-// node's, whose own NodeDeleted may still be running (review II,
-// R2-C2-conc-2301). A host that calls Close from it, or blocks in it,
-// waits for this hand-off until Close's ctx ends (the class of
-// R2-P6-conc-2301 and -err-2317). That bound is kept rather than
-// releasing the hand-off before NodeDeleted: released first, Close could
-// return while the manager still changes its state for the deleted node.
+// otaHandoffs count the update manager's NodeDeleted calls that the node observers
+// handed to goroutines (ota.go observeOTA, decision 219). Close waits for them, within
+// its ctx: released earlier, it could return while the manager still changes its state
+// for a deleted node (review II, R2-C2-conc-2301).
+//
+// A NodeDeleted reports nothing for its own node, but its queue run may report
+// another node's update failed. A host that calls Close from that report, or blocks in
+// it, waits for the call it stands in until Close's ctx ends.
 type otaHandoffs struct {
-	mu      sync.Mutex
-	closed  bool
-	pending map[client.PeerAddress][]*otaHandoff // per peer, in hand-off order
-	open    int                                  // hand-offs not yet released
-	idle    chan struct{}                        // closed when open reaches 0 while Close waits
+	mu     sync.Mutex
+	closed bool
+	open   int           // calls that have not returned
+	idle   chan struct{} // closed when open reaches 0 while Close waits
 
 	// lastPeers holds, per node id, the address that node's observers hand
 	// NodeDeleted (ota.go observeOTA): set by every observer that saw the node
@@ -65,42 +57,21 @@ func (h *otaHandoffs) seed(id string, p client.PeerAddress) {
 	h.cell(id).CompareAndSwap(nil, &p)
 }
 
-// otaHandoff is one NodeDeleted call; released once it returned or
-// reached a host callback of its peer.
-type otaHandoff struct{ released bool }
-
-// start registers a hand-off for p; nil once Close began.
-func (h *otaHandoffs) start(p client.PeerAddress) *otaHandoff {
+// start counts a call; false once Close began, and the call is not made.
+func (h *otaHandoffs) start() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
-		return nil
+		return false
 	}
-	if h.pending == nil {
-		h.pending = map[client.PeerAddress][]*otaHandoff{}
-	}
-	o := &otaHandoff{}
-	h.pending[p] = append(h.pending[p], o)
 	h.open++
-	return o
+	return true
 }
 
-// release releases o; the caller holds h.mu.
-func (h *otaHandoffs) releaseLocked(p client.PeerAddress, o *otaHandoff) {
-	if o.released {
-		return
-	}
-	o.released = true
-	list := h.pending[p]
-	for i, x := range list {
-		if x == o {
-			h.pending[p] = append(list[:i:i], list[i+1:]...)
-			break
-		}
-	}
-	if len(h.pending[p]) == 0 {
-		delete(h.pending, p)
-	}
+// done notes that a call returned.
+func (h *otaHandoffs) done() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.open--
 	if h.open == 0 && h.idle != nil {
 		close(h.idle)
@@ -108,15 +79,8 @@ func (h *otaHandoffs) releaseLocked(p client.PeerAddress, o *otaHandoff) {
 	}
 }
 
-// done releases o: its NodeDeleted returned.
-func (h *otaHandoffs) done(p client.PeerAddress, o *otaHandoff) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.releaseLocked(p, o)
-}
-
-// close refuses further hand-offs and waits, within ctx, until every one
-// was released.
+// close refuses further hand-offs and waits, within ctx, until every call
+// returned.
 func (h *otaHandoffs) close(ctx context.Context) {
 	h.mu.Lock()
 	h.closed = true

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package light provides standalone Matter cluster-server implementations
 // for light device types (OnOffLight, DimmableLight, ColorTemperatureLight,
@@ -8,7 +8,7 @@
 // endpoint assembler can attach them without knowing the device-specific
 // model types.
 //
-// The [ColorControlServer] is a port of matter.js ColorControlServer
+// The [ColorControlServer] has the behaviour of matter.js ColorControlServer
 // (packages/node/src/behaviors/color-control/ColorControlServer.ts) built on
 // the generated ColorControl definition (cluster/spec/colorcontrol, ADR
 // 0013). The host declares the features it serves at construction
@@ -114,9 +114,9 @@ type Config struct {
 	// application to set (ColorControlOverrides.ts); its default
 	// EnhancedColorMode is XY.
 	InitialColorMode *ccdef.EnhancedColorModeEnum
-	// InitialX and InitialY are the starting CurrentX / CurrentY; both
-	// zero is matter.js's default, 24939 / 24701 (ColorControlServer.ts
-	// State, "the default values specified prior to Matter 1.4.2").
+	// InitialX and InitialY are the starting CurrentX / CurrentY; both zero
+	// is matter.js's default, 24939 / 24701 (ColorControlServer.ts State),
+	// which is that of the revisions before Matter 1.4.2.
 	InitialX, InitialY uint16
 	// InitialHue, InitialSaturation and InitialEnhancedHue are the starting
 	// CurrentHue, CurrentSaturation and EnhancedCurrentHue (matter.js
@@ -127,7 +127,7 @@ type Config struct {
 	// Primary6Intensity serve them, and NumberOfPrimaries reads their
 	// count, null without any — the count connectedhomeip derives from
 	// the table the application supplies (ColorControlCluster.cpp:178-191
-	// at 6170af84).
+	// at 043d5633).
 	Primaries []Chromaticity
 	// WhitePoint is the light's white point (WhitePointX, WhitePointY);
 	// nil serves neither.
@@ -281,8 +281,15 @@ func (st colorState) color() ccdef.Color {
 	}
 }
 
+// quietAttribute is the throttle of one "Q" attribute and the
+// contract.Origin of the attribute's last change, for the throttle's report.
+type quietAttribute struct {
+	cluster.Quieter
+	origin atomic.Uint32
+}
+
 // ColorControlServer is the ColorControl cluster server (cluster 0x0300),
-// a port of matter.js ColorControlServer for the features it is configured
+// with the behaviour of matter.js ColorControlServer for the features it is configured
 // with. It holds the colour state in-process and, when sinks are wired
 // ([ColorControlServer.SetWriter], [ColorControlServer.SetColorWriter]),
 // pushes every value it applies down to the device. Without a sink the
@@ -316,12 +323,9 @@ type ColorControlServer struct {
 	// from commands and from transition steps.
 	commit sync.Mutex
 	// changes and quiet report the attributes the server changes; quiet
-	// holds a quieter per "Q" attribute.
+	// holds the throttle of each "Q" attribute.
 	changes cluster.AttributeChanges
-	// cause is the contract.Origin of the last colour change, for the
-	// quieters' reports of it.
-	cause atomic.Uint32
-	quiet map[datatype.AttributeID]*cluster.Quieter
+	quiet   map[datatype.AttributeID]*quietAttribute
 
 	// mu guards everything below: commands, the transition's steps and
 	// subscription reports reach the server from different goroutines.
@@ -396,7 +400,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 		// live (matter.js extended-color-light.ts alters remainingTime to
 		// not optional). The supplied colour points are served, as
 		// connectedhomeip lists a descriptor only when the application
-		// supplies it (ColorControlCluster.cpp:1780-1806 at 6170af84).
+		// supplies it (ColorControlCluster.cpp:1780-1806 at 043d5633).
 		Attributes: append([]datatype.AttributeID{ccdef.AttrRemainingTime}, slices.Sorted(maps.Keys(points))...),
 	})
 	if err != nil {
@@ -411,7 +415,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 	s.st = colorState{
 		// Cropped to the range the server works in, an unset physical
 		// bound read as matter.js reads it (#cropColorTemperature,
-		// ColorControlServer.ts:1790-1796 at db91886c).
+		// ColorControlServer.ts:1930-1936 at effbe2151).
 		mireds:      min(max(cfg.InitialMireds, s.minimumMireds()), s.maximumMireds()),
 		x:           cfg.InitialX,
 		y:           cfg.InitialY,
@@ -442,31 +446,33 @@ func New(cfg Config) (*ColorControlServer, error) {
 		s.initializeColorTemperature()
 	}
 
-	s.quiet = map[datatype.AttributeID]*cluster.Quieter{}
+	s.quiet = map[datatype.AttributeID]*quietAttribute{}
 	for _, id := range quietAttributes {
-		s.quiet[id] = &cluster.Quieter{Report: func(ctx context.Context) { s.changes.ReportFrom(ctx, contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
+		q := &quietAttribute{}
+		q.Quieter = cluster.Quieter{Report: func(ctx context.Context) { s.changes.ReportFrom(ctx, contract.Origin(q.origin.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
+		s.quiet[id] = q
 	}
 	s.engine = transition.New(transition.Config{
 		Manage:       cfg.ManageTransitions,
 		StepInterval: cfg.TransitionStepInterval,
 		Clock:        cfg.Clock,
-		Properties: map[string]transition.Property{
-			propHue:              {Min: minHueValue, Max: maxHueValue, Cyclic: true},
-			propEnhancedHue:      {Min: minHueValue, Max: maxEnhancedHueValue, Cyclic: true},
-			propSaturation:       {Min: minSaturationValue, Max: maxSaturationValue},
-			propColorTemperature: {Min: float64(s.minimumMireds()), Max: float64(s.maximumMireds())},
-			propX:                {Min: minCIEXYValue, Max: maxCIEXYValue},
-			propY:                {Min: minCIEXYValue, Max: maxCIEXYValue},
+		Properties: []transition.Property{
+			{Attribute: ccdef.AttrCurrentHue, Min: minHueValue, Max: maxHueValue, Cyclic: true},
+			{Attribute: ccdef.AttrEnhancedCurrentHue, Min: minHueValue, Max: maxEnhancedHueValue, Cyclic: true},
+			{Attribute: ccdef.AttrCurrentSaturation, Min: minSaturationValue, Max: maxSaturationValue},
+			{Attribute: ccdef.AttrColorTemperatureMireds, Min: float64(s.minimumMireds()), Max: float64(s.maximumMireds())},
+			{Attribute: ccdef.AttrCurrentX, Min: minCIEXYValue, Max: maxCIEXYValue},
+			{Attribute: ccdef.AttrCurrentY, Min: minCIEXYValue, Max: maxCIEXYValue},
 		},
-		Read: func(name string) (float64, bool) {
+		Read: func(attr datatype.AttributeID) (float64, bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			return s.st.property(name)
+			return s.st.property(attr)
 		},
 		Apply:                s.applyChanges,
 		RemainingTimeChanged: func() { s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, ccdef.AttrRemainingTime) },
-		Settled: func(name string) {
-			if q := s.quiet[propAttribute[name]]; q != nil {
+		Settled: func(attr datatype.AttributeID) {
+			if q := s.quiet[attr]; q != nil {
 				q.EmitNow()
 			}
 		},
@@ -476,9 +482,9 @@ func New(cfg Config) (*ColorControlServer, error) {
 
 // initializeColorTemperature applies StartUpColorTemperatureMireds at
 // construction. Mirrors matter.js
-// packages/node/src/behaviors/color-control/ColorControlServer.ts:376-393
-// at db91886c (initializeColorTemperature, run with the CT feature,
-// :364-366): not after a software update, not on an endpoint an
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:425-443
+// at effbe2151 (initializeColorTemperature, run with the CT feature,
+// :413-415): not after a software update, not on an endpoint an
 // Aggregator owns; a non-null value, cropped to the physical range
 // (#cropColorTemperature), that differs from the cropped current value sets
 // ColorMode and EnhancedColorMode to ColorTemperatureMireds and
@@ -745,7 +751,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	// A change is reported to the server's listeners, as matter.js emits
 	// <attribute>$Changed when the write commits (#noteIfChanged queues it,
 	// Datasource.ts:1702-1708, and postCommit emits it, :1510-1525, at
-	// db91886c).
+	// effbe2151).
 	if changed {
 		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
 	}
@@ -831,10 +837,10 @@ func (s *ColorControlServer) SetScenes(sc onoff.Scenes) {
 func (s *ColorControlServer) MatterInvalidatesScenes() bool { return s.scenes.Load() != nil }
 
 // invalidateScenes is matter.js #invalidateScenes
-// (packages/node/src/behaviors/color-control/ColorControlServer.ts:1913-1916
-// at db91886c), called by MoveToSaturation (:597), MoveToHueAndSaturation
-// (:732), MoveToColor (:779), EnhancedMoveToHueAndSaturation (:1079) and
-// ColorLoopSet (:1145), each after #optionsAllowExecution.
+// (packages/node/src/behaviors/color-control/ColorControlServer.ts:2069-2071
+// at effbe2151), called by MoveToSaturation (:664), MoveToHueAndSaturation
+// (:792), MoveToColor (:839), EnhancedMoveToHueAndSaturation (:1110) and
+// ColorLoopSet (:1175), each after #optionsAllowExecution.
 func (s *ColorControlServer) invalidateScenes() {
 	if r := s.scenes.Load(); r != nil {
 		r.sc.MakeAllFabricSceneInfoEntriesInvalid()

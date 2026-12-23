@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package dcl
 
@@ -16,7 +16,7 @@ import (
 )
 
 // Kind is the kind of a trust-store entry — DclCertificateService.
-// CertificateKind (DclCertificateService.ts:2089).
+// CertificateKind (DclCertificateService.ts:2206).
 type Kind string
 
 // The kinds.
@@ -32,7 +32,7 @@ type trustCert = dclcert.Cert
 // requiredExtensions, authorityKeyIdentifier required unless paa.
 func parseCert(der []byte, paa bool) (*trustCert, error) { return dclcert.Parse(der, paa) }
 
-// parseTrustStoreCertificate is DclCertificateService.ts:48-52: a PAA as
+// parseTrustStoreCertificate is DclCertificateService.ts:57-61: a PAA as
 // Paa.fromAsn1, a CD signer as Certificate.parseAsn1Certificate with the
 // required extensions.
 func parseTrustStoreCertificate(der []byte, kind Kind) (*trustCert, error) {

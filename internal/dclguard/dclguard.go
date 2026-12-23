@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 // Package dclguard holds what the ledger client in package dcl and the
 // commissioner's downloads in controller/dcl share about the destination

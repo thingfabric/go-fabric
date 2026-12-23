@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Apache-2.0.
 
 package groups
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
-// 862ad75f: the privacy-enhanced packet truncated below the MIC length. The
+// effbe2151 (:171-175): the privacy-enhanced packet truncated below the MIC length. The
 // Go subject is the group decode (tryDecrypt), where the privacy region is
-// unmasked; the rest of the file is ported in transport/message.
+// unmasked; the rest of the file is ported in transport/message. The packet
+// is connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:317-318
+// at 043d5633, cut to 26 bytes.
 
 import (
 	"encoding/hex"

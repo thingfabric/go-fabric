@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridgetest
 
@@ -46,7 +46,7 @@ const (
 	DefaultAdminVendorID datatype.VendorID = 0xFFF1
 
 	// DefaultFailSafeSeconds is chip's kDefaultFailsafeTimeout
-	// (connectedhomeip src/controller/CommissioningDelegate.h:208).
+	// (connectedhomeip src/controller/CommissioningDelegate.h:214).
 	DefaultFailSafeSeconds uint16 = 60
 
 	// defaultTimeout bounds an Accept or a NextReport whose context
@@ -89,7 +89,7 @@ type Options struct {
 	CAT []uint32
 	// DeviceCAT are the CASE Authenticated Tags the commissioner puts into
 	// the device's NOC (matter.js CaseSessionCatsTest.ts "with CATs in the
-	// device NOC" at db91886c); nil for none, the usual device.
+	// device NOC" at effbe2151); nil for none, the usual device.
 	DeviceCAT []uint32
 	// AdminSubject has no effect: AddNOC's CaseAdminSubject is
 	// ControllerNodeID, the fabric's root node id, as matter.js's
@@ -350,11 +350,12 @@ func (c *Commissioner) ResolveOperational(_ context.Context, compressedFabricID 
 // The flow is controller/commissioner's, matter.js's
 // ControllerCommissioningFlow for an on-network device: PASE, ArmFailSafe,
 // the regulatory configuration (the device's LocationCapability, country
-// "XX"), device attestation against the CSA test trust store (the zero
-// policy: a finding is logged, not fatal), the CSR, AddTrustedRootCertificate,
-// AddNOC, then CASE to the operational record and CommissioningComplete
-// over it. Its own budgets bound it; ctx may bound it further. A failed
-// handshake wraps [ErrHandshake].
+// "XX"), device attestation against the CSA test trust store, the CSR,
+// AddTrustedRootCertificate, AddNOC, then CASE to the operational record and
+// CommissioningComplete over it. It accepts a device whose attestation has
+// findings, as a test certificate has (attestation.AcceptUnjudged). Its own
+// budgets bound it; ctx may bound it further. A failed handshake wraps
+// [ErrHandshake].
 func (c *Commissioner) Commission(ctx context.Context) (*Session, error) {
 	addr, err := c.commissionableAddr()
 	if err != nil {
@@ -363,7 +364,7 @@ func (c *Commissioner) Commission(ctx context.Context) (*Session, error) {
 	c.feedOperational()
 	res, err := c.com.Commission(ctx, commissioner.Options{
 		Fabric: c.fabric, Passcode: c.opts.Passcode, NodeID: c.opts.NodeID, CATs: c.opts.DeviceCAT, Addresses: []*net.UDPAddr{addr},
-		Logger: slog.New(slog.DiscardHandler),
+		Logger: slog.New(slog.DiscardHandler), OnAttestationFailure: attestation.Policy{On: attestation.AcceptUnjudged},
 	})
 	if err != nil {
 		if handshakeFailure(err) {
@@ -517,6 +518,20 @@ func (c *Commissioner) ResolveSigma1Destination(destinationID [32]byte, initiato
 	}
 	return f.Identity, f.Verifier, true
 }
+
+// ResolveFabricIndex implements [sigma.IdentityResolver]: the controller
+// identity of the fabric a resumption record names.
+func (c *Commissioner) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	f, ok := identityFabrics{c}.FabricByIndex(fabricIndex)
+	if !ok || f.Identity == nil {
+		return nil, nil, false
+	}
+	return f.Identity, f.Verifier, true
+}
+
+// CommitResolution implements [sigma.IdentityResolver]; the commissioner
+// keeps nothing of a resolution.
+func (*Commissioner) CommitResolution() {}
 
 // identityFabrics is the CASE responder's fabric resolver: every
 // controller identity the commissioner minted, so a device reaches any

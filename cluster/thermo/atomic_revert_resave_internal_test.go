@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package thermo
 
@@ -62,10 +62,10 @@ func TestRevertedPresetsReachTheStoreAfterAFailedRestore(t *testing.T) {
 	ports.armed = true
 	ports.mu.Unlock()
 	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
-	atomicAs(t, s, atomicBeginWrite, both)
+	atomicAs(t, s, tdef.AtomicRequestTypeBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, append(s.Presets(), newUnoccupiedPreset()))
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(360)})
-	atomicAs(t, s, atomicCommitWrite, both)
+	atomicAs(t, s, tdef.AtomicRequestTypeCommitWrite, both)
 	if got := s.Presets(); len(got) != len(before) {
 		t.Fatalf("presets %d after the refused commit, want the %d before it", len(got), len(before))
 	}

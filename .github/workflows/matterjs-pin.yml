@@ -1,6 +1,6 @@
 name: matter.js pin
 
-# This module is a semantic port of matter.js pinned at one commit:
+# This module follows matter.js as its reference implementation, pinned at one commit:
 # parity/schema.json records it as matter.sourceCommit, and every parity test
 # plus the generated schema/ package is true against that revision and no
 # other. Nothing in the repository can see the pin expire — the schema parity
@@ -129,4 +129,53 @@ jobs:
             # One annotation per finding, so the red run names the rows.
             grep '^aheadcheck: ' "${RUNNER_TEMP}/ahead-check.log" | sed 's/^/::error::/' || true
           fi
+          exit "$rc"
+
+  # script/headercheck holds the text and the structure this module has in
+  # common with matter.js, matterjs-server and connectedhomeip at their pins.
+  # This job measures them at the default branches: a source can take words
+  # this module has, or a file come closer to one here, and the next lift then
+  # finds it. A finding names the file; the pins are the contract, so nothing
+  # waits for this job.
+  upstream-text:
+    name: text and structure at the sources' heads
+    runs-on: ubuntu-latest
+    needs: pin-distance
+    if: ${{ !cancelled() }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Depth 1 and sparse on what the check reads, as ci.yml's cite-check job.
+      - name: clone the three sources at their heads
+        run: |
+          clone() {
+            git clone -q --depth 1 --filter=blob:none --no-checkout "https://github.com/$1.git" "$2"
+            git -C "$2" sparse-checkout set "${@:3}"
+            git -C "$2" checkout -q
+          }
+          clone matter-js/matter.js "${RUNNER_TEMP}/matter.js" examples packages support
+          clone matter-js/matterjs-server "${RUNNER_TEMP}/matterjs-server" packages/ws-controller packages/ws-client
+          clone project-chip/connectedhomeip "${RUNNER_TEMP}/connectedhomeip" src examples
+      # Exit 1 is a finding, 2 a check that could not run; both are red.
+      - name: measure at the heads
+        run: |
+          set +e
+          make header-upstream UPSTREAM_REF=HEAD MATTERJS_DIR="${RUNNER_TEMP}/matter.js" \
+            MATTERJS_SERVER_DIR="${RUNNER_TEMP}/matterjs-server" CHIP_ROOT="${RUNNER_TEMP}/connectedhomeip" \
+            > "${RUNNER_TEMP}/upstream.log" 2>&1
+          rc=$?
+          set -e
+          cat "${RUNNER_TEMP}/upstream.log"
+          {
+            echo "### Text and structure at the sources' heads"
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/upstream.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"

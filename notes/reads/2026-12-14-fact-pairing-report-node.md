@@ -39,7 +39,7 @@ Each row: what the reference device stacks observe there, and what the recorder 
 
 | Point | matter.js | chip | Record |
 | --- | --- | --- | --- |
-| Open | `DC.ts:213-259` (`#open`), `:269-301` (`#openWindow`: enters commissioning mode, starts the window timer). Basic with the node's own passcode `:129-136`; enhanced with an administrator's verifier `:108-119`. Own window lasts 15 min with a fabric, else `advertisementWindow` or the 48 h maximum `:344-349`. | `CWM:258-272` (`OpenCommissioningWindow`: refuses unless the fail-safe is fully disarmed `:263`), `:332-359` basic, `:373-410` enhanced; delegate `OnCommissioningWindowOpened` `:545-548`. A window opened through the cluster is DNS-SD only (`:361-365` basic, `:377-379` enhanced: "commissioned into subsequent fabrics using the operational network only"). | who opened (node / administrator fabric + vendor), kind (basic/enhanced), duration, transports advertised. |
+| Open | `DC.ts:213-259` (`#open`), `:269-301` (`#openWindow`: enters commissioning mode, starts the window timer). Basic with the node's own passcode `:129-136`; enhanced with an administrator's verifier `:108-119`. Own window lasts 15 min with a fabric, else `advertisementWindow` or the 48 h maximum `:344-349`. | `CWM:258-272` (`OpenCommissioningWindow`: refuses unless the fail-safe is fully disarmed `:263`), `:332-359` basic, `:373-410` enhanced; delegate `OnCommissioningWindowOpened` `:545-548`. A window opened through the cluster is DNS-SD only (`:361-365` basic, `:377-379` enhanced: a further fabric commissions over the operational network alone). | who opened (node / administrator fabric + vendor), kind (basic/enhanced), duration, transports advertised. |
 | Refused open | AdministratorCommissioning `Busy` while the fail-safe is armed or an administrator window is open or pending (`node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:216-224`). | `Busy` on either condition (`app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53-55`, `:93-94`). | the refusal and its reason. |
 | Close — five reasons | (1) window timer `DC.ts:294-296`; (2) 20 failed attempts `:191-198`; (3) commissioned `:164` → `endCommissioning` `:354-359`; (4) RevokeCommissioning (`AdministratorCommissioningServer.ts:134-161`); (5) node close `DC.ts:361-375`; plus (6) replaced by an administrator `:238-240`. All run through one `#closeWindow` `:318-334` that logs "No longer commissioning" with **no reason**. | (1) `HandleCommissioningWindowTimeout` `CWM:616-621`; (2) attempt limit `:169-191`; (3) `kCommissioningComplete` `:67-83`; (4) `CloseCommissioningWindow` from RevokeCommissioning (`AdministratorCommissioningLogic.cpp:113-121`); (5) `Shutdown` `:114-121`. All end in `Cleanup`/`ResetState` `:123-152`; the delegate gets `OnCommissioningWindowClosed` `:598-601` without a reason. | **the reason** — neither stack keeps it. Hook at each caller, not at the common close. |
 
@@ -159,7 +159,7 @@ the one field of that request the report may keep.
 ### 1.6 CASE on the new fabric and the first subscription
 
 - Sigma1: matter.js `CS.ts:104-148`; no fabric for the destination id → StatusReport NoSharedTrustRoots
-  `:90-92`; any other failure → InvalidParam `:94-96`, skipped when the exchange is closing or a send is
+  `:90-92`; any other failure → InvalidParam `:94-96`, skipped on a closing exchange or while a send is
   unacked `:86-88`. chip `protocols/secure_channel/CASESession.cpp:888-943` (NoSharedRoot `:934-937`,
   InvalidParam `:939-942`); a second Sigma1 during a handshake gets **Busy** with a wait time
   (`protocols/secure_channel/CASEServer.cpp:85-127`) — matter.js has no such answer.
@@ -215,8 +215,8 @@ the one field of that request the report may keep.
 | Response | on the C2 subscribe (`Bleno.ts:288-327`). | on the subscribe (`BEP:202-253`). |
 | Handshake timeout | 15 s from the request to the subscribe (`Bleno.ts:148`, `:413-416`; `BleConsts.ts:56`). | 15 s (`BEP:1047-1048`, `:1333-1341`; `BleConfig.h:215`). |
 
-matter.js tolerates a segment up to 3 bytes over the negotiated size with the source comment "Apple
-seems to interpret the ATT_MTU as the maximum size of a single ATT packet" (`BSH.ts:241-252`) — the
+matter.js tolerates a segment up to 3 bytes over the negotiated size with a source comment that ascribes
+it to Apple's reading of ATT_MTU (`BSH.ts:241-252`) — the
 only ecosystem-named BLE behaviour in either tree.
 
 Record: the request (versions, MTU, window), the link MTU, the response, time from connect to
@@ -260,8 +260,8 @@ chip has typed reasons (`ble/BleError.h:58-300`); matter.js has **one untyped `c
   (`protocol/src/protocol/DeviceAdvertiser.ts:152-161`).
 - The commissioner side that shapes what we see: matter.js re-arms the fail-safe every 25 s while on
   BLE (`CCF.ts:308`, `:951-960`) and, before ConnectNetwork, arms it to ConnectMaxTime + 5 min whenever
-  BLE is in play, "because some devices report concurrent support but behave non-concurrent in
-  practice" (`CCF.ts:1005-1024`, `:311`); chip arms once more before the enable step
+  BLE is in play, against devices that claim
+  concurrent connection and do not have it (`CCF.ts:1005-1024`, `:311`); chip arms once more before the enable step
   (`controller/AutoCommissioner.cpp:608-616`).
 - Record: time of ConnectNetwork, time the interface got its first usable IPv6 address, time
   operational advertising started, time BLE closed and why, time of the first Sigma1.
@@ -389,9 +389,8 @@ RevokeCommissioning, node shutdown and a restart are ends of their own in every 
 (responsibility none), with the cause — never one of the controller codes.
 
 **Ecosystem-typical flows.** The trees name ecosystems in exactly three places relevant here, none
-of which distinguishes a commissioning *flow*: the ATT-MTU tolerance attributed to Apple (§2.2); "a
-popular commissioner is passing a null SSID" in ScanNetworks on Thread, unnamed (`NCC:351-354`); and
-"some devices report concurrent support but behave non-concurrent" (`CCF.ts:1007-1008`, about
+of which distinguishes a commissioning *flow*: the ATT-MTU tolerance attributed to Apple (§2.2); a commissioner, unnamed, that sends a null SSID in ScanNetworks on Thread (`NCC:351-354`); and
+devices that claim the concurrent flow and do not keep to it (`CCF.ts:1007-1008`, about
 devices). **How Apple Home, Google Home or Alexa order their commands, how long they arm the
 fail-safe, whether they disarm on a user "cancel", or what they do after a failed attestation is not
 in the trees.** The only readable commissioner behaviours are matter.js's and chip's (earlier note

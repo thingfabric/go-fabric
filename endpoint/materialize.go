@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package endpoint
 
@@ -25,7 +25,7 @@ import (
 )
 
 // matterDeviceTypeBridgedNode is the Matter Device Type ID for the
-// BridgedNode auxiliary type per Matter Application Cluster Spec §1.4.
+// BridgedNode auxiliary type per Matter Device Library §2.5.
 // Every bridged endpoint's DeviceTypeList must include this entry in
 // addition to the device's primary type so Apple Home / Google Home
 // recognise the endpoint as part of a Matter Bridge — without it,
@@ -157,7 +157,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// identifier reaches the wire (review E17, finding 128, W2-D5a; review
 	// II, R2-P5-apidev-02, decision 143). Mirrors matter.js, whose
 	// bridged server backfills uniqueId alone
-	// (BridgedDeviceBasicInformationServer.ts:39-45 at db91886c), ProductName
+	// (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151), ProductName
 	// and ProductLabel are optional ("O", bridged-device-basic-information.element.ts:28,
 	// :39), and validateBasicInfoAttributes sets nothing
 	// (basic-information-validators.ts:29-57).
@@ -176,7 +176,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// topology and holds its state: Reachable, the NodeLabel, the
 	// ConfigurationVersion (review E17, finding 133). Mirrors matter.js,
 	// where reachable is the bridged server's state, default true
-	// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). Reachable follows the
+	// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151). Reachable follows the
 	// source's availability probe, read on every materialisation: a
 	// change is set on the server, which emits ReachableChanged itself
 	// (:37, :100-102), so a source that dies stops advertising
@@ -354,9 +354,19 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 	})
 }
 
+// UniqueID is the UniqueID the bridged endpoint s describes serves on an
+// assembler with salt ([Config.UniqueIDSalt]): the one s states, salt or
+// not, else the hash of its StableKey.
+func (s *Spec) UniqueID(salt [16]byte) string {
+	if stated := s.BridgedBasicInformation.UniqueId; stated != nil {
+		return *stated
+	}
+	return uniqueIDSalted(salt, s.StableKey)
+}
+
 // uniqueIDSalted derives a stable 32-character hex string from the
 // endpoint's source key under salt: the first 16 bytes of SHA-256(salt ‖
-// "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.20 requires a
+// "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.3 requires a
 // persistent, per-device identifier; Apple Home's HAP service mapper
 // additionally requires distinct UniqueID values across bridged endpoints —
 // duplicate fingerprints make the mapper collapse the topology into a
@@ -508,7 +518,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 		case *mattercore.Groups:
 			c.SetScenes(state)
 		case onoff.ScenesSetter:
-			// The OnOff server's scene paths (OnOffServer.ts:97-122,
+			// The OnOff server's scene paths (OnOffServer.ts:98-123,
 			// :159-184) reach the endpoint's ScenesManagement, as
 			// matter.js's agent.maybeGet(ScenesManagementServer) does.
 			c.SetScenes(srv)
@@ -518,70 +528,20 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 }
 
 // bridgedDescription is the BridgedDeviceBasicInformation description of
-// an endpoint with key, the host's vendorName, what the host stated and its
-// friendlyName, its written labels stored through save: the attributes the
-// host stated and nothing the module derives, and the UniqueID of key
-// under salt.
+// an endpoint with key: what the host stated, with vendorName and
+// friendlyName where stated has no VendorName and NodeLabel of its own, its
+// written labels stored through save. Of the module's own it holds only the
+// UniqueID that is served where none is stated, the hash of key under salt.
 func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
-	cfg := mattercore.BridgedConfig{
-		Logger:          logger,
-		VendorName:      vendorName,
-		NodeLabel:       truncateLabel(friendlyName),
-		NodeLabelStated: stated.NodeLabel != nil,
-		SaveNodeLabel:   save,
-		UniqueID:        uniqueIDSalted(salt, key),
+	if stated.VendorName == nil && vendorName != "" {
+		stated.VendorName = &vendorName
 	}
-	applyStatedBridgedInfo(&cfg, stated)
-	return cfg
-}
-
-// applyStatedBridgedInfo copies the attributes the host stated onto cfg
-// (R2-P5-apidev-02, W2-D5a).
-func applyStatedBridgedInfo(cfg *mattercore.BridgedConfig, st bdbidef.Patch) {
-	if st.VendorName != nil {
-		// Served as stated, as every stated value is: device.New refuses
-		// one beyond the attribute's constraint rather than the assembler
-		// cutting it (R2-P6-wire-2502, decision 201).
-		cfg.VendorName = *st.VendorName
-	}
-	if st.VendorId != nil {
-		cfg.VendorID = *st.VendorId
-	}
-	if st.ProductName != nil {
-		cfg.ProductName = *st.ProductName
-	}
-	if st.ProductId != nil {
-		cfg.ProductID = *st.ProductId
-	}
-	if st.ProductLabel != nil {
-		cfg.ProductLabel = *st.ProductLabel
-	}
-	if st.SerialNumber != nil {
-		cfg.SerialNumber = *st.SerialNumber
-	}
-	if st.HardwareVersion != nil {
-		cfg.HardwareVersion = *st.HardwareVersion
-	}
-	if st.HardwareVersionString != nil {
-		cfg.HardwareVersionStr = *st.HardwareVersionString
-	}
-	if st.SoftwareVersion != nil {
-		cfg.SoftwareVersion = *st.SoftwareVersion
-	}
-	if st.SoftwareVersionString != nil {
-		cfg.SoftwareVersionStr = *st.SoftwareVersionString
-	}
-	if st.ManufacturingDate != nil {
-		cfg.ManufacturingDate = *st.ManufacturingDate
-	}
-	if st.PartNumber != nil {
-		cfg.PartNumber = *st.PartNumber
-	}
-	if st.ProductUrl != nil {
-		cfg.ProductURL = *st.ProductUrl
-	}
-	if st.ProductAppearance != nil {
-		cfg.ProductAppearance = st.ProductAppearance
+	return mattercore.BridgedConfig{
+		Stated:        stated,
+		UniqueID:      uniqueIDSalted(salt, key),
+		NodeLabel:     truncateLabel(friendlyName),
+		SaveNodeLabel: save,
+		Logger:        logger,
 	}
 }
 

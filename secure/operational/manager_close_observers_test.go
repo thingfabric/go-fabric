@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational_test
 
@@ -121,7 +121,7 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 	for _, p := range paths {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
-			m, _ := newTestManager()
+			m := operational.NewManager()
 			clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 			m.SetClock(clk)
 			var log closeLog
@@ -170,7 +170,7 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 func TestOnSessionClosePanickingObserverLeavesTheCloseComplete(t *testing.T) {
 	t.Parallel()
 	keys := testKeys()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	var log closeLog
 	m.OnSessionClose(log.observer("a"))
 	m.OnSessionClose(func(datatype.SessionID) { panic("observer") })
@@ -202,7 +202,7 @@ func TestOnSessionClosePanickingObserverLeavesTheCloseComplete(t *testing.T) {
 func TestOnSessionCloseObserverMayCallBackIntoTheManager(t *testing.T) {
 	t.Parallel()
 	keys := testKeys()
-	m, _ := newTestManager()
+	m := operational.NewManager()
 	e1, err := openSigmaFresh(m, 1, 0x10, 0x20, keys)
 	if err != nil {
 		t.Fatal(err)

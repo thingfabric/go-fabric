@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package device
 
@@ -48,7 +48,7 @@ func (fakeLevel) StopWithOnOff(context.Context, lvldef.StopWithOnOffRequest) err
 // TestALevelSourceServesTheSelection: a declared LevelSource gets the
 // module's LevelControl server with the device type's selection — none
 // for a Speaker: matter.js's LevelControlServer is .with() with no
-// features, a selection of none (ClusterBehaviorType.ts:75-76)
+// features, a selection of none (ClusterBehaviorType.ts:64-66)
 // (LevelControlServer.ts:865) — not the generated server a FeatureMap
 // mismatch would leave behind.
 func TestALevelSourceServesTheSelection(t *testing.T) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package operational
 
@@ -20,7 +20,7 @@ import (
 func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	m.SetClock(clk)
 	const (
 		fabric = uint8(1)

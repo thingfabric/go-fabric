@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package controller_test
 
@@ -36,7 +36,7 @@ func silenceAfterPASE(site *fabrictest.Site) func(context.Context, controller.Pa
 // the bound passed: the flow returns the cancel's reason, here
 // context.DeadlineExceeded (commissioner flow.go, cancelError; matter.js
 // rejects with the cancel's reason, ControllerCommissioningFlow.ts:486 at
-// db91886c). Without the bound the step ends when its exchange gives up,
+// effbe2151). Without the bound the step ends when its exchange gives up,
 // "peer is no longer responding" (measured on the site), which is not it.
 // The end's time on the site's clock is no measure: the failed step is
 // reported after the fail-safe's expiry (expireFailsafe before the
@@ -61,7 +61,7 @@ func TestPairDiscoveredCommissionTimeout(t *testing.T) {
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(), CommissionTimeout: commissionBound, Progress: hook,
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: hook,
 		})
 		return err
 	})
@@ -84,7 +84,7 @@ func TestPairCommissionTimeoutBoundsEachAttempt(t *testing.T) {
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(), CommissionTimeout: commissionBound, Progress: hook,
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: hook,
 		})
 		return err
 	})

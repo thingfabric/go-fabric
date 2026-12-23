@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package mdns
 
@@ -50,7 +50,7 @@ func (h logRecorder) at(level slog.Level) []string {
 }
 
 // TestMdnsServerTransportNotices ports the remaining cases of matter.js
-// packages/protocol/test/mdns/MdnsServerTransportTest.ts at db91886c by
+// packages/protocol/test/mdns/MdnsServerTransportTest.ts at effbe2151 by
 // meaning, on the fake wire: the once-per-outage notice of a missed
 // multicast — Info here, matter.js's logger.notice — the deferred answer of
 // the one-second rule, the per-datagram reach of a split message, a send
@@ -61,7 +61,7 @@ func (h logRecorder) at(level slog.Level) []string {
 func TestMdnsServerTransportNotices(t *testing.T) {
 	t.Parallel()
 	controller := &net.UDPAddr{IP: net.ParseIP("192.168.200.2"), Port: 5353}
-	failAll := func(*dns.Msg) reach { return reachFailed }
+	failAll := func(*dns.Msg) Reach { return ReachFailed }
 	fixture := func(t *testing.T) (*Responder, *fakeWire, *fakeClock, logRecorder) {
 		t.Helper()
 		r, w, clk := newGoodbyeFixture(t)
@@ -69,7 +69,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		r.SetLogger(slog.New(logs))
 		return r, w, clk, logs
 	}
-	// query is the test's query (:197-203): the question, then 200 ms.
+	// query is the test's query (MdnsServerTransportTest.ts:198-204): the question, then 200 ms.
 	query := func(r *Responder, clk *fakeClock, name string, qu bool, qtype uint16) {
 		pkt, _ := queryMsg([]dns.Question{question(name, qtype, qu)}).Pack()
 		r.receive(pkt, 1, controller)
@@ -84,7 +84,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		return rrs
 	}
 
-	// :236-250.
+	// MdnsServerTransportTest.ts:236-250.
 	t.Run("notices a failing multicast answer once even when a unicast answer succeeds in between", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -104,7 +104,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_not_sent"})
 	})
 
-	// :252-263.
+	// MdnsServerTransportTest.ts:252-263.
 	t.Run("notices a failing deferred answer", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -112,7 +112,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		answeredAt := clk.Now().Add(-200 * time.Millisecond)
 		w.take()
 		var failedAt []time.Time
-		w.setFail(func(*dns.Msg) reach { failedAt = append(failedAt, clk.Now()); return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { failedAt = append(failedAt, clk.Now()); return ReachFailed })
 		query(r, clk, gbOperational, false, dns.TypeSRV)
 		clk.Advance(2 * time.Second)
 		if len(failedAt) != 1 || failedAt[0].Sub(answeredAt) < time.Second {
@@ -121,19 +121,19 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_not_sent"})
 	})
 
-	// :291-308.
+	// MdnsServerTransportTest.ts:291-308.
 	t.Run("says goodbye to the records of an announcement whose later datagram failed", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, _ := fixture(t)
 		setRecords(r, "big", bigRecords()...)
 		clk.Advance(2 * time.Second)
 		datagram := 0
-		w.setFail(func(*dns.Msg) reach {
+		w.setFail(func(*dns.Msg) Reach {
 			datagram++
 			if datagram == 2 {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		broadcastKey(r, "big")
 		if datagram < 2 {
@@ -154,7 +154,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :310-327.
+	// MdnsServerTransportTest.ts:310-327.
 	t.Run("logs at debug level a unicast answer whose later datagram failed, and notices nothing", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -164,12 +164,12 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		w.take()
 		datagram := 0
 		w.mu.Lock()
-		w.failUnicast = func(*dns.Msg) reach {
+		w.failUnicast = func(*dns.Msg) Reach {
 			datagram++
 			if datagram == 2 {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		}
 		w.mu.Unlock()
 		query(r, clk, "big.b.c.d.", true, dns.TypeTXT)
@@ -192,7 +192,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), nil)
 	})
 
-	// :350-365. matter.js checks at 16 min 5 s, where its retry still
+	// MdnsServerTransportTest.ts:350-365. matter.js checks at 16 min 5 s, where its retry still
 	// waits by the drift of its 100 ms steps; the fake clock has none, so
 	// the check runs past the interface's 15-minute lifetime while the
 	// 16-minute record still needs its goodbye.
@@ -223,13 +223,13 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :421-434.
+	// MdnsServerTransportTest.ts:421-434.
 	t.Run("does not try a goodbye again that failed while the server closes", func(t *testing.T) {
 		t.Parallel()
 		r, _, clk, _ := fixture(t)
 		var tries int
 		fw := r.wire.(*fakeWire)
-		fw.setFail(func(*dns.Msg) reach { tries++; return reachFailed })
+		fw.setFail(func(*dns.Msg) Reach { tries++; return ReachFailed })
 		withdrawKey(r, "window")
 		if err := r.Close(); err != nil {
 			t.Fatal(err)
@@ -241,13 +241,13 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :457-474: no family usable — no notice, nothing cached, no goodbye.
+	// MdnsServerTransportTest.ts:457-474: no family usable — no notice, nothing cached, no goodbye.
 	t.Run("neither notices nor says goodbye on an interface with only a family the server does not use", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newWiredResponder(map[int][]string{1: {dummyIP}})
 		logs := newLogRecorder()
 		r.SetLogger(slog.New(logs))
-		w.setFail(func(*dns.Msg) reach { return reachNone })
+		w.setFail(func(*dns.Msg) Reach { return ReachNone })
 		setRecords(r, "v6", gbServiceRecords("v6.b.c.d.", recordTTL)...)
 		broadcastKey(r)
 		w.setFail(nil)
@@ -266,7 +266,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :476-491: the record cache is read again after 15 minutes.
+	// MdnsServerTransportTest.ts:476-491: the record cache is read again after 15 minutes.
 	t.Run("publishes an address the interface gained after its details were read", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newWiredResponder(map[int][]string{1: {"192.168.200.1"}})
@@ -295,29 +295,29 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :511-527.
+	// MdnsServerTransportTest.ts:511-527.
 	t.Run("notices once per outage, whether multicasts reach some address families or none", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
-		broadcastReaching := func(rc reach) {
-			w.setFail(func(*dns.Msg) reach { return rc })
+		broadcastReaching := func(rc Reach) {
+			w.setFail(func(*dns.Msg) Reach { return rc })
 			broadcastKey(r)
 			clk.Advance(2 * time.Second)
 		}
-		broadcastReaching(reachSome)
-		broadcastReaching(reachFailed)
-		broadcastReaching(reachSome)
+		broadcastReaching(ReachSome)
+		broadcastReaching(ReachFailed)
+		broadcastReaching(ReachSome)
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_some_families"})
-		broadcastReaching(reachAll)
-		broadcastReaching(reachFailed)
+		broadcastReaching(ReachAll)
+		broadcastReaching(ReachFailed)
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_some_families", "mdns.responder.multicast_not_sent"})
 	})
 
-	// :541-557.
+	// MdnsServerTransportTest.ts:541-557.
 	t.Run("multicasts the answer to a QU query after a goodbye that left on IPv6 only", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, _ := fixture(t)
-		w.setFail(func(*dns.Msg) reach { return reachSome })
+		w.setFail(func(*dns.Msg) Reach { return ReachSome })
 		withdrawKey(r, "window")
 		w.setFail(nil)
 		setRecords(r, "window", gbServiceRecords(gbWindow, recordTTL)...)
@@ -347,18 +347,18 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 // not noted as cached.
 func TestReachCombine(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ a, b, want reach }{
-		{reachAll, reachAll, reachAll},
-		{reachAll, reachFailed, reachSome},
-		{reachSome, reachNone, reachSome},
-		{reachAll, reachNone, reachSome},
-		{reachFailed, reachNone, reachFailed},
-		{reachNone, reachFailed, reachFailed},
-		{reachNone, reachNone, reachNone},
-		{reachFailed, reachFailed, reachFailed},
+	for _, c := range []struct{ a, b, want Reach }{
+		{ReachAll, ReachAll, ReachAll},
+		{ReachAll, ReachFailed, ReachSome},
+		{ReachSome, ReachNone, ReachSome},
+		{ReachAll, ReachNone, ReachSome},
+		{ReachFailed, ReachNone, ReachFailed},
+		{ReachNone, ReachFailed, ReachFailed},
+		{ReachNone, ReachNone, ReachNone},
+		{ReachFailed, ReachFailed, ReachFailed},
 	} {
 		if got := c.a.combine(c.b); got != c.want {
-			t.Errorf("combine(%d, %d) = %d, want %d", c.a, c.b, got, c.want)
+			t.Errorf("combine(%s, %s) = %s, want %s", c.a, c.b, got, c.want)
 		}
 	}
 }

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package commissioner
 
 // The network steps against a scripted Wi-Fi or Thread device — the
 // behaviour of matter.js ControllerCommissioningFlow.ts:1638-2104 at
-// db91886c, and the device expectations of
+// effbe2151, and the device expectations of
 // packages/node/test/node/ScanNetworksRejectionCommissioningTest.ts
 // (a rejected scan is a hint, not a failure; a failed add is).
 
@@ -227,7 +227,7 @@ func TestNetworkWiFiConfiguresAndConnects(t *testing.T) {
 		t.Fatalf("ssid %q credentials %q", d.ssid, d.creds)
 	}
 	// The scan, the add and the connect each take the next breadcrumb
-	// (`this.lastBreadcrumb++`, :1639, :1681, :1063).
+	// (`this.lastBreadcrumb++`, ControllerCommissioningFlow.ts:1753, :1795, :1121).
 	var ops []string
 	var crumbs []uint64
 	for i, c := range d.calls {
@@ -240,7 +240,7 @@ func TestNetworkWiFiConfiguresAndConnects(t *testing.T) {
 		t.Fatalf("calls %v breadcrumbs %v", ops, crumbs)
 	}
 	// The connect and CASE reconnect window was armed: 90 s + 5 min on a
-	// concurrent IP device is only the connect time (:963-975), so the
+	// concurrent IP device is only the connect time (ControllerCommissioningFlow.ts:1013-1025), so the
 	// default failsafe sufficed.
 	if f.connectNetworkFailsafeTime(90*time.Second) != 90*time.Second {
 		t.Fatal("IP connect failsafe")
@@ -260,7 +260,7 @@ func TestNetworkWiFiScanRejectedThenAddFails(t *testing.T) {
 	if !errors.Is(err, ErrWifiNetworkSetupFailed) {
 		t.Fatalf("err %v", err)
 	}
-	if msg := err.Error(); !strings.Contains(msg, `Commissionee failed to add WiFi network "lab"`) || !strings.Contains(msg, "(scan failed: ") || !strings.Contains(msg, " - verify network name and availability)") {
+	if msg := err.Error(); !strings.Contains(msg, `The device refused the Wi-Fi network "lab"`) || !strings.Contains(msg, "(scan failed: ") || !strings.Contains(msg, " - verify network name and availability)") {
 		t.Fatalf("message %q", msg)
 	}
 	if got := fmt.Sprint(withoutArms(d.callsSoFar())); got != "[scan addWiFi]" {
@@ -275,7 +275,7 @@ func TestNetworkWiFiConnectFailsAndMissingIndex(t *testing.T) {
 		o.WiFiNetwork = &WiFiNetwork{SSID: "lab", Credentials: "secret"}
 	})
 	_, err := f.configureNetworkWifi(context.Background())
-	if !errors.Is(err, ErrWifiNetworkSetupFailed) || !strings.Contains(err.Error(), `Commissionee failed to connect to WiFi network "lab": no such network (network not found in scan results - verify network name and availability)`) {
+	if !errors.Is(err, ErrWifiNetworkSetupFailed) || !strings.Contains(err.Error(), `The device did not get onto the Wi-Fi network "lab": no such network (the device's scan did not find the network - verify network name and availability)`) {
 		t.Fatalf("err %v", err)
 	}
 	d2 := &netDevice{noIndex: true}
@@ -284,10 +284,10 @@ func TestNetworkWiFiConnectFailsAndMissingIndex(t *testing.T) {
 	})
 	no := false
 	f2.data.supportsConcurrentConnection = &no
-	if _, err := f2.configureNetworkWifi(context.Background()); !errors.Is(err, ErrWifiNetworkSetupFailed) || !strings.Contains(err.Error(), "did not return network index") {
+	if _, err := f2.configureNetworkWifi(context.Background()); !errors.Is(err, ErrWifiNetworkSetupFailed) || !strings.Contains(err.Error(), "answer has no network index") {
 		t.Fatalf("missing index: %v", err)
 	}
-	// A non-concurrent device is not scanned (:1637).
+	// A non-concurrent device is not scanned (ControllerCommissioningFlow.ts:1751).
 	if got := fmt.Sprint(d2.callsSoFar()); strings.Contains(got, "scan") {
 		t.Fatalf("calls %s", got)
 	}
@@ -306,7 +306,7 @@ func TestNetworkWiFiSkips(t *testing.T) {
 	if r, err := f2.configureNetworkWifi(ctx); r != stepSkipped || err != nil || !f2.data.successfullyConnected {
 		t.Fatalf("already connected: %v %v", r, err)
 	}
-	// Thread is skipped once Wi-Fi connected (:1759-1765).
+	// Thread is skipped once Wi-Fi connected (ControllerCommissioningFlow.ts:1873-1879).
 	f2.opts.ThreadNetwork = &ThreadNetwork{OperationalDataset: []byte{0x03, 0x01, 'x'}}
 	if r, err := f2.configureNetworkThread(ctx); r != stepSkipped || err != nil {
 		t.Fatalf("thread after Wi-Fi: %v %v", r, err)
@@ -382,7 +382,7 @@ func TestNetworkThreadScanComparesDataset(t *testing.T) {
 		}, false, nil, `network "MyHome" found in scan results, but not with the dataset's Extended PAN ID`},
 		{"renamed and moved", []netcomm.ThreadInterfaceScanResultStruct{
 			{NetworkName: "Other", ExtendedPanId: xp, Channel: 25}, {NetworkName: "Other", ExtendedPanId: xp, Channel: 26},
-		}, true, []uint16{25, 26}, `network "MyHome" not found in scan results; network found on channel 25, 26, dataset says 11`},
+		}, true, []uint16{25, 26}, `the device's scan did not find "MyHome"; network found on channel 25, 26, dataset says 11`},
 		{"matches", []netcomm.ThreadInterfaceScanResultStruct{
 			{NetworkName: "MyHome", ExtendedPanId: xp, Channel: 25}, {NetworkName: "MyHome", ExtendedPanId: xp, Channel: 11},
 		}, true, []uint16{25, 11}, ""},
@@ -447,7 +447,7 @@ func TestNetworkThreadScanDatasetWithoutExtPANID(t *testing.T) {
 func TestNetworkThreadFailures(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	// A supplied name that contradicts the dataset's (:276-282).
+	// A supplied name that contradicts the dataset's (ControllerCommissioningFlow.ts:293-298).
 	f := netFlow(t, &netDevice{}, netcomm.FeatureThreadNetworkInterface, func(o *Options) {
 		o.ThreadNetwork = &ThreadNetwork{NetworkName: "Other", OperationalDataset: threadDataset("MyHome")}
 	})
@@ -460,7 +460,7 @@ func TestNetworkThreadFailures(t *testing.T) {
 		o.ThreadNetwork = &ThreadNetwork{OperationalDataset: []byte{0x00, 0x03, 0x00, 0x00, 0x0f}}
 	})
 	_, err := f2.configureNetworkThread(ctx)
-	if !errors.Is(err, ErrThreadNetworkSetupFailed) || !strings.Contains(err.Error(), "Commissionee failed to add Thread network: status=BoundsExceeded (2)") {
+	if !errors.Is(err, ErrThreadNetworkSetupFailed) || !strings.Contains(err.Error(), "The device refused the Thread network: status=BoundsExceeded (2)") {
 		t.Fatalf("add refused: %v", err)
 	}
 	if got := fmt.Sprint(d.callsSoFar()); strings.Contains(got, "scan") {
@@ -471,7 +471,7 @@ func TestNetworkThreadFailures(t *testing.T) {
 	f3 := netFlow(t, d3, netcomm.FeatureThreadNetworkInterface, func(o *Options) {
 		o.ThreadNetwork = &ThreadNetwork{OperationalDataset: threadDataset("MyHome")}
 	})
-	if _, err := f3.configureNetworkThread(ctx); !errors.Is(err, ErrThreadNetworkSetupFailed) || !strings.Contains(err.Error(), "failed to connect to Thread network: status=AuthFailure (7), no such network (no Thread networks found in scan results") {
+	if _, err := f3.configureNetworkThread(ctx); !errors.Is(err, ErrThreadNetworkSetupFailed) || !strings.Contains(err.Error(), "did not get onto the Thread network: status=AuthFailure (7), no such network (the device's scan found no Thread network") {
 		t.Fatalf("connect refused: %v", err)
 	}
 	// Already connected after the add.
@@ -549,7 +549,7 @@ func TestNetworkStepsRegistration(t *testing.T) {
 		var out []string
 		for _, s := range f.steps {
 			if s.number == 16 {
-				out = append(out, fmt.Sprintf("%d.%d %s rearm=%v", s.number, s.sub, s.name, f.reArmBefore[[2]int{s.number, s.sub}]))
+				out = append(out, fmt.Sprintf("%d.%d %s rearm=%v", s.number, s.sub, s.name, s.reArm))
 			}
 		}
 		return strings.Join(out, "; ")
@@ -560,14 +560,12 @@ func TestNetworkStepsRegistration(t *testing.T) {
 	}
 	f.opts.WiFiNetwork = &WiFiNetwork{SSID: "a", Credentials: "b"}
 	f.opts.ThreadNetwork = &ThreadNetwork{OperationalDataset: []byte{1}}
-	f.steps, f.reArmBefore = nil, map[[2]int]bool{}
 	f.initializeSteps()
 	if got := names(f); got != "16.1 NetworkCommissioning.Validate rearm=false; 16.2 NetworkCommissioning.Wifi rearm=true; 16.3 NetworkCommissioning.Thread rearm=true" {
 		t.Fatalf("with credentials: %s", got)
 	}
 	f.opts.WiFiNetwork, f.opts.ThreadNetwork = nil, nil
 	f.ble = true
-	f.steps = nil
 	f.initializeSteps()
 	if got := names(f); got != "16.1 NetworkCommissioning.Validate rearm=false" {
 		t.Fatalf("BLE: %s", got)
@@ -589,14 +587,11 @@ func TestChannelDropFallback(t *testing.T) {
 	if isChannelDrop(context.Canceled) {
 		t.Error("a cancel is a channel drop")
 	}
-	_, dropped, err := f.withChannelDropFallback(func() (netcomm.NetworkInfoStruct, error) { return netcomm.NetworkInfoStruct{}, btp.ErrDisconnected })
-	if !dropped || err != nil || f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection {
-		t.Fatalf("drop: %v %v", dropped, err)
+	if !f.absorbChannelDrop(btp.ErrDisconnected) || f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection {
+		t.Fatalf("a dropped channel: concurrent %v, want false", f.data.supportsConcurrentConnection)
 	}
-	if _, dropped, err := f.withChannelDropFallbackConnect(func() (netcomm.ConnectNetworkResponse, error) {
-		return netcomm.ConnectNetworkResponse{}, errors.New("spec")
-	}); dropped || err == nil {
-		t.Fatal("a non-transport error was swallowed")
+	if f.absorbChannelDrop(errors.New("spec")) || f.absorbChannelDrop(nil) {
+		t.Fatal("an error that is no drop, or none, was taken for one")
 	}
 	// Non-concurrent: the connect failsafe covers the CASE reconnect too.
 	if got := f.connectNetworkFailsafeTime(time.Minute); got != time.Minute+CASEReconnectTimeout {
@@ -605,17 +600,16 @@ func TestChannelDropFallback(t *testing.T) {
 }
 
 // TestFlowRearmsBeforeNetworkStep: a step with reArmFailsafe re-arms
-// first unless the previous step's bookkeeping just did (:385-393).
+// first unless the previous step's bookkeeping just did (ControllerCommissioningFlow.ts:412-421).
 func TestFlowRearmsBeforeNetworkStep(t *testing.T) {
 	t.Parallel()
 	d := &netDevice{}
 	f, _ := newTestFlow(t, d.handle)
 	ran := 0
 	f.steps = []step{
-		{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-		{16, 2, "NetworkCommissioning.Wifi", func(context.Context) (stepResult, error) { ran++; return stepSuccess, nil }},
+		{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 16, sub: 2, name: "NetworkCommissioning.Wifi", reArm: true, run: func(context.Context) (stepResult, error) { ran++; return stepSuccess, nil }},
 	}
-	f.reArmBefore = map[[2]int]bool{{16, 2}: true}
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -646,7 +640,7 @@ func TestBLERearmInterval(t *testing.T) {
 	if f.armIntervalRunning() {
 		t.Fatal("re-arm timer still running")
 	}
-	// Past the cumulative failsafe the timer stops on its own (:930-935).
+	// Past the cumulative failsafe the timer stops on its own (ControllerCommissioningFlow.ts:983-985).
 	f.startArmInterval(ctx)
 	clock.Advance(16 * time.Minute)
 	eventually(t, "the timer stops", func() bool { return !f.armIntervalRunning() })
@@ -656,8 +650,8 @@ func TestBLERearmInterval(t *testing.T) {
 // decoded by its shape, its constraints unchecked, as matter.js decodes a
 // data report. The entry is the one a chip Linux app reports when it finds
 // no Ethernet interface: an empty NetworkID, connected
-// (connectedhomeip src/platform/Linux/NetworkCommissioningDriver.h:210-232
-// at 6170af84). A value of the wrong shape is still refused.
+// (connectedhomeip src/platform/Linux/NetworkCommissioningDriver.h:218-240
+// at 043d5633). A value of the wrong shape is still refused.
 func TestDecodeNetworksReadsAReportedValueByShape(t *testing.T) {
 	t.Parallel()
 	node := func(t *testing.T, build func(enc *tlv.Encoder)) spec.Node {

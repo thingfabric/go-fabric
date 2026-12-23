@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 SukramJ.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
@@ -85,7 +85,7 @@ func TestBrowse_AsksForWhatAnInstanceLacks(t *testing.T) {
 	inject(t, conn, 7, []dns.RR{aaaaRR(eHost, "fe80::20", 120, true)})
 	waitFor(t, func() bool {
 		var ok bool
-		onLoop(t, n, func() { ok = n.has(eHost) && n.get(eHost).isDiscovered() })
+		inTurn(t, n, func() { ok = n.has(eHost) && n.get(eHost).isDiscovered() })
 		return ok
 	})
 	cancel()
@@ -139,19 +139,13 @@ func TestBrowse_CachedInstancesAndWithdrawals(t *testing.T) {
 	waitFor(t, func() bool { return asked(t, conn, eType, mdns.DNSTypePTR) })
 	inject(t, conn, 0, []dns.RR{ptrRR(eType, eInst, 0)})
 	waitFor(t, func() bool {
-		var retired bool
-		onLoop(t, n, func() {
-			nm := n.maybeGet(eType)
-			if nm == nil {
-				return
+		recs := n.Get(eType).Records()
+		for i := range recs {
+			if r := &recs[i]; r.Type == mdns.DNSTypePTR && strings.EqualFold(strings.TrimSuffix(r.PTR, "."), eInst) && r.TTL == DefaultEvictionDelay {
+				return true
 			}
-			for _, r := range nm.records.values() {
-				if r.Type == mdns.DNSTypePTR && strings.EqualFold(strings.TrimSuffix(r.PTR, "."), eInst) && r.TTL == DefaultEvictionDelay {
-					retired = true
-				}
-			}
-		})
-		return retired
+		}
+		return false
 	})
 	clk.advance(n, DefaultEvictionDelay)
 	cancel3()
@@ -183,9 +177,9 @@ func TestBrowse_Refusals(t *testing.T) {
 func TestBrowse_TracksOnlyAdvertisedInstances(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
-	b := &browse{n: n, st: eType, instances: newOmap[string, *browsed](), hosts: map[string]bool{}}
-	onLoop(t, n, b.start)
-	defer onLoop(t, n, b.stop)
+	b := newBrowse(n, eType)
+	inTurn(t, n, b.start)
+	defer inTurn(t, n, b.stop)
 	const packets, perPacket = 200, 100
 	for p := range packets {
 		answers := make([]dns.RR, 0, perPacket)
@@ -197,15 +191,15 @@ func TestBrowse_TracksOnlyAdvertisedInstances(t *testing.T) {
 		}
 		deliver(t, n, 0, answers, extra...)
 	}
-	var tracked, hosts, ptrs int
-	onLoop(t, n, func() {
-		tracked, hosts = b.instances.len(), len(b.hosts)
-		for _, r := range b.ptr.records.values() {
-			if r.Type == mdns.DNSTypePTR {
-				ptrs++
-			}
+	tracked, ptrs := instanceCount(t, b), 0
+	var hosts int
+	inTurn(t, n, func() { hosts = len(b.hosts) })
+	recs := n.Get(eType).Records()
+	for i := range recs {
+		if recs[i].Type == mdns.DNSTypePTR {
+			ptrs++
 		}
-	})
+	}
 	if tracked > ptrs || tracked > maxCachedRecords {
 		t.Fatalf("the browse tracks %d instances, the type's PTR names %d (cache bound %d)", tracked, ptrs, maxCachedRecords)
 	}
