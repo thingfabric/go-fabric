@@ -84,17 +84,17 @@ const messagesMax = 8
 //   - PresentMessagesRequest with Responses but without
 //     ConfirmationResponse is INVALID_COMMAND
 //     (src/app/clusters/messages-server/MessagesCluster.cpp:359-363); the
-//     host's refusal is FAILURE (:392-400).
+//     host's refusal is FAILURE (MessagesCluster.cpp:392-400).
 //   - A message whose MessageID the accessing fabric has queued already
 //     replaces it: a presented one completes first
 //     (examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:74-88,
 //     HandlePresentMessagesRequest), and the new one is queued and
-//     MessageQueued emitted (:90-92).
+//     MessageQueued emitted (MessagesManager.cpp:90-92).
 //   - CancelMessagesRequest completes a presented message and drops a
-//     queued one; an unknown id is skipped (:100-124,
+//     queued one; an unknown id is skipped (MessagesManager.cpp:100-124,
 //     HandleCancelMessagesRequest).
 //   - ActiveMessageIds lists the presented messages
-//     (:138-150, HandleGetActiveMessageIds).
+//     (MessagesManager.cpp:138-150, HandleGetActiveMessageIds).
 //
 // Beyond both: a queue holding its eight messages (the list's "max 8")
 // answers a ninth RESOURCE_EXHAUSTED, and a cancel touches only the
@@ -679,7 +679,7 @@ func (m *Messages) nullResponseID() *spec.Nullable[uint32] {
 }
 
 // nullReply is the MessageComplete Reply of a message completed without a
-// reply: null with ConfirmationReply ("RPLY", :54-57), absent without.
+// reply: null with ConfirmationReply ("RPLY", messages.element.ts:54-57), absent without.
 func (m *Messages) nullReply() *spec.Nullable[string] {
 	if !m.HasFeature(messagesdef.FeatureConfirmationReply) {
 		return nil

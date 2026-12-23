@@ -332,6 +332,14 @@ func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID, open []dat
 	return step.aborted
 }
 
+// paseSessionRecorded reports whether id is a session a step established
+// that was not aborted ([scRouter.endPaseStep]).
+func (r *scRouter) paseSessionRecorded(id datatype.SessionID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.paseEstablished, func(s paseSessionOf) bool { return s.id == id })
+}
+
 // takePaseSessions removes the PASE sessions established in the scope's
 // windows from the record and returns them, for the caller to close.
 func (r *scRouter) takePaseSessions(scope PaseSessionScope) (taken []paseSessionOf) {
@@ -529,13 +537,13 @@ func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []Handshak
 // ([Bridge.sigma3Handled]) and returns the span the record held when the
 // outcome ended the handshake — established, or failed — for the caller to
 // end; a completed record holds no span.
-func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome sigma3Outcome) *handshakeTrace {
+func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome stepOutcome) *handshakeTrace {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch outcome {
-	case sigma3OfCompleted, sigma3OfEnded:
+	case stepOfCompleted, stepOfEnded:
 		return nil
-	case sigma3Established:
+	case stepEstablished:
 		rec, ok := r.sigma1Replied[key]
 		if !ok {
 			return nil

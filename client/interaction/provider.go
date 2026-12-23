@@ -72,30 +72,31 @@ type ClientRequest struct {
 	Network string
 	// AdditionalMrpDelay is [ExchangeOptions].AdditionalMrpDelay.
 	AdditionalMrpDelay *time.Duration
-	// AddressOverride sends this interaction's exchange to this address
-	// instead of the session's, without affecting other exchanges on the
-	// session — matter.js ClientRequest.addressOverride
-	// (ClientRequest.ts:34-40), passed to the exchange at
-	// ClientInteraction.ts:1254; it is [ExchangeOptions].AddressOverride.
-	// An invoke that carries one goes on its own (ClientInteraction.ts:209).
+	// AddressOverride is where this interaction's messages go in place of
+	// the session's address, which stays what it is for every other exchange
+	// — matter.js ClientRequest.addressOverride (ClientRequest.ts:34-40 at
+	// effbe2151), passed to the exchange at ClientInteraction.ts:1279; it is
+	// [ExchangeOptions].AddressOverride. An invoke that carries one goes on
+	// its own (ClientInteraction.ts:229).
 	// The zero route is the session's.
 	AddressOverride route.Route
-	// LargeMessage requires a session that permits payloads larger than
-	// the IPv6 MTU: a TCP session, established or failing, never the MRP
-	// fallback of a transport preference (ClientRequest.ts:62-86). A peer
-	// that negotiates TCP and then denies it fails with
-	// peer.ErrTCPUnsupported. nil and false are no requirement; an invoke
-	// tells them apart for its inference (ClientInteraction.ts:716-719).
+	// LargeMessage makes the interaction run over TCP, for a request or an
+	// answer that a UDP datagram has no room for. Without a TCP session it
+	// connects one, and it fails when that fails; it does not fall back to UDP
+	// as a mere preference does. peer.ErrTCPUnsupported says that the peer
+	// announced TCP and refused it. nil and false are no requirement; an
+	// invoke infers one from its commands for nil only
+	// (ClientRequest.ts:84-101, ClientInteraction.ts:726-729 at effbe2151).
 	LargeMessage *bool
 	// RequireExistingSession runs the interaction only on a session that
 	// exists when it starts: a peer without an active session fails it with
-	// [ErrNoSession] instead of being connected first — for a best-effort
-	// message that is worthless once the peer must be reconnected. It is
-	// [ExchangeOptions].RequireExistingSession. A provider bound to one
+	// [ErrNoSession] at once, where it would be connected first. A message
+	// that nobody misses, such as a hint to a peer that is there, takes it. It
+	// is [ExchangeOptions].RequireExistingSession. A provider bound to one
 	// session never establishes one, so it changes nothing there; an invoke
-	// that carries it goes on its own; a sustained subscription
-	// re-establishes its session by design and refuses it with
-	// [ErrMalformedRequest]. Mirrors matter.js ClientRequest.requireExistingSession
+	// that carries it goes on its own; [Interaction.Subscribe] refuses it
+	// with Sustain ([ErrMalformedRequest]), whose loop connects again after
+	// each loss. Mirrors matter.js ClientRequest.requireExistingSession
 	// (packages/protocol/src/action/client/ClientRequest.ts:42-55 at
 	// effbe2151), passed to the exchange at ClientInteraction.ts:1280.
 	RequireExistingSession bool
@@ -129,14 +130,14 @@ type Provider interface {
 	// MaximumPeerResponseTime is the longest wait for the peer's answer.
 	MaximumPeerResponseTime(ept time.Duration, includeSending bool) time.Duration
 	// VerifyReachability verifies the peer answers, driving recovery; the
-	// base reports reachable (:114-116).
+	// base reports reachable (ExchangeProvider.ts:115-117 at effbe2151).
 	VerifyReachability(ctx context.Context) bool
 	// ReadPathsSupported and SubscribePathsSupported are the peer's path
-	// floors (:85-90).
+	// floors (ExchangeProvider.ts:86-91 at effbe2151).
 	ReadPathsSupported() int
 	SubscribePathsSupported() int
 	// MaxPathsPerInvoke is the number of commands the peer takes in one
-	// InvokeRequest, 0 where there is no peer to report one; the
+	// InvokeRequest. A provider that knows no peer answers 0; the
 	// interaction reads anything below 1 as 1. Mirrors matter.js
 	// ExchangeProvider.maxPathsPerInvoke, an abstract member every
 	// provider declares whose value may be undefined
@@ -239,7 +240,7 @@ type peerProvider struct {
 // The exchange takes a slot of the network profile opts names (the
 // peer's medium profile by default), released when it closes, and pads
 // its sends with opts.AdditionalMrpDelay, else the medium profile's
-// messaging margin (:85-141): the throttle follows the named profile, the
+// messaging margin (PeerExchangeProvider.ts:85-138 at effbe2151): the throttle follows the named profile, the
 // margin always the medium's.
 func (p *peerProvider) InitiateExchange(ctx context.Context, opts ExchangeOptions) (*exchange.Exchange, error) {
 	for {
@@ -273,7 +274,7 @@ func (p *peerProvider) InitiateExchange(ctx context.Context, opts ExchangeOption
 				return nil, ErrNoSession
 			}
 			// The session closed between connect and here: connect again
-			// (:117-125).
+			// (PeerExchangeProvider.ts:115-123 at effbe2151).
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
@@ -295,7 +296,7 @@ func (p *peerProvider) InitiateExchange(ctx context.Context, opts ExchangeOption
 func (p *peerProvider) PeerAddress() (exchange.PeerAddress, bool) { return p.p.Address(), true }
 
 // MaximumPeerResponseTime is PeerExchangeProvider.maximumPeerResponseTime
-// (:152-162): the peer counted active, its parameters only with
+// (PeerExchangeProvider.ts:146-156 at effbe2151): the peer counted active, its parameters only with
 // includeSending.
 //
 // Over a TCP session it is the reliable channel's (MRP.ts:88-91, the

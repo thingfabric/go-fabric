@@ -190,9 +190,7 @@ func TestSubscriptionsActiveGaugePerFabric(t *testing.T) {
 	m := &recordingMetrics{}
 	b.AttachMetrics(m)
 	subs := subscription.NewManager(subscription.Config{}, nil)
-	subs.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) subscription.ReportOutcome {
-		return subscription.Sent
-	})
+	subs.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) {})
 	sub := func(f datatype.FabricIndex, sid datatype.SessionID) *subscription.Subscription {
 		t.Helper()
 		s, err := subs.Subscribe(subscription.SubscribeArgs{FabricIndex: f, PeerNodeID: 7, SessionID: sid, MaxIntervalCeiling: 60})

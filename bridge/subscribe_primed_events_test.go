@@ -50,19 +50,19 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			KeepSubscriptions:  true,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(src, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(src, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatal(err)
 		}
 		// The event fires while the priming data is being collected.
 		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		subCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
-		primed, _ := b.buildInitialReport(subCtx, b.Dispatcher(), req)
+		primed, _ := b.primingReport(subCtx, b.Dispatcher(), req)
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
 		}
 		primed.HasSubscription, primed.SubscriptionID = stamp.HasSubscription, stamp.SubscriptionID
-		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, subID, primed); err != nil {
+		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, sub.ID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}
 		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(2*time.Second))
@@ -152,7 +152,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		// The priming report read the log after the event fired, under the
 		// subject the re-establishment reads for: the same read now returns it.
 		readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: subject})
-		primed, _ := b.buildInitialReport(readCtx, b.Dispatcher(), im.SubscribeRequest{EventRequests: rec.EventRequests})
+		primed, _ := b.primingReport(readCtx, b.Dispatcher(), im.SubscribeRequest{EventRequests: rec.EventRequests})
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the event log holds %d events for the subscriber, want the one fired during the priming read", len(primed.EventReports))
 		}

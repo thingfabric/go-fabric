@@ -257,13 +257,9 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		// (as [Bridge.supersedingSubjectMatches] refuses it).
 		return errors.New("bridge: re-establishment session not described")
 	}
-	subjectNodeID, subjectCATs := d.PeerNodeID, d.PeerCATs
-	if subjectNodeID == 0 {
-		subjectNodeID = rec.PeerNodeID
-	}
-	fabricIndex := d.Fabric
-	if fabricIndex == 0 {
-		fabricIndex = rec.FabricIndex
+	if d.AuthMode != datatype.AuthModeCASE || d.Fabric != rec.FabricIndex || d.PeerNodeID != rec.PeerNodeID {
+		// A session of another subject than the record's.
+		return errors.New("bridge: re-establishment session is not the subscriber's")
 	}
 
 	// A record written before a subscription's paths were cleared of
@@ -272,40 +268,38 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	// II, R2-P6-store-0506, N4-im2-2; as handleSubscribeRequest,
 	// R2-P2-alloc-07, R2-P4-imread-07). The priming report reads the
 	// same paths.
-	d.Fabric = fabricIndex
 	localNodeID := d.localNodeID()
 	rec.AttributeRequests = pathsForThisNode(rec.AttributeRequests, localNodeID)
 	rec.EventRequests = im.EventPathsForNode(rec.EventRequests, localNodeID)
-	sub, err := m.Restore(rec, link.sessionID)
-	if err != nil {
-		return err
-	}
-	b.recordSubscriptionsActive(ctx, m)
 	target := subTarget{
-		src:           link.addr,
-		sessionID:     link.sessionID,
-		exchangeID:    b.nextOutboundExchangeID(),
-		peerInitiator: false, // this node opens the exchange
+		src:       link.addr,
+		sessionID: link.sessionID,
 		// A persisted subscription is a CASE peer's
 		// ([Bridge.persistSubscription] keeps no PASE one).
 		subject: contract.Subject{
 			AuthMode:       datatype.AuthModeCASE,
-			Fabric:         fabricIndex,
-			NodeID:         subjectNodeID,
-			CATs:           subjectCATs,
+			Fabric:         d.Fabric,
+			NodeID:         d.PeerNodeID,
+			CATs:           d.PeerCATs,
 			LocalNodeID:    localNodeID,
 			FabricFiltered: rec.IsFabricFiltered,
 		},
 	}
-	b.reports.storeTarget(sub.ID, target)
-	// A newer session that superseded link's while the route was stored
-	// has the subscription already ([Bridge.SessionSuperseded]).
-	b.followMovedSession(m, sub.ID)
-	if b.releaseTargetOfClosed(m, sub.ID) {
+	sub, err := m.Restore(rec, link.sessionID, b.newReportState(m, target))
+	if err != nil {
+		return err
+	}
+	b.recordSubscriptionsActive(ctx, m)
+	if sub.IsClosed() {
 		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
 	}
 
-	readCtx := withReadAuthority(contract.WithSubject(ctx, b.reportSubject(target)), dispatcher)
+	subject, ok := b.reportSubject(target)
+	if !ok {
+		_ = m.Release(sub.ID)
+		return fmt.Errorf("bridge: the session of former subscription %d ended while it was re-established", sub.ID)
+	}
+	readCtx := withReadAuthority(contract.WithSubject(ctx, subject), dispatcher)
 	primingReq := im.SubscribeRequest{
 		MinIntervalFloor:   rec.MinIntervalFloor,
 		MaxIntervalCeiling: rec.MaxIntervalCeiling,
@@ -336,7 +330,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	limits := b.chunkLimitsFor(target.src, target.sessionID)
 	chunker := newReportChunker(b.logger, im.ReportData{HasSubscription: true, SubscriptionID: sub.ID}, limits.budget, limits.hardCap, attributes.next, events)
-	if err := b.sendPrimingReport(target, chunker); err != nil {
+	if err := b.sendPrimingReport(reportSend{subTarget: target, exchangeID: b.nextOutboundExchangeID()}, chunker); err != nil {
 		_ = m.Release(sub.ID)
 		return err
 	}
@@ -369,7 +363,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 // cancels it — and not with the context the re-establishment was called
 // under, which a host may bound to its start-up (node.Start derives the
 // node's lifetime from its ctx WithoutCancel).
-func (b *Bridge) sendPrimingReport(target subTarget, chunker *reportChunker) error {
+func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) error {
 	leg := chunkLeg{
 		op: "subscribe.reestablish", src: target.src,
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,

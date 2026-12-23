@@ -408,7 +408,8 @@ func identification(st mtrid.State) mtrid.Patch {
 // The MeterIdentification test event triggers (connectedhomeip
 // src/app/clusters/meter-identification-server/
 // MeterIdentificationTestEventTriggerHandler.h:43-50). The handler clears
-// the endpoint bits first (:63, clearEndpointInEventTrigger), the same
+// the endpoint bits first (MeterIdentificationTestEventTriggerHandler.h:63,
+// clearEndpointInEventTrigger), the same
 // mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
 const (
 	triggerMeterAttributesValueUpdate      = energy.TriggerMeterIdentificationAttributesValueUpdate

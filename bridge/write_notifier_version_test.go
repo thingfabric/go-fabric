@@ -49,7 +49,9 @@ func (n *hostNotifier) OnMatterValueChanged(cb func(context.Context)) func() {
 	return func() { n.mu.Lock(); delete(n.cbs, id); n.mu.Unlock() }
 }
 
-func (n *hostNotifier) fire() {
+func (n *hostNotifier) fire() { n.fireFrom(context.Background()) }
+
+func (n *hostNotifier) fireFrom(ctx context.Context) {
 	n.mu.Lock()
 	cbs := make([]func(context.Context), 0, len(n.cbs))
 	for _, cb := range n.cbs {
@@ -57,7 +59,7 @@ func (n *hostNotifier) fire() {
 	}
 	n.mu.Unlock()
 	for _, cb := range cbs {
-		cb(context.Background())
+		cb(ctx)
 	}
 }
 

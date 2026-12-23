@@ -26,8 +26,8 @@ import "thingfabric.dev/go-fabric/datatype"
 //     (:338-340, `if (!attribute.limits.writable) return;`).
 //
 // connectedhomeip answers the same status at the same place
-// (src/app/WriteHandler.cpp:789-790 at 043d5633, between the View pass :776
-// and the write-privilege pass :793).
+// (src/app/WriteHandler.cpp:789-790 at 043d5633, between the View pass
+// WriteHandler.cpp:776 and the write-privilege pass WriteHandler.cpp:793).
 //
 // The dispatcher has no behaviour layer that carries limits.writable, so
 // readOnlyAttributes (attribute_access_gen.go) gives the verdict

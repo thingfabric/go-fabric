@@ -42,7 +42,7 @@ type ContentControlConfig struct {
 
 // ContentControlServer is a ContentControl (0x050F) server. Its events
 // (RemainingScreenTimeExpired with ST, EnteringBlockContentTimeWindow with
-// BTW; :75-76) are the host's to raise.
+// BTW; content-control.element.ts:75-76) are the host's to raise.
 type ContentControlServer struct {
 	*specserver.Server
 	stateful[ccdef.State]
@@ -141,7 +141,7 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 }
 
 // EmitRemainingScreenTimeExpired emits RemainingScreenTimeExpired (event
-// 0x00, info, ScreenTime; :75).
+// 0x00, info, ScreenTime; content-control.element.ts:75).
 // ctx is the host's: entered (internal/hostcall.Enter), the event's
 // emitter sees it, and the call is not abortable.
 func (s *ContentControlServer) EmitRemainingScreenTimeExpired(ctx context.Context) error {
@@ -149,7 +149,7 @@ func (s *ContentControlServer) EmitRemainingScreenTimeExpired(ctx context.Contex
 }
 
 // EmitEnteringBlockContentTimeWindow emits EnteringBlockContentTimeWindow
-// (event 0x01, info, BlockContentTimeWindow; :76).
+// (event 0x01, info, BlockContentTimeWindow; content-control.element.ts:76).
 // ctx is the host's: entered (internal/hostcall.Enter), the event's
 // emitter sees it, and the call is not abortable.
 func (s *ContentControlServer) EmitEnteringBlockContentTimeWindow(ctx context.Context) error {

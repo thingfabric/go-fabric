@@ -48,9 +48,9 @@ func buildTestPBKDFParamRequestWithMRP(t *testing.T, initRand []byte) []byte {
 // PaseServer.ts:155-157.
 func TestPaseAdapter_DecodesInitiatorMRPParams(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a := newPaseAdapterOn(nil)
+	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	for i := range initRand {
@@ -78,9 +78,9 @@ func TestPaseAdapter_DecodesInitiatorMRPParams(t *testing.T) {
 // leaves PeerSessionParams nil (spec-default fallback).
 func TestPaseAdapter_AbsentMRPParamsNil(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a := newPaseAdapterOn(nil)
+	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	for i := range initRand {
@@ -99,13 +99,13 @@ func TestPaseAdapter_AbsentMRPParamsNil(t *testing.T) {
 // Mirrors matter.js PaseServer.ts:151.
 func TestPaseAdapter_EmitsResponderMRPParams(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-	a.SetResponderSessionParams(&sessionparams.Parameters{
-		SessionIdleInterval:    500,
-		SessionActiveInterval:  300,
-		SessionActiveThreshold: 4000,
+	a := NewPaseAdapter(PaseConfig{
+		Iterations: 1000, Salt: []byte("SPAKE2P Key Salt"), SessionID: 1,
+		SessionParameters: &sessionparams.Parameters{
+			SessionIdleInterval:    500,
+			SessionActiveInterval:  300,
+			SessionActiveThreshold: 4000,
+		},
 	})
 
 	initRand := make([]byte, spake2.PBKDFRandomSize)

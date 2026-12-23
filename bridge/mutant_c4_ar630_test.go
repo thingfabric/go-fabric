@@ -40,15 +40,13 @@ func TestSubscriptionTargetOfANilRouteIsNoneAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	for i, src := range []net.Addr{nil, (*net.UDPAddr)(nil), &connRoute{}} {
-		sub := &subscription.Subscription{ID: uint32(100 + i)}
-		b.reports.targetMap().Store(sub.ID, subTarget{src: src, sessionID: 7})
-		if got, ok := b.subscriptionTargetOf(sub); ok {
+		sub := b.plantTarget(uint32(100+i), subTarget{src: src, sessionID: 7})
+		if got, ok := reportStateOf(sub).current(); ok {
 			t.Errorf("route %#v: target %+v, want none", src, got)
 		}
 	}
-	live := &subscription.Subscription{ID: 200}
-	b.reports.targetMap().Store(live.ID, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
-	if _, ok := b.subscriptionTargetOf(live); !ok {
+	live := b.plantTarget(200, subTarget{src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: 7})
+	if _, ok := reportStateOf(live).current(); !ok {
 		t.Error("a target with a route is none")
 	}
 }
@@ -167,9 +165,11 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 		ipk := newCaseTestIPK(t)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
-		responder := sigma.NewResponder(peerID, caseTestVerifier{}, 0x2001)
-		responder.SetIdentityResolver(oneFabricResolver{ours: peerID, rootPub: rootPub})
-		adapter := NewCaseAdapter(responder)
+		responder := sigma.ResponderConfig{
+			Identity: peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resolver: oneFabricResolver{ours: peerID, rootPub: rootPub},
+		}
+		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{},
 			SessionID: 0x1003, PeerNodeID: 0xAAAA, RootPublicKey: rootPub,

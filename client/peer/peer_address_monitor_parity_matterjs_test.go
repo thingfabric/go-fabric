@@ -244,8 +244,8 @@ func TestPeerAddressMonitorBackoff(t *testing.T) {
 		answered(t, h, p, n, ReasonAddressChange) // cooldown 2 s
 		h.clock.Advance(2001 * time.Millisecond)
 		answered(t, h, p, n, ReasonAddressChange)       // cooldown 4 s
-		n.s.SetRoute(route.FromUDPAddr(udpAddr(addr2))) // the current address churns
-		h.clock.Advance(3 * time.Second)                // past the old 2 s floor, under 4 s
+		n.s.SetRoute(route.FromUDPAddr(udpAddr(addr2))) // the address moves
+		h.clock.Advance(3 * time.Second)                // more than 2 s, less than 4 s
 		skipped(t, h, p)
 	})
 

@@ -110,7 +110,7 @@ func (r *flowEvents) snapshot() []string {
 func serveSenderDrive(ctx context.Context, e *arrivalEnd, data []byte, rec *flowEvents) <-chan error {
 	done := make(chan error, 1)
 	go func() {
-		_, err := bdx.Serve(ctx, bdx.NewMessenger(e, 0), bdx.ServeOptions{
+		_, err := bdx.Serve(ctx, bdx.NewMessenger(e, nil, 0), bdx.ServeOptions{
 			InitType: bdx.MessageReceiveInit,
 			Init: bdx.Init{
 				TransferControl: bdx.TransferControl{Version: bdx.Version, SenderDrive: true},
@@ -242,7 +242,7 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 			var rec flowEvents
 			done := make(chan error, 1)
 			go func() {
-				_, err := bdx.Serve(ctx, bdx.NewMessenger(a, 0), bdx.ServeOptions{
+				_, err := bdx.Serve(ctx, bdx.NewMessenger(a, nil, 0), bdx.ServeOptions{
 					InitType: bdx.MessageReceiveInit,
 					Init: bdx.Init{
 						TransferControl: bdx.TransferControl{Version: bdx.Version, SenderDrive: true},

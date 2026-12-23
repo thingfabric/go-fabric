@@ -315,9 +315,14 @@ func (b *Bridge) listPASESessions() []datatype.SessionID {
 	if reg == nil {
 		return nil
 	}
+	return slices.DeleteFunc(paseSessionsOf(reg), b.paseCloseDeferred)
+}
+
+// paseSessionsOf names the PASE sessions of reg.
+func paseSessionsOf(reg SessionRegistry) []datatype.SessionID {
 	var ids []datatype.SessionID
 	for _, s := range reg.Sessions() {
-		if s.IsPASE && !b.paseCloseDeferred(s.SessionID) {
+		if s.IsPASE {
 			ids = append(ids, s.SessionID)
 		}
 	}

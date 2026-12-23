@@ -4,7 +4,7 @@
 package measurement
 
 // The ElectricalEnergyMeasurement (Energy Reporting) test event triggers, connectedhomeip's values
-// (src/app/clusters/electrical-energy-measurement-server/EnergyReportingTestEventTriggerHandler.h:47-51 at 043d5633; handler :60-68).
+// (src/app/clusters/electrical-energy-measurement-server/EnergyReportingTestEventTriggerHandler.h:47-51 at 043d5633; handler EnergyReportingTestEventTriggerHandler.h:60-68).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.

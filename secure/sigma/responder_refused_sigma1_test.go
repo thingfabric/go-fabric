@@ -92,12 +92,14 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			responder := NewResponder(ours, testVerifier{}, 0x2001)
-			responder.SetIdentityResolver(oneDestination{dest: decoded.DestinationID, ours: ours})
 			renewed := new(int)
-			responder.SetSessionIDRenewer(func(previous datatype.SessionID) (datatype.SessionID, bool) {
-				*renewed++
-				return previous + 0x10, true
+			responder := NewResponder(ResponderConfig{
+				Identity: ours, Verifier: testVerifier{}, SessionID: 0x2001,
+				Resolver: oneDestination{dest: decoded.DestinationID, ours: ours},
+				RenewSessionID: func(previous datatype.SessionID) (datatype.SessionID, bool) {
+					*renewed++
+					return previous + 0x10, true
+				},
 			})
 			s2, err := sigma2Of(responder.ProcessSigma1(s1))
 			if err != nil {
@@ -175,7 +177,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 0x2A, ipk), testVerifier{}, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 0x2A, ipk), Verifier: testVerifier{}, SessionID: 0x2001})
 	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, 0x2A, ipk), testVerifier{}, 0x1001)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {

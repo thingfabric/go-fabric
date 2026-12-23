@@ -257,7 +257,7 @@ func TestOTARequestor_BDXIdleWindowOnTheMonotonicClock(t *testing.T) {
 
 // TestOTARequestor_BDXProviderStatusRetriedAtOnce: a provider that answers
 // with a BDX failure status is alive; its attempts follow matter.js — no
-// wait, Failure after the third (:1007-1027 at effbe2151).
+// wait, Failure after the third (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151).
 func TestOTARequestor_BDXProviderStatusRetriedAtOnce(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -312,7 +312,7 @@ func TestOTARequestor_FailedQueryReportsFailure(t *testing.T) {
 // downloaded image is dropped and never applied; the next query asks the
 // provider and downloads again, and only its Proceed applies the image.
 // matter.js keeps the file and applies it at the next query
-// (:600-618, :795-798 at effbe2151).
+// (OtaSoftwareUpdateRequestorServer.ts:600-618, OtaSoftwareUpdateRequestorServer.ts:795-798 at effbe2151).
 func TestOTARequestor_FailedApplyRequestDropsTheImage(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

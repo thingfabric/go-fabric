@@ -108,7 +108,7 @@ type Stored struct {
 	// NextCertificateID is the id of the next certificate to issue.
 	NextCertificateID uint64
 	// RootKeyPair is the root key; optional with an ICAC (a 3-tier PKI
-	// whose root key stays offline, :455-474).
+	// whose root key stays offline, CertificateAuthority.ts:455-474).
 	RootKeyPair *KeyPair
 	// ICAC is the intermediate CA, nil for a 2-tier PKI.
 	ICAC *StoredICAC
@@ -420,13 +420,13 @@ func checkStored(s Stored) error {
 	return nil
 }
 
-// validStoredRoot is #isValidStoredRootCertificate (:336-346): the key
+// validStoredRoot is #isValidStoredRootCertificate (CertificateAuthority.ts:336-346): the key
 // identifier and the root certificate are present.
 func validStoredRoot(s Stored) bool {
 	return len(s.RootKeyIdentifier) > 0 && len(s.RootCertBytes) > 0
 }
 
-// validStoredICAC is #isValidStoredIcacCertificate (:348-355); a key
+// validStoredICAC is #isValidStoredIcacCertificate (CertificateAuthority.ts:348-355); a key
 // kept by a signer (KeyRef) stands in for the private key.
 func validStoredICAC(s Stored) bool {
 	return s.ICAC != nil && (len(s.ICAC.KeyPair.PrivateKey) > 0 || s.ICAC.KeyRef != "") &&
@@ -455,7 +455,7 @@ func signerFor(s crypto.Signer, pub []byte, what string) error {
 	return nil
 }
 
-// load is #loadFromStorage (:357-389).
+// load is #loadFromStorage (CertificateAuthority.ts:357-389).
 func (c *CA) load(s Stored) error {
 	c.rootCertID = s.RootCertID
 	if s.RootKeyPair != nil && c.cfg.RootSigner == nil {
@@ -490,7 +490,7 @@ func (c *CA) load(s Stored) error {
 	}
 	hasICAC := validStoredICAC(s)
 	if c.cfg.IntermediateCA != hasICAC {
-		return fmt.Errorf("%w: stored credentials contain ICAC certificate: %v, but configuration expected it to be %v", ErrConfig, hasICAC, c.cfg.IntermediateCA)
+		return fmt.Errorf("%w: the store has an ICAC: %v, the configuration asks for one: %v", ErrConfig, hasICAC, c.cfg.IntermediateCA)
 	}
 	if hasICAC {
 		if c.cfg.ICACSigner != nil {
@@ -540,7 +540,7 @@ func (c *CA) load(s Stored) error {
 	return nil
 }
 
-// stored is #buildStorageData (:391-409).
+// stored is #buildStorageData (CertificateAuthority.ts:391-409).
 func (c *CA) stored() Stored {
 	s := Stored{
 		RootCertID:        c.rootCertID,
@@ -600,7 +600,7 @@ func (c *CA) newIntermediate() (*intermediate, error) {
 	return i, err
 }
 
-// RootCert is the RCAC as Matter TLV — matter.js rootCert (:194-196).
+// RootCert is the RCAC as Matter TLV — matter.js rootCert (CertificateAuthority.ts:194-196).
 func (c *CA) RootCert() []byte {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -615,7 +615,7 @@ func (c *CA) RootPublicKey() []byte {
 }
 
 // ICACCert is the ICAC as Matter TLV, nil without one — matter.js icacCert
-// (:198-203).
+// (CertificateAuthority.ts:198-203).
 func (c *CA) ICACCert() []byte {
 	c.mu.Lock()
 	defer c.mu.Unlock()

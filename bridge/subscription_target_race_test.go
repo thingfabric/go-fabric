@@ -18,12 +18,7 @@ import (
 
 // subTargetCount counts the bridge's stored subscription routing targets.
 func subTargetCount(b *Bridge) int {
-	n := 0
-	b.reports.targetMap().Range(func(_, _ any) bool {
-		n++
-		return true
-	})
-	return n
+	return b.plantedTargets()
 }
 
 // closeSessionOnFirstAdd makes m close the session of the first

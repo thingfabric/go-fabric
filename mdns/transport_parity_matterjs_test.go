@@ -69,7 +69,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		r.SetLogger(slog.New(logs))
 		return r, w, clk, logs
 	}
-	// query is the test's query (:197-203): the question, then 200 ms.
+	// query is the test's query (MdnsServerTransportTest.ts:197-203): the question, then 200 ms.
 	query := func(r *Responder, clk *fakeClock, name string, qu bool, qtype uint16) {
 		pkt, _ := queryMsg([]dns.Question{question(name, qtype, qu)}).Pack()
 		r.receive(pkt, 1, controller)
@@ -84,7 +84,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		return rrs
 	}
 
-	// :236-250.
+	// MdnsServerTransportTest.ts:236-250.
 	t.Run("notices a failing multicast answer once even when a unicast answer succeeds in between", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -104,7 +104,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_not_sent"})
 	})
 
-	// :252-263.
+	// MdnsServerTransportTest.ts:252-263.
 	t.Run("notices a failing deferred answer", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -121,7 +121,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_not_sent"})
 	})
 
-	// :291-308.
+	// MdnsServerTransportTest.ts:291-308.
 	t.Run("says goodbye to the records of an announcement whose later datagram failed", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, _ := fixture(t)
@@ -154,7 +154,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :310-327.
+	// MdnsServerTransportTest.ts:310-327.
 	t.Run("logs at debug level a unicast answer whose later datagram failed, and notices nothing", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -192,7 +192,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), nil)
 	})
 
-	// :350-365. matter.js checks at 16 min 5 s, where its retry still
+	// MdnsServerTransportTest.ts:350-365. matter.js checks at 16 min 5 s, where its retry still
 	// waits by the drift of its 100 ms steps; the fake clock has none, so
 	// the check runs past the interface's 15-minute lifetime while the
 	// 16-minute record still needs its goodbye.
@@ -223,7 +223,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :421-434.
+	// MdnsServerTransportTest.ts:421-434.
 	t.Run("does not try a goodbye again that failed while the server closes", func(t *testing.T) {
 		t.Parallel()
 		r, _, clk, _ := fixture(t)
@@ -241,7 +241,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :457-474: no family usable — no notice, nothing cached, no goodbye.
+	// MdnsServerTransportTest.ts:457-474: no family usable — no notice, nothing cached, no goodbye.
 	t.Run("neither notices nor says goodbye on an interface with only a family the server does not use", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newWiredResponder(map[int][]string{1: {dummyIP}})
@@ -266,7 +266,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :476-491: the record cache is read again after 15 minutes.
+	// MdnsServerTransportTest.ts:476-491: the record cache is read again after 15 minutes.
 	t.Run("publishes an address the interface gained after its details were read", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newWiredResponder(map[int][]string{1: {"192.168.200.1"}})
@@ -295,7 +295,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		}
 	})
 
-	// :511-527.
+	// MdnsServerTransportTest.ts:511-527.
 	t.Run("notices once per outage, whether multicasts reach some address families or none", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, logs := fixture(t)
@@ -313,7 +313,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		expectStrings(t, "notices", notices(logs), []string{"mdns.responder.multicast_some_families", "mdns.responder.multicast_not_sent"})
 	})
 
-	// :541-557.
+	// MdnsServerTransportTest.ts:541-557.
 	t.Run("multicasts the answer to a QU query after a goodbye that left on IPv6 only", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk, _ := fixture(t)

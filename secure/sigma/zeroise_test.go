@@ -108,7 +108,7 @@ func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID datatype
 func TestCASESecretsOverwrittenAfterSuccess(t *testing.T) {
 	seen := holdSecrets(t)
 	f := newPeerFixture(t)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	initiator := fullHandshake(t, f, responder, 0x1111)
 	wantOverwritten(t, *seen, 2,
 		"sigma2.salt", "sigma2.s2k", "sigma3.salt", "sigma3.s3k", "sessionKeys.salt", "sessionKeyMaterial")
@@ -136,7 +136,7 @@ func TestCASESecretsOverwrittenAfterSuccess(t *testing.T) {
 func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 	seen := holdSecrets(t)
 	f := newPeerFixture(t)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	initiator := f.initiator(t, 0x1111, nil)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -177,7 +177,7 @@ func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 // not authenticate leaves the initiator without the shared secret and S2K.
 func TestInitiatorOverwritesSharedSecretAfterFailedSigma2(t *testing.T) {
 	f := newPeerFixture(t)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	initiator := f.initiator(t, 0x1111, nil)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -216,7 +216,7 @@ func (failingSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) 
 func TestResponderOverwritesSharedSecretWhenSigma1StepFails(t *testing.T) {
 	f := newPeerFixture(t)
 	f.controller.Signer = failingSigner{pub: f.controller.Signer.Public()}
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	s1, err := f.initiator(t, 0x1111, nil).GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestResponderOverwritesSharedSecretWhenSigma1StepFails(t *testing.T) {
 // took for the resumption record is its own.
 func TestResponderOverwritesSharedSecretOnReset(t *testing.T) {
 	f := newPeerFixture(t)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	fullHandshake(t, f, responder, 0x1111)
 	first, taken := responder.shared, responder.ecdhSharedSecretForTest()
 	if allZero(first) {
@@ -259,7 +259,7 @@ func TestResponderOverwritesSharedSecretOnReset(t *testing.T) {
 // the initiator's — stay, they are valid for the next resumption.
 func TestResumptionKeysOverwritten(t *testing.T) {
 	f := newPeerFixture(t)
-	resp1 := f.responder(0x2222)
+	resp1 := f.responder(0x2222, nil)
 	first := fullHandshake(t, f, resp1, 0x1111)
 	firstRes, _ := first.Result()
 	storeRec := &ResumptionRecord{
@@ -275,8 +275,7 @@ func TestResumptionKeysOverwritten(t *testing.T) {
 	}
 	want := bytes.Clone(storeRec.SharedSecret)
 	second := f.initiator(t, 0x1112, initRec)
-	resp2 := f.responder(0x2223)
-	resp2.SetResumptionStore(mapResumptionStore{string(storeRec.ResumptionID): storeRec})
+	resp2 := f.responder(0x2223, mapResumptionStore{string(storeRec.ResumptionID): storeRec})
 
 	seen := holdSecrets(t)
 	s1, err := second.GenerateSigma1()

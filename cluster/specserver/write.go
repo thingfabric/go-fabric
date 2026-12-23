@@ -68,7 +68,7 @@ func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers S
 		return nil, err
 	}
 	if c.In != "" && v != nil && !i.inPeer(c.In, v, peers) {
-		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", i.def.Name, a.Name, v, a.Constraint.Text)
+		return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s %v is none of those %q lists", i.def.Name, a.Name, v, a.Constraint.Text)
 	}
 	return v, nil
 }
@@ -158,9 +158,9 @@ func (i *Elements) checkValueIn(name string, t spec.Type, nullable bool, c spec.
 		if n, ok := asUint(value); ok && why != "" && t.Kind == spec.KindEnum && n <= spec.UintMax(t.Bits, nullable) && enumUndefined(t.Enum, n) {
 			// Mirrors matter.js
 			// packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
-			// at effbe2151 (createEnumValidator: UnknownEnumValueError, the
-			// only check for a value the enum does not define).
-			return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s: Matter does not define the enum value %d for %s: %w", i.def.Name, name, n, t.Enum.Name, ErrUnknownEnumValue)
+			// at effbe2151 (createEnumValidator: UnknownEnumValueError). No
+			// other check refuses a value without a member.
+			return nil, spec.Errorf(contract.StatusConstraintError, "%s: %s: %d has no member in %s: %w", i.def.Name, name, n, t.Enum.Name, ErrUnknownEnumValue)
 		}
 		if n, ok := v.(uint64); ok && why == "" && scope.bits && t.Kind == spec.KindBitmap && t.Bitmap != nil {
 			if err := i.checkBitConformance(name, t.Bitmap, n); err != nil {
@@ -269,7 +269,7 @@ func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) er
 		}
 		j := conformanceJudge{elements: i}
 		if j.read(m.Conformance).refuses() && !j.malformed {
-			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: Matter does not allow you to set this value: %w",
+			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: the bit must stay clear: %w",
 				i.def.Name, name, m.Name, m.Conformance.Text, ErrConformance)
 		}
 	}

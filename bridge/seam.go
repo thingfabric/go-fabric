@@ -76,5 +76,5 @@ func (s seamAdapter) Responder() *sigma.Responder {
 	if s.ca == nil {
 		return nil
 	}
-	return s.ca.snapshotResponder()
+	return s.ca.responder
 }

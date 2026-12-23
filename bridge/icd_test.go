@@ -138,11 +138,12 @@ func TestICDSeams(t *testing.T) {
 			if got := b.PeerSessionAddress(1, 0x9999); got != nil {
 				t.Fatalf("address of another subject %v", got)
 			}
-			b.reports.targetMap().Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
-			b.reports.targetMap().Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-			b.reports.targetMap().Store(uint32(3), subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
-			b.reports.targetMap().Store(uint32(4), subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
-			b.reports.targetMap().Store(uint32(5), subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
+			b.plantTarget(1, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
+			b.plantTarget(2, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+			b.plantTarget(3, subTarget{sessionID: 8, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
+			b.plantTarget(4, subTarget{sessionID: 9, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
+			b.undescribe(9) // a subscription whose session nobody knows
+			b.plantTarget(5, subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 { // one per session, whichever subscription comes first
 				t.Fatalf("subjects %+v", got)
@@ -237,9 +238,9 @@ func TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates(t *testing.T) {
 		b.mu.Lock()
 		b.sessions = sessionTable{7: {1, 0x1234}, 10: {1, 0x9999}}
 		b.mu.Unlock()
-		b.reports.targetMap().Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-		b.reports.targetMap().Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
-		b.reports.targetMap().Store(uint32(3), subTarget{sessionID: 10, subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
+		b.plantTarget(1, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.plantTarget(2, subTarget{sessionID: 7, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.plantTarget(3, subTarget{sessionID: 10, subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
 		for range 8 {
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 {

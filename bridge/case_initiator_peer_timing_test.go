@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -46,10 +47,12 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 		rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 		ipk := newCaseTestIPK(t)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
-		responder := sigma.NewResponder(peerID, caseTestVerifier{}, 0x2001)
-		responder.SetIdentityResolver(oneFabricResolver{ours: peerID, rootPub: rootPub})
-		adapter := NewCaseAdapter(responder)
-		responder.SetSessionParameters(responderParams) // after the adapter's default
+		responder := sigma.ResponderConfig{
+			Identity: peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resolver:          oneFabricResolver{ours: peerID, rootPub: rootPub},
+			SessionParameters: cmp.Or(responderParams, &sessionparams.Parameters{}), // empty: it states none
+		}
+		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
 		sessions := operational.NewManager(nil)
 		var entry *operational.Entry
 		provider := func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {

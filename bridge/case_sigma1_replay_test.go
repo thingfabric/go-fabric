@@ -36,11 +36,13 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		established := 0
 		next := uint16(0x2001)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(next))
 			next++
-			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-			a := NewCaseAdapter(responder)
-			a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
+			responder := sigma.ResponderConfig{
+				Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(next),
+				Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+			}
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
+			a.setOnEstablished(func(sigma.Established) error { established++; return nil })
 			return a
 		})
 		provider.OnEvict(r.b.ForgetSigma1Replied)
@@ -100,7 +102,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -138,7 +140,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 	t.Parallel()
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 	})
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
@@ -162,7 +164,7 @@ func TestCaseProviderForgetReportsTheEviction(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}

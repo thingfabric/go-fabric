@@ -57,7 +57,7 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 
 		failed := nodeLabel
 		failed.Attribute = 0x0006
-		b.reportWrittenAttributes([]im.WriteResult{
+		b.reportWrittenAttributes(t.Context(), []im.WriteResult{
 			{Path: nodeLabel, Status: contract.StatusSuccess},
 			{Path: failed, Status: contract.StatusConstraintError},
 		})
@@ -118,7 +118,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 			if len(results) != 1 || results[0].Status != contract.StatusSuccess {
 				t.Fatalf("%s: %+v", name, results)
 			}
-			b.reportWrittenAttributes(results)
+			b.reportWrittenAttributes(t.Context(), results)
 			now = now.Add(2 * time.Second)
 			subscriptionseam.Of(mgr).Tick(context.Background(), now)
 			spy.mu.Lock()

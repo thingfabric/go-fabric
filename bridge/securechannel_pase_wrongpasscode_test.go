@@ -52,8 +52,8 @@ func wrongPasscodeTestSalt() []byte { return []byte("SPAKE2P Key Salt") }
 func primePaseAdapterToPake1(t *testing.T, a *PaseAdapter) {
 	t.Helper()
 	salt := wrongPasscodeTestSalt()
-	a.SetPBKDFParams(wrongPasscodeTestIterations, salt, 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a.setPBKDFParams(wrongPasscodeTestIterations, salt, 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -86,11 +86,11 @@ func wrongConfirmationTag() []byte { return bytes.Repeat([]byte{0xAB}, spake2.Co
 // StatusReport and count the attempt toward the brute-force cap.
 func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	primePaseAdapterToPake1(t, a)
 
 	var cbCalled atomic.Bool
-	a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		cbCalled.Store(true)
 		return nil
 	})
@@ -122,9 +122,9 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 		b := newStartedBridge(t)
 		w := openedWindow(t, b)
 
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		b.attachSharedPaseHandler(a)
 
 		// Pre-built, reusable wire payloads for the three handshake steps.
@@ -184,7 +184,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 		peer := memPeer(t, nw)
 		src := peer.UDPAddr()
 
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		primePaseAdapterToPake1(t, a)
 		b.attachSharedPaseHandler(a)
 		beginPase(t, b, scKey(7))
@@ -216,9 +216,9 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 // §4.14.1.2, PakeFinished.
 func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	var cbCalls atomic.Int32
-	a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		cbCalls.Add(1)
 		return nil
 	})
@@ -253,9 +253,10 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 // once the session's keys are derived).
 func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	var seen [][]byte
-	a.SetOnSessionEstablished(func(ke []byte, _ datatype.SessionID) error {
+	a.setOnEstablished(func(est PaseEstablished) error {
+		ke := est.SharedSecret
 		if len(ke) != 16 || bytes.Equal(ke, make([]byte, 16)) {
 			t.Errorf("the callback was handed Ke = %x, want 16 bytes that are not all zero", ke)
 		}

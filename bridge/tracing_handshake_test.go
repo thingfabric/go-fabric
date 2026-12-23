@@ -136,9 +136,9 @@ func TestPASESpanOfAWrongPasscode(t *testing.T) {
 		openedWindow(t, b)
 		rec := tracetest.New(t)
 		b.AttachTracer(rec)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		b.attachSharedPaseHandler(a)
 		prover, err := spake2.NewProver(wrongPasscodeTestPasscode, wrongPasscodeTestSalt(), wrongPasscodeTestIterations, nil, nil, nil)
 		if err != nil {
@@ -295,9 +295,11 @@ func TestCASESpanOfAResumption(t *testing.T) {
 		ipk := newCaseTestIPK(t)
 		sigma1Bytes, secret, rid := buildResumeSigma1(t)
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-			responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-			return NewCaseAdapter(responder)
+			responder := sigma.ResponderConfig{
+				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				Resumption: &fakeResumptionStore{id: rid, secret: secret},
+			}
+			return NewCaseAdapter(CaseConfig{Responder: responder})
 		})
 		provider.OnEvict(r.b.ForgetSigma1Replied)
 		r.b.AttachCaseHandlerProvider(provider)
@@ -347,7 +349,7 @@ func TestCASESpanEnds(t *testing.T) {
 				t.Fatal("no CASE adapter for the handshake")
 			}
 			pickup := errors.New("pickup refused")
-			a.SetOnEstablished(func(sigma.Established) error { return pickup })
+			a.setOnEstablished(func(sigma.Established) error { return pickup })
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err == nil {
 				t.Fatal("the failed Sigma3 returned no error")
 			}

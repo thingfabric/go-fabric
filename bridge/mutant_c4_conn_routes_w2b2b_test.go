@@ -132,16 +132,16 @@ func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 	key := HandshakeKey{ExchangeID: 4, InitiatorNodeID: 0xA}
 
-	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, sessionReporterW2B2b{sid: 21, ok: true}, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
+	b.settleHandshake(&connRoute{conn: &fakeConn{}}, key, resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil, sessionReporterW2B2b{sid: 21, ok: true}), nil)
 	if boundW2B2b(b, 21) {
 		t.Error("a failure StatusReport bound the handshake's session to the connection")
 	}
-	b.settleHandshake(nil, key, sessionReporterW2B2b{sid: 22, ok: true}, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: success}, nil)
+	b.settleHandshake(nil, key, resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: success}, nil, sessionReporterW2B2b{sid: 22, ok: true}), nil)
 	if boundW2B2b(b, 22) {
 		t.Error("a handshake with no source bound its session")
 	}
-	b.bindEstablishedSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionReporterW2B2b{sid: 23, ok: false})
-	b.bindEstablishedSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionReporterW2B2b{sid: 0, ok: true})
+	b.bindEstablishedSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, namedSession(sessionReporterW2B2b{sid: 23, ok: false}))
+	b.bindEstablishedSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 0)
 	if boundW2B2b(b, 23) || boundW2B2b(b, 0) {
 		t.Error("a reporter naming no session had a route bound")
 	}

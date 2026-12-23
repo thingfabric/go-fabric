@@ -76,7 +76,7 @@ func (r CommissioningApprovalRequest) Matches(vendorID datatype.VendorID, produc
 
 // CommissioningApprover is the host's approval of a request — the
 // "method indicated by the manufacturer" that connectedhomeip's CCTRL
-// cases wait for (src/python_testing/TC_CCTRL_2_2.py:148, :236-238). It is
+// cases wait for (src/python_testing/TC_CCTRL_2_2.py:148, TC_CCTRL_2_2.py:236-238). It is
 // asked asynchronously, after the command was answered SUCCESS.
 type CommissioningApprover interface {
 	// Approve decides req. An error is reported as a FAILURE result.
@@ -140,7 +140,8 @@ type CommissionerControlConfig struct {
 	// Rand mints the passcode, discriminator and salt; nil is
 	// crypto/rand.
 	Rand io.Reader
-	// Clock is the clock of ApprovalValidity. Nil is [clock.System].
+	// Clock is the clock of ApprovalValidity, ApprovalTimeout and the
+	// CommissioningTimeout. Nil is [clock.System].
 	Clock clock.Clock
 	// Logger receives the server's log; nil discards it.
 	Logger *slog.Logger
@@ -165,25 +166,25 @@ const (
 // CommissionerControlServer.ts:14, an empty class at effbe2151).
 //
 // Mirrors connectedhomeip CommissionerControlCluster.cpp at the harness
-// pin 043d5633caf595cf69465d9fe9ae69d58b729ab9 (CCC below) and the
-// fabric-sync bridge's delegate, CommissionerControlDelegate.cpp (CCD):
+// pin 043d5633caf595cf69465d9fe9ae69d58b729ab9 and the
+// fabric-sync bridge's delegate, CommissionerControlDelegate.cpp:
 //
 //   - RequestCommissioningApproval over anything but CASE is
-//     UNSUPPORTED_ACCESS (CCC:141-148); otherwise the request is taken
-//     when no other is open (CCD:77, FAILURE when one is) and answered
-//     SUCCESS (CCC:175), the Approver asked asynchronously and its
+//     UNSUPPORTED_ACCESS (CommissionerControlCluster.cpp:141-148); otherwise the request is taken
+//     when no other is open (CommissionerControlDelegate.cpp:77, FAILURE when one is) and answered
+//     SUCCESS (HandleRequestCommissioningApproval, CommissionerControlCluster.cpp:175), the Approver asked asynchronously and its
 //     decision reported in a CommissioningRequestResult event with the
 //     request id, the client's node id, the fabric index and SUCCESS,
-//     FAILURE or TIMEOUT (CCD:79-83, :117).
+//     FAILURE or TIMEOUT (CommissionerControlDelegate.cpp:79-83, CommissionerControlDelegate.cpp:117).
 //   - CommissionNode checks ResponseTimeoutSeconds (30 to 120,
-//     CONSTRAINT_ERROR, CCC:189-194 — the generated decoder does), then
-//     CASE (UNSUPPORTED_ACCESS, CCC:196-201), then that an approved
+//     CONSTRAINT_ERROR, CommissionerControlCluster.cpp:189-194 — the generated decoder does), then
+//     CASE (UNSUPPORTED_ACCESS, CommissionerControlCluster.cpp:196-201), then that an approved
 //     request waits, from the same client, with the same id (FAILURE,
-//     CCD:139-145, the statuses TC_CCTRL_2_2.py:185-191 and :252-259
+//     CommissionerControlDelegate.cpp:139-145, the statuses TC_CCTRL_2_2.py:185-191 and TC_CCTRL_2_2.py:252-259 (`InteractionModelError`)
 //     expect); it answers ReverseOpenCommissioningWindow with a window
-//     the server minted (CCD:154-175) and then hands the commissioning to
-//     the ReverseCommissioner (CCC:217-226), the state reset after it
-//     (CCD:200-201).
+//     the server minted (CommissionerControlDelegate.cpp:154-175) and then hands the commissioning to
+//     the ReverseCommissioner (CommissionerControlCluster.cpp:217-226), the state reset after it
+//     (CommissionerControlDelegate.cpp:200-201).
 type CommissionerControl struct {
 	*specserver.Server
 
@@ -275,7 +276,7 @@ func (c *CommissionerControl) Close(ctx context.Context) error {
 	}
 }
 
-// caseSubject is CCC GetNodeId (:30-39): the CASE subject of the request,
+// caseSubject is chip's GetNodeId (CommissionerControlCluster.cpp:30-39): the CASE subject of the request,
 // 0 for PASE or a group.
 func caseSubject(ctx context.Context) datatype.NodeID {
 	if contract.SubjectOf(ctx).IsPASE() {
@@ -301,8 +302,8 @@ func requestFields[T any](fields any) (T, bool) {
 	return zero, false
 }
 
-// requestCommissioningApproval is CCC HandleRequestCommissioningApproval
-// (:132-176) with CCD HandleCommissioningApprovalRequest (:72-130).
+// requestCommissioningApproval is chip's HandleRequestCommissioningApproval
+// (CommissionerControlCluster.cpp:132-176) with its delegate's HandleCommissioningApprovalRequest (CommissionerControlDelegate.cpp:72-130).
 func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[commctrldef.RequestCommissioningApprovalRequest](fields)
 	if !ok {
@@ -311,7 +312,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
 		c.log.WarnContext(ctx, "matter.commissioner_control.approval_not_case",
-			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
+			slog.String("message", "the approval request came over no CASE session: UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
@@ -341,7 +342,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 // The work calls the returned cancel when it ends. It is entered
 // (hostcall.Enter, concept v15 A15): nothing it calls reads the request's
 // subject — the requesting controller travels in the request struct, as
-// chip's delegate receives only that (Delegate.h:62, :98 at 043d5633).
+// chip's delegate receives only that (Delegate.h:62, Delegate.h:98 at 043d5633).
 func (c *CommissionerControl) detach(req context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(hostcall.Enter(req))
 	stop := context.AfterFunc(c.ctx, cancel)
@@ -355,7 +356,7 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	defer release()
 	if c.cfg.ApprovalTimeout > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, c.cfg.ApprovalTimeout)
+		ctx, cancel = clock.WithTimeout(ctx, c.cfg.Clock, c.cfg.ApprovalTimeout)
 		defer cancel()
 	}
 	type decision struct {
@@ -404,28 +405,28 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	}
 }
 
-// reset is CCD ResetDelegateState (:47-70).
+// reset is chip's ResetDelegateState (CommissionerControlDelegate.cpp:47-70).
 func (c *CommissionerControl) reset() {
 	c.mu.Lock()
 	c.step, c.request, c.approvedAt = ccIdle, CommissioningApprovalRequest{}, time.Time{}
 	c.mu.Unlock()
 }
 
-// commissionNode is CCC HandleCommissionNode (:178-236).
+// commissionNode is chip's HandleCommissionNode (CommissionerControlCluster.cpp:178-236).
 func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (any, error) {
 	req, ok := requestFields[commctrldef.CommissionNodeRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "CommissionerControl: CommissionNode payload %T", fields)
 	}
 	// The generated decoder holds ResponseTimeoutSeconds to 30-120
-	// (CCC:189-194); a payload built in process is checked here.
+	// (CommissionerControlCluster.cpp:189-194); a payload built in process is checked here.
 	if req.ResponseTimeoutSeconds < 30 || req.ResponseTimeoutSeconds > 120 {
 		return nil, spec.Errorf(contract.StatusConstraintError, "CommissionerControl: invalid responseTimeoutSeconds %d", req.ResponseTimeoutSeconds)
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
 		c.log.WarnContext(ctx, "matter.commissioner_control.commission_not_case",
-			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
+			slog.String("message", "the request to commission came over no CASE session: UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
@@ -450,7 +451,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	return resp, nil
 }
 
-// validateCommissionNode is CCD ValidateCommissionNodeCommand (:132-152):
+// validateCommissionNode is chip's ValidateCommissionNodeCommand (CommissionerControlDelegate.cpp:132-152):
 // an approved request waits, from the same client, with the same id. The
 // client is compared with its fabric — connectedhomeip compares the node
 // id alone and marks the move to a ScopedNodeId as TODO(#35627)
@@ -476,11 +477,11 @@ func (c *CommissionerControl) validateCommissionNode(clientNodeID datatype.NodeI
 	return c.request, nil
 }
 
-// windowParams is CCD GetCommissioningWindowParams (:154-175): the
+// windowParams is chip's GetCommissioningWindowParams (CommissionerControlDelegate.cpp:154-175): the
 // iterations and window timeout, a random salt, and the PAKE verifier of
 // a passcode — minted here at random, with a random discriminator, where
 // the example bridge uses the fixed test values 20202021 and 3840
-// (:33-36).
+// (CommissionerControlDelegate.cpp:33-36).
 func (c *CommissionerControl) windowParams(request CommissioningApprovalRequest, responseTimeout time.Duration) (ReverseCommissioning, commctrldef.ReverseOpenCommissioningWindowResponse, error) {
 	salt := make([]byte, commissionerControlSaltLength)
 	if _, err := io.ReadFull(c.rand, salt); err != nil {
@@ -522,18 +523,18 @@ func (c *CommissionerControl) mintPasscode() (passcode uint32, discriminator uin
 	return passcode, binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
 }
 
-// commission is CCD HandleCommissionNode (:177-204), scheduled after the
-// response (CCC:217-226): the host commissions the client's node; the
+// commission is chip's HandleCommissionNode (CommissionerControlDelegate.cpp:177-204), scheduled after the
+// response (CommissionerControlCluster.cpp:217-226): the host commissions the client's node; the
 // state is reset whatever the outcome.
 func (c *CommissionerControl) commission(ctx context.Context, release context.CancelFunc, rc ReverseCommissioning) {
 	defer c.wg.Done()
 	defer release()
 	defer c.reset()
-	ctx, cancel := context.WithTimeout(ctx, rc.CommissioningTimeout)
+	ctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, rc.CommissioningTimeout)
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
 		c.log.WarnContext(ctx, "matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
-			slog.String("message", "Failed to reverse commission the fabric bridge"))
+			slog.String("message", "the client's node was not commissioned"))
 		return
 	}
 	c.log.InfoContext(ctx, "matter.commissioner_control.commissioned", slog.Uint64("request_id", rc.Request.RequestID))

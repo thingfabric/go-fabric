@@ -62,6 +62,7 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		b.attachSharedPaseHandler(noopPaseHandler{})
 		ring := diagevent.NewRing(16)
 		b.AttachDiagnosticEvents(ring)
 		ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "seeded"})
@@ -123,6 +124,10 @@ func (h resumedBetweenHandler) establishedSession() (datatype.SessionID, bool) {
 		return h.sid, true
 	}
 	return h.other, true
+}
+
+func (h resumedBetweenHandler) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
 }
 
 // TestSigma3EventNamesTheSessionItsStepEstablished (R3-sec-3404): the

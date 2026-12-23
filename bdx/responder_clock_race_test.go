@@ -49,7 +49,7 @@ func TestResponder_SetClockBesideHandleExchange(t *testing.T) {
 			defer close(done)
 			r.HandleExchange(exCtx, testPeer, bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: payload}, b)
 		}()
-		m := bdx.NewMessenger(a, time.Second)
+		m := bdx.NewMessenger(a, nil, time.Second)
 		if _, _, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil {
 			t.Fatalf("accept: %v", err)
 		}

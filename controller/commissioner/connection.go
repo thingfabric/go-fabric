@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/transport/btp"
 )
 
 // DelayBeforeNextAddress staggers the PASE attempts over a device's addresses:
@@ -348,11 +349,15 @@ func (c *connection) classify(q queued, err error) {
 	}
 }
 
-// isRetryable is causedBy(error, NoResponseTimeoutError,
-// TransientPeerCommunicationError, NetworkError) (CommissioningConnection.ts:180-182): the exchange
-// layer's transient class (an unanswered message, a StatusReport, which
-// ControllerCommissioner.ts:506-510 turns into NoResponseTimeoutError) and
-// its network class.
+// isRetryable is whether another address may still reach the device after err:
+// it did not answer, or answered with a StatusReport (the exchange layer's
+// transient class; ControllerCommissioner.ts:506-510 has the StatusReport as
+// NoResponseTimeoutError), the network failed, or the BLE link is gone.
+// matter.js's classes are NoResponseTimeoutError,
+// TransientPeerCommunicationError, NetworkError and BleError
+// (CommissioningConnection.ts:180-182 at effbe2151). A UDP address fails with
+// none of the BLE errors; a commissioning channel does (channelFailure).
 func isRetryable(err error) bool {
-	return errors.Is(err, exchange.ErrTransient) || errors.Is(err, exchange.ErrNetwork) || errors.Is(err, exchange.ErrRetransmissionLimit)
+	return errors.Is(err, exchange.ErrTransient) || errors.Is(err, exchange.ErrNetwork) ||
+		errors.Is(err, exchange.ErrRetransmissionLimit) || errors.Is(err, btp.ErrDisconnected)
 }

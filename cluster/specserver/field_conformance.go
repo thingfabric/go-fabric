@@ -36,7 +36,7 @@ var (
 	// features or the sibling fields do not allow (matter.js
 	// EnumValueConformanceError).
 	ErrEnumValueConformance = errors.New("specserver: enum value conformance violated")
-	// ErrUnknownEnumValue: a value the enum does not define (matter.js
+	// ErrUnknownEnumValue: a value without a member in its enum (matter.js
 	// UnknownEnumValueError).
 	ErrUnknownEnumValue = errors.New("specserver: enum value not defined")
 )
@@ -381,8 +381,8 @@ func (j *conformanceJudge) otherwise(terms []schema.Conformance) judgement {
 // bits switches the conformance of a bitmap's bits on: a value the device
 // sets ([Elements.CheckValue], [Elements.CheckSet], a [Server]'s initial
 // values) is held to it, a controller's write ([Elements.ValidateWrite])
-// is not — matter.js enforces it only where no remote subject authored
-// the value (state/validation/ValueValidator.ts:289-304 at effbe2151, hasLocalActor).
+// is not. matter.js draws the same line by who acts: hasLocalActor
+// (state/validation/ValueValidator.ts:289-304 at effbe2151).
 //
 // written marks a controller's written value ([CheckWrite]): the
 // FabricIndex field of its structs is the accessing fabric's, assigned
@@ -546,9 +546,9 @@ func (i *Elements) checkFieldPresence(where string, f *spec.Field, own confValue
 	v := j.read(f.Conformance)
 	switch {
 	case v.refuses() && own.defined:
-		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow you to set this attribute: %w", where, f.Name, f.Conformance.Text, ErrConformance)
+		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: a value is there and must be absent: %w", where, f.Name, f.Conformance.Text, ErrConformance)
 	case v.settled().verdict == verdictRequired && !own.defined && !f.Quality.Nullable:
-		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter requires you to set this attribute: %w", where, f.Name, f.Conformance.Text, ErrConformance)
+		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: the value has to be there and is absent: %w", where, f.Name, f.Conformance.Text, ErrConformance)
 	}
 	if !rec.scope.enums || f.Relaxed != "" || f.Type.Kind != spec.KindEnum || f.Type.Enum == nil || !own.defined || own.v == nil {
 		return nil
@@ -584,7 +584,7 @@ func (i *Elements) checkEnumMember(where string, f *spec.Field, own any, rec *co
 	}
 	j := conformanceJudge{elements: i, record: rec, own: confValue{v: true, defined: true}}
 	if j.read(c).refuses() {
-		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", where, f.Name, text, name, what, ErrEnumValueConformance)
+		return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: the enum member %s (%s) must not be used: %w", where, f.Name, text, name, what, ErrEnumValueConformance)
 	}
 	return nil
 }
@@ -625,9 +625,9 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 		var err error
 		switch {
 		case ch.count < ch.target && !ch.orLess:
-			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: Too few fields present (%d of min %d): %w", where, name, ch.count, ch.target, ErrConformance)
+			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: %d chosen, at least %d needed: %w", where, name, ch.count, ch.target, ErrConformance)
 		case ch.count > ch.target && !ch.orMore:
-			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: Too many fields present (%d of max %d): %w", where, name, ch.count, ch.target, ErrConformance)
+			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: %d chosen, at most %d accepted: %w", where, name, ch.count, ch.target, ErrConformance)
 		}
 		if err := scope.reject(err); err != nil {
 			return err

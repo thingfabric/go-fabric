@@ -439,11 +439,9 @@ func certificatesRecodeCases(t *testing.T, sets []certificatesSet) {
 // matching / in all matching / in root not matching" cases
 // (CertificatesTest.ts:438-448, :462-488 at effbe2151; matter.js
 // Noc.ts:119-128): a root that carries a matter-fabric-id binds the NOC to
-// it, and a root whose fabric id differs refuses the chain with "FabricId
-// in NoC certificate does not match the fabricId in the parent
-// certificate". matter.js builds new Rcac and Icac objects with the
-// subject changed (CertificatesTest.ts:442-446); the Go
-// verifier takes the root as a decoded certificate
+// it, and a root whose fabric id differs refuses the chain
+// (FabricId in the NOC). matter.js builds new Rcac and Icac objects with the
+// subject changed (CertificatesTest.ts:442-446); the Go verifier takes the root as a decoded certificate
 // ([NewVerifierFromCertificate]) and still verifies the ICAC's signature,
 // so only the root's subject is edited here — the ICAC's own fabric id,
 // where a set's ICAC carries one, already equals the NOC's ("in all
@@ -478,7 +476,7 @@ func certificatesRootFabricIDCases(t *testing.T, sets []certificatesSet) {
 				t.Errorf("fabricId in root matching: %v", err)
 			}
 			err := verifyWithRoot(noc.Subject.FabricID() + 1)
-			if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "FabricId in NoC certificate does not match the fabricId in the parent certificate") {
+			if !errors.Is(err, ErrChainBroken) || !strings.Contains(err.Error(), "the root is for fabric 0x") {
 				t.Errorf("fabricId in root not matching: err = %v, want the parent fabric id refusal", err)
 			}
 		})

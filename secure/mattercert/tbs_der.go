@@ -344,17 +344,15 @@ func canonicalExtensionOrder(ext *CertificateExtensions) []uint8 {
 }
 
 func buildBasicConstraints(ext *CertificateExtensions) (asn1.RawValue, error) {
-	// BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE,
-	// pathLenConstraint INTEGER OPTIONAL }. cA is omitted when false
-	// (RFC 5280 appendix B; matter.js X509.ts:156-160 deletes isCa === false).
-	// pathLenConstraint is written whenever the TLV carried it — also
-	// when it is 0: matter.js passes the number through DerCodec
-	// (DerCodec.ts:224-225 at effbe2151 encodes every number as INTEGER)
-	// and chip's DecodeConvertBasicConstraintsExtension
-	// (CHIPCertToX509.cpp:243-249 at 043d5633) writes the INTEGER on tag
-	// presence, not on value. The Amazon and SmartThings ICACs carry path-len
-	// 0 and their signatures cover the `02 01 00`; an `optional` int that
-	// drops the zero fails them.
+	// BasicConstraints (RFC 5280 §4.2.1.9) is signed as it was encoded, so two
+	// details count. A cA that is false is left out (matter.js X509.ts:156-160
+	// deletes it). A pathLen is written whenever the TLV carried it, and that
+	// includes 0: the ICACs of Amazon and SmartThings have the `02 01 00`
+	// under their signature, and an `optional` int, which drops the zero,
+	// fails them. matter.js encodes the number through DerCodec
+	// (DerCodec.ts:224-225 at effbe2151); chip's
+	// DecodeConvertBasicConstraintsExtension (CHIPCertToX509.cpp:243-249 at
+	// 043d5633) goes by the tag as well.
 	var (
 		val []byte
 		err error

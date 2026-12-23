@@ -47,8 +47,8 @@ func newFabricForTest(seed byte) mstore.FabricRecord {
 	}
 }
 
-// makeP256Fixture returns a deterministic 65-byte uncompressed P-256 public
-// key. The bytes do not need to lie on the curve for store-layer tests.
+// makeP256Fixture returns a deterministic P-256 public key, uncompressed,
+// 65 bytes. The bytes do not need to lie on the curve for store-layer tests.
 func makeP256Fixture(seed byte) []byte {
 	out := make([]byte, 65)
 	out[0] = 0x04
@@ -628,7 +628,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 // the accessing one — a PASE session (fabric 0) against a window fabric 2
 // armed, and fabric 1 against fabric 2's. Source: chip
 // src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:341,
-// :472, :760 at 043d5633 (`IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`,
+// OperationalCredentialsCluster.cpp:472, OperationalCredentialsCluster.cpp:760 at 043d5633 (`IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`,
 // src/app/FailSafeContext.h:79-82). Ahead of matter.js: its
 // OperationalCredentialsServer.ts:602-604 reads the one failsafeContext
 // without a fabric (notes/parity/by_design.md, Ahead-of-matter.js register).

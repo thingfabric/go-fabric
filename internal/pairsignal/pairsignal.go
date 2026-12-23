@@ -106,8 +106,8 @@ const (
 	// ("report-unacknowledged" with Count the failed updates,
 	// "peer-refused", "subject-reads-nothing"), just before it closes it.
 	SubscriptionEnding Kind = "subscription-ending"
-	// SubscriptionClosed: the subscription manager closed SubscriptionID
-	// (Cause "terminated" when it closed it for good: the peer replaced
+	// SubscriptionClosed, once per subscription: the subscription manager
+	// closed SubscriptionID (Cause "terminated" when it closed it for good: the peer replaced
 	// it, or its fabric went; "" for a close with its session).
 	SubscriptionClosed Kind = "subscription-closed"
 	// FabricClosing: the bridge is about to close FabricIndex's

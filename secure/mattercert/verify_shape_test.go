@@ -189,3 +189,49 @@ func TestVerify_ShapePredicateThatFires(t *testing.T) {
 		})
 	}
 }
+
+// TestVerifyRefusesANOCWhoseIssuerNamesNoCA: a NOC whose issuer has neither a
+// matter-icac-id nor a matter-rcac-id is refused, behind an ICAC of id 0,
+// which a missing id reads as, and straight under the root.
+func TestVerifyRefusesANOCWhoseIssuerNamesNoCA(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		direct, named bool
+	}{
+		"under an ICAC of id 0":              {direct: false},
+		"under the root":                     {direct: true},
+		"under an ICAC of id 0, which named": {direct: false, named: true},
+		"under the root, which named":        {direct: true, named: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			now := nowEpoch()
+			rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			caPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			nocPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			icac := buildSignedCert(t, verifyTestCertOpts{
+				notBefore: now - 100, issuerRCACID: 1, subjectHasICACID: true, subjectICACID: 0, pubKey: marshalPub(caPriv),
+			}, rootPriv)
+			opts := verifyTestCertOpts{
+				notBefore: now - 100, issuerNoRCACID: true, issuerRCACID: 1,
+				subjectHasNodeID: true, subjectNodeID: 0xAAAA, subjectHasFabricID: true, subjectFabricID: 0xBBBB,
+				pubKey: marshalPub(nocPriv),
+			}
+			signer := caPriv
+			if tc.direct {
+				icac, signer = nil, rootPriv
+				opts.issuerNoRCACID = !tc.named
+			} else {
+				opts.issuerHasICACID = tc.named
+			}
+			v, err := mattercert.NewVerifier(marshalPub(rootPriv))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = v.Verify(buildSignedCert(t, opts, signer), icac)
+			if tc.named && err != nil || !tc.named && !errors.Is(err, mattercert.ErrMalformed) {
+				t.Errorf("Verify = %v, the issuer names its CA: %t", err, tc.named)
+			}
+		})
+	}
+}

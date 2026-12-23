@@ -365,7 +365,7 @@ func TestLiveDiagnosticLogsBDX(t *testing.T) {
 			return
 		}
 		var buf bytes.Buffer
-		_, err = bdx.Serve(context.Background(), bdx.NewMessenger(ctlBDX{x}, 30*time.Second), bdx.ServeOptions{
+		_, err = bdx.Serve(context.Background(), bdx.NewMessenger(ctlBDX{x}, nil, 30*time.Second), bdx.ServeOptions{
 			InitType: bdx.MessageSendInit, Init: init, TransferFileDesignator: bdx.FileDesignator("logs.txt"),
 			Sink: &bufSink{buf: &buf},
 		})

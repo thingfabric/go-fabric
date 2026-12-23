@@ -64,12 +64,12 @@ type LocalizationConfigurationConfig struct {
 // CONSTRAINT_ERROR: the attribute's model constraint is
 // "in supportedLocales", which matter.js's validator enforces
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
-// effbe2151, packages/model/src/aspects/Constraint.ts test :164-170) and the
+// effbe2151, packages/model/src/aspects/Constraint.ts test Constraint.ts:164-170) and the
 // generated runtime evaluates before the sink sees the value
 // (specserver.Elements.ValidateWrite); connectedhomeip answers the same
 // (src/app/clusters/localization-configuration-server/
-// LocalizationConfigurationCluster.cpp SetActiveLocale :123-128,
-// IsSupportedLocale :172-187, at the harness pin
+// LocalizationConfigurationCluster.cpp SetActiveLocale LocalizationConfigurationCluster.cpp:123-128,
+// IsSupportedLocale LocalizationConfigurationCluster.cpp:172-187, at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*specserver.Server, error) {
 	active := cfg.ActiveLocale

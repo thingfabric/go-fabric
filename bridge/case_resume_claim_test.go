@@ -61,11 +61,10 @@ func TestR2P6Sec3320Release(t *testing.T) {
 		held:    map[string]bool{},
 	}
 	// No renewer: a resume on the finished responder keeps its id.
-	responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
-	a := NewCaseAdapter(responder)
+	responder := sigma.ResponderConfig{Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001, Resumption: store}
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
 	installs := 0
-	a.SetOnEstablished(func(sigma.Established) error { installs++; return nil })
+	a.setOnEstablished(func(sigma.Established) error { installs++; return nil })
 
 	if op, _, err := replyParts(a.ProcessSigma1(first)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 		t.Fatalf("first resume: opcode %#x, err %v", op, err)

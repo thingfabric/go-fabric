@@ -26,9 +26,9 @@ func (b *Bridge) sessionEventDetail(sessionID datatype.SessionID, detail map[str
 
 // establishedEventDetail is [Bridge.sessionEventDetail] for the session
 // a Sigma3 step established; without one, detail as it is.
-func (b *Bridge) establishedEventDetail(step *sigma3Step, detail map[string]string) map[string]string {
-	if sid, ok := step.establishedSession(); ok && sid != 0 {
-		return b.sessionEventDetail(sid, detail)
+func (b *Bridge) establishedEventDetail(session datatype.SessionID, detail map[string]string) map[string]string {
+	if session == 0 {
+		return detail
 	}
-	return detail
+	return b.sessionEventDetail(session, detail)
 }

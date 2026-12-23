@@ -48,12 +48,11 @@ type EventData struct {
 	// epoch timestamp, else the system one, else the delta epoch one, else
 	// the delta system one, else 0.
 	Timestamp uint64
-	// ResolvedTimestamp is the absolute time in milliseconds on the clock
-	// of whichever variant the event carried: the absolute variant itself,
-	// or for a delta the absolute time of the event directly before it in
-	// the same ReportData message plus the delta. Nil when the event
-	// carried no timestamp, or carried a delta and the event before it has
-	// no absolute time on the same clock. Mirrors matter.js
+	// ResolvedTimestamp is when the event happened, in milliseconds of the
+	// clock its timestamp names, the epoch's or the peer's since boot. A
+	// delta is added to the ResolvedTimestamp of its predecessor in the
+	// message. Nil says the time is not known: the event has no timestamp, or
+	// a delta whose predecessor has none on that clock. Mirrors matter.js
 	// ReadResult.EventValue.resolvedTimestamp (ReadResult.ts:78-88 at
 	// effbe2151).
 	ResolvedTimestamp *uint64
@@ -157,7 +156,7 @@ func newAssembler(log *slog.Logger) *assembler {
 	return &assembler{report: &Report{}, log: log}
 }
 
-// add takes one DataReport chunk — InputChunk (:169-175): the attributes,
+// add takes one DataReport chunk — InputChunk (InputChunk.ts:169-175 at effbe2151): the attributes,
 // then the events.
 func (a *assembler) add(rd *im.ReportData) {
 	if a.chunks == 0 && rd.HasSubscription {
@@ -168,7 +167,7 @@ func (a *assembler) add(rd *im.ReportData) {
 	a.emitEvents(rd)
 }
 
-// group is AttributeDataGroup (:152-156).
+// group is AttributeDataGroup (InputChunk.ts:152-156 at effbe2151).
 type group struct {
 	path       resolvedPath
 	hasVersion bool
@@ -275,7 +274,7 @@ func resolvePath(entry *im.AttributeReport, last *resolvedPath) (resolvedPath, e
 	p := &entry.Path
 	if entry.TagCompression {
 		if last == nil {
-			return resolvedPath{}, fmt.Errorf("%w: tag compression enabled, but no previous path", errMalformedEntry)
+			return resolvedPath{}, fmt.Errorf("%w: a compressed path follows none it could complete", errMalformedEntry)
 		}
 		if !p.HasNode && last.path.HasNode {
 			p.Node, p.HasNode = last.path.Node, true
@@ -290,7 +289,7 @@ func resolvePath(entry *im.AttributeReport, last *resolvedPath) (resolvedPath, e
 			p.Attribute, p.HasAttribute = last.path.Attribute, true
 		}
 	} else if !p.HasEndpoint || !p.HasCluster || !p.HasAttribute {
-		return resolvedPath{}, fmt.Errorf("%w: tag compression disabled, but path is incomplete", errMalformedEntry)
+		return resolvedPath{}, fmt.Errorf("%w: an uncompressed path lacks its endpoint, cluster or attribute", errMalformedEntry)
 	}
 	out := im.ConcreteAttributePath{
 		Node: p.Node, HasNode: p.HasNode,
@@ -474,13 +473,13 @@ const (
 	clockSystem
 )
 
-// eventTimestampChain reconstructs absolute event timestamps within one
-// ReportData message: a delta resolves against the event directly before
-// it when that event has an absolute time on the same clock; an event
-// without a timestamp, or with a delta that does not resolve, breaks the
-// chain. A delta counts from the event before it (Matter Core §10.7.3.1),
-// and every message opens with an absolute time, as chip writes it, so
-// each message gets a chain of its own. Mirrors matter.js
+// eventTimestampChain gives the events of one ReportData message their
+// [EventData].ResolvedTimestamp, in order. It keeps the last one resolved
+// and its clock, and a delta on that clock is added to it (Matter Core
+// §10.7.3.1). An event without a timestamp empties the chain, as does a
+// delta that finds it empty or on the other clock. connectedhomeip opens
+// every message with an absolute time, so a message starts with an empty
+// chain. Mirrors matter.js
 // EventTimestampChain (packages/protocol/src/action/client/InputChunk.ts:368-415
 // at effbe2151, matter.js #4832); the sum wraps where matter.js's Number
 // arithmetic loses precision, both far beyond any real clock.
@@ -591,11 +590,13 @@ var ErrReportTooLarge = errors.New("interaction: report too large")
 // chunks — it hands each report on as it arrives
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1038-1075 at
 // effbe2151) — and accumulates only the chunks of an invoke response,
-// without a bound (:1294-1317). connectedhomeip's ReadClient does not
+// without a bound
+// (InteractionMessenger.ts:1294-1317). connectedhomeip's ReadClient does not
 // collect a read's chunks either: each ReportData is processed as it
 // arrives and each AttributeReportIB handed to the callback
-// (src/app/ReadClient.cpp:665, :890, :946 at 043d5633), the end reported
-// when no chunk is pending (:753-756); only BufferedReadCallback collects,
+// (src/app/ReadClient.cpp:665, ReadClient.cpp:890, ReadClient.cpp:946 at
+// 043d5633), the end reported when no chunk is pending
+// (ReadClient.cpp:753-756); only BufferedReadCallback collects,
 // the items of one chunked list, one packet buffer each
 // (src/app/BufferedReadCallback.cpp:120-134), with no count or byte limit
 // in that file (review II, R2-P6-doc-2908). The bound
