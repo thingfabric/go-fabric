@@ -271,7 +271,7 @@ func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback peerRout
 //  1. teardownForSubscribe — the KeepSubscriptions=false teardown, before
 //     the request's refusals; registerSubscription — manager Subscribe.
 //  2. primingMatches — reject a Subscribe that matches nothing.
-//  3. streamPrimingChunks — the priming report, generated chunk by chunk
+//  3. streamPrimingReport — the priming report, generated chunk by chunk
 //     (newPrimingSource, primingEvents), with a per-chunk ack wait.
 //  4. sendSubscribeResponse — SubscribeResponse with piggyback ack + TouchLastReport.
 //
@@ -335,7 +335,7 @@ func (b *Bridge) subscribeWith(
 	}
 	defer release()
 
-	b.teardownForSubscribe(rx.src, rx.hdr, req)
+	b.teardownForSubscribe(rx, req)
 
 	// A Subscribe naming no attribute and no event paths at all is
 	// InvalidAction — matter.js InteractionServer.ts:677-682 at effbe2151 ("No
@@ -390,23 +390,9 @@ func (b *Bridge) subscribeWith(
 	// clears the peer's other subscriptions before that
 	// (InteractionServer.ts:657-672); the re-establishment after a restart
 	// (subscription_reestablish.go) already admits first.
-	var stamp im.ReportData
-	sub, regErr := b.registerSubscription(rx.src, rx.hdr, req, subSubject, &stamp)
-	if errors.Is(regErr, subscription.ErrFabricQuotaExceeded) {
-		// The fabric holds its quota. connectedhomeip's rule: the access
-		// check first — a request whose paths the subject may read none of
-		// is InvalidAction (src/app/InteractionModelEngine.cpp:890-897 at
-		// 043d5633), as it is here with room (no_match below) — then the
-		// eviction that makes room, so the request is admitted in the
-		// place of a subscription of the fabric (:900-904, :1358-1367; one
-		// over its path share first, then the oldest, :1232-1247). Here it is
-		// the oldest. A subject that may read nothing takes nobody's
-		// place (review II, R2-P3-admin-03, owner decision 53).
-		if !b.primingMatches(subCtx, dispatcher, req) {
-			return b.rejectSubscribeInvalidAction(ctx, rx, "no_match")
-		}
-		stamp = im.ReportData{}
-		sub, regErr = b.registerSubscriptionAt(rx.src, rx.hdr, req, subSubject, &stamp, true)
+	sub, regErr := b.registerSubscription(rx, req, subSubject, func() bool { return b.primingMatches(subCtx, dispatcher, req) })
+	if errors.Is(regErr, errNoPathMatches) {
+		return b.rejectSubscribeInvalidAction(ctx, rx, "no_match")
 	}
 	if regErr != nil {
 		// The manager refused the subscription (per-fabric quota, cadence
@@ -420,6 +406,7 @@ func (b *Bridge) subscribeWith(
 	if sub != nil {
 		subID = sub.ID
 	}
+	stamp := im.ReportData{HasSubscription: sub != nil, SubscriptionID: subID}
 	// No path leaves the subscription priming: unless its
 	// SubscribeResponse went out, it is closed on the way out — a panic
 	// the transport recovers above this handler included; the returns
@@ -463,7 +450,7 @@ func (b *Bridge) subscribeWith(
 	// the subscription too — a KeepSubscriptions=false request that
 	// replaces it, its session's close.
 	sessionturn.Leave(ctx)
-	if err := b.streamPrimingChunks(ctx, subscriptionEnded(sub), rx, subID, chunker); err != nil {
+	if err := b.streamPrimingReport(ctx, subscriptionEnded(sub), rx, chunker); err != nil {
 		b.abandonPrimingSubscription(subID)
 		return err
 	}

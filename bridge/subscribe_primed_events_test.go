@@ -50,8 +50,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			MaxIntervalCeiling: 60,
 			KeepSubscriptions:  true,
 		}
-		var stamp im.ReportData
-		sub, err := b.registerSubscription(src, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(inbound{src: src, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +61,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
 		}
-		primed.HasSubscription, primed.SubscriptionID = stamp.HasSubscription, stamp.SubscriptionID
+		primed.HasSubscription, primed.SubscriptionID = true, sub.ID
 		if err := b.sendSubscribeResponse(context.Background(), inbound{src: src, hdr: hdr, proto: proto}, req, sub.ID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}

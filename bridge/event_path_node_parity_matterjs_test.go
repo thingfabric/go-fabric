@@ -126,8 +126,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 			},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
 		}

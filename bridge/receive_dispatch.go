@@ -316,7 +316,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	// session's [maxChunkWaitsPerSession] claims; beyond them it is
 	// answered Busy (review II, R2-P1-req2-01). Its first chunk tells: only
 	// the last chunk suppresses the answer.
-	release, claimed := b.claimChunkWait(ctx, rx.hdr.SessionID, readWaitsForChunks([]im.ReportData{chunk}))
+	release, claimed := b.claimChunkWait(ctx, rx.hdr.SessionID, have && !chunk.SuppressResponse)
 	if !claimed {
 		return b.replyStatusUnlessSuppressed(ctx, false, rx, "read_chunk_waits", contract.StatusBusy)
 	}
@@ -330,13 +330,13 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 			trace.noteChunks(chunks)
 		}()
 	}
-	for i := 0; have; i++ {
-		if err := b.sendReadChunk(ctx, rx, i, chunk); err != nil {
-			return err
-		}
-		chunks++
-		if chunk, have, err = chunker.Next(); err != nil {
-			debugReplyError(b.logger, "chunk_report", rx.src, err)
+	if have {
+		if chunks, err = b.streamChunks(b.replyChunkLeg(ctx, "read", rx, im.OpcodeReportData), chunk, chunker); err != nil {
+			if errors.Is(err, errChunkAnswerUndecodable) {
+				// The peer's answer carried no status: the read ends with
+				// FAILURE on its exchange (owner decision 176).
+				_ = b.replyStatusUnlessSuppressed(ctx, false, rx, "read_answer_undecodable", contract.StatusFailure)
+			}
 			return err
 		}
 	}
@@ -345,51 +345,6 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 		slog.String("src", srcString(rx.src)),
 		slog.Int("attribute_reports", attributeReports),
 		slog.Int("chunks", chunks))
-	return nil
-}
-
-// sendReadChunk sends chunk i of a read's response and, unless the chunk
-// suppresses the answer, waits for the peer's StatusResponse to it.
-func (b *Bridge) sendReadChunk(ctx context.Context, rx inbound, i int, chunk im.ReportData) error {
-	body, err := EncodeReportData(chunk)
-	if err != nil {
-		debugReplyError(b.logger, "encode_report", rx.src, err)
-		return err
-	}
-	// Mirror the Subscribe path's per-chunk IM:StatusResponse wait
-	// so Apple Home's MTRDevice processes each ReportData frame on
-	// the IM layer before the next arrives. matter.js's
-	// InteractionMessenger acks every non-final chunk on the IM layer
-	// (not just MRP); without the wait go-fabric
-	// burst-fires all chunks back-to-back and Apple's
-	// `ProcessReadResponse` state machine drops late chunks.
-	//
-	// A chunk carrying SuppressResponse=true (only the terminal chunk
-	// of a plain Read — see [im.HandleReadRequest]) expects nothing but
-	// a Standalone MRP-Ack, so the controller never emits an IM
-	// StatusResponse for it; waiting would only run out the exchange timeout.
-	// Mirrors matter.js
-	// packages/protocol/src/interaction/InteractionMessenger.ts:838-859 at effbe2151
-	// (`suppressResponse` chunk → `expectAckOnly: true`, no StatusResponse
-	// wait). Reliable delivery of the final chunk is still guaranteed by
-	// sendReplyReliable's MRP retransmit + the post-loop dischargeOwedAck.
-	wait := chunkWaitHere
-	if chunk.SuppressResponse {
-		wait = chunkNoWait
-	}
-	if _, err := b.sendChunk(b.replyChunkLeg(ctx, "read", rx, im.OpcodeReportData), i, body, chunk, wait); err != nil {
-		if errors.Is(err, errChunkAnswerUndecodable) {
-			// The peer's answer carried no status: the read ends with
-			// FAILURE on its exchange (owner decision 176).
-			_ = b.replyStatusUnlessSuppressed(ctx, false, rx, "read_answer_undecodable", contract.StatusFailure)
-		}
-		return err
-	}
-	b.logger.DebugContext(ctx, "matter.rx.im.read.chunk",
-		slog.String("src", srcString(rx.src)),
-		slog.Int("chunk", i),
-		slog.Int("bytes", len(body)),
-		slog.Bool("more", chunk.MoreChunkedMessages))
 	return nil
 }
 
@@ -406,18 +361,6 @@ func (b *Bridge) logReadAttributeReport(i int, r im.AttributeReport) {
 		slog.Any("status_code", r.Status.Status),
 		slog.String("value_type", fmt.Sprintf("%T", r.Value.Value)),
 		slog.Any("value", loggedAttributeValue{cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}))
-}
-
-// readWaitsForChunks reports whether the chunk loop of a read waits for
-// the peer's StatusResponse to any of chunks: every chunk but one that
-// suppresses the response.
-func readWaitsForChunks(chunks []im.ReportData) bool {
-	for _, c := range chunks {
-		if !c.SuppressResponse {
-			return true
-		}
-	}
-	return false
 }
 
 // replyChunkLeg is the chunk leg of a request's reply on its own exchange

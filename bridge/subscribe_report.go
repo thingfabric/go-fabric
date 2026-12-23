@@ -1065,7 +1065,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484
 // sendDataReport at effbe2151).
 //
-// Like [Bridge.streamPrimingChunks] it waits for the peer's IM
+// Like [Bridge.streamChunks] it waits for the peer's IM
 // StatusResponse to each chunk but the last before sending the next — the
 // Matter chunking handshake (§10.2.3), and what matter.js does for an
 // ongoing report too (InteractionMessenger.ts sendDataReport →
