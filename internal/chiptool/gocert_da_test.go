@@ -27,8 +27,8 @@ import (
 
 // TC-DA-1.4 and 1.8: the DUT refuses, or commissions, a device that
 // presents each of chip's certificate sets for a commissioner under test. The
-// device is chip's all-clusters app, which loads a set whatever is wrong with
-// it (--dac_provider); matter.js runs both cases on that app only (flavors
+// device is chip's all-clusters app, which loads any set it is given
+// (--dac_provider); matter.js runs both cases on that app only (flavors
 // ["chip-local"], TC-DA-1.4.test.ts:466, TC-DA-1.8.test.ts:208 at effbe2151),
 // and this module's daemon checks the chain it serves.
 

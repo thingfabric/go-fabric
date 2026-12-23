@@ -268,8 +268,9 @@ func TestKeptNotice(t *testing.T) {
 			t.Errorf("%s: sources %v, want %v", name, got.List(), want.List())
 		}
 	}
-	var unkept []string
-	for _, r := range tree.Unkept() {
+	rows := tree.Unkept()
+	unkept := make([]string, 0, len(rows))
+	for _, r := range rows {
 		unkept = append(unkept, r.Path)
 	}
 	if !slices.Equal(unkept, []string{"p/gone.go", "p/stated.go"}) {

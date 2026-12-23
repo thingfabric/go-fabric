@@ -347,7 +347,8 @@ func NewNode(ctx context.Context, c NodeConfig) (*Node, error) {
 		w = n.saveSettingsLocked()
 	}
 	n.mu.Unlock()
-	return n, n.settingsSaved(ctx, w)
+	err := n.settingsSaved(ctx, w)
+	return n, err
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the

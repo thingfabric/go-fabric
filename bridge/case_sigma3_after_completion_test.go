@@ -9,7 +9,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -147,7 +146,7 @@ func (c *completedCase) route(t *testing.T) string {
 	if !ok {
 		t.Fatal("the established session has no route")
 	}
-	return v.(net.Addr).String()
+	return v.String()
 }
 
 // completedEvents counts the "completed a secure-session handshake"

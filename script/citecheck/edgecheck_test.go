@@ -86,8 +86,9 @@ func TestCitecheckEdges(t *testing.T) {
 	if _, sum.chip, err = checkChip(chip, harness, ments, func(string) string { return "" }); err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, e := range sum.allEdges() {
+	edges := sum.allEdges()
+	got := make([]string, 0, len(edges))
+	for _, e := range edges {
 		got = append(got, fmt.Sprintf("%d %s %s", e.Line, e.Citation, e.Starts))
 	}
 	want := []string{"3 2-5 " + edgeEmpty, "5 Bar" + ts + ":3 " + edgeBracket, "7 Foo" + cpp + ":2 " + edgeBracket}

@@ -375,11 +375,8 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 			}
 		}
 	}
-	if f.thObserve != "" && dump == nil {
-		// The harness's view of the served commands (observe.go), TESTING ONLY.
-		if cfg.HandlerContext, err = observeInvokes(f.thObserve, logger); err != nil {
-			return nil, nil, err
-		}
+	if err := applyObserver(&cfg, f, dump, logger); err != nil {
+		return nil, nil, err
 	}
 	if f.media {
 		// The video player and content app (media.go), TESTING ONLY.
