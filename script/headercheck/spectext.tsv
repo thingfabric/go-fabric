@@ -339,7 +339,7 @@ bridge/fields_reader_core_test.go	88148164f2ff	0
 bridge/fields_reader_held_test.go	71e833c29f93	0
 bridge/fields_reader_icd_test.go	581e7b28e058	0
 bridge/fields_reader_range_test.go	e8879dccef88	0
-bridge/fields_reader_test.go	2f551f65b4ed	0
+bridge/fields_reader_test.go	087bb53e2689	0
 bridge/filter_parity_matterjs_test.go	d437d3eeb096	0
 bridge/fixture_initiator_test.go	60a4ca0efb75	0
 bridge/flush_after_aborted_report_test.go	627baa2551d8	0
@@ -5597,7 +5597,7 @@ script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
 script/headercheck/sources.go	c8991de92916	0
-script/headercheck/specread.tsv	d97798c82afb	0
+script/headercheck/specread.tsv	22362226bd82	0
 script/headercheck/specsense.go	9a92a199c3be	0
 script/headercheck/specsense_test.go	2fcb08818ee1	0
 script/headercheck/spectext.go	0b65f333d145	0
