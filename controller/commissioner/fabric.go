@@ -106,15 +106,54 @@ type Fabric struct {
 	// when FabricConfig.OperationalSigner keeps it; Identity.Signer is
 	// key then, and fabricRecord persists it from here.
 	key *ecdsa.PrivateKey
-	// label is the fabric label ([Fabric.CurrentLabel]). labelMu guards it
-	// against SetLabel; setLabelMu serialises
-	// SetLabel across its save, so CurrentLabel never waits for the store
-	// (review II, R2-P6-conc-1858). store is FabricConfig.Store, where
-	// SetLabel saves.
-	label      string
-	labelMu    sync.RWMutex
-	setLabelMu sync.Mutex
-	store      ca.FabricStore
+	// label is the fabric label ([Fabric.CurrentLabel]), guarded by labelMu,
+	// which no store call is made under: CurrentLabel, which the flow reads
+	// at step 98.1, never waits for one (review II, R2-P6-conc-1858).
+	label   string
+	labelMu sync.RWMutex
+	// records is where the fabric is stored; nil without a store.
+	records *fabricRecords
+}
+
+// fabricRecords is a store of a fabric with the lock everything that changes
+// its record holds from the read the change rests on to the save. The
+// fabrics an authority returns share the authority's.
+type fabricRecords struct {
+	mu    *sync.Mutex
+	store ca.FabricStore
+}
+
+// recordsOf is st under mu; nil for no store.
+func recordsOf(st ca.FabricStore, mu *sync.Mutex) *fabricRecords {
+	if st == nil {
+		return nil
+	}
+	return &fabricRecords{mu: mu, store: st}
+}
+
+// load is the stored record, found false for none and without a store. The
+// caller holds mu.
+func (r *fabricRecords) load(ctx context.Context) (rec ca.FabricRecord, found bool, err error) {
+	if r == nil {
+		return ca.FabricRecord{}, false, nil
+	}
+	if rec, found, err = r.store.LoadFabric(ctx); err != nil {
+		return ca.FabricRecord{}, false, fmt.Errorf("commissioner: load fabric: %w", err)
+	}
+	return rec, found, nil
+}
+
+// save replaces the stored record; it does nothing without a store. The
+// caller holds mu. Whoever changes a fabric returns it only after its save:
+// nothing runs on a key the store does not hold.
+func (r *fabricRecords) save(ctx context.Context, rec ca.FabricRecord) error {
+	if r == nil {
+		return nil
+	}
+	if err := r.store.SaveFabric(ctx, rec); err != nil {
+		return fmt.Errorf("commissioner: save fabric: %w", err)
+	}
+	return nil
 }
 
 // MaxLabelLength is the longest fabric label, in bytes of its UTF-8
@@ -150,8 +189,8 @@ func validLabel(label string) error {
 // cluster/core BasicInformation.RestoreNodeLabel cuts a stored NodeLabel
 // (cluster/core/basic_information.go, shortenStored, by the cut
 // truncateUTF8 in cluster/core/utf8.go) (go-fabric #587, decision 557).
-// shortened reports whether it was cut; loadFabric then saves the
-// record once with the cut label (saveCutLabel, decision 597).
+// shortened reports whether it was cut; openFabric then saves the
+// record once with the cut label (decision 597).
 //
 // Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:39-48
 // (shortenStoredLabel): the stored label truncated to
@@ -172,26 +211,6 @@ func storedLabel(label string, log *slog.Logger) (_ string, shortened bool) {
 	return label[:cut], true
 }
 
-// saveCutLabel saves the stored record rec with its label replaced by the
-// cut one, every other field as stored, so the next load neither cuts nor
-// warns again (R4-par-4403, decision 597). A failed save is warned
-// through log (nil discards it) and the load goes on with the cut label;
-// the record keeps the stored label, cut again at the next load.
-//
-// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:93-101:
-// the shortened configs are written back at once when any changed, and a
-// failed write is warned — "they are shortened again at the next start".
-func saveCutLabel(ctx context.Context, store ca.FabricStore, rec ca.FabricRecord, label string, log *slog.Logger) {
-	rec.Label = label
-	if err := store.SaveFabric(ctx, rec); err != nil {
-		if log == nil {
-			log = slog.New(slog.DiscardHandler)
-		}
-		log.WarnContext(ctx, "matter.controller.fabric.stored_label_save_failed",
-			slog.String("label", label), slog.Any("err", err))
-	}
-}
-
 // CurrentLabel is the fabric's label: the one it was built with, or the
 // one [Fabric.SetLabel] set last.
 func (f *Fabric) CurrentLabel() string {
@@ -208,26 +227,39 @@ func (f *Fabric) CurrentLabel() string {
 // [MaxLabelLength] bytes, the same, and a
 // changed label is persisted before it takes effect (the module's own
 // rule, decision 155): a longer one is [ErrLabel], an unchanged one is
-// nothing. The
-// commissioner gives the new
-// label to the nodes it commissions from then on; a client.Registry
-// reconciles it to the nodes commissioned before (Registry.SetFabricLabel).
+// nothing. The stored record keeps everything but its label, so a key
+// rotated since f was loaded stays; when the store holds another fabric by
+// now, that is [ErrFabricMismatch] and the record stays as it is. The
+// commissioner gives the new label to the nodes it commissions from then on;
+// a client.Registry reconciles it to the nodes commissioned before
+// (Registry.SetFabricLabel).
 func (f *Fabric) SetLabel(ctx context.Context, label string) error {
 	if err := validLabel(label); err != nil {
 		return err
 	}
-	// setLabelMu, not labelMu, is held across the save: CurrentLabel —
-	// which the flow reads at step 98.1 — never waits for the store.
-	f.setLabelMu.Lock()
-	defer f.setLabelMu.Unlock()
-	if f.CurrentLabel() == label {
-		return nil
+	if f.records != nil {
+		f.records.mu.Lock()
+		defer f.records.mu.Unlock()
 	}
-	if f.store != nil {
-		rec := fabricRecord(f, f.CA)
+	return f.setLabel(ctx, label)
+}
+
+// setLabel is SetLabel; the caller holds the lock of f.records.
+func (f *Fabric) setLabel(ctx context.Context, label string) error {
+	if f.records != nil && f.CurrentLabel() != label {
+		rec, found, err := f.records.load(ctx)
+		if err != nil {
+			return err
+		}
+		if !found {
+			rec = fabricRecord(f, f.CA)
+		}
+		if rec.FabricID != f.FabricID || rec.RootNodeID != f.RootNodeID || !bytes.Equal(rec.IPK, f.IPK) {
+			return fmt.Errorf("%w: the store holds another fabric", ErrFabricMismatch)
+		}
 		rec.Label = label
-		if err := f.store.SaveFabric(ctx, rec); err != nil {
-			return fmt.Errorf("commissioner: save fabric: %w", err)
+		if err := f.records.save(ctx, rec); err != nil {
+			return err
 		}
 	}
 	f.labelMu.Lock()
@@ -248,30 +280,83 @@ func (f *Fabric) SetLabel(ctx context.Context, label string) error {
 // repeated at the next load. cfg.Label itself is still [ErrLabel] when
 // longer.
 func NewFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error) {
-	f, err := newFabric(ctx, c, cfg)
+	mu := new(sync.Mutex)
+	mu.Lock() // no one else has it yet: openFabric's rule
+	defer mu.Unlock()
+	f, _, err := openFabric(ctx, c, cfg, recordsOf(cfg.Store, mu))
+	return f, err
+}
+
+// openFabric is the fabric records holds, or, minted true, the new one it
+// holds from now on. The caller holds the lock of records.
+func openFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, records *fabricRecords) (f *Fabric, minted bool, err error) {
+	if c == nil {
+		return nil, false, errors.New("commissioner: NewFabric needs a CA")
+	}
+	if err := validLabel(cfg.Label); err != nil {
+		return nil, false, err
+	}
+	rec, found, err := records.load(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if !found {
+		f, err = createFabric(ctx, c, cfg, records)
+		return f, err == nil, err
+	}
+	if err := checkRecord(c, cfg, rec); err != nil {
+		return nil, false, err
+	}
+	stored := rec
+	var shortened bool
+	rec.Label, shortened = storedLabel(rec.Label, cfg.Logger)
+	f, renewed, err := restoreFabric(ctx, c, cfg, rec)
+	if err != nil {
+		return nil, false, err
+	}
+	switch {
+	case renewed:
+		if err := records.save(ctx, fabricRecord(f, c)); err != nil {
+			return nil, false, err
+		}
+	case shortened:
+		// Every other field as stored, so the next load neither cuts nor
+		// warns again (R4-par-4403, decision 597). A failed save is warned
+		// and the load goes on with the cut label; the record keeps the
+		// stored one, cut again at the next load. Mirrors matter.js
+		// packages/protocol/src/fabric/FabricManager.ts:93-101: the
+		// shortened configs are written back at once when any changed, and a
+		// failed write is warned — "they are shortened again at the next
+		// start".
+		stored.Label = rec.Label
+		if err := records.save(ctx, stored); err != nil && cfg.Logger != nil {
+			cfg.Logger.WarnContext(ctx, "matter.controller.fabric.stored_label_save_failed",
+				slog.String("label", rec.Label), slog.Any("err", err))
+		}
+	}
+	f.records = records
+	return f, false, nil
+}
+
+// createFabric mints a fabric and stores it. The caller holds the lock of
+// records and found no record there.
+func createFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, records *fabricRecords) (*Fabric, error) {
+	f, err := mintFabric(ctx, c, cfg)
 	if err != nil {
 		return nil, err
 	}
-	f.store = cfg.Store
+	if err := records.save(ctx, fabricRecord(f, c)); err != nil {
+		return nil, err
+	}
+	f.records = records
 	return f, nil
 }
 
-// newFabric is [NewFabric] without the store kept for SetLabel.
-func newFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error) {
-	if c == nil {
-		return nil, errors.New("commissioner: NewFabric needs a CA")
-	}
+// mintFabric is a fabric with a NOC the CA issues now, for a new key or for
+// cfg.OperationalSigner's. It reads and writes no store.
+func mintFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 	if err := validLabel(cfg.Label); err != nil {
 		return nil, err
-	}
-	if cfg.Store != nil {
-		rec, ok, err := cfg.Store.LoadFabric(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("commissioner: load fabric: %w", err)
-		}
-		if ok {
-			return loadFabric(ctx, c, cfg, rec)
-		}
 	}
 	if cfg.FabricID == 0 {
 		return nil, errors.New("commissioner: fabric id 0")
@@ -323,94 +408,92 @@ func newFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error)
 	if err != nil {
 		return nil, err
 	}
-	f, err := buildFabric(c, cfg, ipk, key, noc)
-	if err != nil {
-		return nil, err
-	}
-	if cfg.Store != nil {
-		if err := cfg.Store.SaveFabric(ctx, fabricRecord(f, c)); err != nil {
-			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
-		}
-	}
-	return f, nil
+	return buildFabric(c, cfg, ipk, key, noc)
 }
 
-// loadFabric rebuilds a fabric from its stored record — the load half of
-// matter.js FabricManager's construction (FabricManager.ts:85-89 at effbe2151,
-// Fabric.create over each stored Fabric.Config), for the one fabric a
-// controller owns. A stored label over [MaxLabelLength] bytes is cut
-// (storedLabel), warned through cfg.Logger, and the record saved once
-// with the cut label after the fabric is built: by the save a path does
-// anyway (a minted identity, a signer record re-saved), else by
-// saveCutLabel (decision 597).
-func loadFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error) {
+// checkRecord refuses a stored record that is another fabric than the one
+// configured, was made under another root, or is incomplete.
+func checkRecord(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) error {
 	if cfg.FabricID != 0 && cfg.FabricID != rec.FabricID {
-		return nil, fmt.Errorf("%w: fabric id 0x%016X, stored 0x%016X", ErrFabricMismatch, cfg.FabricID, rec.FabricID)
+		return fmt.Errorf("%w: fabric id 0x%016X, stored 0x%016X", ErrFabricMismatch, cfg.FabricID, rec.FabricID)
 	}
 	if cfg.RootNodeID != 0 && cfg.RootNodeID != rec.RootNodeID {
-		return nil, fmt.Errorf("%w: root node id 0x%016X, stored 0x%016X", ErrFabricMismatch, cfg.RootNodeID, rec.RootNodeID)
+		return fmt.Errorf("%w: root node id 0x%016X, stored 0x%016X", ErrFabricMismatch, cfg.RootNodeID, rec.RootNodeID)
 	}
 	if len(rec.RootPublicKey) > 0 && !bytes.Equal(rec.RootPublicKey, c.RootPublicKey()) {
-		return nil, fmt.Errorf("%w: the record was made under another root", ErrFabricMismatch)
+		return fmt.Errorf("%w: the record was made under another root", ErrFabricMismatch)
 	}
 	if rec.FabricID == 0 || !isOperationalNodeID(rec.RootNodeID) || len(rec.IPK) != 16 {
-		return nil, fmt.Errorf("%w: stored record is incomplete", ErrFabricMismatch)
+		return fmt.Errorf("%w: stored record is incomplete", ErrFabricMismatch)
 	}
-	stored := rec
-	var cut bool
-	rec.Label, cut = storedLabel(rec.Label, cfg.Logger)
-	if rec.FabricIndex == 0 {
-		rec.FabricIndex = 1
-	}
+	return nil
+}
+
+// restoreFabric rebuilds the fabric of the stored record rec, for the one
+// fabric a controller owns — the load half of matter.js FabricManager's
+// construction (FabricManager.ts:85-89 at effbe2151, Fabric.create over each
+// stored Fabric.Config). It writes nothing; renewed says that the record no
+// longer describes the fabric and is to be replaced.
+//
+// A stored operational key is never dropped (decision 191, Fable read F3): a
+// record with a key pair but no NOC, or a NOC but no key pair, and one whose
+// NOC is not the configured signer's are refused with [ca.ErrConfig]. A
+// record that keeps neither gets a NOC minted under its ids.
+func restoreFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (f *Fabric, renewed bool, err error) {
 	cfg.FabricID, cfg.RootNodeID, cfg.VendorID = rec.FabricID, rec.RootNodeID, rec.RootVendorID
-	cfg.Label, cfg.FabricIndex = rec.Label, rec.FabricIndex
-	// A stored operational key is never dropped (decision 191, Fable read
-	// F3): a record with a key pair but no NOC, or a NOC but no key pair,
-	// is refused instead of a new identity saved over it. A record that
-	// keeps neither gets one minted below.
-	hasKey := rec.KeyPair != nil && (len(rec.KeyPair.PrivateKey) > 0 || len(rec.KeyPair.PublicKey) > 0)
-	if hasNOC := len(rec.NOC) > 0; hasKey != hasNOC {
-		return nil, fmt.Errorf("%w: %w: the stored fabric holds its operational key pair or its NOC without the other", ErrFabricMismatch, ca.ErrConfig)
-	}
-	if cfg.OperationalSigner != nil {
-		f, saved, err := loadSignerFabric(ctx, c, cfg, rec)
-		if err == nil && cut && !saved {
-			saveCutLabel(ctx, cfg.Store, stored, rec.Label, cfg.Logger)
+	cfg.Label, cfg.FabricIndex, cfg.IPK = rec.Label, max(rec.FabricIndex, 1), rec.IPK
+	private := rec.KeyPair != nil && len(rec.KeyPair.PrivateKey) > 0
+	hasKey := private || rec.KeyPair != nil && len(rec.KeyPair.PublicKey) > 0
+	hasNOC := len(rec.NOC) > 0
+	switch {
+	case hasKey != hasNOC:
+		return nil, false, fmt.Errorf("%w: %w: the stored fabric holds its operational key pair or its NOC without the other", ErrFabricMismatch, ca.ErrConfig)
+	case cfg.OperationalSigner == nil && rec.KeyRef != "" && !private:
+		return nil, false, fmt.Errorf("%w: the operational key %q is not configured (FabricConfig.OperationalSigner)", ErrFabricMismatch, rec.KeyRef)
+	case !hasNOC:
+		f, err = mintFabric(ctx, c, cfg)
+		return f, err == nil, err
+	case cfg.OperationalSigner != nil:
+		if err := checkSigner(c, cfg.OperationalSigner, rec); err != nil {
+			return nil, false, err
 		}
-		return f, err
-	}
-	if rec.KeyRef != "" && (rec.KeyPair == nil || len(rec.KeyPair.PrivateKey) == 0) {
-		return nil, fmt.Errorf("%w: the operational key %q is not configured (FabricConfig.OperationalSigner)", ErrFabricMismatch, rec.KeyRef)
-	}
-	if rec.KeyPair == nil || len(rec.NOC) == 0 {
-		// No identity kept: mint one under the stored ids and save it.
-		cfg.IPK = rec.IPK
-		store := cfg.Store
-		cfg.Store = nil
-		f, err := newFabric(ctx, c, cfg)
-		if err != nil {
-			return nil, err
-		}
-		if err := store.SaveFabric(ctx, fabricRecord(f, c)); err != nil {
-			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
-		}
-		return f, nil
+		f, err = buildFabric(c, cfg, rec.IPK, nil, rec.NOC)
+		// A record that still holds the private key the signer now keeps is
+		// saved again without it.
+		return f, err == nil && (private || rec.KeyRef != f.keyRef), err
 	}
 	key, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), rec.KeyPair.PrivateKey)
 	if err != nil {
-		return nil, fmt.Errorf("%w: operational key: %w", ErrFabricMismatch, err)
+		return nil, false, fmt.Errorf("%w: operational key: %w", ErrFabricMismatch, err)
 	}
 	if err := checkStoredNOC(c, rec, &key.PublicKey); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	f, err := buildFabric(c, cfg, rec.IPK, key, rec.NOC)
+	f, err = buildFabric(c, cfg, rec.IPK, key, rec.NOC)
+	return f, false, err
+}
+
+// checkSigner holds an operational signer to the stored certificate, as the
+// CA holds its signers (ca.Config.RootSigner): the NOC is for the signer's
+// key and passes checkStoredNOC (R2-C2-store-1801), or it is refused with
+// [ca.ErrConfig].
+func checkSigner(c *ca.CA, signer crypto.Signer, rec ca.FabricRecord) error {
+	pub, err := ca.P256PublicKey(signer)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("commissioner: operational signer: %w", err)
 	}
-	if cut {
-		saveCutLabel(ctx, cfg.Store, stored, rec.Label, cfg.Logger)
+	noc, err := mattercert.Decode(rec.NOC)
+	if err != nil {
+		return fmt.Errorf("%w: %w: the stored NOC: %w", ErrFabricMismatch, ca.ErrConfig, err)
 	}
-	return f, nil
+	if !bytes.Equal(noc.PublicKey, pub) {
+		return fmt.Errorf("%w: %w: the operational signer's key is not the stored NOC's", ErrFabricMismatch, ca.ErrConfig)
+	}
+	key, _ := signer.Public().(*ecdsa.PublicKey) // P-256 ECDSA: ca.P256PublicKey above
+	if err := checkStoredNOC(c, rec, key); err != nil {
+		return fmt.Errorf("%w: %w", ca.ErrConfig, err)
+	}
+	return nil
 }
 
 // checkStoredNOC holds a stored NOC to the record it is stored in: it
@@ -435,62 +518,6 @@ func checkStoredNOC(c *ca.CA, rec ca.FabricRecord, key *ecdsa.PublicKey) error {
 			ErrFabricMismatch, noc.Subject.NodeID(), noc.Subject.FabricID(), rec.RootNodeID, rec.FabricID)
 	}
 	return nil
-}
-
-// loadSignerFabric is loadFabric with an operational signer: the stored
-// NOC is kept when it is for the signer's key and passes checkStoredNOC
-// (verifies under the CA, names the record's node and fabric), and a
-// stored NOC for another key — or one that does not decode or does not
-// pass that check — is refused with
-// ca.ErrConfig, the record left as it is (decision 191, Fable read F3):
-// the signer is held to the stored certificate as the CA holds its
-// signers (ca.Config.RootSigner). A record without a NOC gets one minted
-// under the stored ids; a record that still holds the private key the
-// signer now keeps is saved again without it. saved reports whether the
-// record was saved.
-func loadSignerFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (_ *Fabric, saved bool, _ error) {
-	pub, err := ca.P256PublicKey(cfg.OperationalSigner)
-	if err != nil {
-		return nil, false, fmt.Errorf("commissioner: operational signer: %w", err)
-	}
-	store := cfg.Store
-	keep := false
-	if len(rec.NOC) > 0 {
-		noc, err := mattercert.Decode(rec.NOC)
-		if err != nil {
-			return nil, false, fmt.Errorf("%w: %w: the stored NOC: %w", ErrFabricMismatch, ca.ErrConfig, err)
-		}
-		if !bytes.Equal(noc.PublicKey, pub) {
-			return nil, false, fmt.Errorf("%w: %w: the operational signer's key is not the stored NOC's", ErrFabricMismatch, ca.ErrConfig)
-		}
-		// The key path's rule holds the signer path too (R2-C2-store-1801):
-		// the NOC verifies under the CA and names the record's node and
-		// fabric, or the record is refused and left as it is.
-		signerKey, _ := cfg.OperationalSigner.Public().(*ecdsa.PublicKey) // P-256 ECDSA: ca.P256PublicKey above
-		if err := checkStoredNOC(c, rec, signerKey); err != nil {
-			return nil, false, fmt.Errorf("%w: %w", ca.ErrConfig, err)
-		}
-		keep = true
-	}
-	var f *Fabric
-	if keep {
-		if f, err = buildFabric(c, cfg, rec.IPK, nil, rec.NOC); err != nil {
-			return nil, false, err
-		}
-	} else {
-		cfg.IPK = rec.IPK
-		cfg.Store = nil
-		if f, err = newFabric(ctx, c, cfg); err != nil {
-			return nil, false, err
-		}
-	}
-	if fresh := fabricRecord(f, c); !keep || rec.KeyRef != fresh.KeyRef || (rec.KeyPair != nil && len(rec.KeyPair.PrivateKey) > 0) {
-		if err := store.SaveFabric(ctx, fresh); err != nil {
-			return nil, false, fmt.Errorf("commissioner: save fabric: %w", err)
-		}
-		return f, true, nil
-	}
-	return f, false, nil
 }
 
 // fabricRecord is the record of f, its key and NOC included — the public

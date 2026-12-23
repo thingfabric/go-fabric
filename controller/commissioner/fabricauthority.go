@@ -5,19 +5,20 @@ package commissioner
 
 import (
 	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
-	"maps"
-	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -38,14 +39,13 @@ type FabricAuthority struct {
 	ca  *ca.CA
 	log *slog.Logger
 
-	// mu guards the maps below and is never held across a signer or a
-	// store; rotateMu serialises the rotations, which reach both (review
-	// II, R2-P6-conc-1858 (c), ADR 0026 P6).
-	mu       sync.Mutex
-	rotateMu sync.Mutex
-	rotated  map[datatype.FabricIndex]bool // #rotatedFabricIndices (FabricAuthority.ts:57)
-	added    map[int]func(context.Context, *Fabric)
-	nextObs  int
+	// mu is the lock of the stored fabric ([fabricRecords]): it is held from
+	// the read of the record to its save, across the CA's signer and the
+	// store, so two calls agree on one fabric and one rotation. It guards
+	// rotated. The observers run without it.
+	mu      sync.Mutex
+	rotated map[datatype.FabricIndex]bool // #rotatedFabricIndices (FabricAuthority.ts:57)
+	added   observe.ContextListeners[*Fabric]
 }
 
 // NewFabricAuthority returns the authority of c; a nil logger discards.
@@ -53,7 +53,7 @@ func NewFabricAuthority(c *ca.CA, log *slog.Logger) *FabricAuthority {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &FabricAuthority{ca: c, log: log, rotated: map[datatype.FabricIndex]bool{}, added: map[int]func(context.Context, *Fabric){}}
+	return &FabricAuthority{ca: c, log: log, rotated: map[datatype.FabricIndex]bool{}}
 }
 
 // CA is the authority's certificate authority (FabricAuthority.ts:80-82).
@@ -63,18 +63,10 @@ func (a *FabricAuthority) CA() *ca.CA { return a.ca }
 // creates, after it was persisted — the fabricAdded observable
 // (FabricAuthority.ts:119-121, :176) — until the returned function is called. ctx is
 // CreateFabric's without its cancellation: the fabric is persisted when fn
-// runs.
+// runs. The observers run in the order they were registered; one that
+// panics is logged and the others still run.
 func (a *FabricAuthority) OnFabricAdded(fn func(ctx context.Context, f *Fabric)) (unsubscribe func()) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	id := a.nextObs
-	a.nextObs++
-	a.added[id] = fn
-	return func() {
-		a.mu.Lock()
-		delete(a.added, id)
-		a.mu.Unlock()
-	}
+	return a.added.Add(fn)
 }
 
 // CreateFabric mints a new fabric under the authority's CA and saves it in
@@ -86,39 +78,33 @@ func (a *FabricAuthority) OnFabricAdded(fn func(ctx context.Context, f *Fabric))
 // fabric is erasing the controller's state first (review II,
 // R2-P6-api-1859, owner decision 191).
 func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*Fabric, error) {
-	store := cfg.Store
-	if store != nil {
-		_, found, err := store.LoadFabric(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("commissioner: load fabric: %w", err)
-		}
-		if found {
-			return nil, errFabricExists
-		}
-	}
-	cfg.Store = nil
-	f, err := newFabric(ctx, a.ca, cfg)
+	f, err := a.create(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	f.store = store
-	if store != nil {
-		if err := store.SaveFabric(ctx, fabricRecord(f, a.ca)); err != nil {
-			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
-		}
-	}
-	a.log.DebugContext(ctx, "matter.controller.fabric.created", slog.Int("fabric_index", int(f.FabricIndex)))
-	a.mu.Lock()
-	fns := make([]func(context.Context, *Fabric), 0, len(a.added))
-	for _, id := range slices.Sorted(maps.Keys(a.added)) { // in the order they were added
-		fns = append(fns, a.added[id])
-	}
-	a.mu.Unlock()
-	notifyCtx := context.WithoutCancel(ctx)
-	for _, fn := range fns {
-		fn(notifyCtx, f)
-	}
+	a.created(ctx, f)
 	return f, nil
+}
+
+func (a *FabricAuthority) create(ctx context.Context, cfg FabricConfig) (*Fabric, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.ca == nil {
+		return nil, errors.New("commissioner: CreateFabric needs a CA")
+	}
+	records := recordsOf(cfg.Store, &a.mu)
+	if _, found, err := records.load(ctx); err != nil {
+		return nil, err
+	} else if found {
+		return nil, errFabricExists
+	}
+	return createFabric(ctx, a.ca, cfg, records)
+}
+
+// created tells the observers of f, which is stored.
+func (a *FabricAuthority) created(ctx context.Context, f *Fabric) {
+	a.log.DebugContext(ctx, "matter.controller.fabric.created", slog.Int("fabric_index", int(f.FabricIndex)))
+	a.added.Emit(ctx, a.log, "matter.controller.fabric.observer_panic", "fabric_added", f)
 }
 
 // DefaultFabric is the authority's fabric — defaultFabric (FabricAuthority.ts:84-107): the
@@ -141,46 +127,49 @@ func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*
 // BD-Matter-CertSerialIsDERIntegerContent); a rotated one gets a
 // canonical NOC by the rotation.
 func (a *FabricAuthority) DefaultFabric(ctx context.Context, cfg FabricConfig, rotateNOC bool) (*Fabric, error) {
-	if cfg.Store == nil {
-		return a.CreateFabric(ctx, cfg)
-	}
-	_, found, err := cfg.Store.LoadFabric(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("commissioner: load fabric: %w", err)
-	}
-	if !found {
-		return a.CreateFabric(ctx, cfg)
-	}
-	label := cfg.Label
 	if cfg.Logger == nil {
 		cfg.Logger = a.log // the load's warnings go through the authority's logger
 	}
-	f, err := NewFabric(ctx, a.ca, cfg)
+	f, minted, err := a.open(ctx, cfg, rotateNOC)
 	if err != nil {
 		return nil, err
 	}
-	if rotateNOC && cfg.OperationalSigner == nil {
-		if f, err = a.rotate(ctx, f, cfg); err != nil {
-			return nil, err
-		}
-	} else if f, err = a.reissueNonCanonicalNOC(ctx, f, cfg); err != nil {
-		return nil, err
-	}
-	if label != "" && f.CurrentLabel() != label {
-		if err := f.SetLabel(ctx, label); err != nil {
-			return nil, err
-		}
+	if minted {
+		a.created(ctx, f)
 	}
 	return f, nil
 }
 
+// open is DefaultFabric but for the observers.
+func (a *FabricAuthority) open(ctx context.Context, cfg FabricConfig, rotateNOC bool) (f *Fabric, minted bool, err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	f, minted, err = openFabric(ctx, a.ca, cfg, recordsOf(cfg.Store, &a.mu))
+	if err != nil || minted {
+		return f, minted, err
+	}
+	if rotateNOC && cfg.OperationalSigner == nil {
+		f, err = a.rotate(ctx, f, cfg.Rand)
+	} else {
+		f, err = a.reissueNonCanonicalNOC(ctx, f, cfg.OperationalSigner)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if cfg.Label != "" {
+		if err := f.setLabel(ctx, cfg.Label); err != nil {
+			return nil, false, err
+		}
+	}
+	return f, false, nil
+}
+
 // reissueNonCanonicalNOC returns f unchanged when its NOC's serial is
 // canonical DER (mattercert.SerialNumberIsCanonical), and otherwise f with
-// a new NOC from the CA for the same key, fabric id, node id and CASE
-// Authenticated Tags, saved over the old record. The old NOC verifies
-// here (mattercert.VerifySignature's matter.js-form attempt) but not on a
-// CHIP-SDK node (issue 693).
-func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric, cfg FabricConfig) (*Fabric, error) {
+// a new NOC for the same key. The old NOC verifies here
+// (mattercert.VerifySignature's matter.js-form attempt) but not on a
+// CHIP-SDK node (issue 693). The caller holds a.mu.
+func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric, signer crypto.Signer) (*Fabric, error) {
 	noc, err := mattercert.Decode(f.Identity.NOC)
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
@@ -188,29 +177,37 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric,
 	if mattercert.SerialNumberIsCanonical(noc.SerialNumber) {
 		return f, nil
 	}
-	subject := noc.Subject
-	newNOC, err := a.ca.GenerateNOC(ctx, noc.PublicKey, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
+	reissued, err := a.replaceNOC(ctx, f, noc.Subject, noc.PublicKey, f.key, signer)
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
-	}
-	bcfg := FabricConfig{
-		FabricID: f.FabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
-		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: cfg.OperationalSigner, Logger: a.log,
-	}
-	reissued, err := buildFabric(a.ca, bcfg, f.IPK, f.key, newNOC)
-	if err != nil {
-		return nil, err
-	}
-	reissued.store = f.store
-	if f.store != nil {
-		if err := f.store.SaveFabric(ctx, fabricRecord(reissued, a.ca)); err != nil {
-			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
-		}
 	}
 	a.log.WarnContext(ctx, "matter.controller.fabric.noc_reissued",
 		slog.Int("fabric_index", int(f.FabricIndex)), slog.String("serial", hex.EncodeToString(noc.SerialNumber)),
 		slog.String("reason", "the NOC's serial is not canonical DER and does not verify on CHIP-SDK nodes"))
 	return reissued, nil
+}
+
+// replaceNOC is f with a new NOC from the CA for pub, under the fabric id,
+// node id and CASE Authenticated Tags of the old one's subject, stored over
+// the old record. key is pub's private key, nil when signer keeps it. The
+// caller holds a.mu.
+func (a *FabricAuthority) replaceNOC(ctx context.Context, f *Fabric, subject mattercert.DistinguishedName, pub []byte, key *ecdsa.PrivateKey, signer crypto.Signer) (*Fabric, error) {
+	noc, err := a.ca.GenerateNOC(ctx, pub, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
+	if err != nil {
+		return nil, err
+	}
+	renewed, err := buildFabric(a.ca, FabricConfig{
+		FabricID: f.FabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
+		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: signer,
+	}, f.IPK, key, noc)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.records.save(ctx, fabricRecord(renewed, a.ca)); err != nil {
+		return nil, err
+	}
+	renewed.records = f.records
+	return renewed, nil
 }
 
 // errFabricExists is CreateFabric on a store that holds a fabric.
@@ -220,26 +217,20 @@ var errFabricExists = errors.New("commissioner: the store holds a fabric already
 // the fabric's root node id: its key cannot be rotated (FabricAuthority.ts:191-193).
 var ErrNodeIDChanged = errors.New("commissioner: cannot rotate the NOC because the node id changed")
 
-// rotate is #rotateFabricNocKey (FabricAuthority.ts:181-205): once per fabric index and
-// authority.
-func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfig) (*Fabric, error) {
-	a.rotateMu.Lock()
-	defer a.rotateMu.Unlock()
-	a.mu.Lock()
-	done := a.rotated[f.FabricIndex]
-	a.mu.Unlock()
-	if done {
+// rotate is #rotateFabricNocKey (FabricAuthority.ts:181-205): f with a new
+// key and a new NOC, once per fabric index and authority. The caller holds
+// a.mu.
+func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, random io.Reader) (*Fabric, error) {
+	if a.rotated[f.FabricIndex] {
 		return f, nil
 	}
 	noc, err := mattercert.Decode(f.Identity.NOC)
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: rotate NOC: %w", err)
 	}
-	subject := noc.Subject
-	if subject.NodeID() != f.RootNodeID {
+	if noc.Subject.NodeID() != f.RootNodeID {
 		return nil, fmt.Errorf("%w: fabric %d", ErrNodeIDChanged, f.FabricIndex)
 	}
-	random := cfg.Rand
 	if random == nil {
 		random = rand.Reader
 	}
@@ -251,27 +242,11 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 	if err != nil {
 		return nil, err
 	}
-	newNOC, err := a.ca.GenerateNOC(ctx, pub, subject.FabricID(), subject.NodeID(), subject.CASEAuthTags())
+	rotated, err := a.replaceNOC(ctx, f, noc.Subject, pub, key, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("commissioner: rotate NOC: %w", err)
 	}
-	bcfg := FabricConfig{
-		FabricID: subject.FabricID(), RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
-		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, Logger: a.log,
-	}
-	rotated, err := buildFabric(a.ca, bcfg, f.IPK, key, newNOC)
-	if err != nil {
-		return nil, err
-	}
-	rotated.store = f.store
-	if f.store != nil {
-		if err := f.store.SaveFabric(ctx, fabricRecord(rotated, a.ca)); err != nil {
-			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
-		}
-	}
-	a.log.InfoContext(ctx, "matter.controller.fabric.noc_rotated", slog.Int("fabric_index", int(f.FabricIndex)))
-	a.mu.Lock()
 	a.rotated[f.FabricIndex] = true
-	a.mu.Unlock()
+	a.log.InfoContext(ctx, "matter.controller.fabric.noc_rotated", slog.Int("fabric_index", int(f.FabricIndex)))
 	return rotated, nil
 }

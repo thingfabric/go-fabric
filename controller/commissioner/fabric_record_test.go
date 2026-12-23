@@ -156,7 +156,7 @@ func TestZeroFabricLabelIsSafe(t *testing.T) {
 
 	block := make(chan struct{})
 	entered := make(chan struct{})
-	f2 := &Fabric{CA: faCA(t), store: &blockingFabricStore{entered: entered, release: block}}
+	f2 := &Fabric{CA: faCA(t), records: recordsOf(&blockingFabricStore{entered: entered, release: block}, new(sync.Mutex))}
 	done := make(chan error, 1)
 	go func() { done <- f2.SetLabel(context.Background(), "new") }()
 	<-entered

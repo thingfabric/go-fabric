@@ -49,6 +49,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - **Break:** `cluster/core`: `NetworkCommissioning` serves Networks as `spec.List` of `networkcommissioning.NetworkInfoStruct`, as the Wi-Fi and the Thread server do; `core.NetworkInfoStruct` and the `core.NetworkingStatus…` constants are gone. The bytes on the wire are the same. Migration: `NetworkId` for `NetworkID`, and `networkcommissioning.NetworkCommissioningStatusSuccess` and its siblings. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) use none of them.
 - **Break:** `controller/commissioner`: `StepData.NetworkCommand` and `NOCCommand` are a `datatype.CommandID` and `NOCStatus` a `*operationalcredentials.NodeOperationalCertStatusEnum`; a command is set only beside its status. `StepData.ReconnectProbe` is gone, its text is `StepData.Reconnect.Summary`. The diagnostic report (`diagreport`) and its JSON are unchanged. Migration: compare with `networkcommissioning.CmdConnectNetwork`, `operationalcredentials.CmdAddNoc` and their siblings in place of the names. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) use none of them.
 - **Break:** `groups`, `cluster/core`: the outcome of a group message is `GroupcastTestResultEnum` of `cluster/spec/groupcast`, no longer a `uint8`: `groups.GroupMessageEvent.Result` and `ResultFor`, `core.GroupcastTestingEvent.GroupcastTestResult`. The constants `groups.TestResultSuccess` to `TestResultSendFailure` are gone. Migration: `groupcast.GroupcastTestResultSuccess` and its siblings in their place. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) use none of them.
@@ -222,6 +223,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and is `ErrFabricMismatch`.
+- `controller/commissioner`: `FabricAuthority.CreateFabric` and `DefaultFabric` hold one lock from the read of the stored fabric to its save. Two calls at once on an empty store both made a fabric and the second replaced the first, whose key, NOC and IPK were then stored nowhere; two at once on a stored one could return a fabric with the key from before the rotation.
 - `cluster/core`: with a store that refuses every write of the ICDCounter, the counter stays within the 1000 values a restart skips; the Check-Ins due go out once a write succeeds. It ran on, so a client that registered then held a start value the restarted device was behind.
 - `secure/mattercert`: `Verifier.Verify` refuses, with `ErrMalformed`, a NOC whose issuer names neither an ICAC nor a root, as matter.js and connectedhomeip do; signed by the fabric's CA it was accepted straight under the root and under an ICAC of id 0.
 - `secure/mattercert`: `TBSToDER` refuses a CASE Authenticated Tag of more than 32 bits in a name, as `Encode` does; it wrote a ninth digit.
