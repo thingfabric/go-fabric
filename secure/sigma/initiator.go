@@ -224,7 +224,7 @@ func (i *Initiator) ProcessSigma2Bytes(raw []byte) ([]byte, error) {
 	i.mu.Lock()
 	if i.state != initiatorStateSigma1Sent {
 		i.mu.Unlock()
-		return nil, fmt.Errorf("%w: GenerateSigma1 must run first", ErrSessionState)
+		return nil, fmt.Errorf("%w: no Sigma2 is awaited", ErrSessionState)
 	}
 	// The ephemeral private key serves this step and no other; dropping the
 	// reference is all Go allows.
@@ -275,7 +275,7 @@ type sigma2Outcome struct {
 // certificate chain is verified first, so nothing else of the certificate is
 // used before the fabric vouches for it; matter.js makes the same checks with
 // the chain last
-// (packages/protocol/src/session/case/CaseClient.ts:290-314 at effbe2151).
+// (packages/protocol/src/session/case/CaseClient.ts:290-316 at effbe2151).
 func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (*sigma2Outcome, error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
 	// S2K, S3K, the salts that carry the IPK and the session-key material
 	// end with this step on every way out; a failure takes the shared
