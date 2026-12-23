@@ -231,7 +231,6 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `examples/tv-app/tv-common/clusters/wake-on-lan/WakeOnLanManager.cpp` | 2021 Project CHIP Authors |
 |  | `examples/tv-app/tv-common/src/AppTv.cpp` | 2021-2026 Project CHIP Authors |
 |  | `src/app/clusters/application-launcher-server/CodegenIntegration.cpp` | 2021 Project CHIP Authors |
-| `im/subscription/manager.go` | `src/app/InteractionModelEngine.cpp` | 2020-2021 Project CHIP Authors |
 | `internal/aclrule/aclrule.go` | `src/lib/core/CASEAuthTag.h` | 2021-2022 Project CHIP Authors |
 |  | `src/lib/core/NodeId.h` | 2021 Project CHIP Authors |
 | `internal/aclsubject/aclsubject.go` | `src/lib/core/CASEAuthTag.h` | 2021-2022 Project CHIP Authors |

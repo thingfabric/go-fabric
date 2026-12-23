@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
-
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -621,7 +619,7 @@ func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 	if err := st.SetGroupKeyMapping(th.ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: groupID, GroupKeySetID: groupKeySetID}); err != nil {
 		return err
 	}
-	if err := st.UpsertGroupcastGroup(th.ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: groupID, McastAddrPolicy: uint8(groupcastdef.MulticastAddrPolicyIanaAddr)}); err != nil {
+	if err := st.UpsertGroupcastGroup(th.ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: groupID, McastAddrPolicy: uint8(groupcast.MulticastAddrPolicyIanaAddr)}); err != nil {
 		return err
 	}
 	m, err := groupmsg.NewManager(st, th.log)

@@ -1,8 +1,7 @@
 # path	source	source file	measured by
 bdx/messenger.go	matter.js	packages/protocol/src/bdx/BdxMessenger.ts	names
 binding/resolve.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	names
-client/discovery/name.go	matter.js	packages/general/src/net/dns-sd/DnssdName.ts	names, bodies
-client/discovery/scanner.go	matter.js	packages/protocol/src/mdns/CommissionableMdnsScanner.ts	names
+client/discovery/name.go	matter.js	packages/general/src/net/dns-sd/DnssdName.ts	names
 client/discovery/service.go	matter.js	packages/general/src/net/dns-sd/IpService.ts	names
 client/discovery/session.go	matter.js	packages/node/src/behavior/system/controller/discovery/Discovery.ts	names
 client/discovery/status.go	matter.js	packages/general/src/net/dns-sd/IpServiceStatus.ts	names
@@ -115,5 +114,4 @@ secure/setup/pairing_code_schema_parity_matterjs_test.go	matter.js	packages/type
 thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/OperationalDatasetTest.ts	bodies
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies
 thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies
-thread/otbr/translate.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	bodies
 transport/mrp/messagereceptionstate_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/MessageReceptionStateTest.ts	bodies

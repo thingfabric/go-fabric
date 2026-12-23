@@ -1166,7 +1166,7 @@ func TestGoCertReadAtPin(t *testing.T) {
 // TestGoCertImageGroup holds chiptool.yml's gocert-image group, the one that
 // pulls the harness image, to the cases that need it.
 func TestGoCertImageGroup(t *testing.T) {
-	ids, image := []string{}, []string{}
+	ids, image := make([]string, 0, len(goCertCases)), []string{}
 	for id, build := range goCertCases {
 		ids = append(ids, id)
 		if build().image {

@@ -58,7 +58,7 @@ func TestMutationsAnnounceWhatTheyApplied(t *testing.T) {
 	t.Parallel()
 	const fabric, group = datatype.FabricIndex(1), datatype.GroupID(0x0101)
 	ctx := context.Background()
-	policy := DefaultMcastAddrPolicy ^ 1
+	policy := defaultMcastAddrPolicy ^ 1
 	join := func(m *Manager) error { return m.AddEndpointForGroup(ctx, fabric, group, 3, nil) }
 	leave := func(m *Manager) error {
 		_, err := m.RemoveEndpoint(ctx, fabric, 3, group, false)
