@@ -932,18 +932,17 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		if info.FailSafeExpiryLengthSeconds, has = fieldUint[uint16](def, fields, "FailSafeExpiryLengthSeconds"); !has {
 			return 0, fmt.Errorf("%w: no BasicCommissioningInfo FailSafeExpiryLengthSeconds", errUnexpectedResponse)
 		}
-		// A missing MaxCumulativeFailsafeSeconds leaves the commissioning
-		// expiry undefined (zero), as an unset field.
-		maxCumulative, hasMax := fieldUint[uint16](def, fields, "MaxCumulativeFailsafeSeconds")
-		info.MaxCumulativeFailsafeSeconds = maxCumulative
+		// So is one without MaxCumulativeFailsafeSeconds: read as 0 it would cap
+		// the length to 0, and ArmFailSafe would end the fail-safe.
+		if info.MaxCumulativeFailsafeSeconds, has = fieldUint[uint16](def, fields, "MaxCumulativeFailsafeSeconds"); !has {
+			return 0, fmt.Errorf("%w: no BasicCommissioningInfo MaxCumulativeFailsafeSeconds", errUnexpectedResponse)
+		}
 		f.data.basicCommissioningInfo = &info
 		f.defaultFailSafe = time.Duration(info.FailSafeExpiryLengthSeconds) * time.Second
 		started := f.now()
-		if hasMax {
-			f.mu.Lock()
-			f.commissioningExpiry = started.Add(time.Duration(maxCumulative) * time.Second)
-			f.mu.Unlock()
-		}
+		f.mu.Lock()
+		f.commissioningExpiry = started.Add(time.Duration(info.MaxCumulativeFailsafeSeconds) * time.Second)
+		f.mu.Unlock()
 	}
 	maxExpiry := f.defaultFailSafe
 	if i := f.data.basicCommissioningInfo; i != nil {

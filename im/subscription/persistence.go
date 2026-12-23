@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package subscription
 
@@ -166,11 +166,10 @@ func restoredSendInterval(d time.Duration, minIntervalFloor uint16) time.Duratio
 const peerSubscriptionWireVersion = 1
 
 // peerSubscriptionWire is the JSON shape of a persisted subscription. The
-// field names follow matter.js SubscriptionsServer's state schema
-// (subscriptionId, peerAddress{fabricIndex,nodeId}, attributeRequests,
-// eventRequests, isFabricFiltered, minIntervalFloor, maxIntervalCeiling,
-// maxInterval, sendInterval); durations are milliseconds, as matter.js
-// stores its `duration` fields.
+// field names are those of matter.js's stored record
+// (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:76-129
+// at effbe2151); hosts hold rows of this shape, so the names stay. Durations
+// are milliseconds.
 type peerSubscriptionWire struct {
 	Version           int                 `json:"v"`
 	SubscriptionID    uint32              `json:"subscriptionId"`

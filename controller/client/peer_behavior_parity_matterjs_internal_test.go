@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/PeerBehaviorTest.ts at
-// 862ad75f: the shape the controller derives for a peer's cluster from what
+// 862ad75f, its lines here at effbe2151: the shape the controller derives for a peer's cluster from what
 // the peer reports (PeerBehavior.ts). matter.js builds a behavior class per
 // discovered shape; the Go client analyses the same input into a
 // client.Cluster (BD-Matter-ClientNode-NoGeneratedTypes), so the port feeds

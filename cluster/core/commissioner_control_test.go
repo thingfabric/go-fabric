@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -335,6 +336,53 @@ func TestCommissionerControlExpired(t *testing.T) {
 	// Dropped: a new request is taken.
 	if err := h.request(ctx, goodRequest+1); err != nil {
 		t.Fatalf("after the expiry: %v", err)
+	}
+}
+
+// TestCommissionerControlSlotIsBounded: with a config that states no lengths, a
+// request nobody decides and an approval nobody uses each free the node's one
+// slot for another client, of another fabric, once the default is over; with
+// NoApprovalLimit they hold it.
+func TestCommissionerControlSlotIsBounded(t *testing.T) {
+	t.Parallel()
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 445566, FabricFiltered: true})
+	for name, edit := range map[string]func(*CommissionerControlConfig){
+		"default": nil,
+		"no limit": func(c *CommissionerControlConfig) {
+			c.ApprovalTimeout, c.ApprovalValidity = NoApprovalLimit, NoApprovalLimit
+		},
+	} {
+		for _, approved := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/approved=%v", name, approved), func(t *testing.T) {
+				t.Parallel()
+				synctest.Test(t, func(t *testing.T) {
+					h := newCCHarness(t, edit)
+					if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
+						t.Fatal(err)
+					}
+					limit := DefaultApprovalTimeout
+					if approved {
+						h.decisions <- true
+						limit = DefaultApprovalValidity
+					}
+					synctest.Wait()
+					time.Sleep(limit - time.Nanosecond)
+					synctest.Wait()
+					if err := h.request(other, goodRequest+1); statusOf(err) != contract.StatusFailure {
+						t.Fatalf("another client within %v: %v, want the slot held", limit, err)
+					}
+					time.Sleep(2 * time.Nanosecond)
+					synctest.Wait()
+					err := h.request(other, goodRequest+1)
+					if edit == nil && err != nil {
+						t.Errorf("another client after %v: %v", limit, err)
+					}
+					if edit != nil && statusOf(err) != contract.StatusFailure {
+						t.Errorf("another client after %v: %v, want the slot held", limit, err)
+					}
+				})
+			})
+		}
 	}
 }
 

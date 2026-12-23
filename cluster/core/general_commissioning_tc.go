@@ -274,10 +274,11 @@ func (g *GeneralCommissioning) keepTermsLocked() {
 	}
 }
 
-// lastFabricRemoved resets the terms-and-conditions acceptance once the
-// node's last fabric is gone: the Matter data gathered since commissioning
-// SHALL go with it (Core §11.18.6.12)
-// (OnFabricRemoved GeneralCommissioningCluster.cpp:357-374, ResetAcceptance DefaultTermsAndConditionsProvider.cpp:234-240). The node calls it
+// lastFabricRemoved resets the terms-and-conditions acceptance: once the
+// node's last fabric is gone, the acceptance goes too, since the removal of the
+// last fabric takes what commissioning left on the node (Core §11.18.6.12;
+// OnFabricRemoved GeneralCommissioningCluster.cpp:357-374, ResetAcceptance
+// DefaultTermsAndConditionsProvider.cpp:234-240). The node calls it
 // after the fabric's removal; it is a no-op without the feature.
 func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	g.mu.Lock()

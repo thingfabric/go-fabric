@@ -203,10 +203,10 @@ func (h *hookLog) wait(t *testing.T, want client.ConnectionState) {
 // TestDefaultSubscription: a newly commissioned node reads first
 // (NetworkClient.ts:137-143) and then subscribes, sustained, with the
 // versions the read brought as filters and the event minimum
-// (:149-156, ClientNodeInteraction.ts:128); a re-subscription after the
+// (:149-156, ClientNodeInteraction.ts:136); a re-subscription after the
 // loss carries the refreshed filters and the event minimum past the
-// highest event seen (ClientNodeInteraction.ts:148-155). The next node on
-// the store bootstraps with a read carrying them (SustainedSubscription.ts:187-204).
+// highest event seen (ClientNodeInteraction.ts:162-168). The next node on
+// the store bootstraps with a read carrying them (SustainedSubscription.ts:209-223).
 func TestDefaultSubscription(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -330,7 +330,7 @@ func TestDefaultSubscription(t *testing.T) {
 }
 
 // TestIncludeKnownVersions: a read carries the cached versions unless
-// IncludeKnownVersions (ClientNodeInteraction.ts:103-108), and not when
+// IncludeKnownVersions (ClientNodeInteraction.ts:92-94), and not when
 // its fabric filter differs from the default subscription's.
 func TestIncludeKnownVersions(t *testing.T) {
 	t.Parallel()

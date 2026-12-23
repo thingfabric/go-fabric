@@ -426,7 +426,7 @@ var (
 // whose await of the reliable send throws once the retransmissions are
 // exhausted — a BDX transfer whose peer went away fails within the MRP
 // backoff instead of waiting out the 5-minute transfer idle timeout
-// (BdxMessenger.ts:55).
+// (BdxMessenger.ts:38, BdxMessenger.ts:51).
 func (e *initiatedSecureExchange) fail(err error) {
 	e.cause.CompareAndSwap(nil, &err)
 	_ = e.Close()
@@ -675,7 +675,7 @@ func (e *initiatedSecureExchange) route() peerRoute {
 // Reliable reports whether the exchange runs over a reliable connection
 // (TCP) — the Go form of matter.js's `messenger.channel.type === "tcp"`,
 // on which the OTA requestor picks its BDX block size
-// (OtaSoftwareUpdateRequestorServer.ts:975-976). A session never moves
+// (OtaSoftwareUpdateRequestorServer.ts:987). A session never moves
 // between transports (bindSessionRoute), so the answer holds for the
 // exchange's life.
 func (e *initiatedSecureExchange) Reliable() bool {

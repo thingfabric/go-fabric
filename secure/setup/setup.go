@@ -184,9 +184,8 @@ func extraLen(e *Extra) int {
 	return len(e.Raw)
 }
 
-// base38Encode encodes b into Matter base38 per §5.1.3.1. Each pair of
-// input bytes produces 3 output characters; a trailing single byte
-// produces 2; an empty trailer produces nothing.
+// base38Encode encodes b into Matter base38 per §5.1.3.1. Three bytes
+// give 5 characters, two give 4, one gives 2.
 func base38Encode(b []byte) string {
 	var sb strings.Builder
 	// Process in groups of 3 bytes → 5 base38 characters.
@@ -330,7 +329,7 @@ func verhoeffCheck(digits string) (int, error) {
 }
 
 // trivialPINs lists passcodes that are explicitly forbidden because they are
-// trivially guessable. Mirrors chip src/crypto/CHIPCryptoPAL.cpp
+// trivially guessable. Mirrors chip src/setup_payload/SetupPayload.cpp:83
 // IsValidSetupPIN repeated-digit and sequential-digit checks.
 var trivialPINs = [...]uint32{
 	0o0000000,
@@ -361,7 +360,8 @@ var errInvalidPasscode = errors.New("setup: invalid passcode: " + passcodeRule)
 
 // IsValidSetupPIN returns true when passcode is a legal Matter Setup PIN:
 // non-zero, within the 27-bit range 1..99999998, and not in the trivial-code
-// blacklist. Mirrors chip src/crypto/CHIPCryptoPAL.cpp IsValidSetupPIN.
+// blacklist. Mirrors chip PayloadContents::IsValidSetupPIN
+// (src/setup_payload/SetupPayload.cpp:83).
 func IsValidSetupPIN(passcode uint32) bool {
 	if passcode == 0 || passcode > 99999998 {
 		return false

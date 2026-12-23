@@ -25,8 +25,8 @@ import (
 // peer without an accessing fabric: it fails closed instead of skipping the
 // check. Mirrors chip src/transport/UnauthenticatedSessionTable.h:82-85 (an
 // unauthenticated session's SubjectDescriptor is empty: fabric 0, auth mode
-// none) and src/access/AccessControl.cpp:355-372 (Check finds no entry for
-// that subject and denies). matter.js never reaches the gate there:
+// none) and src/access/AccessControl.cpp:365, AccessControl.cpp:393-554
+// (Check calls CheckACL; no entry matches: AccessControl.cpp:553). matter.js never reaches the gate there:
 // InteractionServer.ts:161 `requiresSecureSession = true`.
 //
 // An index the caller could not resolve (endpoint.FabricIndexUnresolvable)

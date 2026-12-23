@@ -5,6 +5,10 @@
 
 // Structure: parallel to support/codegen/src/chipdm/translate-conformance.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to support/codegen/src/chipdm/translate-constraint.ts (matter.js) — pin lifts are followed function by function.
+
+// Structure: parallel to support/codegen/src/chipdm/translate-aspects.ts (matter.js) — pin lifts are followed function by function.
+
 package chipdm
 
 import (

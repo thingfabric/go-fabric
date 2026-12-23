@@ -17,7 +17,7 @@ import (
 // No build tag: this runs in every `go test ./...`.
 
 // clusterFamilies names the CSA certification family (the TC-<FAMILY>-x.y
-// prefix of connectedhomeip's cases at the harness commit 6170af84) of
+// prefix of connectedhomeip's cases at the harness commit 043d5633) of
 // every cluster the reference daemon serves. A served cluster outside this
 // table fails TestServedClustersHaveAFamily, so a new server cannot enter
 // the daemon without someone deciding which family certifies it.

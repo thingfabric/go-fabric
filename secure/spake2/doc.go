@@ -25,16 +25,11 @@
 //   - HKDF-SHA256 for the SPAKE2+ key schedule.
 //   - HMAC-SHA256 for confirmation tags.
 //
-// The Matter-mandated points M and N are baked in as compressed
-// constants from Matter Core Spec §3.10 (which references the
-// SPAKE2+ test-vector points published with RFC 9383).
+// M and N (Core §3.10) are constants in uncompressed form; the point
+// arithmetic is filippo.io/nistec's.
 //
 // Notes on this implementation:
 //
-//   - The high-level flow uses [crypto/elliptic.P256] arithmetic
-//     (deprecated in newer Go releases for ECDSA, but still the
-//     supported path for raw scalar multiplication needed here).
 //   - Constant-time comparisons for confirmation tags use
 //     [crypto/subtle].
-//   - The package is dependency-free Go stdlib.
 package spake2

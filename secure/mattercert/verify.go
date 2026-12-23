@@ -431,7 +431,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 
 // MaxOperationalCertTLVBytes caps a Matter operational certificate (NOC,
 // ICAC, RCAC) in its TLV form — §6.1.3; mirrors matter.js
-// OperationalBase.ts:19 MAX_TLV_BYTES.
+// OperationalBase.ts:23 MAX_TLV_BYTES.
 const MaxOperationalCertTLVBytes = 400
 
 // Operational node ids occupy 0x0000_0000_0000_0001 ..

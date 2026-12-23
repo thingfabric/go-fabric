@@ -3,7 +3,8 @@
 
 package mdns
 
-// A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at 862ad75f:
+// A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at 862ad75f,
+// its lines here at effbe2151:
 // what the advertiser puts on the wire for the operational, commissionable
 // and commissioner services — the announcement, its record set, the
 // cache-flush bits, the TTL-0 expiry and the split of an oversized

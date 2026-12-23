@@ -4,6 +4,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -44,6 +45,25 @@ const (
 	commissionerControlSaltLength           = 32
 )
 
+// How long a [CommissionerControl] server holds its one request while it waits
+// for somebody, where the config states no length. Both are the length of the
+// commissioning window the server asks the client to open
+// ([CommissionerControlWindowTimeout]), the longest time the cluster's exchange
+// has: a person decides about the request as a person acts within a window, and a
+// client that waits for the result answers it well within that time, its own
+// answer to CommissionNode being due in two minutes at most. So a request nobody
+// goes on with holds the slot for ten minutes at the most, and one that is
+// carried through for a quarter of an hour.
+const (
+	DefaultApprovalTimeout  = time.Duration(CommissionerControlWindowTimeout) * time.Second
+	DefaultApprovalValidity = time.Duration(CommissionerControlWindowTimeout) * time.Second
+)
+
+// NoApprovalLimit is the ApprovalTimeout or ApprovalValidity of a
+// [CommissionerControlConfig] without an end, where 0 takes the default. Any
+// negative length means the same.
+const NoApprovalLimit time.Duration = -1
+
 // CommissioningApprovalRequest is one RequestCommissioningApproval —
 // connectedhomeip's CommissioningApprovalRequest (src/app/clusters/
 // commissioner-control-server/Delegate.h:30-38): the command's fields and
@@ -62,7 +82,8 @@ type CommissioningApprovalRequest struct {
 // productID (0 when its advertisement states none) may be the node the
 // request asked to have commissioned — connectedhomeip's
 // SetUpCodePairer::NodeMatchesCurrentFilter (src/controller/
-// SetUpCodePairer.cpp:690-707), which the fabric-sync bridge's
+// SetUpCodePairer.cpp:700-744, the two comparisons SetUpCodePairer.cpp:715-729,
+// IdIsPresent SetUpCodePairer.cpp:695-698), which the fabric-sync bridge's
 // commissioner applies to the request's vendor and product
 // (examples/fabric-sync/admin/FabricAdmin.cpp:88-113): an id absent on
 // either side does not filter.
@@ -121,21 +142,20 @@ type CommissionerControlConfig struct {
 	// attribute; fabric-sync sets FabricSynchronization
 	// (CommissionerControlDelegate.cpp:240-245).
 	SupportedDeviceCategories commctrldef.SupportedDeviceCategoryBitmap
-	// ApprovalTimeout bounds the Approver's decision; past it the result
-	// is TIMEOUT. 0 waits for the Approver, as connectedhomeip's delegate
-	// (which decides at once) never times out: an Approver that never
-	// returns holds the node's one request slot until a restart.
+	// ApprovalTimeout bounds the Approver's decision; past it the result is
+	// TIMEOUT and the slot is free, whether or not Approve has returned. 0 is
+	// [DefaultApprovalTimeout], [NoApprovalLimit] waits for the Approver: one
+	// that never returns then holds the node's one request slot until the
+	// request's fabric is removed or the node restarts.
 	ApprovalTimeout time.Duration
-	// ApprovalValidity is how long an approved request stays valid for
-	// CommissionNode; past it the approving client's CommissionNode answers
-	// FAILURE and frees the slot. The server holds one request for the node
-	// (kWaitCommissionNodeRequest, CommissionerControlDelegate.cpp:121):
-	// while it waits, every RequestCommissioningApproval — of any client and
-	// any fabric — answers FAILURE, and nothing replaces it. The slot is
-	// freed only by the approving client's CommissionNode (used, or found
-	// past ApprovalValidity) or a restart; 0 never expires it, and neither
-	// the clock nor the removal of the request's fabric frees it (review
-	// II, R2-P6-sup-1009).
+	// ApprovalValidity is how long an approved request waits for the client's
+	// CommissionNode. The server holds one request for the node: while it does,
+	// every RequestCommissioningApproval, of any client and any fabric, answers
+	// FAILURE, and nothing replaces it. The slot is freed by the approving
+	// client's CommissionNode, by the end of ApprovalValidity, by the removal of
+	// the request's fabric, or by a restart; a CommissionNode past the end
+	// answers FAILURE. 0 is [DefaultApprovalValidity], [NoApprovalLimit] never
+	// expires it.
 	ApprovalValidity time.Duration
 	// Rand mints the passcode, discriminator and salt; nil is
 	// crypto/rand.
@@ -226,6 +246,8 @@ func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl
 	if cfg.Commissioner == nil {
 		return nil, fmt.Errorf("core: CommissionerControl: %w", errNilCommissioner)
 	}
+	cfg.ApprovalTimeout = cmp.Or(cfg.ApprovalTimeout, DefaultApprovalTimeout)
+	cfg.ApprovalValidity = cmp.Or(cfg.ApprovalValidity, DefaultApprovalValidity)
 	c := &CommissionerControl{cfg: cfg, log: cfg.Logger, rand: cfg.Rand, now: clock.Or(cfg.Clock).Now}
 	if c.log == nil {
 		c.log = slog.New(slog.DiscardHandler)
@@ -330,6 +352,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	}
 	actx, release := c.detach(ctx)
 	c.mu.Lock()
+	c.expireLocked()
 	if c.closed || c.step != ccIdle {
 		c.mu.Unlock()
 		release()
@@ -437,6 +460,17 @@ func (c *CommissionerControl) resetLocked() {
 	c.step, c.request, c.approvedAt = ccIdle, CommissioningApprovalRequest{}, time.Time{}
 }
 
+// expireLocked frees the slot of an approved request past ApprovalValidity and
+// reports whether it did. Whoever looks at the slot calls it first, so no timer
+// runs for it. The caller holds mu.
+func (c *CommissionerControl) expireLocked() bool {
+	if c.step != ccWaitCommissionNode || c.cfg.ApprovalValidity < 0 || c.now().Sub(c.approvedAt) <= c.cfg.ApprovalValidity {
+		return false
+	}
+	c.resetLocked()
+	return true
+}
+
 // MatterDropFabric implements [contract.FabricScopedState]: the open request
 // of a fabric that is gone is dropped, and an approval or a commissioning
 // that runs for it is cancelled. No CommissioningRequestResult follows: its
@@ -460,6 +494,7 @@ func (c *CommissionerControl) MatterDropFabric(_ context.Context, fabricIndex da
 func (c *CommissionerControl) MatterHeldFabrics() []datatype.FabricIndex {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.expireLocked()
 	if c.step == ccIdle {
 		return nil
 	}
@@ -525,8 +560,7 @@ func (c *CommissionerControl) validateCommissionNode(clientNodeID datatype.NodeI
 	if c.request.RequestID != requestID {
 		return CommissioningApprovalRequest{}, 0, spec.Errorf(contract.StatusFailure, "CommissionerControl: unknown request id 0x%016X", requestID)
 	}
-	if c.cfg.ApprovalValidity > 0 && c.now().Sub(c.approvedAt) > c.cfg.ApprovalValidity {
-		c.resetLocked()
+	if c.expireLocked() {
 		return CommissioningApprovalRequest{}, 0, spec.Errorf(contract.StatusFailure, "CommissionerControl: the approval of request 0x%016X expired", requestID)
 	}
 	c.step = ccStartCommissionNode

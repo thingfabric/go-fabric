@@ -7,7 +7,8 @@ package mattercert
 //
 // Per Matter Core Spec §6.5 the operational certificates ride on the
 // wire as Matter-TLV but are *signed over their X.509 DER form*. The
-// matter.js reference implementation (Certificate.verifyChain) calls
+// matter.js reference implementation (Noc.ts:190, Icac.ts:161, Rcac.ts:135
+// under packages/protocol/src/certificate/kinds) calls
 // `verifyEcdsa(issuerKey, this.asUnsignedDer(), this.signature)` —
 // `asUnsignedDer()` converts the in-memory cert back to ASN.1 DER and
 // hashes that. Hashing the raw TLV (our previous approach) only works
@@ -56,8 +57,8 @@ func matterEpochToTime(matterSecs uint64) time.Time {
 }
 
 // Matter Subject DN OIDs (Matter Core §6.5.6.1 "Distinguished Name
-// Encoding"). These are 1.3.6.1.4.1.37244.{1,2,5,6} for the per-Matter
-// attribute types — matter.js encodes the same constants.
+// Encoding"): 1.3.6.1.4.1.37244.1.1 to .1.7
+// (matter.js packages/protocol/src/certificate/kinds/definitions/asn.ts:95-113).
 var (
 	oidMatterNodeID      = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 1}
 	oidMatterICACID      = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 3}

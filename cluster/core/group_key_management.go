@@ -1255,7 +1255,7 @@ func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric dat
 	if written+1 >= int(limit) {
 		// A KeySetWrite that would exceed the fabric's
 		// MaxGroupKeysPerFabric budget answers IM ResourceExhausted
-		// (0x89), matching matter.js GroupKeyManagementServer.ts:386-394.
+		// (0x89), matching matter.js GroupKeyManagementServer.ts:512-519.
 		return nil, spec.Errorf(contract.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
 	}
 	return nil, nil

@@ -1188,7 +1188,7 @@
   },
   {
     "file": "secure/sessionparams/sessionparams.go",
-    "line": 83,
+    "line": 81,
     "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",

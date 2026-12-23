@@ -444,9 +444,7 @@ func TestFabric_MSBRoundTrip(t *testing.T) {
 // was just removed) but a higher monotonically-advancing value. This
 // mirrors matter.js FabricManager.ts #nextFabricIndex behaviour.
 //
-// The old scan-based allocator always returned the lowest free slot
-// (1 after remove), which can confuse Apple Home's per-fabric cache
-// keyed by fabricIndex.
+// An allocator that scans for the lowest free slot would return 1 again.
 func TestFabric_MonotonicCounter_NoReuseAfterRemove(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

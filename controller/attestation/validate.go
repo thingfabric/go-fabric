@@ -210,7 +210,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	// Step 8: the Certification Declaration decodes, and has the form it must
 	// have; each has a check of its own
 	// (DeviceAttestationValidator.ts:153-173,
-	// DeviceAttestationValidator.ts:457 at effbe2151).
+	// DeviceAttestationValidator.ts:504 at effbe2151).
 	cd, err := parseDeclaration(elements.declaration)
 	if err != nil {
 		var fe *cdFormatError
@@ -439,9 +439,9 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	case CertificationOfficial:
 	}
 
-	// vendor_id SHALL match BasicInformation VendorID, and
-	// product_id_array SHALL contain BasicInformation ProductID: an error
-	// finding each, not a hard failure, also when the device did not
+	// The declaration's vendor id is BasicInformation's VendorID, and its
+	// product ids include BasicInformation's ProductID: an error finding
+	// for each that is not so, not a hard failure, also when the device did not
 	// report the value, so the policy decides and the checks after them
 	// still run. Mirrors matter.js
 	// packages/protocol/src/certificate/DeviceAttestationValidator.ts:

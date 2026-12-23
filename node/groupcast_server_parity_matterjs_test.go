@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/groupcast/GroupcastServerTest.ts
-// at 862ad75f: the cases that need a commissioned node, the multicast
+// at 862ad75f, its lines here at effbe2151: the cases that need a commissioned node, the multicast
 // model of the network, a second fabric or a restart on one store. The
 // cases on the server alone are in
 // cluster/core/groupcast_parity_matterjs_test.go.
@@ -258,8 +258,8 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 	// entry appears (GroupcastServerTest.ts:1460-1462); what that address
 	// decides is the multicast join, so the port asserts the joins the
 	// network sees: the group's own address from the first one on, no
-	// join of the default per-group address and rebind. The policy is set
-	// before the endpoints (GroupcastServer.ts:253-258).
+	// join of the default per-group address and rebind. This server stores the
+	// policy before the endpoints.
 	t.Run("sets policy before groupKeyIdMap.added fires (listeners see correct address immediately)", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		changes := watchMemberships(t, g.site)
@@ -307,7 +307,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastMulticastRebindParityMatterJS ports the describe
-// "order-independent multicast rebind" (GroupcastServerTest.ts:1423-1469).
+// "order-independent multicast rebind" (GroupcastServerTest.ts:1509-1555).
 func TestGroupcastMulticastRebindParityMatterJS(t *testing.T) {
 	holdSite(t)
 	t.Run("rebinds a listener group's actual multicast membership to the applied policy after a full reload", func(t *testing.T) {
@@ -349,7 +349,7 @@ func TestGroupcastShutdownCleanupParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastMulticastAcrossFabricsParityMatterJS ports the describe
-// "multicast membership across fabrics" (GroupcastServerTest.ts:1501-1540):
+// "multicast membership across fabrics" (GroupcastServerTest.ts:1587-1626):
 // the second fabric is a second controller's.
 func TestGroupcastMulticastAcrossFabricsParityMatterJS(t *testing.T) {
 	holdSite(t)
@@ -377,7 +377,7 @@ func TestGroupcastMulticastAcrossFabricsParityMatterJS(t *testing.T) {
 const joinFailureMessage = "matter.groups.join_failed"
 
 // TestGroupcastMulticastJoinFailuresParityMatterJS ports the describe
-// "multicast join failures" (GroupcastServerTest.ts:1591-1710). The join
+// "multicast join failures" (GroupcastServerTest.ts:1677-1796). The join
 // fails on the network (Network.FailJoins), the retry is the bridge's
 // 30-second timer on the site's fake clock (MockTime.advance(30_000)), and
 // joinFailures counts the join-failure records at info or above.
@@ -462,7 +462,7 @@ func TestGroupcastMulticastJoinFailuresParityMatterJS(t *testing.T) {
 
 // TestGroupcastFabricRemovalParityMatterJS ports the two cases of the
 // describe "legacy removal prune" that remove a fabric
-// (GroupcastServerTest.ts:1124-1194); fabric.delete() is
+// (GroupcastServerTest.ts:1210-1231, GroupcastServerTest.ts:1233-1279); fabric.delete() is
 // node.Node.RemoveFabric.
 func TestGroupcastFabricRemovalParityMatterJS(t *testing.T) {
 	holdSite(t)
@@ -521,8 +521,8 @@ func TestGroupcastFabricRemovalParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastDerivedMembershipReloadParityMatterJS ports the reload
-// cases of the describe "derived membership" (GroupcastServerTest.ts:
-// 1943-1974, 2002-2041, 2043-2143).
+// cases of the describe "derived membership" (GroupcastServerTest.ts:2277-2308,
+// GroupcastServerTest.ts:2336-2375, GroupcastServerTest.ts:2377-2477).
 func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 	holdSite(t)
 

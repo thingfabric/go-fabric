@@ -1314,7 +1314,7 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastGKMMirrorParityMatterJS ports the describe "GKM mirror"
-// (GroupcastServerTest.ts:627-883).
+// (GroupcastServerTest.ts:637-947).
 func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1457,7 +1457,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastEndpointMirrorParityMatterJS ports the describe "endpoint
-// mirror" (GroupcastServerTest.ts:885-936).
+// mirror" (GroupcastServerTest.ts:949-1020).
 func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -2020,8 +2020,8 @@ func gcSealGroup(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, epochK
 }
 
 // TestGroupcastDerivedMembershipParityMatterJS ports the server-side cases
-// of the describe "derived membership" (GroupcastServerTest.ts:1918-1941,
-// 1976-2000, 2145-2168); the reload cases run in node/.
+// of the describe "derived membership" (GroupcastServerTest.ts:2252-2275,
+// GroupcastServerTest.ts:2310-2334, GroupcastServerTest.ts:2479-2501); the reload cases run in node/.
 func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
