@@ -143,7 +143,7 @@ func (b *Bridge) paseSessionExists() bool {
 	if reg == nil {
 		return false
 	}
-	return b.gate.closes.anyOpen(paseSessionsOf(reg))
+	return b.gate.closing().anyOpen(paseSessionsOf(reg))
 }
 
 // recordFailedAttempt counts one failed commissioning attempt and, when the

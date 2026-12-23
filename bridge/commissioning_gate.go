@@ -48,6 +48,9 @@ type commissioningGate struct {
 	closes paseCloses
 }
 
+// closing are the PASE sessions the bridge is closing.
+func (g *commissioningGate) closing() *paseCloses { return &g.closes }
+
 // setAttemptWindow records w, the attached window, for the attempt count
 // ([Bridge.AttachCommissioningWindow]).
 func (g *commissioningGate) setAttemptWindow(w *CommissioningWindow) { g.attemptWindow.Store(w) }
