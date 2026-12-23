@@ -27,11 +27,10 @@ func (c *flagReadCounter) Read(ctx context.Context, subject contract.Subject, pa
 	return c.Dispatcher.Read(ctx, subject, path)
 }
 
-// TestFlaggedReportReadsTheConfigurationVersionOnce (review II,
-// R2-P6-bound-0565): a report of n changes on a subscription with m paths
-// whose WildcardPathFlags carry a WildcardFilterConfigurationVersion reads
-// the node's ConfigurationVersion once, not once per (change × covering
-// path).
+// TestFlaggedReportReadsTheConfigurationVersionOnce: a report of n changes
+// on a subscription with m paths whose WildcardPathFlags carry a
+// WildcardFilterConfigurationVersion reads the node's ConfigurationVersion
+// once, not once per (change × covering path).
 func TestFlaggedReportReadsTheConfigurationVersionOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -55,10 +54,10 @@ func TestFlaggedReportReadsTheConfigurationVersionOnce(t *testing.T) {
 	})
 }
 
-// TestFlaggedSubscriptionChangeReportOmitsSkippedPaths (review II,
-// R2-P6-fsm-0817): a change a subscription's WildcardPathFlags skip is
-// not reported, unless another of its paths — here a concrete one —
-// covers it; a change no flag skips is.
+// TestFlaggedSubscriptionChangeReportOmitsSkippedPaths: a change a
+// subscription's WildcardPathFlags skip is not reported, unless another
+// of its paths — here a concrete one — covers it; a change no flag
+// skips is.
 func TestFlaggedSubscriptionChangeReportOmitsSkippedPaths(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

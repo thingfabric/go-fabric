@@ -6,8 +6,7 @@ package subscription
 // This file installs the module-internal seam the module's tests drive the
 // engine tick through (internal/subscriptionseam). It declares no exported
 // identifier on purpose: a tick a test drives by hand is test support, and
-// test support on *Manager is production API every consumer sees (review
-// #69).
+// test support on *Manager is production API every consumer sees.
 
 import (
 	"context"

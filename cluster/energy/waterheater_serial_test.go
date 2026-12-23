@@ -40,11 +40,11 @@ func (g *gatedBooster) CancelBoost(ctx context.Context) error {
 	return g.booster.CancelBoost(ctx)
 }
 
-// TestWaterHeaterBoostAndCancelAreSerialised (R2-C2-conc-1604): a Boost
-// from one session that arrives while another session's CancelBoost is at
-// the host waits for it, so the cancel's BoostState Inactive does not
-// overwrite the newer boost the host runs. Before, the Boost completed
-// in between and the cancel then left BoostState Inactive.
+// TestWaterHeaterBoostAndCancelAreSerialised: a Boost from one session
+// that arrives while another session's CancelBoost is at the host waits
+// for it, so the cancel's BoostState Inactive does not overwrite the
+// newer boost the host runs. Before, the Boost completed in between and
+// the cancel then left BoostState Inactive.
 func TestWaterHeaterBoostAndCancelAreSerialised(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

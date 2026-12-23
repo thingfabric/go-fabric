@@ -36,9 +36,9 @@ func addGroupFields(t *testing.T, members ...[2]uint64) spec.Node {
 	return n
 }
 
-// TestAddGroupOKJudgesByTag holds R2-P6-wire-2609: the AddGroupResponse
-// is read by its members' tags — GroupId listed first does not pass for
-// the Status — and an answer without the response command fails.
+// TestAddGroupOKJudgesByTag: the AddGroupResponse is read by its
+// members' tags — GroupId listed first does not pass for the Status —
+// and an answer without the response command fails.
 func TestAddGroupOKJudgesByTag(t *testing.T) {
 	ok := func(fields spec.Node) interaction.Result {
 		return interaction.Result{Command: groupsdef.CmdAddGroupResponse, HasFields: true, Fields: fields}

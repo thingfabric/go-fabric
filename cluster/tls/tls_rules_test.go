@@ -443,11 +443,11 @@ func (h *hostLookup) SetDependencyChecker(checker tcmdef.DependencyChecker) erro
 	return nil
 }
 
-// TestClientManagementInstallsItsChecker holds review finding #94: every
-// CertificateLookup takes the ClientManagement built on it as its
-// dependency checker, a host's own included, and a refusal — a
-// CertificateManagement configured with another Checker among them —
-// fails the construction instead of leaving the certificates unguarded.
+// TestClientManagementInstallsItsChecker: every CertificateLookup takes
+// the ClientManagement built on it as its dependency checker, a host's
+// own included, and a refusal — a CertificateManagement configured with
+// another Checker among them — fails the construction instead of leaving
+// the certificates unguarded.
 func TestClientManagementInstallsItsChecker(t *testing.T) {
 	host := &hostLookup{}
 	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: host})

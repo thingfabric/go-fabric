@@ -14,12 +14,11 @@
 // one to install the hook.
 //
 // The public install takes a Stake (Manager.OpenEstablishing and its
-// siblings), and no public install takes a bare id (review II,
-// N3-findev-1, decisions 153, 159, 160): a production install under an id
-// nobody staked is the defect the stake closes. A fixture that must name its
-// session ids — a parity case that mirrors matter.js's ids, a test that
-// keys an exchange by a known id — has no stake to hand over, so the
-// install under a chosen id lives here, out of every consumer's reach.
+// siblings), and no public install takes a bare id: a production install
+// under an id nobody staked is the defect the stake closes. A fixture that
+// must name its session ids — a parity case that mirrors matter.js's ids, a
+// test that keys an exchange by a known id — has no stake to hand over, so
+// the install under a chosen id lives here, out of every consumer's reach.
 package sessionseam
 
 // OpenAt is func(m *operational.Manager, id datatype.SessionID, initiator

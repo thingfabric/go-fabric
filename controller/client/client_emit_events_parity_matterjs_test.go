@@ -12,14 +12,14 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestHostReadDoesNotEmitEvents (W4-ctlim-01): a host's Node.Read with an
-// event path returns the events in its Report, but neither calls
-// OnEvent nor raises the persisted event cursor — only the default
-// subscription while current and the newly-commissioned read emit.
-// Mirrors matter.js ClientStructure.ts:426 (emitEvents defaults to false),
-// :1833-1849 (#emitOccurrence), ClientNodeInteraction.ts:97-98 (a read
-// passes the request's own emitEvents) and NetworkClient.ts:171-173,
-// :304-308 (the two interactions that set it).
+// TestHostReadDoesNotEmitEvents: a host's Node.Read with an event path
+// returns the events in its Report, but neither calls OnEvent nor raises
+// the persisted event cursor — only the default subscription while current
+// and the newly-commissioned read emit. Mirrors matter.js
+// ClientStructure.ts:426 (emitEvents defaults to false), :1833-1849
+// (#emitOccurrence), ClientNodeInteraction.ts:97-98 (a read passes the
+// request's own emitEvents) and NetworkClient.ts:171-173, :304-308 (the
+// two interactions that set it).
 func TestHostReadDoesNotEmitEvents(t *testing.T) {
 	t.Parallel()
 	sr := newScriptedRegistry(t, seedCommissioned(3), nil)

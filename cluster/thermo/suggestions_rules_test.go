@@ -497,11 +497,10 @@ func TestSuggestionsFollowAMovedMatterTimeBothWays(t *testing.T) {
 }
 
 // TestSuggestionsSetAttributes pins the application's write of
-// ThermostatSuggestions (decision 317): held to the attribute's own
-// constraints — at most MaxThermostatSuggestions entries, a PresetHandle
-// of at most 16 bytes — and nothing else, an entry naming no preset
-// included; an equal list is no change; a changed one is announced and
-// re-evaluated.
+// ThermostatSuggestions: held to the attribute's own constraints — at
+// most MaxThermostatSuggestions entries, a PresetHandle of at most 16
+// bytes — and nothing else, an entry naming no preset included; an equal
+// list is no change; a changed one is announced and re-evaluated.
 func TestSuggestionsSetAttributes(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
@@ -564,10 +563,10 @@ func (m *memSuggestionStore) SaveSuggestions(_ context.Context, list []byte, ove
 	return nil
 }
 
-// TestSuggestionsSurviveARestart pins decision 316: the commands' entries
-// are saved, a server started on the same store serves them again and
-// issues the next id after the largest one; a start without a stored list
-// saves nothing; a re-evaluation that changes nothing saves nothing.
+// TestSuggestionsSurviveARestart: the commands' entries are saved, a
+// server started on the same store serves them again and issues the next
+// id after the largest one; a start without a stored list saves nothing;
+// a re-evaluation that changes nothing saves nothing.
 func TestSuggestionsSurviveARestart(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()

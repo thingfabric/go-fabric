@@ -20,10 +20,10 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// The unit cases of brief CT's hooks beside their ports: MarkChanged's
-// refusals and report, the unimplemented mandatory commands, the response
-// check, the stored defaults and the conformance operators the ported
-// tables do not reach.
+// The unit cases of the hooks beside their ports: MarkChanged's refusals
+// and report, the unimplemented mandatory commands, the response check,
+// the stored defaults and the conformance operators the ported tables do
+// not reach.
 
 func TestMarkChangedRefusalsAndReport(t *testing.T) {
 	t.Parallel()
@@ -122,7 +122,7 @@ func TestResponseFieldPresence(t *testing.T) {
 		{"missing", ctReq{Enable: &yes}, ctResp{}, true},
 		{"present", ctReq{Enable: &yes}, &ctResp{Result: &v}, false},
 		{"disallowed", ctReq{}, ctResp{Result: &v}, true},
-		// An absent response is judged as {} (F-b25ed960-30, matter.js
+		// An absent response is judged as {} (matter.js
 		// ProtocolService.ts:617-618, :710-726 at effbe2151): Result,
 		// required by Req.Enable, is missing; without Enable it is not.
 		{"absent payload", ctReq{Enable: &yes}, nil, true},

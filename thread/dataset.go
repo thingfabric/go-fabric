@@ -268,8 +268,7 @@ func (ds *OperationalDataset) Encode() ([]byte, error) {
 //
 // matter.js's redact (packages/protocol/src/thread/OperationalDataset.ts:100-102
 // at effbe2151) keeps raw, the source bytes and both keys with them; here Raw
-// goes too (review II, R2-P6-sec-2022, notes/parity/by_design.md
-// BD-Matter-OperationalDataset-RedactDropsRaw).
+// goes too.
 func (ds *OperationalDataset) Redact() *OperationalDataset {
 	c := *ds
 	c.PSKc, c.NetworkKey, c.Raw, c.original = nil, nil, nil, nil

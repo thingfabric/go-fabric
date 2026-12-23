@@ -27,10 +27,10 @@ func eventually(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// TestSubscribeWhileAdvertising (R2-P6-conc-2050): a client that
-// subscribes again on one connection — raw, then parsed, as the central
-// does after a resubscribe — while the advertise loop forwards a batch is
-// no data race. Run under -race (make esphome-check).
+// TestSubscribeWhileAdvertising: a client that subscribes again on one
+// connection — raw, then parsed, as the central does after a resubscribe
+// — while the advertise loop forwards a batch is no data race. Run under
+// -race (make esphome-check).
 func TestSubscribeWhileAdvertising(t *testing.T) {
 	per := &bletest.Peripheral{Address: "AA:BB:CC:00:00:01", Discriminator: 1}
 	p, err := New(Options{AdvertiseInterval: 50 * time.Microsecond}, per)
@@ -66,9 +66,9 @@ func TestSubscribeWhileAdvertising(t *testing.T) {
 	})
 }
 
-// TestCloseReachesAHandshakingClient (R2-P6-err-2052): Close returns while a
-// client of a keyed proxy is still in the Noise handshake, and so does
-// DropClients' reach — Move leaves no handshaking client on the old port.
+// TestCloseReachesAHandshakingClient: Close returns while a client of a
+// keyed proxy is still in the Noise handshake, and so does DropClients'
+// reach — Move leaves no handshaking client on the old port.
 func TestCloseReachesAHandshakingClient(t *testing.T) {
 	for _, step := range []string{"Close", "Move"} {
 		t.Run(step, func(t *testing.T) {
@@ -109,11 +109,11 @@ func TestCloseReachesAHandshakingClient(t *testing.T) {
 	}
 }
 
-// TestSecondConnectReplacesTheSlot (R2-P6-test-2055): a connect for an
-// address that already holds a slot leaves one slot and one live link —
-// the earlier link ends — and the earlier link's end sends the client
-// nothing about the address the new link holds. What the firmware
-// answers to such a connect is not modelled; this is the kit's own rule.
+// TestSecondConnectReplacesTheSlot: a connect for an address that
+// already holds a slot leaves one slot and one live link — the earlier
+// link ends — and the earlier link's end sends the client nothing about
+// the address the new link holds. What the firmware answers to such a
+// connect is not modelled; this is the kit's own rule.
 func TestSecondConnectReplacesTheSlot(t *testing.T) {
 	per := &bletest.Peripheral{Address: "AA:BB:CC:00:00:01", Discriminator: 1}
 	p, err := New(Options{AdvertiseInterval: time.Hour}, per)

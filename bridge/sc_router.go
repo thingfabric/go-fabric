@@ -74,7 +74,7 @@ type scRouter struct {
 	// paseBusyRecorded is set once a PBKDFParamRequest refused for the
 	// current claim was recorded into the diagnostics ring
 	// ([Bridge.firstBusyOfClaim]); claimPase clears it when it hands the
-	// slot to a new claim. Guarded by mu. R3-bound-3451.
+	// slot to a new claim. Guarded by mu.
 	paseBusyRecorded bool
 	// paseTrace is the span of the handshake that holds the claim
 	// ([handshakeTrace]), nil without a tracer or once it ended. Guarded by

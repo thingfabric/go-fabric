@@ -20,12 +20,12 @@ import (
 )
 
 // TestSchedulesFromTheDevice: the device's schedules — configured or
-// stored by SetSchedules — are the host's authoritative replace (owner
-// decision O-8, BD-Thermostat-HostSchedules): held to matter.js's content
-// rules (ThermostatServer.ts:2666-2976 at effbe2151) and normalised — a
-// null handle gets one, a null BuiltIn takes the stored schedule's or
-// false (:3001-3022) — while matter.js's lifecycle rules of a Matter write
-// do not apply: a handle the device never issued is a new schedule, a
+// stored by SetSchedules — are the host's authoritative replace
+// (BD-Thermostat-HostSchedules): held to matter.js's content rules
+// (ThermostatServer.ts:2666-2976 at effbe2151) and normalised — a null
+// handle gets one, a null BuiltIn takes the stored schedule's or false
+// (:3001-3022) — while matter.js's lifecycle rules of a Matter write do
+// not apply: a handle the device never issued is a new schedule, a
 // schedule may arrive built in, a built-in schedule may be dropped, and a
 // dropped active schedule is cleared (as the start clears a dangling
 // handle, :343-356). A repeated handle and a configuration without a
@@ -94,11 +94,11 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	}
 }
 
-// TestHostReplaceOfSchedules (O-8): the host's replace takes a new
-// schedule with a fixed handle of its own, refuses one naming a preset no
-// preset carries (a content rule, ThermostatServer.ts:2745-2761 at
-// effbe2151) and leaves the stored list as it was, and clears the active
-// handle when it drops the active schedule.
+// TestHostReplaceOfSchedules: the host's replace takes a new schedule
+// with a fixed handle of its own, refuses one naming a preset no preset
+// carries (a content rule, ThermostatServer.ts:2745-2761 at effbe2151)
+// and leaves the stored list as it was, and clears the active handle when
+// it drops the active schedule.
 func TestHostReplaceOfSchedules(t *testing.T) {
 	t.Parallel()
 	srv := newSchedulesServer(t, schedulesConfig(5, nil))

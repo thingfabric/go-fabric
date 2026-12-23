@@ -18,8 +18,8 @@ import (
 
 // The cases of matter.js packages/node/test/behaviors/color-control/
 // ColorControlServerTest.ts (at effbe2151) that the certification wave
-// (unit U5) ports by meaning; each subtest carries the it name. The light
-// is matter.js's colorLightState (lightIn): every colour feature, physical
+// ports by meaning; each subtest carries the it name. The light is
+// matter.js's colorLightState (lightIn): every colour feature, physical
 // colour temperature 153..370, On, ExecuteIfOff set, transitions managed.
 
 // loopFromHue is the ColorLoopSet the cases start a colour loop with.

@@ -78,9 +78,8 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	}
 	// Calibration (Calibrate), MotionLatching (LatchControlModes) and
 	// Instantaneous (no Stop) name elements the server does not serve, so
-	// it derives a different FeatureMap and refuses them (the owner's
-	// decision recorded in ADR 0013: the server derives FeatureMap from what
-	// it serves).
+	// it derives a different FeatureMap and refuses them (ADR 0013: the
+	// server derives FeatureMap from what it serves).
 	for _, fm := range []closuredef.Feature{
 		closuredef.FeaturePositioning | closuredef.FeatureCalibration | closuredef.FeatureManuallyOperable,
 		closuredef.FeatureMotionLatching | closuredef.FeatureInstantaneous,
@@ -261,9 +260,8 @@ func TestClosureControlEventPayloadBytes(t *testing.T) {
 }
 
 // ReportError refuses more than ten errors (CurrentErrorList "max
-// 10[all]") instead of cutting the list down (review finding #15): the
-// refusal is ErrInvalidValue, changes nothing and emits nothing; ten are
-// taken.
+// 10[all]") instead of cutting the list down: the refusal is
+// ErrInvalidValue, changes nothing and emits nothing; ten are taken.
 func TestClosureControlReportErrorRefusesPastTen(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, 0)

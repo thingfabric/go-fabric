@@ -74,7 +74,7 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 // itself (PeerExchangeProvider.ts:74-83, Peer.ts:423-453); the failed
 // interaction itself is not sent again. A sustained subscription comes back
 // on a new session by itself (ClientInteraction.ts:1156-1159,
-// PeerAddressMonitor.ts:258-260). Owner decision 49.
+// PeerAddressMonitor.ts:258-260).
 func TestControllerRecoversFromASilentRestart(t *testing.T) {
 	t.Parallel()
 	t.Run("read", func(t *testing.T) {
@@ -115,8 +115,7 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 	// The subscription's two recovery paths, each ordered against the
 	// device's persistence of the subscription, which it records after
 	// the SubscribeResponse (bridge/subscription_persistence.go): without
-	// that order the case took one path or the other by timing
-	// (R2-P6-test-3101, F-db021da0-58, N5b-guard-1).
+	// that order the case took one path or the other by timing.
 	t.Run("subscription", func(t *testing.T) {
 		t.Parallel()
 		// Nothing persisted at the restart: the device has no former
@@ -152,8 +151,7 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 		// device re-establishes it (node.go ReestablishFormerSubscriptions)
 		// on a session the device opens, and the report arrives there. The
 		// session from before the restart stays: a session the peer
-		// establishes does not end the controller's older ones
-		// (R2-P6-par-3102, owner decision 239).
+		// establishes does not end the controller's older ones.
 		t.Run("device resumes", func(t *testing.T) {
 			t.Parallel()
 			sp := subscribedPair(t)

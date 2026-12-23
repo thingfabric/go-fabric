@@ -15,9 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestNewRefusesWhatItDoesNotServe (review PR 2, C-5, C-6): FQ is refused
-// with ErrFeatures in either variant; a Config of neither variant — nil,
-// or a pointer to one — with ErrConfig naming its type.
+// TestNewRefusesWhatItDoesNotServe: FQ is refused with ErrFeatures in
+// either variant; a Config of neither variant — nil, or a pointer to one
+// — with ErrConfig naming its type.
 func TestNewRefusesWhatItDoesNotServe(t *testing.T) {
 	t.Parallel()
 	fq := lvldef.FeatureOnOff | lvldef.FeatureFrequency
@@ -44,10 +44,10 @@ func TestNewRefusesWhatItDoesNotServe(t *testing.T) {
 	}
 }
 
-// TestZeroFeaturesSelectNoneInEitherVariant (review PR 2, C-6): a zero
-// Features is the empty selection for a HeldConfig and a PortConfig alike
-// — matter.js's LevelControlServer, .with() — and a selection is served
-// as given in both.
+// TestZeroFeaturesSelectNoneInEitherVariant: a zero Features is the empty
+// selection for a HeldConfig and a PortConfig alike — matter.js's
+// LevelControlServer, .with() — and a selection is served as given in
+// both.
 func TestZeroFeaturesSelectNoneInEitherVariant(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

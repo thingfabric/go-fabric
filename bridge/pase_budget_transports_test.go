@@ -72,8 +72,7 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // failed pairing of its one PaseServer against the open window,
 // PaseServer.ts:102-120 and DeviceCommissioner.ts:181-198, :251 at
 // effbe2151, whatever channel the exchange came over; docs/security.md
-// states the shared budget;
-// review II, docA-22).
+// states the shared budget).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:22", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
 	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", TCP: TCPConfig{Incoming: true}, GATT: p.Radio()})
@@ -105,7 +104,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	// single-active-PASE claim released (handlePase), so both are
 	// awaited: a PBKDFParamRequest that arrives while the failed
 	// handshake still holds the claim is dropped pase_busy, and a BLE or
-	// TCP central does not retransmit it (#654 stage 4).
+	// TCP central does not retransmit it (#654).
 	paseFailureSettled(t, b, 1, "after UDP")
 
 	tcpConn, tcpReplies := h.dial()

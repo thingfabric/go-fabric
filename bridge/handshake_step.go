@@ -35,7 +35,7 @@ const (
 // stepResult is one message's step as the step itself left it. The router
 // settles the message by this value and never asks the handler again: on a
 // handler its provider shares between keys another initiator's message may
-// have run since (R3-sec-3404, R4-sec-4401, R4-sec-4402).
+// have run since.
 type stepResult struct {
 	reply   mrp.HandshakeReply
 	outcome stepOutcome
@@ -43,8 +43,8 @@ type stepResult struct {
 	// or named none.
 	session datatype.SessionID
 	// resumed is set when the step installed session by resumption: the
-	// session waits for the initiator's Success ([Bridge.awaitResume];
-	// R5-sec-5103). A repeated resumption installs none.
+	// session waits for the initiator's Success ([Bridge.awaitResume]). A
+	// repeated resumption installs none.
 	resumed bool
 	// peer is the initiator's SessionParameters as it stated them, nil for
 	// none; the reply is paced by them ([handshakePeerTimingOf]).

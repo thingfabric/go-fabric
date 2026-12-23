@@ -39,10 +39,9 @@ type FailSafeChecker interface {
 // FailSafeExpirer is what RevokeCommissioning expires the fail-safe
 // through (Matter §11.19.8.3 step 1): the fail-safe armed over the PASE
 // session, with the rollback its timeout runs; one an administrator armed
-// over CASE stays (owner decision 42). The fail-safe's control
-// (core.FailSafeControl), which only the party that built the
-// GeneralCommissioning server holds, implements it. Implementations must
-// be goroutine-safe.
+// over CASE stays. The fail-safe's control (core.FailSafeControl), which
+// only the party that built the GeneralCommissioning server holds,
+// implements it. Implementations must be goroutine-safe.
 type FailSafeExpirer interface {
 	ExpireFailSafeArmedOverPASE(ctx context.Context)
 	// ExpireFailSafeOfPASESession is ExpireFailSafeArmedOverPASE for the
@@ -153,7 +152,7 @@ type CommissioningWindow struct {
 	openedLast uint64
 	// blocked, while non-nil, refuses every window ([SetBlocked]); stopped:
 	// the bridge stopped ([CommissioningWindow.stopTimer]), and no window
-	// opens and no timer is armed from then on (review II, R2-P2-stop-02).
+	// opens and no timer is armed from then on.
 	blocked error
 	stopped bool
 
@@ -201,7 +200,7 @@ func (w *CommissioningWindow) SetClock(c clock.Clock) { w.clock.Store(c) }
 // CommissioningWindowConfig is a commissioning window's link to the
 // node's fail-safe, fixed at construction: no setter replaces it, so no
 // caller that reaches the window through the bridge detaches the guard of
-// an open or the expiry of a revoke (wave v0.36.0, A66).
+// an open or the expiry of a revoke.
 type CommissioningWindowConfig struct {
 	// FailSafeChecker is consulted at the start of every [OpenWindow]:
 	// while it reports an armed fail-safe, OpenWindow returns
@@ -362,7 +361,7 @@ func (w *CommissioningWindow) OnTransition(fn func(WindowState)) (stop func()) {
 // per OpenOwnWindow; the node wires the same counter into
 // [Bridge.SetFabricCounter], which asks it for every chunk wait claim
 // under load, so fn must be cheap — the node's keeps the count until a
-// fabric is installed or removed (review II, R2-P7-req-05, decision 280).
+// fabric is installed or removed.
 func (w *CommissioningWindow) SetFabricCounter(fn func(context.Context) (int, error)) {
 	w.mu.Lock()
 	w.fabricCounter = fn
@@ -386,12 +385,12 @@ var ErrAdministratorWindowOpen = errors.New("bridge: an administrator's commissi
 
 // ErrCommissioningBlocked is wrapped by every window open refused while
 // the host has blocked commissioning ([CommissioningWindow.SetBlocked]),
-// unless the bridge has stopped: [ErrStopped] comes first (decision 688).
-// An AdministratorCommissioning command refused this way answers
-// FAILURE: none of the cluster's own statuses means "refused by policy"
-// (matter.js AdministratorCommissioningServer.ts: Busy only for a window
-// already open, :222; PakeParameterError and InvalidCommand for the
-// request, :83-89, :232-237).
+// unless the bridge has stopped: [ErrStopped] comes first. An
+// AdministratorCommissioning command refused this way answers FAILURE:
+// none of the cluster's own statuses means "refused by policy" (matter.js
+// AdministratorCommissioningServer.ts: Busy only for a window already
+// open, :222; PakeParameterError and InvalidCommand for the request,
+// :83-89, :232-237).
 var ErrCommissioningBlocked = errors.New("bridge: commissioning is blocked by the host")
 
 // SetBlocked refuses every commissioning window while err is non-nil:
@@ -404,10 +403,10 @@ var ErrCommissioningBlocked = errors.New("bridge: commissioning is blocked by th
 // ends as RevokeCommissioning ends it — the PASE sessions close, the
 // fail-safe armed over PASE expires and an open window is revoked —
 // whether or not a window is still open: the window's timer ends the
-// window, not the commissioner's session or its fail-safe (review II,
-// R2-P3-pase-04). nil lifts the block; nothing reopens by itself here (the
-// node facade reopens an uncommissioned node's own window). Paired
-// controllers are unaffected: the block concerns new commissioning only.
+// window, not the commissioner's session or its fail-safe. nil lifts the
+// block; nothing reopens by itself here (the node facade reopens an
+// uncommissioned node's own window). Paired controllers are unaffected:
+// the block concerns new commissioning only.
 //
 // matter.js has no counterpart; it is a host extension for a node that
 // cannot serve the attestation it promised (issue #133,
@@ -496,8 +495,8 @@ func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duratio
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:99-106
 // at effbe2151).
 //
-// Opening a window arms no fail-safe (owner decision 47): the
-// commissioner's ArmFailSafe or the 60 s arm of its PASE session
+// Opening a window arms no fail-safe: the commissioner's ArmFailSafe or
+// the 60 s arm of its PASE session
 // (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
 func (w *CommissioningWindow) OpenWindow(_ context.Context, params core.OpenWindowParams) error {
 	next := windowState{
@@ -572,7 +571,7 @@ func (w *CommissioningWindow) openRefused(kind windowKind) error {
 
 // openRefusedLocked is [CommissioningWindow.openRefused]: the bridge stopped
 // ([ErrStopped]), before commissioning is blocked ([ErrCommissioningBlocked]),
-// before an administrator's window is open (decision 688). Caller holds w.mu.
+// before an administrator's window is open. Caller holds w.mu.
 func (w *CommissioningWindow) openRefusedLocked(kind windowKind) error {
 	switch {
 	case w.stopped:
@@ -588,9 +587,9 @@ func (w *CommissioningWindow) openRefusedLocked(kind windowKind) error {
 }
 
 // open makes next the window, with its acceptor, unless it is refused by now
-// — a block, a stop or another administrator's open since the caller asked
-// (review II, R2-P6-fsm-0305). A window of the node goes: an administrator's
-// closes it first, the node's own takes its place without a close.
+// — a block, a stop or another administrator's open since the caller asked.
+// A window of the node goes: an administrator's closes it first, the node's
+// own takes its place without a close.
 func (w *CommissioningWindow) open(next windowState, keepLockout bool) error {
 	rest, err := w.openLocked(next, keepLockout)
 	if err != nil {
@@ -727,9 +726,9 @@ func (w *CommissioningWindow) lastOpened() uint64 {
 
 // stopTimer closes the window for the bridge's stop without telling anybody,
 // so no timer stays armed on the bridge's clock after Stop (ADR 0026 P5) and
-// no reader sees an open window on a stopped bridge (review II, N-life-3).
-// The bridge is single-run: from then on OpenOwnWindow and OpenWindow return
-// [ErrStopped] and arm nothing (review II, R2-P2-stop-02).
+// no reader sees an open window on a stopped bridge. The bridge is
+// single-run: from then on OpenOwnWindow and OpenWindow return [ErrStopped]
+// and arm nothing.
 func (w *CommissioningWindow) stopTimer() {
 	w.mu.Lock()
 	w.stopped = true
@@ -840,8 +839,8 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	// timeout runs — an aborted commissioning's fabric does not survive
 	// the revoke (TC-CGEN-2.4) and the next OpenCommissioningWindow is not
 	// Busy. A fail-safe an administrator armed over CASE is left alone
-	// (owner decision 42; core.FailSafeControl.ExpireFailSafeArmedOverPASE
-	// names where matter.js and connectedhomeip differ).
+	// (core.FailSafeControl.ExpireFailSafeArmedOverPASE names where
+	// matter.js and connectedhomeip differ).
 	w.expirePASEFailSafe(ctx)
 
 	// A pairing that completed since step 1 left a session: it goes once

@@ -68,7 +68,7 @@ func (s *nodeBindingSync) SyncBindings(_ context.Context, _ datatype.NodeID, ent
 // TestRefreshAndBindingPushDoNotLoseAWrite: a binding push to a node and
 // that node's refresh run at once. The refresh does not start while the
 // push has the node: it answers BUSY, and the administrator's repeat erases
-// the binding whose removal failed (review II, R2-P1-clu-05).
+// the binding whose removal failed.
 func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()
@@ -123,10 +123,9 @@ func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 	})
 }
 
-// TestBindingPushAfterARefreshThatDeliveredIt (review II, R2-P1-dr-rest-04):
-// a binding added while its node is refreshed is written by the refresh
-// with the node's whole list; its own sync, queued behind the refresh, does
-// not write it a second time.
+// TestBindingPushAfterARefreshThatDeliveredIt: a binding added while its
+// node is refreshed is written by the refresh with the node's whole list;
+// its own sync, queued behind the refresh, does not write it a second time.
 func TestBindingPushAfterARefreshThatDeliveredIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx := t.Context()

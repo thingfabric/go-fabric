@@ -29,12 +29,11 @@ func (s stalledStore) Load(ctx context.Context) ([]byte, error) {
 }
 func (stalledStore) Save(context.Context, []byte) error { return nil }
 
-// TestCloseDoesNotWaitForAVendorInfoBuild (review II, R2-P6-err-2317): a
-// first VendorInfo whose build does not finish — its store or ledger does
-// not answer — holds neither Close
-// nor a second call past their own contexts; the build that finishes after
-// Close is refused. Before, VendorInfo held vendorMu across the refresh
-// and Close waited for it.
+// TestCloseDoesNotWaitForAVendorInfoBuild: a first VendorInfo whose build
+// does not finish — its store or ledger does not answer — holds neither
+// Close nor a second call past their own contexts; the build that finishes
+// after Close is refused. Before, VendorInfo held vendorMu across the
+// refresh and Close waited for it.
 func TestCloseDoesNotWaitForAVendorInfoBuild(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})

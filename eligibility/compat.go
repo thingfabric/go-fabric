@@ -109,10 +109,9 @@ const amazonEndpointCeiling = 90
 // the whole bridge goes unresponsive. Naming the combination is the only
 // way an operator connects the two.
 //
-// Its device-side twin is the controller profile (surface.Profile,
-// concept v11 §C.6): what an ecosystem tolerates of a node's served
-// surface, generated from the evidence register
-// notes/parity/controller_profiles.md.
+// Its device-side twin is the controller profile (surface.Profile):
+// what an ecosystem tolerates of a node's served surface, generated
+// from the evidence register notes/parity/controller_profiles.md.
 func Compat(fabricVendorIDs []datatype.VendorID, deviceTypes map[datatype.DeviceTypeID]int, endpointCount int) []CompatFinding {
 	var out []CompatFinding
 

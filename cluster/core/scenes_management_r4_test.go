@@ -15,7 +15,7 @@ import (
 // repeated fabric-wide removal (Groups RemoveAllGroups, a fabric's drop)
 // and a repeated group removal each keep one pending consequence, and a
 // fabric-wide removal takes the fabric's earlier group removals and global
-// scene with it; the load applies them (review II, R4-bound-4153).
+// scene with it; the load applies them.
 func TestScenesPendingRemovalsAreKeyed(t *testing.T) {
 	var fail atomic.Bool
 	fail.Store(true)

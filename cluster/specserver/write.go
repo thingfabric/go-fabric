@@ -62,7 +62,7 @@ func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers S
 	}
 	t, c := held(a.Type, a.Constraint, a.Relaxed)
 	// A named scalar type is judged by its underlying kind, as CheckValue
-	// and CheckWrite judge it (review II, R2-P6-api-1309).
+	// and CheckWrite judge it.
 	v, err := i.checkValue(a.Name, t, a.Quality.Nullable, c, specbase.Underlying(value), peers)
 	if err != nil {
 		return nil, err
@@ -321,8 +321,7 @@ func (i *Elements) checkLength(t spec.Type, c spec.Constraint, value any, peers 
 	// After the length in bytes, a string's codepoints against cpMax: the
 	// second unit stays the codepoint. Mirrors matter.js
 	// packages/node/src/behavior/state/validation/constraint.ts:217-235
-	// at effbe2151 ([...value].length > cpMax is a ConstraintError;
-	// W3-clugen-02).
+	// at effbe2151 ([...value].length > cpMax is a ConstraintError).
 	if s, ok := value.(string); ok && c.CpMax > 0 {
 		if cp := utf8.RuneCountInString(s); cp > c.CpMax {
 			return nil, fmt.Sprintf("%d codepoints violate %q", cp, c.Text)
@@ -507,8 +506,8 @@ func (i *Elements) satisfies(c spec.Constraint, v float64, peers Siblings) bool 
 // satisfiesInt is [Elements.satisfies] for an integer value: the value and
 // every bound are compared exactly, not as float64, so a 64-bit value
 // beyond 2^53 is not admitted by a bound it exceeds within float64's
-// spacing ("0 to 2^62" admitted 2^62 + 512, review II, R2-P6-par-1306). A
-// bound the runtime cannot evaluate holds, as in satisfies.
+// spacing ("0 to 2^62" admitted 2^62 + 512). A bound the runtime cannot
+// evaluate holds, as in satisfies.
 func (i *Elements) satisfiesInt(c spec.Constraint, v *big.Int, peers Siblings) bool {
 	if len(c.Parts) > 0 {
 		for _, p := range c.Parts {

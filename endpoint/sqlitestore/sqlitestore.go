@@ -57,7 +57,7 @@ var schemaDDL string
 // deliberately still admitted here, matching the CHECK on
 // matter_endpoints.endpoint_id in schema.sql; the assembler refuses it on
 // read. It rises to 2 with the next migration that is needed anyway
-// (R2-P6-store-0448, the note beside the CHECK in schema.sql).
+// (the note beside the CHECK in schema.sql).
 const endpointIDMin datatype.EndpointNumber = 1
 
 // Schema returns the DDL for the tables this package reads and writes, as

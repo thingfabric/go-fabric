@@ -215,8 +215,7 @@ func (r *Responder) mrpDelayFor(cfg ScopeConfig) *time.Duration {
 	return r.mrpDelay
 }
 
-// sessionClock is the clock a session is built with, read under mu
-// (review II, R2-C2-conc-1905).
+// sessionClock is the clock a session is built with, read under mu.
 func (r *Responder) sessionClock() clock.Clock {
 	r.mu.Lock()
 	defer r.mu.Unlock()

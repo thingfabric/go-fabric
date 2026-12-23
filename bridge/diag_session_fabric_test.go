@@ -42,9 +42,8 @@ func sessionEvents(ring *diagevent.Ring) []diagevent.Event {
 // ring — a completed CASE handshake, a peer's CloseSession, a TCP
 // connection's drop — carries the session's fabric in the detail
 // "fabric_index", so the DiagnosticLogs a controller retrieves can serve
-// its own fabric's peers and leave out the others' (review II,
-// R2-C2-sec-2451, owner decision 524). A session whose fabric the bridge
-// cannot name carries none.
+// its own fabric's peers and leave out the others'. A session whose
+// fabric the bridge cannot name carries none.
 func TestSessionEventsNameTheirFabric(t *testing.T) {
 	t.Parallel()
 	const sid, fabric = 0x4242, 3

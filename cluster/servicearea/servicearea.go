@@ -129,16 +129,16 @@ type Server struct {
 	cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
-	// host handler ([Server.Handle]) ahead of the server's own logic
-	// (decision 154); events and veto are the server's.
+	// host handler ([Server.Handle]) ahead of the server's own logic; events
+	// and veto are the server's.
 	held   specserver.SelfHeld
 	events specserver.Events
 	veto   specserver.WriteVeto
 	// op serialises the server's own SelectAreas and SkipArea from the
 	// check to the store, so the stored selection is the one the
-	// Selector took last (R2-C2-conc-1554). The host setters do not take
-	// it, so a Selector or Skipper may call them. A one-slot channel, so
-	// that a waiter is durably blocked for a testing/synctest bubble.
+	// Selector took last. The host setters do not take it, so a Selector or
+	// Skipper may call them. A one-slot channel, so that a waiter is
+	// durably blocked for a testing/synctest bubble.
 	op chan struct{}
 
 	embedded contract.DataVersionTracker
@@ -325,7 +325,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		// requires (Application Cluster §1.17.5.4.2,
 		// ServiceAreaCluster.cpp:506-512 at
 		// 043d5633); matter.js judges null or not null only
-		// (ServiceAreaServer.ts:137-143 at effbe2151; R2-P6-fsm-1593).
+		// (ServiceAreaServer.ts:137-143 at effbe2151).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
 				return invalid("area %d is on map %d, which SupportedMaps lacks", a.AreaId, a.MapId.Value)
@@ -613,7 +613,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	s.mu.Lock()
 	// The host's setters take no command lock: re-check the selection on
 	// the areas as they are after the port, so a selection never names an
-	// area the host removed meanwhile (R2-P6-conc-1510).
+	// area the host removed meanwhile.
 	for _, id := range validated {
 		if !s.supported(id) {
 			s.mu.Unlock()
@@ -691,9 +691,9 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 // Progress), in one report, as connectedhomeip's ClearSupportedMaps and
 // RemoveSupportedMap take the areas along
 // (ServiceAreaCluster.cpp:944-947, :964-998 at 043d5633; chip has no
-// whole-list setter): every area keeps naming a SupportedMaps entry
-// (R2-P6-fsm-1593). The removed areas are lost without an error; a host
-// that moves to other maps sets the maps, then the areas.
+// whole-list setter): every area keeps naming a SupportedMaps entry. The removed
+// areas are lost without an error; a host that moves to other maps sets the maps,
+// then the areas.
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
@@ -900,9 +900,8 @@ func (s *Server) report(ctx context.Context, origin contract.Origin, changed []d
 // RemoveSupportedMapsEntry removes a map and every area that lies on it,
 // as connectedhomeip's RemoveSupportedMap collects every area on the
 // removed map (ServiceAreaCluster.cpp:970-995 at 043d5633), so no area
-// names a map that is gone (R2-P6-fsm-1593). matter.js removes the first
-// one only (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at
-// effbe2151).
+// names a map that is gone. matter.js removes the first one only
+// (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at effbe2151).
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
@@ -932,7 +931,7 @@ func (s *Server) RemoveSupportedMapsEntry(ctx context.Context, mapID uint32) {
 	s.report(ctx, origin, changed)
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ sa.Host = (*Server)(nil)
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
@@ -940,7 +939,7 @@ var _ sa.Host = (*Server)(nil)
 // EstimatedEndTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go. matter.js stops a behaviour's timers on dispose
-// (SwitchServer.ts:379-384 at effbe2151 is the pattern; W3-club2-02).
+// (SwitchServer.ts:379-384 at effbe2151 is the pattern).
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.quiet.Stop()
 	return nil

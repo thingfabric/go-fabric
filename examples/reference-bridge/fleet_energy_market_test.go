@@ -29,10 +29,10 @@ import (
 // and reads the mounted servers as the bridge does: every attribute is
 // null, a scalar or a spec.Encodable — a plain slice went on the wire as
 // null (bridge/reply.go defaultAttributeValueWriter) until the writer's
-// Encodable-slice rule, issue #388 G-N4 — and the lists the
-// cases iterate carry the trigger's entries (TC_SETRF_2_2.py step 4,
-// TC_SETRF_3_1.py step 27, TC_COMMTR_3_1.py's MeteredQuantity report; CI
-// run 38114710064 saw Null for each).
+// Encodable-slice rule, issue #388 — and the lists the cases iterate
+// carry the trigger's entries (TC_SETRF_2_2.py step 4, TC_SETRF_3_1.py
+// step 27, TC_COMMTR_3_1.py's MeteredQuantity report; CI run 38114710064
+// saw Null for each).
 func TestEnergyMarketWireShapes(t *testing.T) {
 	f, br := startFleetBridge(t)
 	tariff := mountedEndpoint(t, br, "demo:tariff:1")
@@ -92,8 +92,8 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 // CommodityMetering, with an ElectricalSensor part. The device-type
 // validator finds one thing on the two: the ElectricalEnergyTariff's
 // Descriptor lacks TAGLIST (electrical-energy-tariff.element.ts:21), which
-// this module's Descriptor does not serve — the owner's to classify
-// (notes/briefs/reports/K.md); anything else fails.
+// this module's Descriptor does not serve — the owner's to classify;
+// anything else fails.
 func TestEnergyMarketDevices(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeElectricalEnergyTariff: "ElectricalEnergyTariff", deviceTypeElectricalMeter: "ElectricalMeter"} {
 		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {

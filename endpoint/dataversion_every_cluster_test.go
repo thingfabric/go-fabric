@@ -12,10 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Every cluster instance has a DataVersion (review II, decision 46,
-// R2-P2-ctr-05): the endpoint keeps one for every (endpoint, cluster), the
-// root and the Aggregator included, and a server with its own tracker
-// (contract.ClusterDataVersion) overrides it. matter.js gives every
+// Every cluster instance has a DataVersion: the endpoint keeps one for every
+// (endpoint, cluster), the root and the Aggregator included, and a server with its
+// own tracker (contract.ClusterDataVersion) overrides it. matter.js gives every
 // Datasource a version (packages/node/src/behavior/state/managed/Datasource.ts:763
 // `this.version = options.entropy.randomUint32`).
 

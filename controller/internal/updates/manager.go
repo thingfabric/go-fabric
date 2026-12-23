@@ -319,8 +319,8 @@ var (
 // ErrClosed is the error of a consent change or an update check asked of
 // a manager after [Manager.Close] began: the closed manager stores and
 // announces nothing more, so the call fails where it would have reported
-// a success nothing kept (decision A9). The facade answers it with the
-// controller's closed error.
+// a success nothing kept. The facade answers it with the controller's
+// closed error.
 var ErrClosed = errors.New("updates: the update manager is closed")
 
 // queueEntry is UpdateQueueEntry (SoftwareUpdateManager.ts:134-144 at
@@ -427,7 +427,7 @@ type Manager struct {
 	// seq counts the changes that give a peer state; touched is, per peer,
 	// the seq of the last one. A peer is judged gone only when its node was
 	// absent from a registry read and it gained no state after the read
-	// began, as matter.js reads #peerOf inside the change (review-a M1).
+	// began, as matter.js reads #peerOf inside the change.
 	seq     uint64
 	touched map[exchange.PeerAddress]uint64
 	// running are internal.runningAnnouncements: the aborts of the
@@ -437,7 +437,7 @@ type Manager struct {
 	closed        bool
 	work          sync.WaitGroup
 	// life is the context of the update checks the timers run, cancelled
-	// by Close, which also waits for them (review II, R2-P6-conc-1907).
+	// by Close, which also waits for them.
 	life     context.Context
 	stopLife context.CancelFunc
 	// deps is what the manager reaches outside its own state ([deps]):
@@ -567,8 +567,7 @@ func (m *Manager) initializeUpdateCheck() {
 }
 
 // runCheck is a timer's update check under the manager's life: the
-// failures of the products whose check failed (review II,
-// R2-P6-err-1912).
+// failures of the products whose check failed.
 func (m *Manager) runCheck() error {
 	return m.checkForUpdates(m.life)
 }
@@ -600,7 +599,7 @@ func (m *Manager) scheduleCheck() {
 // (#endAllAttempts, SoftwareUpdateManager.ts:1229-1237 at effbe2151). A
 // running update check a timer started is
 // cancelled — its download included — and waited for, so nothing is
-// stored after Close returns (review II, R2-P6-conc-1907).
+// stored after Close returns.
 //
 // A store that failed is tried once more, before anything stops: a removed
 // consent it still holds would come back with the next start.

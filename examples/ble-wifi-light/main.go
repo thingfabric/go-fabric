@@ -59,7 +59,7 @@ func parseFlags(args []string) (options, error) {
 	fs.StringVar(&o.storage, "storage", "ble-wifi-light.db", "the SQLite file of the node's state")
 	// The passcode is parsed as text and converted below: package flag
 	// reports a value its own parser refuses as `invalid value "<value>"`,
-	// the passcode in the text that reaches a log (R2-C2-sec-2601).
+	// the passcode in the text that reaches a log.
 	passcode := fs.String("passcode", "20202021", "the setup passcode")
 	fs.UintVar(&o.discriminator, "discriminator", 3840, "the 12-bit discriminator")
 	level := fs.String("log-level", "info", "debug, info, warn or error")
@@ -181,8 +181,8 @@ func newNode(ctx context.Context, o options, network node.Network, radio contrac
 }
 
 // randomSalt is a SPAKE2+ salt drawn at random at each start, never a
-// constant every copy of this example shares (R2-P6-sec-2615): the salt
-// reaches a commissioner inside PASE only, so nothing needs it kept.
+// constant every copy of this example shares: the salt reaches a
+// commissioner inside PASE only, so nothing needs it kept.
 func randomSalt() []byte {
 	salt := make([]byte, node.PBKDFSaltMax)
 	_, _ = rand.Read(salt) // crypto/rand.Read does not fail

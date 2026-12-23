@@ -86,7 +86,7 @@ func FuzzParseCRL(f *testing.F) {
 	f.Add(crl, true)
 	f.Add([]byte{0x30, 0x81}, false)
 	f.Add([]byte{0x30, 0x00}, false)
-	f.Add(nestedDER(1000), false) // W4-ctlint-01: deeper than derMaxDepth
+	f.Add(nestedDER(1000), false) // Deeper than derMaxDepth
 	authority := issuer.RawSubject
 	f.Fuzz(func(t *testing.T, data []byte, withAuthority bool) {
 		if len(data) > 1<<16 {
@@ -121,7 +121,7 @@ func nestedDER(depth int) []byte {
 // DerCodec.#decodeRec, DerCodec.ts:429-442, throws a RangeError that
 // #processRevocationPoint turns into a rejected point; in Go the stack
 // overflow would be fatal), and a nesting within derMaxDepth still
-// decodes. W4-ctlint-01.
+// decodes.
 func TestDERDepthIsBounded(t *testing.T) {
 	t.Parallel()
 	if _, err := derDecode(nestedDER(1000)); err == nil {

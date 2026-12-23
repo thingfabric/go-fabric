@@ -321,8 +321,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 // (CompressedID, NodeID), and republishes nothing else. Mirrors matter.js
 // DeviceAdvertiser.ts:109-111 at effbe2151 (fabrics.events.deleting →
 // Advertisement.cancelAll of that fabric's operational advertisements;
-// no reannounce of the remaining set — review 2026-11 W6-reg-08 retired
-// the OnMDNSReannounce hook that did one).
+// no reannounce of the remaining set).
 func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

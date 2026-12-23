@@ -12,7 +12,7 @@ import (
 // NewVerifierContext's PBKDF iteration range [IterationsMin, IterationsMax]:
 // the last refused and the first accepted value at each end. PBKDF itself
 // refuses only a count <= 0, so this check is the only thing between a
-// caller and a 1-iteration verifier (R2-P5-tmut-11).
+// caller and a 1-iteration verifier.
 func TestNewVerifierContextIterationBounds(t *testing.T) {
 	t.Parallel()
 	salt := make([]byte, 16)

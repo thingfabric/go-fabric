@@ -55,7 +55,7 @@ func (s *CommodityTariffServer) SetAttributes(ctx context.Context, patch specser
 		return nil
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	if null == len(values) {
@@ -120,10 +120,10 @@ func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 
 // syncTick is one time sync: [CommodityTariffServer.SyncTime], then the
 // next one — unless the server was quiesced meanwhile, which a tick
-// already waiting on the lock sees before it stores anything (review II,
-// R2-P6-conc-1621). Every tick runs under ctx, the context the sync was
-// armed under, entered (hostcall.Enter, concept v15 A15): the arming
-// call's host values, none of its request's.
+// already waiting on the lock sees before it stores anything. Every tick
+// runs under ctx, the context the sync was armed under, entered
+// (hostcall.Enter): the arming call's host values, none of its
+// request's.
 func (s *CommodityTariffServer) syncTick(ctx context.Context) {
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit() // after mu: see mu
@@ -163,9 +163,9 @@ func (*CommodityTariffServer) MatterStart(context.Context) error { return nil }
 // one [CommodityTariffServer.SyncTime] at once — a delayed tariff whose
 // StartDate passed while it was out activates, the current day and day
 // entry are derived for now — and arms the sync again, as EvseServer
-// re-arms its deadline (review II, R2-P6-fsm-1607).
+// re-arms its deadline.
 func (s *CommodityTariffServer) SetEndpoint(endpoint datatype.EndpointNumber) {
-	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts (appinfra round 3)
+	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts
 	ctx := context.Background()      // no request: the bridge's reassembly carries no context
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit() // after mu: see mu

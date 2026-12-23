@@ -11,18 +11,17 @@
 //   - No named type under cluster/ outside cluster/spec — a function's
 //     local type included — has a MatterStatusCode method in its method
 //     set: spec.StatusError (spec.Errorf, spec.ClusterErrorf) is the one
-//     status type, im's own the protocol layer's (review finding #119;
-//     the 52 private types it found were folded into spec.Errorf on
-//     2026-12-09). The rule starts without exceptions.
+//     status type, im's own the protocol layer's (the 52 private types
+//     it found were folded into spec.Errorf on 2026-12-09). The rule
+//     starts without exceptions.
 //   - No call of spec.Errorf or spec.ClusterErrorf anywhere in the module
 //     formats an operand of type error with %v or %s: the chain breaks
 //     there and errors.Is no longer reaches the cause; %w keeps it.
 //   - Exactly one named type in the module carries the Interaction Model
-//     status codes: contract.Status (review finding #31, WC-31). A type
-//     counts when its underlying type is uint8 and its package declares
-//     constants of it with the values 0x81 (UNSUPPORTED_COMMAND) and 0x87
-//     (CONSTRAINT_ERROR), Matter Core §8.10.1 — no cluster-specific
-//     status enum spells both.
+//     status codes: contract.Status. A type counts when its underlying
+//     type is uint8 and its package declares constants of it with the
+//     values 0x81 (UNSUPPORTED_COMMAND) and 0x87 (CONSTRAINT_ERROR),
+//     Matter Core §8.10.1 — no cluster-specific status enum spells both.
 //
 // The format rule reads the constant format string and pairs each verb
 // with its operand; a call with a non-constant format, an argument
@@ -222,11 +221,9 @@ func imStatusTypes(pkgs []*packages.Package) []string {
 }
 
 // TestOneIMStatusType: contract.Status is the module's one type for the
-// Interaction Model status codes (WC-31), generated code included: a
-// cluster field of the snapshot's global "status" is a contract.Status
-// (script/clustergen moduleDatatypes, WC-C6-GEN-1). A second one —
-// im.StatusCode was one until review wave C, each of six cluster
-// definitions declared one until WC-C6-GEN-1 — fails here.
+// Interaction Model status codes, generated code included: a cluster
+// field of the snapshot's global "status" is a contract.Status
+// (script/clustergen moduleDatatypes). A second one fails here.
 func TestOneIMStatusType(t *testing.T) {
 	t.Parallel()
 	pkgs := load(t, repoRoot, "./...")

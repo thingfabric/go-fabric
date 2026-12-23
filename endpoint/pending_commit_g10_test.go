@@ -63,12 +63,12 @@ func g10EndpointA(t *testing.T, topo *endpoint.Topology) *endpoint.Endpoint {
 	return nil
 }
 
-// TestRefusedReassemblyKeepsTheRegistry (P10-fsm-6001): the bridge refuses
-// a topology after the host's Snapshotter assembled it, so the assembler's
-// registry changes travel with the topology and are committed only where
-// the bridge swaps it in. Snapshot 2 drops key "a" and is refused; "a" of
-// the served topology keeps its state, and snapshot 3, which restores it,
-// serves the same DataVersion — not a fresh state.
+// TestRefusedReassemblyKeepsTheRegistry: the bridge refuses a topology
+// after the host's Snapshotter assembled it, so the assembler's registry
+// changes travel with the topology and are committed only where the bridge
+// swaps it in. Snapshot 2 drops key "a" and is refused; "a" of the served
+// topology keeps its state, and snapshot 3, which restores it, serves the
+// same DataVersion — not a fresh state.
 func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	t.Parallel()
 	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)

@@ -25,9 +25,9 @@ import (
 // TestWebRTCRequestorGrantFabricReentersAggregator: a GrantFabric that
 // calls back into the node's Aggregator — here a Remove of another
 // endpoint — from the reassembly that asks it returns, and the requestor's
-// entry is installed in each granted fabric (review II, P10-conc-6501,
-// P10-conc-6003). The facade asks GrantFabric after the reassembly lock is
-// released, so the callback's own reassembly takes it.
+// entry is installed in each granted fabric. The facade asks GrantFabric
+// after the reassembly lock is released, so the callback's own reassembly
+// takes it.
 func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 	ctx := context.Background()
 	s := newRequestorACLSite(t)
@@ -156,13 +156,13 @@ func newHealablePlug(t *testing.T, key string) *healablePlug {
 	return p
 }
 
-// TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly (review II,
-// P10S-test-7105): the ensure after a reassembly redone by an empty Batch
-// (reassembleIfBehind) asks GrantFabric with reassembleMu released. A
-// Batch that adds the requestor with an endpoint the bridge refuses
-// serves neither; once the endpoint's source is healed, an empty Batch
-// reassembles, GrantFabric's call back into the Aggregator returns and
-// every granted fabric holds the requestor's entry.
+// TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly: the ensure
+// after a reassembly redone by an empty Batch (reassembleIfBehind) asks
+// GrantFabric with reassembleMu released. A Batch that adds the requestor
+// with an endpoint the bridge refuses serves neither; once the endpoint's
+// source is healed, an empty Batch reassembles, GrantFabric's call back
+// into the Aggregator returns and every granted fabric holds the
+// requestor's entry.
 func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) {
 	ctx := context.Background()
 	s := newRequestorACLSite(t)

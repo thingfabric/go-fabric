@@ -394,7 +394,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	var mu sync.Mutex
 	var reports, changes int
 	// The wire's reports, and the change listeners, which see a held-back
-	// change too: it advances the data version (R2-P6-wire-1583).
+	// change too: it advances the data version.
 	srv.OnAttributeReport(func(_ context.Context, change contract.Change) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -504,8 +504,8 @@ func TestDimensionSetters(t *testing.T) {
 
 // TestHandlerStatusPassesThrough: a handler's contract.StatusError
 // answers its own status for SetTarget and Step, not FAILURE
-// (docs/guides/device.md, ports.md; review W6-doc-01, as v0.15.6 did for
-// the other kit servers).
+// (docs/guides/device.md, ports.md; as v0.15.6 did for the other kit
+// servers).
 func TestHandlerStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	p := &panel{failWith: contract.StatusError{Status: contract.StatusBusy, Message: "motor busy"}}

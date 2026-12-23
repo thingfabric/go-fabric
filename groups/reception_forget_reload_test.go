@@ -11,13 +11,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestReceptionStateSurvivesForgetAndReload holds the round-3 finding on
-// decision 133: a fail-closed GroupKeyManagement path calls ForgetFabric
-// and then Load. The replay windows of the key sets that Load restores
-// with the same keys are kept across the forget — an unprimed window
-// would take the first counter it sees, so a recorded datagram would be
-// admitted once — while a key the reload does not bring back loses its
-// windows.
+// TestReceptionStateSurvivesForgetAndReload: a fail-closed
+// GroupKeyManagement path calls ForgetFabric and then Load. The replay
+// windows of the key sets that Load restores with the same keys are kept
+// across the forget — an unprimed window would take the first counter it
+// sees, so a recorded datagram would be admitted once — while a key the
+// reload does not bring back loses its windows.
 func TestReceptionStateSurvivesForgetAndReload(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -6,7 +6,7 @@ package webrtctransportrequestor
 import "testing"
 
 // KeyOf carries the three fields that identify a session across fabrics
-// (brief CK-2: the key moved here from cluster/camera).
+// (the key moved here from cluster/camera).
 func TestKeyOfCarriesIDFabricAndPeer(t *testing.T) {
 	t.Parallel()
 	got := KeyOf(WebRTCSessionStruct{Id: 7, FabricIndex: 2, PeerNodeId: 0x1122})

@@ -19,10 +19,10 @@ import (
 // the peer's StatusResponse to each is bounded: what the read reply, the
 // priming report of a SubscribeRequest, an ongoing report, a
 // re-established subscription's priming report and a chunked
-// InvokeResponse differ in, each stated once (review II, R2-P5-write-07).
-// [Bridge.sendChunk] is the one arm → send → wait they share; matter.js
-// sends every chunk through sendDataReportMessage, which waits for the
-// peer's Success before the next is sent
+// InvokeResponse differ in, each stated once. [Bridge.sendChunk] is the
+// one arm → send → wait they share; matter.js sends every chunk through
+// sendDataReportMessage, which waits for the peer's Success before the
+// next is sent
 // (packages/protocol/src/interaction/InteractionMessenger.ts:813-858 at
 // effbe2151).
 type chunkLeg struct {
@@ -122,7 +122,7 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 // streamChunks sends what is left of a report on leg, first and then what
 // chunker generates, and returns how many chunks went out and were answered. A
 // chunk is generated only once the peer's StatusResponse answered the one
-// before (Matter §10.2.3; review II, decision 44), as matter.js's sendDataReport does
+// before (Matter §10.2.3), as matter.js's sendDataReport does
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484-811 at
 // effbe2151, each chunk through sendDataReportMessage, :813-859).
 //

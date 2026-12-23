@@ -213,12 +213,11 @@ func (l *listenerSet) add(unsub func()) {
 // unsubscribe may wait for a callback in flight, and the callback
 // re-enters the bridge ([Bridge.EmitEvent] reads the manager under b.mu).
 // Before, both ran under b.mu held for writing and such a notifier
-// stopped the bridge (review II, W2-conc-07). The wiring's own lock
-// guards the list and the generation only — taken under b.mu where the
-// wiring starts, so the manager it records is the one b.mu held: a wiring
-// a later one overtook while it registered is detached again instead of
-// installed, so the last one wins. It returns the generation it wired
-// under.
+// stopped the bridge. The wiring's own lock guards the list and the
+// generation only — taken under b.mu where the wiring starts, so the
+// manager it records is the one b.mu held: a wiring a later one overtook
+// while it registered is detached again instead of installed, so the last
+// one wins. It returns the generation it wired under.
 //
 // Wirings run one after the other ([changeWiring.takeTurn]): one that starts while
 // another registers waits for it and then detaches what it installed, so
@@ -226,10 +225,9 @@ func (l *listenerSet) add(unsub func()) {
 // throttles hold back, and the host's notifiers never hold the listeners
 // of two wirings. Before, two wirings at once left the later one with
 // fresh throttles while the earlier one, overtaken, parked its paths
-// where nothing took them up (review II, N4-rwsub-2). A host's notifier
-// does not re-wire from inside its registration or its unsubscribe
-// closure: the second wiring would wait for the first on the same
-// goroutine (contract.ChangeNotifier; Fable's read of sub round 2, R-1).
+// where nothing took them up. A host's notifier does not re-wire from inside its
+// registration or its unsubscribe closure: the second wiring would wait for the
+// first on the same goroutine (contract.ChangeNotifier).
 func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
 	defer b.wiring.takeTurn()()
 	b.mu.Lock()
@@ -257,9 +255,8 @@ func (b *Bridge) detachListenersOfGeneration(generation uint64) {
 
 // detachHostListeners unregisters the bridge from every host notifier —
 // the value listeners and the switch hooks — for [Bridge.Stop]: a
-// stopped bridge is not called into (review II, W2-conc-10). The next
-// Start reassembles and wires them again. The unsubscribers run with no
-// bridge lock held.
+// stopped bridge is not called into. The next Start reassembles and
+// wires them again. The unsubscribers run with no bridge lock held.
 func (b *Bridge) detachHostListeners() {
 	measurements, switches := b.wiring.detachAll()
 	runUnsubscribers(measurements)
@@ -362,7 +359,7 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 // advanced through OnAttributeChange, which tells of every change at once
 // ([quieterVersion]); any other server is subscribed through
 // OnAttributeChange alone. It takes no lock of b's; the rewire calls it
-// without b.mu (review II, R2-P6-doc-0515).
+// without b.mu.
 func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Manager, topology *endpointpkg.Topology) {
 	for _, ep := range topology.Endpoints {
 		if ep == nil {
@@ -467,15 +464,14 @@ const (
 // end advances and marks ([invokeCommitTable]). One made while a controller's
 // write to the endpoint is applied is settled against the write's record when
 // the write ends ([writeHoldTable]), so a change the host made from inside the
-// write is not advanced and reported beside the write's commit (review II,
-// R2-P5-write-03); a mark alone waits the same way, or a report built meanwhile
-// would carry the change with the version from before the write's commit — a
-// generated server on the root advances its version only at the write's own
-// store, after its Sink's Set reported the sibling (review II, Fable read
-// 5b-write R3). The write's own change is not the command's and waits for the
-// write's end too: matter.js advances the version before the commit's changes
-// are handed on (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
-// :1527 at effbe2151; review II, F-db021da0-59).
+// write is not advanced and reported beside the write's commit; a mark alone waits
+// the same way, or a report built meanwhile would carry the change with the
+// version from before the write's commit — a generated server on the root advances
+// its version only at the write's own store, after its Sink's Set reported the
+// sibling. The write's own change is not the command's and waits for the write's
+// end too: matter.js advances the version before the commit's changes are handed
+// on (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673, :1527 at
+// effbe2151).
 //
 // ctx is the change's, which the reports link to ([Bridge.mark]); the marks of a
 // held change link to the command or the write that settles it. Nothing else is
@@ -540,8 +536,8 @@ func (b *Bridge) mark(ctx context.Context, mgr *subscription.Manager, paths []im
 // those servers report with their change. A change made while a command
 // runs against the cluster is the command's commit's: the commit advances
 // the version when it ends, whether or not the change's report went out
-// inside it, and the report waits for the throttle (review II,
-// R2-P4-fr-im-02). A controller's write advanced it already.
+// inside it, and the report waits for the throttle. A controller's write advanced
+// it already.
 //
 // A change a notification of the endpoint's source, or of a server that
 // forwards its port's, saw already advanced the version there; settle
@@ -648,7 +644,7 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // only when its QuietEvent emits
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:256-265),
 // whose advanceVersionFor adds an advance for a dynamic property alone
-// (Datasource.ts:845-854). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
+// (Datasource.ts:845-854).
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {
 	epID := ep.ID
 	energy := newElectricalEnergyEvents(b, ep, notifier)
@@ -758,8 +754,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // version, and the throttle is kept with it. A new instance behind the
 // path (not [endpointpkg.Endpoint.SameInstance] with the endpoint the
 // path was parked from) does not take it up: the parked one is stopped,
-// with a change it held back, and the path starts a new throttle
-// (R5-par-5109).
+// with a change it held back, and the path starts a new throttle.
 //
 // Mirrors matter.js: the quieter throttle belongs to the Endpoint object.
 // QuietEvent owns its QuietObservable (packages/node/src/behavior/Events.ts:274-306),
@@ -775,8 +770,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // Parked, it reads nothing and reports nothing: a notification that still reaches it
 // is left to the next wiring, which compares the value with the last one
 // when it takes the path up ([listenerSet.quietPathFor]), and a report
-// its throttle sends is owed to that wiring (review II, R2-P4-dr-sub-01,
-// R2-P4-dr-sub-05, R2-P4-rr-im-04).
+// its throttle sends is owed to that wiring.
 type quietPath struct {
 	b    *Bridge
 	path im.ConcreteAttributePath
@@ -825,7 +819,7 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 	qp.attach(ep, mgr)
 	if !fresh {
 		// One advance per cluster for the changes of the gap, however
-		// many of its quieter paths moved (review II, R2-P4-fr-im-04).
+		// many of its quieter paths moved.
 		advanced, ok := l.reclaimed[ep.ID]
 		if !ok {
 			advanced = &versionAdvances{}
@@ -954,7 +948,7 @@ func (qp *quietPath) check(ctx context.Context, advanced *versionAdvances) {
 // sameNotifier reports whether a and b are the same notifier — the
 // source that is also one of its endpoint's cluster servers. A notifier
 // that is a value that cannot be compared is never the same; the value is
-// judged, not its type (review II, R4-api-4753, decision 618).
+// judged, not its type.
 func sameNotifier(a, b contract.ChangeNotifier) bool {
 	if reflect.TypeOf(a) != reflect.TypeOf(b) || !comparableValue(a) || !comparableValue(b) {
 		return false
@@ -965,8 +959,7 @@ func sameNotifier(a, b contract.ChangeNotifier) bool {
 // comparableValue reports whether x can be compared with == and used as a
 // map key without a panic: the value is judged, not its type — a struct of
 // a comparable type whose interface field holds a slice panics on ==
-// (review II, R4-api-4753, decision 618; node's predicate of the same
-// name). A nil x is not comparable.
+// (node's predicate of the same name). A nil x is not comparable.
 func comparableValue(x any) bool {
 	v := reflect.ValueOf(x)
 	return v.IsValid() && v.Comparable()

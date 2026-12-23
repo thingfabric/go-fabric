@@ -210,13 +210,13 @@ func (d *Device) startLocked(ctx context.Context) error {
 	// counts itself: a restart under an outer Site.Run must not let the
 	// clock run — the controllers' subscription timeouts with it — while
 	// node.New assembles the endpoints (the TestLiveSustainedSurvivesRestart
-	// flake, brief CG §3). It is a node.build, which holdBudget does not
-	// end: the build waits on no clock and under -race on a loaded machine
-	// takes longer than a second.
+	// flake). It is a node.build, which holdBudget does not end: the build
+	// waits on no clock and under -race on a loaded machine takes longer
+	// than a second.
 	d.group.Enter(inflight.NodeBuild)
 	// leaveBuild ends the count once, whoever calls it first: the start
 	// callback below, which Site.Run runs on its own goroutine and may give
-	// up on before it ran, or a failed Start (review II, R3-test-3802).
+	// up on before it ran, or a failed Start.
 	var left atomic.Bool
 	leaveBuild := func() {
 		if left.CompareAndSwap(false, true) {
@@ -245,7 +245,7 @@ func (d *Device) startLocked(ctx context.Context) error {
 	}
 	// A step that fails from here stops the node it built — its client
 	// socket among what node.New opened — and closes the bridge's socket,
-	// so the next Start finds the site's addresses free (R2-P6-err-2510).
+	// so the next Start finds the site's addresses free.
 	started := false
 	defer func() {
 		if started {
@@ -255,8 +255,8 @@ func (d *Device) startLocked(ctx context.Context) error {
 		// closer stop a node: a Start Site.Run gave up on may still be in
 		// flight, and the node's Stop waits for it and runs the started
 		// node's timers on the site's clock — unpaced and unbounded it
-		// would never return (review II, R2-C2-test-2501). The node.build
-		// count ends first, or it would hold the clock without a budget.
+		// would never return. The node.build count ends first, or it would hold
+		// the clock without a budget.
 		leaveBuild()
 		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
 		defer cancel()
@@ -441,7 +441,7 @@ func (d *Device) Stop(ctx context.Context) error {
 	if err := d.stopNode(ctx, n); err != nil {
 		// The node is not stopped (node.Stop: the next Stop finishes the
 		// work): the device stays running, so the next Stop and the
-		// site's closer still reach it (review II, R2-C2-test-2502).
+		// site's closer still reach it.
 		d.mu.Lock()
 		d.running = true
 		d.mu.Unlock()
@@ -459,9 +459,9 @@ func (d *Device) stopNode(ctx context.Context, n *node.Node) error {
 	// controllers' hands when it returns: Stop returns once they handled
 	// them, so a request a test sends next does not go out on a session
 	// its controller is about to learn the device ended (the
-	// TestHostStatementName flake, brief CG §0.4). The clock stands
-	// meanwhile: a Restart under an outer Site.Run would otherwise let
-	// the controllers' reconnection timers run while the device is down.
+	// TestHostStatementName flake). The clock stands meanwhile: a Restart
+	// under an outer Site.Run would otherwise let the controllers'
+	// reconnection timers run while the device is down.
 	return d.site.drain(ctx, d.group)
 }
 
@@ -491,8 +491,7 @@ func (d *Device) FactoryReset(ctx context.Context) error {
 		// The reset did not finish (node.FactoryReset: a later
 		// FactoryReset finishes it): the device stays running, so the
 		// next FactoryReset brings it back and the next Stop and the
-		// site's closer still reach it (review II, decision 532, the
-		// class of R2-C2-test-2502).
+		// site's closer still reach it.
 		d.mu.Lock()
 		d.running = true
 		d.mu.Unlock()
@@ -623,9 +622,9 @@ func (d *Device) EndpointOf(key string) (datatype.EndpointNumber, bool) {
 // (mock-server-node.ts): an attribute fn sets on a server is reported to
 // subscribers as a host's change is. Act does not
 // overlap Start, Stop, Restart or FactoryReset, and returns fn's error; a
-// device that is not running is refused without fn (R2-P6-conc-2520).
-// fn must not call Start, Stop, Restart, FactoryReset, OpenWindow or Act
-// of the same device: each waits for Act to return.
+// device that is not running is refused without fn. fn must not call
+// Start, Stop, Restart, FactoryReset, OpenWindow or Act of the same
+// device: each waits for Act to return.
 func (d *Device) Act(fn func(n *node.Node) error) error {
 	d.actMu.Lock()
 	defer d.actMu.Unlock()

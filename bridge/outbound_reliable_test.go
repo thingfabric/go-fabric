@@ -364,8 +364,7 @@ func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 // peer-piggybacked ACK clears the counter→subID mapping so a later
 // max-retries event on a different counter doesn't accidentally
 // reap the same subscription. The acknowledgement delivers no update:
-// the peer's StatusResponse does ([Bridge.deliverOngoingReport];
-// F-db021da0-36).
+// the peer's StatusResponse does ([Bridge.deliverOngoingReport]).
 func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

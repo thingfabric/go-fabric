@@ -20,15 +20,14 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// TestFlushChunkWaitEndsWithItsContext (review II, R2-P2-dr-req-01): the
-// real flush reporter's wait for the answer to a non-final chunk ends
-// with the flush's ctx — the one Stop bounds with stopSessionCloseBudget
-// and fabric removal hands down — not only with the chunk's own
-// flushStatusResponseTimeout. The peer never answers chunk 0 and the
-// bridge's clock does not move: only ctx can end the flush. A wait ended
-// so is no send failure of the subscription, as for the ongoing reporters
-// (review II, R2-P2-rr-dev-05): one that had two failures already is not
-// terminated by it.
+// TestFlushChunkWaitEndsWithItsContext: the real flush reporter's wait
+// for the answer to a non-final chunk ends with the flush's ctx — the one
+// Stop bounds with stopSessionCloseBudget and fabric removal hands down —
+// not only with the chunk's own flushStatusResponseTimeout. The peer
+// never answers chunk 0 and the bridge's clock does not move: only ctx
+// can end the flush. A wait ended so is no send failure of the
+// subscription, as for the ongoing reporters: one that had two failures
+// already is not terminated by it.
 func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

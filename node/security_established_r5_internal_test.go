@@ -13,17 +13,16 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile
-// (R5-sec-5101): a resume Sigma1 is accepted on the adapter whose Sigma3
-// step established a session, while the node installs that session — on
-// its own goroutine in production, here from the install's test seam. The
-// Sigma3 installs its own session — its peer session id, and a record of
-// its own shared secret and resumption id — or, its stake renewed by the
-// resume, nothing: never the resumed record's secret under the Sigma3
-// peer's record. A guard of the node's install from the handshake's value,
-// not the row's red test (that is bridge's
-// TestCaseEstablishedIsTheStepsOwnSession): the stake the resume renews
-// refuses the install at this schedule at 25a78a453 too.
+// TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile: a
+// resume Sigma1 is accepted on the adapter whose Sigma3 step established a
+// session, while the node installs that session — on its own goroutine in
+// production, here from the install's test seam. The Sigma3 installs its
+// own session — its peer session id, and a record of its own shared secret
+// and resumption id — or, its stake renewed by the resume, nothing: never
+// the resumed record's secret under the Sigma3 peer's record. A guard of
+// the node's install from the handshake's value, not the row's red test
+// (that is bridge's TestCaseEstablishedIsTheStepsOwnSession): the stake
+// the resume renews refuses the install at this schedule at 25a78a453 too.
 func TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile(t *testing.T) {
 	t.Parallel()
 	r := newRecordRig(t)

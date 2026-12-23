@@ -14,10 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestSetGroupKeyAfterClose (review II, R2-P1-ctl-06): SetGroupKey on a
-// closed controller returns an error and writes nothing. Before, it wrote
-// the key set and its mapping and then panicked on the closed group
-// manager.
+// TestSetGroupKeyAfterClose: SetGroupKey on a closed controller returns
+// an error and writes nothing. Before, it wrote the key set and its
+// mapping and then panicked on the closed group manager.
 func TestSetGroupKeyAfterClose(t *testing.T) {
 	t.Parallel()
 	var db *store.Store

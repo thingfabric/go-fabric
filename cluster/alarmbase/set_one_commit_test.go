@@ -13,7 +13,7 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of Mask and State is one
-// commit (F-db91886c-10).
+// commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Supported: 0x3, Latch: 0x1})

@@ -61,7 +61,7 @@ type announcements struct {
 	work  sync.WaitGroup
 	// life is the announcements' lifetime, under the manager's: an
 	// announcement's write runs under it, and close cancels it before it
-	// waits for the write (review #153).
+	// waits for the write.
 	life context.Context
 	stop context.CancelFunc
 }

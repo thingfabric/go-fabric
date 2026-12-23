@@ -122,8 +122,8 @@ func TestMatterJSFixtures(t *testing.T) {
 //
 // The scratch packages are this module's packages: a generated package
 // binds its typed server through the module's internal seam
-// (internal/wrapseam, review finding #102), which a package of another
-// module may not import. They reach the go tool through an overlay under
+// (internal/wrapseam), which a package of another module may not import.
+// They reach the go tool through an overlay under
 // script/clustergen/testdata/gentest — files the go tool reads from the
 // scratch directory and that never exist in the checkout, so a test that
 // walks the tree in parallel never sees them. The go tool cannot vet a

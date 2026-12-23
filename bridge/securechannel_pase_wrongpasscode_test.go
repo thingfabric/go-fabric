@@ -249,8 +249,8 @@ func TestPaseAdapter_HappyPathPake3_StillEstablishes(t *testing.T) {
 // TestPaseAdapter_TheCallbackOwnsKe: the shared secret the adapter hands
 // its callback is the callback's to overwrite — the adapter does not read
 // it again, and a later handshake on the same adapter is not built on the
-// overwritten bytes (review II, W1-sec-05: the node facade overwrites Ke
-// once the session's keys are derived).
+// overwritten bytes (the node facade overwrites Ke once the session's
+// keys are derived).
 func TestPaseAdapter_TheCallbackOwnsKe(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})

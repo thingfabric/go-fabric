@@ -8,9 +8,9 @@ package attestation
 // certificate profile on connectedhomeip's commissioner DUT vectors and on
 // edited certificates, the encoding the parser keeps, and the validator's
 // DacFormatInvalid / PaiFormatInvalid. The "VendorID and ProductID in the
-// distinguished name" group belongs to matter.js #4880 (pin lift wave P1)
-// and the acceptProfileViolation cases to the callers matter.js gives the
-// option; parseAttCert's flag is exercised by TestProfileAcceptViolation.
+// distinguished name" group belongs to matter.js #4880 and the
+// acceptProfileViolation cases to the callers matter.js gives the option;
+// parseAttCert's flag is exercised by TestProfileAcceptViolation.
 
 import (
 	"context"

@@ -12,11 +12,10 @@ import (
 	"time"
 )
 
-// TestSendToAPeerThatStopsReadingIsBounded holds R2-P6-bound-0202: a Send
-// to a peer that reads nothing fails once the write made no progress for
-// the connection's send timeout, and the connection is closed — a stuck
-// peer costs its connection, not the sending goroutine and every Send
-// queued behind it.
+// TestSendToAPeerThatStopsReadingIsBounded: a Send to a peer that reads
+// nothing fails once the write made no progress for the connection's send
+// timeout, and the connection is closed — a stuck peer costs its
+// connection, not the sending goroutine and every Send queued behind it.
 func TestSendToAPeerThatStopsReadingIsBounded(t *testing.T) {
 	t.Parallel()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

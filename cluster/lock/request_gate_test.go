@@ -18,7 +18,7 @@ import (
 // request with a UserType the cluster does not define is refused with it
 // before the host's handler runs, and so is a SetHolidaySchedule with an
 // undefined OperatingMode — the server's own handlers no longer judge the
-// enums themselves (R2-P5-apispec-09, F-db021da0-20).
+// enums themselves.
 func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 	srv, _ := newLocal(t, nil)
 	calls := 0

@@ -134,7 +134,7 @@ func TestLengthForms(t *testing.T) {
 		t.Error("MaxLengthOctets 4 read a five-octet length")
 	}
 	// More than eight length octets cannot be held in 64 bits: the decoder
-	// refuses the configuration on every input (review C, C-S3 N3).
+	// refuses the configuration on every input.
 	for _, rules := range []Rules{Lenient, Strict} {
 		if _, err := (Decoder{Rules: rules, MaxLengthOctets: MaxLenientLengthOctets + 1}).Decode([]byte{0x04, 0x01, 0x00}); !errors.Is(err, ErrLengthOctets) {
 			t.Errorf("MaxLengthOctets %d: %v; want ErrLengthOctets", MaxLenientLengthOctets+1, err)
@@ -204,9 +204,9 @@ func TestEncodeRoundTrip(t *testing.T) {
 	}
 }
 
-// asn1Tree is the reading controller/attestation made before review C
-// #87 — encoding/asn1's RawValue, recursively, without a bound — the
-// oracle the Strict rules are held to.
+// asn1Tree is the reading controller/attestation made before this
+// package — encoding/asn1's RawValue, recursively, without a bound —
+// the oracle the Strict rules are held to.
 func asn1Tree(b []byte, depth int) (Node, error) {
 	if depth > 64 {
 		return Node{}, errors.New("oracle: too deep")
@@ -234,9 +234,9 @@ func asn1Tree(b []byte, depth int) (Node, error) {
 	return n, nil
 }
 
-// lenientTree is the reading controller/dcl's CRL walk made before review
-// C #87 (its derDecodeRec without the bounds), with the BIT STRING split
-// joined back — the oracle the Lenient rules are held to.
+// lenientTree is the reading controller/dcl's CRL walk made before this
+// package (its derDecodeRec without the bounds), with the BIT STRING
+// split joined back — the oracle the Lenient rules are held to.
 func lenientTree(data []byte, depth int) (Node, []byte, error) {
 	if depth > 64 {
 		return Node{}, nil, errors.New("oracle: too deep")
@@ -336,7 +336,7 @@ func FuzzStrictIsEncodingASN1(f *testing.F) {
 }
 
 // FuzzLenientIsTheCRLReading: within the bounds, Lenient reads what the
-// CRL walk read before review C #87, into the same tree.
+// former CRL walk read, into the same tree.
 func FuzzLenientIsTheCRLReading(f *testing.F) {
 	seeds(f)
 	f.Fuzz(func(t *testing.T, data []byte) {

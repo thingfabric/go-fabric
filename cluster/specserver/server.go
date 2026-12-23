@@ -54,18 +54,18 @@ var (
 // value it answers takes precedence over the server's stored one.
 //
 // MatterAttribute is a provider the host may answer with I/O, so it takes
-// the context of the read, first, with its cancellation (concept v15 §D):
-// an IM read's request context — the accessing subject and the host's
-// HandlerContext values — ends when the request does, or the bridge
-// stops; a read with no request behind it (a typed server's Get, a
-// change's State, a constraint naming a sibling, the comparison with the
-// held value) has the caller's context with the internal subject. A read
-// made inside a host call that changes module state ([Server.Set] and its
-// siblings) has that call's entered context, which carries no
-// cancellation and no deadline: stopping the node does not end it. A
-// cancelled read is the Source's to answer: a value it cannot read is no
-// answer (false), and the stored value is served, or with
-// [Config.SourceOnly] none: the read fails.
+// the context of the read, first, with its cancellation: an IM read's
+// request context — the accessing subject and the host's HandlerContext
+// values — ends when the request does, or the bridge stops; a read with
+// no request behind it (a typed server's Get, a change's State, a
+// constraint naming a sibling, the comparison with the held value) has
+// the caller's context with the internal subject. A read made inside a
+// host call that changes module state ([Server.Set] and its siblings) has
+// that call's entered context, which carries no cancellation and no
+// deadline: stopping the node does not end it. A cancelled read is the
+// Source's to answer: a value it cannot read is no answer (false), and
+// the stored value is served, or with [Config.SourceOnly] none: the read
+// fails.
 type Source interface {
 	MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool)
 }
@@ -267,7 +267,7 @@ type Server struct {
 	// gen counts the stores that changed values; a check against the
 	// state takes it first and stores only while it has not moved
 	// ([Server.storeWith]), so a value is judged against the state it
-	// enters (review II, R2-C2-conc-1302).
+	// enters.
 	gen      uint64
 	handlers map[datatype.CommandID]CommandHandler
 	// own are the handlers construction was given ([Config.Handlers]),
@@ -696,7 +696,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// The write was judged before the veto and the Sink ran; a change a
 	// Set stored meanwhile — theirs or another goroutine's — makes it be
 	// judged again against the state it is stored into, and a sibling
-	// that moved can refuse it then (review II, R2-C2-conc-1302).
+	// that moved can refuse it then.
 	if own == nil {
 		// A joined write's store: while the commit it joined is open,
 		// its notification joins that commit's ([Server.storeWith]).
@@ -824,9 +824,9 @@ func (s *Server) holds(ctx context.Context, attrID datatype.AttributeID, v any) 
 // module state does (internal/hostcall.Enter) — its cancellation and
 // deadline stripped, every module request value masked, so a context a
 // listener or a handler received and handed back makes the call no
-// controller's (owner decision K1). The call is not abortable: a
-// cancelled ctx changes nothing. Its listeners, its reaction
-// ([AroundStore]) and its event emitter see the entered context.
+// controller's. The call is not abortable: a cancelled ctx changes
+// nothing. Its listeners, its reaction ([AroundStore]) and its event
+// emitter see the entered context.
 func (s *Server) Set(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.setAttributesKept(hostcall.Enter(ctx), nil, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value}, nil)
 }
@@ -851,15 +851,15 @@ func (s *Server) SetAttributes(ctx context.Context, patch Patch) error {
 // the patch when the patch sets it, the stored one otherwise. A coherent new
 // range set in one call is therefore accepted, and an incoherent one
 // refused, whatever the order of the ids — as [New] judges its
-// initial values (review II, R2-P6-fsm-1303).
+// initial values.
 //
 // The state judged is the one the patch is stored into: when another Set
 // or a controller write stored a change after the patch was judged, the
 // patch is judged again against the new state before it is stored, so two
 // concurrent changes end as one of them made after the other would — a
-// sibling stored meanwhile can refuse the patch (review II,
-// R2-C2-conc-1302). A sibling the [Source] answers is read as the Source
-// answers it; a change of it is the host's and not tracked here.
+// sibling stored meanwhile can refuse the patch. A sibling the [Source]
+// answers is read as the Source answers it; a change of it is the host's
+// and not tracked here.
 //
 // ctx is the caller's, entered as [Server.Set] enters it: a self-held
 // server that stores a command's result passes the command's context,
@@ -1202,22 +1202,22 @@ func (s *Server) told(notify func()) {
 //
 // With at, values were judged against the state of that generation
 // ([Server.gen]): when a change was stored since, nothing is stored and
-// stale is true, and the caller judges them again (review II,
-// R2-C2-conc-1302). nil stores unconditionally.
+// stale is true, and the caller judges them again. nil stores
+// unconditionally.
 //
 // keep, when not nil, runs once the values are stored and the
 // notification is queued or returned, in the same hold of s.mu: no
 // listener can be told of this change before it ran — not by an open
 // commit's write either, which tells from its own goroutine once it left
-// its window (N1, decision 689). It runs under s.mu and must not call
-// the server. A stale store runs nothing.
+// its window. It runs under s.mu and must not call the server. A stale
+// store runs nothing.
 //
 // tx, when it collects for this server (a [Tx]'s) and no
 // controller write's commit is open, is the host set the store belongs
 // to: notify then adds the change to tx rather than telling it, the
 // quieter throttles run after tx told its listeners, and the version
 // advances once when tx closes, before any listener is told — one host
-// set, one advance (F-db91886c-10).
+// set, one advance.
 //
 // ctx is the change's — the controller write's, or the host call's as
 // entered — and the listeners are told under it, wherever notify runs (an
@@ -1337,7 +1337,7 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn CommandHandler) error {
 // UnimplementedCommands), spectest.CheckServer reads Handles. A server
 // without it is taken to implement every command it accepts — as a
 // hand-written server does — so a wrapper that drops it hides a mandatory
-// stub from the validator (review decision E21).
+// stub from the validator.
 type CommandImplementationReporter interface {
 	// Handles reports whether an accepted command has a handler.
 	Handles(cmdID datatype.CommandID) bool
@@ -1421,8 +1421,8 @@ func (s *Server) MatterDescribe() contract.ClusterDescription {
 // MatterInvoke implements [contract.ClusterServer]: an accepted command
 // goes to its handler; one not accepted, or accepted without a handler,
 // is UNSUPPORTED_COMMAND. The request's types and constraints are the
-// decoder's to refuse, before the server runs (decision 64), and its model
-// check is the endpoint dispatcher's ([CheckRequest]), run before it calls
+// decoder's to refuse, before the server runs, and its model check is the
+// endpoint dispatcher's ([CheckRequest]), run before it calls
 // MatterInvoke, as is the check of the response it answers
 // ([CheckResponse]); a direct call is a local one and is validated by
 // neither.
@@ -1472,9 +1472,9 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // module state does (internal/hostcall.Enter) — its cancellation and
 // deadline stripped, every module request value masked, so a context a
 // listener or a handler received and handed back makes the call no
-// controller's (owner decision K1). The call is not abortable: a
-// cancelled ctx changes nothing. The event emitter — the event log
-// and every event observer behind it — sees the entered context.
+// controller's. The call is not abortable: a cancelled ctx changes
+// nothing. The event emitter — the event log and every event observer
+// behind it — sees the entered context.
 func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
 	if !s.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)

@@ -49,11 +49,11 @@ func persistedBinding(t *testing.T, s *owedBindingStore) *Binding {
 	return b
 }
 
-// TestBindingDropOwesAFailedSave (R3-store-3052): a removed fabric's drop
-// whose save fails leaves the save owed; the next drop — of any index, also
-// one that finds nothing in memory, as the node's drop for an index a new
-// fabric was installed at — stores the list, so a restart restores no
-// entry of the removed fabric.
+// TestBindingDropOwesAFailedSave: a removed fabric's drop whose save fails
+// leaves the save owed; the next drop — of any index, also one that finds
+// nothing in memory, as the node's drop for an index a new fabric was
+// installed at — stores the list, so a restart restores no entry of the
+// removed fabric.
 func TestBindingDropOwesAFailedSave(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -85,9 +85,8 @@ func TestBindingDropOwesAFailedSave(t *testing.T) {
 	}
 }
 
-// TestBindingWriteSettlesAnOwedSave (R3-store-3052): a write equal to the
-// current list commits nothing, but it stores the list when a drop's save
-// is owed.
+// TestBindingWriteSettlesAnOwedSave: a write equal to the current list
+// commits nothing, but it stores the list when a drop's save is owed.
 func TestBindingWriteSettlesAnOwedSave(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -118,11 +117,11 @@ func (p owedFabrics) ListFabrics(context.Context) ([]store.FabricRecord, error) 
 	return out, nil
 }
 
-// TestBindingUnchangedWritesSettleAnOwedSave (R4-store-4001) holds every
-// write route to the promise of the saveOwed field: a write that changes
-// nothing still stores the list when a drop's save is owed. A local
-// MatterWrite and a controller's request write compare the held
-// entries before replace and returned there without the settle.
+// TestBindingUnchangedWritesSettleAnOwedSave holds every write route to
+// the promise of the saveOwed field: a write that changes nothing still
+// stores the list when a drop's save is owed. A local MatterWrite and a
+// controller's request write compare the held entries before replace and
+// returned there without the settle.
 func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	t.Parallel()
 	kept := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x55)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
@@ -175,10 +174,10 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	}
 }
 
-// TestBindingIndexReuseAfterTwoFailedDrops (R4-store-4001): the removal's
-// drop and the install's drop at the reused index both fail to save; the
-// new fabric's write of the empty list it holds stores the list, so a
-// restart does not give it the removed fabric's entry.
+// TestBindingIndexReuseAfterTwoFailedDrops: the removal's drop and the
+// install's drop at the reused index both fail to save; the new fabric's
+// write of the empty list it holds stores the list, so a restart does not
+// give it the removed fabric's entry.
 func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

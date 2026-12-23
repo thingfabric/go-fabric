@@ -82,7 +82,7 @@ func (m *Manager) resolveAndEmit(it *item) {
 		// "for, and did you create it": a host that adds the node's peer
 		// between them has it counted as the manager's, whose release then
 		// stops a connection process the host may have started. Narrow,
-		// and the peer and its sessions stay (decision 221).
+		// and the peer and its sessions stay.
 		set, tracks := m.cfg.Peers.(peerSet)
 		creates := tracks && !set.Has(addr)
 		p, err := m.cfg.Peers.For(addr)
@@ -361,7 +361,7 @@ func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 // that has none, after the previous period's release. A record whose peer
 // is no longer the set's (another peer at addr) is dropped, and its open
 // period ended: the set closed that peer, and nothing else would end the
-// period's context before the manager's (R2-P6-bound-2104).
+// period's context before the manager's.
 func (m *Manager) trackCreated(addr exchange.PeerAddress, p *peer.Peer, creates bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -398,15 +398,14 @@ func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.Pe
 // the entries' Connect calls are ended and waited for, then the peer's
 // connection process is stopped. The peer stays in the set and is never
 // closed, its sessions with it — another holder may use the same peer
-// (owner decision 221) — and its record stays, so a later entry for the
-// node opens a new period and is released again; a record whose address
-// the set no longer holds is dropped here. It runs on the worker
-// after every task, so an entry that went — unregistered, its server
-// detached, parked again — stops the connecting it started. Ahead of
-// matter.js, which keeps connecting to the peer after the entry has gone
+// — and its record stays, so a later entry for the node opens a new period
+// and is released again; a record whose address the set no longer holds is
+// dropped here. It runs on the worker after every task, so an entry that
+// went — unregistered, its server detached, parked again — stops the
+// connecting it started. Ahead of matter.js, which keeps connecting to the
+// peer after the entry has gone
 // (packages/node/src/behaviors/binding/BindingManager.ts:584-585, :613-627
-// at effbe2151); the rule is this module's (review II, R2-P6-bound-2104,
-// TM R3.4).
+// at effbe2151); the rule is this module's.
 func (m *Manager) releaseUnbound() {
 	m.mu.Lock()
 	if len(m.created) == 0 {
@@ -458,9 +457,9 @@ func (m *Manager) releaseUnbound() {
 
 // dropClosed drops the record of every address in addrs the set no longer
 // holds: the peer was closed (a peer leaves client/peer.Set only so), and
-// the record would otherwise keep it until the node is bound again
-// (R2-P6-bound-2104). The set is asked without mu; the records
-// change only on the worker, where this runs.
+// the record would otherwise keep it until the node is bound again. The
+// set is asked without mu; the records change only on the worker, where
+// this runs.
 func (m *Manager) dropClosed(addrs []exchange.PeerAddress) {
 	set, ok := m.cfg.Peers.(peerSet)
 	if !ok {

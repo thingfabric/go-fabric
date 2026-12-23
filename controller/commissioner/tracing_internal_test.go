@@ -18,11 +18,11 @@ import (
 
 // TestFlowTracing: every step the flow starts is a
 // matter.commissioning.step under the flow's context, in execution order,
-// with its number, its name and its result (concept v16 §E); a failed
-// step fails its span with the step's error — the recoverable one the
-// flow continues after too — a failed step without an error only says
-// so in its result, and a step the flow never starts has no span. Every
-// span ends, the one of a Stop step included.
+// with its number, its name and its result; a failed step fails its span
+// with the step's error — the recoverable one the flow continues after
+// too — a failed step without an error only says so in its result, and a
+// step the flow never starts has no span. Every span ends, the one of a
+// Stop step included.
 func TestFlowTracing(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)
@@ -99,8 +99,7 @@ func TestFlowTracing(t *testing.T) {
 }
 
 // TestStepSpanEndsOnPanic: a step that panics ends its span failed with
-// tracing.ErrPanicked, and the panic goes on out of execute unchanged
-// (review #812 L1).
+// tracing.ErrPanicked, and the panic goes on out of execute unchanged.
 func TestStepSpanEndsOnPanic(t *testing.T) {
 	dev := &failsafeDevice{}
 	rec := tracetest.New(t)
@@ -122,7 +121,7 @@ func TestStepSpanEndsOnPanic(t *testing.T) {
 }
 
 // TestStepSpanOffAllocatesNothing: without a tracer a step's span is the
-// nil check alone (concept v16 T5).
+// nil check alone.
 func TestStepSpanOffAllocatesNothing(t *testing.T) {
 	ctx := context.Background()
 	err := errors.New("x")

@@ -17,12 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated (review
-// II, F-db021da0-28, R2-P5-apidev-02, decision 143): SerialNumber and
-// NodeLabel are optional and served only when the host stated them — no
-// SerialNumber is derived from UniqueID; a NodeLabel the host did not
-// state is not listed, not read and not writable; an empty label the host
-// stated is served.
+// TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated
+// (F-db021da0-28): SerialNumber and NodeLabel are optional and served only
+// when the host stated them — no SerialNumber is derived from UniqueID; a
+// NodeLabel the host did not state is not listed, not read and not
+// writable; an empty label the host stated is served.
 func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "0123456789abcdef0123456789abcdef", Reachable: true})

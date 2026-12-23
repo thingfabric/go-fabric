@@ -90,11 +90,10 @@ func windowCreds(t *testing.T) WindowCredentials {
 	return WindowCredentials{Passcode: 34567890, Discriminator: 0x123, PBKDFIterations: 1000, Salt: salt}
 }
 
-// TestRefusedBasicWindowLeavesTheAdministratorsAcceptor (review II,
-// R2-P6-conc-2413, R3-conc-3751): a basic window refused while an
-// administrator's is open (ErrAdministratorWindowOpen) never touches that
-// window's acceptor: the administrator's verifier, or the configured passcode
-// of its basic window.
+// TestRefusedBasicWindowLeavesTheAdministratorsAcceptor: a basic window
+// refused while an administrator's is open (ErrAdministratorWindowOpen) never
+// touches that window's acceptor: the administrator's verifier, or the
+// configured passcode of its basic window.
 func TestRefusedBasicWindowLeavesTheAdministratorsAcceptor(t *testing.T) {
 	t.Parallel()
 	for name, params := range map[string]core.OpenWindowParams{

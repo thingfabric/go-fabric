@@ -14,7 +14,7 @@ import (
 // 128{32}", Actions ActionStruct.Name) refuses more codepoints than it
 // states after the length check, as matter.js
 // packages/node/src/behavior/state/validation/constraint.ts:217-236 at
-// effbe2151 does (W3-clugen-02).
+// effbe2151 does.
 func TestCpMaxParity(t *testing.T) {
 	t.Parallel()
 	inst := &Elements{def: &spec.Cluster{Name: "T"}}

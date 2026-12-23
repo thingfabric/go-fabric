@@ -524,10 +524,10 @@ func TestBuildBorderRouters(t *testing.T) {
 	}
 }
 
-// TestBuildEscapesControlCharacters (review II, R2-P6-sec-2311): the
-// border router's names, which any LAN host publishing a _meshcop record
-// controls, reach the graph with their control characters and invalid
-// bytes escaped; printable names stay as they are.
+// TestBuildEscapesControlCharacters: the border router's names, which
+// any LAN host publishing a _meshcop record controls, reach the graph
+// with their control characters and invalid bytes escaped; printable
+// names stay as they are.
 func TestBuildEscapesControlCharacters(t *testing.T) {
 	t.Parallel()
 	br := makeBr()
@@ -552,12 +552,12 @@ func TestBuildEscapesControlCharacters(t *testing.T) {
 	}
 }
 
-// TestBuildCollidingClaimsResolveToNeither (review II, R2-P6-bound-2362,
-// owner decision 222): an extended address two nodes claim, and an RLOC16
-// two nodes claim, resolve to neither node. A neighbour entry naming the
-// claimed extended address shows as unknown_<ext>; the claimed RLOC16
-// names no node. Before, the later node's claim won, so a node could
-// redirect another node's edges to itself.
+// TestBuildCollidingClaimsResolveToNeither: an extended address two nodes
+// claim, and an RLOC16 two nodes claim, resolve to neither node. A
+// neighbour entry naming the claimed extended address shows as
+// unknown_<ext>; the claimed RLOC16 names no node. Before, the later
+// node's claim won, so a node could redirect another node's edges to
+// itself.
 func TestBuildCollidingClaimsResolveToNeither(t *testing.T) {
 	t.Parallel()
 	const shared = 0x0A0B0C0D0E0F1011
@@ -581,11 +581,10 @@ func TestBuildCollidingClaimsResolveToNeither(t *testing.T) {
 	}
 }
 
-// TestBuildRloc16ClaimsAreScopedByNetwork (review II, R2-P6-bound-2362,
-// owner decision 237): an RLOC16 is unique only within one Thread network,
-// so two nodes on two networks that hold the same one are both kept — each
-// observer reaches the node of its own network — while two on one network
-// resolve to neither.
+// TestBuildRloc16ClaimsAreScopedByNetwork: an RLOC16 is unique only within
+// one Thread network, so two nodes on two networks that hold the same one
+// are both kept — each observer reaches the node of its own network —
+// while two on one network resolve to neither.
 func TestBuildRloc16ClaimsAreScopedByNetwork(t *testing.T) {
 	t.Parallel()
 	const otherPan = 0x2222222222222222

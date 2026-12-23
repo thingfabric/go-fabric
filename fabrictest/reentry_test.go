@@ -12,9 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestNetworkFilterMayChangeTheNetwork (R2-P6-conc-2520): the filter runs
-// outside the network's lock, so a filter that reads or sets the
-// network's options returns.
+// TestNetworkFilterMayChangeTheNetwork: the filter runs outside the
+// network's lock, so a filter that reads or sets the network's options
+// returns.
 func TestNetworkFilterMayChangeTheNetwork(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -29,8 +29,8 @@ func TestNetworkFilterMayChangeTheNetwork(t *testing.T) {
 	site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{newPlug(t)}}})
 }
 
-// TestActOnAStoppedDeviceIsRefused (R2-P6-conc-2520): Act runs fn on a
-// running node only; a stopped device's node is not handed out.
+// TestActOnAStoppedDeviceIsRefused: Act runs fn on a running node only;
+// a stopped device's node is not handed out.
 func TestActOnAStoppedDeviceIsRefused(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

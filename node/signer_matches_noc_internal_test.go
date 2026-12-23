@@ -20,9 +20,9 @@ func (publicLessSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, erro
 	return nil, errors.New("node: test signer does not sign")
 }
 
-// TestSignerMatchesNOCFailsClosedOnANilSigner is review W2 H2: a host
-// keystore whose Signer is nil, or whose signer has no public key, loads
-// no CASE identity — an error, not a panic.
+// TestSignerMatchesNOCFailsClosedOnANilSigner: a host keystore whose
+// Signer is nil, or whose signer has no public key, loads no CASE
+// identity — an error, not a panic.
 func TestSignerMatchesNOCFailsClosedOnANilSigner(t *testing.T) {
 	t.Parallel()
 	for name, signer := range map[string]crypto.Signer{

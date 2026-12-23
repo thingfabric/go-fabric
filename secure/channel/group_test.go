@@ -127,8 +127,8 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 // separate AES-CTR loop of Obfuscate (MessagePrivacy.obfuscate's nonce
 // built by PrivacyNonce) and equalled the receive keystream
 // (PrivacyKeystream) byte for byte before the two were merged into one
-// keystream function (review wave B, #76); it holds the merged path to
-// those bytes, over two counter blocks (a 20-byte region).
+// keystream function; it holds the merged path to those bytes, over two
+// counter blocks (a 20-byte region).
 func TestObfuscateGroupHeaderFixture(t *testing.T) {
 	t.Parallel()
 	pk := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}

@@ -1283,8 +1283,8 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	)
 	add := func(ep node.Endpoint, err error) {
 		// A constructor's nil device arrives as a typed nil (*T)(nil)
-		// inside the interface, which "ep != nil" takes for a device
-		// (R2-P6-err-2617): nilEndpoint looks inside.
+		// inside the interface, which "ep != nil" takes for a device:
+		// nilEndpoint looks inside.
 		if errors.Is(err, surface.ErrWithheld) && !nilEndpoint(ep) {
 			// Withheld by --spec-level: the node records it at Add
 			// (addAll, surface.go).

@@ -13,13 +13,12 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 )
 
-// TestKitSettingsBesideHostServerOrWithoutPortRefused (issue #600,
-// R5-err-5302 = R5-api-5503): a declaration's kit settings — the
-// WebRtcTransportProvider session bounds — are the kit server's. Beside a
-// HostServer they are ErrConfiguration, as a port is; without the
-// ProviderPort a negative bound is refused as negative and a positive
-// one as unserved, instead of both being accepted and ignored. A plain
-// HostServer is still accepted.
+// TestKitSettingsBesideHostServerOrWithoutPortRefused (issue #600): a
+// declaration's kit settings — the WebRtcTransportProvider session bounds
+// — are the kit server's. Beside a HostServer they are ErrConfiguration,
+// as a port is; without the ProviderPort a negative bound is refused as
+// negative and a positive one as unserved, instead of both being accepted
+// and ignored. A plain HostServer is still accepted.
 func TestKitSettingsBesideHostServerOrWithoutPortRefused(t *testing.T) {
 	t.Parallel()
 	streams := csdef.Declare{

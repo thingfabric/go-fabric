@@ -59,7 +59,7 @@ func rvcOpstateHandler(d rvcopdef.Declare) opstate.CommandHandler {
 
 // ovenOpstateHandler is the OvenCavityOperationalState declaration's
 // CommandHandler as the server's, nil without one. Its ErrorStateStruct
-// is OperationalState's (#103).
+// is OperationalState's.
 func ovenOpstateHandler(d ovendef.Declare) opstate.CommandHandler {
 	h := d.CommandHandler
 	if h == nil {
@@ -69,7 +69,7 @@ func ovenOpstateHandler(d ovendef.Declare) opstate.CommandHandler {
 }
 
 // opHandler is a derivation's declared CommandHandler — one method per
-// command (#47) — as the [opstate.CommandHandler] the server calls: the
+// command — as the [opstate.CommandHandler] the server calls: the
 // server's command picks the method.
 type opHandler map[opstate.Command]opMethod
 
@@ -147,7 +147,7 @@ func opstateServer[D any](build func(opstate.Config) (*opstate.Server, error), p
 			cfg.State = opstate.State(v)
 		}
 		// A value of another shape stays for the definition's check to
-		// refuse (R2-P6-err-2506).
+		// refuse.
 		if v, ok := b.initial[opdef.AttrPhaseList].([]string); ok {
 			delete(b.initial, opdef.AttrPhaseList)
 			cfg.Phases = v

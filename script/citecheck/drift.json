@@ -1,7 +1,7 @@
 [
   {
     "file": "bdx/messages.go",
-    "line": 308,
+    "line": 306,
     "citation": "BdxAcceptMessagesSchema.ts:67-81",
     "resolved": "packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts",
     "identifier": "SendAccept",
@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 962,
+    "line": 955,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1008,
+    "line": 1000,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1226,
+    "line": 1215,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -78,7 +78,7 @@
   },
   {
     "file": "bridge/bridge_assembly.go",
-    "line": 311,
+    "line": 307,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "effbe2151",
@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 314,
+    "line": 310,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "effbe2151",
@@ -108,7 +108,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 359,
+    "line": 357,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -118,7 +118,7 @@
   },
   {
     "file": "bridge/fabric_session_close_test.go",
-    "line": 176,
+    "line": 175,
     "citation": "Fabric.ts:441-448",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "at": "effbe2151",
@@ -128,7 +128,7 @@
   },
   {
     "file": "bridge/fabric_session_close_test.go",
-    "line": 219,
+    "line": 218,
     "citation": "CaseServer.ts:186-187",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 566,
+    "line": 561,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 646,
+    "line": 641,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -198,7 +198,7 @@
   },
   {
     "file": "bridge/write_chunked_bound_test.go",
-    "line": 97,
+    "line": 96,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -217,7 +217,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 342,
+    "line": 341,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -227,7 +227,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 350,
+    "line": 349,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -246,7 +246,7 @@
   },
   {
     "file": "client/handshake/server_establishing_test.go",
-    "line": 189,
+    "line": 188,
     "citation": "CaseServer.ts:213-220",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -276,7 +276,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 160,
+    "line": 159,
     "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -330,7 +330,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 482,
+    "line": 480,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -358,7 +358,7 @@
   },
   {
     "file": "client/interaction/write_chunk.go",
-    "line": 155,
+    "line": 154,
     "citation": "InteractionMessenger.ts:1471-1507",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#chunkWriteRequest",
@@ -405,7 +405,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 955,
+    "line": 947,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -415,7 +415,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1425,
+    "line": 1414,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -425,7 +425,7 @@
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
-    "line": 158,
+    "line": 157,
     "citation": "packages/model/src/standard/elements/group-key-management.element.ts:58",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "identifier": "GroupKeyMap",
@@ -434,7 +434,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 956,
+    "line": 954,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "effbe2151",
@@ -464,7 +464,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 950,
+    "line": 947,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "effbe2151",
@@ -504,7 +504,7 @@
   },
   {
     "file": "cluster/core/ota_provider_test.go",
-    "line": 362,
+    "line": 361,
     "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "at": "effbe2151",
@@ -514,7 +514,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 742,
+    "line": 740,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "effbe2151",
@@ -553,7 +553,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 290,
+    "line": 289,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -562,7 +562,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 955,
+    "line": 954,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "effbe2151",
@@ -581,7 +581,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 317,
+    "line": 316,
     "citation": "LevelControlServer.ts:190-200",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
@@ -639,7 +639,7 @@
   },
   {
     "file": "cluster/measurement/event_list_parity_matterjs_test.go",
-    "line": 22,
+    "line": 21,
     "citation": "packages/model/src/standard/elements/power-source-cluster.element.ts:135",
     "resolved": "packages/model/src/standard/elements/power-source-cluster.element.ts",
     "identifier": "PowerSource",
@@ -698,7 +698,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1243,
+    "line": 1242,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -708,7 +708,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1529,
+    "line": 1528,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -718,7 +718,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 339,
+    "line": 337,
     "citation": "ThermostatServer.ts:2280-2291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -738,7 +738,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 490,
+    "line": 489,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -767,7 +767,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 525,
+    "line": 524,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -776,7 +776,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 549,
+    "line": 548,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -785,7 +785,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 818,
+    "line": 816,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",
@@ -815,7 +815,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 948,
+    "line": 945,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -870,7 +870,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 759,
+    "line": 758,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "effbe2151",
@@ -890,7 +890,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1386,
+    "line": 1382,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -900,7 +900,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 626,
+    "line": 625,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "effbe2151",
@@ -960,7 +960,7 @@
   },
   {
     "file": "groups/reception_replay_test.go",
-    "line": 238,
+    "line": 237,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -990,7 +990,7 @@
   },
   {
     "file": "im/client_mandatory_test.go",
-    "line": 19,
+    "line": 18,
     "citation": "TlvObject.ts:131",
     "resolved": "packages/types/src/tlv/TlvObject.ts",
     "at": "effbe2151",
@@ -1000,7 +1000,7 @@
   },
   {
     "file": "im/event_authorization_test.go",
-    "line": 202,
+    "line": 200,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
     "at": "effbe2151",
@@ -1010,7 +1010,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 586,
+    "line": 583,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1020,7 +1020,7 @@
   },
   {
     "file": "im/read_expansion.go",
-    "line": 355,
+    "line": 352,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "effbe2151",
@@ -1118,7 +1118,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 781,
+    "line": 779,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",
@@ -1128,7 +1128,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1104,
+    "line": 1097,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -1148,7 +1148,7 @@
   },
   {
     "file": "script/devicegen/coverage_test.go",
-    "line": 187,
+    "line": 185,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",
@@ -1178,7 +1178,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 530,
+    "line": 529,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",
@@ -1188,7 +1188,7 @@
   },
   {
     "file": "secure/sessionparams/sessionparams.go",
-    "line": 81,
+    "line": 80,
     "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",

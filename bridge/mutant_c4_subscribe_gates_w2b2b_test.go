@@ -3,9 +3,8 @@
 
 // Kill tests for the C4 survivors in the gates of subscribe.go's
 // subscribeWith / handleSubscribeRequest / rejectSubscribeStatus
-// (phase 8 wave 2b, #602, decision 692). Every reply is captured on a
-// recording connection route, so each assertion is synchronous: no
-// socket read deadline, no wait.
+// (#602). Every reply is captured on a recording connection route, so
+// each assertion is synchronous: no socket read deadline, no wait.
 
 package bridge
 

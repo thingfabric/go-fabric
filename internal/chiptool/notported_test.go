@@ -26,17 +26,16 @@ type pendingRun struct {
 }
 
 // runPendingEvidence are the family cases whose fix is in the tree and whose
-// certification run is pending (status "not ported yet", owner decision
-// 82), case id → the unit test that holds the step's answer. The family run
-// runs them; once one passes there, its row leaves the family's exclude.
+// certification run is pending (status "not ported yet"), case id → the unit
+// test that holds the step's answer. The family run runs them; once one
+// passes there, its row leaves the family's exclude.
 //
 // TC-PAVST-2.3, 2.4, 2.6, 2.11 and TC-WASHERCTRL-2.2, the first rows of
 // this kind, passed in the family run of 2026-11-15 and are cases of the
 // golden file; DLOG/2.1, FAN/3.5.provisional and SC/5.1, the module fixes of
-// the CHIP harness lift to 043d5633 (brief chip-image-lift-043d5633,
-// decisions E1-E3), passed in fixture run 50762851822; TIMESYNCFULL/2.4
-// and FAN/3.5, fixes of fixture run 50838531641, passed in 50879775811,
-// WEBRTCP/2.11 in 50886669957. None is pending now.
+// the CHIP harness lift to 043d5633, passed in fixture run 50762851822;
+// TIMESYNCFULL/2.4 and FAN/3.5, fixes of fixture run 50838531641, passed in
+// 50879775811, WEBRTCP/2.11 in 50886669957. None is pending now.
 var runPendingEvidence = map[string]pendingRun{}
 
 // runPending is the exclude row of a family case whose fix is in the tree
@@ -63,17 +62,16 @@ func currentStatusTables() statusTables {
 	return statusTables{notRun: matterJSCasesNotRun, role: controllerRoleCases, families: chipFamilies, pending: runPendingEvidence, awaiting: portsAwaitingRun}
 }
 
-// checkNotPortedYet holds the rows of status "not ported yet" (owner
-// decision 82). A row of matterJSCasesNotRun names a matter.js
-// certification case at the snapshot's pin (ts), and that case's TS file,
-// and no registered Go-TH port runs it (ports, nil in a build without the
-// chiptool tag, and the golden file's goCert) — or, for a row whose port waits
-// for its first run (portsAwaitingRun), a port is registered and the golden file has
-// no entry of it. A row of a family's exclude
-// is a run-pending one: one case, with runPendingEvidence naming a unit
-// test that exists under root, names the case and is named by the row, and
-// no counts of the case in the last run — a case that passed leaves the
-// status. The status is no controller-role row and no recorded gap.
+// checkNotPortedYet holds the rows of status "not ported yet". A row of
+// matterJSCasesNotRun names a matter.js certification case at the snapshot's pin
+// (ts), and that case's TS file, and no registered Go-TH port runs it (ports, nil in
+// a build without the chiptool tag, and the golden file's goCert) — or, for a row
+// whose port waits for its first run (portsAwaitingRun), a port is registered and
+// the golden file has no entry of it. A row of a family's exclude is a run-pending
+// one: one case, with runPendingEvidence naming a unit test that exists under root,
+// names the case and is named by the row, and no counts of the case in the last run
+// — a case that passed leaves the status. The status is no controller-role row and
+// no recorded gap.
 func checkNotPortedYet(tb testing.TB, g docGolden, ts matterJSCertCases, ports map[string]string, st statusTables, root string) {
 	tb.Helper()
 	files := map[string]string{}

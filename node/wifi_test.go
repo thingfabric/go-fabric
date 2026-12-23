@@ -3,8 +3,8 @@
 
 package node_test
 
-// Network.WiFi (brief AM §3): a Wi-Fi node serves WiFiNetworkDiagnostics on
-// the root and states the RootNode condition WiFi.
+// Network.WiFi: a Wi-Fi node serves WiFiNetworkDiagnostics on the root and
+// states the RootNode condition WiFi.
 
 import (
 	"bytes"

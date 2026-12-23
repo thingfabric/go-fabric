@@ -27,11 +27,10 @@
 // health probe (node.Config.Health); it names none of mdns, secure/* or
 // bridge for them, and it lists its endpoints through the facade too
 // (Node.Topology for the banner's count of bridged devices, Node.Endpoints
-// for printTopology). Three things still reach below the facade (review
-// 2026-11 W5-ex-10, R2-P6-doc-2605): the thermostat's preset store
-// (store.NewThermostatPresetStore over Node.Store), the charger's
-// EnergyEvse with its host port (cluster/energy.NewEnergyEvse as the
-// Declare's HostServer).
+// for printTopology). Three things still reach below the facade: the
+// thermostat's preset store (store.NewThermostatPresetStore over
+// Node.Store), the charger's EnergyEvse with its host port
+// (cluster/energy.NewEnergyEvse as the Declare's HostServer).
 //
 // It is not a product. The identity it advertises is the CSA *test*
 // vendor/product pair and the attestation chain is the CSA *test* chain; see
@@ -571,7 +570,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 			PBKDFIterations: pbkdfIterations(f.iterations), Salt: pbkdfSalt(f.salt),
 			// The Basic feature (BC), as connectedhomeip's all-clusters app
 			// serves it: TC-CADMIN-1.4 and 1.11 exercise
-			// OpenBasicCommissioningWindow (phase 36).
+			// OpenBasicCommissioningWindow.
 			BasicCommissioning: true,
 			// --tc-required: GeneralCommissioning's TermsAndConditions
 			// feature, behind the extension surfacePolicies enables.

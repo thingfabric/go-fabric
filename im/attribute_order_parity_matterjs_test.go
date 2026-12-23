@@ -14,16 +14,16 @@ import (
 
 // The order of a cluster's attributes in every report of this module —
 // a Read's wildcard expansion, a priming report, a change report — is
-// matter.js's (review II, R2-P4-imread-12): a matter.js server walks a
-// cluster's attributes in the order Scope.membersOf yields its model's
-// members (packages/node/src/node/integration/ProtocolService.ts:450-524
-// at effbe2151, clusterTypeProtocolOf; the read response walks that list
-// as built, packages/protocol/src/action/server/AttributeReadResponse.ts:379-381).
-// The snapshot carries that order per cluster (attributeOrder in
-// parity/schema.json, script/extract-from-matter-js.ts "Order layer").
-// matter.js has no test that pins an order; the cases below hold the
-// snapshot's, and the OnOff case the order a matter.js node at db021da0
-// served for a wildcard read of OnOff on a Dimmable Light endpoint.
+// matter.js's: a matter.js server walks a cluster's attributes in the order
+// Scope.membersOf yields its model's members
+// (packages/node/src/node/integration/ProtocolService.ts:450-524 at effbe2151,
+// clusterTypeProtocolOf; the read response walks that list as built,
+// packages/protocol/src/action/server/AttributeReadResponse.ts:379-381). The
+// snapshot carries that order per cluster (attributeOrder in parity/schema.json,
+// script/extract-from-matter-js.ts "Order layer"). matter.js has no test that pins
+// an order; the cases below hold the snapshot's, and the OnOff case the order a
+// matter.js node at db021da0 served for a wildcard read of OnOff on a Dimmable
+// Light endpoint.
 
 // sortedByCluster returns ids sorted with [CompareAttributeIDs] for cluster.
 func sortedByCluster(cluster datatype.ClusterID, ids []uint32) []uint32 {

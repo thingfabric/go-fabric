@@ -12,13 +12,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestScalarOfAnotherTypeIsUndecodable (gate round 4, decision 161): a
-// scalar of another TLV type than the attribute's — a string, a boolean or
-// a signed integer to an unsigned attribute — and an array element with a
-// tag are undecodable, so the write interaction ends with FAILURE, as
-// matter.js's TlvNumber / TlvString / TlvBoolean / TlvArray throw for them
-// (fable-read-6a-gate, re-read §1-2). A value of the right type, in or out
-// of range, and a null to a nullable attribute stay on the path.
+// TestScalarOfAnotherTypeIsUndecodable: a scalar of another TLV type than
+// the attribute's — a string, a boolean or a signed integer to an unsigned
+// attribute — and an array element with a tag are undecodable, so the
+// write interaction ends with FAILURE, as matter.js's TlvNumber /
+// TlvString / TlvBoolean / TlvArray throw for them. A value of the right
+// type, in or out of range, and a null to a nullable attribute stay on the
+// path.
 func TestScalarOfAnotherTypeIsUndecodable(t *testing.T) {
 	t.Parallel()
 	onLevel := attrPath(lvldef.ClusterID, lvldef.AttrOnLevel)
@@ -41,12 +41,12 @@ func TestScalarOfAnotherTypeIsUndecodable(t *testing.T) {
 			t.Errorf("OnLevel written %s: undecodable, want it on the path", name)
 		}
 	}
-	// A null to a non-nullable scalar is undecodable too (owner decision
-	// 170, R4-1): matter.js decodes a write with the attribute's TLV
-	// schema, which is nullable only when the attribute is, and its
-	// TlvNumber throws on the null before any validation, ending the write
-	// interaction with FAILURE (fable-6a-w3 H3: TlvOfModel.ts:234-236,
-	// TlvNumber.ts:124-131, AttributeWriteResponse.ts:429, :454-460).
+	// A null to a non-nullable scalar is undecodable too: matter.js decodes
+	// a write with the attribute's TLV schema, which is nullable only when
+	// the attribute is, and its TlvNumber throws on the null before any
+	// validation, ending the write interaction with FAILURE
+	// (TlvOfModel.ts:234-236, TlvNumber.ts:124-131,
+	// AttributeWriteResponse.ts:429, :454-460).
 	offTransition := attrPath(lvldef.ClusterID, lvldef.AttrOnOffTransitionTime)
 	if av := writeValueOf(t, offTransition, func(enc *tlv.Encoder) { enc.PutNull(tlv.AnonymousTag()) }); !im.IsUndecodable(av) {
 		t.Errorf("OnOffTransitionTime (not nullable) written null: decoded to %#v, want undecodable", av.Value)

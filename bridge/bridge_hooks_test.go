@@ -129,9 +129,9 @@ func TestBridge_CommissioningWindow_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestBridge_AttachCommissioningWindow_IsOnce (Fable W7 C6 H2'): the
-// window is attached once — the same window again is a no-op, another
-// window or nil is refused — and the first one stays.
+// TestBridge_AttachCommissioningWindow_IsOnce: the window is attached
+// once — the same window again is a no-op, another window or nil is
+// refused — and the first one stays.
 func TestBridge_AttachCommissioningWindow_IsOnce(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
@@ -181,10 +181,10 @@ func (f *fakeMatterClusterServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// TestBridge_StartInstallsTheLivePartsLists (R2-P5-apinode-13): a started
-// bridge serves the live PartsList on both Descriptors — the root's lists
-// every endpoint but itself, the Aggregator's every bridged one. A server
-// set without a Descriptor of cluster/core gets no list and no error.
+// TestBridge_StartInstallsTheLivePartsLists: a started bridge serves the
+// live PartsList on both Descriptors — the root's lists every endpoint
+// but itself, the Aggregator's every bridged one. A server set without a
+// Descriptor of cluster/core gets no list and no error.
 func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 	t.Parallel()
 	t.Run("defaults", func(t *testing.T) {

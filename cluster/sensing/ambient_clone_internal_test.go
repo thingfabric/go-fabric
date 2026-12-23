@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestObjectCountConfigIsTheServers holds R2-P6-api-1461: the server keeps
-// its own copy of the ObjectCountConfig the host hands it and hands out
-// copies — a host that changes its config variable after construction, or
-// the copy the getter returned, changes neither the getter's value nor
-// the wire's, and moves no data version.
+// TestObjectCountConfigIsTheServers: the server keeps its own copy of the
+// ObjectCountConfig the host hands it and hands out copies — a host that
+// changes its config variable after construction, or the copy the getter
+// returned, changes neither the getter's value nor the wire's, and moves
+// no data version.
 func TestObjectCountConfigIsTheServers(t *testing.T) {
 	threshold := uint16(5)
 	cfg := def.ObjectCountConfigStruct{
@@ -54,10 +54,10 @@ func TestObjectCountConfigIsTheServers(t *testing.T) {
 	}
 }
 
-// TestAmbientStateCloneIsDeep is the class guard of R2-P6-api-1461
-// (decision 142) for the server's state: a clone shares no list, pointer
-// or nested value with the state it copies, so a mutation that works on
-// the copy and is not committed leaves the state as it was.
+// TestAmbientStateCloneIsDeep is a class guard for the server's state: a
+// clone shares no list, pointer or nested value with the state it
+// copies, so a mutation that works on the copy and is not committed
+// leaves the state as it was.
 func TestAmbientStateCloneIsDeep(t *testing.T) {
 	label := spec.ValueOf("tag")
 	threshold, start := uint16(3), uint32(10)

@@ -17,10 +17,10 @@ import (
 )
 
 // TestHostRemoveFabricTakesNoShareInARequest: Node.RemoveFabric is a host
-// call (concept v15 K1) — a ctx a host got from a request's observer,
-// carrying that request's invoking session, after-response hook and
-// session turn, does not spare the session, defer the fabric's session
-// close to that response or release the turn (review #811 Fable M1).
+// call — a ctx a host got from a request's observer, carrying that
+// request's invoking session, after-response hook and session turn, does
+// not spare the session, defer the fabric's session close to that
+// response or release the turn.
 func TestHostRemoveFabricTakesNoShareInARequest(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

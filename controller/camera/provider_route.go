@@ -41,11 +41,10 @@ func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) 
 // the request states that the camera may ignore — on a re-offer, a field that
 // only a new session's offer has a use for — forwarded unchanged, for the host
 // to log. After the service's Close it is [ErrClosed] and sends nothing: a
-// session it opened then is one nothing would end (review II, R2-P1-cam-b-04).
-// It follows the session rule of matterjs-server's
-// send_webrtc_provider_command for ProvideOffer (docs/websockets_api.md:1895
-// of matterjs-server at 0bd06f2: the server fills in the originating
-// endpoint).
+// session it opened then is one nothing would end. It follows the session rule
+// of matterjs-server's send_webrtc_provider_command for ProvideOffer
+// (docs/websockets_api.md:1895 of matterjs-server at 0bd06f2: the server fills
+// in the originating endpoint).
 func (p *Provider) ProvideOffer(ctx context.Context, req wpdef.ProvideOfferRequest) (resp wpdef.ProvideOfferResponse, notices []string, err error) {
 	notices, err = providerSend(p, req, func() error {
 		a, err := p.establish(ctx, provideOffer(req))
@@ -95,8 +94,7 @@ func (p *Provider) ProvideICECandidates(ctx context.Context, req wpdef.ProvideIc
 // the check [CheckProviderRequest] makes) and then sends it.
 func providerSend[R ProviderRequest](p *Provider, req R, send func() error) (notices []string, err error) {
 	// Close waits for a command that passed this check: an offer it
-	// answers after Close began ends its session (review II,
-	// R2-P2-stop-03).
+	// answers after Close began ends its session.
 	if !p.s.enter() {
 		return nil, ErrClosed
 	}

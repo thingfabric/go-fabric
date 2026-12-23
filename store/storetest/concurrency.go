@@ -17,11 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// fabricsAddBesideWriter (R2-P6-conc-0602): AddFabric with an allocated
-// index succeeds while another caller writes the store — a setting, as a
-// subscription save or a counter does during an AddNOC. Every call
-// succeeds; a backend that reads before it writes fails some of them on
-// the lock upgrade (SQLite's SQLITE_BUSY, which skips the busy timeout).
+// fabricsAddBesideWriter: AddFabric with an allocated index succeeds
+// while another caller writes the store — a setting, as a subscription
+// save or a counter does during an AddNOC. Every call succeeds; a
+// backend that reads before it writes fails some of them on the lock
+// upgrade (SQLite's SQLITE_BUSY, which skips the busy timeout).
 func fabricsAddBesideWriter(ctx context.Context, t *testing.T, p store.Port) {
 	stop := make(chan struct{})
 	var writes atomic.Int64
@@ -67,10 +67,10 @@ func fabricsAddBesideWriter(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
-// doorLocksConcurrent (R2-P6-store-0607): LoadDoorLockAuth beside a saver
-// that alternates two record sets of one endpoint reads one of them whole
-// — never the users of one save with the credentials of the other (the
-// port's "a concurrent reader sees the state before it or after it").
+// doorLocksConcurrent: LoadDoorLockAuth beside a saver that alternates
+// two record sets of one endpoint reads one of them whole — never the
+// users of one save with the credentials of the other (the port's "a
+// concurrent reader sees the state before it or after it").
 func doorLocksConcurrent(ctx context.Context, t *testing.T, p store.Port) {
 	set := func(n byte) store.DoorLockAuth {
 		return store.DoorLockAuth{

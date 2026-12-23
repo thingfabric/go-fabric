@@ -18,13 +18,13 @@ import (
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
-// TestOpcreds_UpdateNOCSettlesTheOwedRevertBeforeItsRecord pins review II
-// R2-P1-rw-01 on the UpdateNOC side: an UpdateNOC revert the expiry could
-// not land (owed), whose retry at the next fresh arm failed again, lands
-// inside the next UpdateNOC once the store recovered. That UpdateNOC's own
-// revert record must name the restored credentials, not the half-applied
-// ones the retry just removed — else its fail-safe's expiry "reverts" the
-// fabric to an UpdateNOC that was never committed.
+// TestOpcreds_UpdateNOCSettlesTheOwedRevertBeforeItsRecord, on the
+// UpdateNOC side: an UpdateNOC revert the expiry could not land (owed),
+// whose retry at the next fresh arm failed again, lands inside the next
+// UpdateNOC once the store recovered. That UpdateNOC's own revert record
+// must name the restored credentials, not the half-applied ones the retry
+// just removed — else its fail-safe's expiry "reverts" the fabric to an
+// UpdateNOC that was never committed.
 func TestOpcreds_UpdateNOCSettlesTheOwedRevertBeforeItsRecord(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {
@@ -68,12 +68,12 @@ func TestOpcreds_UpdateNOCSettlesTheOwedRevertBeforeItsRecord(t *testing.T) {
 	}
 }
 
-// TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks pins review II
-// R2-P1-rw-01 on the AddNOC side: the removal of an uncommitted fabric
-// the expiry and the next fresh arm could not land is owed. A
-// commissioner's retry once the store recovered must find the table as it
-// is after that removal: its TableFull guard and its conflict check run
-// after the settle, not over the fabric the settle removes.
+// TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks, on the AddNOC
+// side: the removal of an uncommitted fabric the expiry and the next
+// fresh arm could not land is owed. A commissioner's retry once the store
+// recovered must find the table as it is after that removal: its
+// TableFull guard and its conflict check run after the settle, not over
+// the fabric the settle removes.
 func TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -129,12 +129,12 @@ func TestOpcreds_AddNOCSettlesTheOwedRevertBeforeItsChecks(t *testing.T) {
 	}
 }
 
-// TestOpcreds_OwedUpdateRevertOfARemovedFabricIsSettled pins review II
-// R2-P1-rw-02 on the row: an UpdateNOC rollback the fail-safe's end could
-// not land leaves the row pending; the administrator then removes that
-// fabric, and the pending state leaves with its row. The next arm finds
-// nothing left to roll back — no identity is written for the removed
-// index — and an UpdateNOC on another fabric is admitted.
+// TestOpcreds_OwedUpdateRevertOfARemovedFabricIsSettled, on the row: an
+// UpdateNOC rollback the fail-safe's end could not land leaves the row
+// pending; the administrator then removes that fabric, and the pending
+// state leaves with its row. The next arm finds nothing left to roll back
+// — no identity is written for the removed index — and an UpdateNOC on
+// another fabric is admitted.
 func TestOpcreds_OwedUpdateRevertOfARemovedFabricIsSettled(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {

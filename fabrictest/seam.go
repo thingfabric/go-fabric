@@ -18,9 +18,9 @@ import (
 )
 
 // init installs the resolvers the module's own tests reach below the
-// harness with (internal/fabrictestseam, review 2026-11 W5-ex-12): a site's
-// device's advertiser and endpoints, a controller's client machinery and a
-// pair's transport. They are not this package's API.
+// harness with (internal/fabrictestseam): a site's device's advertiser and
+// endpoints, a controller's client machinery and a pair's transport. They
+// are not this package's API.
 func init() {
 	fabrictestseam.DeviceOf = func(d any) fabrictestseam.Device { return seamDevice{asDevice(d)} }
 	fabrictestseam.ControllerOf = func(c any) fabrictestseam.Controller { return seamController{asController(c)} }

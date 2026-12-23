@@ -19,11 +19,11 @@ import (
 )
 
 // The default fleet's devices for clusters the module serves that no
-// earlier device composed (certification wave 2026-12, D2): a light
-// sensor, a pressure sensor, the ambient context sensing on the hall
-// motion sensor (fleet_acs.go) and a network infrastructure manager
-// (fleet_nim.go). Each comes after the devices before it, so those keep
-// their endpoint numbers on an existing database.
+// earlier device composed: a light sensor, a pressure sensor, the
+// ambient context sensing on the hall motion sensor (fleet_acs.go) and
+// a network infrastructure manager (fleet_nim.go). Each comes after the
+// devices before it, so those keep their endpoint numbers on an
+// existing database.
 
 // --- device: a light sensor -------------------------------------------------
 

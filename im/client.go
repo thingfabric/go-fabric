@@ -299,7 +299,7 @@ func UnmarshalWriteResponseTLV(dec *tlv.Decoder) (WriteResponse, error) {
 // readAttributeStatusFields reads an AttributeStatusIB after its opener,
 // with its path's EnableTagCompression flag.
 // Its path and its status are mandatory (matter.js TlvAttributeStatus.ts:
-// 16-17 at effbe2151, both TlvField; review II, R2-P1-req2-09).
+// 16-17 at effbe2151, both TlvField).
 func readAttributeStatusFields(dec *tlv.Decoder) (st AttributeStatus, compressed bool, err error) {
 	sawPath, sawStatus := false, false
 	for {
@@ -464,7 +464,7 @@ func UnmarshalReportDataTLV(dec *tlv.Decoder, valueReader AttributeValueReader, 
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagReportSubscriptionID:
 			// A scalar field of another type is refused, not read as zero
-			// or entered (review II, R2-P1-req2-09).
+			// or entered.
 			if rd.SubscriptionID, err = uint32Field(el); err != nil {
 				return ReportData{}, fmt.Errorf("%w: SubscriptionId: %w", ErrInvalidReportData, err)
 			}
@@ -523,7 +523,7 @@ func readAttributeReports(dec *tlv.Decoder, valueReader AttributeValueReader) ([
 
 // readAttributeReport reads one AttributeReportIB after its opener.
 // Exactly one of AttributeStatus and AttributeData is present; a block
-// with neither or both is refused (review II, R2-P1-req2-09).
+// with neither or both is refused.
 func readAttributeReport(dec *tlv.Decoder, valueReader AttributeValueReader) (AttributeReport, error) {
 	var rep AttributeReport
 	members := 0
@@ -562,8 +562,7 @@ func readAttributeReport(dec *tlv.Decoder, valueReader AttributeValueReader) (At
 // readAttributeReportData reads an AttributeDataIB after its opener into
 // rep. Its members are taken in any order; the Data is read once the
 // structure ends, so the reader sees the final path whatever the order on
-// the wire, as the server's write decoder ([readAttributeData]; review
-// II, R2-P6-wire-0505).
+// the wire, as the server's write decoder ([readAttributeData]).
 func readAttributeReportData(dec *tlv.Decoder, rep *AttributeReport, valueReader AttributeValueReader) error {
 	var dataAt tlv.Decoder
 	hasData := false
@@ -634,8 +633,7 @@ func readEventReports(dec *tlv.Decoder, eventReader EventDataReader) ([]EventRep
 		}
 		var rep EventReport
 		// Exactly one of EventStatusIB and EventDataIB, as the
-		// AttributeReportIB decoder holds its two ([readAttributeReport];
-		// review II, R2-P6-wire-0516).
+		// AttributeReportIB decoder holds its two ([readAttributeReport]).
 		members := 0
 		for {
 			el, err := dec.Next()
@@ -681,7 +679,7 @@ func readEventStatusFields(dec *tlv.Decoder, rep *EventReport) error {
 		}
 		if el.IsEndContainer {
 			// Path and Status are both required, as the attribute side
-			// requires its status's (R2-P6-wire-0516).
+			// requires its status's.
 			if !hasPath || !hasStatus {
 				return errors.New("im: EventStatusIB without its path or its status")
 			}
@@ -712,9 +710,9 @@ func readEventStatusFields(dec *tlv.Decoder, rep *EventReport) error {
 // DeltaSystemTimestamp (6), Data (7)). Its members are taken in any
 // order; the Data is read once the structure ends, so the event reader
 // sees the final path whatever the order on the wire, as the attribute
-// side's ([readAttributeReportData]; review #107). matter.js keeps the
-// Data as raw TLV (packages/types/src/protocol/types/TlvEventData.ts:26
-// TlvAny at effbe2151) and takes the members by id
+// side's ([readAttributeReportData]). matter.js keeps the Data as raw
+// TLV (packages/types/src/protocol/types/TlvEventData.ts:26 TlvAny at
+// effbe2151) and takes the members by id
 // (packages/types/src/tlv/TlvObject.ts:215-233).
 func readEventDataFields(dec *tlv.Decoder, rep *EventReport, eventReader EventDataReader) error {
 	rep.Received = &ReceivedEventData{}

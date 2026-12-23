@@ -46,8 +46,7 @@ func TestDEMRefusals(t *testing.T) {
 
 	// A forecast without EarliestStartTime / LatestEndTime: under STA both
 	// are "STA" and the store refuses it, so chip's "no window" refusal
-	// (DeviceEnergyManagementCluster.cpp:448-452) has no way in (review II,
-	// R2-P6-par-1304).
+	// (DeviceEnergyManagementCluster.cpp:448-452) has no way in.
 	f := triggerForecast(now)
 	f.EarliestStartTime, f.LatestEndTime = nil, nil
 	if err := srv.SetForecast(context.Background(), f); !errors.Is(err, specserver.ErrConformance) {
@@ -118,7 +117,7 @@ func TestDEMRefusals(t *testing.T) {
 	g.ActiveSlotNumber = spec.ValueOf(uint16(0))
 	// A slot without SlotIsPausable, chip's "pause fields" refusal
 	// (DeviceEnergyManagementCluster.cpp:574-590), cannot be stored under
-	// PAU, whose field it is (review II, R2-P6-par-1304).
+	// PAU, whose field it is.
 	g.Slots[0].SlotIsPausable = nil
 	if err := srv.SetForecast(context.Background(), g); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a slot without SlotIsPausable under PAU: %v, want ErrConformance", err)

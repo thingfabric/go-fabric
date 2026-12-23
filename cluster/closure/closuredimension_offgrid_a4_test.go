@@ -14,14 +14,14 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler
-// (R3-doc-3280, run 3's probe): a Resolution that divides 10000 and a
-// StepValue on its grid do not keep a Step target on the grid when the
-// reported CurrentState Position is off it — the server takes an off-grid
-// current Position. Resolution 100, StepValue 1000, current 1234: the
-// target 2234 is off the grid, the handler runs, and the command answers
-// FAILURE with TargetState unchanged. A Step the clamp puts on a bound on
-// the grid (0 here) succeeds.
+// TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler: a
+// Resolution that divides 10000 and a StepValue on its grid do not keep a
+// Step target on the grid when the reported CurrentState Position is off
+// it — the server takes an off-grid current Position. Resolution 100,
+// StepValue 1000, current 1234: the target 2234 is off the grid, the
+// handler runs, and the command answers FAILURE with TargetState
+// unchanged. A Step the clamp puts on a bound on the grid (0 here)
+// succeeds.
 func TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler(t *testing.T) {
 	t.Parallel()
 	p := &panel{}

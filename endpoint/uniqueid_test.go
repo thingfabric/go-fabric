@@ -119,7 +119,7 @@ func TestUniqueIDFor_NilKey(t *testing.T) {
 // TestAssemblerUniqueIDSalt: the assembler publishes each bridged
 // endpoint's UniqueID under its own [Config.UniqueIDSalt] — the zero salt
 // the stable value, a non-zero one another — so two assemblers in one
-// process with different salts are independent (review #25, K4).
+// process with different salts are independent.
 func TestAssemblerUniqueIDSalt(t *testing.T) {
 	t.Parallel()
 	key := StringKey("flow-1")

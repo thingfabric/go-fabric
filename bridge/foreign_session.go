@@ -362,7 +362,7 @@ func (b *Bridge) withInvokeSession(ctx context.Context, src peerRoute, sessionID
 	ctx = core.WithInvokeBDX(ctx, func(ctx context.Context) (bdx.Exchange, error) { return b.openSessionExchange(ctx, sessionID) })
 	// And the session's identity, which no session of another stack shares:
 	// the CSR of a fail-safe binds to it whichever stack holds the session
-	// ([core.WithInvokeSession]; review II, Fable R2-1).
+	// ([core.WithInvokeSession]).
 	if sess := b.lookupSession(sessionID); sess != nil {
 		ctx = core.WithInvokeSession(ctx, sess)
 	}

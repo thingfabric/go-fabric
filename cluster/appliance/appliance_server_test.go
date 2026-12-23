@@ -478,8 +478,8 @@ func TestChangeReporting(t *testing.T) {
 
 // TestMicrowaveHostStatusPassesThrough: a host's contract.StatusError — by
 // value or by pointer — answers its own status from SetCookingParameters
-// and AddMoreTime, not FAILURE (docs/guides/ports.md; review II
-// R2-P0-err-D01, the shape W6-doc-01 gave OnOff and ClosureDimension).
+// and AddMoreTime, not FAILURE (docs/guides/ports.md; as OnOff and
+// ClosureDimension do).
 func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -505,10 +505,10 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 // 043d5633): NumberOfRinses 4, a value NumberOfRinsesEnum does not define,
 // is INVALID_IN_STATE — chip judges it as a rinse count the device does
 // not support (LaundryWasherControlsCluster.cpp:132-145), where the
-// model's enum answered CONSTRAINT_ERROR first (owner decision 69). A value
-// past the enum's width stays CONSTRAINT_ERROR. A supported value other
-// than None is stored and None, unsupported, refused, so the check reads
-// the written value rather than a None it fell back to.
+// model's enum answered CONSTRAINT_ERROR first. A value past the enum's
+// width stays CONSTRAINT_ERROR. A supported value other than None is stored
+// and None, unsupported, refused, so the check reads the written value
+// rather than a None it fell back to.
 func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

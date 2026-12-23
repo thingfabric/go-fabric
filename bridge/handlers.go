@@ -470,8 +470,7 @@ type CaseAdapter struct {
 	// stepPeer is the initiator's SessionParameters as the Sigma1 that
 	// began the current handshake stated them (nil for none), set under mu
 	// in the same step that records the handshake, so a Sigma3 takes the
-	// ones of the handshake it completes ([CaseAdapter.processSigma3])
-	// (R4-sec-4401).
+	// ones of the handshake it completes ([CaseAdapter.processSigma3]).
 	stepPeer *sessionparams.Parameters
 	// staked is the session id the host set aside for the adapter's handshake:
 	// the one the responder was built with, then the one each accepted Sigma1
@@ -671,11 +670,10 @@ func (a *CaseAdapter) handshakeEnded() bool {
 // step that established it built it under the responder's lock
 // ([sigma.Established]). A host installs the session from this value
 // alone: the responder's accessors, read afterwards, may already describe
-// another Sigma1's handshake (review II, R5-sec-5101). An error means no
-// session was installed; the handshake then ends without one, and the
-// adapter clears the value's SharedSecret once the callback returned, so
-// a callback that refuses the value must not keep that slice (decision
-// 658).
+// another Sigma1's handshake. An error means no session was installed;
+// the handshake then ends without one, and the adapter clears the value's
+// SharedSecret once the callback returned, so a callback that refuses the
+// value must not keep that slice.
 type CaseEstablished func(est sigma.Established) error
 
 // NewCaseAdapter returns an adapter that answers with cfg.
@@ -693,7 +691,7 @@ func NewCaseAdapter(cfg CaseConfig) *CaseAdapter {
 // and, when it names TCP, MaxTCPMessageSize — matter.js's fallback of
 // 64000 bytes unless the host passes its own bound (SessionParameters.ts:65-74,
 // :187). A node without TCP states the bitmap as 0 and no size, as matter.js
-// does ([sessionparams.Parameters.Encode]; review II, R2-P6-par-2905).
+// does ([sessionparams.Parameters.Encode]).
 func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sessionparams.Parameters {
 	p := DefaultSessionParameters()
 	p.SupportedTransports = transports
@@ -748,10 +746,10 @@ func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 // install hands est to the host as the session a step established, and reports
 // whether one was installed. The value is the one the responder built in the
 // step, never read back off the responder, which another message may have
-// renewed since (R5-sec-5101, R5-sec-5102). The shared secret of one that is
-// not installed, because the host refused it or has no hook for it, is cleared
-// here (BD-chip-HandshakeSecretsOverwritten; decision 658, G641-1); that of an
-// installed one stays for its record.
+// renewed since. The shared secret of one that is not installed, because the
+// host refused it or has no hook for it, is cleared here
+// (BD-chip-HandshakeSecretsOverwritten); that of an installed one stays for
+// its record.
 func (a *CaseAdapter) install(est *sigma.Established) (installed bool, err error) {
 	if a.cfg.OnEstablished != nil {
 		if err = a.cfg.OnEstablished(*est); err == nil {
@@ -811,8 +809,8 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		// Sigma1 it accepts), so it ends no handshake of this adapter:
 		// an adapter whose handshake is in progress or established its
 		// session stays with its provider, and the handshake's record
-		// with it (review II, R2-P4-rr-sec-04, R2-P4-fr-sec-03). An
-		// adapter without a handshake was made for this Sigma1 and goes.
+		// with it. An adapter without a handshake was made for this Sigma1 and
+		// goes.
 		if !a.hasBegun() {
 			a.handshakeFailed()
 		}
@@ -828,9 +826,8 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 			// back to what it was, and an adapter whose handshake had not
 			// begun ends as a failed Sigma1 ends it — it leaves its
 			// provider and returns its staked id — rather than wait
-			// for the reaper (review II, R2-P6-sec-0301). A Sigma1
-			// that ran on the adapter meanwhile keeps it: the state is
-			// that handshake's, and so is the id the responder
+			// for the reaper. A Sigma1 that ran on the adapter meanwhile keeps it:
+			// the state is that handshake's, and so is the id the responder
 			// announces.
 			a.stepRefused(s.step)
 			if !a.hasBegun() {
@@ -840,18 +837,17 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		}
 		if !installed {
 			// Nobody replaces the record this resume presented: the claim
-			// goes back (review II, R2-P6-sec-3320, decision 243).
+			// goes back.
 			s.claim.Release()
 		}
 		a.stepInstalled(s.step)
 		// The installed session travels with this step, not in a slot
-		// of the adapter a resume that lands meanwhile overwrites
-		// (R5-sec-5103).
+		// of the adapter a resume that lands meanwhile overwrites.
 		s.res.resumed = installed
 	}
 	if a.place != nil && s.res.outcome != stepRefused {
 		// Answered with a Sigma2 or a Sigma2_Resume: the adapter gets its
-		// place now (review II, R2-P6-sec-0301).
+		// place now.
 		a.place.began()
 	}
 	return s.res, nil
@@ -935,8 +931,7 @@ func (a *CaseAdapter) takeSigma1(payload []byte) (sigma1Step, error) {
 // own), and reopening the gate there would let the Sigma3 retransmission that
 // follows register the session again and displace the live one. Once the
 // handshake finished, the same Sigma1 gets a fresh Sigma2 and reopens the gate;
-// the finished handshake's Sigma3 then fails against it (review II,
-// R2-P4-fr-sec-01). Caller holds a.mu.
+// the finished handshake's Sigma3 then fails against it. Caller holds a.mu.
 func (a *CaseAdapter) restartLocked(id datatype.SessionID, sigma2 []byte, peer *sessionparams.Parameters) {
 	a.staked = id
 	if bytes.Equal(sigma2, a.lastSigma2) {
@@ -983,9 +978,8 @@ func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 // Once the handshake established its session, a Sigma3 — the bytes that
 // established it included — is not answered: it is acknowledged, as the
 // router acknowledges a Sigma3 of a completed handshake, and it neither
-// reaches the responder nor changes the session (review II,
-// R2-P3-rr-dev-01, R2-P4-nv-03, R2-P4-nw-01; phase 7, decisions 284, 286;
-// [Bridge.dispatchSigma3]).
+// reaches the responder nor changes the session
+// ([Bridge.dispatchSigma3]).
 func (a *CaseAdapter) ProcessSigma3(payload []byte) (reply mrp.HandshakeReply, err error) {
 	res, err := a.processSigma3(payload)
 	return res.reply, err
@@ -1001,8 +995,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (stepResult, error) {
 		// retransmission builds no session value — a handshake whose
 		// session was not installed, or a responder that finished before:
 		// the step establishes nothing, with or without a callback, and the
-		// adapter is not marked established (R5-sec-5101, follow-up N1 of its
-		// Fable diff read).
+		// adapter is not marked established.
 		a.handshakeFailed()
 		return res, fmt.Errorf("bridge: Sigma3 step established no session: %w", err)
 	case err != nil:
@@ -1023,8 +1016,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (stepResult, error) {
 	if _, err := a.install(est); err != nil {
 		// The adapter no longer reads established — a later Sigma3 is not
 		// taken for one of a completed handshake — and it ends as a failed
-		// Sigma3 ends it (review II, R2-C2-fsm-0401; R2-P6-sec-0301), unless
-		// a resume took it over meanwhile.
+		// Sigma3 ends it, unless a resume took it over meanwhile.
 		if a.stepRefused(step) {
 			a.handshakeFailed()
 		}
@@ -1056,13 +1048,12 @@ func (a *CaseAdapter) takeSigma3(payload []byte) (res stepResult, est *sigma.Est
 		return res, nil, nil, nil
 	case caseEstablished:
 		// Every Sigma3 after establishment is acknowledged and not
-		// answered, the bytes that established the session included
-		// (review II, phase 7, decision 286): matter.js's CASE server reads
-		// one Sigma3 per handshake
-		// (packages/protocol/src/session/case/CaseServer.ts:283-287 at
-		// effbe2151), and a repeat on its exchange is a duplicate that does
-		// not reach it (packages/protocol/src/protocol/MessageExchange.ts:514-524).
-		// So the host installs a session once.
+		// answered, the bytes that established the session included: matter.js's
+		// CASE server reads one Sigma3 per handshake
+		// (packages/protocol/src/session/case/CaseServer.ts:283-287 at effbe2151),
+		// and a repeat on its exchange is a duplicate that does not reach it
+		// (packages/protocol/src/protocol/MessageExchange.ts:514-524). So the host
+		// installs a session once.
 		res.outcome = stepOfCompleted
 		return res, nil, nil, nil
 	default:

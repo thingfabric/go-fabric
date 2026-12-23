@@ -126,7 +126,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 		"all fields null": map[uint8]any{0: nil, 1: nil, 2: nil},
 		// A shape the server has no case for.
 		"unknown Go type": "MoveToFullyOpen",
-		// The tag map handed over as it is: no longer read (E8).
+		// The tag map handed over as it is: no longer read.
 		"tag map handed over": closureTagMap{0: uint64(closuredef.TargetPositionMoveToFullyOpen)},
 	}
 	for name, fields := range cases {

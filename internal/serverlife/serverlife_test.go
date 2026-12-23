@@ -20,7 +20,7 @@ type key struct{}
 // request's values, outlives the request's cancellation, ends at Close,
 // and Close returns once its goroutine did; after Close the Life stays
 // closed — Go refuses, Detach returns an ended context — until Start arms
-// it again (review PR 2, C-7).
+// it again.
 func TestCloseEndsTheDetachedWorkAndWaitsForIt(t *testing.T) {
 	t.Parallel()
 	var l serverlife.Life
@@ -100,11 +100,11 @@ func TestCloseAndWaitReturnTheDeadline(t *testing.T) {
 	}
 }
 
-// TestWaitWhileGoStarts (review PR 2, C-4): Wait running while Go starts
-// work is no data race — the race detector watches — and Wait returns
-// only once no goroutine runs: each started one has finished by then. A
-// starter keeps the work's counter dropping to zero and rising again
-// while Wait waits on it.
+// TestWaitWhileGoStarts: Wait running while Go starts work is no data
+// race — the race detector watches — and Wait returns only once no
+// goroutine runs: each started one has finished by then. A starter keeps
+// the work's counter dropping to zero and rising again while Wait waits
+// on it.
 func TestWaitWhileGoStarts(t *testing.T) {
 	t.Parallel()
 	var l serverlife.Life

@@ -64,12 +64,11 @@ func (p *refusingPresenter) state(id []byte) (shown bool, cancels int) {
 	return p.shown[string(id)], p.cancels
 }
 
-// TestMessagesRefusedPresentInheritsTheTakeDown (R3-conc-3101/3102, the
-// Fable diff read's B1): P1 at the presenter, its fabric cancels the id or
-// is removed, P2 of the id under the same fabric index reaches the
-// presenter; P1 returns and its take-down is skipped in favour of P2; P2 is
-// then refused. P2 inherits the skipped take-down, so P1's message does not
-// stay on the display while nothing queues it.
+// TestMessagesRefusedPresentInheritsTheTakeDown: P1 at the presenter, its
+// fabric cancels the id or is removed, P2 of the id under the same fabric
+// index reaches the presenter; P1 returns and its take-down is skipped in
+// favour of P2; P2 is then refused. P2 inherits the skipped take-down, so
+// P1's message does not stay on the display while nothing queues it.
 func TestMessagesRefusedPresentInheritsTheTakeDown(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

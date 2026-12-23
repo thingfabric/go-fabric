@@ -167,7 +167,7 @@ type demoCamera struct {
 	// transports are the push transports and their CMAF session numbers.
 	transports map[uint16]*camTransport
 	// pushEvents carries the push transports' Begin and End to the
-	// server in the order the transitions happened (R2-P6-conc-2608).
+	// server in the order the transitions happened.
 	pushEvents orderedQueue
 	// privacyEvents carries the privacy modes' changes to the sessions and
 	// the push transports in their order.
@@ -211,7 +211,7 @@ type camTransport struct {
 	usage  csdef.StreamUsageEnum
 	paused bool
 	// stop ends a triggered recording; a stale end of a recording a newer
-	// begin re-armed does nothing (latestTimer, R2-P6-conc-2607).
+	// begin re-armed does nothing (latestTimer).
 	stop latestTimer
 	// activated and detected are the last motion's activation time and
 	// its detected duration (PushAVTransport mClipInfo.mActivationTime,
@@ -356,9 +356,8 @@ func (c *demoCamera) build(ctx context.Context) error {
 	speakerCaps := audioCaps
 	no, yes := false, true
 	snapshotCaps := []csdef.SnapshotCapabilitiesStruct{
-		// RequiresHardwareEncoder is "RequiresEncodedPixels == true"
-		// (review II, R2-P6-par-1304): the capability without encoded
-		// pixels names no encoder.
+		// RequiresHardwareEncoder is "RequiresEncodedPixels == true": the
+		// capability without encoded pixels names no encoder.
 		{Resolution: minViewport, MaxFrameRate: camSnapshotFrameRate, ImageCodec: csdef.ImageCodecJpeg, RequiresEncodedPixels: false},
 		{Resolution: csdef.VideoResolutionStruct{Width: cam720Width, Height: cam720Height}, MaxFrameRate: camSnapshotFrameRate, ImageCodec: csdef.ImageCodecJpeg, RequiresEncodedPixels: true, RequiresHardwareEncoder: &yes},
 	}
@@ -470,8 +469,7 @@ func (c *demoCamera) build(ctx context.Context) error {
 		// The camera app's session bound, kMaxConcurrentWebRTCSessions
 		// (connectedhomeip examples/camera-app/linux/src/clusters/
 		// webrtc-provider/webrtc-provider-manager.cpp:39 at 043d5633),
-		// counted and refused by the kit's server (issue #590, decision
-		// 619).
+		// counted and refused by the kit's server (issue #590).
 		wpdef.Declare{ProviderPort: camProviderPort{c}, MaxSessions: camMaxWebRTCSessions},
 		// camera-app.matter's PushAvStreamTransport, featureMap 3:
 		// PERZONESENS and METADATA.
@@ -522,7 +520,7 @@ func (c *demoCamera) build(ctx context.Context) error {
 func (c *demoCamera) options(key, name string) device.Options {
 	o := bridged(key, name)
 	o.Surface = c.surface
-	o.Logger = c.logger // the daemon's logger; the provider's signal lines among them (#596 B, decision 676)
+	o.Logger = c.logger // the daemon's logger; the provider's signal lines among them (#596 B)
 	return o
 }
 
@@ -1030,8 +1028,7 @@ func (c *demoCamera) afterFunc(d time.Duration, f func()) func() bool {
 // endTriggered is a triggered recording's timer: it ends the recording of
 // transport t armed as gen, and nothing when t was deallocated or a newer
 // begin re-armed it since. It ends it in the critical section that took
-// gen: a begin that re-arms after the take is not ended with it
-// (R2-C2-conc-2602).
+// gen: a begin that re-arms after the take is not ended with it.
 func (c *demoCamera) endTriggered(ctx context.Context, id uint16, t *camTransport, gen uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -1284,8 +1281,8 @@ func (p camPTZ) DptzRelativeMove(_ context.Context, req avdef.DptzRelativeMoveRe
 type camZonePort struct{ c *demoCamera }
 
 // CreateTwoDCartesianZone keeps the zone under the ID the server assigned
-// (camera.Zones, decision 290); the camera-app's zone manager chose its
-// own (zone-manager.h GetNewZoneId).
+// (camera.Zones); the camera-app's zone manager chose its own
+// (zone-manager.h GetNewZoneId).
 func (p camZonePort) CreateTwoDCartesianZone(_ context.Context, id uint16, _ zmdef.TwoDCartesianZoneStruct) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()

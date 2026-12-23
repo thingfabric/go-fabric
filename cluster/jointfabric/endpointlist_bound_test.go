@@ -12,12 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestRefreshEndpointListIsBounded (R2-C2-bound-1102): a node that lists
-// more endpoints than maxEndpointsPerNode ends the refresh with
-// ErrNoMemory before anything changes, as the refresh's group, binding
-// and ACL merges answer a list past their bound (R2-P6-bound-1113).
-// Before, every listed endpoint became a persisted NodeEndpointList entry,
-// fetched and committed one at a time.
+// TestRefreshEndpointListIsBounded: a node that lists more endpoints than
+// maxEndpointsPerNode ends the refresh with ErrNoMemory before anything
+// changes, as the refresh's group, binding and ACL merges answer a list
+// past their bound. Before, every listed endpoint became a persisted
+// NodeEndpointList entry, fetched and committed one at a time.
 func TestRefreshEndpointListIsBounded(t *testing.T) {
 	ctx := t.Context()
 	s := newTrackingSync()

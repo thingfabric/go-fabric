@@ -9,13 +9,12 @@ import (
 	"strings"
 )
 
-// ota replaces an ota body's identifiers
-// (notes/reads/2026-12-14-fact-ota-camera-report.md §C): the peer's node
-// id is hashed; the image URI keeps its scheme and the hash of its host
-// — a bdx:// URI's host is the provider's node id, an https:// URI's a
-// vendor host — and drops user info, path (the file designator) and
-// query; the token's fingerprint is hashed again. Versions, statuses,
-// reasons, BDX codes, VID and PID stay: they are the diagnosis.
+// ota replaces an ota body's identifiers: the peer's node id is hashed;
+// the image URI keeps its scheme and the hash of its host — a bdx://
+// URI's host is the provider's node id, an https:// URI's a vendor host
+// — and drops user info, path (the file designator) and query; the
+// token's fingerprint is hashed again. Versions, statuses, reasons, BDX
+// codes, VID and PID stay: they are the diagnosis.
 func (p *publicizer) ota(b *OTARecord) {
 	b.Peer = p.token("node", b.Peer)
 	if b.ImageURI != "" {
@@ -57,12 +56,11 @@ func (p *publicizer) uri(raw string) string {
 	return strings.ToLower(u.Scheme) + "://" + p.token(class, host) + "/…"
 }
 
-// camera replaces a camera body's identifiers (fact note §C): the camera's
-// node id and the ICE servers' hosts are hashed — scheme and port stay
-// (decided for wave E) — and each candidate's address is replaced by its
-// class's hash, an mDNS name by its own hash; candidate type and
-// transport stay. No SDP body, credential or user name is recorded in
-// either variant.
+// camera replaces a camera body's identifiers: the camera's node id and
+// the ICE servers' hosts are hashed — scheme and port stay — and each
+// candidate's address is replaced by its class's hash, an mDNS name by its
+// own hash; candidate type and transport stay. No SDP body, credential or
+// user name is recorded in either variant.
 func (p *publicizer) camera(b *CameraSession) {
 	b.Node = p.token("node", b.Node)
 	for i := range b.Request.ICEServers {

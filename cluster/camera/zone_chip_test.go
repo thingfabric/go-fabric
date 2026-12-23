@@ -38,8 +38,8 @@ var zoneTwoDMax = zmdef.TwoDCartesianVertexStruct{X: 640, Y: 480}
 
 // mockZones is chip's MockDelegate (TestZoneManagementCluster.cpp:48-169):
 // the calls counted, the zone IDs the server assigned kept (chip's delegate
-// assigned them, from 1; the server does since pin lift b25ed960, decision
-// 290), the triggers kept.
+// assigned them, from 1; the server does since pin lift b25ed960), the
+// triggers kept.
 type mockZones struct {
 	mu                         sync.Mutex
 	ids                        []uint16
@@ -231,7 +231,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	})
 	t.Run("StartupLoadsPersistedZonesAndTriggersFromDelegate", func(t *testing.T) {
 		tri := triangle(0)
-		// A 2D Cartesian zone needs TWODCART (R2-P6-par-1304).
+		// A 2D Cartesian zone needs TWODCART.
 		z, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone, func(cfg *camera.ZonesConfig) {
 			cfg.Zones = []zmdef.ZoneInformationStruct{{
 				ZoneId: 55, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceMfg,

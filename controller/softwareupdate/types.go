@@ -26,7 +26,7 @@ var ErrNotApplicable = errors.New("softwareupdate: the node takes no such update
 // ErrNoNode answers a call about a peer address the registry does not have
 // (any more). It wraps [ErrNotApplicable], so errors.Is finds both: matter.js
 // has the one OtaUpdateError here (#otaEndpointFor,
-// SoftwareUpdateManager.ts:1574-1578 at effbe2151; C-24).
+// SoftwareUpdateManager.ts:1574-1578 at effbe2151).
 var ErrNoNode error = noNodeError{}
 
 type noNodeError struct{}

@@ -89,12 +89,12 @@ func (r *scheduleEventsA4) take() []tdef.ActiveScheduleChangeEvent {
 	return out
 }
 
-// TestCommitClearsAHandleTheHostSetMeanwhile (R4-fsm-4253): a host that
-// activates a schedule while a commit dropping it runs — after the
-// commit's checks, before its store — does not leave a handle that names
-// no schedule: the commit clears it at the store, as [SetSchedules]
-// clears an active schedule its list drops, and with TEVT the clear emits
-// one ActiveScheduleChange. The next commit is not refused for it.
+// TestCommitClearsAHandleTheHostSetMeanwhile: a host that activates a
+// schedule while a commit dropping it runs — after the commit's checks,
+// before its store — does not leave a handle that names no schedule: the
+// commit clears it at the store, as [SetSchedules] clears an active
+// schedule its list drops, and with TEVT the clear emits one
+// ActiveScheduleChange. The next commit is not refused for it.
 func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	port := &activatingSchedulePort{}
 	s := presetsAndSchedulesServer(t, func(cfg *ThermostatConfig) {

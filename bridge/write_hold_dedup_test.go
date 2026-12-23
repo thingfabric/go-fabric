@@ -11,9 +11,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestHeldWriteKeepsOnePathPerNotification (R2-P6-bound-0409): N host
-// notifications of one path while a write is applied — a wildcard write
-// holds every endpoint — leave one held entry per (path, kind), not N.
+// TestHeldWriteKeepsOnePathPerNotification: N host notifications of one
+// path while a write is applied — a wildcard write holds every endpoint
+// — leave one held entry per (path, kind), not N.
 func TestHeldWriteKeepsOnePathPerNotification(t *testing.T) {
 	t.Parallel()
 	var tbl writeHoldTable

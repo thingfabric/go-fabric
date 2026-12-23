@@ -12,8 +12,7 @@ import (
 
 // The two radios are declared here, without a build tag, so code that
 // names them — a field, a constructor variable, a deferred Close — builds
-// on every platform; their bodies are Linux's (review #44, in the form of
-// #158).
+// on every platform; their bodies are Linux's.
 
 // Central is the commissioner's [ble.Central] on a BlueZ adapter, from
 // [NewCentral]. Its Close stops the central's connections and releases the

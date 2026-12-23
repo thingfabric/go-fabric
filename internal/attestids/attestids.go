@@ -9,8 +9,7 @@
 // secure/attestation, the device's own chain check, reads such an
 // attribute as absent (with acceptMalformed). Every other part of the rule
 // — which attribute counts, the commonName fallback and its refusals — is
-// the same for both, and lives here once (review II, R2-P1-sec-02 /
-// R2-P5-port-12).
+// the same for both, and lives here once.
 //
 // The package imports the standard library only.
 package attestids
@@ -95,7 +94,7 @@ func FromName(name pkix.Name, acceptMalformed bool) (vid *datatype.VendorID, pid
 // malformed. An attribute of other than two elements is skipped (:319); one
 // whose first element is not an OBJECT IDENTIFIER is skipped too, a rule of
 // this module (matter.js looks its bytes up by hex without a tag test,
-// :322-323). Review II, R2-P6-par-2904.
+// :322-323).
 func FromRawName(raw []byte, acceptMalformed bool) (vid *datatype.VendorID, pid *uint16, err error) {
 	attrs, err := rawAttributes(raw)
 	if err != nil {

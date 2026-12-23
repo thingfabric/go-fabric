@@ -12,7 +12,7 @@ import (
 // (clock/clock.go: after Stop or Reset returns, no stale value is
 // received from C) at the instant Advance has taken a due timer off but
 // has not yet sent: a Stop or Reset that lands there must not be
-// followed by a value on C. R2-C2-test-0251.
+// followed by a value on C.
 func TestTimerStopInFireWindowLeavesNoValue(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -16,8 +16,8 @@ import (
 // completeMessage) is dropped: it neither takes a fresh, unprimed window
 // that admits a recorded counter for the forgotten fabric, nor admits a
 // counter the reload's parked window then does not know, so the same
-// datagram would pass twice (review II, R2-P7-sec-02). The interleaving is
-// sequenced by hand, as in TestParkedWindowWinsOverAFreshOne.
+// datagram would pass twice. The interleaving is sequenced by hand, as in
+// TestParkedWindowWinsOverAFreshOne.
 func TestDecodeInFlightAcrossForgetIsDropped(t *testing.T) {
 	ctx := context.Background()
 	op, sid := opKeyOf(t, 0xA1)

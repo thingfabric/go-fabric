@@ -74,9 +74,8 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 		}
 		for i := range recs {
 			idx := recs[i].FabricIndex
-			// A host call (concept v15 K1): the removal runs entered, so
-			// a request's values on ctx take no share in it; the wait
-			// above keeps the caller's cancellation.
+			// A host call: the removal runs entered, so a request's values on ctx
+			// take no share in it; the wait above keeps the caller's cancellation.
 			if err := n.root.OperationalCredentials.RemoveFabric(hostcall.Enter(ctx), idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
 				errs = append(errs, fmt.Errorf("node: factory reset: remove fabric %d: %w", idx, err))
 			}
@@ -87,8 +86,7 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 		if err != nil {
 			// The bridge did not stop: it still serves on the store, so
 			// nothing is erased or closed under it. The node stays
-			// stoppable; a later FactoryReset or Stop finishes the work
-			// (review II, R2-P1-rw-03).
+			// stoppable; a later FactoryReset or Stop finishes the work.
 			return errors.Join(append(errs, err)...)
 		}
 	}
@@ -129,7 +127,7 @@ func (n *Node) eraseStores(ctx context.Context) error {
 	// A scrub that did not finish (store.ErrScrubIncomplete) follows a
 	// committed erase: the rows are gone, so the fresh UniqueID is pinned
 	// as after a complete one, and the error says only the bytes may
-	// remain (review II, R2-P1-dr-rest-02).
+	// remain.
 	eraseErr := st.Erase(ctx)
 	if eraseErr != nil {
 		errs = append(errs, fmt.Errorf("node: factory reset: erase the store: %w", eraseErr))

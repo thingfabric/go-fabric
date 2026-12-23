@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestEventCursorAtTheTopOfTheRange holds R2-C2-wire-2351: a node that
-// reports event number 2^64-1 raises the persisted cursor to it (as any
-// higher number), and the next node's bootstrap read and default
-// subscription ask from that number, not from 0 — the cursor + 1
-// saturates instead of wrapping. (A sustained subscription's own
-// re-subscription raises its filter in client/interaction, sustained.go,
-// outside this test.)
+// TestEventCursorAtTheTopOfTheRange: a node that reports event number
+// 2^64-1 raises the persisted cursor to it (as any higher number), and
+// the next node's bootstrap read and default subscription ask from that
+// number, not from 0 — the cursor + 1 saturates instead of wrapping. (A
+// sustained subscription's own re-subscription raises its filter in
+// client/interaction, sustained.go, outside this test.)
 func TestEventCursorAtTheTopOfTheRange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

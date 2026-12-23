@@ -20,8 +20,7 @@ import (
 // here never answers its Sigma1 — while an update of another fabric
 // leaves it running. connectedhomeip aborts a pending establishment on the
 // updated fabric in either role (src/protocols/secure_channel/CASESession.cpp:507,
-// :560, :454-464 at 043d5633). Review II, R2-P6-sec-2412, owner decision
-// 233.
+// :560, :454-464 at 043d5633).
 func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

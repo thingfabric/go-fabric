@@ -30,17 +30,17 @@ import (
 
 // selfAnchored is the device kit's TrustAnchors port on jcm.SelfAnchored:
 // the site's fabrics are self-minted, so the vendor id is anchored at the
-// commissioner's own root, an explicit opt-in (owner decisions 190 and
-// 235). The verification's ctx carries that root to it.
+// commissioner's own root, an explicit opt-in. The verification's ctx
+// carries that root to it.
 type selfAnchored struct{}
 
 func (selfAnchored) LookupTrustAnchor(ctx context.Context, vendorID datatype.VendorID, subjectKeyID []byte) ([]byte, error) {
 	return jcm.SelfAnchored(ctx, vendorID, subjectKeyID)
 }
 
-// The node's CommissionerReach (brief 27-B §7): an administrator of the kit
-// whose declaration names no reach announces itself to another one, whose
-// node reads the announcer back over its own client stack — the
+// The node's CommissionerReach: an administrator of the kit whose
+// declaration names no reach announces itself to another one, whose node
+// reads the announcer back over its own client stack — the
 // AdministratorFabricIndex, Fabrics, TrustedRootCertificates and NOCs —
 // and has it sign the Vendor ID Verification, as connectedhomeip's
 // JCMCommissionee does over the invoking session (JCMCommissionee.cpp:

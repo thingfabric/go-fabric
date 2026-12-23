@@ -195,8 +195,7 @@ func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 // WildcardPathFlags survive the persisted round trip and reach the
 // restored subscription, so a re-established subscription skips what the
 // controller asked it to skip; its WildcardFilterConfigurationVersion is
-// not kept, as the matter.js record keeps none (review II,
-// R2-P6-store-0501).
+// not kept, as the matter.js record keeps none.
 func TestPeerSubscription_KeepsWildcardPathFlags(t *testing.T) {
 	t.Parallel()
 	in := samplePeerSubscription()
@@ -231,7 +230,7 @@ func TestPeerSubscription_KeepsWildcardPathFlags(t *testing.T) {
 
 // TestRestore_BoundsThePersistedSendInterval: a persisted send interval
 // is held to the bounds a derived one keeps — at most maxSendInterval, at
-// least the floor and the granted minimum (review II, R2-P6-store-0518).
+// least the floor and the granted minimum.
 func TestRestore_BoundsThePersistedSendInterval(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

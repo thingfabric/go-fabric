@@ -34,7 +34,7 @@ func (s *replaceFailingExtStore) ReplaceACL(ctx context.Context, fabric datatype
 
 // wantStoreFailure fails t unless err answers FAILURE and still reaches
 // errHostBusy through errors.Is: the host's status in the store's error
-// does not reach the wire (review II, R2-P6-err-1027).
+// does not reach the wire.
 func wantStoreFailure(t *testing.T, what string, err error) {
 	t.Helper()
 	if got := specserver.StatusOf(err); got != contract.StatusFailure {
@@ -46,8 +46,8 @@ func wantStoreFailure(t *testing.T, what string, err error) {
 }
 
 // Every AccessControl write whose store fails answers FAILURE, whatever
-// the store's error carries (review II, R2-P6-err-1027; chip
-// access-control-cluster.cpp:376-401 at 043d5633).
+// the store's error carries (chip access-control-cluster.cpp:376-401 at
+// 043d5633).
 func TestACLStoreHostStatusIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})

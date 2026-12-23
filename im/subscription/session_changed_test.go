@@ -46,8 +46,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 
 // TestSessionSubscriptionsChangedHookOnRestore: a former subscription
 // restored on a session after a restart is a subscription added on it —
-// the hook fires for it as for one Subscribe admits (review II,
-// R2-P2-sess-08).
+// the hook fires for it as for one Subscribe admits.
 func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})

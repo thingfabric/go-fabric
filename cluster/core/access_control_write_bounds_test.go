@@ -22,8 +22,8 @@ import (
 // reserved endpoint 0xFFFF, aclIsValidClusterID, aclIsValidDeviceTypeID).
 // Each id sits on one side of one bound — the last accepted value and the
 // first refused one — so moving a bound by one, or dropping one clause of
-// a compound check, flips a row (R2-P5-tmut-08). The ranges are the ones
-// the functions' comments derive from matter.js ClusterId / DeviceTypeId /
+// a compound check, flips a row. The ranges are the ones the functions'
+// comments derive from matter.js ClusterId / DeviceTypeId /
 // EndpointNumber; TestAccessControl_TargetClusterAndDeviceTypeValidity
 // holds the coarse shape.
 func TestACLWriteRejectsInvalidTargetIDs(t *testing.T) {
@@ -95,7 +95,7 @@ func extensionList(t *testing.T, n int) []byte {
 // refuses as well. The shape rows each break one clause of the
 // validator: the leading list type, the trailing end-of-container, and
 // the member depth that keeps an anonymous member at the list's top
-// level from hiding behind a tagged one (R2-P5-tmut-08).
+// level from hiding behind a tagged one.
 func TestACLExtensionDataBounds(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

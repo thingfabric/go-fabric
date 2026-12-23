@@ -174,8 +174,7 @@ func assembleTwice(t *testing.T, s endpoint.Store, key endpoint.SourceKey) (boot
 }
 
 // lamp is an OnOffLight source: the assembler refuses a Spec with no
-// Source, Measurement or PowerSource, which would serve nothing
-// (R2-C2-err-0453, decision 528).
+// Source, Measurement or PowerSource, which would serve nothing.
 type lamp struct{ onoff *onoff.Server }
 
 func (lamp) MatterDeviceType() datatype.DeviceTypeID { return 0x0100 }

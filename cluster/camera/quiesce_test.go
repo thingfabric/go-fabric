@@ -23,7 +23,7 @@ var _ contract.Lifecycle = (*camera.PushTransport)(nil)
 // deadline, as EvseServer re-arms its own; one that passed while the
 // server was out fires at once. Before, the package had no
 // MatterClose and the timer deallocated through the port after the
-// server was gone (review II, R2-P6-conc-1606, N-clumisc-4).
+// server was gone.
 func TestPushTransportQuiesceStopsTheExpiry(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_000_000, 0))
@@ -77,11 +77,10 @@ func TestPushTransportRemountAfterTheDeadlineExpiresAtOnce(t *testing.T) {
 	}
 }
 
-// TestPushAllocateAfterQuiesceArmsNoTimer (R2-P6-conc-1606 follow-on): an
-// allocation in flight across MatterClose — here one that commits after
-// it — keeps its expiry deadline but arms no timer; SetEndpoint arms it
-// for the time left. Before, commitAllocation armed the expiry on the
-// quiesced server.
+// TestPushAllocateAfterQuiesceArmsNoTimer: an allocation in flight across
+// MatterClose — here one that commits after it — keeps its expiry
+// deadline but arms no timer; SetEndpoint arms it for the time left.
+// Before, commitAllocation armed the expiry on the quiesced server.
 func TestPushAllocateAfterQuiesceArmsNoTimer(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_000_000, 0))

@@ -100,11 +100,10 @@ func (r failSafeRig) commissioningComplete(ctx context.Context, t *testing.T, id
 }
 
 // TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails pins core2
-// item 1a on the row (owner decision 36): CommissioningComplete does not
-// answer success while the fabric row stays pending. When its commit
-// fails, it answers
-// FAILURE (a store error, as the terms commit's) with the fail-safe still
-// armed; a restart then rolls the fabric back, and a retried
+// item 1a on the row: CommissioningComplete does not answer success while
+// the fabric row stays pending. When its commit fails, it answers FAILURE
+// (a store error, as the terms commit's) with the fail-safe still armed;
+// a restart then rolls the fabric back, and a retried
 // CommissioningComplete over a healthy store commits it — every outcome
 // consistent with the answer the commissioner got.
 func TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails(t *testing.T) {
@@ -222,12 +221,12 @@ func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	_ = r.gc.Close(ctx)
 }
 
-// TestGencomm_AGroupSubjectHoldsNoFailSafe pins A-4 of the PR 2 review: a
-// group subject on the fail-safe's fabric neither commits the
-// commissioning — CommissioningComplete answers InvalidAuthentication and
-// the row stays pending — nor arms, disarms or matches the fail-safe. The
-// IM gate keeps a group from these commands on the wire (they need
-// Administer); this holds for a host that calls the server directly.
+// TestGencomm_AGroupSubjectHoldsNoFailSafe: a group subject on the
+// fail-safe's fabric neither commits the commissioning —
+// CommissioningComplete answers InvalidAuthentication and the row stays
+// pending — nor arms, disarms or matches the fail-safe. The IM gate keeps
+// a group from these commands on the wire (they need Administer); this
+// holds for a host that calls the server directly.
 func TestGencomm_AGroupSubjectHoldsNoFailSafe(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

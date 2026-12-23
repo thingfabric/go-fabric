@@ -212,7 +212,7 @@ func (id Identifier) matches(d *Device) bool {
 		// received (CommissionableMdnsScanner.ts:534 at effbe2151);
 		// connectedhomeip resolves the instance name and compares DNS
 		// names case-insensitively (src/lib/dnssd/wire/QName.cpp:141 at
-		// 043d5633) (review II, R2-P6-par-2152).
+		// 043d5633).
 		return strings.EqualFold(d.InstanceID, id.instanceID)
 	case identifyLongDiscriminator:
 		return d.D == id.long
@@ -332,7 +332,7 @@ func (w *waiter) notify(d *Device) {
 // length; a forgotten device announced again is delivered again. The
 // cache holds no more records than this (maxCachedRecords), and a device
 // takes several, so every device the cache can hold at one time stays
-// remembered. This module's own bound (review II, R3-bound-3552).
+// remembered. This module's own bound.
 const maxSeenInstances = maxCachedRecords
 
 // instanceSet is the instance ids a search has delivered, at most
@@ -425,8 +425,7 @@ func (s *Scanner) armCleanup() {
 // maxSeenInstances: a device is queued as the waiter records its instance,
 // so a full queue holds the last maxSeenInstances instances recorded, the
 // device an overflow drops is the one the waiter forgets at the same push,
-// and its next announcement is delivered again. This module's own bound (review II, R3-bound-3552,
-// owner decision 573).
+// and its next announcement is delivered again. This module's own bound.
 const maxQueuedDeliveries = maxSeenInstances
 
 // deliveryQueue hands devices from the cache's turns to a search's goroutine.
@@ -491,8 +490,7 @@ func (s *Scanner) FindCommissionable(ctx context.Context, id Identifier, found f
 
 // find is [Scanner.FindCommissionable]; with keep false it returns no
 // device, keeping none of those it delivers to found — the search of
-// [IPTransport], which runs until it is stopped and needs only found
-// (review II, R3-bound-3552).
+// [IPTransport], which runs until it is stopped and needs only found.
 func (s *Scanner) find(ctx context.Context, id Identifier, found func(Device), keep bool) ([]Device, error) {
 	q := &deliveryQueue{signal: make(chan struct{}, 1), logger: s.names.logger}
 	cancelled := make(chan struct{})
@@ -798,7 +796,7 @@ func (s *Scanner) changed(in *instance, ch Changes) {
 // a name created and then skipped at the bound would hold no record, no
 // observer and no solicitation, and nothing would delete it, so a flood
 // of PTRs to fresh instance names would grow the cache's names outside
-// maxCachedRecords (review II, R2-C2-bound-2151).
+// maxCachedRecords.
 func (s *Scanner) followPointers(nm *Name) {
 	for _, r := range nm.records.values() {
 		if r.Type != mdns.DNSTypePTR || strings.HasPrefix(r.PTR, "_") {

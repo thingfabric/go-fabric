@@ -28,8 +28,7 @@ import (
 func newTestPeripheral(t *testing.T) (*peripheral, *fakeBus) {
 	t.Helper()
 	b := newFakeBus()
-	// The retry pause in milliseconds (R5-test-5505): the retry tests run
-	// on it.
+	// The retry pause in milliseconds: the retry tests run on it.
 	p, err := newPeripheral(t.Context(), b, testAdapter, peripheralConfig{pause: 10 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
@@ -926,8 +925,8 @@ func TestPeripheralAcquiredSignalsInOrder(t *testing.T) {
 // its outcome unknown — bluetoothd may complete it. The peripheral then
 // unregisters before it unexports, so it does not believe nothing is
 // registered while BlueZ holds the path, and the next registration starts
-// clean (review II, R2-P1-drv-03; whether bluetoothd does complete such a
-// registration is not verified).
+// clean (whether bluetoothd does complete such a registration is not
+// verified).
 func TestPeripheralRegistrationWithoutAReply(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	data := btp.EncodeAdvertisementData(3840, 0xFFF1, 0x8001, false, false)
@@ -963,7 +962,7 @@ func TestPeripheralRegistrationWithoutAReply(t *testing.T) {
 
 // TestNewPeripheralIsBounded: the construction read of BlueZ's objects is
 // bounded by peripheralTimeout as every call the peripheral makes on its
-// own (review II, R2-P1-drv-07).
+// own.
 func TestNewPeripheralIsBounded(t *testing.T) {
 	b := newFakeBus()
 	b.failWith(methodGetManaged, errHang)
@@ -987,8 +986,8 @@ func TestNewPeripheralIsBounded(t *testing.T) {
 // TestPeripheralC1ReaderEndClosesItsSocket: when C1's reader ends while
 // bluetoothd's end is still open — os.File reads a zero-length packet as
 // io.EOF — the peripheral closes its end, so bluetoothd sees the hang-up
-// instead of writing into a socket nobody reads (review II, R2-P1-drv-04;
-// whether bluetoothd forwards an empty C1 write is not verified).
+// instead of writing into a socket nobody reads (whether bluetoothd
+// forwards an empty C1 write is not verified).
 func TestPeripheralC1ReaderEndClosesItsSocket(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	a := &acceptedConn{}
@@ -1014,8 +1013,7 @@ func TestPeripheralC1ReaderEndClosesItsSocket(t *testing.T) {
 // peripheral — godbus runs method calls on goroutines of their own,
 // signals in order on its dispatch loop — is not left as the accepted
 // central: the peripheral reads Device1.Connected after it took the
-// central in and ends the connection when it is false (review II,
-// R2-P1-drv-05).
+// central in and ends the connection when it is false.
 func TestPeripheralCentralGoneBeforeItsAcquire(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	a := &acceptedConn{}
@@ -1047,8 +1045,7 @@ func TestPeripheralCentralGoneBeforeItsAcquire(t *testing.T) {
 // TestPeripheralFailedUnregisterKeepsTheRegistration: an
 // UnregisterAdvertisement or UnregisterApplication that fails keeps the
 // registration, its objects and the owed unregister; the next Advertise,
-// StopAdvertising or RegisterService retries it before anything else (review II,
-// R2-P6-err-2012).
+// StopAdvertising or RegisterService retries it before anything else.
 func TestPeripheralFailedUnregisterKeepsTheRegistration(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	ctx := context.Background()
@@ -1145,7 +1142,7 @@ func TestPeripheralFailedUnregisterKeepsTheRegistration(t *testing.T) {
 
 // TestPeripheralStopDuringAdvertise: a StopAdvertising while the first
 // Advertise's registration is in flight is not overtaken by it — nothing
-// is registered after both returned (review II, R2-P6-conc-2013).
+// is registered after both returned.
 func TestPeripheralStopDuringAdvertise(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	release := b.hold(ifaceAdvertising + ".RegisterAdvertisement")
@@ -1177,7 +1174,7 @@ func TestPeripheralStopDuringAdvertise(t *testing.T) {
 // TestPeripheralServesBluetoothdOnly: the exported methods answer the
 // owner of org.bluez only; another caller is refused with NotPermitted and
 // creates no connection, completes no indication and drops no
-// advertisement (review II, R2-P6-sec-2014).
+// advertisement.
 func TestPeripheralServesBluetoothdOnly(t *testing.T) {
 	p, b := newTestPeripheral(t)
 	a := &acceptedConn{}
@@ -1295,7 +1292,7 @@ func TestPeripheralServesBluetoothdOnly(t *testing.T) {
 
 // TestPeripheralLateConfirmationOfAnAbandonedIndication: the confirmation
 // of an indication whose Indicate gave up is counted against it, not taken
-// for the next indication's (review II, R2-P6-fsm-2015).
+// for the next indication's.
 func TestPeripheralLateConfirmationOfAnAbandonedIndication(t *testing.T) {
 	for _, via := range []string{"socket", "Confirm"} {
 		t.Run(via, func(t *testing.T) {

@@ -225,8 +225,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		acldef.ChangeTypeRemoved,
 	}
 	// LatestValue is the entry written, or for a removal the entry removed
-	// (R2-P5-tmut-18: the selection of the entry by change type was held
-	// by nothing).
+	// (the selection of the entry by change type was held by nothing).
 	wantLatest := [][]byte{data, other, other}
 	if len(got) != len(wantChangeTypes) {
 		t.Fatalf("expected %d emitted events, got %d", len(wantChangeTypes), len(got))

@@ -54,10 +54,10 @@ func (r *supersessionRegistry) DescriptorFor(id datatype.SessionID) (SessionDesc
 }
 
 // TestSessionSupersededGuards: Bridge.SessionSuperseded, as a host without
-// node wires it (decision 350), closes what it moved onto a newer session
-// that closed before the move ran — its close hook may have run first —
-// and moves nothing onto a session of another subject, which only a
-// re-allocated id could name (Fable post-read P2b-B, F2 and F3).
+// node wires it, closes what it moved onto a newer session that closed
+// before the move ran — its close hook may have run first — and moves
+// nothing onto a session of another subject, which only a re-allocated id
+// could name.
 func TestSessionSupersededGuards(t *testing.T) {
 	t.Parallel()
 	const former, newer uint16 = 50, 51
@@ -104,9 +104,9 @@ func TestSessionSupersededGuards(t *testing.T) {
 			}
 		})
 	})
-	// F-b25ed960-42: a newer session the lookup still holds is judged, not
-	// waved through. matter.js supersedes only with a CASE session of the
-	// same peer that has equal CATs (supersedes,
+	// A newer session the lookup still holds is judged, not waved through.
+	// matter.js supersedes only with a CASE session of the same peer that
+	// has equal CATs (supersedes,
 	// packages/protocol/src/session/SessionManager.ts:1242-1250 at
 	// effbe2151), so a held newer session that resolves to no fabric, to
 	// node 0 or to PASE takes nothing.

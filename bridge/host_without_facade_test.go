@@ -154,7 +154,7 @@ func (r *hostRig) commissioner(t *testing.T, fabricID datatype.FabricID) *bridge
 // names the closed session on closed (without blocking: a full channel
 // drops it) — the event the test waits on instead of polling the
 // Manager. The rig stays on a kernel socket: bridgetest.Dial reaches the
-// bridge over one (#654, decision 6).
+// bridge over one (#654).
 type signallingRegistry struct {
 	*operational.Manager
 	closed chan uint16

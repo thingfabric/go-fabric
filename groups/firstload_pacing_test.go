@@ -18,7 +18,7 @@ import (
 // datagrams costs one store call per interval — the same 1 s doubling
 // pacing an owed reload has — each datagram refused with the load's
 // error; Load does not wait, and a recovered store loads at the next due
-// attempt (review II, R2-P7-sec-04).
+// attempt.
 func TestFirstLoadIsPacedOnTheReceivePath(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -103,7 +103,7 @@ func TestFirstLoadIsPacedOnTheReceivePath(t *testing.T) {
 // the store at once while the group datagrams are paced — each of its
 // failures is a store call, and after the store recovered inside the
 // interval it loads at once, where a datagram is still refused without a
-// store call (owner decision 279).
+// store call.
 func TestFirstLoadPacingIsTheDatagramsOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -201,8 +201,7 @@ func TestFirstLoadDoesNotCacheACallersContextError(t *testing.T) {
 
 // TestFirstLoadBackoffStepsOncePerInterval: authenticated failures inside
 // one interval refresh the error but step the backoff once — a burst of
-// reads does not drive the datagrams' retry to the maximum (review II,
-// Fable round 2, note 2a).
+// reads does not drive the datagrams' retry to the maximum.
 func TestFirstLoadBackoffStepsOncePerInterval(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

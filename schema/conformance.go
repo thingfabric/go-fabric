@@ -9,7 +9,7 @@ import "slices"
 
 // ConformanceOp is the node type of a [Conformance]: matter.js's node type
 // verbatim. The generator states every node of the snapshot as one of
-// these constants and fails on a node type it does not know (#125).
+// these constants and fails on a node type it does not know.
 type ConformanceOp string
 
 // Conformance node types.

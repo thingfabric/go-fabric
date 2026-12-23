@@ -20,12 +20,11 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestEventInThePrimingReportIsNotReportedAgain (review II,
-// R2-P1-req2-03): an event fired after the subscription was admitted and
-// before its priming report read the log goes out in the priming report;
-// the SubscribeResponse hands the report's last event number to the
-// subscription, and the first report after the priming does not carry
-// the event again.
+// TestEventInThePrimingReportIsNotReportedAgain: an event fired after
+// the subscription was admitted and before its priming report read the
+// log goes out in the priming report; the SubscribeResponse hands the
+// report's last event number to the subscription, and the first report
+// after the priming does not carry the event again.
 func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -76,15 +75,14 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	})
 }
 
-// TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain
-// (review II, R2-P1-dr-req-06): the re-establishment of a former
-// subscription after a restart ends its priming as a SubscribeRequest's
-// does — an event fired after the subscription was restored and before its
-// priming report read the log goes out in the priming report and is not
-// reported again by the engine afterwards. matter.js runs the same
-// activation on this path (establishFormerSubscription,
-// InteractionServer.ts:857 at effbe2151: :911 sendInitialReport, then :916
-// subscription.activate()).
+// TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain:
+// the re-establishment of a former subscription after a restart ends its
+// priming as a SubscribeRequest's does — an event fired after the
+// subscription was restored and before its priming report read the log
+// goes out in the priming report and is not reported again by the engine
+// afterwards. matter.js runs the same activation on this path
+// (establishFormerSubscription, InteractionServer.ts:857 at effbe2151:
+// :911 sendInitialReport, then :916 subscription.activate()).
 func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

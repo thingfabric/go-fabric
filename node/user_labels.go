@@ -82,9 +82,8 @@ func (u *userLabelSync) release(endpointKeys []string) {
 // endpoint without a stable key, and a server that is a value that cannot
 // be compared,
 // keep the list in memory only. A store
-// that fails a restore read fails the topology (review II,
-// R2-P6-store-2403): the servers restored before it are kept with the
-// ones the node met already, and none is released.
+// that fails a restore read fails the topology: the servers restored before it
+// are kept with the ones the node met already, and none is released.
 func (n *Node) persistUserLabels(ctx context.Context, t *endpoint.Topology) error {
 	n.userLabels.mu.Lock()
 	defer n.userLabels.mu.Unlock()

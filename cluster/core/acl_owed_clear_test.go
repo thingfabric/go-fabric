@@ -47,12 +47,12 @@ func failedDrop(t *testing.T, st *p7ExtStore, ac *core.AccessControl) {
 	st.setErr = nil
 }
 
-// TestDropFabricOwesAFailedClearOfAHeldExtension (R2-C2-store-1004): a
-// drop of a fabric whose Extension memory held, whose clear of the stored
-// setting fails, keeps the owed clear — the next drop, a new fabric's
-// default admin entry at the index, or that fabric's Extension write
-// clears it — so a fabric commissioned onto the reused index does not
-// load the removed fabric's Extension as its own at the next start.
+// TestDropFabricOwesAFailedClearOfAHeldExtension: a drop of a fabric
+// whose Extension memory held, whose clear of the stored setting fails,
+// keeps the owed clear — the next drop, a new fabric's default admin
+// entry at the index, or that fabric's Extension write clears it — so a
+// fabric commissioned onto the reused index does not load the removed
+// fabric's Extension as its own at the next start.
 func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 	t.Parallel()
 	const key = "access_control.extension.2"

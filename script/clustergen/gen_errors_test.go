@@ -46,20 +46,18 @@ func TestGenerateRejects(t *testing.T) {
 		{"bad anonymous field", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"struct","metatype":"object","fields":[{"id":0,"name":"F","metatype":"weird"}]}}],"commands":[],"events":[]}`, "unsupported metatype"},
 		{"bad named struct field", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"S","metatype":"object"}}],"commands":[],"events":[],"datatypes":[{"name":"S","metatype":"object","fields":[{"id":0,"name":"F","metatype":"weird"}]}]}`, "unsupported metatype"},
 		// A bound the runtime could not compute is no expression that
-		// admits every value (R2-P0-par-B05).
+		// admits every value.
 		{"unknown bound node", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint8","metatype":"integer","primitive":"uint8","constraint":{"text":"max sqrt(4)","max":{"type":"sqrt","args":[4]}}}}],"commands":[],"events":[]}`, `unknown bound node type "sqrt"`},
 		{"unknown bound node in a struct field", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"S","type":"struct","metatype":"object","primitive":"struct","fields":[{"id":0,"name":"F","type":"uint8","metatype":"integer","primitive":"uint8","constraint":{"text":"min ?","min":{"type":"-","lhs":1}}}]}]}`, `without its operands`},
-		// A form the generator does not render is refused, not dropped
-		// (wizard-6b §2 gen Q1): a stated default it cannot carry
-		// (R2-P6-par-2703), a privilege letter (R2-P6-acl-2704), an event
-		// priority (R2-P6-par-2705), a non-reference "in"
-		// (R2-P6-par-2706), a named response no payload answers
-		// (R2-P6-par-2715), a feature without a bit (R2-P6-par-2714).
+		// A form the generator does not render is refused, not dropped: a
+		// stated default it cannot carry, a privilege letter, an event
+		// priority, a non-reference "in", a named response no payload answers,
+		// a feature without a bit.
 		{"struct default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"struct","metatype":"object","fields":[],"default":{"type":"properties","properties":{"a":1}}}}],"commands":[],"events":[]}`, `default {"type":"properties"`},
 		{"none default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint8","metatype":"integer","primitive":"uint8","default":{"type":"none"}}}],"commands":[],"events":[]}`, `default {"type":"none"}`},
 		{"unscaled unit default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"int16","metatype":"integer","primitive":"int16","default":{"type":"celsius","value":26}}}],"commands":[],"events":[]}`, `default {"type":"celsius"`},
-		// An access letter the generator does not know (#40): dropped, the
-		// element would read as unstated access or fabric-unaware.
+		// An access letter the generator does not know: dropped, the element
+		// would read as unstated access or fabric-unaware.
 		{"unknown rw", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"bool","metatype":"boolean","access":{"rw":"Q"}}}],"commands":[],"events":[]}`, `access rw "Q"`},
 		{"unknown fabric", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"bool","metatype":"boolean","access":{"rw":"R","fabric":"Z"}}}],"commands":[],"events":[]}`, `access fabric "Z"`},
 		{"unknown default", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint8","metatype":"integer","primitive":"uint8","default":{"type":"x"}}}],"commands":[],"events":[]}`, `default {"type":"x"}`},
@@ -68,7 +66,7 @@ func TestGenerateRejects(t *testing.T) {
 		// element: the extractor writes a bigint as its decimal string
 		// (script/extract-from-matter-js.ts jsonable), and rendered as a Go
 		// string it would never compare equal to the number the runtime
-		// holds (N6b-gen-1, R5).
+		// holds.
 		{"string default on an integer attribute", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"uint64","metatype":"integer","primitive":"uint64","default":"18446744073709551615"}}],"commands":[],"events":[]}`, `A: attribute X: default "18446744073709551615" on numeric type "uint64"`},
 		{"string default on an enum attribute", `{"id":1,"name":"A","attributes":[{"id":0,"name":"X","effective":{"type":"enum8","metatype":"enum","primitive":"uint8","default":"0"}}],"commands":[],"events":[]}`, `A: attribute X: default "0" on numeric type "enum8"`},
 		{"string default in a struct field", `{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"datatypes":[{"name":"S","type":"struct","metatype":"object","primitive":"struct","fields":[{"id":0,"name":"F","type":"int64","metatype":"integer","primitive":"int64","default":"-9007199254740993"}]}]}`, `A: struct S: field F: default "-9007199254740993" on numeric type "int64"`},
@@ -228,7 +226,7 @@ func TestParseSnapshot(t *testing.T) {
 
 // TestEmitWritesNothingWhenAClusterFails: a run whose second cluster fails
 // to generate leaves the output directory untouched — the first cluster's
-// package is not written either (R2-P6-err-2709).
+// package is not written either.
 func TestEmitWritesNothingWhenAClusterFails(t *testing.T) {
 	t.Parallel()
 	s, err := parseSnapshot([]byte(`{"matter":{"revision":"1.6.1","sourceCommit":"0123456789"},"clusters":[
@@ -252,8 +250,7 @@ func TestEmitWritesNothingWhenAClusterFails(t *testing.T) {
 
 // TestSnapshotRefusesAFeatureWithoutABit: a feature without a bit would
 // decode as bit 0 and render as the Feature constant 1 << 0; the snapshot
-// is refused instead (R2-P6-par-2714, as devicegen and the schema
-// generator refuse it).
+// is refused instead (as devicegen and the schema generator refuse it).
 func TestSnapshotRefusesAFeatureWithoutABit(t *testing.T) {
 	t.Parallel()
 	_, err := parseSnapshot([]byte(`{"clusters":[{"id":1,"name":"A","attributes":[],"commands":[],"events":[],"features":[{"name":"F","effective":{"title":"T"}}]}]}`))
@@ -264,8 +261,8 @@ func TestSnapshotRefusesAFeatureWithoutABit(t *testing.T) {
 
 // TestTableMergeRefusesADuplicate: a cluster named in two port or host
 // tables is a panic at start, not the later file's entry winning
-// silently (R2-P6-err-2716). The init functions merge through these
-// helpers, so the committed tables are held by every test run.
+// silently. The init functions merge through these helpers, so the
+// committed tables are held by every test run.
 func TestTableMergeRefusesADuplicate(t *testing.T) {
 	t.Parallel()
 	refused := func(name string, f func()) {
@@ -299,11 +296,10 @@ func TestTableMergeRefusesADuplicate(t *testing.T) {
 // one (docs/guides/ports.md). A generated port doc that says an error
 // "answers FAILURE" without naming that rule tells a host a specific
 // status cannot be answered; the doc states the rule as the camera ports
-// do: "an error answers its status, FAILURE without one"
-// (R2-P6-doc-2750). "answers" and "FAILURE" may stand apart ("answers the
-// command or write FAILURE", the ThreadNetworkStore doc the first form of
-// the check missed); the Oven port states the rule as "an error wrapping
-// an IM status answers it".
+// do: "an error answers its status, FAILURE without one". "answers" and
+// "FAILURE" may stand apart ("answers the command or write FAILURE", the
+// ThreadNetworkStore doc the first form of the check missed); the Oven
+// port states the rule as "an error wrapping an IM status answers it".
 // answersFailure finds a sentence that says an error answers FAILURE.
 var answersFailure = regexp.MustCompile(`answers[^.]*FAILURE`)
 

@@ -10,9 +10,8 @@
 // Beside them stand the two access enums every layer names: [Privilege], the
 // level an access control entry grants and an element requires, and
 // [AuthMode], how a subject was authenticated. Each has one type in the
-// module (#33), here because the schema tables in the foundation layer, the
-// store and the contract all name it and only this package lies below all
-// three.
+// module, here because the schema tables in the foundation layer, the store and
+// the contract all name it and only this package lies below all three.
 //
 // The identifier types mirror matter.js packages/types/src/datatype, where
 // each of them is a branded number or bigint with its own TLV schema: the Go

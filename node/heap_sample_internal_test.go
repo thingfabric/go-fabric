@@ -10,10 +10,9 @@ import (
 	"time"
 )
 
-// TestHeapReadOncePerSample (review II, R2-P6-bound-2453): the heap
-// attributes read within heapSampleAge of each other share one
-// runtime.ReadMemStats, which stops the world; a read after it reads
-// again.
+// TestHeapReadOncePerSample: the heap attributes read within
+// heapSampleAge of each other share one runtime.ReadMemStats, which
+// stops the world; a read after it reads again.
 func TestHeapReadOncePerSample(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)

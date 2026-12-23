@@ -45,7 +45,7 @@ func (crowdedScanDriver) ConnectNetwork(context.Context, []byte, []byte) (status
 // 15 results of some 60 bytes each;
 // WifiScanResponse.cpp:65-69 stops encoding there), for an undirected and
 // a directed scan alike, and keeps the strongest signals, those without a
-// known RSSI last (review II, R2-P3-net-04).
+// known RSSI last.
 func TestScanNetworksResponseIsBounded(t *testing.T) {
 	t.Parallel()
 	const chipMax = 15

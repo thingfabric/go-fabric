@@ -173,10 +173,10 @@ func (s sessionTable) DescriptorFor(id datatype.SessionID) (SessionDescriptor, b
 }
 
 // TestPeerSessionAddressIsPerFabric holds the fabric filter of
-// PeerSessionAddress (R2-P6-test-0814): one controller node id on two
-// fabrics is two peers, so each fabric's Check-In address is its own
-// session's; a fabric the bridge holds no session on answers nil; and a
-// session whose address is not recorded hides no other session's.
+// PeerSessionAddress: one controller node id on two fabrics is two
+// peers, so each fabric's Check-In address is its own session's; a
+// fabric the bridge holds no session on answers nil; and a session
+// whose address is not recorded hides no other session's.
 func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	t.Parallel()
 	const node = 0x1122_3344
@@ -215,7 +215,7 @@ func (emptyResolver) ResolveOperational(context.Context, [8]byte, datatype.NodeI
 }
 
 // TestResolveOperationalAddressEmptyAnswer: a resolver that finds nothing
-// and reports no error leaves the address nil (R2-P6-test-0815).
+// and reports no error leaves the address nil.
 func TestResolveOperationalAddressEmptyAnswer(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -230,7 +230,7 @@ func TestResolveOperationalAddressEmptyAnswer(t *testing.T) {
 // TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates: a subscription on a
 // PASE session is no active subscriber for Check-In suppression even when
 // its session resolves to the fabric, and two subscriptions of one session
-// count once (R2-P6-test-0815).
+// count once.
 func TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

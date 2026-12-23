@@ -6,8 +6,7 @@ package bridge
 // A failed ongoing report owes the subscriber the same data again: matter.js
 // packages/node/src/node/server/ServerSubscription.ts:566-581 puts the
 // attribute filter back and restores #outstandingEventsMinNumber while
-// #sendUpdateErrorCounter <= 2 (review 2026-11 W2-conc-01). A report that
-// carried both owes both again (review II, W2-conc-04).
+// #sendUpdateErrorCounter <= 2. A report that carried both owes both again.
 
 import (
 	"context"
@@ -88,7 +87,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.m.OnAttributeChanged(attrPath)
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.paths) != 2 {
@@ -107,7 +106,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.b.EmitEvent(context.Background(), 1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.events) != 2 {
@@ -129,8 +128,8 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
-			// What the failed retry owes again, read through a flush.
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's What the failed retry owes
+			// again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
 			spyFlush(r.m, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
@@ -334,7 +333,7 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 		for failed := 1; failed <= 3; failed++ {
 			if failed > 1 {
 				// The failed update's data is owed, not due: a change starts
-				// the next update, which carries it (F-db021da0-3).
+				// the next update, which carries it.
 				r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 			}
 			r.pending(t)
@@ -358,7 +357,7 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 // returns, which is after the peer's StatusResponse to the report
 // (packages/protocol/src/interaction/InteractionMessenger.ts:852-859,
 // waitForSuccess at :858). The report's acknowledgement alone delivers
-// nothing (F-db021da0-36).
+// nothing.
 func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -368,7 +367,7 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 			r.pending(t)
 			r.exhaust()
 			// The failed update's data is owed, not due: a change starts
-			// the next update (F-db021da0-3).
+			// the next update.
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
 		counter := r.pending(t)

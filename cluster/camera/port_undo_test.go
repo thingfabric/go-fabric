@@ -86,14 +86,14 @@ func (u *undoZones) RemoveZone(ctx context.Context, id uint16) error {
 	return u.mockZones.RemoveZone(ctx, id)
 }
 
-// TestRefusedCommitUndoesThePortsAllocation (R2-C2-err-1602, decision 534):
-// at every site where the port creates something before the table stores
-// it — the three stream allocations and the zone create — a refused
-// commit undoes it at the port before the command answers FAILURE, so no
-// stream or zone runs on that the table does not hold and no controller
-// could end. The standing guard of the class for AvStream and Zones; the
-// Provider and PushTransport sites are TestProviderEndsTheSessionItCouldNotStore
-// and TestPushDeallocatesTheConnectionItCouldNotStore.
+// TestRefusedCommitUndoesThePortsAllocation: at every site where the port
+// creates something before the table stores it — the three stream allocations
+// and the zone create — a refused commit undoes it at the port before the
+// command answers FAILURE, so no stream or zone runs on that the table does not
+// hold and no controller could end. The standing guard of the class for AvStream
+// and Zones; the Provider and PushTransport sites are
+// TestProviderEndsTheSessionItCouldNotStore and
+// TestPushDeallocatesTheConnectionItCouldNotStore.
 func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 	t.Parallel()
 	streams := []struct {
@@ -152,10 +152,10 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 	})
 }
 
-// TestRefusedNarrowingKeepsTheReusedStream (R2-C2-err-1602, decision 534):
-// a stream the port reuses is one the table already holds, and a
-// controller can still deallocate it; a narrowing whose commit is refused
-// answers FAILURE and does not deallocate it.
+// TestRefusedNarrowingKeepsTheReusedStream: a stream the port reuses is
+// one the table already holds, and a controller can still deallocate it; a
+// narrowing whose commit is refused answers FAILURE and does not
+// deallocate it.
 func TestRefusedNarrowingKeepsTheReusedStream(t *testing.T) {
 	t.Parallel()
 	a, u := newUndoAvStream(t)

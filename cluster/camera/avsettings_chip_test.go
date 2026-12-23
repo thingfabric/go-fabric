@@ -424,7 +424,7 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 	})
 	t.Run("a restored preset holds the next id", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) {
-			// Tilt and Zoom are mandatory with MTILT and MZOOM (R2-P6-par-1304).
+			// Tilt and Zoom are mandatory with MTILT and MZOOM.
 			cfg.MptzPresets = []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(5)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
 		})
 		if id := a.NextPresetID(); id != 2 {
@@ -449,9 +449,9 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 
 func ptr[T any](v T) *T { return &v }
 
-// TestAvSettingsHostSettersReturnTheirRefusal holds review finding #15:
-// an input a host setter cannot serve is its error, and changes nothing —
-// a position without its feature, a stream the camera does not know.
+// TestAvSettingsHostSettersReturnTheirRefusal: an input a host setter
+// cannot serve is its error, and changes nothing — a position without its
+// feature, a stream the camera does not know.
 func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.Features = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan })
@@ -483,12 +483,12 @@ func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
 	}
 }
 
-// TestUpdateStreamDecidesFoundInTheEdit holds the review of finding #15:
-// UpdateMoveCapableVideoStream decides whether the stream is known inside
-// the edit, as RemoveMoveCapableVideoStream does, so against a concurrent
-// removal it answers nil (it set the viewport) or ErrStreamNotFound (the
-// stream was gone) and never sets a removed stream. The race itself is not
-// forced; the test runs the two against each other under -race.
+// TestUpdateStreamDecidesFoundInTheEdit: UpdateMoveCapableVideoStream
+// decides whether the stream is known inside the edit, as
+// RemoveMoveCapableVideoStream does, so against a concurrent removal it
+// answers nil (it set the viewport) or ErrStreamNotFound (the stream was
+// gone) and never sets a removed stream. The race itself is not forced;
+// the test runs the two against each other under -race.
 func TestUpdateStreamDecidesFoundInTheEdit(t *testing.T) {
 	t.Parallel()
 	a := newAvSettings(t)

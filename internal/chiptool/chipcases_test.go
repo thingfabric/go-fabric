@@ -97,9 +97,8 @@ type chipCase struct {
 // The harness image's Python controller with chip's WebRTC bindings, and
 // the test descriptor the image's generate-test-descriptor writes when it
 // runs with it (internal/chiptool/image/Dockerfile, stage pywebrtc and the
-// last RUN; review II, decisions 644 and 647). The base image's descriptor
-// skips every case file that imports matter.webrtc, because its
-// controller has none.
+// last RUN). The base image's descriptor skips every case file that
+// imports matter.webrtc, because its controller has none.
 const (
 	webrtcPython     = "/opt/matter-webrtc/bin/python3"
 	webrtcDescriptor = "/lib/test-descriptor-webrtc.json"
@@ -133,8 +132,8 @@ func loadChipCases(ctx context.Context, h *harness) (map[string][]chipCase, erro
 	if err != nil {
 		return nil, err
 	}
-	// An image without the WebRTC controller (every image before decision
-	// 644's) has no WebRTC descriptor: its cases stay as they are.
+	// An image without the WebRTC controller (an earlier image) has no
+	// WebRTC descriptor: its cases stay as they are.
 	webrtc, err := h.exec(ctx, "sh", "-c", "if [ -e "+webrtcDescriptor+" ]; then cat "+webrtcDescriptor+"; fi")
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w\n%s", webrtcDescriptor, err, webrtc)
@@ -230,10 +229,10 @@ func parseChipCases(raw []byte) (map[string][]chipCase, error) {
 // firstRun picks the run a multi-run Python case keeps: the one with the
 // lowest number of the descriptor's run<N> names, which is run1 where the
 // case has one. A case CHIP's CI runs only in later runs keeps the first of
-// those (decision 648 of review II: TC_SWTCH.py at chip 6170af84 names
-// test_TC_SWTCH_2_3 and _2_4 in run2 and run3 only, :40-63, and keeping
-// run1 alone dropped both). The numbers are read from the names, not from
-// the members' order in the descriptor.
+// those (TC_SWTCH.py at chip 6170af84 names test_TC_SWTCH_2_3 and _2_4 in
+// run2 and run3 only, :40-63, and keeping run1 alone dropped both). The
+// numbers are read from the names, not from the members' order in the
+// descriptor.
 func firstRun(members []descriptorNode) (descriptorNode, bool) {
 	best, bestN := descriptorNode{}, -1
 	for _, run := range members {

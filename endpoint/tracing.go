@@ -14,14 +14,14 @@ import (
 )
 
 // SetTracer wires the port the dispatcher reports its cluster calls to
-// ([contract.Tracer], concept v16 §E): one span around each cluster
-// server's handler of an invoked command ([contract.SpanClusterInvoke])
-// and each written attribute ([contract.SpanClusterWrite]). The span is
-// the child of the span the request's context carries, and the server
-// runs under the context carrying it, so a host callback the server
-// reaches — an OnChanged observer, a command handler — sees it as its
-// parent. Passing nil detaches it; without one nothing is traced, at the
-// cost of a nil check.
+// ([contract.Tracer]): one span around each cluster server's handler of
+// an invoked command ([contract.SpanClusterInvoke]) and each written
+// attribute ([contract.SpanClusterWrite]). The span is the child of the
+// span the request's context carries, and the server runs under the
+// context carrying it, so a host callback the server reaches — an
+// OnChanged observer, a command handler — sees it as its parent. Passing
+// nil detaches it; without one nothing is traced, at the cost of a nil
+// check.
 //
 // Tracing is observation only: the dispatcher answers the same statuses
 // with a tracer and without. The bridge sets its own tracer on every
@@ -127,7 +127,7 @@ func matterWriteTraced(ctx context.Context, tr tracing.Port, srv contract.Cluste
 // clusterSpanStatus is the status a cluster call's error answers
 // ([classifyError]): Success without one. A cluster span fails only on
 // FAILURE — a handler error that names no status of its own, or names
-// FAILURE (concept v16 §E); a status the handler names for the requester
+// FAILURE; a status the handler names for the requester
 // (ConstraintError, InvalidCommand …) is the span's matter.status alone.
 func clusterSpanStatus(err error) contract.Status {
 	status, _, _ := classifyError(err)

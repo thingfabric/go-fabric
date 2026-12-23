@@ -53,7 +53,7 @@ func TestFabricHasSessionForPeer(t *testing.T) {
 }
 
 // TestPeerIndexDropsClosedSessions: the supersession check's peer index
-// forgets a session as it leaves the table (F-b25ed960-41).
+// forgets a session as it leaves the table.
 func TestPeerIndexDropsClosedSessions(t *testing.T) {
 	t.Parallel()
 	m, _ := newEstablishingManager(t)

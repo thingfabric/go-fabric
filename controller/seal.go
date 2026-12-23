@@ -28,9 +28,9 @@ var (
 
 // NewAESGCMSealer returns the module's stdlib sealer for [Config].Sealer
 // and [Reseal] — AES-256-GCM under key, which must be 32 bytes. It is
-// store.NewAESGCMSealer, for a host that imports the facade only
-// (decision 551). The key is the host's: generated once (crypto/rand) and
-// kept outside the database (docs/security.md, "Sealing at rest").
+// store.NewAESGCMSealer, for a host that imports the facade only. The key
+// is the host's: generated once (crypto/rand) and kept outside the
+// database (docs/security.md, "Sealing at rest").
 func NewAESGCMSealer(key []byte) (*AESGCMSealer, error) {
 	return store.NewAESGCMSealer(key)
 }

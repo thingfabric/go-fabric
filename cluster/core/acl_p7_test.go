@@ -22,7 +22,7 @@ import (
 // A change of fabric 2 signalled under fabric 1's request context while a
 // batch is open (GroupKeyManagement reloads every stale fabric with the
 // context of the command that runs it): fabric 2's AuxiliaryAccessUpdated
-// names no node, never fabric 1's administrator (review II, R2-P7-acl-01).
+// names no node, never fabric 1's administrator.
 func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -79,7 +79,7 @@ func (s *p7ExtStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error)
 
 // The stored Extension of a fabric whose setting could not be read at
 // construction is cleared by the fabric's drop, so a later construction
-// does not load it again (review II, R2-P7-acl-03).
+// does not load it again.
 func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	t.Parallel()
 	key := "access_control.extension.2"
@@ -110,8 +110,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 }
 
 // A drop whose clear of an unread Extension fails keeps the record that
-// the setting is unread, so the next drop clears it (review II,
-// R2-P7-acl-03, the Fable diff read of phase 7).
+// the setting is unread, so the next drop clears it.
 func TestDropFabricRetriesAFailedClearOfAnUnreadExtension(t *testing.T) {
 	t.Parallel()
 	key := "access_control.extension.2"
@@ -137,7 +136,7 @@ func TestDropFabricRetriesAFailedClearOfAnUnreadExtension(t *testing.T) {
 
 // An Extension write while the fabric listing fails is refused with
 // FAILURE and stores nothing: a fabric whose existence cannot be confirmed
-// counts as gone (review II, R2-P7-acl-02).
+// counts as gone.
 func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	t.Parallel()
 	st := &p7ExtStore{

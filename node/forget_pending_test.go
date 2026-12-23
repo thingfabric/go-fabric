@@ -16,11 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestForgetLeftHalfDoneIsFinishedAtTheNextNew (review II,
-// R2-P6-store-2406): a Forget whose erasure of the values the store
-// refuses is left half done — its number freed, its values kept, which a
-// later Add of the key would restore; the next New on the store finishes
-// that forget before the host adds anything.
+// TestForgetLeftHalfDoneIsFinishedAtTheNextNew: a Forget whose erasure
+// of the values the store refuses is left half done — its number freed,
+// its values kept, which a later Add of the key would restore; the next
+// New on the store finishes that forget before the host adds anything.
 func TestForgetLeftHalfDoneIsFinishedAtTheNextNew(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -78,11 +77,10 @@ func TestForgetLeftHalfDoneIsFinishedAtTheNextNew(t *testing.T) {
 	}
 }
 
-// TestReAddedKeyOutlivesItsUnfinishedForget (review II, R2-P6-store-2406,
-// coordinator decision on facade Q3): a key forgotten — the erasure left
-// half done by the store — and then added again in the same run is the
-// new device's: the next New does not finish that forget over it, and
-// what the new device stored survives the restart.
+// TestReAddedKeyOutlivesItsUnfinishedForget: a key forgotten — the
+// erasure left half done by the store — and then added again in the same
+// run is the new device's: the next New does not finish that forget over
+// it, and what the new device stored survives the restart.
 func TestReAddedKeyOutlivesItsUnfinishedForget(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

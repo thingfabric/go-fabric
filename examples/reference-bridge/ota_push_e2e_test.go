@@ -24,7 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// TestOTAPushToTheReferenceDaemon is the proof of brief CM §1.4: the
+// TestOTAPushToTheReferenceDaemon is the end-to-end proof of the OTA push: the
 // controller's OTA push (controller.Config.OTA — what the reference
 // controller's "ota serve --announce" runs, examples/reference-controller/cli)
 // updates the reference daemon's node — its composition (nodeConfig) with

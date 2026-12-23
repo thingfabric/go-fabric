@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package main implements the Ahead-of-matter.js marker check (issue #274,
-// brief CN, `make ahead-check`).
+// `make ahead-check`).
 //
 // The *Ahead of matter.js* register at the head of notes/parity/by_design.md
 // lists the behaviour this module implements where matter.js implements none
@@ -65,8 +65,7 @@
 // elements and compares FeatureMap and the four lists; every declared row
 // must measure yes. It holds the column against the declarations in both
 // directions: a "yes" row without a declaration, a declaration that is no
-// "yes" row, and a "no" row with a declaration each fail (ADR 0030,
-// concept v11 C.4).
+// "yes" row, and a "no" row with a declaration each fail (ADR 0030).
 //
 // # Exit status
 //
@@ -183,8 +182,8 @@ func run(out, errOut io.Writer, root, matterDir, pin, ref string) int {
 // report checks the rows through show and returns the exit status. A read
 // that fails for any reason but a path absent at the revision — a lazy blob
 // fetch of CI's blobless clone that failed, a broken repository — is exit
-// 2, "could not run", not a finding (R2-P6-err-2812): a failed fetch read as
-// "caught up?" or "the row is wrong".
+// 2, "could not run", not a finding: a failed fetch read as "caught up?" or
+// "the row is wrong".
 func report(out, errOut io.Writer, rows []row, allow map[string]bool, caught map[string]caughtUp, show showFunc, pin, ref revision) int {
 	var readErr error
 	recording := func(sha, path string) (string, error) {

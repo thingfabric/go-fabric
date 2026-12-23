@@ -17,12 +17,11 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 )
 
-// TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed is
-// R2-P3-pase-04 (R2-P2-rr-dev-08): once the host blocks commissioning, no
-// commissioning goes on — the PASE sessions close and the fail-safe armed
-// over PASE expires — whether or not a window is still open: a window's
-// timer ends the window, not the PASE session a commissioner holds or its
-// fail-safe.
+// TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed:
+// once the host blocks commissioning, no commissioning goes on — the PASE
+// sessions close and the fail-safe armed over PASE expires — whether or
+// not a window is still open: a window's timer ends the window, not the
+// PASE session a commissioner holds or its fail-safe.
 func TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))

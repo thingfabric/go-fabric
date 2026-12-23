@@ -78,10 +78,10 @@ func TestSnapshotStoreUnderWriteLoad(t *testing.T) {
 	// a writer saving without a pause, snapshots without a gap — kept the
 	// rollback-journal file's lock taken almost without a break; on a
 	// loaded machine the commissioning's writes then waited past the busy
-	// timeout, a wall-clock wait under which the site's fake clock moved on
-	// (review C-M): a test of the scheduler, not of the claim that a
-	// snapshot fails no write. In turns, each write of the load waits for
-	// one snapshot or one save at most.
+	// timeout, a wall-clock wait under which the site's fake clock moved
+	// on: a test of the scheduler, not of the claim that a snapshot fails
+	// no write. In turns, each write of the load waits for one snapshot or
+	// one save at most.
 	const maxSnaps = 12
 	wg.Add(2)
 	go func() { // the snapshots

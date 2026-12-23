@@ -82,8 +82,7 @@ func TestRegistryCloseBesideATurn(t *testing.T) {
 // TestRegistryInstanceCap: the instances the registry watches are capped
 // at maxInstances; a new instance past it evicts the instance without a
 // valid xa watched first, then the oldest entry with its instances, and
-// the tombstones of evicted instances stay within the cap too (review II,
-// R2-P6-bound-2026).
+// the tombstones of evicted instances stay within the cap too.
 func TestRegistryInstanceCap(t *testing.T) {
 	t.Parallel()
 	r, stub, _ := newTestRegistry(t)
@@ -119,7 +118,7 @@ func TestRegistryInstanceCap(t *testing.T) {
 
 // TestRegistryCoalescesUpdates: while an observer is called, the
 // observations of a known instance queue one update with the latest
-// entry, not one each (review II, R2-P6-bound-2027).
+// entry, not one each.
 func TestRegistryCoalescesUpdates(t *testing.T) {
 	t.Parallel()
 	r, stub, _ := newTestRegistry(t)
@@ -162,7 +161,7 @@ func TestRegistryCoalescesUpdates(t *testing.T) {
 
 // TestRegistryCoalescesPerEntry: an update coalesces only with its own
 // entry's queued event; one queued for another border router is passed
-// over and the update queues behind it (review II, R2-P6-bound-2027).
+// over and the update queues behind it.
 func TestRegistryCoalescesPerEntry(t *testing.T) {
 	t.Parallel()
 	r, stub, _ := newTestRegistry(t)

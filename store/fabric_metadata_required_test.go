@@ -12,8 +12,8 @@ import (
 
 // AddFabric requires the matter_metadata table: its first statement writes
 // the counter row to take the write lock, so a database without the table
-// refuses the insert rather than falling back to a scan, as its doc states
-// (review II, R2-P7-sec-03).
+// refuses the insert rather than falling back to a scan, as its doc
+// states.
 func TestAddFabricRequiresTheMetadataTable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

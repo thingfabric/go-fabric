@@ -57,10 +57,9 @@ func tsCount(ids []datatype.EventID, id datatype.EventID) int {
 	return n
 }
 
-// TestTimeSyncStartReportsAnEmptyDSTList (decision A42,
-// notes/review/fact-w4-b6.md §A42): a start with feature TZ whose DST list
-// is empty after the load emits one DSTTableEmpty and no attribute report,
-// as chip's Startup clears a DST list that does not load
+// TestTimeSyncStartReportsAnEmptyDSTList: a start with feature TZ whose
+// DST list is empty after the load emits one DSTTableEmpty and no
+// attribute report, as chip's Startup clears a DST list that does not load
 // (TimeSynchronizationCluster.cpp:348-351 → ClearDSTOffset :826-832) —
 // which chip, storing no empty list, meets at every start without DST
 // offsets. Whether the node has UTC does not matter.
@@ -110,10 +109,9 @@ func TestTimeSyncStartReportsAnEmptyDSTList(t *testing.T) {
 	}
 }
 
-// TestTimeSyncStartEventOncePerStart (decision A42): a second MatterStart
-// while the server runs emits nothing; a start after MatterClose is a
-// start again and reports the still empty list, as chip's Startup does at
-// each start.
+// TestTimeSyncStartEventOncePerStart: a second MatterStart while the
+// server runs emits nothing; a start after MatterClose is a start again
+// and reports the still empty list, as chip's Startup does at each start.
 func TestTimeSyncStartEventOncePerStart(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -138,8 +136,8 @@ func TestTimeSyncStartEventOncePerStart(t *testing.T) {
 	}
 }
 
-// TestTimeSyncStartEventFirstOnFirstUse (decision A42): a server first
-// used by a command, without MatterStart, starts there — the start's
+// TestTimeSyncStartEventFirstOnFirstUse: a server first used by a
+// command, without MatterStart, starts there — the start's
 // DSTTableEmpty comes before the command's own event.
 func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 	t.Parallel()
@@ -159,11 +157,10 @@ func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 	}
 }
 
-// TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad (decision A42): the
-// start reports a stored DST value that does not load as an empty list but
-// leaves it stored — chip deletes it (ClearDSTOffset TimeSynchronizationCluster.cpp:829); here the next
-// start reads it as empty again and reports it again, which is what chip's
-// next start does with the key gone, and SetDSTOffset replaces it.
+// TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad: the start reports a stored DST value that does not
+// load as an empty list but leaves it stored — chip deletes it (ClearDSTOffset
+// TimeSynchronizationCluster.cpp:829); here the next start reads it as empty again and reports it
+// again, which is what chip's next start does with the key gone, and SetDSTOffset replaces it.
 func TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad(t *testing.T) {
 	t.Parallel()
 	st := &tsSettings{m: map[string]string{"timesync.dst_offset": "{"}}

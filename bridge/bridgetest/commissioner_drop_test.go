@@ -28,8 +28,7 @@ func (r *logRecorder) Logf(format string, args ...any) {
 // TestCommissionerLogsWhatItDrops: a session the device opened beyond the
 // unconsumed ones Accept holds, and a report beyond the unconsumed ones of
 // its session, are dropped with a log line — before, both went silently
-// and the test waited out Accept's or NextReport's timeout with no hint
-// (review II, R2-P6-test-0613).
+// and the test waited out Accept's or NextReport's timeout with no hint.
 func TestCommissionerLogsWhatItDrops(t *testing.T) {
 	t.Parallel()
 	rec := &logRecorder{TB: t}

@@ -78,7 +78,7 @@ func TestGenDiag_ReadRebootCount(t *testing.T) {
 		t.Fatal("RebootCount: ok=false")
 	}
 	// Unseeded, RebootCount is 0, as matter.js starts an unset count
-	// (GeneralDiagnosticsServer.ts:159-163 at effbe2151; W3-clucore-11).
+	// (GeneralDiagnosticsServer.ts:159-163 at effbe2151).
 	if v.(uint16) != 0 {
 		t.Fatalf("RebootCount = %v, want 0", v)
 	}
@@ -383,8 +383,7 @@ func TestGenDiag_EmitBootReason_NoOpWhenEmitterNil(t *testing.T) {
 	if !strings.Contains(buf.String(), "matter.general_diagnostics.emit_bootreason_skipped") {
 		t.Fatalf("log = %q, want the skipped-emit record", buf.String())
 	}
-	// Nothing was held back for a later emitter (review II,
-	// R2-P5-tassert-05).
+	// Nothing was held back for a later emitter.
 	emitter := &fakeEmitter{}
 	g.SetMatterEventEmitter(emitter)
 	emitter.mu.Lock()

@@ -14,9 +14,9 @@ import (
 )
 
 // CASE key material is overwritten once it has served or the handshake has
-// failed (review II, W1-sec-05). These cases hold the very buffers — a
-// struct field's slice, or what secretHook sees just before the overwrite —
-// and read them afterwards. None is parallel: they replace secretHook.
+// failed. These cases hold the very buffers — a struct field's slice, or
+// what secretHook sees just before the overwrite — and read them
+// afterwards. None is parallel: they replace secretHook.
 
 // held is one buffer the hook saw: the slice itself and what it held.
 type held struct {

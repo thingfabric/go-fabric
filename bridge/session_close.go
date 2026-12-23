@@ -307,8 +307,7 @@ func (b *Bridge) handleSecureChannelStatusReport(rx inbound, payload []byte) err
 	// Every exchange the session carried dies with it, so any timed
 	// deadline it registered can never be consumed. [Bridge.SessionClosed]
 	// drops them again when the host's close hook reaches it; this call is
-	// the only drop for a host that does not wire that hook, so it stays
-	// (review II, N-sess-2).
+	// the only drop for a host that does not wire that hook, so it stays.
 	b.routing.dropSessionTimedDeadlines(rx.hdr.SessionID)
 	b.mu.RLock()
 	reg := b.sessionRegistry
@@ -407,8 +406,7 @@ func (b *Bridge) sendCloseSessionReport(sessionID datatype.SessionID, sess *chan
 	// that do not notify the peer fall back to the expiry sweep and to
 	// overwrite-on-reuse respectively. As on the inbound CloseSession,
 	// this drop stays beside the purge of [Bridge.SessionClosed]: a host
-	// that does not wire the registry's close hook to it has no other
-	// (review II, N-sess-2).
+	// that does not wire the registry's close hook to it has no other.
 	b.routing.dropSessionTimedDeadlines(sessionID)
 	// Deferred, not dropped here: this farewell still has to be routed
 	// on that address, and every exit path must release it.

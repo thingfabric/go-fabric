@@ -17,8 +17,7 @@ import (
 // TestProbeEndsAPeerThatKeepsChunking: a peer answering the probe's empty
 // read with report after report, each with more to come, holds the probe
 // — and its network slot — for at most probeMaxReportChunks reports; the
-// probe then fails and the slot is free again (review II,
-// R2-C2-bound-2159).
+// probe then fails and the slot is free again.
 func TestProbeEndsAPeerThatKeepsChunking(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -45,7 +45,7 @@ const (
 )
 
 // maxConcurrentDials bounds the connections one browse opens at once: the
-// number of instances is the LAN's to choose (R2-P6-bound-2009).
+// number of instances is the LAN's to choose.
 const maxConcurrentDials = 8
 
 // eachBounded runs f for every item, at most maxConcurrentDials at once,
@@ -144,7 +144,7 @@ type DiscoverOptions struct {
 	// _esphomelib._tcp on the LAN would become a proxy that carries this
 	// central's connections. On, each plaintext proxy found is logged as
 	// the warning ble.esphome.proxy_plaintext. A proxy given to
-	// NewCentral is used as given (R2-P6-sec-2001).
+	// NewCentral is used as given.
 	AllowPlaintext bool
 	// Rescan is how often the central browses again; 0 is DefaultRescan.
 	// It browses again on every proxy loss as well.
@@ -177,12 +177,12 @@ type candidate struct {
 }
 
 // maxDiscoveredProxies bounds the discovered proxy set: what a browse
-// returns is a LAN party's to say. R2-C2-bound-2003.
+// returns is a LAN party's to say.
 const maxDiscoveredProxies = 32
 
 // errNoAddress is an instance without a usable address. discovery.Names
 // returns none such (it returns resolved instances only); another Browser
-// may (R2-P6-err-2006).
+// may.
 var errNoAddress = errors.New("esphome: the instance has no address")
 
 // candidates browses for timeout and sorts the instances into devices to
@@ -314,11 +314,10 @@ func Discover(ctx context.Context, o Options) ([]Proxy, error) {
 		}
 		found[i], macs[i] = &Proxy{Addr: addr, Key: c.psk, Name: c.name}, a.mac
 	})
-	// One proxy per device, by the MAC its connection stated
-	// (R2-C2-bound-2003). The keyed connections are taken first: a MAC
-	// stated over the plaintext API identifies nothing, so a plaintext
-	// device that states a keyed device's MAC is the one left out, never
-	// the keyed one (R3-sec-3303).
+	// One proxy per device, by the MAC its connection stated. The keyed
+	// connections are taken first: a MAC stated over the plaintext API
+	// identifies nothing, so a plaintext device that states a keyed
+	// device's MAC is the one left out, never the keyed one.
 	keep := make([]bool, len(found))
 	seen := map[string]bool{}
 	for _, keyed := range []bool{true, false} {
@@ -467,8 +466,7 @@ type alias struct {
 // connection that identifies it to a newcomer: a MAC stated over the
 // plaintext API identifies nothing to a keyed newcomer, so a keyed
 // connection is the same device only as a keyed proxy of the set, a
-// plaintext one as any (review II, R3-sec-3303). c.setMu is held (before
-// p.mu, the lock order).
+// plaintext one as any. c.setMu is held (before p.mu, the lock order).
 func (c *Central) holdsDeviceLocked(mac string, keyed bool) bool {
 	if mac == "" {
 		return false
@@ -538,7 +536,7 @@ func (c *Central) join(ctx context.Context, cs []candidate) {
 		// for a device in the set is not a second proxy. Not refused for
 		// good — the name may be the device's new one once the old leaves —
 		// but remembered, so it is not dialled again while the device
-		// stays (R3-bound-3302).
+		// stays.
 		keyed := p.psk != nil
 		if c.holdsDeviceLocked(a.mac, keyed) {
 			c.aliases[cd.key] = alias{hash: cd.hash, mac: a.mac, keyed: keyed}
@@ -570,12 +568,11 @@ func (c *Central) refuse(cd candidate, err error) {
 
 // leave drops the discovered proxies no longer advertised that carry no
 // connection; one still connected stays until a browse misses it while
-// it is down. A refused name no longer advertised is forgotten
-// (R2-P6-bound-2009): it is refused again, at its config_hash, should it
-// come back. An alias is forgotten when its name is no longer advertised
-// or the device it named left the set (R3-bound-3302); one still
-// advertised whose device left is dialled at once: leave asks for the next
-// browse rather than leaving it to the Rescan (review II, R4-fsm-4305).
+// it is down. A refused name no longer advertised is forgotten: it is
+// refused again, at its config_hash, should it come back. An alias is
+// forgotten when its name is no longer advertised or the device it named
+// left the set; one still advertised whose device left is dialled at once:
+// leave asks for the next browse rather than leaving it to the Rescan.
 func (c *Central) leave(advertised map[string]bool) {
 	c.setMu.Lock()
 	for name := range c.skipped {

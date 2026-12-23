@@ -168,7 +168,7 @@ type providerSessions struct {
 
 	// recordMu orders the recording of an answered session against an end
 	// applied by identity, so a late end of an older session under the id
-	// cannot remove a newer one's records (review II, R2-P1-cam-b-02).
+	// cannot remove a newer one's records.
 	recordMu sync.Mutex
 
 	// mu guards the fields below. It is taken under recordMu, never the
@@ -176,11 +176,10 @@ type providerSessions struct {
 	mu      sync.Mutex
 	records map[sessionKey]sessionRecord
 	// closed, set under recordMu too: the Service's Close began; a new
-	// session answered from now on is ended, not registered (review II,
-	// R2-P2-stop-03). Every requestor upsert checks it under recordMu, so
-	// once close returned no entry is added and Close's end of the
-	// untracked entries sees every one added before (review II,
-	// R2-P6-conc-2201).
+	// session answered from now on is ended, not registered. Every
+	// requestor upsert checks it under recordMu, so once close returned no
+	// entry is added and Close's end of the untracked entries sees every
+	// one added before.
 	closed bool
 }
 
@@ -245,8 +244,7 @@ type sentOffer struct{ sdp string }
 
 // offerSent stores the SDP the camera's answer will be compared with, before
 // the offer is out. The returned function takes it back and puts the offer
-// before it in place again, unless a later one is stored by then (review II,
-// R2-P6-wire-2204).
+// before it in place again, unless a later one is stored by then.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/WebRtcCallbackBridge.ts:125-135
 // at 0bd06f2.
@@ -534,14 +532,14 @@ func (a *arrivedSession) learn(answer offerAnswer) {
 	defer a.p.recordMu.Unlock()
 	if a.p.isClosed() {
 		// Close began after the check above: the session is ended, as
-		// one answered after it (review II, R2-P6-conc-2201).
+		// one answered after it.
 		a.refused = true
 		return
 	}
 	k := sessionKey{a.t, a.id}
 	// A new session under the id starts unlisted: a mark an older session
-	// under it left would let a report built before this offer remove it
-	// (review II, R2-P6-store-2203). A re-offer keeps the mark.
+	// under it left would let a report built before this offer remove it. A
+	// re-offer keeps the mark.
 	a.p.change(k, func(r *sessionRecord) { r.owner, r.listed = life, false })
 	if a.offer.sdp != nil {
 		a.withdraw = a.p.offerSent(k, *a.offer.sdp)
@@ -611,15 +609,13 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, o offer) (offe
 		return offerAnswer{}, err
 	}
 	// The closed check and the upsert are one step against Close
-	// (recordMu): an entry added before Close began is one Close ends
-	// (review II, R2-P6-conc-2201).
+	// (recordMu): an entry added before Close began is one Close ends.
 	p.recordMu.Lock()
 	defer p.recordMu.Unlock()
 	if p.isClosed() {
 		// Answered once the service's Close began, as newSession's arrival
 		// refuses: the requestor gains no entry nothing would remove. A
-		// re-offer never ends a session (review II, rework of
-		// R2-P2-stop-03).
+		// re-offer never ends a session.
 		withdraw()
 		return offerAnswer{}, ErrClosed
 	}
@@ -635,8 +631,7 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, o offer) (offe
 }
 
 // untracked are the requestor's entries of this fabric that tracked does
-// not name: the sessions a host opened through the raw route (review II,
-// R2-P6-fsm-2202).
+// not name: the sessions a host opened through the raw route.
 func (p *providerSessions) untracked(tracked func(sessionKey) bool) []sessionKey {
 	var out []sessionKey
 	for _, s := range p.requestor.sessions() {
@@ -660,7 +655,7 @@ func (p *providerSessions) untracked(tracked func(sessionKey) bool) []sessionKey
 // (packages/ws-controller/src/camera/sessionRegistry.ts:414-432), and a report
 // takes a requestor entry away only through the registry's sessionVanished
 // (packages/ws-controller/src/controller/MatterController.ts:581-584) — a
-// divergence, the module's rule (review II, R2-P6-store-2203, decision 207).
+// divergence, the module's rule.
 func (p *providerSessions) reconcileUntracked(t target, present map[uint16]bool, tracked func(sessionKey) bool) {
 	for _, k := range p.unlisted(t, present, tracked) {
 		if p.dropListed(k) {
@@ -688,10 +683,9 @@ func (p *providerSessions) unlisted(t target, present map[uint16]bool, tracked f
 // dropListed drops a listed raw entry a report no longer lists, deciding
 // under recordMu: a session answered under the id since the mark was read
 // recorded itself under recordMu and started unlisted (learn), so it is
-// not dropped for the older session's absence (review II,
-// R2-C2-conc-2202). A session the registry took the id for since is its
-// own (ownedByOther); a raw entry has no owner. It reports whether the
-// entry was dropped.
+// not dropped for the older session's absence. A session the registry
+// took the id for since is its own (ownedByOther); a raw entry has no
+// owner. It reports whether the entry was dropped.
 func (p *providerSessions) dropListed(k sessionKey) bool {
 	p.recordMu.Lock()
 	defer p.recordMu.Unlock()

@@ -34,9 +34,9 @@ import "thingfabric.dev/go-fabric/datatype"
 // schema-side: generated from the effective access and quality of every
 // attribute of every cluster in parity/schema.json, an attribute a derived
 // cluster inherits included. It replaces a hand-written table of the
-// clusters this module served (review II, W3-clugen-05): outside that
-// table a read-only attribute's write reached the access-control gate, the
-// DataVersion check and the cluster server.
+// clusters this module served: outside that table a read-only attribute's
+// write reached the access-control gate, the DataVersion check and the
+// cluster server.
 
 // globalAttributeFirst and globalAttributeLast bound the global attribute
 // range: GeneratedCommandList (0xFFF8), AcceptedCommandList, EventList,

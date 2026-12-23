@@ -73,7 +73,7 @@ func (v AttributeValue) JSON() (json.RawMessage, error) {
 // (UNSUPPORTED_ENDPOINT, UNSUPPORTED_CLUSTER, UNSUPPORTED_ATTRIBUTE);
 // before [Node.Start] it is [ErrNotStarted]. After [Node.Stop] it reads
 // the topology the node served last, from servers no controller reaches
-// any more (review II, R2-P6-doc-2454).
+// any more.
 func (n *Node) ReadAttribute(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (AttributeValue, error) {
 	results, err := n.readServed(ctx, im.ConcreteAttributePath{
 		Endpoint: endpoint, Cluster: cluster, Attribute: attribute,

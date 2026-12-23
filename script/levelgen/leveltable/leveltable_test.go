@@ -50,7 +50,7 @@ func TestLoadOrdersAndChecks(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"1.4",   // matter.js v1 (012345678), method model`, "0x0230: 0x02", "features:         map[uint8]LevelSet{0: 0x03, 2: 0x02}", "revisions:        [MaxLevels]uint16{5, 6}",
-		// A command id keyed by its direction (owner decision 227).
+		// A command id keyed by its direction.
 		"requestCommands:  map[datatype.CommandID]LevelSet{0x00: 0x03, 0x01: 0x02}", "responseCommands: map[datatype.CommandID]LevelSet{0x02: 0x02}",
 	} {
 		if !bytes.Contains(src, []byte(want)) {
@@ -102,8 +102,7 @@ func TestLoadOrdersAndChecks(t *testing.T) {
 		t.Error("splice without markers")
 	}
 	// A doc that ends at the end marker, without a newline, yields the
-	// block through the marker instead of slicing past the end
-	// (R2-P6-err-2712).
+	// block through the marker instead of slicing past the end.
 	if b, ok := Block([]byte(DocBegin + "\nx\n" + DocEnd)); !ok || string(b) != DocBegin+"\nx\n"+DocEnd {
 		t.Errorf("Block of a doc ending at the marker = %q, %v", b, ok)
 	}
@@ -149,8 +148,8 @@ func TestLoadRejects(t *testing.T) {
 	if _, err := LoadPin(filepath.Join(dir, "bad.json")); err == nil {
 		t.Error("LoadPin of bad JSON")
 	}
-	// A level file in the merged format of before owner decision 227 is
-	// refused, not read as a cluster without commands (R2-P6-par-2713).
+	// A level file in the earlier, merged format is refused, not read as a
+	// cluster without commands.
 	legacy := t.TempDir()
 	write(t, legacy, "1.4.json", strings.Replace(levelA, `"requestCommands":[0],"responseCommands":[]`, `"commands":[0]`, 1))
 	if _, err := Load(legacy); err == nil || !strings.Contains(err.Error(), "without their direction") {
@@ -162,7 +161,7 @@ func TestLoadRejects(t *testing.T) {
 		t.Errorf("LoadPin of a command without a direction: %v", err)
 	}
 	// A pin feature without a bit, or with one the 32-bit FeatureMap
-	// cannot carry, is refused rather than skipped (R2-P6-par-2714).
+	// cannot carry, is refused rather than skipped.
 	for name, feature := range map[string]string{"nobit": `{"name":"F"}`, "bit32": `{"name":"F","bit":32}`} {
 		write(t, dir, name+".json", `{"matter":{"revision":"1.4.2"},"deviceTypes":[],"clusters":[{"id":6,"name":"C","features":[`+feature+`]}]}`)
 		if _, err := LoadPin(filepath.Join(dir, name+".json")); err == nil || !strings.Contains(err.Error(), "C.F") {

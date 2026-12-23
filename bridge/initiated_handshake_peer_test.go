@@ -79,7 +79,7 @@ func responderDatagram(counter datatype.MessageCounter, destNodeID datatype.Node
 // a response by the destination node id it carries
 // (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151),
 // and the exchange inside that session (:397-400); the responder side has
-// the same rule ([HandshakeKey], review II R2-P3-lan-dev-01).
+// the same rule ([HandshakeKey]).
 func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -120,12 +120,12 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 }
 
 // TestCASEInitiatorRefusesAFailureStatusReport holds the success test of a
-// CASE initiator (R2-P6-fsm-0818): only the triple (general Success, Secure
-// Channel, SessionEstablishmentSuccess) is success. statusReportSuccess,
-// the check after Sigma3, answers ErrCaseRejected for any report off it —
-// a general failure with protocol code 0, another protocol's code 0, a
-// Secure Channel failure code under general Success — and a handshake
-// that gets such a report in place of its Sigma2 ends with ErrCaseRejected.
+// CASE initiator: only the triple (general Success, Secure Channel,
+// SessionEstablishmentSuccess) is success. statusReportSuccess, the check
+// after Sigma3, answers ErrCaseRejected for any report off it — a general
+// failure with protocol code 0, another protocol's code 0, a Secure Channel
+// failure code under general Success — and a handshake that gets such a
+// report in place of its Sigma2 ends with ErrCaseRejected.
 func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 	t.Parallel()
 	if err := statusReportSuccess(secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)); err != nil {

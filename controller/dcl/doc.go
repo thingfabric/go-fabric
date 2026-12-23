@@ -10,10 +10,9 @@
 //
 // The ledger client itself — [dcl.Client], the OTA answers [dcl.OTAVersions],
 // the vendor information and the trust store's [dcl.Store] — moved to the
-// role-neutral package thingfabric.dev/go-fabric/dcl (review II,
-// R3-api-3780, decision 553); the CRL download and the GitHub fallback
-// reach its guarded download client through internal/dclseam
-// (decision 577).
+// role-neutral package thingfabric.dev/go-fabric/dcl; the CRL download and
+// the GitHub fallback reach its guarded download client through
+// internal/dclseam.
 //
 // Privacy: nothing in this package reaches the network unless the host
 // constructs a [dcl.Client] and hands it over. With one, the ledger learns

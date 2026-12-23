@@ -15,7 +15,7 @@ import (
 
 // stakeInstall is one of the installs that take a [Stake]; the table below
 // runs every case against each, so an install added beside them that
-// trusts the bare id has a row to join (N3-findev-1).
+// trusts the bare id has a row to join.
 type stakeInstall struct {
 	name    string
 	install func(m *Manager, s Stake, peerNodeID datatype.NodeID, keys sigma.SessionKeys) (*Entry, error)
@@ -72,9 +72,8 @@ func fillAndTakeOver(t *testing.T, m *Manager) (lost, taker Stake) {
 	return lost, taker
 }
 
-// TestOpenWithAStakeThatLostItsIDInstallsNothing (review II, N3-findev-1;
-// the PASE install, decision 159):
-// an install that takes a stake registers its session only while the stake
+// TestOpenWithAStakeThatLostItsIDInstallsNothing (the PASE install): an
+// install that takes a stake registers its session only while the stake
 // still holds its id. A stake an allocation at a full table took over, one
 // released, one the reaper reclaimed, one already installed and the zero
 // Stake are refused with ErrStakeLost, and the id's holder — the other

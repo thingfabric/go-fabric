@@ -65,9 +65,8 @@ type WaterHeaterManagementServer struct {
 
 	// op serialises Boost and CancelBoost, their host calls included, so
 	// a cancel's end cannot overwrite a boost another session started
-	// while the cancel was at the host (R2-C2-conc-1604). A one-slot
-	// channel, so that a waiter is durably blocked for a testing/synctest
-	// bubble.
+	// while the cancel was at the host. A one-slot channel, so that a
+	// waiter is durably blocked for a testing/synctest bubble.
 	op chan struct{}
 	// mu serialises the BoostState transitions and their events; it is
 	// never held across a host call.
@@ -441,14 +440,14 @@ func (s *WaterHeaterManagementServer) SetAttributes(ctx context.Context, patch s
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] WaterHeaterManagementServer wraps, whose lifecycle a type assertion on WaterHeaterManagementServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *WaterHeaterManagementServer) MatterStart(ctx context.Context) error {
 	return s.srv.MatterStart(ctx)
 }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] WaterHeaterManagementServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *WaterHeaterManagementServer) MatterClose(ctx context.Context) error {
 	return s.srv.MatterClose(ctx)
 }

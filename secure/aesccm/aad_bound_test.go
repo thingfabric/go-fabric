@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// TestSealAndOpenRefuseAnAADBeyondTheTwoByteLengthForm holds
-// R2-P6-bound-0112: the CBC-MAC encodes the additional data's length in
-// the 2-byte form only, which covers fewer than 0xFF00 bytes (RFC 3610
-// §2.2). Seal and Open refuse an AAD of 0xFF00 bytes or more instead of
-// truncating its length prefix; Open's refusal is an authentication
-// failure. One byte below the bound is the control: it seals and opens.
+// TestSealAndOpenRefuseAnAADBeyondTheTwoByteLengthForm: the CBC-MAC
+// encodes the additional data's length in the 2-byte form only, which
+// covers fewer than 0xFF00 bytes (RFC 3610 §2.2). Seal and Open refuse
+// an AAD of 0xFF00 bytes or more instead of truncating its length
+// prefix; Open's refusal is an authentication failure. One byte below
+// the bound is the control: it seals and opens.
 func TestSealAndOpenRefuseAnAADBeyondTheTwoByteLengthForm(t *testing.T) {
 	t.Parallel()
 	c, err := New(make([]byte, 16))

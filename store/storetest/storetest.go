@@ -125,7 +125,7 @@ var cases = []testCase{
 // and after Erase none of them is read back. The fabric-owned rows are read
 // again under a fabric added after the Erase, which takes index 1 again: a
 // store that dropped the fabric rows but kept what hangs off them would
-// hand the old fabric's keys to the new one (review II, R2-P5-tassert-13).
+// hand the old fabric's keys to the new one.
 func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	idx := addFabric(ctx, t, p, 1)
 	addFabric(ctx, t, p, 2)
@@ -763,7 +763,7 @@ func serverSubscriptionsCase(ctx context.Context, t *testing.T, p store.Port) {
 // not the subscription ids' — saves in one instant, ids descending — and a
 // save of an existing row makes it the most recent. The bridge's
 // re-establishment walks a peer's subscriptions newest first by this order
-// and re-saves them to restore it (review II, rework of R2-P2-sess-01).
+// and re-saves them to restore it.
 func serverSubscriptionsSaveOrder(ctx context.Context, t *testing.T, p store.Port) {
 	for _, id := range []byte{30, 20, 10} {
 		must(t, p.SaveServerSubscription(ctx, uint32(id), 1, 0x10, []byte{id}))
@@ -1260,7 +1260,7 @@ func copiesCase(ctx context.Context, t *testing.T, p store.Port) {
 }
 
 // copiesResumption: a resumption record written and read is copied both
-// ways — its id, its secret and its CATs (review II, port unit).
+// ways — its id, its secret and its CATs.
 func copiesResumption(ctx context.Context, t *testing.T, p store.Port, idx datatype.FabricIndex) {
 	res := resumptionRec(idx, 7, 1)
 	res.CASEAuthTags = []uint32{0x00010001}

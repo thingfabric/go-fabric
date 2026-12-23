@@ -14,7 +14,7 @@ import (
 // type it is — a ConcreteCommandPath when it names its endpoint, a
 // WildcardCommandPath when it does not — and one without its cluster or
 // its command is refused by the decoder, so no caller ever holds a path
-// that lacks them (review #104).
+// that lacks them.
 func TestCommandPathDecodesIntoItsType(t *testing.T) {
 	t.Parallel()
 	ib := func(fields ...[2]uint64) []byte {

@@ -17,8 +17,8 @@ type armedFailSafeW2B2a struct{}
 
 func (armedFailSafeW2B2a) FailSafeArmed() bool { return true }
 
-// TestBlockedOwnWindowConsultsNoFabricCounterW2B2a (C4,
-// commissioning_window.go OpenOwnWindow, the early check): an own window
+// TestBlockedOwnWindowConsultsNoFabricCounterW2B2a
+// (commissioning_window.go OpenOwnWindow, the early check): an own window
 // opened while commissioning is blocked is refused with
 // [ErrCommissioningBlocked] before the host's fabric counter is consulted.
 func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
@@ -38,8 +38,8 @@ func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
 	}
 }
 
-// TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a (C4,
-// commissioning_window.go OpenWindow, the early check): a blocked open
+// TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a
+// (commissioning_window.go OpenWindow, the early check): a blocked open
 // answers [ErrCommissioningBlocked] — FAILURE — even while a fail-safe is
 // armed (one armed over CASE outlives SetBlocked); Busy is only for a
 // window that cannot open for a commissioning in progress.
@@ -54,10 +54,10 @@ func TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a(t *testing.T) {
 	}
 }
 
-// TestWindowRefusalPrecedenceW2B2a (decision 688): every open of a
-// window refused for more than one reason answers the first of stopped >
-// blocked > busy — the order adminOpenRefusedLocked applies under the
-// lock holds for the early checks too.
+// TestWindowRefusalPrecedenceW2B2a: every open of a window refused for
+// more than one reason answers the first of stopped > blocked > busy —
+// the order adminOpenRefusedLocked applies under the lock holds for the
+// early checks too.
 func TestWindowRefusalPrecedenceW2B2a(t *testing.T) {
 	t.Parallel()
 	blockedErr := errors.New("attestation unavailable")

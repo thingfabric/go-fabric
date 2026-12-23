@@ -125,8 +125,8 @@ func FuzzParseAttCert(f *testing.F) {
 
 // FuzzDecodeCertSigningRequest: decodeCertSigningRequest, over the
 // NOCSRElements bytes of a CSRResponse, decodes or returns an error and
-// never panics (moved from controller/commissioner with pin-lift unit
-// P2-D, as ValidateNOCSR decodes the elements now).
+// never panics (moved from controller/commissioner, as ValidateNOCSR
+// decodes the elements now).
 func FuzzDecodeCertSigningRequest(f *testing.F) {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())

@@ -557,10 +557,10 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 	if len(results) != 7 {
 		t.Fatalf("want 7 results (2 cluster attrs + 5 Matter-1.3 globals, deduped, no EventList), got %d", len(results))
 	}
-	// In matter.js's order of OnOff's members (im.CompareAttributeIDs,
-	// review II, R2-P4-imread-12): ClusterRevision, FeatureMap, the
-	// cluster's own attributes, then the global lists — the order a
-	// matter.js node at db021da0 serves a wildcard read of OnOff in.
+	// In matter.js's order of OnOff's members (im.CompareAttributeIDs):
+	// ClusterRevision, FeatureMap, the cluster's own attributes, then the
+	// global lists — the order a matter.js node at db021da0 serves a
+	// wildcard read of OnOff in.
 	want := []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),
@@ -789,7 +789,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
 	// A path without an endpoint is an im.WildcardCommandPath, which
-	// Invoke does not take: it runs through InvokeAuthorized (review #104).
+	// Invoke does not take: it runs through InvokeAuthorized.
 
 	t.Run("endpoint not found returns UnsupportedEndpoint", func(t *testing.T) {
 		t.Parallel()
@@ -1081,8 +1081,8 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 
 // TestReadOneListedWithoutValueFails: a listed attribute that is not a
 // global and whose server answers (nil, false) is a failed read — FAILURE
-// (decision A34) — on a request and without one; an attribute the
-// description leaves out stays UNSUPPORTED_ATTRIBUTE, unread.
+// — on a request and without one; an attribute the description leaves out
+// stays UNSUPPORTED_ATTRIBUTE, unread.
 func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
@@ -1352,8 +1352,7 @@ func TestCurrentDataVersion_BridgedIgnoresInstanceTracker(t *testing.T) {
 // TestCurrentDataVersion_RootUsesInstanceTracker verifies root-endpoint
 // servers (persistent instances) keep their instance-hosted semantics
 // where they have a tracker of their own — its value, 0 included, is the
-// version — and that a server without one has the endpoint-held version
-// (review II, decision 46).
+// version — and that a server without one has the endpoint-held version.
 func TestCurrentDataVersion_RootUsesInstanceTracker(t *testing.T) {
 	t.Parallel()
 	noIface := &fakeServerFull{id: 0x0006}
@@ -1612,7 +1611,7 @@ func TestCommandListsReadAscending(t *testing.T) {
 		spec.AttrAcceptedCommandList:  {0x00, 0x02, 0x40},
 		spec.AttrGeneratedCommandList: {0x01, 0x05, 0x0B},
 	} {
-		// The synthesized list is typed (A6), one form per attribute.
+		// The synthesized list is typed, one form per attribute.
 		got, ok := synthesizeGlobalRead(srv, attr)
 		typed, isTyped := got.([]datatype.CommandID)
 		if !ok || !isTyped || !slices.Equal(typed, want) {

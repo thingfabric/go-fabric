@@ -299,8 +299,7 @@ func TestSustainedSubscriptionICD(t *testing.T) {
 				r.wantActive(true)
 				r.lose()
 				// Lost before it lasted the retry schedule's first interval:
-				// replaced after it, where matter.js replaces at once (review
-				// II, R2-P6-fsm-2110).
+				// replaced after it, where matter.js replaces at once.
 				r.advance(15 * time.Second)
 				r.wantAttempts(2)
 				if r.prov.probeCount() != 1 {
@@ -561,7 +560,7 @@ func TestSustainedSubscriptionICD(t *testing.T) {
 				w.SetRequiresAwait(false)
 				r.wantAttempts(2)
 				r.lose()
-				r.advance(15 * time.Second) // R2-P6-fsm-2110, as above
+				r.advance(15 * time.Second) // as above
 				r.wantAttempts(3)
 				if got := r.networks(); !slices.Equal(got, []bool{true, true, false}) {
 					t.Fatalf("priority %v", got)
@@ -593,8 +592,8 @@ func TestSustainedSubscriptionICD(t *testing.T) {
 				r.wantAttempts(1)
 				r.wantActive(true)
 				r.resetEmissions()
-				// IcdClient's order as one step (F-b25ed960-C6): the flip and
-				// the activity, with no recreate between them.
+				// IcdClient's order as one step: the flip and the activity, with no
+				// recreate between them.
 				w.SetOperatingMode(true, true)
 				r.wantAttempts(2)
 				if got := r.networks(); !got[1] || !r.sub.Active() || r.dips() {

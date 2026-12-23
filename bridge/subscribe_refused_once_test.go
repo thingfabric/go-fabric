@@ -15,10 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestRefusedReportIsClosedByItsWaiterOnly (review II, DR5b-c1-04): an
-// error status that answers a report whose reporter still waits is handed
-// to that reporter, which ends the subscription; the receive path does not
-// end it a second time.
+// TestRefusedReportIsClosedByItsWaiterOnly: an error status that answers a
+// report whose reporter still waits is handed to that reporter, which ends
+// the subscription; the receive path does not end it a second time.
 func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

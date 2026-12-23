@@ -70,11 +70,10 @@ func (b *pacedBrowser) until(ctx context.Context, cond func() bool) bool {
 	return true
 }
 
-// TestSameDeviceAliasesAreDialledOnce holds R3-bound-3302 (a regression of
-// R2-C2-bound-2003's fix): an alias found to be a device of the set is
-// remembered, so a rescan does not dial it again, and a remembered alias
-// takes no room — a second device announced after more aliases than the
-// room holds joins at a later browse.
+// TestSameDeviceAliasesAreDialledOnce: an alias found to be a device of
+// the set is remembered, so a rescan does not dial it again, and a
+// remembered alias takes no room — a second device announced after more
+// aliases than the room holds joins at a later browse.
 func TestSameDeviceAliasesAreDialledOnce(t *testing.T) {
 	const aliases = 40
 	x := fake(t, esphometest.Options{Name: "x", MAC: "AABBCCDDEE31", Key: testKey})
@@ -135,10 +134,9 @@ func (b *stagedBrowser) Browse(ctx context.Context, _ string) ([]discovery.Insta
 	return append(append([]discovery.Instance{}, b.first...), b.then...), nil
 }
 
-// TestPlaintextMACDoesNotShadowAKeyedProxy holds R3-sec-3303 (a regression
-// of R2-C2-bound-2003's fix): a MAC stated over the plaintext API
-// identifies nothing, so a plaintext device in the set that states a
-// keyed proxy's MAC does not keep the keyed proxy out.
+// TestPlaintextMACDoesNotShadowAKeyedProxy: a MAC stated over the
+// plaintext API identifies nothing, so a plaintext device in the set that
+// states a keyed proxy's MAC does not keep the keyed proxy out.
 func TestPlaintextMACDoesNotShadowAKeyedProxy(t *testing.T) {
 	hostile := fake(t, esphometest.Options{Name: "hostile", MAC: "AABBCCDDEE41"})
 	keyed := fake(t, esphometest.Options{Name: "keyed", MAC: "AABBCCDDEE41", Key: testKey})
@@ -168,9 +166,9 @@ func TestPlaintextMACDoesNotShadowAKeyedProxy(t *testing.T) {
 	}
 }
 
-// TestDiscoverPrefersTheKeyedEntry holds R3-sec-3303 for the one-shot
-// Discover: a plaintext device stating a keyed device's MAC is the one
-// left out, whatever the browse order.
+// TestDiscoverPrefersTheKeyedEntry, for the one-shot Discover: a
+// plaintext device stating a keyed device's MAC is the one left out,
+// whatever the browse order.
 func TestDiscoverPrefersTheKeyedEntry(t *testing.T) {
 	hostile := fake(t, esphometest.Options{Name: "hostile", MAC: "AABBCCDDEE51"})
 	keyed := fake(t, esphometest.Options{Name: "keyed", MAC: "AABBCCDDEE51", Key: testKey})

@@ -354,5 +354,5 @@ func (e *EcosystemInformation) SetBeforeWrite(fn func(ctx context.Context, attrI
 	e.veto.Set(fn)
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ ecodef.Host = (*EcosystemInformation)(nil)

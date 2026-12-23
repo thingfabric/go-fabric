@@ -964,8 +964,7 @@ func TestSubscriptionResumption_DisabledRecordsNothing(t *testing.T) {
 		_ = subscribeOverCASE(t, run1, ctrl)
 		// The bridge decides on the record after it sent the SubscribeResponse,
 		// still in the request's handler: once the handler of every datagram
-		// the bridge read has returned, the decision is made (before review
-		// II, phase 5 a 50 ms sleep stood here, R2-P5-tassert-12).
+		// the bridge read has returned, the decision is made.
 		socket().waitHandled(t)
 		if got := st.ids(); len(got) != 0 {
 			t.Fatalf("persistence disabled, store holds %v", got)

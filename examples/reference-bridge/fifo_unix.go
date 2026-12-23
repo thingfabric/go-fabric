@@ -14,9 +14,9 @@ import (
 )
 
 // fifoMode is the app pipe's mode: owner and group, never the world — a
-// local user must not inject test commands (W5-ex-14). The writer is not
-// always the daemon's user: the chip-tool harness's Python cases write it
-// from the CHIP image's container, which runs as root
+// local user must not inject test commands. The writer is not always the
+// daemon's user: the chip-tool harness's Python cases write it from the
+// CHIP image's container, which runs as root
 // (internal/chiptool/harness_test.go, docker run without --user) and
 // needs no mode bit; a harness run under another account of the daemon's
 // group needs the group's write bit.
@@ -25,11 +25,10 @@ const fifoMode = 0o660
 // makeFIFO creates the named pipe at path unless one is already there. A
 // pipe already there is taken only when it is the daemon's own: a symbolic
 // link or another user's pipe is refused, and the daemon's own pipe is
-// set to fifoMode, so one an earlier build left world-writable is not
-// (review II, R2-P1-misc-06). Every check and the mode change act on one
-// open descriptor (O_NOFOLLOW, fstat, fchmod), never on the path again: in
-// a directory another user can write, the path cannot be swapped between
-// the check and the chmod (R2-P6-sec-2614).
+// set to fifoMode, so one an earlier build left world-writable is not.
+// Every check and the mode change act on one open descriptor (O_NOFOLLOW,
+// fstat, fchmod), never on the path again: in a directory another user can
+// write, the path cannot be swapped between the check and the chmod.
 func makeFIFO(path string) error {
 	if err := syscall.Mkfifo(path, fifoMode); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("--app-pipe %s: %w", path, err)
@@ -53,7 +52,7 @@ func makeFIFO(path string) error {
 
 // openFIFOReader opens the app pipe's read end for one writer, waiting for
 // it, and reads from the descriptor it checked: the daemon's own named
-// pipe, reached without following a symbolic link (R2-P6-sec-2614).
+// pipe, reached without following a symbolic link.
 func openFIFOReader(path string) (*os.File, error) {
 	fd, _, err := openOwnFIFO(path, syscall.O_RDONLY)
 	if err != nil {

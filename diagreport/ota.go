@@ -22,11 +22,10 @@ const (
 const TriggerUpdateEnded = "update-ended"
 
 // OTARecord is the body of a [KindOTA] report: one update attempt between
-// a requestor and a provider, from the side this module played
-// (notes/reads/2026-12-14-fact-ota-camera-report.md §A, §D.4). It
+// a requestor and a provider, from the side this module played. It
 // records what the wire carries and, beside each status, the reason the
 // deciding side had — the wire carries NotAvailable and Busy for several
-// reasons alike (fact note §A.1).
+// reasons alike.
 type OTARecord struct {
 	// Trigger is why the report was cut: [TriggerOnDemand] or
 	// [TriggerUpdateEnded].
@@ -50,7 +49,7 @@ type OTARecord struct {
 	// scheme only (and, for https, the host's hash).
 	ImageURI string `json:"image_uri,omitempty"`
 	// Token is the update token's length and fingerprint, never its bytes:
-	// it authorises ApplyUpdateRequest (fact note §C).
+	// it authorises ApplyUpdateRequest.
 	Token *OTAToken `json:"token,omitempty"`
 	// Consent is the consent state the provider decided with ("granted",
 	// "obtaining", "denied", "unknown", "delegated"), "" when none was

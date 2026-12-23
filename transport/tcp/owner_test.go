@@ -13,11 +13,11 @@ import (
 )
 
 // TestConnWaitReturnsForAConnClosedBeforeItsReaderRan pins the sentence in
-// Conn.Wait's doc (review II, W1-conc-07): a connection that is closed
-// before serve started has no reader and no handler to wait for, so Wait
-// returns nil at once. Before, served was closed by serve alone and Wait
-// blocked until its context ended. A serve that starts after the close
-// returns without a second close of served.
+// Conn.Wait's doc: a connection that is closed before serve started has no
+// reader and no handler to wait for, so Wait returns nil at once. Before,
+// served was closed by serve alone and Wait blocked until its context
+// ended. A serve that starts after the close returns without a second
+// close of served.
 func TestConnWaitReturnsForAConnClosedBeforeItsReaderRan(t *testing.T) {
 	a, b := net.Pipe()
 	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
@@ -53,8 +53,8 @@ func (c *countedReads) Read(p []byte) (int, error) {
 }
 
 // TestListenerWaitIdleWaitsForTheHandlers pins the owners of a TCP
-// connection's goroutines (G1-14, ADR 0026 P5): the reader returns only
-// after every handler call it started, Conn.Wait waits for it, and the
+// connection's goroutines (ADR 0026 P5): the reader returns only after
+// every handler call it started, Conn.Wait waits for it, and the
 // listener's WaitIdle waits for every accepted connection — bounded by
 // its context while a handler still runs. Close itself does not wait, so
 // a handler may close its own connection.
@@ -118,11 +118,10 @@ type panickingReadConn struct{ tcpChannelPipe }
 
 func (panickingReadConn) Read([]byte) (int, error) { panic("read boom") }
 
-// TestConnServeRecoversAReaderPanic (review II, R2-P1-req-02, defence in
-// depth): a panic in the connection's read loop — the framing of
-// untrusted bytes runs there — closes that connection and is logged and
-// counted like a handler panic, instead of ending the process from a
-// goroutine nothing recovers.
+// TestConnServeRecoversAReaderPanic: a panic in the connection's read
+// loop — the framing of untrusted bytes runs there — closes that
+// connection and is logged and counted like a handler panic, instead of
+// ending the process from a goroutine nothing recovers.
 func TestConnServeRecoversAReaderPanic(t *testing.T) {
 	a, b := net.Pipe()
 	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })

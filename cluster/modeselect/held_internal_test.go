@@ -28,9 +28,8 @@ func (heldSource) SupportedModes(context.Context) []msdef.ModeOptionStruct {
 }
 
 // TestStoreReadsTheServersValues: the generated store beside the server
-// (decision 154) reads the four served attributes as the server serves
-// them — the peers a request or response check resolves — and nothing
-// else.
+// reads the four served attributes as the server serves them — the
+// peers a request or response check resolves — and nothing else.
 func TestStoreReadsTheServersValues(t *testing.T) {
 	s := mustServer(New(Config{Source: heldSource{mode: 2}}))
 	src := modeSource{s}
@@ -46,8 +45,8 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 	}
 }
 
-// TestMustPanicsOnARefusedSelection holds R2-P6-err-1468: a refused fixed
-// selection is reported where it is made, not left as a nil instance.
+// TestMustPanicsOnARefusedSelection: a refused fixed selection is
+// reported where it is made, not left as a nil instance.
 func TestMustPanicsOnARefusedSelection(t *testing.T) {
 	defer func() {
 		if recover() == nil {

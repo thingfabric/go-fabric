@@ -43,7 +43,7 @@ const (
 	// cmdProcessing is the references' allowance for processing a
 	// request: chip kExpectedIMProcessingTime (InteractionModelTimeout.h:27
 	// at 043d5633), matter.js DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55
-	// at effbe2151) — fact note §E.4.
+	// at effbe2151)
 	cmdProcessing = 2 * time.Second
 	// cmdAutoCutEvery is how often one endpoint's host failures cut a
 	// report on their own.
@@ -54,15 +54,15 @@ const (
 	cmdValueMax = 512
 )
 
-// cmdRecorder is the node's command recorder (concept v14 §H row
-// `command`, device side): per endpoint a ring of the Invokes and Writes
-// it received — each with its status and the layer that created it
-// (recorded where the status is created, pairsignal.Trace), the
-// handler's run, the payloads' summaries with their secrets redacted,
-// and for a command that implies an attribute's value whether the
-// attribute took it within the window W of fact note §E.4. A report is
-// cut on demand ([Node.DiagnoseCommand]) and on its own when the host
-// refused or failed a request or answered it late.
+// cmdRecorder is the node's command recorder (device side): per endpoint
+// a ring of the Invokes and Writes it received — each with its status
+// and the layer that created it (recorded where the status is created,
+// pairsignal.Trace), the handler's run, the payloads' summaries with
+// their secrets redacted, and for a command that implies an attribute's
+// value whether the attribute took it within the window W
+// ([commandRecorder.windowLocked]). A report is cut on demand
+// ([Node.DiagnoseCommand]) and on its own when the host refused or
+// failed a request or answered it late.
 //
 // The request path only hands the signal over: the payloads' summaries,
 // the Reachable read and the session lookup run on the recorder's queue,
@@ -214,11 +214,11 @@ func (rec *cmdRecorder) peerIntervals(session uint16) (idle, active time.Duratio
 	return idle, active
 }
 
-// windowLocked is W(S) of fact note §E.4 for fabric: the largest
-// MinIntervalFloor of its live subscriptions (at least the processing
-// allowance) plus one MRP round each way — the ack leg at peerIdle, the
-// receipt leg at this node's active interval; without a subscription the
-// processing allowance alone.
+// windowLocked is the window W for fabric: the largest MinIntervalFloor
+// of its live subscriptions (at least the processing allowance) plus one
+// MRP round each way — the ack leg at peerIdle, the receipt leg at this
+// node's active interval; without a subscription the processing
+// allowance alone.
 func (rec *cmdRecorder) windowLocked(fabric uint8, peerIdle time.Duration) time.Duration {
 	floor, live := cmdProcessing, false
 	for _, s := range rec.subs {
@@ -473,8 +473,7 @@ func (rec *cmdRecorder) observe(w *cmdWatch, byRequest bool) {
 // judgeLocked judges val, w's attribute now; fired reports that its server
 // reported a change, so it left the value it had even when val is that
 // value again. A first departure from the value before restarts the
-// window (fact note §E.4, "restart at the first change"); a return to it
-// is a revert.
+// window ("restart at the first change"); a return to it is a revert.
 func (rec *cmdRecorder) judgeLocked(w *cmdWatch, val string, fired bool) {
 	w.last = val
 	if !w.changed && (fired || val != w.before) {

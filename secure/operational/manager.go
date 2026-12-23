@@ -51,9 +51,9 @@ type Manager struct {
 	// establishment ran, so the hooks of one establishment all run before
 	// those of the next, as matter.js emits them synchronously on one
 	// thread (packages/protocol/src/session/SessionManager.ts:750-769 at
-	// effbe2151, #sessionEstablished; F-b25ed960-40). Released before the
-	// per-peer eviction closes anything — matter.js queues that eviction
-	// (:764-768). Lock order: establishMu, then mu; never the reverse.
+	// effbe2151, #sessionEstablished). Released before the per-peer
+	// eviction closes anything — matter.js queues that eviction (:764-768).
+	// Lock order: establishMu, then mu; never the reverse.
 	establishMu sync.Mutex
 
 	// on is who is told of what happens to the sessions (listeners.go).
@@ -207,9 +207,9 @@ func (m *Manager) unindexPeerLocked(e *Entry) {
 }
 
 // removeLocked takes e, the entry under id, out of the table and out of
-// the peer index in one step, so no removal leaves the index behind
-// (F-b25ed960-41). A keyed session leaves at once, as matter.js drops a
-// closed session from its sets at the end of its close
+// the peer index in one step, so no removal leaves the index behind. A
+// keyed session leaves at once, as matter.js drops a closed session
+// from its sets at the end of its close
 // (packages/protocol/src/session/NodeSession.ts:485-504 at effbe2151,
 // registeredSessions.delete :503; SessionManager.ts:333-335). A
 // placeholder's removal ([Manager.ReleaseStake], the reaper's and the
@@ -257,7 +257,7 @@ const SessionIdleTimeout = 5 * time.Minute
 // (buildPaseAdapter / buildPaseAdapterFromContext in node/security.go),
 // not when a commissioning window opens. Past the adapter TTL
 // (handshakeAdapterTTL, 60 s) the handshake can never complete, so the
-// 20 minutes leave a wide margin (review II, R2-P7-sec-05).
+// 20 minutes leave a wide margin.
 const PlaceholderIDTTL = 20 * time.Minute
 
 // SessionIDSpace is the number of session ids the allocator can hand
@@ -647,7 +647,7 @@ var (
 	// it past [PlaceholderIDTTL], or an allocation at a full table gave the
 	// id to another handshake, which may have established its session
 	// under it since. Nothing is installed and the id's holder stays as it
-	// is (review II, N3-findev-1).
+	// is.
 	ErrStakeLost = errors.New("operational: session id stake lost")
 	// ErrNotPASE is returned by [Manager.AdoptFabricIndex] for a session
 	// that is not a PASE session.
@@ -690,8 +690,8 @@ func randomInitialSessionID() datatype.SessionID {
 
 // Stake is a session id [Manager.AllocateStake] reserved for one
 // handshake, and the reservation itself: [Manager.ReleaseStake] frees the
-// id only while it still holds this reservation (review II,
-// R2-P3-dr-dev-07). The zero Stake reserves nothing.
+// id only while it still holds this reservation. The zero Stake reserves
+// nothing.
 type Stake struct {
 	// ID is the reserved session id.
 	ID datatype.SessionID
@@ -721,8 +721,8 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	// findOldestInactiveSession's session and takes its id
 	// (packages/protocol/src/session/SessionManager.ts:637-644, :610-618
 	// at effbe2151). Which session is [Manager.leastRecentlyActiveLocked]'s
-	// choice: inside the fabric holding the most (R2-P6-bound-0107). Its
-	// close runs below, outside the lock (review II, R2-P3-admin-05).
+	// choice: inside the fabric holding the most. Its close runs below,
+	// outside the lock.
 	var evicted []*Entry
 	if errors.Is(err, ErrSessionExhausted) {
 		if e := m.leastRecentlyActiveLocked(); e != nil {
@@ -761,17 +761,13 @@ func (m *Manager) AllocateStake() (Stake, error) {
 // (SessionManager.ts:610-618, #leastRecentlyUsedSession :599-608 at
 // effbe2151), so one fabric that keeps its sessions busy would push
 // another fabric's idle ones out. The per-fabric choice is ahead of
-// matter.js (R2-P6-bound-0107): connectedhomeip evicts from the fabric
-// that holds the most sessions first and uses last activity only as the
-// final tie-break (src/transport/SecureSessionTable.cpp:228-337,
-// DefaultEvictionPolicy, Key1 SecureSessionTable.cpp:239-244, Key6 SecureSessionTable.cpp:333-335 at 043d5633), in a
-// pool sized for three CASE sessions per fabric (src/lib/core/CHIPConfig.h:808-821);
-// it counts by GetFabricIndex() equality, sessions without a fabric
-// included (SecureSessionTable.cpp:149-151). matter.js bounds sessions per
-// peer only (packages/protocol/src/session/SessionManager.ts:202-206 at
-// effbe2151; MAX_SESSIONS_PER_PEER, :206, is that file's only cap). This
-// choice takes chip's first and last key only; Key2
-// SecureSessionTable.cpp:246-257 (the hint's
+// matter.js: connectedhomeip evicts from the fabric that holds the most sessions first and uses last activity only
+// as the final tie-break (src/transport/SecureSessionTable.cpp:228-337, DefaultEvictionPolicy, Key1
+// SecureSessionTable.cpp:239-244, Key6 SecureSessionTable.cpp:333-335 at 043d5633), in a pool sized for three CASE
+// sessions per fabric (src/lib/core/CHIPConfig.h:808-821); it counts by GetFabricIndex() equality, sessions without
+// a fabric included (SecureSessionTable.cpp:149-151). matter.js bounds sessions per peer only
+// (packages/protocol/src/session/SessionManager.ts:202-206 at effbe2151; MAX_SESSIONS_PER_PEER, :206, is that file's
+// only cap). This choice takes chip's first and last key only; Key2 SecureSessionTable.cpp:246-257 (the hint's
 // fabric), Key3 :259-265 (the peer holding the most), Key4 :286-303 (the
 // hinted peer) and Key5 :305-330 (the session state) are not applied.
 // Caller holds m.mu.
@@ -906,14 +902,14 @@ type PASESession struct {
 // only while s still holds its id, and otherwise returns [ErrStakeLost]
 // and installs nothing. At a full table [Manager.AllocateStake] may have
 // handed s's id to another handshake since; that handshake's stake, or
-// the session it established under the id, stays as it is (review II,
-// N3-findev-1). The zero Stake holds nothing and is refused.
+// the session it established under the id, stays as it is. The zero
+// Stake holds nothing and is refused.
 //
 // The peer's earlier sessions stay open: see [MaxSessionsPerPeer].
 //
 // A CASE responder installs its session with [Manager.OpenEstablishing]
 // and [Manager.CompleteEstablishment]; there is no install of an
-// established responder session (review wave B, #75).
+// established responder session.
 func (m *Manager) OpenFromSigmaAsInitiator(s Stake, c CASESession) (*Entry, error) {
 	e, err := m.caseEntry(c, true)
 	if err != nil {
@@ -992,8 +988,7 @@ const paseKeyMaterial = 48
 // `ClearSecretData(Kae)`). Best effort, within Go's limits
 // (secure/sigma/zero.go): crypto/hkdf and crypto/aes keep working state of
 // their own. What lives on is what the session is — its two keys, for as long
-// as it is open, and the challenge in the entry (review II, W1-sec-05,
-// R2-P0-rv-B03).
+// as it is open, and the challenge in the entry.
 func (m *Manager) paseEntry(c PASESession, keys []byte) (*Entry, error) {
 	defer clear(keys)
 	e, err := m.newEntry(channel.Config{
@@ -1033,9 +1028,9 @@ func (m *Manager) newEntry(cfg channel.Config, challenge []byte) (*Entry, error)
 // OpenFromPase installs c, a commissioning session, under the id s reserved
 // (see [Manager.AllocateStake]), with the contract of
 // [Manager.OpenFromSigmaAsInitiator]: only while s still holds its id, and
-// otherwise [ErrStakeLost] and nothing installed (review II, decision 159). Its
-// keys are derived from the shared secret (HKDF-SHA256 without salt, info
-// "SessionKeys", 48 bytes, Matter §4.14.1.2).
+// otherwise [ErrStakeLost] and nothing installed. Its keys are derived from the
+// shared secret (HKDF-SHA256 without salt, info "SessionKeys", 48 bytes, Matter
+// §4.14.1.2).
 //
 // The id is reserved before the handshake ends because the PBKDFParamResponse
 // already states it, and every message of the session carries it. The session
@@ -1083,8 +1078,8 @@ func (m *Manager) install(entry *Entry, id datatype.SessionID, stake *Stake) (*E
 	}
 	m.mu.Lock()
 	// A stake that no longer holds its id installs nothing: the id's
-	// holder now — another handshake's stake or its session — stays
-	// (N3-findev-1). The check and the install share the lock.
+	// holder now — another handshake's stake or its session — stays. The
+	// check and the install share the lock.
 	if stake != nil && !m.stakes(placeholderRef{id: stake.ID, e: stake.e}) {
 		m.mu.Unlock()
 		if establishes {
@@ -1290,10 +1285,9 @@ func (m *Manager) Close(sessionID datatype.SessionID) error {
 // CloseEntry is [Manager.Close] of e itself rather than of its id: it
 // closes e only while e still holds its id, and reports whether it did.
 // A caller that closes the session it installed a moment ago uses it, so
-// an id another session or stake holds by then is left alone (review
-// II, decision 159 / Fable Q1 record): between the install and the close,
-// the id may have been released and staked or installed again, and
-// Close(id) would end that other session.
+// an id another session or stake holds by then is left alone: between the
+// install and the close, the id may have been released and staked or
+// installed again, and Close(id) would end that other session.
 func (m *Manager) CloseEntry(e *Entry) bool {
 	if e == nil {
 		return false
@@ -1375,8 +1369,8 @@ func (m *Manager) CompleteEstablishment(e *Entry) bool {
 // initiateForceClose, which marks the peer lost, NodeSession.ts:450-453,
 // so close() skips gracefulClose, :490-496). The flush is mirrored: the
 // bridge's Stop reports what the subscriptions owe before it calls this.
-// The CloseSession is kept by decision (review II, owner decision 49;
-// notes/parity/by_design.md, BD-Matter-Shutdown-CloseSessionKept).
+// The CloseSession is kept by decision (notes/parity/by_design.md,
+// BD-Matter-Shutdown-CloseSessionKept).
 func (m *Manager) CloseAllGraceful(deadline time.Time) int {
 	m.mu.Lock()
 	victims := make([]*Entry, 0, len(m.sessions))
@@ -1684,8 +1678,8 @@ func (m *Manager) StopReaper() {
 // is older than idleTimeout. Only entries with an established channel
 // are considered. A session that never carried a message has no
 // last-activity time; its idle clock starts at its creation, so it is
-// reaped one idle timeout after it was installed (review II, W1-sec-06
-// — before, such a session was exempt for good).
+// reaped one idle timeout after it was installed (before, such a
+// session was exempt for good).
 //
 // A session the owner keeps ([Owner].KeepsIdle) stays.
 // The exemption is asked outside the manager's lock — it reaches into
@@ -1781,13 +1775,13 @@ func GenerateResumptionID() ([]byte, error) {
 // and reuses its id). We stop at placeholders and never evict a live
 // session here: closing one has to run its graceful-close cascade
 // outside this lock, so [Manager.AllocateStake] does that after this returns
-// [ErrSessionExhausted] (review II, R2-P3-admin-05); see
-// notes/parity/by_design.md BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly.
+// [ErrSessionExhausted]; see notes/parity/by_design.md
+// BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly.
 func (m *Manager) allocateIDLocked() (datatype.SessionID, error) {
 	const maxID = datatype.SessionID(SessionIDSpace)
 	// The table holds ids 1..maxID only, so below that size an id is free
 	// and the walk finds it; at that size there is none to find, and the
-	// walk is skipped (review II, R2-P3-lan-dev-02).
+	// walk is skipped.
 	if len(m.sessions) < int(maxID) {
 		for range maxID {
 			id := m.nextID

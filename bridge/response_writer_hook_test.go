@@ -105,15 +105,15 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 	}
 }
 
-// TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt (decision 343): the
-// bridge sets its response writer on the dispatcher, and the response
-// check after the server (specserver.CheckResponseAsWritten) judges a
-// server's hand-written response as the InvokeResponse
-// carries it: complete, it passes; lacking a field its definition makes
-// mandatory, it is FAILURE (matter.js validates every response in
-// completeResponse, packages/node/src/node/integration/ProtocolService.ts:710-726
-// at effbe2151). Without a writer — a host's own dispatcher — the hand
-// form is not judged, as before.
+// TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt: the bridge sets its
+// response writer on the dispatcher, and the response check after the server
+// (specserver.CheckResponseAsWritten) judges a server's hand-written response as
+// the InvokeResponse carries it: complete, it passes; lacking a field its
+// definition makes mandatory, it is FAILURE (matter.js validates every response
+// in completeResponse,
+// packages/node/src/node/integration/ProtocolService.ts:710-726 at effbe2151).
+// Without a writer — a host's own dispatcher — the hand form is not judged, as
+// before.
 func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range handResponses {

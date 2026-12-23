@@ -31,8 +31,8 @@ func (p *panicky) AddEvent(string, ...slog.Attr) { panic("event") }
 func (p *panicky) Fail(err error)                { p.got = err; panic("fail") }
 func (p *panicky) End()                          { panic("end") }
 
-// TestATracerPanicIsRecovered (review Fable F1): a panic in any call
-// into the tracer neither reaches the module nor begins a span.
+// TestATracerPanicIsRecovered: a panic in any call into the tracer
+// neither reaches the module nor begins a span.
 func TestATracerPanicIsRecovered(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -73,9 +73,9 @@ func TestANilSpanIsNoSpan(t *testing.T) {
 	}
 }
 
-// TestFailRedactsAddresses (review Fable F3, rule T6): a send error that
-// names its destination reaches the tracer without the address, and
-// still unwraps to the module's error.
+// TestFailRedactsAddresses: a send error that names its destination
+// reaches the tracer without the address, and still unwraps to the
+// module's error.
 func TestFailRedactsAddresses(t *testing.T) {
 	t.Parallel()
 	inner := errors.New("sendto: no route to host")

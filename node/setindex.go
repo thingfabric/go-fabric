@@ -32,8 +32,8 @@ import (
 // node ([deviceseam.Host.StructureMoved]); the index is built again when
 // such a move happened since it was built. Any other endpoint — a host's
 // own type, whose parts may change from one Spec call to the next, a
-// change a batch judges at its end (decision 585) — is "live": every
-// lookup of a served key reads its Spec, as before.
+// change a batch judges at its end — is "live": every lookup of a served
+// key reads its Spec, as before.
 type setIndex struct {
 	// structure is a.structure when the index was built.
 	structure uint64

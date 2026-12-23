@@ -74,8 +74,7 @@ func (c *Controller) Erase(ctx context.Context) error {
 		}
 	}
 	// The registry's seal mark goes with its last row, as store's goes
-	// with Erase (R2-P6-store-2304): a factory reset is the way back to an
-	// unsealed database.
+	// with Erase: a factory reset is the way back to an unsealed database.
 	if err := sealseam.RegistryDropEmptySealMark(ctx, c.db); err != nil {
 		errs = append(errs, fmt.Errorf("controller: erase: %w", err))
 	}

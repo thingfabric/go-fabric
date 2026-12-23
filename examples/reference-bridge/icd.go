@@ -132,8 +132,8 @@ func attachICD(d *demoICD, n *node.Node) {
 
 // arm replaces the running window's timer (IcdTestEventServer.ts:89-98,
 // :109-118, #armActiveWindow, #onIdleEntered). A window's end acts only
-// while its arming is the latest (latestTimer, R2-C2-conc-2603): an end
-// that fired before a newer window or stop replaced it does nothing.
+// while its arming is the latest (latestTimer): an end that fired
+// before a newer window or stop replaced it does nothing.
 func (d *demoICD) arm(after time.Duration, fn func(gen uint64)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

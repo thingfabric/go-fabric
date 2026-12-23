@@ -29,10 +29,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// The camera acceptance of phase 37 (issue 410, brief
-// notes/briefs/phase-37-camera-controller.md §5): chip's camera-app in the
-// harness, one WebRTC session end to end, the SDP over TCP. The Go
-// controller with the camera service (controller/camera) is the DUT — the
+// The camera acceptance (issue 410): chip's camera-app in the harness, one
+// WebRTC session end to end, the SDP over TCP. The Go controller with the
+// camera service (controller/camera) is the DUT — the
 // WebRtcTransportRequestor and the stream manager — and chip-camera-app,
 // built at 043d5633, the TH_SERVER, as matter.js's TC-WEBRTCR cases place
 // them (support/chip-testing/test/cert/tc-webrtcr-support.ts:139-145 at

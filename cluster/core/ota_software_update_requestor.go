@@ -89,11 +89,10 @@ type OTASoftwareUpdateRequestor struct {
 	// persisted state and the query state: every field below it up to
 	// stopped, wg aside (a WaitGroup).
 	mu sync.Mutex
-	// persistSem serialises persist: snapshot and save are one step
-	// (R2-C2-store-1203). Taken before mu, never under it. A one-slot
-	// channel rather than a sync.Mutex: a persist waiting behind a save
-	// held up in the store is then durably blocked, which a synctest
-	// bubble can observe.
+	// persistSem serialises persist: snapshot and save are one step. Taken
+	// before mu, never under it. A one-slot channel rather than a
+	// sync.Mutex: a persist waiting behind a save held up in the store is
+	// then durably blocked, which a synctest bubble can observe.
 	persistSem chan struct{}
 	emitter    contract.EventEmitter
 	endpoint   datatype.EndpointNumber
@@ -110,13 +109,12 @@ type OTASoftwareUpdateRequestor struct {
 	// dropOwed names each fabric whose drop removed active providers from
 	// memory while the store refused the state without them: the store
 	// may still hold them. It is listed as held, and the next save that
-	// lands — the reconcile's drop, any other persist — settles it
-	// (review II, R4-store-4102).
+	// lands — the reconcile's drop, any other persist — settles it.
 	dropOwed map[datatype.FabricIndex]bool
 	// saveOwed is set by every save the store refused, a drop's or any
 	// other: the store may hold active providers memory no longer does,
 	// so the next drop saves even when memory does not change; the next
-	// save that lands clears it (review II, R5-store-5007).
+	// save that lands clears it.
 	saveOwed bool
 
 	// Internal state (OtaSoftwareUpdateRequestorServer.ts:1449-1481).
@@ -734,14 +732,13 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 // grow the list —
 // and the state stored with each announcement — for every fabric. The
 // number is the module's: one DefaultOTAProviders entry per fabric and
-// room for three announced providers beside it (review II,
-// R2-P6-bound-1205, decision 134).
+// room for three announced providers beside it.
 const otaActiveProvidersPerFabric = 4
 
 // otaAnnouncement is an AnnounceOTAProvider handled after the running
 // query.
 type otaAnnouncement struct {
-	ctx    context.Context // the announcing call's, entered (hostcall.Enter, concept v15 A15)
+	ctx    context.Context // the announcing call's, entered (hostcall.Enter)
 	fabric datatype.FabricIndex
 	req    otadef.AnnounceOtaProviderRequest
 }
@@ -749,8 +746,7 @@ type otaAnnouncement struct {
 // deferAnnouncementLocked queues a for the end of the running query: the
 // latest announcement of a (fabric, provider) replaces an earlier one, and
 // a fabric's deferred announcements are held to
-// otaActiveProvidersPerFabric, the oldest dropped (review II,
-// R2-P6-bound-1205). Caller holds mu.
+// otaActiveProvidersPerFabric, the oldest dropped. Caller holds mu.
 func (r *OTASoftwareUpdateRequestor) deferAnnouncementLocked(a otaAnnouncement) {
 	q := slices.DeleteFunc(r.announcedDuringQuery, func(e otaAnnouncement) bool {
 		return e.fabric == a.fabric && e.req.ProviderNodeId == a.req.ProviderNodeId
@@ -819,8 +815,7 @@ func (r *OTASoftwareUpdateRequestor) addActiveOtaProvider(ctx context.Context, p
 // evictForLocked makes room for a new active provider of p's fabric when
 // the fabric holds its otaActiveProvidersPerFabric share: the entry queried
 // longest ago leaves, or — none queried yet — the earliest added; the
-// fabric's DefaultOTAProviders entry stays (review II, R2-P6-bound-1205).
-// Caller holds mu.
+// fabric's DefaultOTAProviders entry stays. Caller holds mu.
 func (r *OTASoftwareUpdateRequestor) evictForLocked(p otadef.ProviderLocation) {
 	held, victim := 0, -1
 	for i, a := range r.active {
@@ -916,7 +911,7 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // DefaultOTAProviders entry, whose stored row goes with the fabric's own, its active
 // providers, the provider to ask next and the announcements deferred behind a query.
 // The stored state is written without them, so a later fabric on the index inherits
-// none (review II, R2-P6-store-1204).
+// none.
 //
 // A query under way against a provider of the fabric ends without bringing it back,
 // and an update it was offered is not applied, up to the moment the host is handed it.
@@ -939,7 +934,7 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // fabric's active providers, which stays owed:
 // [OTASoftwareUpdateRequestor.MatterHeldFabrics] lists the fabric until a
 // save lands, and the next drop of it saves again even though memory no
-// longer changes (review II, R4-store-4102).
+// longer changes.
 func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	r.mu.Lock()
 	kept := r.defaults[:0:0]
@@ -976,8 +971,7 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 		return nil
 	}
 	// A refused save keeps the drop owed: the fabric stays listed as held,
-	// so the node's reconcile drops it again and this save is retried
-	// (review II, R4-store-4102).
+	// so the node's reconcile drops it again and this save is retried.
 	if err := r.persistOwing(ctx, fabricIndex, true); err != nil {
 		return fmt.Errorf("core: OTA requestor: store the state without fabric %d: %w", fabricIndex, err)
 	}
@@ -986,8 +980,8 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabric of
 // everything [OTASoftwareUpdateRequestor.MatterDropFabric] would take, and every
-// fabric whose drop is owed to the store (R4-store-4102). The node finds a fabric that
-// was removed before a crash by this list alone.
+// fabric whose drop is owed to the store. The node finds a fabric that was removed
+// before a crash by this list alone.
 func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -1060,12 +1054,12 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context,
 // progress is reported as applied or failed.
 //
 // A Start whose load fails returns its error and leaves the requestor not
-// started, so the host or the node may call Start again (R3-err-3152).
+// started, so the host or the node may call Start again.
 //
 // Start is not for concurrent use: a second call while the first loads
 // answers "already started" even when the first's load then fails and
-// leaves the requestor not started. The node calls it from its own Start
-// (review II, R4-err-4104).
+// leaves the requestor not started. The node calls it from its own
+// Start.
 func (r *OTASoftwareUpdateRequestor) Start(ctx context.Context) error {
 	r.mu.Lock()
 	if r.started {
@@ -1287,7 +1281,7 @@ func (r *OTASoftwareUpdateRequestor) load(ctx context.Context) error {
 // persist stores the active providers and the update in progress. The
 // snapshot and its save are one step under persistSem: two persists store
 // in the order of their snapshots, so an older one held up in the store
-// never lands after a newer one (review II, R2-C2-store-1203).
+// never lands after a newer one.
 func (r *OTASoftwareUpdateRequestor) persist(ctx context.Context) {
 	_ = r.persistOwing(ctx, 0, false)
 }

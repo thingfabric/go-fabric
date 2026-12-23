@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestACLEntryContractAuthModeEntryOnly (#713, #33): the store and the
-// port share datatype.AuthMode, numbered as the wire enum. The edge carries
-// an entry auth mode (PASE, CASE, Group) as is and reads every other value —
-// none, the node itself, an unknown number — as datatype.AuthModeNone, so
-// neither a stored row nor a host's entry can name the node itself.
+// TestACLEntryContractAuthModeEntryOnly (#713): the store and the port share
+// datatype.AuthMode, numbered as the wire enum. The edge carries an entry
+// auth mode (PASE, CASE, Group) as is and reads every other value — none,
+// the node itself, an unknown number — as datatype.AuthModeNone, so neither
+// a stored row nor a host's entry can name the node itself.
 func TestACLEntryContractAuthModeEntryOnly(t *testing.T) {
 	t.Parallel()
 	for _, m := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup} {

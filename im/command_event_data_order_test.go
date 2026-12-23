@@ -52,11 +52,11 @@ func fieldsReaderSeeing(seen *ConcreteCommandPath) CommandFieldsReader {
 	}
 }
 
-// TestCommandFieldsAreDecodedWithTheFinalPath (review #107): a
-// CommandDataIB whose CommandFields precede its CommandPath hands the
-// fields reader the final path — on a server's InvokeRequest and in a
-// client's InvokeResponse — as one in wire order does. matter.js takes the
-// members by id and keeps CommandFields as raw TLV
+// TestCommandFieldsAreDecodedWithTheFinalPath: a CommandDataIB whose
+// CommandFields precede its CommandPath hands the fields reader the final
+// path — on a server's InvokeRequest and in a client's InvokeResponse — as
+// one in wire order does. matter.js takes the members by id and keeps
+// CommandFields as raw TLV
 // (packages/types/src/protocol/types/TlvCommandData.ts:18 at effbe2151).
 func TestCommandFieldsAreDecodedWithTheFinalPath(t *testing.T) {
 	t.Parallel()
@@ -117,9 +117,9 @@ func TestCommandFieldsAreDecodedWithTheFinalPath(t *testing.T) {
 	}
 }
 
-// TestEventDataIsDecodedWithTheFinalPath (review #107): an EventDataIB
-// whose Data precedes its Path hands the event reader the final path, as
-// one in wire order does. matter.js keeps the Data as raw TLV
+// TestEventDataIsDecodedWithTheFinalPath: an EventDataIB whose Data
+// precedes its Path hands the event reader the final path, as one in
+// wire order does. matter.js keeps the Data as raw TLV
 // (packages/types/src/protocol/types/TlvEventData.ts:26 at effbe2151).
 func TestEventDataIsDecodedWithTheFinalPath(t *testing.T) {
 	t.Parallel()

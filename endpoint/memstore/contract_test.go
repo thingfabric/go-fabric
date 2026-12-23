@@ -11,8 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
-// TestStoreContract holds the store to the endpoint.Store contract
-// (review #71).
+// TestStoreContract holds the store to the endpoint.Store contract.
 func TestStoreContract(t *testing.T) {
 	t.Parallel()
 	endpointtest.RunStore(t, func(*testing.T) endpoint.Store { return memstore.New() })

@@ -12,11 +12,11 @@ import (
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 )
 
-// TestRecordsNotSavedSurviveTheNextTransaction (R2-C2-store-1502): records
-// an unlock left unsaved stay pending across a transaction that does not
-// complete — a command its own checks refuse, or one whose own save the
-// store refuses — so the disabled DisposableUser still reaches the store
-// and a restart cannot enable it again.
+// TestRecordsNotSavedSurviveTheNextTransaction: records an unlock left
+// unsaved stay pending across a transaction that does not complete — a
+// command its own checks refuse, or one whose own save the store refuses —
+// so the disabled DisposableUser still reaches the store and a restart
+// cannot enable it again.
 func TestRecordsNotSavedSurviveTheNextTransaction(t *testing.T) {
 	refusedClear := func(f *lockFixture) {
 		f.refused(lockdef.CmdClearCredential, lockdef.ClearCredentialRequest{

@@ -274,7 +274,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 	initial := v0.(string)
 	if initial == newLabel {
 		// The fixture must differ from the test value, or the write below
-		// exercises no transition (review II, R2-P5-tassert-10).
+		// exercises no transition.
 		t.Fatal("initial label already matches the test value — adjust validBridgedConfig to differ")
 	}
 

@@ -13,9 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/dcl"
 )
 
-// The node features a host reaches beside its Config (gate 2, G2-9): the
-// values its OTA image source hands back, the OTA image file format, the
-// ledger's software versions, the Aggregator's Actions server, the
+// The node features a host reaches beside its Config: the values its OTA
+// image source hands back, the OTA image file format, the ledger's
+// software versions, the Aggregator's Actions server, the
 // EcosystemInformation directory, and the root servers a host drives after
 // Start (Node.Root). Each is the lower package's own type or function,
 // owned here so a host on the facade names it as node.X (ADR 0025

@@ -17,14 +17,14 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestCameraSimAnswerSurvivesASlowLaterListener (PR 1 review M1, decision
-// 682): the Answer goroutine of answerOffer waits for its session through
-// a change listener and Provider.Sessions(). A change listener registered
-// after its own that does not return until the Answer was sent — the
-// widest form of the window between the notification and the table the
-// goroutine reads — must not cost the Answer: the table shows the session
-// before any listener is told. Before the fix the goroutine read the old
-// table, consumed the only wake-up and sent nothing (the CI flake of
+// TestCameraSimAnswerSurvivesASlowLaterListener: the Answer goroutine of
+// answerOffer waits for its session through a change listener and
+// Provider.Sessions(). A change listener registered after its own that
+// does not return until the Answer was sent — the widest form of the
+// window between the notification and the table the goroutine reads —
+// must not cost the Answer: the table shows the session before any
+// listener is told. Before the fix the goroutine read the old table,
+// consumed the only wake-up and sent nothing (the CI flake of
 // TestCameraSimAnswersOfferAndEndsOnPrivacy).
 func TestCameraSimAnswerSurvivesASlowLaterListener(t *testing.T) {
 	t.Parallel()

@@ -48,11 +48,11 @@ func (s *fencedServer) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-// TestReadAccessDeclarerIsAskedBeforeTheRead (decision 152): the
-// dispatcher asks a contract.ClusterDescription before the server's read;
-// a refused concrete path is answered UNSUPPORTED_ACCESS, a refused
-// attribute under a wildcard is left out without a status, and the
-// server's read is not called for it. A local read is not asked.
+// TestReadAccessDeclarerIsAskedBeforeTheRead: the dispatcher asks a
+// contract.ClusterDescription before the server's read; a refused
+// concrete path is answered UNSUPPORTED_ACCESS, a refused attribute under
+// a wildcard is left out without a status, and the server's read is not
+// called for it. A local read is not asked.
 func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 	t.Parallel()
 	srv := &fencedServer{}

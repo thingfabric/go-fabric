@@ -21,7 +21,7 @@ import (
 // from its pump — before the controller's MRP retransmission is due: no
 // datagram reaches the device twice. The pump is still ticking for the
 // report it tracked when the StatusResponse arrives; the idle pump's wake
-// is held by the bridge's TestAckPump_* tests (brief FP2 review, M3).
+// is held by the bridge's TestAckPump_* tests.
 func TestStandaloneAckBeatsTheControllersRetransmit(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

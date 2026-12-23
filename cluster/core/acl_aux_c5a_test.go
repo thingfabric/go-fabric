@@ -28,12 +28,11 @@ func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f datatype.Fabri
 	return s.deferAuxSource.AuxiliaryACL(ctx, f)
 }
 
-// TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1 (R4-err-4055): a
-// change of fabric 1's auxiliary entries whose synchronisation fails to
-// read the source is owed, not dropped: the next read of the cluster runs
-// it — the DataVersion that read serves has moved — and its
-// AuxiliaryAccessUpdated names the node of the change's own request, not
-// the reader's.
+// TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1: a change of
+// fabric 1's auxiliary entries whose synchronisation fails to read the
+// source is owed, not dropped: the next read of the cluster runs it — the
+// DataVersion that read serves has moved — and its AuxiliaryAccessUpdated
+// names the node of the change's own request, not the reader's.
 func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})

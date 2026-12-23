@@ -46,11 +46,11 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// TestMessagesSetLoggerReceivesTheTakeDownRefusal (review II, R4-fsm-4103
-// follow-up H2c, decision 628): the logger MessagesConfig.Logger names
-// fabric's removal receives the presenter's refused take-down
-// (matter.messages.take_down_refused), not slog.Default(). In a synctest
-// bubble: synctest.Wait returns once the take-down goroutine is done.
+// TestMessagesSetLoggerReceivesTheTakeDownRefusal: the logger
+// MessagesConfig.Logger names fabric's removal receives the presenter's
+// refused take-down (matter.messages.take_down_refused), not
+// slog.Default(). In a synctest bubble: synctest.Wait returns once the
+// take-down goroutine is done.
 func TestMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, testMessagesConfigLoggerReceivesTheTakeDownRefusal)
@@ -76,9 +76,8 @@ func testMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 	}
 }
 
-// TestMessagesConfigLoggerNilIsTheDefault (decision 628): a nil
-// MessagesConfig.Logger is slog.Default(), as AccessControl and
-// GeneralDiagnostics have it.
+// TestMessagesConfigLoggerNilIsTheDefault: a nil MessagesConfig.Logger
+// is slog.Default(), as AccessControl and GeneralDiagnostics have it.
 func TestMessagesConfigLoggerNilIsTheDefault(t *testing.T) {
 	t.Parallel()
 	l := slog.New(slog.DiscardHandler)

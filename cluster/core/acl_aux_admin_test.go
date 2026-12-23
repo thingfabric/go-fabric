@@ -64,8 +64,7 @@ func (e *deferAuxEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointN
 
 // A change of fabric 2 signalled while a Groupcast command of fabric 1
 // holds the auxiliary batch open: fabric 2's AuxiliaryAccessUpdated names
-// the node of fabric 2's own request, never fabric 1's administrator
-// (review II, R2-P6-conc-1007).
+// the node of fabric 2's own request, never fabric 1's administrator.
 func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -96,7 +95,7 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 // A change signalled without a request — GroupKeyManagement's retry of a
 // stale group state — while a Groupcast command's batch is open does not
 // displace the context the command's own change recorded: the event still
-// names the command's node (review II, R2-P6-err-1701 R3-1).
+// names the command's node.
 func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})

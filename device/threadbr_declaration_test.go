@@ -78,7 +78,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	}
 }
 
-// The four diagnostics features are the kit's server since phase 34
+// The four diagnostics features are the kit's server
 // (threadbr.DiagnosticsFeatures, chip's camera-app root FeatureMap 0x000F).
 func TestThreadBorderRouterServesTheFourCounts(t *testing.T) {
 	t.Parallel()

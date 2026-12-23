@@ -912,7 +912,7 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 	}
 	g.setFabricUnderTest(ctx, fabric, gen)
 	// The period's end reports under the host values of the command that
-	// armed it, none of its request's (hostcall.Enter, concept v15 A15).
+	// armed it, none of its request's (hostcall.Enter).
 	armed := hostcall.Enter(ctx)
 	timer := g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
 	g.mu.Lock()
@@ -1109,11 +1109,11 @@ func (g *Groupcast) Close() {
 }
 
 // The Groupcast server takes its requests as the generated groupcast types,
-// by value or by pointer (specserver.RequestOf), and nothing else (O6,
-// notes/review/read-core-readers-inventory.md). Each converter below reads
-// one into the struct the handler is written against, field for field as
-// the bridge's hand reader did: an optional field left out is nil, a
-// present Key a non-nil copy, a present endpoint list a non-nil one.
+// by value or by pointer (specserver.RequestOf), and nothing else. Each
+// converter below reads one into the struct the handler is written against,
+// field for field as the bridge's hand reader did: an optional field left
+// out is nil, a present Key a non-nil copy, a present endpoint list a
+// non-nil one.
 
 func endpointsOf(in []datatype.EndpointNumber) []datatype.EndpointNumber {
 	return append([]datatype.EndpointNumber{}, in...)

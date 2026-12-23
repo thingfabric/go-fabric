@@ -9,11 +9,10 @@ import (
 	"time"
 )
 
-// TestRegistryCloseEndsAReactionWaitingOnItsContext (review II,
-// R2-P6-err-2309): a leave reaction deletes its node on the registry's
-// context; a node whose stop is held waits there until that context ends.
-// Close ends the context before it waits for the reactions, so both
-// return.
+// TestRegistryCloseEndsAReactionWaitingOnItsContext: a leave reaction
+// deletes its node on the registry's context; a node whose stop is held
+// waits there until that context ends. Close ends the context before it
+// waits for the reactions, so both return.
 func TestRegistryCloseEndsAReactionWaitingOnItsContext(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)

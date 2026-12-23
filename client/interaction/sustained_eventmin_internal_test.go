@@ -14,7 +14,7 @@ import (
 // 2^64-1 a sustained re-subscription asks for EventMin 2^64-1 — the top
 // held — not for 0, which would ask the peer for every event it still
 // holds again. This module's own choice: matter.js computes the bound as
-// a bigint (review II, R2-C2-wire-2351, the sustained site).
+// a bigint.
 func TestSustainedEventMinAtTheTopOfTheRange(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

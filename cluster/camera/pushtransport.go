@@ -349,8 +349,7 @@ func (p *PushTransport) Close() {
 // timer stops, so none reaches the port or changes CurrentConnections
 // afterwards; the deadlines are kept, and the [PushTransport.SetEndpoint]
 // of a reassembly that puts the same server back arms each again for the
-// time left — at once for one that passed meanwhile — as EvseServer does
-// (review II, R2-P6-conc-1606).
+// time left — at once for one that passed meanwhile — as EvseServer does.
 func (p *PushTransport) MatterClose(ctx context.Context) error {
 	p.Close()
 	return p.srv.MatterClose(ctx)
@@ -363,8 +362,8 @@ func (*PushTransport) MatterStart(context.Context) error { return nil }
 // change applies edit to a copy of the connection table and, when edit
 // reports a change, publishes the result (a command's change, as each one
 // is) and keeps it — both under pub; a
-// table the schema refuses is neither published nor kept (review II,
-// R2-P6-err-1611). The table is published under ctx.
+// table the schema refuses is neither published nor kept. The table is
+// published under ctx.
 func (p *PushTransport) change(ctx context.Context, edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
 	type connections = []padef.TransportConfigurationStruct
 	table := kept[connections]{pub: &p.pub, mu: &p.mu, state: &p.conns, clone: deepcopy.Each[padef.TransportConfigurationStruct]}
@@ -861,8 +860,7 @@ func (p *PushTransport) allocateAtPort(ctx context.Context, conn padef.Transport
 // (PushAVStreamTransportLogic.cpp:1344-1370). A connection CurrentConnections
 // refuses is deallocated at the port before the command answers FAILURE: the
 // port allocated it, and no controller could deallocate a connection the
-// table does not hold (R2-C2-err-1602). The port's error, if any, joins the
-// FAILURE's message.
+// table does not hold. The port's error, if any, joins the FAILURE's message.
 func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.TransportConfigurationStruct, expirySeconds *uint32) error {
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
@@ -901,9 +899,9 @@ func (p *PushTransport) generateID() (uint16, bool) {
 // scheduleLocked arms the expiry of a connection. chip's
 // ScheduleTransportDeallocate (PushAVStreamTransportLogic.cpp:541-569) takes
 // ExpiryTime as the seconds until the deallocation (:1369); the timer runs on
-// the server's clock, under ctx as a host call enters it (concept v15 A15):
-// the arming call's host values, none of its request's — the expiry decides
-// nothing by the subject, and the command's afterOp is no longer its to join.
+// the server's clock, under ctx as a host call enters it: the arming call's
+// host values, none of its request's — the expiry decides nothing by the
+// subject, and the command's afterOp is no longer its to join.
 func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after time.Duration) {
 	if e, ok := p.timers[id]; ok && e.timer != nil {
 		e.timer.Stop()
@@ -912,8 +910,7 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 	p.timers[id] = e
 	if p.quiesced {
 		// A command in flight across MatterClose: the deadline is kept,
-		// and SetEndpoint arms it for the time left (R2-P6-conc-1606
-		// follow-on).
+		// and SetEndpoint arms it for the time left.
 		return
 	}
 	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
@@ -1370,10 +1367,10 @@ func (p *PushTransport) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
 // [PushTransport.MatterClose] stopped comes back here, and each kept
-// expiry is armed again for the time left (review II, R2-P6-conc-1606).
+// expiry is armed again for the time left.
 func (p *PushTransport) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: an expiry re-armed below that fires at
-	// once publishes on the new endpoint (review II, appinfra round 3).
+	// once publishes on the new endpoint.
 	p.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	p.mu.Lock()
 	p.endpoint = endpoint

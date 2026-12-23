@@ -31,7 +31,7 @@ func (s *r4RefusingOtaStore) SaveOTARequestorState(ctx context.Context, b []byte
 // TestOTARequestorDropRefusedSaveStaysOwed: a fabric's drop whose save the
 // store refuses keeps the fabric listed as held and answers the error; the
 // reconcile's next drop stores a state without the fabric's active
-// providers, so a restart does not load them (review II, R4-store-4102).
+// providers, so a restart does not load them.
 func TestOTARequestorDropRefusedSaveStaysOwed(t *testing.T) {
 	var st *r4RefusingOtaStore
 	h := newOtaHarness(t, func(c *OTARequestorConfig) {

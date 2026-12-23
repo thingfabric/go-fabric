@@ -111,14 +111,13 @@ func (x *reuseFixture) intact(t *testing.T, sess *Session) {
 	}
 }
 
-// TestLateEndSparesTheSessionThatReusedItsID (review II, R2-P1-cam-b-02):
-// the end of a session the camera lost is applied to that session alone.
-// A newer session the camera gave the same id keeps its Signals, its
-// recorded offer and its requestor entry, whether the old end is
-// delivered late by another goroutine's delivery or a host restarts the
-// stream from inside SessionEnded before the vanished callback runs.
-// Before, both were applied by (node, endpoint, id) and tore the newer
-// session down.
+// TestLateEndSparesTheSessionThatReusedItsID: the end of a session the
+// camera lost is applied to that session alone. A newer session the
+// camera gave the same id keeps its Signals, its recorded offer and its
+// requestor entry, whether the old end is delivered late by another
+// goroutine's delivery or a host restarts the stream from inside
+// SessionEnded before the vanished callback runs. Before, both were
+// applied by (node, endpoint, id) and tore the newer session down.
 func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 	t.Parallel()
 	t.Run("an end announced late by another goroutine's delivery", func(t *testing.T) {
@@ -185,14 +184,13 @@ func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 	})
 }
 
-// TestOverflowEndSparesTheSessionThatReusedItsID (review II,
-// R2-P1-dr-rest-05): a session's Signals overflow, and before the
-// overflow's end runs the camera ends that session and hands its id to a
-// newer one. The overflow's end acts on the session that overflowed, by
-// identity: it sends no EndSession for the id, announces no
-// EndSignalOverflow, and leaves the newer session — its Signals, its
-// recorded offer, its requestor entry — alone. Before, the end resolved
-// the id and ended the newer session.
+// TestOverflowEndSparesTheSessionThatReusedItsID: a session's Signals
+// overflow, and before the overflow's end runs the camera ends that
+// session and hands its id to a newer one. The overflow's end acts on
+// the session that overflowed, by identity: it sends no EndSession for
+// the id, announces no EndSignalOverflow, and leaves the newer session —
+// its Signals, its recorded offer, its requestor entry — alone. Before,
+// the end resolved the id and ended the newer session.
 func TestOverflowEndSparesTheSessionThatReusedItsID(t *testing.T) {
 	t.Parallel()
 	x := newReuseFixture(t, 42, 42)

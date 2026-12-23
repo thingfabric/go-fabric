@@ -19,8 +19,8 @@ import (
 
 // returns runs f and fails the test when it has not returned within ten
 // seconds — a bound no loaded machine reaches for a call that returns, so
-// only a deadlock trips it (review II, R2-P1-rw-08): a change listener
-// that sets the server again must not block the call that notified it.
+// only a deadlock trips it: a change listener that sets the server again
+// must not block the call that notified it.
 func returns(t *testing.T, what string, f func()) {
 	t.Helper()
 	done := make(chan struct{})
@@ -50,11 +50,11 @@ func onceListener(o *sensing.Occupancy, attrID datatype.AttributeID, set func())
 	})
 }
 
-// TestOccupancyListenerSetsTheServerAgain (review II, R2-P1-dr-rest-01):
-// a host listener that sets the same server from its change notification
-// returns, and its set is the last word — for a host report, a firing
-// hold timer and a controller's HoldTime write. With a lock held across
-// the store, each of the three deadlocked.
+// TestOccupancyListenerSetsTheServerAgain: a host listener that sets the
+// same server from its change notification returns, and its set is the
+// last word — for a host report, a firing hold timer and a controller's
+// HoldTime write. With a lock held across the store, each of the three
+// deadlocked.
 func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 	t.Parallel()
 	cfg := func(c sensing.OccupancyConfig) sensing.OccupancyConfig {

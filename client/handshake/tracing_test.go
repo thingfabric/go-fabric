@@ -31,9 +31,9 @@ func handshakeSpans(t *testing.T, rec *tracetest.Recorder, name string, want int
 	return spans
 }
 
-// TestPASESpan (concept v16 §E): a PASE through a manager with a tracer
-// is a matter.pase span with the session's id, the handshake's reliable
-// sends its children; a wrong passcode fails it with ErrPasscodeMismatch.
+// TestPASESpan: a PASE through a manager with a tracer is a matter.pase
+// span with the session's id, the handshake's reliable sends its
+// children; a wrong passcode fails it with ErrPasscodeMismatch.
 func TestPASESpan(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t)
@@ -69,9 +69,9 @@ func TestPASESpan(t *testing.T) {
 	rec.RequireEnded(t)
 }
 
-// TestCASESpan (concept v16 §E): a CASE is a matter.case span with the
-// fabric, the peer's node id and whether it resumed; a CASE to a node
-// that does not answer it fails its span.
+// TestCASESpan: a CASE is a matter.case span with the fabric, the
+// peer's node id and whether it resumed; a CASE to a node that does not
+// answer it fails its span.
 func TestCASESpan(t *testing.T) {
 	t.Parallel()
 	n, addr, fabric := commissionedNode(t, nil)

@@ -14,7 +14,7 @@ import (
 )
 
 // TestRequestorSignalNeedsAPeer holds every signal to a peer's node
-// session, its fabric read through contract.Subject.FabricView (A60): a
+// session, its fabric read through contract.Subject.FabricView: a
 // subject built by hand with a fabric but no peer's auth mode has no
 // session and fails, as the node itself and a group message do.
 func TestRequestorSignalNeedsAPeer(t *testing.T) {

@@ -135,8 +135,8 @@ func keyString(key device.SourceKey) (string, bool) {
 // loadUint32 reads the version stored under key, 0 for none. The store's
 // error is returned: a version read as 0 after a failed read would be
 // served lower and stored lower at the next raise, against "a version
-// never decreases" (review II, R2-P6-store-2403). A value that does not
-// decode is logged and read as none.
+// never decreases". A value that does not decode is logged and read as
+// none.
 func (p persisted) loadUint32(ctx context.Context, key string) (uint32, error) {
 	v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
@@ -235,8 +235,7 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 // ConfigurationVersion and wires their persistence. A store that fails a
 // read fails it, and New with it, as countBoot's does: the default served
 // in the stored value's place would be stored over it at the next write
-// — one write stores both labels — and a version read as 0 would go down
-// (review II, R2-P6-store-2403).
+// — one write stores both labels — and a version read as 0 would go down.
 func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) error {
 	v, ok, err := p.st.GetSetting(ctx, store.Setting(rootNodeLabelKey))
 	if err != nil {
@@ -259,11 +258,11 @@ func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) e
 	// A store failure fails the write (mattercore.BasicInformation
 	// SetOnPersistentWrite): the host's SetNodeLabel returns it, a
 	// controller's write answers FAILURE. The store gets the write's
-	// context with its cancellation (a port with a result, concept v15
-	// A3): a host's SetNodeLabel hands an entered one, which nothing
-	// cancels; a controller's write ends with its request. Both keys go in one write
-	// (store.Settings.SetSettings): a refused write leaves neither changed,
-	// so a label that answered FAILURE is not served after a restart.
+	// context with its cancellation (a port with a result): a host's SetNodeLabel
+	// hands an entered one, which nothing cancels; a controller's write ends with
+	// its request. Both keys go in one write (store.Settings.SetSettings): a refused
+	// write leaves neither changed, so a label that answered FAILURE is not served
+	// after a restart.
 	b.SetOnPersistentWrite(func(ctx context.Context, nodeLabel, location string) error {
 		err := p.st.SetSettings(ctx, map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
 		if err != nil {
@@ -509,8 +508,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	// The node's fabric list, the source AccessControl checks a write's
 	// fabric against: the node's store.Port lists its fabrics. A settings
 	// store without the list leaves Fabrics nil, the persisted Binding
-	// refuses every request write (fail closed), and the log says why
-	// (review II, R2-P6-store-1010, decision 158).
+	// refuses every request write (fail closed), and the log says why.
 	fabrics, ok := p.st.(mattercore.FabricSource)
 	if !ok {
 		p.logger.WarnContext(ctx, "binding.no_fabric_source", slog.String("key", key),

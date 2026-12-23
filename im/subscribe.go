@@ -92,8 +92,7 @@ type SubscribeRequest struct {
 	// controller sends to avoid re-receiving events it has already seen
 	// (Matter §10.6.6 EventFilterIB). The bridge evaluates the filters
 	// in [NewEventReports] and skips events whose Number < the
-	// supplied EventMin: EventMin is inclusive (review II,
-	// R2-P6-doc-0562).
+	// supplied EventMin: EventMin is inclusive.
 	EventFilters   []EventMinimumNumber
 	FabricFiltered bool
 	// DataVersionFilters carries per-cluster version hints the
@@ -150,7 +149,7 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			// mandatory: matter.js
 			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:21-27,
 			// TlvSubscribeRequest.ts:39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
-			// ReadHandler.cpp:822. Review 2026-11 W2-wire-04.
+			// ReadHandler.cpp:822.
 			switch {
 			case !hasKeep:
 				err = missingField(tagSubReqKeepSubscriptions, "KeepSubscriptions")
@@ -176,8 +175,8 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			hasKeep = true
 		case tagSubReqMinIntervalFloor:
-			// TlvUInt16, never masked (matter.js packages/types/src/protocol/messages/TlvSubscribeRequest.ts:24-27;
-			// review 2026-11 W2-wire-03).
+			// TlvUInt16, never masked (matter.js
+			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:24-27).
 			if req.MinIntervalFloor, err = uint16Field(el); err != nil {
 				if err := later.keep(fmt.Errorf("%w: %w", ErrInvalidSubscribeRequest, err)); err != nil {
 					return SubscribeRequest{}, err

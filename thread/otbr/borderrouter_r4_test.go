@@ -65,8 +65,7 @@ func isPut(r *http.Request, path string) bool {
 // or the border router answered 5xx — may have written the dataset, so
 // the revert stays owed, as in chip, which saves the flag false before the
 // attach and leaves it on an error (GenericThreadBorderRouterDelegate.cpp
-// :137, :142-146 at 043d5633): only a 4xx proves nothing was written
-// (review II, R4-fsm-4302).
+// :137, :142-146 at 043d5633): only a 4xx proves nothing was written.
 func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)
@@ -96,7 +95,7 @@ func TestActivationOfUnknownOutcomeKeepsTheRevertOwed(t *testing.T) {
 
 // A clear in flight does not drop an activation that started while it ran:
 // the activation's "not configured" survives the clear's end, and the next
-// revert clears the activation's dataset (review II, R4-fsm-4303).
+// revert clears the activation's dataset.
 func TestClearKeepsAnActivationThatOverlapsIt(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)
@@ -143,8 +142,7 @@ func TestClearKeepsAnActivationThatOverlapsIt(t *testing.T) {
 // A refused activation returns the flag to what it was before it, not to
 // configured: an earlier activation of this delegate that is still
 // uncommitted, and whose PUT lands after the refused one read no active
-// dataset, is still cleared by the revert (review II, R4-fsm-4302, the
-// Fable diff read's B1).
+// dataset, is still cleared by the revert.
 func TestRefusedActivationKeepsAnEarlierUncommittedOne(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)
@@ -187,11 +185,11 @@ func TestRefusedActivationKeepsAnEarlierUncommittedOne(t *testing.T) {
 	}
 }
 
-// TestDiagnosticsFailureIsAnError holds review finding #157: only a
-// /diagnostics the firmware lacks (404, CodeUnsupported) reads as "no
-// records" and lets ThreadVersion fall back to the configured version; a
-// transport failure, a cancelled ctx or a protocol error of /diagnostics
-// is the error of Diagnostics and ThreadVersion alike.
+// TestDiagnosticsFailureIsAnError: only a /diagnostics the firmware
+// lacks (404, CodeUnsupported) reads as "no records" and lets
+// ThreadVersion fall back to the configured version; a transport
+// failure, a cancelled ctx or a protocol error of /diagnostics is the
+// error of Diagnostics and ThreadVersion alike.
 func TestDiagnosticsFailureIsAnError(t *testing.T) {
 	t.Parallel()
 	isDiag := func(r *http.Request) bool { return r.URL.Path == "/diagnostics" }

@@ -33,8 +33,8 @@ import "net"
 // effbe2151), not a capability some carriers lack. The bridge bounds a
 // reply over a reliable connection by it, so a wrapper that dropped it
 // would silently fall back to the UDP chunk limits; as a method of the
-// interface a wrapper cannot (review decision E21). Zero or less names
-// no maximum of the carrier's own, and replies keep the UDP limits.
+// interface a wrapper cannot. Zero or less names no maximum of the
+// carrier's own, and replies keep the UDP limits.
 type Conn interface {
 	// Send ships one complete Matter message (message header and
 	// payload). The transport adds whatever framing it needs.

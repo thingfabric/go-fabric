@@ -14,7 +14,7 @@ import (
 // between register's release of closeMu and add — the interaction's Close
 // here, which snapshots the established set and closes s — leaves s in
 // neither the peer index nor the active set, for each add register is
-// given (review II, R2-C2-conc-2101).
+// given.
 func TestRegisterCloseBeforeAddLeavesNothingRegistered(t *testing.T) {
 	t.Parallel()
 	log := slog.New(slog.DiscardHandler)

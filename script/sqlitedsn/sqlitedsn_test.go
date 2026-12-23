@@ -5,14 +5,14 @@
 // this module: by store.OpenSQLite (store/sqlite.go), which assembles it
 // with net/url. A URI concatenated from a path — "file:"+path+"?_pragma=…"
 // — ends its file name at the first `#` or `?` of the path and drops the
-// pragmas behind it (review 2026-11 W5-ex-01), and t.TempDir keeps `#` in
-// the directory it derives from a test's name, which Go gives a subtest
-// run twice under one name ("name#01"; review 2026-11-13 R2-P0-test-C02).
+// pragmas behind it, and t.TempDir keeps `#` in the directory it derives
+// from a test's name, which Go gives a subtest run twice under one name
+// ("name#01").
 //
 // A plain path concatenated with its parameters — path+"?_pragma=…" —
 // has the same hazard: modernc.org/sqlite cuts a DSN without the `file:`
 // prefix at its first `?`, so a path holding one names another file and
-// the pragmas are read from the wrong place (R2-P0-rv-C09).
+// the pragmas are read from the wrong place.
 //
 // The test parses every Go file of the module with go/parser (no type
 // checking), test files and generated files included, outside notes/,
@@ -406,8 +406,7 @@ func TestConcatenationsAreFound(t *testing.T) {
 		{"the literal on the right", `prefix + "file:"`, 0, ""},
 		{"another scheme", `"https:" + path`, 0, ""},
 		{"a prefix check", `strings.HasPrefix(ref, "file:")`, 0, ""},
-		// R2-P0-rv-C09: the plain-path form, a named prefix, += and
-		// strings.Join.
+		// The plain-path form, a named prefix, += and strings.Join.
 		{"plain path and pragmas", `path + "?_pragma=foreign_keys(1)"`, 1, ""},
 		{"plain path and mode", `dir + "/x.db" + "?mode=ro"`, 1, ""},
 		{"parenthesised chain", `(path + "/x.db") + ("?cache=shared")`, 1, ""},

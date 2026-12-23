@@ -11,9 +11,9 @@ import (
 	"time"
 )
 
-// TestRevocationCacheExpiresUnaskedAuthorities (review II,
-// R2-P6-bound-1904): an authority's lookup unused for the hour goes when
-// another authority is asked, not only when it is asked again.
+// TestRevocationCacheExpiresUnaskedAuthorities: an authority's lookup
+// unused for the hour goes when another authority is asked, not only
+// when it is asked again.
 func TestRevocationCacheExpiresUnaskedAuthorities(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -39,10 +39,10 @@ func TestRevocationCacheExpiresUnaskedAuthorities(t *testing.T) {
 	}
 }
 
-// TestRevocationPointsPerIssuerBounded (review II, R2-P6-bound-1905): of a
-// ledger answer that lists more CRL points for one issuer than
-// maxCRLPointsPerIssuer, only that many are fetched, the cut is logged
-// once and the lookup is not cached; the CRLs it fetched still count.
+// TestRevocationPointsPerIssuerBounded: of a ledger answer that lists more
+// CRL points for one issuer than maxCRLPointsPerIssuer, only that many are
+// fetched, the cut is logged once and the lookup is not cached; the CRLs
+// it fetched still count.
 func TestRevocationPointsPerIssuerBounded(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)

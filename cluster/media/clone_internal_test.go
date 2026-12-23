@@ -46,11 +46,11 @@ func (cloneChannels) SkipChannel(context.Context, *channeldef.State, channeldef.
 	return nil
 }
 
-// TestRefusedCommandLeavesTheCommittedState holds R2-P6-err-1460: a port
-// that edits the state it is handed in place and then fails changes no
-// committed value — neither what State reports nor what the store holds —
-// and the next successful command does not commit it; a host's edit of a
-// State copy does not reach the server either.
+// TestRefusedCommandLeavesTheCommittedState: a port that edits the state
+// it is handed in place and then fails changes no committed value —
+// neither what State reports nor what the store holds — and the next
+// successful command does not commit it; a host's edit of a State copy
+// does not reach the server either.
 func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 	name := "one"
 	s, err := NewChannels(ChannelsConfig{
@@ -95,8 +95,8 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 }
 
 // The media states as types with a Clone, so spectest.CheckClone holds
-// each server's clone to a deep copy: the class guard of R2-P6-err-1460
-// (decision 142). A new stateful media server adds its state here.
+// each server's clone to a deep copy: a standing guard. A new stateful
+// media server adds its state here.
 type (
 	appLauncherClone     launcherdef.State
 	outputClone          outputdef.State

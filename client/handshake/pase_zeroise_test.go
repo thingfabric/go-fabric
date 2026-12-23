@@ -16,8 +16,8 @@ import (
 
 // TestPASEClosesItsProver: whichever way a PASE ends, the prover it ran on
 // is closed — its own copy of Ke after a success, w0, w1 and x when the
-// handshake ended before Pake2 (review II, R2-P0-rv-B03). What Close
-// overwrites is pinned in secure/spake2 (TestCloseOverwritesKeAfterSuccess,
+// handshake ended before Pake2. What Close overwrites is pinned in
+// secure/spake2 (TestCloseOverwritesKeAfterSuccess,
 // TestCloseOverwritesAnAbandonedHandshake); here a closed prover is told
 // by what it answers: no shared secret, and ErrSessionState to a step its
 // state would otherwise take. Not parallel: it replaces the prover seam.

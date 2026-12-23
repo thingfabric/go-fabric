@@ -77,11 +77,11 @@ func drain(tb testing.TB, c *reportchunk.Chunker) []im.ReportData {
 	}
 }
 
-// TestChunkerEncodesEachReportAConstantNumberOfTimes (R2-C2-bound-0555):
-// the greedy fill keeps a running size and encodes each report a bounded
-// number of times, however many reports a chunk holds — at the TCP budget
-// a chunk holds thousands, and re-encoding the chunk per report made the
-// cost grow with their square.
+// TestChunkerEncodesEachReportAConstantNumberOfTimes: the greedy fill
+// keeps a running size and encodes each report a bounded number of times,
+// however many reports a chunk holds — at the TCP budget a chunk holds
+// thousands, and re-encoding the chunk per report made the cost grow with
+// their square.
 func TestChunkerEncodesEachReportAConstantNumberOfTimes(t *testing.T) {
 	t.Parallel()
 	const n = 4000
@@ -159,7 +159,7 @@ func TestChunkerFillIsTheExactGreedyFill(t *testing.T) {
 }
 
 // BenchmarkChunkerTCPBudget is the chunker's cost per report at the TCP
-// budget (R2-C2-bound-0555).
+// budget.
 func BenchmarkChunkerTCPBudget(b *testing.B) {
 	reps := smallReports(20000)
 	calls := 0

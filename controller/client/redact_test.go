@@ -40,8 +40,8 @@ func renderings(t *testing.T, v, ptr any) []string {
 	return append(out, string(j))
 }
 
-// TestICDRegistrationIsRedacted (review II, R2-P6-api-2312): the Check-In
-// keys of a registration reach no fmt verb, slog record or JSON document.
+// TestICDRegistrationIsRedacted: the Check-In keys of a registration
+// reach no fmt verb, slog record or JSON document.
 func TestICDRegistrationIsRedacted(t *testing.T) {
 	t.Parallel()
 	key, pending := bytes.Repeat([]byte{0xA7}, 16), bytes.Repeat([]byte{0x5C}, 16)
@@ -63,9 +63,9 @@ func TestICDRegistrationIsRedacted(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindowIsRedacted (review II, R2-P6-api-2312): a
-// window's pairing codes and passcode reach no fmt verb, slog record or
-// JSON document; the fields still hold them.
+// TestCommissioningWindowIsRedacted: a window's pairing codes and
+// passcode reach no fmt verb, slog record or JSON document; the fields
+// still hold them.
 func TestCommissioningWindowIsRedacted(t *testing.T) {
 	t.Parallel()
 	w := client.CommissioningWindow{ManualCode: "34970112332", QRCode: "MT:Y.K9042C00KA0648G00", Passcode: 20202021, Discriminator: 3840, VendorID: 0xFFF1, Timeout: 3 * time.Minute}

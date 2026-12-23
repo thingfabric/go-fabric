@@ -35,7 +35,7 @@ func TestPairNetworkOptions(t *testing.T) {
 
 // TestNetworkSecretSources: a network secret comes from its flag, from the
 // file an "@" flag names, or from the environment when the flag is empty,
-// so it need not be on the command line (W5-ex-15).
+// so it need not be on the command line.
 //
 //nolint:paralleltest // sets the environment
 func TestNetworkSecretSources(t *testing.T) {
@@ -58,10 +58,10 @@ func TestNetworkSecretSources(t *testing.T) {
 	}
 }
 
-// TestPairMalformedPasscodeIsNotEchoed holds R2-C2-sec-2601: a --passcode
-// that is not a decimal number is refused with a message that names the
-// flag and not the value, neither in the error nor on stderr — package
-// flag, which prints a failing value, parses it as text.
+// TestPairMalformedPasscodeIsNotEchoed: a --passcode that is not a
+// decimal number is refused with a message that names the flag and not
+// the value, neither in the error nor on stderr — package flag, which
+// prints a failing value, parses it as text.
 func TestPairMalformedPasscodeIsNotEchoed(t *testing.T) {
 	const secret = "2468135x"
 	var log bytes.Buffer

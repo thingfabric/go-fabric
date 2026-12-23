@@ -102,7 +102,7 @@ func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status con
 // matter.js ClientSubscriptionHandler.ts:106 and :141-158 at effbe2151.
 //
 // With a tracer the report is a matter.im.report server span
-// ([endReportSpan]; concept v16 §E).
+// ([endReportSpan]).
 func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *exchange.Message) (err error) {
 	ctx, sp := exchangeTracer(m.x).Start(ctx, contract.SpanIMReport, contract.SpanServer)
 	// raw is the error before an interruption after a chunk is forgiven
@@ -153,7 +153,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	r.announceReport(session)
 	if len(initial.Reports) == 0 && len(initial.EventReports) == 0 {
 		if sub.request.KeepaliveReceived != nil {
-			sub.request.KeepaliveReceived(r.BaseContext()) //nolint:contextcheck // the handler base, not the exchange's ctx (concept v15 §D, A6)
+			sub.request.KeepaliveReceived(r.BaseContext()) //nolint:contextcheck // the handler base, not the exchange's ctx
 		}
 		chunk := 0
 		return readDataReports(ctx, r.log, m, initial, first.Payload, func(*im.ReportData) error {
@@ -179,7 +179,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 			// ends its exchange — matter.js's subscription handler lets
 			// updated's rejection out (ClientSubscriptionHandler.ts:132-133
 			// at effbe2151).
-			return sub.request.Updated(r.BaseContext(), a.report) //nolint:contextcheck // the handler base, not the exchange's ctx (concept v15 §D, A6)
+			return sub.request.Updated(r.BaseContext(), a.report) //nolint:contextcheck // the handler base, not the exchange's ctx
 		}
 		return nil
 	})
@@ -190,9 +190,8 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 // not serve it — any error but one in the peer's own message (a report or
 // a status it sent that did not decode, a StatusResponse in place of a
 // chunk), a chunk interruption included, which the handler forgives as no
-// failure of the report but which is the peer not answering (concept v16
-// §E, the server rule). raw is the error before that forgiveness, err the
-// one handleReport returns.
+// failure of the report but which is the peer not answering. raw is the
+// error before that forgiveness, err the one handleReport returns.
 func endReportSpan(sp tracing.Span, a *assembler, raw, err error) {
 	cause := raw
 	if cause == nil {
@@ -221,7 +220,7 @@ func traceStatus(sp tracing.Span, status contract.Status) {
 // packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:156-158
 // (the Observable's error handler logs the observer's error).
 //
-//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx
 func (r *Subscriptions) announceReport(session *exchange.Session) {
 	if r.reportStarted == nil {
 		return

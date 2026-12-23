@@ -13,10 +13,10 @@ import (
 	"testing"
 )
 
-// TestResponseBounds (W4-ctlint-10): an answer over maxResponseBody is an
-// error, not a buffer of whatever the endpoint sends, and a listing whose
-// next_key never ends stops after maxPages pages. matter.js bounds
-// neither (DclClient.ts:62-121); both bounds sit far above the production
+// TestResponseBounds: an answer over maxResponseBody is an error, not a
+// buffer of whatever the endpoint sends, and a listing whose next_key
+// never ends stops after maxPages pages. matter.js bounds neither
+// (DclClient.ts:62-121); both bounds sit far above the production
 // ledger's answers.
 func TestResponseBounds(t *testing.T) {
 	t.Parallel()
@@ -45,7 +45,7 @@ func TestResponseBounds(t *testing.T) {
 
 // TestListingBound: the items of one paginated listing are bounded in
 // total, not only per answer — a listing whose pages keep coming stops
-// once its items pass maxListingBytes (review II, R2-P2-alloc-08).
+// once its items pass maxListingBytes.
 func TestListingBound(t *testing.T) {
 	t.Parallel()
 	const pageItems = 96 << 10
@@ -68,7 +68,7 @@ func TestListingBound(t *testing.T) {
 // bytes on the wire ("{},") and a whole Vendor once decoded. A page with
 // more items than maxListingItems is refused before they are all
 // decoded, and a listing whose pages keep coming stops once its items pass
-// it (review II, R2-P2-dr-ctl-03).
+// it.
 func TestListingItemBound(t *testing.T) {
 	t.Parallel()
 	listing := func(t *testing.T, pageItems int) (*Client, *atomic.Int32) {

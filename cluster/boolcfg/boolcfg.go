@@ -105,11 +105,11 @@ type Server struct {
 
 	// cmd serialises EnableDisableAlarm and SuppressAlarm from their read
 	// of the state across the Delegate's calls to the store, so the
-	// alarm attributes end at what the Delegate heard last (R4-conc-4252);
-	// a one-slot channel, so a waiter can leave with its request context.
-	// The host setters do not take it. Nothing is told while a command
-	// holds it, so a change listener that invokes a command on the
-	// goroutine that tells it does not wait for cmd (R5-conc-5501).
+	// alarm attributes end at what the Delegate heard last; a one-slot
+	// channel, so a waiter can leave with its request context. The host
+	// setters do not take it. Nothing is told while a command holds it, so
+	// a change listener that invokes a command on the goroutine that tells
+	// it does not wait for cmd.
 	cmd chan struct{}
 
 	told outbox.Queue
@@ -407,7 +407,7 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 
 	// Each store below reads the state again: an alarm the host raised or
 	// cleared while the delegate ran stays; the command clears the disabled
-	// modes (R2-P6-conc-1510).
+	// modes.
 	if before.AlarmsActive&disable != 0 { // .cpp:188-199
 		if s.delegate != nil {
 			if err := s.delegate.AlarmsActiveChanged(ctx, before.AlarmsActive&^disable); err != nil {
@@ -474,8 +474,7 @@ func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
 		}
 	}
 	// Judged again: an alarm the host cleared while the delegate ran is not
-	// suppressed, and a suppression the host recorded meanwhile stays
-	// (R2-P6-conc-1510).
+	// suppressed, and a suppression the host recorded meanwhile stays.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st = s.stateLocked()
@@ -488,7 +487,7 @@ func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
 	return nil, nil
 }
 
-// lockCommand takes cmd, or returns when ctx ends first (R4-conc-4252).
+// lockCommand takes cmd, or returns when ctx ends first.
 func (s *Server) lockCommand(ctx context.Context, what string) error {
 	select {
 	case s.cmd <- struct{}{}:
@@ -602,15 +601,15 @@ func (s *Server) alarmsStateChangedLocked(ctx context.Context) (emit func()) {
 	return func() { _ = s.srv.EmitEvent(ctx, def.EventAlarmsStateChanged, ev) }
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ def.Host = (*Server)(nil)
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Server wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

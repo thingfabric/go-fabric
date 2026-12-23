@@ -12,7 +12,7 @@ import (
 
 // TestGroupKey_EmptyOptionalSlotReadsAbsent: an empty epoch key 1 an
 // earlier release stored is read as absent (start 0), as a write now
-// stores it, so the set is listed and served (Fable R3-1, wave S).
+// stores it, so the set is listed and served.
 func TestGroupKey_EmptyOptionalSlotReadsAbsent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

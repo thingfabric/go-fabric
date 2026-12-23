@@ -19,7 +19,7 @@ import (
 // request sets Retries retries on that schedule — the refused attempts of
 // an establishment (2 s, then 6 s with a backoff of 3) and the pause
 // before replacing a short-lived subscription (2 s) — not on
-// the default schedule (review II, R3-api-3580, owner decision 562).
+// the default schedule.
 func TestSustainedRetriesPerSubscription(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -65,8 +65,7 @@ func TestSustainedRetriesPerSubscription(t *testing.T) {
 // TestSustainedRetriesMergeOverTheDefault: a request that sets only the
 // initial interval keeps the default schedule's quarter of jitter — the
 // first refused attempt waits 2 s + floor(0.25 × 2000 × 0.5) ms — as
-// matter.js merges RetrySchedule.Configuration field by field (review II,
-// R3-api-3580, owner decision 566).
+// matter.js merges RetrySchedule.Configuration field by field.
 func TestSustainedRetriesMergeOverTheDefault(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

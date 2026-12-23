@@ -83,7 +83,7 @@ func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Pa
 		}
 	}
 	// One set, one commit: the setters collect in tx, told — and the
-	// DataVersion advanced — once when the set closes it (F-db91886c-10).
+	// DataVersion advanced — once when the set closes it.
 	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
 	for _, fn := range apply {

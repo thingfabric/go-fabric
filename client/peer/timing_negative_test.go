@@ -13,7 +13,7 @@ import (
 // as zero is — the base keeps its value — so a host's sign error cannot
 // make the connection process retry without a pause; only
 // ProvenAddressRetention, whose negative value means "retain nothing",
-// takes it (review II, R2-P6-api-2155).
+// takes it.
 func TestMergeIgnoresNegativeDurations(t *testing.T) {
 	t.Parallel()
 	neg := -time.Second

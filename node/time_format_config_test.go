@@ -49,11 +49,11 @@ func enumString[T ~uint8](v ...T) string {
 }
 
 // TestTimeFormatConfig: Config.TimeFormat is the root
-// TimeFormatLocalization's start (decision 360, O-3). nil keeps the
-// node's start before the option, 24-hour and [Gregorian]; a stated
-// start is what a controller reads; NoFeatures serves the server without
-// CalendarFormat; a start the server refuses fails New with
-// ErrLocalizationConfig, the node adding no default of its own.
+// TimeFormatLocalization's start. nil keeps the node's start before the
+// option, 24-hour and [Gregorian]; a stated start is what a controller
+// reads; NoFeatures serves the server without CalendarFormat; a start
+// the server refuses fails New with ErrLocalizationConfig, the node
+// adding no default of its own.
 func TestTimeFormatConfig(t *testing.T) {
 	t.Parallel()
 	served := map[string]struct {

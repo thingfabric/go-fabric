@@ -21,7 +21,7 @@ import (
 // CASE factory stakes a session id for each adapter it builds
 // (buildCaseAdapter); a handshake that fails, and an adapter the provider
 // drops unfinished, give the id back at once instead of leaving it reserved
-// for [operational.PlaceholderIDTTL] (review II, R2-P3-lan-dev-02).
+// for [operational.PlaceholderIDTTL].
 func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 	t.Parallel()
 	sessions := operational.NewManager()
@@ -58,7 +58,7 @@ func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 // (BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly); the handshake that
 // had staked it, dropped unfinished afterwards, gives back its own stake
 // and nothing else — the id stays staked for the handshake that holds it
-// now (review II, R2-P3-dr-dev-07).
+// now.
 func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)

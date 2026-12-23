@@ -102,7 +102,7 @@ func expireAgainstNOC(ctx context.Context, t *testing.T, oc *core.OperationalCre
 // command is released only once the expiry has either finished — it must
 // not, because the NOC command has not recorded what it writes yet — or
 // waits for the command ([expireAgainstNOC]): no wall-clock wait decides the
-// order (review II, R2-P1-dr-sec-05).
+// order.
 func expireDuringStall(t *testing.T, st *stallingStore, oc *core.OperationalCredentials, cmd func()) (expiryWaited bool) {
 	t.Helper()
 	cmdDone := make(chan struct{})
@@ -118,10 +118,10 @@ func expireDuringStall(t *testing.T, st *stallingStore, oc *core.OperationalCred
 	return expiryWaited
 }
 
-// TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric pins R2-P1-core-03: a
-// fail-safe that expires while AddNOC is between its fail-safe check and
-// recording the fabric as pending still rolls the fabric back — the
-// expiry waits for the command instead of finding nothing to revert.
+// TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric: a fail-safe that
+// expires while AddNOC is between its fail-safe check and recording the
+// fabric as pending still rolls the fabric back — the expiry waits for
+// the command instead of finding nothing to revert.
 func TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -137,8 +137,9 @@ func TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric(t *testing.T) {
 	}
 }
 
-// TestOpcreds_ExpiryDuringUpdateNOC_RestoresTheIdentity is the UpdateNOC
-// half of R2-P1-core-03.
+// TestOpcreds_ExpiryDuringUpdateNOC_RestoresTheIdentity: a fail-safe
+// that expires while an UpdateNOC runs restores the fabric's former
+// identity.
 func TestOpcreds_ExpiryDuringUpdateNOC_RestoresTheIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

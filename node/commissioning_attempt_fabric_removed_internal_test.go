@@ -16,8 +16,7 @@ import (
 // the bridge's session closer, and the cap closes the window from there —
 // the window's transition hooks (the node's commissioningHost.transition)
 // running inside the fabric removal. Run under -race; a lock inversion or
-// a re-entry would deadlock and the context bounds it (pin lift b25ed960,
-// unit P3-C, Fable post-read F5).
+// a re-entry would deadlock and the context bounds it (pin lift b25ed960).
 func TestCommissioningAttemptCapThroughFabricRemoved(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)

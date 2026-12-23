@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAttachWindowControllerIsOnce (wave v0.36.0, A66): the window the
+// TestAttachWindowControllerIsOnce: the window the
 // AdministratorCommissioning commands open is attached once — nil is
 // refused, the same controller again is a no-op, another one is refused
 // and the first stays.
@@ -67,10 +67,10 @@ func (valueSessions) EndCommissioning()                                         
 func (valueSessions) CommissioningWindowOpen() bool                              { return false }
 func (valueSessions) CloseCommissioningSessions()                                {}
 
-// TestAttachOfANonComparablePortIsRefusedNotPanicking (Fable W6 R1): a
-// second attach of a port of a type that is not comparable is another
-// port — refused, the first stays — instead of a run-time panic on the
-// comparison of the two interface values.
+// TestAttachOfANonComparablePortIsRefusedNotPanicking: a second attach
+// of a port of a type that is not comparable is another port — refused,
+// the first stays — instead of a run-time panic on the comparison of
+// the two interface values.
 func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 	t.Parallel()
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: core.NewTestFailSafe()})
@@ -95,7 +95,7 @@ func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 	}
 }
 
-// TestExpiryClosesTheSessionsWhenTheRolePanics (Fable W6 R3): the role's
+// TestExpiryClosesTheSessionsWhenTheRolePanics: the role's
 // FailSafeExpired runs host code (the node's fail-safe participants); a
 // panic there still closes the fail-safe's PASE sessions before it goes
 // on, so none keeps its implicit Administer past the fail-safe's end.
@@ -129,9 +129,9 @@ func TestExpiryClosesTheSessionsWhenTheRolePanics(t *testing.T) {
 	}
 }
 
-// TestFailSafeControlCloseEndsTheArms (Fable W6 H3): the fail-safe's
-// close is the control's — the server a host reaches has none — and from
-// it on no arm is taken.
+// TestFailSafeControlCloseEndsTheArms: the fail-safe's close is the
+// control's — the server a host reaches has none — and from it on no arm
+// is taken.
 func TestFailSafeControlCloseEndsTheArms(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
@@ -148,9 +148,9 @@ func TestFailSafeControlCloseEndsTheArms(t *testing.T) {
 	}
 }
 
-// TestCredentialsAreTheControls (Fable W6 H1): OperationalCredentials'
-// start, commit and rollback of its pending state are reached through
-// the fail-safe's control it was built with, and a control serves one
+// TestCredentialsAreTheControls: OperationalCredentials' start, commit
+// and rollback of its pending state are reached through the fail-safe's
+// control it was built with, and a control serves one
 // OperationalCredentials server.
 func TestCredentialsAreTheControls(t *testing.T) {
 	t.Parallel()

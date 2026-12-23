@@ -216,10 +216,10 @@ func (f *flakySettings) SetSetting(_ context.Context, key store.SettingKey, valu
 	return nil
 }
 
-// TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails
-// (R2-P6-store-1563): the host's KeypadLockout is saved before it is
-// stored, as a controller's write is, so a failed save refuses the call and
-// the served value stays the saved one.
+// TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails: the host's
+// KeypadLockout is saved before it is stored, as a controller's write is,
+// so a failed save refuses the call and the served value stays the saved
+// one.
 func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	t.Parallel()
 	settings := &flakySettings{values: map[string]string{}}

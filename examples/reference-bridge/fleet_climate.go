@@ -279,7 +279,7 @@ func copyUint8(v *uint8) *uint8 {
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2245-2277 at
 // effbe2151, #setupSuggestions): five suggestions of its presets, on the
 // host clock, synchronised from 2025 (ThermostatServer.ts:67, :689-691 at
-// effbe2151; owner decision 2026-12-20).
+// effbe2151).
 type demoThermostat struct {
 	name string
 	// schedules serves MatterScheduleConfiguration (--thermostat-schedules).

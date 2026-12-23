@@ -15,10 +15,10 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// TestOTAForgetsADeletedNodeItNeverObserved holds R2-C2-fsm-2302: a node
-// restored from the store and never started — no hook saw it with an
-// address — is still forgotten by the update manager when the registry
-// deletes it — the manager's NodeDeleted runs for its address (logged
+// TestOTAForgetsADeletedNodeItNeverObserved: a node restored from the
+// store and never started — no hook saw it with an address — is still
+// forgotten by the update manager when the registry deletes it — the
+// manager's NodeDeleted runs for its address (logged
 // ota.manager.node_deleted), not only the next check's presence purge —
 // and the consent the host gave for its address goes.
 func TestOTAForgetsADeletedNodeItNeverObserved(t *testing.T) {

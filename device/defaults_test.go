@@ -47,8 +47,7 @@ import (
 // TestSelfHeldDefaults: every cluster of the kit's list of self-held
 // defaults mounts its self-held server on a device type that mandates it
 // (with the feature selection its server serves), and the server lists the
-// commands the selection makes mandatory — the generated stub listed none
-// (gate 1, G1-1).
+// commands the selection makes mandatory — the generated stub listed none.
 func TestSelfHeldDefaults(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -138,10 +137,10 @@ func TestSelfHeldDefaults(t *testing.T) {
 
 // TestADeclaredSelectionTheServerDoesNotServeIsRefused: a host that
 // declares a cluster's features asked for the self-held server; Lift
-// without PositionAware is the self-held cover now, as matter.js serves it
-// (brief CJ §1.22); a DoorLock without features mounts the self-held lock
-// since lock.New reads the empty selection as none (brief BU). A selection
-// a self-held factory does not serve is refused with ErrSelectionNotServed
+// without PositionAware is the self-held cover now, as matter.js serves
+// it; a DoorLock without features mounts the self-held lock since lock.New
+// reads the empty selection as none. A selection a self-held factory does
+// not serve is refused with ErrSelectionNotServed
 // (TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe).
 func TestADeclaredSelectionTheServerDoesNotServeIsRefused(t *testing.T) {
 	t.Parallel()

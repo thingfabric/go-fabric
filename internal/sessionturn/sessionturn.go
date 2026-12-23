@@ -6,8 +6,8 @@
 // one after the other (bridge/session_order.go), and a handler that waits for
 // something other than the session's next
 // message — the peer's answer on the same session, a held WebRTC signal
-// (decision 744, cluster/camera Requestor.HoldUnknownSignals) — hands the
-// turn on first, so the message it waits for is not queued behind it.
+// — hands the turn on first, so the message it waits for is not queued behind
+// it.
 //
 // The package is a leaf both sides import: bridge puts the release into
 // the dispatch context ([With]), a server's handler releases it ([Leave]).

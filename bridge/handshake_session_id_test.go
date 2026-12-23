@@ -16,23 +16,22 @@ import (
 
 // A handshake's session id is staked when its adapter is built
 // (node/security.go); a message that starts no handshake builds none, and an
-// adapter whose handshake does not finish returns its id (review II,
-// R2-P3-lan-dev-02). matter.js routes only a PBKDFParamRequest or a Sigma1
-// that opens an exchange to its PASE and CASE servers
+// adapter whose handshake does not finish returns its id. matter.js routes
+// only a PBKDFParamRequest or a Sigma1 that opens an exchange to its PASE
+// and CASE servers
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :132 at
 // effbe2151) and reserves no id before the session
 // (SessionManager.ts:627-644).
 //
 // Such a message is acknowledged and no more: no StatusReport, no counted
-// PASE failure (review II, R2-P4-cert-02, owner decision 70). matter.js hands
-// every other opening message to the base handler, which throws
-// (SecureChannelProtocol.ts:138-139, :36-51 at effbe2151), and the exchange
-// manager only logs the error (ExchangeManager.ts:485-489, :547-558): no
-// report, and the standalone acknowledgement follows from the ack timer the
-// exchange armed when it took the message (MessageExchange.ts:566-573,
-// :274-283); chip has no unsolicited handler for the type and sends the
-// standalone acknowledgement only (src/messaging/ExchangeMgr.cpp:437 at
-// 043d5633).
+// PASE failure. matter.js hands every other opening message to the base
+// handler, which throws (SecureChannelProtocol.ts:138-139, :36-51 at
+// effbe2151), and the exchange manager only logs the error
+// (ExchangeManager.ts:485-489, :547-558): no report, and the standalone
+// acknowledgement follows from the ack timer the exchange armed when it took
+// the message (MessageExchange.ts:566-573, :274-283); chip has no unsolicited
+// handler for the type and sends the standalone acknowledgement only
+// (src/messaging/ExchangeMgr.cpp:437 at 043d5633).
 
 // requireAcknowledgedOnly fails t unless the message on exchangeID was
 // acknowledged and no more: its acknowledgement is still owed — no reply
@@ -100,9 +99,9 @@ func TestPASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 // one adapter a provider returns for every key, a Pake1 or
 // Pake3 on an exchange no PBKDFParamRequest began is acknowledged and no
 // more, as on the provider path: the adapter is not handed it, no
-// StatusReport, no counted PASE failure (review II, N5-rw2-1). With another
-// exchange's handshake holding the claim, a Pake1 stays unanswered and
-// uncounted as well (the in-progress gate of dispatchPase).
+// StatusReport, no counted PASE failure. With another exchange's handshake
+// holding the claim, a Pake1 stays unanswered and uncounted as well (the
+// in-progress gate of dispatchPase).
 func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnASharedHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

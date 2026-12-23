@@ -14,8 +14,8 @@ import (
 
 // TestAnnounceCommissioningRefusesInconsistentPairingInstructions: a
 // pairing hint and a pairing instruction that do not belong together are
-// refused before anything is published (review II, W2-wire-13) — matter.js
-// throws in the advertisement's constructor
+// refused before anything is published — matter.js throws in the
+// advertisement's constructor
 // (packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts
 // :40, :106-135 at effbe2151). Before, the record went out with whatever
 // PH and PI the host passed. The cases themselves are in

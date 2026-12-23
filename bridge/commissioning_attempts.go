@@ -58,9 +58,8 @@ func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 // acceptor with a failure report
 // (GeneralFailure, InvalidParameter); the pairing report names it
 // window-closed, which is what leaves a node without one. matter.js sends InvalidParam when no
-// PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151; review
-// II, owner decision 97). It begins no handshake: the single-active-PASE claim
-// is not taken and no PASE failure is counted.
+// PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151). It begins no handshake:
+// the single-active-PASE claim is not taken and no PASE failure is counted.
 func (b *Bridge) refusePaseWindowClosed(rx inbound) {
 	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	b.logger.Info("matter.rx.sc.pase_window_closed",
@@ -163,13 +162,13 @@ func (b *Bridge) paseSessionExists() bool {
 // its fail-safe and its pending fabric.
 //
 // Ahead of matter.js (BD-Matter-PASE-TimedLockout): the cap engages a timed
-// PASE lockout as well, whichever kind of attempt reached it (owner
-// decision O-4), and PASE failures on a standing acceptor with no window
-// open are counted too — matter.js has no PASE server then. The PASE half
-// is counted for every message that ended a pairing by its refusal — not for
-// one no handler was there to take ([ErrPaseHandlerMissing]) — an expired
-// pairing claim, a repeated PBKDFParamRequest and the peer's failure
-// StatusReport; only it moves [contract.MetricPASEFailures].
+// PASE lockout as well, whichever kind of attempt reached it, and PASE
+// failures on a standing acceptor with no window open are counted too —
+// matter.js has no PASE server then. The PASE half is counted for every
+// message that ended a pairing by its refusal — not for one no handler was
+// there to take ([ErrPaseHandlerMissing]) — an expired pairing claim, a
+// repeated PBKDFParamRequest and the peer's failure StatusReport; only it
+// moves [contract.MetricPASEFailures].
 func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) {
 	if reason == attemptPASEPairing {
 		b.count(ctx, contract.MetricPASEFailures)

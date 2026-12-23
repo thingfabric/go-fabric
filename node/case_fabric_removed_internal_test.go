@@ -95,7 +95,7 @@ func newCaseFabricFixture(t *testing.T) caseFabricFixture {
 // open a session on the removed fabric's index once Sigma3 arrives — the
 // removal swept the fabric's sessions before it existed. Ahead of
 // matter.js, whose CaseServer creates the session with the fabric it
-// resolved at Sigma1 (review II, R2-P2-sess-05, R2-P2-fabric-09).
+// resolved at Sigma1.
 func TestCASEResponderRefusesASessionOfARemovedFabric(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
@@ -150,7 +150,6 @@ func TestCASEResponderRefusesASessionOfARemovedFabric(t *testing.T) {
 // TestCASEInitiatorRefusesASessionOfARemovedFabric: the same for a
 // handshake this node opened (the re-establishment of a former
 // subscription): its completion opens nothing once the fabric is gone.
-// Review II, R2-P2-fabric-09.
 func TestCASEInitiatorRefusesASessionOfARemovedFabric(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
@@ -188,7 +187,7 @@ func TestCASEInitiatorRefusesASessionOfARemovedFabric(t *testing.T) {
 // that forgets the fabric's identity while the session is being opened —
 // after the first check, so its own sweep may have run before the session
 // existed — leaves the second check without the identity, and the session
-// is closed again (review II, R2-P2-sess-05).
+// is closed again.
 func TestAdmitSessionClosesASessionWhoseFabricWentWhileItOpened(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)

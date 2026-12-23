@@ -197,7 +197,7 @@ func (c *Controller) startTrace() {
 // an operational record's target, a device's DebugText in an error): a
 // control character or an invalid byte in one is escaped here, the one
 // boundary every event passes, so a host's view shows it rather than acts
-// on it (review II, R2-P6-sec-2311).
+// on it.
 func (c *Controller) record(ctx context.Context, kind diagevent.Kind, severity diagevent.Severity, message string, detail map[string]string) {
 	for k, v := range detail {
 		detail[k] = printable(v)
@@ -488,10 +488,10 @@ func (c *Controller) unwatchICD(n *client.Node) {
 }
 
 // unwatchDeletedICD stops watching the node with local id that left the
-// registry: a node Forget or Erase deleted fires no Decommissioned (review
-// II, R2-P1-ctl-05). The registry no longer holds it when its Deleted hook
-// runs, and a node created since may hold the id, so the watch is found by
-// its id among the watched nodes the registry does not hold under it.
+// registry: a node Forget or Erase deleted fires no Decommissioned. The
+// registry no longer holds it when its Deleted hook runs, and a node
+// created since may hold the id, so the watch is found by its id among the
+// watched nodes the registry does not hold under it.
 func (c *Controller) unwatchDeletedICD(id string) {
 	current := c.nodeByID(id)
 	c.icdMu.Lock()
@@ -616,8 +616,8 @@ func (c *Controller) DiagnoseMDNS() []MDNSFinding {
 	}
 	// The gate is not held across the reads of the DNS-SD cache and the
 	// nodes: a Close waiting for its write lock would keep every other
-	// reader behind this call (review II, R2-P2-dr-ctl-01). A cache that
-	// Close closed meanwhile answers with no names.
+	// reader behind this call. A cache that Close closed meanwhile answers
+	// with no names.
 	if reg := c.registry.Load(); reg != nil && names != nil {
 		out = append(out, c.diagnoseBrowse(names, reg.Commissioned())...)
 	}

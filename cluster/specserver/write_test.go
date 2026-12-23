@@ -190,8 +190,8 @@ func TestValidateWrite(t *testing.T) {
 // global attribute to UNSUPPORTED_WRITE, the status the dispatcher answers
 // on the wire (endpoint/dispatcher.go, WriteAuthorized) — the generated
 // definitions do not list the globals, so without the early answer a
-// direct MatterWrite reported UNSUPPORTED_ATTRIBUTE (fact-w6-c4 P1). The
-// IDs either side of the range stay UNSUPPORTED_ATTRIBUTE.
+// direct MatterWrite reported UNSUPPORTED_ATTRIBUTE. The IDs either side
+// of the range stay UNSUPPORTED_ATTRIBUTE.
 func TestValidateWriteGlobalIsUnsupportedWrite(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(writeCluster, specserver.Selection{})

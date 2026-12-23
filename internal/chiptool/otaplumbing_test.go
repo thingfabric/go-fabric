@@ -236,7 +236,7 @@ func TestOtaPlumbing(t *testing.T) {
 		return string(data)
 	}
 	// The identity and the node's BasicInformation are both main.go's: the
-	// daemon builds its node.Config there (brief R).
+	// daemon builds its node.Config there.
 	main := read("main.go")
 	for _, c := range []struct {
 		src, pattern string

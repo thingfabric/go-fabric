@@ -52,7 +52,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
 			// The test's fanModeSequence (FanControlTest.ts:28 at effbe2151),
-			// which device.New requires (decision 17).
+			// which device.New requires.
 			onoffdef.Declare{}, fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})
 		if err != nil {
 			t.Fatal(err)

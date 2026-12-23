@@ -29,8 +29,7 @@ func (v valueEndpoint) Spec() endpoint.Spec { return v.s }
 
 // ifaceEndpoint is a host Endpoint whose type is comparable (its Spec is
 // held by pointer) but whose
-// value is not when meta holds a slice: == on two of them panics
-// (review II, R4-api-4703, the Fable diff read's B1).
+// value is not when meta holds a slice: == on two of them panics.
 type ifaceEndpoint struct {
 	s    *endpoint.Spec
 	meta any
@@ -59,10 +58,10 @@ func noPanic(t *testing.T, what string, fn func()) {
 	fn()
 }
 
-// TestBatchUncomparableEndpoint (review II, R4-api-4703): an Endpoint of
-// an uncomparable value type is replaced as a pointer type is — directly,
-// through a held Replace, and by a withheld declaration — and never
-// panics on the host's goroutine; the new endpoint's Spec is served.
+// TestBatchUncomparableEndpoint: an Endpoint of an uncomparable value
+// type is replaced as a pointer type is — directly, through a held
+// Replace, and by a withheld declaration — and never panics on the host's
+// goroutine; the new endpoint's Spec is served.
 func TestBatchUncomparableEndpoint(t *testing.T) {
 	for _, tc := range uncomparableEndpoints {
 		t.Run(tc.name, func(t *testing.T) { testUncomparableEndpoint(t, tc.mk) })
@@ -146,10 +145,10 @@ func testUncomparableEndpoint(t *testing.T, mk func(endpoint.Spec, string) node.
 			t.Fatal("after the batch: p not served; want the held replacement applied")
 		}
 	})
-	// review II, R5-api-5206: an Add and a Replace of one key in one
-	// batch — the Add's value, superseded, gains during fn a part another
-	// endpoint serves; only the last take of the key is the set's and
-	// judged, so the clean replacement stays served.
+	// An Add and a Replace of one key in one batch — the Add's value,
+	// superseded, gains during fn a part another endpoint serves; only the
+	// last take of the key is the set's and judged, so the clean
+	// replacement stays served.
 	t.Run("Add then Replace of one key", func(t *testing.T) {
 		for _, started := range []bool{false, true} {
 			t.Run(fmt.Sprint("started=", started), func(t *testing.T) {
@@ -240,10 +239,10 @@ func (f *specFlip) Spec() endpoint.Spec {
 	return f.without
 }
 
-// TestBatchCommitFinalRoundJudgesNothingAgain (review II, R4-fsm-4701):
-// whenever the owner's surface changes during the commit, the commit
-// neither panics nor drops a held call: every held call is applied or
-// refused, one error each.
+// TestBatchCommitFinalRoundJudgesNothingAgain: whenever the owner's
+// surface changes during the commit, the commit neither panics nor
+// drops a held call: every held call is applied or refused, one error
+// each.
 func TestBatchCommitFinalRoundJudgesNothingAgain(t *testing.T) {
 	for k := int64(1); k <= 40; k++ {
 		t.Run(fmt.Sprint("k=", k), func(t *testing.T) {
@@ -288,10 +287,9 @@ func TestBatchCommitFinalRoundJudgesNothingAgain(t *testing.T) {
 	}
 }
 
-// TestBatchAddUndoKeepsItsPartsReserved (review II, R4-store-4702): an
-// Add the commit undoes after a concurrent reassembly served it keeps the
-// reservation of its tree, so a later Forget of its key erases its
-// parts' numbers too.
+// TestBatchAddUndoKeepsItsPartsReserved: an Add the commit undoes after a
+// concurrent reassembly served it keeps the reservation of its tree, so a
+// later Forget of its key erases its parts' numbers too.
 func TestBatchAddUndoKeepsItsPartsReserved(t *testing.T) {
 	ctx := t.Context()
 	eps := epmem.New()
@@ -337,10 +335,10 @@ func TestBatchAddUndoKeepsItsPartsReserved(t *testing.T) {
 	}
 }
 
-// TestAddPartCollidingOnABoundDeviceIsRefused (review II, R4-err-4704,
-// decision 599): Device.AddPart of a part whose key another endpoint of
-// the node serves is refused at the call with ErrDuplicateKey, nothing
-// moved, and the node's later changes are served.
+// TestAddPartCollidingOnABoundDeviceIsRefused: Device.AddPart of a part
+// whose key another endpoint of the node serves is refused at the call
+// with ErrDuplicateKey, nothing moved, and the node's later changes are
+// served.
 func TestAddPartCollidingOnABoundDeviceIsRefused(t *testing.T) {
 	for _, started := range []bool{false, true} {
 		t.Run(fmt.Sprint("started=", started), func(t *testing.T) {

@@ -12,16 +12,16 @@ import (
 	"thingfabric.dev/go-fabric/dcl"
 )
 
-// TestImagesHonourTheLedgersMaxImageSize (review II, R2-P0-bound-C01): both
-// of the store's downloads — a ledger update's and an image's by URL
-// (DownloadUpdate of UpdateInfoFromURL's update; UpdateInfoFromURL itself
-// reads the header only), each held in memory until it is verified — go
-// through dcl.OTAVersions (Download, DownloadHostURL),
-// whose MaxImageSize bounds both, so the bound the host
-// sets on the ledger it hands in (ImagesConfig.Ledger, MaxImageSize) bounds
-// what the store buffers. A record that announces more is refused without
-// a fetch and nothing is stored; an image by URL announces no size and is
-// cut at the bound; without a host bound the same images pass.
+// TestImagesHonourTheLedgersMaxImageSize: both of the store's downloads — a
+// ledger update's and an image's by URL (DownloadUpdate of
+// UpdateInfoFromURL's update; UpdateInfoFromURL itself reads the header
+// only), each held in memory until it is verified — go through
+// dcl.OTAVersions (Download, DownloadHostURL), whose MaxImageSize bounds
+// both, so the bound the host sets on the ledger it hands in
+// (ImagesConfig.Ledger, MaxImageSize) bounds what the store buffers. A
+// record that announces more is refused without a fetch and nothing is
+// stored; an image by URL announces no size and is cut at the bound;
+// without a host bound the same images pass.
 func TestImagesHonourTheLedgersMaxImageSize(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -42,8 +42,8 @@ func TestImagesHonourTheLedgersMaxImageSize(t *testing.T) {
 	if names, _ := blobs.List(ctx); len(names) != 0 {
 		t.Fatalf("stored %v, want nothing", names)
 	}
-	// UpdateInfoFromURL reads the header only (R2-P6-bound-1903); the
-	// download of its update is cut at the bound.
+	// UpdateInfoFromURL reads the header only; the download of its update
+	// is cut at the bound.
 	local, err := bounded.UpdateInfoFromURL(ctx, url, LocalImageOptions{})
 	if err != nil {
 		t.Fatalf("UpdateInfoFromURL: %v", err)

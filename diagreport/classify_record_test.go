@@ -13,9 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 )
 
-// The composition and command classifiers (concept v14 §H rows
-// `composition` and `command`; notes/reads/2026-12-14-fact-composition-command-report.md
-// §A.5, §B.4, §E).
+// The composition and command classifiers.
 
 func comp(b diagreport.Composition) *diagreport.Report {
 	return &diagreport.Report{
@@ -97,7 +95,7 @@ func TestClassifyComposition(t *testing.T) {
 	}
 	for _, c := range []diagreport.Code{diagreport.CodeCompositionDeliveredUnused, diagreport.CodeStaleEndpointUse} {
 		if !diagreport.Describe(c).Likely {
-			t.Errorf("%q not marked likely (fact note §E.3: a closed controller's app is not visible)", c)
+			t.Errorf("%q not marked likely (a closed controller's app is not visible)", c)
 		}
 	}
 	// Quiet: a change still pending, no use expected yet, no fault.
@@ -204,7 +202,7 @@ func TestClassifyCommand(t *testing.T) {
 			t.Errorf("%q missing from Codes(command)", code)
 		}
 	}
-	// The same status from two layers is two verdicts (fact note §B.1).
+	// The same status from two layers is two verdicts.
 	server := diagreport.Classify(cmdReport(diagreport.CommandRecord{Entries: []diagreport.CommandEntry{entry("invoke", 0x9c, diagreport.OriginServer)}}))
 	host := diagreport.Classify(cmdReport(diagreport.CommandRecord{Entries: []diagreport.CommandEntry{entry("invoke", 0x9c, diagreport.OriginHost)}}))
 	if server.Code == host.Code {

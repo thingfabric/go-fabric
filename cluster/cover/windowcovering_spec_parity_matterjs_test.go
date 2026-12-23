@@ -93,7 +93,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 	}
 	// GoToLiftPercentage is served without position awareness, as
 	// matter.js's server implements it for every axis
-	// (WindowCoveringServer.ts:576-596; W3-club1-04).
+	// (WindowCoveringServer.ts:576-596).
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, wcdef.CmdGoToLiftPercentage) {
 		t.Error("GoToLiftPercentage not accepted")
 	}
@@ -122,7 +122,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 		}
 	}
 	// GoToLiftPercentage 0 is UpOrOpen, any other value DownOrClose
-	// (WindowCoveringServer.ts:586-590 at effbe2151; W3-club1-04).
+	// (WindowCoveringServer.ts:586-590 at effbe2151).
 	for _, c := range []struct {
 		pct  uint16
 		want uint8

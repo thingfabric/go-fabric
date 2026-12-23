@@ -43,9 +43,8 @@ func markStands(ctx context.Context, t *testing.T, s *store.Store) bool {
 	return ok
 }
 
-// TestSealedMarkIsReservedForTheStore (fact note PR D follow-up §2, probe
-// 1): the mark is the store's own — a Settings write of it is refused, a
-// delete that names it leaves it.
+// TestSealedMarkIsReservedForTheStore: the mark is the store's own — a
+// Settings write of it is refused, a delete that names it leaves it.
 func TestSealedMarkIsReservedForTheStore(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -137,11 +136,11 @@ func TestSealedMarkGoesOnlyWithItsValue(t *testing.T) {
 	}
 }
 
-// TestSealedMarkResetAdoptsAgain pins the factory reset (fact note PR D
-// follow-up, Nachtrag 3, question 4): DeleteSettings of the value takes
-// its mark, so a clear value written afterwards is a fresh database's and
-// is adopted once more — the state the port holder could reach by writing
-// the value sealed; a writer of the file alone cannot delete it.
+// TestSealedMarkResetAdoptsAgain pins the factory reset: DeleteSettings
+// of the value takes its mark, so a clear value written afterwards is a
+// fresh database's and is adopted once more — the state the port holder
+// could reach by writing the value sealed; a writer of the file alone
+// cannot delete it.
 func TestSealedMarkResetAdoptsAgain(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -160,11 +159,10 @@ func TestSealedMarkResetAdoptsAgain(t *testing.T) {
 	}
 }
 
-// TestAdoptSecretConcurrentAdoptionsWait (Nachtrag 3, M1): adoptions of
-// one clear value over one database at once, beside unrelated writes, all
-// succeed — the transaction takes the write lock before it reads, so none
-// fails with SQLITE_BUSY — and the row ends sealed and marked, adopted
-// once.
+// TestAdoptSecretConcurrentAdoptionsWait: adoptions of one clear value
+// over one database at once, beside unrelated writes, all succeed — the
+// transaction takes the write lock before it reads, so none fails with
+// SQLITE_BUSY — and the row ends sealed and marked, adopted once.
 func TestAdoptSecretConcurrentAdoptionsWait(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

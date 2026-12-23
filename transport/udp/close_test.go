@@ -46,8 +46,8 @@ func (c *slowCloseConn) Close() error {
 	return nil
 }
 
-// TestCloseWaitsForTheClosingCall pins the restart flake's fix (G1-15):
-// Serve's cancel closes the socket from its watcher goroutine, and a host
+// TestCloseWaitsForTheClosingCall pins the restart flake's fix: Serve's
+// cancel closes the socket from its watcher goroutine, and a host
 // shutting down calls Close after Serve returned. Neither Serve nor the
 // second Close may return before the socket's Close has — the next
 // listener on the address (fabrictest's Controller.Restart) would find

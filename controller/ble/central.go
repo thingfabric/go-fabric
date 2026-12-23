@@ -19,7 +19,7 @@ type Peripheral struct {
 // Central is what a platform BLE stack offers the commissioner: the scan
 // of Matter advertisements — matter.js BleScannerClient
 // (common/BleScanner.ts:41-64) — and the GATT connection to one peripheral.
-// Implementations: the BlueZ module (phase 13) and ble/bletest.
+// Implementations: the BlueZ module and ble/bletest.
 type Central interface {
 	// SetDiscoveryCallback installs the receiver of every advertisement
 	// of the Matter service: the peripheral and the service data of the

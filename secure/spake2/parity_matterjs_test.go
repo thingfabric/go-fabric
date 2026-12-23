@@ -128,7 +128,7 @@ func TestParityMatterJS_Spake2_Vectors(t *testing.T) {
 	}
 	// Every vector names a case and every case has its vector: a renamed
 	// label or an emptied file fails here instead of dropping a security
-	// parity case unseen (review II, R2-P5-tassert-01).
+	// parity case unseen.
 	ran := map[string]bool{}
 	for _, v := range vecs {
 		run, ok := cases[v.Label]

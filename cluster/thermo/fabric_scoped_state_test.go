@@ -13,10 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestThermostatAtomicWritesAreFabricScopedState (R2-P5-apidev-09): the
-// atomic writes a fabric's peers hold go through contract.FabricScopedState,
-// the one removal path the node calls on every server — MatterHeldFabrics
-// names the fabric whose peer holds a write, MatterDropFabric closes it.
+// TestThermostatAtomicWritesAreFabricScopedState: the atomic writes a
+// fabric's peers hold go through contract.FabricScopedState, the one removal
+// path the node calls on every server — MatterHeldFabrics names the fabric
+// whose peer holds a write, MatterDropFabric closes it.
 func TestThermostatAtomicWritesAreFabricScopedState(t *testing.T) {
 	t.Parallel()
 	cfg := thermostatConfig(5, []tdef.PresetStruct{})

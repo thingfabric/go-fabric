@@ -220,7 +220,7 @@ func TestGridConditionsObserverCallsBack(t *testing.T) {
 
 // TestDEMObserverCallsBack: an observer of a host setter's store, and a
 // hook of PowerAdjustStart, call a DeviceEnergyManagement setter that
-// takes the state lock (review #811, F1).
+// takes the state lock.
 func TestDEMObserverCallsBack(t *testing.T) {
 	t.Parallel()
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
@@ -258,7 +258,7 @@ func TestDEMObserverCallsBack(t *testing.T) {
 
 // TestCommodityTariffObserverCallsBack: an observer of UpdateTariff's and
 // SyncTime's stores calls ClearTariff and SyncTime, which take the
-// server's mutex (review #811, F1: commoditytariff's nil-Tx stores).
+// server's mutex (commoditytariff's nil-Tx stores).
 func TestCommodityTariffObserverCallsBack(t *testing.T) {
 	t.Parallel()
 	srv, _ := newTariff(t)

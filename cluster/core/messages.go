@@ -47,7 +47,7 @@ type MessagePresenter interface {
 	// is logged. Such a call must return: while it blocks, the ids of every
 	// later removal stay held too. It can reach the host after the node's
 	// Stop returned, under the removing command's context without its
-	// cancellation (decision 624).
+	// cancellation.
 	CancelMessage(ctx context.Context, messageID []byte) error
 }
 
@@ -104,8 +104,7 @@ const messagesMax = 8
 // reference answers one here) and that message stays as it is:
 // chip's example looks the id up across fabrics and replaces it
 // (MessagesManager.cpp:74-88, FindCachedMessage(messageId)), so one
-// fabric could take down another's presented message (review II,
-// R2-P6-sec-1201, decision 129).
+// fabric could take down another's presented message.
 type Messages struct {
 	*specserver.Elements
 	cluster.AttributeChanges
@@ -136,7 +135,7 @@ type Messages struct {
 	pendingEvents []messagesEvent
 	// takeDowns are the removals whose cancels wait for the presenter,
 	// in removal order; takingDown is set while takeDownRemoved runs
-	// them (removeFabric, R4-fsm-4103, decision 624).
+	// them (removeFabric).
 	takeDowns  []messagesTakeDown
 	takingDown bool
 }
@@ -144,17 +143,16 @@ type Messages struct {
 // messagesTakeDown is one removal's take-down at the presenter: the
 // flights that hold its ids until each cancel returned.
 type messagesTakeDown struct {
-	ctx     context.Context // the removing call's, entered (hostcall.Enter, concept v15 A15)
+	ctx     context.Context // the removing call's, entered (hostcall.Enter)
 	fabric  datatype.FabricIndex
 	flights []*messagesInFlight
 }
 
 // messagesInFlight is one present or cancel at the presenter; removed
 // marks a present whose fabric was removed meanwhile, cancelled a present
-// whose id the same fabric cancelled meanwhile (R2-C2-conc-1201).
-// takingDown is set, and closed once the presenter's cancel returned,
-// while a present that queues nothing takes its message down
-// (R3-conc-3101, R3-conc-3102).
+// whose id the same fabric cancelled meanwhile. takingDown is set, and
+// closed once the presenter's cancel returned, while a present that
+// queues nothing takes its message down.
 type messagesInFlight struct {
 	id        []byte
 	fabric    datatype.FabricIndex
@@ -163,7 +161,7 @@ type messagesInFlight struct {
 	cancelled bool
 	// inherits: a take-down of the id under this fabric index was
 	// skipped in favour of this present, so its refusal takes the
-	// display down in that take-down's place (R3-conc-3101, R3-conc-3102).
+	// display down in that take-down's place.
 	inherits   bool
 	takingDown chan struct{}
 	// presented and complete are what the host reported of the message
@@ -172,7 +170,7 @@ type messagesInFlight struct {
 	// it armed — applied once the message is queued. A present the
 	// presenter refuses applies them to the message of its id still
 	// queued, which the display keeps showing; any other present that
-	// queues nothing drops them (review finding #17).
+	// queues nothing drops them.
 	presented bool
 	complete  *MessageOutcome
 }
@@ -357,7 +355,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		// MessagesCluster.cpp:359-363 at 043d5633.
 		return spec.Errorf(contract.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
 	}
-	req = req.Clone() // the queue keeps its own copy (decision 142)
+	req = req.Clone() // the queue keeps its own copy
 	msg := messagesdef.MessageStruct{
 		MessageId: req.MessageId, Priority: req.Priority, MessageControl: req.MessageControl,
 		StartTime: req.StartTime, Duration: req.Duration, MessageText: req.MessageText,
@@ -374,8 +372,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		}
 		// A take-down of the id under this fabric index runs at the
 		// presenter: this present waits for it, so the presenter sees the
-		// cancel before the present and never takes the new message down
-		// (R3-conc-3101, R3-conc-3102).
+		// cancel before the present and never takes the new message down.
 		done := m.takeDownOfLocked(msg.MessageId, fabric)
 		if done == nil {
 			break
@@ -422,19 +419,18 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		// is not queued under the removed index, and the presenter takes
 		// down what it showed. The id stays held until that cancel
 		// returned, so another fabric's present of it is refused meanwhile
-		// and not taken down by it (review II, R2-P6-sec-1201 rounds 2, 4).
+		// and not taken down by it.
 		return m.takeDown(ctx, flight, spec.Errorf(contract.StatusUnsupportedAccess, "core: Messages: fabric %d was removed while its message was presented", fabric))
 	case flight.cancelled:
 		// The same fabric cancelled the id while the presenter had it: the
 		// present came first, the cancel after it, so the message is not
 		// queued and the presenter takes down what it showed — a cancel
-		// answered SUCCESS is not undone by the present it overtook
-		// (R2-C2-conc-1201).
+		// answered SUCCESS is not undone by the present it overtook.
 		return m.takeDown(ctx, flight, nil)
 	case !reserved && m.indexLocked(msg.MessageId) < 0 && len(m.messages)+m.presenting >= messagesMax:
 		// A re-present took no slot: its message left the queue while the
 		// presenter had it and the slot went to another present. The
-		// bound is checked again, not exceeded (R2-C2-conc-1201).
+		// bound is checked again, not exceeded.
 		return m.takeDown(ctx, flight, spec.Errorf(contract.StatusResourceExhausted, "core: Messages: the queue holds its eight messages"))
 	}
 	m.endFlightLocked(flight)
@@ -463,10 +459,10 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 // applyRefusedMarksLocked applies what the host reported while a refused
 // present was at the presenter to the message of its id still queued under
 // its fabric index: the presenter kept showing that message, so the report
-// was of it (review finding #17). A refused present of an id nothing
-// queues drops its marks, and so does one whose id another present still
-// at the presenter may queue: that present carries the same marks and owns
-// the report. Called after endFlightLocked, with mu held.
+// was of it. A refused present of an id nothing queues drops its marks,
+// and so does one whose id another present still at the presenter may
+// queue: that present carries the same marks and owns the report. Called
+// after endFlightLocked, with mu held.
 func (m *Messages) applyRefusedMarksLocked(flight *messagesInFlight) {
 	if !flight.presented && flight.complete == nil {
 		return
@@ -491,12 +487,11 @@ func (m *Messages) applyRefusedMarksLocked(flight *messagesInFlight) {
 // When the id is queued again under the flight's fabric index, or another
 // present of it under that index runs at the presenter, the presenter's
 // display of the id is that newer present's, and the take-down skips the
-// cancel: the queue and the display stay one (R3-conc-3101, a cancelled
-// present; R3-conc-3102, a present of a removed fabric whose index a new
-// fabric holds). A running present so preferred inherits the take-down:
-// should the presenter refuse it, its own take-down runs in this one's
-// place (present). A present that begins while the cancel runs waits for
-// it (present). Called with mu held; returns with it released.
+// cancel: the queue and the display stay one. A running present so
+// preferred inherits the take-down: should the presenter refuse it, its
+// own take-down runs in this one's place (present). A present that begins
+// while the cancel runs waits for it (present). Called with mu held;
+// returns with it released.
 func (m *Messages) takeDown(ctx context.Context, flight *messagesInFlight, answer error) error {
 	if m.supersededLocked(flight) {
 		m.endFlightLocked(flight)
@@ -549,8 +544,7 @@ func (m *Messages) takeDownOfLocked(id []byte, fabric datatype.FabricIndex) chan
 }
 
 // cancelPresentsLocked marks the accessing fabric's presents of id at the
-// presenter as cancelled: each then queues nothing (R2-C2-conc-1201).
-// Caller holds mu.
+// presenter as cancelled: each then queues nothing. Caller holds mu.
 func (m *Messages) cancelPresentsLocked(id []byte, fabric datatype.FabricIndex) {
 	for _, f := range m.inFlight {
 		if f.present && f.fabric == fabric && bytes.Equal(f.id, id) {
@@ -581,12 +575,10 @@ func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids 
 			// The id stays the accessing fabric's while the presenter
 			// cancels it: another fabric's present of it is refused even
 			// if the host completes the message meanwhile, so the cancel
-			// never takes that fabric's display down (review II,
-			// R2-P6-sec-1201 round 2). The flight is a take-down: the
-			// same fabric's present of the id waits for it (present), so
-			// the presenter shows that present after the cancel, and the
-			// cancel's removal from the queue never undoes it (review II,
-			// R4-conc-4101).
+			// never takes that fabric's display down. The flight is a take-down:
+			// the same fabric's present of the id waits for it (present), so the
+			// presenter shows that present after the cancel, and the cancel's
+			// removal from the queue never undoes it.
 			flight = m.beginFlightLocked(id, fabric)
 			done = make(chan struct{})
 			flight.takingDown = done
@@ -602,14 +594,13 @@ func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids 
 		}
 		err := m.presenter.CancelMessage(ctx, slices.Clone(id))
 		// The flight ends, the cancel applies and the waiting presents are
-		// released in one critical section (R4-conc-4101).
+		// released in one critical section.
 		m.mu.Lock()
 		m.endFlightLocked(flight)
 		if err == nil {
 			// A re-present of the id that runs now must not queue it
-			// again once it returns (R2-C2-conc-1201); marked only after
-			// the presenter's cancel succeeded, so a refused cancel leaves
-			// both as they were.
+			// again once it returns; marked only after the presenter's cancel
+			// succeeded, so a refused cancel leaves both as they were.
 			m.cancelPresentsLocked(id, fabric)
 			if i := m.indexLocked(id); i >= 0 && m.messages[i].FabricIndex == fabric {
 				m.removeLocked(i)
@@ -636,7 +627,7 @@ func messagesStatus(err error) error {
 }
 
 // heldByAnotherLocked reports whether a message of a fabric other than
-// fabric holds id: queued, or at the presenter (R2-P6-sec-1201).
+// fabric holds id: queued, or at the presenter.
 func (m *Messages) heldByAnotherLocked(id []byte, fabric datatype.FabricIndex) bool {
 	if i := m.indexLocked(id); i >= 0 && m.messages[i].FabricIndex != fabric {
 		return true
@@ -850,10 +841,9 @@ func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 // MatterDropFabric returns once the queue dropped the messages, and a
 // goroutine of the server's runs the removals' cancels one after the
 // other, so a presenter that blocks stalls neither the fabric's teardown
-// nor the command's answer (decision 624). Until a cancel returned its id stays held: another
-// fabric's present of it is refused meanwhile, so the cancel never takes
-// that fabric's display down (review II, R4-fsm-4103, decision 598). The
-// queue is memory only, so the drop always lands and answers nil.
+// nor the command's answer. Until a cancel returned its id stays held: another fabric's
+// present of it is refused meanwhile, so the cancel never takes that fabric's display down.
+// The queue is memory only, so the drop always lands and answers nil.
 func (m *Messages) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.removeFabric(ctx, fabricIndex)
 	return nil

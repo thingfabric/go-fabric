@@ -28,10 +28,10 @@ func (w watchingWiFi) WatchLink(ctx context.Context, _ func(contract.WiFiLinkCha
 	<-ctx.Done()
 }
 
-// TestNodeWiFiDriverLinkWatchStarts (review II, R2-P6-api-2450): a host
-// driver given as Network.WiFi.Driver that watches its link
-// (contract.WiFiLinkWatcher) is watched once the node starts — the
-// server finds the port on the driver the node hands it.
+// TestNodeWiFiDriverLinkWatchStarts: a host driver given as
+// Network.WiFi.Driver that watches its link (contract.WiFiLinkWatcher)
+// is watched once the node starts — the server finds the port on the
+// driver the node hands it.
 func TestNodeWiFiDriverLinkWatchStarts(t *testing.T) {
 	t.Parallel()
 	drv := watchingWiFi{watching: make(chan struct{}, 1)}

@@ -249,8 +249,7 @@ func TestAcceptRefusesSubscribeBeforeHandshakeParityMatterJS(t *testing.T) {
 // (:269-271), which the refused subscription does not stop (the throw at
 // :305-309 comes before the stop at :310), so it drops the connection
 // when the timer ends (:433-436; its TODO at :277). Here a request starts
-// no timer (review II, R2-P6-fsm-0206, ahead of matter.js): the
-// established session keeps its connection.
+// no timer (ahead of matter.js): the established session keeps its connection.
 //
 // The session's own timers are kept out of the way so that the handshake
 // timer would be the only cause left: the central acknowledges the
@@ -308,8 +307,7 @@ func TestAcceptRefusesSecondSessionParityMatterJS(t *testing.T) {
 // subscribe within BTP_CONN_RSP_TIMEOUT (15 s, BleConsts.ts:59) is
 // disconnected (BlenoBleServer.ts:160-162, :433-436). matter.js counts from the handshake
 // request and restarts on a second one (:271); here the bound counts from
-// the accept and a second request does not extend it (review II,
-// R2-P1-req-07, R2-P6-fsm-0205).
+// the accept and a second request does not extend it.
 func TestAcceptHandshakeTimeoutParityMatterJS(t *testing.T) {
 	clk := newFakeClock()
 	f, o := acceptFake(t, clk)

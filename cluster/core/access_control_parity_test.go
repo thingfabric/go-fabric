@@ -127,9 +127,9 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	if !ok {
 		t.Fatalf("ACL type = %T, want []AccessControlEntryStruct", v)
 	}
-	// Bug-M guard: list must be non-empty for the requesting fabric.
+	// Guard: list must be non-empty for the requesting fabric.
 	if len(list) == 0 {
-		t.Fatal("Bug-M regression: fabric-scoped ACL read returned empty list — Apple rejects fabric after CASE")
+		t.Fatal("regression: fabric-scoped ACL read returned empty list — Apple rejects fabric after CASE")
 	}
 }
 

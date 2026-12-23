@@ -16,13 +16,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestOTAProvider_InProgressBoundedPerFabric (review II, R2-P6-bound-1206,
-// decision 134): ApplyUpdateRequests with tokens the provider never issued
-// still answer as matter.js does (an unknown token with a version above 0
-// is allowed, SoftwareUpdateManager.ts:1948-1951 at effbe2151), each
-// replacing the requestor's answered attempt before it; and the requestors
-// of one fabric hold at most otaAttemptsPerFabric running attempts, the
-// one active longest ago ending first.
+// TestOTAProvider_InProgressBoundedPerFabric: ApplyUpdateRequests with
+// tokens the provider never issued still answer as matter.js does (an
+// unknown token with a version above 0 is allowed,
+// SoftwareUpdateManager.ts:1948-1951 at effbe2151), each replacing the
+// requestor's answered attempt before it; and the requestors of one fabric
+// hold at most otaAttemptsPerFabric running attempts, the one active
+// longest ago ending first.
 func TestOTAProvider_InProgressBoundedPerFabric(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -62,9 +62,9 @@ func TestOTAProvider_InProgressBoundedPerFabric(t *testing.T) {
 	}
 }
 
-// TestOTAProvider_GroupMessageIsNotCASE (decision 158 brief: the CASE check
-// is internal/caseauth's): a group message carries a fabric and is not
-// PASE, and is still refused.
+// TestOTAProvider_GroupMessageIsNotCASE (the CASE check is
+// internal/caseauth's): a group message carries a fabric and is not PASE,
+// and is still refused.
 func TestOTAProvider_GroupMessageIsNotCASE(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)

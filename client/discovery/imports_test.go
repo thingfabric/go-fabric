@@ -14,7 +14,7 @@ import (
 
 // TestImportsAreWhatTheDocSays holds the package doc's sentence on its
 // imports to the code: mdns, clock, datatype, internal/observe, internal/ordered, internal/outbox
-// and the standard library only (review II, R2-P6-doc-2157).
+// and the standard library only.
 func TestImportsAreWhatTheDocSays(t *testing.T) {
 	t.Parallel()
 	allowed := map[string]bool{

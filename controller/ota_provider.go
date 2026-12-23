@@ -30,9 +30,9 @@ import (
 // fabric's root node id and whose endpoint is one of the controller's own
 // (OtaAnnouncements.ts:34-45, :263-271 at effbe2151). matterjs-server adds
 // that endpoint (packages/ws-controller/src/controller/ControllerNode.ts:140-141
-// at 0bd06f2). Until phase 37 the provider ran
-// on a second node of its own (`node/controllernode`, `OTAConfig.StartNode`);
-// the migration below retires that node's record.
+// at 0bd06f2). Earlier the provider ran on a second node of its own
+// (`node/controllernode`, `OTAConfig.StartNode`); the migration below retires
+// that node's record.
 
 // otaProvider is the provider server with its BDX responder, mounted at
 // [OTAProviderEndpoint].
@@ -63,9 +63,9 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *updates.Manager, b
 	ours := c.fabricIndex()
 	srv, err := mattercore.NewOTAProvider(mattercore.OTAProviderConfig{
 		ImageSource: p.ImageSource, Consent: p.Consent,
-		// The manager owns the update attempts with its queue (decision
-		// 292 (b)) and decides a scripted refusal; the apply delay is the
-		// provider's (State.applyDelay).
+		// The manager owns the update attempts with its queue and decides a
+		// scripted refusal; the apply delay is the provider's
+		// (State.applyDelay).
 		Manager:    p.Manager,
 		ApplyDelay: p.ApplyDelay,
 		BDX:        responder,
@@ -240,8 +240,8 @@ func fieldsAs[T any](fields any) (T, error) {
 	return zero, spec.Errorf(contract.StatusInvalidCommand, "controller: command fields %T", fields)
 }
 
-// ownNodeKey is the settings key the own node of releases before phase 37
-// was kept under: its passcode, discriminator, salt and node id.
+// ownNodeKey is the settings key the own node of earlier releases was kept
+// under: its passcode, discriminator, salt and node id.
 const ownNodeKey = "controller.ownnode"
 
 // retireOwnNode is the migration of a database that ran the OTA provider
@@ -267,7 +267,7 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 		if n := c.reg.GetByAddress(addr); n != nil {
 			if err := c.reg.Forget(ctx, n); err != nil {
 				// The record stays, so the next start retires the node
-				// again; the start goes on unless ctx ended (review II).
+				// again; the start goes on unless ctx ended.
 				log.WarnContext(ctx, "controller.ota.own_node.forget", slog.Any("err", err))
 				return ctx.Err()
 			}
@@ -279,9 +279,8 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 	// The record held the own node's passcode, discriminator and salt in
 	// clear — it is no sealed setting — and on a sealed database the
 	// opening scrub ran before this delete: scrub again, so its bytes do
-	// not stay in free pages until a later one (review II,
-	// R2-P6-store-2316). A scrub a reader blocks is logged; the passcode
-	// opens nothing once the node is gone.
+	// not stay in free pages until a later one. A scrub a reader blocks is
+	// logged; the passcode opens nothing once the node is gone.
 	if c.sealed {
 		if err := store.Scrub(ctx, c.db); err != nil {
 			log.WarnContext(ctx, "controller.ota.own_node.scrub", slog.Any("err", err))

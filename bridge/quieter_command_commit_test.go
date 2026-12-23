@@ -11,11 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestQuieterChangeDuringACommandWaitsForItsThrottle (review II, N4-x3-1):
-// a projected quieter attribute that changes while a command runs against
-// its cluster advances the version once with the command's commit, and its
-// report still waits for the throttle — the commit's end does not mark it
-// at once. matter.js advances the version at the commit
+// TestQuieterChangeDuringACommandWaitsForItsThrottle: a projected quieter
+// attribute that changes while a command runs against its cluster advances
+// the version once with the command's commit, and its report still waits
+// for the throttle — the commit's end does not mark it at once. matter.js
+// advances the version at the commit
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
 // effbe2151) and reports a quieter property only when its QuietEvent emits
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:227-266).

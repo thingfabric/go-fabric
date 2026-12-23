@@ -12,7 +12,7 @@ import "time"
 // supplies it. So is a negative one, but for ProvenAddressRetention: no
 // other parameter gives a negative value a meaning, and a negative pause
 // would make the connection process retry at once — after a peer's
-// refusal, a tight loop of handshakes (review II, R2-P6-api-2155).
+// refusal, a tight loop of handshakes.
 type Timing struct {
 	// DefaultConnectionTimeout bounds [Peer.Connect] when the caller sets no
 	// timeout.

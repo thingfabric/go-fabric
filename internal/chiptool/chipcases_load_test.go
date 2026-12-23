@@ -32,10 +32,10 @@ const swtchDescriptor = `{"name": "chip", "format": 2, "kind": "suite", "members
    {"kind": "py", "name": "run2", "path": "/src/python_testing/TC_X.py", "config": {"script-args": ["--endpoint", "2"]}},
    {"kind": "py", "name": "run1", "path": "/src/python_testing/TC_X.py", "config": {"script-args": ["--endpoint", "1"]}}]}]}]}`
 
-// TestParseChipCasesMultiRun holds decision 648 of review II: a multi-run
-// Python case keeps one run — run1 when the descriptor lists it, else the
-// lowest-numbered run — so a case CHIP's CI runs only in run2 and run3
-// (TC-SWTCH-2.3, 2.4) enters its family instead of being dropped.
+// TestParseChipCasesMultiRun: a multi-run Python case keeps one run —
+// run1 when the descriptor lists it, else the lowest-numbered run — so a
+// case CHIP's CI runs only in run2 and run3 (TC-SWTCH-2.3, 2.4) enters
+// its family instead of being dropped.
 func TestParseChipCasesMultiRun(t *testing.T) {
 	cases, err := parseChipCases([]byte(swtchDescriptor))
 	if err != nil {
@@ -56,10 +56,10 @@ func TestParseChipCasesMultiRun(t *testing.T) {
 	}
 }
 
-// TestMergeWebRTCCases holds decisions 644 and 647 of review II: a case
-// only the WebRTC descriptor files joins its family, in the generator's
-// order, and runs with the WebRTC controller; a case the base descriptor
-// files keeps its entry and the base image's python3.
+// TestMergeWebRTCCases: a case only the WebRTC descriptor files joins
+// its family, in the generator's order, and runs with the WebRTC
+// controller; a case the base descriptor files keeps its entry and the
+// base image's python3.
 func TestMergeWebRTCCases(t *testing.T) {
 	py := func(fam, name string) chipCase {
 		return chipCase{ID: fam + "/" + name, Family: fam, Name: name, Kind: "py"}

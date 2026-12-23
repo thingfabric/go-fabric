@@ -20,7 +20,7 @@ import (
 // The module's own cases for what the matterjs-server parity cases do not
 // reach: the quirk constants, the ranges read from the generated model, the
 // typed errors, and the registry's EndSession paths, whose matterjs-server
-// cases are CameraStreamManagerTest's (phase 37 wave C).
+// cases are CameraStreamManagerTest's.
 
 func TestCameraQuirkConstants(t *testing.T) {
 	if keyFrameIntervalMS != 4000 || defaultMaxFrameRate != 30 || snapshotQuality != 90 {

@@ -27,10 +27,10 @@ func (s *loadFailingOtaStore) ListDefaultOTAProviders(ctx context.Context) ([]st
 	return s.OTARequestorStore.ListDefaultOTAProviders(ctx)
 }
 
-// TestOTARequestor_StartAfterLoadFailureRetries (R3-err-3152): a Start
-// whose load fails leaves the requestor not started, so a later Start —
-// the store recovered — loads, adds the default providers and schedules
-// the first query, rather than answering "already started" for good.
+// TestOTARequestor_StartAfterLoadFailureRetries: a Start whose load
+// fails leaves the requestor not started, so a later Start — the store
+// recovered — loads, adds the default providers and schedules the first
+// query, rather than answering "already started" for good.
 func TestOTARequestor_StartAfterLoadFailureRetries(t *testing.T) {
 	t.Parallel()
 	var failing *loadFailingOtaStore

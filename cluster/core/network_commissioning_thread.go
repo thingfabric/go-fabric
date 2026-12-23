@@ -43,7 +43,7 @@ import (
 // (src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp of
 // connectedhomeip at 043d5633). ScanNetworks has no radio scan to
 // run: it answers the border router's own network from its active dataset
-// (ADR 0027 owner decision 3).
+// (ADR 0027 decision 3).
 type ThreadNetworkCommissioning struct {
 	netcommCore
 
@@ -105,8 +105,7 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 	// A read the border router does not serve (errors.ErrUnsupported)
 	// leaves the value unset; every other failure is the constructor's,
 	// so the host decides on a retry instead of serving a version or a
-	// network nobody read (review finding #118, one rule with the border
-	// router's own, thread/otbr).
+	// network nobody read.
 	switch v, err := n.br.ThreadVersion(ctx); {
 	case err == nil:
 		n.threadVersion = v
@@ -269,11 +268,11 @@ func (n *ThreadNetworkCommissioning) matchLocked(id []byte) netcommdef.NetworkCo
 }
 
 // scan implements netcommBackend for a border router, which has no radio
-// scan to offer (ADR 0027 owner decision 3): one ThreadInterfaceScanResult
-// of its active dataset — PAN ID, Extended PAN ID, Network Name, Channel —
-// with its Thread version and extended address, status Success; the list is
-// empty while no commissioned dataset is configured. A Wi-Fi SSID in the
-// request is accepted, as connectedhomeip accepts it
+// scan to offer (ADR 0027 decision 3): one ThreadInterfaceScanResult of its
+// active dataset — PAN ID, Extended PAN ID, Network Name, Channel — with its
+// Thread version and extended address, status Success; the list is empty while no
+// commissioned dataset is configured. A Wi-Fi SSID in the request is accepted, as
+// connectedhomeip accepts it
 // (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:351-359
 // at 043d5633).
 func (n *ThreadNetworkCommissioning) scan(ctx context.Context, req netcommdef.ScanNetworksRequest) (any, error) {
@@ -370,8 +369,7 @@ func (n *ThreadNetworkCommissioning) reorderLocked(id []byte, index int) netcomm
 
 // connectLocked implements netcommBackend (GenericNetworkCommissioningThreadDriver.cpp:205-250): the network is
 // backed up and the border router attaches it. A failed attach is
-// UnknownError with the error value 0 (owner decision 673); the staged
-// network and its backup stay until the fail-safe ends.
+// UnknownError with the error value 0; the staged network and its backup stay until the fail-safe ends.
 func (n *ThreadNetworkCommissioning) connectLocked(id []byte) netcommJoin {
 	if !statusOK(n.matchLocked(id)) {
 		return nil

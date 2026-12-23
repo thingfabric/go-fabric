@@ -31,9 +31,9 @@ func (h *aggregatorIdentify) MatterIdentify(_ context.Context, identifyTime uint
 
 func (*aggregatorIdentify) MatterTriggerEffect(context.Context, uint8, uint8) error { return nil }
 
-// TestIdentifyTypeThroughTheFacade (#137, Fable W7 C6 I2): the IdentifyType
-// the host states reaches every endpoint of the facade — a bridged device
-// through its identifydef.Declare's Initial, the Aggregator through
+// TestIdentifyTypeThroughTheFacade: the IdentifyType the host states
+// reaches every endpoint of the facade — a bridged device through its
+// identifydef.Declare's Initial, the Aggregator through
 // node.Config.AggregatorIdentify, with its handler — and an endpoint that
 // states none serves None, matter.js's default (IdentifyServer.ts:36-39 at
 // effbe2151).

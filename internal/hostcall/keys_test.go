@@ -27,10 +27,10 @@ const markerMethod = "ModuleRequestKey"
 // and fails naming every key type passed to context.WithValue that does
 // not declare the hostcall.RequestKey marker method: a module-owned
 // request value hostcall.Enter cannot mask would re-enter a host call's
-// work with a controller request's authority (concept v15 §D, owner
-// decision K1). A key must be a composite literal of a named type —
-// `key{}`, `&key{}` or `pkg.key{}` — so the guard can resolve it; any
-// other key expression fails too, naming its place.
+// work with a controller request's authority. A key must be a composite
+// literal of a named type — `key{}`, `&key{}` or `pkg.key{}` — so the
+// guard can resolve it; any other key expression fails too, naming its
+// place.
 func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 	t.Parallel()
 	root := moduleRoot(t)
@@ -134,10 +134,9 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 
 // hostSideKeys are the key types of the module's host-side packages — a
 // tracing adapter, a test's tracer — and why each is a host value: the
-// span a tracer puts on the context it hands back (concept v16 rule T3).
-// It carries no authority, so Enter lets it through; masking it would cut
-// every host callback off its span. A key here is used only in its own
-// package.
+// span a tracer puts on the context it hands back. It carries no
+// authority, so Enter lets it through; masking it would cut every host
+// callback off its span. A key here is used only in its own package.
 var hostSideKeys = map[string]string{
 	"internal/tracing/tracetest.spanKey": "a test's tracer: the recorded span",
 	"node/tracing/logtrace.spanKey":      "the stdlib reference adapter: the logged span",

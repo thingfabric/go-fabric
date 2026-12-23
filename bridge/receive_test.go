@@ -488,7 +488,7 @@ func TestDispatch_IMReadRoutes(t *testing.T) {
 // exchange nothing waits for is dropped with ErrUnsupportedOpcode
 // (matter.js InteractionMessenger.ts:429-433 at effbe2151; chip
 // InteractionModelEngine.cpp:1121-1125, and for a ReportData without a
-// SubscriptionId :1026, at 043d5633). Review 2026-11 W2-wire-02.
+// SubscriptionId :1026, at 043d5633).
 func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -583,7 +583,7 @@ func TestDispatch_IMSubscribeReplies(t *testing.T) {
 
 // TestDispatch_IMInvalidOpcode verifies that an unknown IM opcode (0xFF)
 // opening an exchange is answered StatusResponse(InvalidAction), as a
-// response opcode is (W2-wire-02).
+// response opcode is.
 func TestDispatch_IMInvalidOpcode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -770,8 +770,7 @@ func TestSubscribeTarget(t *testing.T) {
 // TestUnsecuredReplayWindowNeedsASourceNodeID: duplicate detection on the
 // unsecured session is per source node id, so a message that names source
 // node id 0 has no window — two such messages with one counter are both
-// fresh — while a named source's repeated counter is a duplicate
-// (R2-P6-test-0819).
+// fresh — while a named source's repeated counter is a duplicate.
 func TestUnsecuredReplayWindowNeedsASourceNodeID(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

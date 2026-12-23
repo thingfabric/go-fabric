@@ -33,11 +33,10 @@ func (s *counterWatchStore) SaveICDCounter(ctx context.Context, v uint32) error 
 	return s.Store.SaveICDCounter(ctx, v)
 }
 
-// TestICDManagementNoCheckInPassAfterStop (R2-C2-conc-1005): a wake that
-// decided before Stop and reaches the Check-In start after it — the mode
-// machine calls OnActiveEntered after releasing its lock — starts no pass:
-// nothing is sent and the counter is not written to the store after Stop
-// returned.
+// TestICDManagementNoCheckInPassAfterStop: a wake that decided before Stop
+// and reaches the Check-In start after it — the mode machine calls
+// OnActiveEntered after releasing its lock — starts no pass: nothing is
+// sent and the counter is not written to the store after Stop returned.
 func TestICDManagementNoCheckInPassAfterStop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

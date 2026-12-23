@@ -15,10 +15,9 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 )
 
-// TestOTAProviderDropFabricForgetsItsUpdates (review II, R2-P6-bound-1206,
-// owner decision 167): the provider is fabric-scoped state — it names the
-// fabrics its manager holds update attempts of, and a removed fabric's
-// attempts end; another fabric's stay.
+// TestOTAProviderDropFabricForgetsItsUpdates: the provider is
+// fabric-scoped state — it names the fabrics its manager holds update
+// attempts of, and a removed fabric's attempts end; another fabric's stay.
 func TestOTAProviderDropFabricForgetsItsUpdates(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -41,9 +40,9 @@ func TestOTAProviderDropFabricForgetsItsUpdates(t *testing.T) {
 	}
 }
 
-// TestOTAProviderDropFabricWithdrawsTheTransferScope (review II,
-// R2-P6-bound-1206 round 4): a removed fabric's peer loses the BDX scope
-// its query enabled, and a transfer of it that still runs is closed.
+// TestOTAProviderDropFabricWithdrawsTheTransferScope: a removed fabric's
+// peer loses the BDX scope its query enabled, and a transfer of it that
+// still runs is closed.
 func TestOTAProviderDropFabricWithdrawsTheTransferScope(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)

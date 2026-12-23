@@ -82,7 +82,7 @@ func TestFromNamePolicies(t *testing.T) {
 // commonNames with and without a fallback, the two policies agree except
 // where the strict one refuses a malformed or repeated id attribute — the
 // one axis acceptMalformedVidPid moves. Held at the merge of the two
-// former copies (R2-P5-port-12), each of which gave the same answers.
+// former copies, each of which gave the same answers.
 func TestFromNamePoliciesPartOnlyOnAttributes(t *testing.T) {
 	t.Parallel()
 	pool := make([]pkix.AttributeTypeAndValue, 0, 30)
@@ -149,8 +149,7 @@ func TestFallbackIDAndParseHexID(t *testing.T) {
 
 // TestOneDefinitionOfTheIDAttributes: the OIDs of the two id attributes stand
 // in this package and in no other production file, so the rule that reads them
-// cannot grow a second copy unnoticed (R2-P5-port-12). Test files that build
-// certificates may.
+// cannot grow a second copy unnoticed. Test files that build certificates may.
 func TestOneDefinitionOfTheIDAttributes(t *testing.T) {
 	t.Parallel()
 	root, err := filepath.Abs(filepath.Join("..", ".."))

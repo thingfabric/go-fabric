@@ -12,7 +12,7 @@ import (
 )
 
 // TestRunStore runs the contract against the in-memory store, every case
-// and with a case skipped (review #71).
+// and with a case skipped.
 func TestRunStore(t *testing.T) {
 	t.Parallel()
 	open := func(*testing.T) endpoint.Store { return memstore.New() }

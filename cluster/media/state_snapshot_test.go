@@ -16,8 +16,7 @@ import (
 // one attribute from a host set and its sibling from the set before. The
 // host flips InputList and CurrentInput together, one SetAttributes each
 // time, between two states whose CurrentInput is the length of the list;
-// a state read attribute by attribute mixes them (plan decision
-// WC-C6-768-1, review C6 M2).
+// a state read attribute by attribute mixes them.
 func TestStateIsOneStore(t *testing.T) {
 	t.Parallel()
 	list := func(n int) []inputdef.InputInfoStruct {

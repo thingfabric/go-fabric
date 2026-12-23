@@ -47,7 +47,7 @@ func (c *completions) snapshot() []completion {
 // session once its Success went out for the first time, before the
 // initiator acknowledged it; a resumed one once the initiator's Success
 // arrived, a failure report instead ending it (CaseServer.ts:213-219,
-// :339-354 at effbe2151; findings F-b25ed960-23).
+// :339-354 at effbe2151).
 func TestCASEResponderEstablishment(t *testing.T) {
 	t.Parallel()
 	t.Run("full handshake, provider", func(t *testing.T) {
@@ -164,8 +164,7 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 // Another message than a StatusReport on the exchange fails it at once; so
 // does the Sigma2_Resume's give-up.
 // matter.js packages/protocol/src/session/case/CaseServer.ts:213-219,
-// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at effbe2151
-// (Fable post-read M1, L1, L4).
+// MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at effbe2151.
 func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	t.Parallel()
 	acked := func(t *testing.T, hooked bool) (*resumeRig, *completions) {
@@ -265,9 +264,8 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 // wait had before it had a deadline.
 const sessionIdleTimeoutForTest = 5 * time.Minute
 
-// TestCASEResumeGiveUpClosesByEntryOnly: F-b25ed960-38 — for a host that
-// installs a resumed session establishing (the completion hook), every close
-// of that session is by entry. The Sigma2_Resume's give-up names only an id,
+// TestCASEResumeGiveUpClosesByEntryOnly: for a host that installs a resumed session establishing (the
+// completion hook), every close of that session is by entry. The Sigma2_Resume's give-up names only an id,
 // which by then may belong to another session, so it closes nothing by id:
 // neither when the give-up itself ends the wait nor when the wait was ended
 // by entry earlier, its Sigma2_Resume still unacknowledged. matter.js closes the session object, never an id
@@ -408,7 +406,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 // TestCASEResumeWaitOutlivesStop: a resumed session still waiting for the
 // initiator's Success when the bridge stops is failed by its deadline —
 // the host's completion hook runs (and with it the release of the host's
-// resumption claim, P6-D): Stop does not touch the wait's timer.
+// resumption claim): Stop does not touch the wait's timer.
 func TestCASEResumeWaitOutlivesStop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

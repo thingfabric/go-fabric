@@ -3,8 +3,7 @@
 
 package diagreport
 
-// The camera codes (notes/reads/2026-12-14-fact-ota-camera-report.md §B.5,
-// §D.5, §E): why a stream session did not start or ended.
+// The camera codes: why a stream session did not start or ended.
 const (
 	CodeCameraPrivacyMode            Code = "camera-privacy-mode"
 	CodeCameraTimeNotSet             Code = "camera-time-not-set"
@@ -46,8 +45,8 @@ var (
 )
 
 // cameraLikely are the camera verdicts stated as likely: the time-not-set
-// inference from a raw InvalidInState (fact note §E) and the usage read
-// from a status without the camera's StreamUsagePriorities.
+// inference from a raw InvalidInState and the usage read from a status
+// without the camera's StreamUsagePriorities.
 var cameraLikely = map[Code]bool{CodeCameraTimeNotSet: true, CodeCameraStreamUsageUnsupported: true}
 
 // cameraCatalogue holds the camera codes' responsibility, sentence and

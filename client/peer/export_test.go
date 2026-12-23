@@ -13,7 +13,7 @@ import (
 
 // Probe exposes probe to the external test package, whose node proofs
 // commission through bridge/bridgetest — which imports this package, so
-// they cannot live in it (brief AJ §5).
+// they cannot live in it.
 func Probe(ctx context.Context, mgr *exchange.Manager, s *exchange.Session) bool {
 	return probe(ctx, mgr, s, route.Route{}, slog.New(slog.DiscardHandler), nil, nil)
 }

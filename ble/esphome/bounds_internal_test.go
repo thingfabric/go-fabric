@@ -67,7 +67,7 @@ func instances(n int) []discovery.Instance {
 // sheds the excess or ends the connection that sent it. One case per site;
 // a new site gets a case.
 func TestPeerFedStateIsBounded(t *testing.T) {
-	// R2-P6-bound-2002: the services of a GATT database.
+	// The services of a GATT database.
 	t.Run("gatt database", func(t *testing.T) {
 		c := bareCentral(t, Options{})
 		p := bareProxy(t, c, "flood")
@@ -100,7 +100,7 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 	})
 
-	// R2-P6-bound-2003: the sightings of advertising addresses.
+	// The sightings of advertising addresses.
 	t.Run("sightings", func(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		c := bareCentral(t, Options{Clock: clk})
@@ -123,7 +123,7 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 	})
 
-	// R2-P6-bound-2004: the indications queued for a slow subscriber.
+	// The indications queued for a slow subscriber.
 	t.Run("indication queue", func(t *testing.T) {
 		c := bareCentral(t, Options{})
 		p := bareProxy(t, c, "proxy")
@@ -146,7 +146,7 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 	})
 
-	// R2-P6-bound-2009: the refused names, and the dials one browse starts.
+	// The refused names, and the dials one browse starts.
 	t.Run("refused names", func(t *testing.T) {
 		b := &swapBrowser{out: instances(100)}
 		c := bareCentral(t, Options{Discover: &DiscoverOptions{Browser: b}})

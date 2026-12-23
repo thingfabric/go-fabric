@@ -106,7 +106,7 @@ func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 	if ep.Source != nil {
 		// Clipped, so the append below copies instead of writing into
 		// spare capacity the source keeps: the backing array is the
-		// host's, and dispatches run concurrently (R3-conc-3401).
+		// host's, and dispatches run concurrently.
 		inner = slices.Clip(ep.Source.MatterClusterServers())
 	}
 	// A measurement source's clusters follow the source's own: a sensor
@@ -115,18 +115,17 @@ func (ep *Endpoint) innerClusterServers() ([]contract.ClusterServer, bool) {
 	inner = append(inner, ep.materializedServers()...)
 	// Every server set the source and the materialisers hand over passes
 	// dropNilServers once, the battery's and a host-registered measurement
-	// kind's included (R2-C2-err-0450, the half of R2-P6-err-0403 its fix
-	// did not reach).
+	// kind's included.
 	inner = ep.dropNilServers(inner)
 
 	if len(inner) == 0 && ep.Source == nil {
 		// Defensive: a bridged endpoint with neither source nor
 		// measurement contributes no cluster surface. The assembler
-		// refuses such a spec (R2-C2-err-0453); an endpoint built by hand
-		// still must not panic mid-dispatch. A source that serves no
-		// cluster of its own is a composed device whose device type
-		// mandates none (an Oven: its cavity is a part) and still gets the
-		// bridged node's surface (bridgedClusterServers).
+		// refuses such a spec; an endpoint built by hand still must not panic
+		// mid-dispatch. A source that serves no cluster of its own is a
+		// composed device whose device type mandates none (an Oven: its cavity
+		// is a part) and still gets the bridged node's surface
+		// (bridgedClusterServers).
 		return nil, false
 	}
 	return inner, true
@@ -152,30 +151,25 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// Initial; [Endpoint.VendorName]) and nothing the module derives:
 	// VendorName, VendorID, ProductName, ProductID, ProductLabel and
 	// SerialNumber are served only when the host stated them, so no host
-	// identifier reaches the wire (review E17, finding 128, W2-D5a; review
-	// II, R2-P5-apidev-02, decision 143). Mirrors matter.js, whose
-	// bridged server backfills uniqueId alone
-	// (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151), ProductName
-	// and ProductLabel are optional ("O", bridged-device-basic-information.element.ts:28,
-	// :39), and validateBasicInfoAttributes sets nothing
-	// (basic-information-validators.ts:29-57).
-	// It reads nothing of the root's BasicInformation either: the one
-	// root access is the ConfigurationVersion bump
-	// (BridgedDeviceBasicInformationServer.ts:80-87). Which
-	// identifiers a bridged device states — VendorID, ProductID,
-	// ProductName, ProductLabel, SerialNumber — is therefore the host's
-	// decision, not a module default (issue 754, WB-754a). That Apple Home
-	// needs any of them to build a bridged accessory's services is not
-	// verified in this module: no Apple trace shows it. What
+	// identifier reaches the wire. Mirrors matter.js, whose bridged server backfills
+	// uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151),
+	// ProductName and ProductLabel are optional ("O",
+	// bridged-device-basic-information.element.ts:28, :39), and
+	// validateBasicInfoAttributes sets nothing (basic-information-validators.ts:29-57).
+	// It reads nothing of the root's BasicInformation either: the one root access is the
+	// ConfigurationVersion bump (BridgedDeviceBasicInformationServer.ts:80-87). Which
+	// identifiers a bridged device states — VendorID, ProductID, ProductName,
+	// ProductLabel, SerialNumber — is therefore the host's decision, not a module default
+	// (issue 754). That Apple Home needs any of them to build a bridged accessory's
+	// services is not verified in this module: no Apple trace shows it. What
 	// matter.js-based bridges state is in
 	// docs/guides/embed-in-a-daemon.md §3.
 	//
 	// One server serves the device for as long as its key is part of the
 	// topology and holds its state: Reachable, the NodeLabel, the
-	// ConfigurationVersion (review E17, finding 133). Mirrors matter.js,
-	// where reachable is the bridged server's state, default true
-	// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151). Reachable follows the
-	// source's availability probe, read on every materialisation: a
+	// ConfigurationVersion. Mirrors matter.js, where reachable is the bridged server's
+	// state, default true (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151).
+	// Reachable follows the source's availability probe, read on every materialisation: a
 	// change is set on the server, which emits ReachableChanged itself
 	// (:37, :100-102), so a source that dies stops advertising
 	// Reachable=true.
@@ -226,10 +220,10 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// PowerSource (0x0011) — whose endpoint then serves a cluster the
 	// device type does not list; a part mounts it only where its device
 	// type mandates it (partClusterServers). The departure is deliberate
-	// and recorded in notes/parity/by_design.md (R2-C2-par-0454).
-	// Mounting Identify here, in front of the source / measurement
-	// clusters, keeps it discoverable at the lowest cluster ID and ensures
-	// the ServerList builder picks it up automatically.
+	// and recorded in notes/parity/by_design.md. Mounting Identify here, in
+	// front of the source / measurement clusters, keeps it discoverable at the
+	// lowest cluster ID and ensures the ServerList builder picks it up
+	// automatically.
 	//
 	// The instance comes from the endpoint, not from this call: Identify
 	// is the one bridged cluster server that owns mutable state
@@ -274,7 +268,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 // attachPowerSource picked it — follows them, so the primary function
 // stays first in the ServerList. Nil entries are left in; the caller drops
 // them. A [contract.ClusterDescription] among them is the instance the endpoint keeps
-// ([Endpoint.keepStateful], R2-C2-store-1453).
+// ([Endpoint.keepStateful]).
 func (ep *Endpoint) materializedServers() []contract.ClusterServer {
 	measured, battery := ep.materialize()
 	measured = ep.keepStateful(keptMeasurement, ep.Measurement, measured)
@@ -299,8 +293,7 @@ func (ep *Endpoint) materialize() (measured, battery []contract.ClusterServer) {
 // materialise, without its nil entries and without touching the kept
 // servers: what an endpoint without a source serves before the stack's
 // clusters are added. The assembler asks it before the assembly is known to
-// succeed, so it must leave the endpoint's shared state alone
-// (R2-C2-fsm-0451).
+// succeed, so it must leave the endpoint's shared state alone.
 func (ep *Endpoint) measuredServers() []contract.ClusterServer {
 	measured, battery := ep.materialize()
 	return ep.dropNilServers(append(measured, battery...))
@@ -375,8 +368,8 @@ func (s *Spec) UniqueID(salt [16]byte) string {
 // The input is the owner's rendering of the key ([renderSourceKey]),
 // used verbatim. A key that renders empty — nil, or a [SourceKey] whose
 // String is "" — has nothing to keep it apart from another; the
-// [Assembler] therefore refuses such a key (R2-C2-err-0452), and an
-// endpoint built by hand with one hashes the empty rendering.
+// [Assembler] therefore refuses such a key, and an endpoint built by
+// hand with one hashes the empty rendering.
 func uniqueIDSalted(salt [16]byte, key SourceKey) string {
 	s := renderSourceKey(key)
 	salted := append([]byte(nil), salt[:]...)
@@ -390,10 +383,10 @@ func uniqueIDSalted(salt [16]byte, key SourceKey) string {
 // owner's own String form, verbatim — the owner already rendered every
 // coordinate of the source into it, and re-deriving anything here would
 // change the fingerprint of an endpoint a controller has already cached.
-// A nil key renders as "", the empty identity (review E17 #49: the
-// Central()/Address() branch and the reflective fallback this had for
-// keys of any type are gone with the any parameter; a [SourceKey] always
-// took the String branch first, so no rendering changed).
+// A nil key renders as "", the empty identity (the Central()/Address()
+// branch and the reflective fallback this had for keys of any type are
+// gone with the any parameter; a [SourceKey] always took the String
+// branch first, so no rendering changed).
 func renderSourceKey(key SourceKey) string {
 	if key == nil {
 		return ""
@@ -495,7 +488,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 		},
 		// A store error while listing the fabrics is not a node without
 		// fabrics: ListFabrics hands it on, and FabricSceneInfo answers
-		// FAILURE (R2-C2-err-0455, decision 527).
+		// FAILURE.
 		ListFabrics: func(ctx context.Context) ([]datatype.FabricIndex, error) {
 			f, err := gm.StoredFabrics(ctx)
 			if err != nil {

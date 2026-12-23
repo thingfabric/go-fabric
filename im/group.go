@@ -208,9 +208,8 @@ type GroupWriteOutcome struct {
 // effbe2151, the marker set for concrete paths only, InteractionServer.ts:541-542), a group
 // path is never concrete, so a group ADD is answered Busy, which a group
 // session never sends (InteractionServer.ts:555-563), and nothing is written. This follows
-// connectedhomeip (owner decision 63): a list a controller chunks into a
-// REPLACE and ADDs, as matter.js's own client does by default, would
-// otherwise be left empty.
+// connectedhomeip: a list a controller chunks into a REPLACE and ADDs, as matter.js's own
+// client does by default, would otherwise be left empty.
 //
 // The outcome carries the dispatcher's results with the status: a group
 // write's changes are reported to subscribers as a unicast write's are ([HandleWrite]) —

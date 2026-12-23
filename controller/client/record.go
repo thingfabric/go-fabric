@@ -55,7 +55,7 @@ const (
 	recTCPSupport                uint32 = 21
 	recLongIdleTimeOperatingMode uint32 = 22
 	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
-	recAttestedProduct           uint32 = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
+	recAttestedProduct           uint32 = 24 // Record.AttestedVendorID/AttestedProductID
 	recLeaving                   uint32 = 25 // this module's: Record.leaving
 	recordFields                        = 26
 )
@@ -119,8 +119,7 @@ type Record struct {
 	// accepted, one not commissioned (a decommission clears them). They are not the announced VendorID and ProductID
 	// above, and not the DAC's ids, which a white-label product's
 	// declaration may name as dac_origin_vendor_id/product_id instead.
-	// Added by review II decision 105, for the OTA provider's identity
-	// check (controller/softwareupdate).
+	// It serves the OTA provider's identity check (controller/softwareupdate).
 	AttestedVendorID  *datatype.VendorID
 	AttestedProductID *uint16
 	// DeviceType is the announced device type, nil when unknown.

@@ -30,15 +30,15 @@ func registryCanary(t *testing.T, db *sql.DB) (present bool, data []byte) {
 	return true, data
 }
 
-// TestSealCanaryMarksTheRegistry (R2-P6-store-2304, N6a-seal-1, decision
-// 194): the first NewSealed marks the registry with its own seal canary —
-// a known value sealed under the sealer in a reserved row of
-// matter_client_metadata — even when it holds nothing to seal. Then a
-// sealer under another key fails NewSealed with store.ErrUnseal although
-// the registry holds no sealed value; a store without the sealer refuses
-// to write a secret value into it (store.ErrNoSealer) and writes nothing,
-// while it still writes what is not secret; and a clear secret value
-// planted beside the mark is refused, not adopted, and stays as it was.
+// TestSealCanaryMarksTheRegistry: the first NewSealed marks the registry
+// with its own seal canary — a known value sealed under the sealer in a
+// reserved row of matter_client_metadata — even when it holds nothing to
+// seal. Then a sealer under another key fails NewSealed with
+// store.ErrUnseal although the registry holds no sealed value; a store
+// without the sealer refuses to write a secret value into it
+// (store.ErrNoSealer) and writes nothing, while it still writes what is
+// not secret; and a clear secret value planted beside the mark is
+// refused, not adopted, and stays as it was.
 func TestSealCanaryMarksTheRegistry(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -162,10 +162,10 @@ func v2SealedRegistry(t *testing.T, b byte, code []byte) *sql.DB {
 	return db
 }
 
-// TestV3DownRefusesTheSealCanary (fable-read F5): v3's Down refuses a
-// registry the seal canary marks and leaves it as it was, as store's v10
-// Down refuses a database its canary marks; on a registry without the
-// canary it returns to v2's schema.
+// TestV3DownRefusesTheSealCanary: v3's Down refuses a registry the seal
+// canary marks and leaves it as it was, as store's v10 Down refuses a
+// database its canary marks; on a registry without the canary it returns
+// to v2's schema.
 func TestV3DownRefusesTheSealCanary(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -200,12 +200,11 @@ func TestV3DownRefusesTheSealCanary(t *testing.T) {
 	}
 }
 
-// TestRegistryUpgradeFromV2 (decision 157): a registry the release before
-// schema v3 sealed — a sealed code, no canary — opens after Apply under
-// its key, which NewSealed checks on the sealed value and then marks the
-// registry with; under another key it fails with store.ErrUnseal before
-// anything is written. A clear code in a v2 registry is sealed on the way
-// in.
+// TestRegistryUpgradeFromV2: a registry the release before schema v3
+// sealed — a sealed code, no canary — opens after Apply under its key,
+// which NewSealed checks on the sealed value and then marks the registry
+// with; under another key it fails with store.ErrUnseal before anything
+// is written. A clear code in a v2 registry is sealed on the way in.
 func TestRegistryUpgradeFromV2(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

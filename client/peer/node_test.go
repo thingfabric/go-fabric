@@ -32,8 +32,8 @@ import (
 )
 
 // The node proofs commission a node.Node through bridge/bridgetest, which
-// imports this package: they live in the external test package (brief AJ
-// §5), with their own copies of the DNS-SD helpers of helpers_test.go.
+// imports this package: they live in the external test package, with
+// their own copies of the DNS-SD helpers of helpers_test.go.
 
 const (
 	nodePasscode uint32            = 20202021

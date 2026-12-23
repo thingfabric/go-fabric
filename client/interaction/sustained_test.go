@@ -92,7 +92,7 @@ func TestSustainedSubscription(t *testing.T) {
 		// The underlying subscription is lost before it lasted the
 		// short-lived schedule's first interval: it is replaced after that
 		// step, 15 s and the jitter — the two failed attempts before do not
-		// count. matter.js replaces it at once (review II, R2-P6-fsm-2110).
+		// count. matter.js replaces it at once.
 		reg.CloseForPeer(sub.Peer())
 		if a := <-active; a {
 			t.Fatal("active after the loss")
@@ -202,7 +202,7 @@ func TestSustainedRefreshRequest(t *testing.T) {
 		}
 		// A replacement is refreshed from the original request. The lost
 		// subscription lasted less than the short-lived schedule's first
-		// interval, so the replacement waits it, 15 s (R2-P6-fsm-2110).
+		// interval, so the replacement waits it, 15 s.
 		reg.CloseForPeer(sub.Peer())
 		if a := <-active; a {
 			t.Fatal("active after the loss")

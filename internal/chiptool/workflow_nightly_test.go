@@ -12,12 +12,11 @@ import (
 )
 
 // TestWorkflowNightlyDue runs the `code touched` job's `nightly` step
-// against a stand-in gh (owner 2026-12-16): a scheduled run is not due when
-// a scheduled or dispatched run on the same commit, started within 7 days,
-// passed the suite, the family group `long` and the gate. A narrowed
-// dispatch (group `custom`), a nightly run that skipped its legs, an older
-// run, a failed one and the run itself never count; every other event is
-// due.
+// against a stand-in gh: a scheduled run is not due when a scheduled or
+// dispatched run on the same commit, started within 7 days, passed the
+// suite, the family group `long` and the gate. A narrowed dispatch (group
+// `custom`), a nightly run that skipped its legs, an older run, a failed
+// one and the run itself never count; every other event is due.
 func TestWorkflowNightlyDue(t *testing.T) {
 	script := runBlockAfter(t, chiptoolWorkflow(t), "      - id: nightly")
 	const runsPath = "repos/o/r/actions/workflows/chiptool.yml/runs?head_sha=s1&status=completed&per_page=100"

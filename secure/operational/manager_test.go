@@ -1061,7 +1061,7 @@ func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 			if err != nil {
 				// 20 sessions are far below the table's capacity: an open
 				// that fails here leaves the race below nothing to race
-				// on (review II, R2-P5-tassert-05).
+				// on.
 				t.Errorf("OpenFromSigma(%d): %v", idx, err)
 				return
 			}

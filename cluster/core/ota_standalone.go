@@ -225,7 +225,7 @@ func transferOf(r *bdx.Responder, peer OTAPeer) OTATransfer {
 // Basic Information it has not cached or that has LocalConfigDisabled set
 // (SoftwareUpdateManager.ts:645-646); this manager holds no Basic Information of a requestor and
 // delegates on the switch and RequestorCanConsent alone
-// (BD-Matter-OTAProvider-StandaloneManager, F-b25ed960-21).
+// (BD-Matter-OTAProvider-StandaloneManager).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at effbe2151
 // (mayDelegateConsentTo).
@@ -305,7 +305,7 @@ func (m *otaStandaloneManager) BDXTransferOptionsFor(_ context.Context, _ OTAPee
 // MatterDropFabric implements [contract.FabricScopedState]: the fabric's
 // attempts end (their transfer listeners with them) and each of its
 // requestors loses the BDX scope its query enabled — a transfer of it that
-// still runs is closed (owner decision 167).
+// still runs is closed.
 func (m *otaStandaloneManager) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.mu.Lock()
 	peers := m.set.DropFabric(fabricIndex)

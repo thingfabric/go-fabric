@@ -109,9 +109,8 @@ var (
 // Rcac.ts:100-105 refuses a key usage other than 0x0060 or 0x0061. An
 // extendedKeyUsage extension is refused, as matter.js's Rcac.ts:107-110
 // refuses it, where chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads
-// none (decision 539). The previous "PathLen must be present AND > 0" guards
-// were stricter than chip and rejected the chip-tool / openssl commissioner
-// default RCAC (Path­LenConstraint absent), breaking commissioning at
+// none. The previous "PathLen must be present AND > 0" guards were stricter than chip and rejected the
+// chip-tool / openssl commissioner default RCAC (Path­LenConstraint absent), breaking commissioning at
 // SendTrustedRootCert with `BasicConstraints PathLenConstraint absent on
 // RCAC`. Returns [ErrInvalidRCAC] (wrapping a descriptive message) when any
 // check fails.
@@ -125,8 +124,8 @@ func ValidateRCAC(c *Certificate) error {
 	// A root subject carries no icac-id, no fabric id of 0 and no CATs:
 	// the refusals chip's certificate-type test (ValidateCertificateType, CHIPCert.cpp:1131,
 	// ChipDN::GetCertType :607-689, at 043d5633) and matter.js's Rcac.ts
-	// (:69-71, :74-76, :84-86, at effbe2151) share (R2-C2-par-0150,
-	// decision 516). A firmware-signing-id stays admitted, as matter.js admits it.
+	// (:69-71, :74-76, :84-86, at effbe2151) share. A firmware-signing-id stays admitted, as
+	// matter.js admits it.
 	if c.Subject.Has(DNICACID) {
 		return fmt.Errorf("%w: root subject carries a matter-icac-id", ErrInvalidRCAC)
 	}
@@ -147,7 +146,7 @@ func ValidateRCAC(c *Certificate) error {
 	// Rcac.ts:112-126 and chip (LoadCert CHIPCert.cpp:144-145, the
 	// FixedByteSpan<kKeyIdentifierLength> read TLVReader.h:481,
 	// CHIPCert.h:50) share the refusal; [DecodeDER] admits another length,
-	// so it is checked here (R2-C2-par-0150, decision 523).
+	// so it is checked here.
 	skid, akid := c.Extensions.SubjectKeyID(), c.Extensions.AuthorityKeyID()
 	if skid == nil {
 		return fmt.Errorf("%w: subjectKeyIdentifier absent", ErrInvalidRCAC)
@@ -168,7 +167,7 @@ func ValidateRCAC(c *Certificate) error {
 	}
 	// BasicConstraints must say is-ca: chip CHIPCert.cpp:1137
 	// `VerifyOrReturnError(certData.mCertFlags.Has(CertFlags::kIsCA),
-	// CHIP_ERROR_CERT_USAGE_NOT_ALLOWED);` (R2-C2-par-0150).
+	// CHIP_ERROR_CERT_USAGE_NOT_ALLOWED);`.
 	constraints, _ := c.Extensions.BasicConstraints()
 	if !constraints.IsCA {
 		return fmt.Errorf("%w: BasicConstraints says the root is not a CA", ErrInvalidRCAC)
@@ -187,7 +186,7 @@ func ValidateRCAC(c *Certificate) error {
 	// No extendedKeyUsage on a root: matter.js
 	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at effbe2151
 	// refuses it, as Core §6.5.12 does; chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads none, and
-	// matter.js decides (decision 539).
+	// matter.js decides.
 	if _, has := c.Extensions.ExtendedKeyUsage(); has {
 		return fmt.Errorf("%w: extendedKeyUsage present on a root", ErrInvalidRCAC)
 	}

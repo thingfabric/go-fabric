@@ -10,11 +10,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestTargetFromReadsTheValueTheEngineReads holds decision 164
-// (R2-P6-conc-1407, step half): TargetFrom, the twin of RateFrom, derives
-// the target from the value Read returns inside Start, so a step command
-// reads and starts in one step; with the value unknown the transition
-// keeps Target.
+// TestTargetFromReadsTheValueTheEngineReads: TargetFrom, the twin of
+// RateFrom, derives the target from the value Read returns inside Start,
+// so a step command reads and starts in one step; with the value unknown
+// the transition keeps Target.
 func TestTargetFromReadsTheValueTheEngineReads(t *testing.T) {
 	value, known := 150.0, true
 	var seen []float64

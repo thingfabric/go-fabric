@@ -67,8 +67,7 @@ func settledOutcome[T any](t *testing.T, s *discovery.Session[T], clk *clocktest
 // TestCommissioningRace_EndedAttemptsDoNotDelayTheNext: the stagger
 // between attempts counts only the attempts still running, so candidates
 // whose attempts have already ended do not push back the attempt on a
-// device found after them, however many there were (review II,
-// R2-P3-ble-01, R2-P3-ctl-lan-06).
+// device found after them, however many there were.
 func TestCommissioningRace_EndedAttemptsDoNotDelayTheNext(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -159,9 +158,7 @@ func TestCommissioningRace_RunningAttemptsKeepTheStagger(t *testing.T) {
 // device found after any number of candidates whose attempts never get an
 // answer is attempted within RaceStaggerCeiling of being found and wins
 // the race; every place is filled, and beside the MaxRaceAttempts places at
-// most MaxRaceUnwinding attempts ended for later candidates still run
-// (review II, R2-P3-ctl-lan-06, R2-P3-ble-01, R3-bound-3501, owner
-// decision 559).
+// most MaxRaceUnwinding attempts ended for later candidates still run.
 func TestCommissioningRace_DeviceAfterUnansweredCandidatesIsAttempted(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -358,7 +355,7 @@ func TestRace_AnsweredAttemptsKeepTheirPlaces(t *testing.T) {
 // answered attempt, ever-new candidates wait; at most MaxRaceWaiting of
 // them do, the ones found longest ago leaving the queue unattempted, so
 // the race's entries and goroutines do not grow with what a sender
-// announces (review II, R2-C2-bound-2153).
+// announces.
 func TestRace_WaitingCandidatesAreBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -390,8 +387,8 @@ func TestRace_WaitingCandidatesAreBounded(t *testing.T) {
 // candidates arrive after it — the overflow of the waiting candidates
 // makes the one found longest ago take a place at once, and does not drop
 // it while a place holds an unanswered attempt; a burst faster than the
-// ended attempts return is TestRace_DeviceInABurstStartsWithinItsCeiling's
-// (review II, R3-bound-3501, owner decisions 55, 552 and 559).
+// ended attempts return is
+// TestRace_DeviceInABurstStartsWithinItsCeiling's.
 func TestRace_DeviceFoundBehindAStreamOfCandidatesStartsWithinItsCeiling(t *testing.T) {
 	t.Parallel()
 	for _, every := range []time.Duration{100 * time.Millisecond, 500 * time.Millisecond, 900 * time.Millisecond} {
@@ -432,9 +429,7 @@ func TestRace_DeviceFoundBehindAStreamOfCandidatesStartsWithinItsCeiling(t *test
 // more. An ended attempt gives its place up when it is cancelled, not when
 // it returns, so the device starts within RaceStaggerCeiling of being
 // found however long the ended attempts take to unwind; the attempts
-// running stay within MaxRaceAttempts + MaxRaceUnwinding (review II,
-// R3-bound-3501, owner decision 559; the burst is the Fable diff read's
-// probe, fable-diff-g3.md).
+// running stay within MaxRaceAttempts + MaxRaceUnwinding.
 func TestRace_DeviceInABurstStartsWithinItsCeiling(t *testing.T) {
 	t.Parallel()
 	for _, unwind := range []time.Duration{0, 5 * time.Millisecond, 50 * time.Millisecond} {
@@ -521,8 +516,7 @@ func TestRace_DeviceInABurstStartsWithinItsCeiling(t *testing.T) {
 // waiting candidate, and past those and MaxRaceWaiting more the one found
 // longest ago is dropped. The attempts running stay within
 // MaxRaceAttempts + MaxRaceUnwinding and the queue within MaxRaceWaiting +
-// MaxRaceAttempts even when no attempt returns (review II, R3-bound-3501,
-// R2-C2-bound-2153, owner decision 559).
+// MaxRaceAttempts even when no attempt returns.
 func TestRace_OverflowWhileReplacedAttemptsHaveNotReturnedIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -580,7 +574,7 @@ func TestRace_OverflowWhileReplacedAttemptsHaveNotReturnedIsBounded(t *testing.T
 // TestRaceCancelAfterOutcomeIsNotHandedToWinner: a Cancel that arrives after
 // the winner's attempt has returned reaches no attempt, so it is neither
 // logged as handed to the winner nor as an ignored interruption at INFO, and
-// the outcome stays the winner (P10-api-6702).
+// the outcome stays the winner.
 func TestRaceCancelAfterOutcomeIsNotHandedToWinner(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

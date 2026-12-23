@@ -39,7 +39,7 @@ func (b *swapListBrowserA8) Browse(ctx context.Context, _ string) ([]discovery.I
 
 // TestAliasIsDialledWhenItsDeviceLeaves: an alias forgotten because the
 // device it named left the set is dialled at once — leave asks for the
-// next browse — not only at the next Rescan (review II, R4-fsm-4305).
+// next browse — not only at the next Rescan.
 func TestAliasIsDialledWhenItsDeviceLeaves(t *testing.T) {
 	x := fake(t, esphometest.Options{Name: "x", MAC: "AABBCCDDEE51", Key: testKey})
 	x2 := fake(t, esphometest.Options{Name: "x2", MAC: "AABBCCDDEE51", Key: testKey})

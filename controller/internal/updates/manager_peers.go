@@ -229,7 +229,7 @@ func (m *Manager) NodeSubscription(n *client.Node, active bool) {
 // SetProvider names the provider's node id and endpoint, once the
 // controller has built its provider (controller/ota.go openOTA). It may
 // be called at any time; the announcements read the values it set under
-// the manager's lock (review II, R2-P6-conc-1913).
+// the manager's lock.
 func (m *Manager) SetProvider(nodeID datatype.NodeID, endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	m.cfg.ProviderNodeID, m.cfg.ProviderEndpoint = nodeID, endpoint

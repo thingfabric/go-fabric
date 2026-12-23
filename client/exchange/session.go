@@ -255,9 +255,9 @@ func (s *Session) ReportedParameters() *sessionparams.Parameters {
 // when the responder's parameters arrive (PaseClient.ts:163-165,
 // CaseClient.ts:245-247). The peer has not authenticated when it states
 // them, so each interval is clamped to
-// [sessionparams.MaxUnauthenticatedInterval] — ahead of matter.js (review
-// II, owner decision 45); the secure session the handshake establishes
-// takes the parameters as stated.
+// [sessionparams.MaxUnauthenticatedInterval] — ahead of matter.js; the
+// secure session the handshake establishes takes the parameters as
+// stated.
 //
 // It is state, not an event, and bound late on purpose: the parameters
 // arrive inside the handshake that runs on the session (Sigma1, Sigma2,
@@ -555,13 +555,13 @@ func (s *Session) closeIfDeferred() {
 
 // addExchange adds x unless the session is closed, released or lost: a
 // close that took its snapshot of the exchanges to abort before x arrived
-// would never abort it (review II, R2-P6-conc-1809), and neither would the
-// snapshot a peer loss takes ([Session.handlePeerLoss]) — an exchange
-// added after it would hold a lost session open and wait out its own
-// retransmissions on it. The check and the add are one step under s.mu,
-// the lock closeWith sets closed under, handlePeerLoss sets peerLost
-// under and [Manager.releaseInbound] marks a released session under: what
-// came before the loss is in its snapshot, what comes after is refused.
+// would never abort it, and neither would the snapshot a peer loss takes
+// ([Session.handlePeerLoss]) — an exchange added after it would hold a
+// lost session open and wait out its own retransmissions on it. The check
+// and the add are one step under s.mu, the lock closeWith sets closed
+// under, handlePeerLoss sets peerLost under and [Manager.releaseInbound]
+// marks a released session under: what came before the loss is in its
+// snapshot, what comes after is refused.
 //
 // The refusal of a lost session follows connectedhomeip, which creates no
 // exchange on a session that is not active (src/messaging/ExchangeMgr.cpp:115-129,
@@ -734,11 +734,11 @@ func (s *Session) completeEstablishment() bool {
 // after the session became established and before the per-peer cap's
 // eviction it sets off, so whoever onEstablished hands the session to
 // holds it before the establishment's eviction and before the
-// establishing call returns (F-b25ed960-44) — an order inside that call,
-// not a state other goroutines can rely on: the session reads as
-// established before onEstablished ran. matter.js's established event
-// adds the session to the established set, whose added observer adopts it
-// into its peer, and queues the eviction
+// establishing call returns — an order inside that call, not a state
+// other goroutines can rely on: the session reads as established before
+// onEstablished ran. matter.js's established event adds the session to
+// the established set, whose added observer adopts it into its peer, and
+// queues the eviction
 // (packages/protocol/src/session/NodeSession.ts:241-251,
 // packages/protocol/src/session/SessionManager.ts:764-768, :1266-1284,
 // packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).

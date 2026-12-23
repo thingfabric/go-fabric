@@ -196,7 +196,6 @@ func (c *caseOverConn) holds(t *testing.T) int {
 // report went out over TCP, and for a report the retransmission table
 // evicted at the bound armed at the send, [unsecuredEntryLifetime], not
 // before. The established session stays, and no staked id goes back.
-// Acceptance checks 1-4 of the #692 fact note.
 func TestCASECompletedRecordEndsWithItsSuccessReport(t *testing.T) {
 	t.Parallel()
 	t.Run("acknowledged", func(t *testing.T) {
@@ -285,8 +284,7 @@ func TestCASECompletedRecordEndsWithItsSuccessReport(t *testing.T) {
 // acknowledgement — one instant before it a Sigma3 still completes, after
 // it one is acknowledged and reaches no handler — 40 s from the Sigma2 over
 // TCP, the connection's hold released, and for a Sigma2 the retransmission
-// table evicted the wait after the Sigma2's whole lifetime. Acceptance
-// checks 5, 7 and 8 of the #692 fact note.
+// table evicted the wait after the Sigma2's whole lifetime.
 func TestCASEUnfinishedRecordEndsAtItsDeadline(t *testing.T) {
 	t.Parallel()
 	acked := func(t *testing.T) (*completedCase, *clocktest.Fake, time.Time) {
@@ -389,7 +387,7 @@ func unsecuredEntryInterval(b *Bridge, key HandshakeKey) (time.Duration, bool) {
 // the Sigma3 wait less the interval the last retransmission waited — and a
 // Sigma3 inside it still completes the handshake; at its end the
 // handshake ends, no report sent (matter.js MessageExchange.ts:965-992 at
-// effbe2151, the #692 fact note's event A). Acceptance check 6.
+// effbe2151).
 func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 	t.Parallel()
 	givenUp := func(t *testing.T) (*completedCase, *clocktest.Fake, time.Time) {
@@ -533,7 +531,7 @@ func (rr *resumeRecordRig) expectEnded(t *testing.T, want []completion, when str
 // give-up and at another message (the session closed in each of those
 // four); for a host that installs established, with no wait, at the
 // Sigma2_Resume's acknowledgement. Ending never closes an established
-// session. Acceptance check 9 of the #692 fact note.
+// session.
 func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 	t.Parallel()
 	established := []completion{{sessionID: 0x2001, completed: true}}
@@ -621,7 +619,6 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 // fresh adapter: a fresh Sigma2, not the old bytes, and one new record, as
 // matter.js begins a fresh run once the last one ended
 // (packages/protocol/src/protocol/ExchangeManager.ts:311-326 at effbe2151).
-// Acceptance check 10 of the #692 fact note.
 func TestCASESigma1AgainAfterTheEndBeginsAfresh(t *testing.T) {
 	t.Parallel()
 	again := func(t *testing.T, c *completedCase) {
@@ -663,7 +660,6 @@ func TestCASESigma1AgainAfterTheEndBeginsAfresh(t *testing.T) {
 // TestCASEReplacedRecordsDeadlineEndsNothing: a record a Sigma1 over it
 // replaced stops its deadline, and that deadline's expiry ends nothing of
 // the record that replaced it — the expiry names the record by its seq.
-// Acceptance check 11 of the #692 fact note.
 func TestCASEReplacedRecordsDeadlineEndsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -690,7 +686,6 @@ func TestCASEReplacedRecordsDeadlineEndsNothing(t *testing.T) {
 // TestCASERecordEndsLeaveNoTimer: every other end of a record — the
 // provider's Forget, Reset and reaper, the bound on records, the abort of a
 // fabric's handshakes and Stop — stops the record's deadline with it.
-// Acceptance check 12 of the #692 fact note.
 func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -750,7 +745,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 // TestCASESharedHandlerEndEndsOneKey: through a custom provider that returns
 // one adapter for every key, the end of one key's handshake ends that key's
 // record only: the shared adapter is not ended and returns no id, and the
-// other key's record stands. Acceptance check 13 of the #692 fact note.
+// other key's record stands.
 func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -803,8 +798,8 @@ func TestCASECompletedRecordRechecksATrackedReply(t *testing.T) {
 
 // TestCASERecordEndRaces: the events that end a record race each other and
 // the handshake's own messages without a data race, and none leaves a
-// session established under a returned id (R2 of the #692 fact note) or a
-// record without its end (R1). Run under -race. Acceptance check 14.
+// session established under a returned id or a record without its end. Run
+// under -race.
 func TestCASERecordEndRaces(t *testing.T) {
 	t.Parallel()
 	t.Run("acknowledgement, give-up and deadline on one record", func(t *testing.T) {
@@ -1018,7 +1013,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 // handshake's own events allow — a Sigma2 the table evicted, its Sigma3 at
 // the last instant of the wait after it, and a success report the table
 // evicted too — ends within [Bridge.CaseHandshakeLifetime] of the Sigma1,
-// the bound node's reaper TTL is set above (owner decision D2).
+// the bound node's reaper TTL is set above.
 func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -1044,7 +1039,7 @@ func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 // reaches an adapter after the router ended its handshake — one that was in
 // dispatch as the end ran — begins and establishes nothing: the Sigma1 is
 // refused, the Sigma3 changes nothing and is not answered, and no session is
-// installed under the id the end returned (R2 of the #692 fact note).
+// installed under the id the end returned.
 func TestCASEEndedAdapterBeginsAndEstablishesNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

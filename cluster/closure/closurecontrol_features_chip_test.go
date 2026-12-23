@@ -107,10 +107,9 @@ func moveTo(pos *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.T
 }
 
 // TestClosureControlCapabilityRefusalNamesTheInterface: a declared LT, SP
-// or CL on a mover without the interface is ErrFeatures naming it — the
-// brief's port rule; Speed with Instantaneous is the definition's
-// conformance refusal (chip's constructor dies on it,
-// ClosureControlCluster.cpp:49-53).
+// or CL on a mover without the interface is ErrFeatures naming it; Speed
+// with Instantaneous is the definition's conformance refusal (chip's
+// constructor dies on it, ClosureControlCluster.cpp:49-53).
 func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 	t.Parallel()
 	for fm, iface := range map[closuredef.Feature]string{

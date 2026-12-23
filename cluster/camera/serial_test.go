@@ -54,7 +54,7 @@ func settle[T any](done chan T) {
 // the one before it left, so the table and CurrentSessions both end with
 // session 2 only. Before, each change cloned the table, released the lock
 // and stored its copy: the removal's copy overwrote the new session in the
-// table while the attribute kept both (review II, R2-P6-conc-1601).
+// table while the attribute kept both.
 func TestProviderChangesDoNotLoseEachOther(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
@@ -105,8 +105,7 @@ func (g gatedPush) AllocatePushTransport(ctx context.Context, id uint16, fabric 
 // port call: with MaxPerFabric 1, a second AllocatePushTransport of the
 // fabric that arrives while the first waits on the port is answered
 // RESOURCE_EXHAUSTED after it. Before, both passed the count before
-// either was stored, and the fabric held two transports (review II,
-// R2-P6-conc-1609).
+// either was stored, and the fabric held two transports.
 func TestPushAllocateRunsOneAtATime(t *testing.T) {
 	t.Parallel()
 	g := gatedPush{mockPush: newMockPush(), entered: make(chan struct{}, 1), gate: make(chan struct{})}
@@ -145,7 +144,7 @@ func (g gatedZones) CreateTwoDCartesianZone(ctx context.Context, id uint16, zone
 // call: with one user-defined zone left, a second CreateTwoDCartesianZone
 // that arrives while the first waits on the port is answered
 // RESOURCE_EXHAUSTED after it. Before, both passed the budget before
-// either was counted (review II, R2-P6-conc-1609).
+// either was counted.
 func TestZonesCreateRunsOneAtATime(t *testing.T) {
 	t.Parallel()
 	g := gatedZones{mockZones: &mockZones{}, entered: make(chan struct{}, 1), gate: make(chan struct{})}
@@ -197,8 +196,7 @@ func (g gatedVideo) VideoStreamDeallocate(ctx context.Context, id uint16) error 
 // ErrStreamNotFound, as for a stream already gone — and the deallocation
 // completes. When the port refuses the deallocation the stream stays and
 // takes users again. Before, the increment answered nil between the count
-// check and the delete, and the stream went with a user counted on it
-// (review II, appinfra round 2, R2-P6-conc-1609's residue).
+// check and the delete, and the stream went with a user counted on it.
 func TestAvStreamRefCountWaitsOutADeallocation(t *testing.T) {
 	t.Parallel()
 	for _, refused := range []bool{false, true} {
@@ -241,8 +239,7 @@ func TestAvStreamRefCountWaitsOutADeallocation(t *testing.T) {
 // increment to land, then reads the count 1 and answers INVALID_IN_STATE;
 // the stream stays, its user counted. Before, the deallocation read the
 // count 0 the change had put back while it published, marked the stream
-// leaving, and deleted it after the increment had answered nil (review
-// II, appinfra round 4, Fable re-check).
+// leaving, and deleted it after the increment had answered nil.
 func TestAvStreamDeallocateWaitsOutAnIncrementsPublication(t *testing.T) {
 	t.Parallel()
 	a, _ := newChipAvStream(t)

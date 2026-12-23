@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// Endpoint-number reservation per stable key (brief CK §2).
+// Endpoint-number reservation per stable key.
 //
 // matter.js reserves an endpoint number per endpoint store
 // (packages/node/src/storage/server/ServerEndpointStores.ts:20-22 at
@@ -123,7 +123,7 @@ type reservationOp struct {
 	key  string
 	// tree is the removed endpoint's keys; for a forgotten key, the tree
 	// the store reserved for it at the call and, when the set held it,
-	// the dropped endpoint's keys (decision 576); nil for a release.
+	// the dropped endpoint's keys; nil for a release.
 	tree []string
 	// join reserves tree joined with the tree the store reserves for key
 	// already, rather than in its place: an undone Add keeps both
@@ -178,7 +178,7 @@ func (a *Aggregator) applyReservation(ctx context.Context, op reservationOp, kee
 			// but the op's own tree is still reserved and the error
 			// returned: a failed read must not lose the reservation
 			// the op exists to write, or a later Forget of the key
-			// reaches the key alone (gate c-B1 of R5-store-5205).
+			// reaches the key alone.
 			var prior []string
 			prior, readErr = p.reservedTree(ctx, op.key)
 			for _, k := range prior {
@@ -211,17 +211,17 @@ func (a *Aggregator) applyReservation(ctx context.Context, op reservationOp, kee
 // persister lets go of the servers it met at those keys and erases the
 // nonvolatile values and UserLabel lists stored for them. The endpoint
 // records of keep stay: a served endpoint the batch held back keeps its
-// number across the erasure (review II, R3-store-3702, decision 560).
+// number across the erasure.
 //
 // A Forget is several store writes. Before the first, the keys are
 // recorded as a forget in progress (forgetPendingKey); the record goes
 // once every write landed, and the next New finishes a forget that a
 // refused write or a crash left half done ([Aggregator.finishForgets]), so
-// a key's number never survives its values and reservation (review II,
-// R2-P6-store-2406). A store that refuses the record changes nothing.
-// The record carries the keys of keep among keys, so a forget a crash
-// left half done spares the held endpoint's record too and the endpoint
-// keeps its number across the restart (decision 568).
+// a key's number never survives its values and reservation. A store that
+// refuses the record changes nothing. The record carries the keys of keep
+// among keys, so a forget a crash left half done spares the held
+// endpoint's record too and the endpoint keeps its number across the
+// restart.
 func (a *Aggregator) erase(ctx context.Context, op reservationOp, keep []string) error {
 	f, err := a.forgetRecord(ctx, op, keep)
 	if err != nil {
@@ -310,9 +310,9 @@ func (a *Aggregator) finishForgets(ctx context.Context) error {
 // forgetPendingKey is the setting the forgets in progress are recorded
 // under: a JSON list with one element per forget. An element is the
 // forget's key list, or — when the forget keeps the endpoint records of
-// some of them — an object {"keys": [...], "keep": [...]} (decision 568).
-// The bare list is the format before keep: a record written then reads
-// as before, and a forget that keeps nothing is still written in it.
+// some of them — an object {"keys": [...], "keep": [...]}. The bare list
+// is the format before keep: a record written then reads as before, and a
+// forget that keeps nothing is still written in it.
 const forgetPendingKey = "aggregator.forget_pending"
 
 // pendingForget is one forget in progress: the keys it erases and, of
@@ -365,7 +365,7 @@ func (p persisted) pendingForgets(ctx context.Context) ([]pendingForget, error) 
 // cancelForget drops key from every forget in progress (and a forget left
 // with no key): a key added again after a forget that did not finish is
 // the new device's, and the next New finishing that forget must not erase
-// it (review II, R2-P6-store-2406, coordinator decision on facade Q3).
+// it.
 func (a *Aggregator) cancelForget(ctx context.Context, key string) error {
 	a.forgetMu.Lock()
 	defer a.forgetMu.Unlock()
@@ -481,10 +481,9 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 // eraseDescendant). A key no partition holds and nothing is stored for is
 // no error; a key another partition holds is [ErrUnknownKey], and so is a
 // part key another endpoint, of any partition, serves: the part is that
-// endpoint's, and a Forget of it changes nothing (decision 567; in a
-// [Batch] judged against the batch's end state, decision 585). A key
-// the specification level withheld loses its withheld record in
-// [Node.Surface].
+// endpoint's, and a Forget of it changes nothing (in a [Batch] judged
+// against the batch's end state). A key the specification level withheld
+// loses its withheld record in [Node.Surface].
 func (a *Aggregator) Forget(ctx context.Context, key device.SourceKey) error {
 	return a.Partition(Scope).Forget(ctx, key)
 }
@@ -594,15 +593,14 @@ func (a *Aggregator) servedKeys() map[string]struct{} {
 // Forget removes the endpoint with key from the batch's partition if it
 // holds it and frees the numbers stored for key once fn returned; see
 // [Aggregator.Forget]. Only a key another endpoint still serves is
-// refused (decision 575, narrowing 567): a key of the forgotten device —
-// its tree or its reservation's — that no endpoint serves any more may be
-// taken by a different device the batch adds, before or after the
-// Forget, and the erasure then spares that device's endpoint
-// ([Aggregator.servedInErasure]); the forgotten device added again starts
-// new with its parts. A Forget of a key another endpoint serves is held
-// and judged once fn returned: refused with [ErrUnknownKey], from
-// [Partition.Batch], only if another endpoint still serves it ([Batch],
-// decision 585).
+// refused: a key of the forgotten device — its tree or its reservation's
+// — that no endpoint serves any more may be taken by a different device
+// the batch adds, before or after the Forget, and the erasure then spares
+// that device's endpoint ([Aggregator.servedInErasure]); the forgotten
+// device added again starts new with its parts. A Forget of a key another
+// endpoint serves is held and judged once fn returned: refused with
+// [ErrUnknownKey], from [Partition.Batch], only if another endpoint still
+// serves it ([Batch]).
 func (b *Batch) Forget(key device.SourceKey) error {
 	if b.isDone() {
 		return ErrBatchDone
@@ -630,11 +628,10 @@ func (b *Batch) Forget(key device.SourceKey) error {
 	if part != nil {
 		removed = part.eps[i]
 	}
-	// A part key another endpoint serves is that endpoint's (review II,
-	// R3-store-3702 edge, decision 567) — judged against the batch's end
-	// state: held, and refused after fn only if another endpoint still
-	// serves it (decision 585), so a Remove or Forget of the owner before
-	// or after gives the same outcome.
+	// A part key another endpoint serves is that endpoint's — judged
+	// against the batch's end state: held, and refused after fn only if
+	// another endpoint still serves it, so a Remove or Forget of the owner
+	// before or after gives the same outcome.
 	if b.servesOtherLocked(k, removed) {
 		b.pending = append(b.pending, pendingCall{kind: heldForget, seq: b.nextSeq(), origins: origins, key: k, reserved: reserved})
 		return nil
@@ -667,9 +664,8 @@ func (b *Batch) commitForgetLocked(t pendingCall) (blocked bool, err error) {
 // servesOtherLocked reports whether an endpoint of the set other than
 // removed, and other than a device the batch's own Add put in the set,
 // serves key, itself or as a part: a Forget of key is that endpoint's
-// refusal (decision 567). A device the batch added keeps the key and
-// starts new with it, as it would after a Forget before its Add
-// (decision 582, fable-diff-g5g N2). a.mu is held.
+// refusal. A device the batch added keeps the key and starts new with
+// it, as it would after a Forget before its Add. a.mu is held.
 func (b *Batch) servesOtherLocked(key string, removed Endpoint) bool {
 	for _, p := range b.a.parts {
 		for _, ep := range p.eps {
@@ -705,20 +701,19 @@ func (b *Batch) forgetLocked(seq int, origins []callOrigin, k string, reserved [
 			// A held Forget judged after fn reaches a device the batch
 			// added after it: the Forget came first, so the device stays
 			// and starts new, as it would had the Forget applied at its
-			// call (fable-diff-g5g N2).
+			// call.
 			part = nil
 		}
 	}
 	if part != nil {
 		removed = part.eps[i]
 		// A held Replace of k goes with the endpoint; a held Add of k
-		// stays, judged after fn as if added after the Forget ([Batch],
-		// decision 585).
+		// stays, judged after fn as if added after the Forget ([Batch]).
 		b.dropPendingLocked(k, heldReplace)
 		b.dropLocked(part, i, k)
 	} else {
-		// A held Add of k the set does not hold, made before the Forget
-		// (decision 582), is dropped as an applied one would be.
+		// A held Add of k the set does not hold, made before the Forget, is
+		// dropped as an applied one would be.
 		b.dropPendingBeforeLocked(k, heldAdd, seq)
 	}
 	// A device the level withheld has no endpoint and no number, only
@@ -727,8 +722,7 @@ func (b *Batch) forgetLocked(seq int, origins []callOrigin, k string, reserved [
 	// The erasure reads the reservation again after fn, but an Add of k
 	// in the batch has released it by then: the tree reserved now is in
 	// the op, so a device removed before the batch and added again in it
-	// starts new with its parts too (Fable N2 of the G5c diff read,
-	// decision 576).
+	// starts new with its parts too.
 	tree := slices.Clone(reserved)
 	if removed != nil {
 		tree = append(tree, reservationTree(removed.Spec())...)
@@ -762,23 +756,21 @@ func splitErasures(ops []reservationOp) (pre, erase []reservationOp) {
 // this batch, an Add of an earlier call, another partition's endpoint:
 // each is held out of the reassembly before the erasure and served again
 // after it, as a forgotten key added again is, so the erasure never takes
-// what an endpoint serves (review II, R2-C2-store-2401, R3-store-3702).
-// held is their partitions and keys, for [Aggregator.holdBack]; cancel is
-// the stable keys they serve inside an erasure set, for
-// [Aggregator.cancelForget]; keep is cancel without the forgotten keys
-// marked fresh, the keys whose endpoint records the erasure leaves, so a
-// held endpoint is served again at the number it had (decision 560) while
-// a forgotten key added again in the batch starts new, and every key of
-// its endpoint's tree with it. It only reads the partition list: a
-// partition retired meanwhile stays retired (R3-store-3701). Run after the
-// batch's pre ops: a re-added key's release has then dropped the
-// reservation it shared.
+// what an endpoint serves. held is their partitions and keys, for
+// [Aggregator.holdBack]; cancel is the stable keys they serve inside an
+// erasure set, for [Aggregator.cancelForget]; keep is cancel without the
+// forgotten keys marked fresh, the keys whose endpoint records the erasure
+// leaves, so a held endpoint is served again at the number it had while a
+// forgotten key added again in the batch starts new, and every key of its
+// endpoint's tree with it. It only reads the partition list: a partition
+// retired meanwhile stays retired. Run after the batch's pre ops: a
+// re-added key's release has then dropped the reservation it shared.
 //
 // run is the erasures to apply: an op whose reservation cannot be read is
 // left out and its error returned, since the endpoints its erasure would
 // reach cannot be known — its keys are neither held back nor erased, and
-// the Forget can be made again (review II, R3-store-3703). That error is
-// the Forget's, recorded in calls; err is such an error of no call.
+// the Forget can be made again. That error is the Forget's, recorded in
+// calls; err is such an error of no call.
 //
 // again are the parked erasures among those left out ([Aggregator.leave]):
 // their forget in progress is recorded, so they are parked once more.
@@ -803,7 +795,7 @@ func (a *Aggregator) servedInErasure(ctx context.Context, erase []reservationOp,
 		}
 		run = append(run, op)
 		// No other endpoint serves a forgotten key when its Forget
-		// runs (decisions 567, 575): served again, it is a new device.
+		// runs: served again, it is a new device.
 		forgotten[op.key] = true
 		fresh[op.key] = true
 		for _, k := range op.tree {
@@ -827,7 +819,7 @@ func (a *Aggregator) servedInErasure(ctx context.Context, erase []reservationOp,
 				// A forgotten device the batch adds again starts new
 				// with its parts: none of its keys keeps a record, so
 				// a part is not served at the forgotten part's number
-				// either (R3-store-3702 repair, decision 560).
+				// either.
 				for _, k := range tree {
 					fresh[k] = true
 				}
@@ -880,9 +872,9 @@ type heldEndpoint struct {
 // the returned restore puts them back where they were; restore reports
 // whether it put any back. A key another goroutine added meanwhile keeps
 // that endpoint, and the held one is unbound; so is one whose partition
-// was retired meanwhile — the retirement is not undone (R3-store-3701) —
-// and on a stopped node nothing is put back (its Stop unbound every
-// device it held, the held ones among them). nil restore for no key held.
+// was retired meanwhile — the retirement is not undone — and on a stopped
+// node nothing is put back (its Stop unbound every device it held, the
+// held ones among them). nil restore for no key held.
 func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 	if len(keys) == 0 {
 		return nil

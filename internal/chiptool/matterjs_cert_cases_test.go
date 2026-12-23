@@ -262,7 +262,7 @@ func notPorted(class gapClass, at, why string) gap {
 }
 
 // portableNow is a case whose clusters and harness support exist: status
-// "not ported yet" (owner decision 82), held by checkNotPortedYet.
+// "not ported yet", held by checkNotPortedYet.
 func portableNow(at, how string) gap { return notPorted(classNotPortedYet, at, "portable now: "+how) }
 
 // portsAwaitingRun are the cases with a registered Go-TH port that the harness

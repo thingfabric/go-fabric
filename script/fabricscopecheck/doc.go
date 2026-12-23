@@ -7,7 +7,7 @@
 // The removal: every cluster server the module builds for a cluster with a
 // fabric-scoped attribute implements the removal contract,
 // contract.FabricScopedState, or is listed with the reason it holds no
-// such state (owner decision 37, review II).
+// such state.
 //
 // matter.js strips every attribute with an "F" or an "S" in its access by
 // schema, whatever the server's logic

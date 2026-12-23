@@ -20,10 +20,10 @@ func (b staticBrowser) Browse(context.Context, string) ([]discovery.Instance, er
 	return b.out, nil
 }
 
-// TestDegenerateInstances (R2-P6-err-2006) is the guard of the class "an
-// instance another Browser returns that discovery.Names never does": each
-// case is skipped by Discover and by a central's discovery — no panic, no
-// dial — and dialFirst over no address is an error, not a nil connection.
+// TestDegenerateInstances is the guard of the class "an instance another
+// Browser returns that discovery.Names never does": each case is skipped
+// by Discover and by a central's discovery — no panic, no dial — and
+// dialFirst over no address is an error, not a nil connection.
 func TestDegenerateInstances(t *testing.T) {
 	for name, in := range map[string]discovery.Instance{
 		"no address":      {Name: "noaddr", QName: "noaddr._esphomelib._tcp.local"},

@@ -143,8 +143,7 @@ func orEmpty[T any](list []T) []T {
 
 // snapshot are the values staged so far. A commit judges and
 // stores the snapshot it took when it began, so a value the peer stages
-// while the commit runs reaches neither its checks nor its store
-// (R2-C2-conc-1501).
+// while the commit runs reaches neither its checks nor its store.
 func (a *atomicWriteState) snapshot() atomicStaged {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -488,7 +487,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // effbe2151: any failure rolls the one transaction back, and the status of
 // a failed commit goes to every attribute (AtomicWriteHandlerTest.ts:515-541
 // at effbe2151, "discards a valid Presets write when the Schedules write
-// fails"; W3-clua1-02). The caller holds s.op.
+// fails"). The caller holds s.op.
 func (s *ThermostatServer) commitAll(ctx context.Context, values []atomicValue, statuses []tdef.AtomicAttributeStatusStruct) bool {
 	for i, v := range values {
 		if v == nil {
@@ -605,7 +604,7 @@ func (p *atomicPresets) revert(ctx context.Context) error {
 	err := s.savePresets(ctx, p.before, active)
 	if err != nil {
 		// Memory is restored whatever the store answers; the pair is
-		// behind and its next save retries (R3-store-3253, decision 570).
+		// behind and its next save retries.
 		s.presetsBehind = true
 	}
 	s.mu.Lock()

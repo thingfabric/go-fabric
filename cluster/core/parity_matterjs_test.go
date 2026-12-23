@@ -111,7 +111,7 @@ func mandatoryAttrIDs(c matterCluster) []uint32 {
 // id we are claiming to implement, so the test can assert the ID and the
 // mandatory-attribute coverage in one sweep. The revision a server answers
 // is read off the constructed server by node's
-// TestServedClusterRevisionAndFeatureMap (W6-test-10).
+// TestServedClusterRevisionAndFeatureMap.
 type parityCase struct {
 	jsID             uint32
 	codeClusterID    datatype.ClusterID
@@ -304,9 +304,8 @@ func parityCases() []parityCase {
 // TestParityMatterJS_ClusterIDs asserts the bridge advertises the same
 // cluster ID matter.js HEAD ships in `MatterDefinition`. The revision is
 // read off the constructed servers by node's
-// TestServedClusterRevisionAndFeatureMap (W6-test-10); comparing a
-// revision constant with the snapshot it was generated from tested
-// nothing.
+// TestServedClusterRevisionAndFeatureMap; comparing a revision constant
+// with the snapshot it was generated from tested nothing.
 func TestParityMatterJS_ClusterIDs(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)

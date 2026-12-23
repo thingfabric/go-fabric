@@ -38,8 +38,7 @@ func releasedPort(t *testing.T, addr, after string) {
 // so between the test's close and the node's bind another socket on the
 // host can be assigned it: a Start that fails with EADDRINUSE then meets
 // a foreign socket, not the node's, and is retried once with a log line
-// — a collision visible as such, not a flake (R2-P6-test-3104,
-// N5-tflake-2, N6a-flake-4).
+// — a collision visible as such, not a flake.
 func startOn(ctx context.Context, t *testing.T, addr string, newN func() *node.Node) *node.Node {
 	t.Helper()
 	n := newN()
@@ -57,16 +56,16 @@ func startOn(ctx context.Context, t *testing.T, addr string, newN func() *node.N
 	return n
 }
 
-// TestStopWithDoneContextReleasesThePort (review II, R2-P1-dr-req-01): a
-// Node.Stop whose context is already done — the `<-ctx.Done(); n.Stop(ctx)`
-// idiom — still takes the bridge down, so the next node binds the same
-// port. Before, about half of these Stops left the bridge serving on a
-// node marked stopped, and no second Stop released it.
+// TestStopWithDoneContextReleasesThePort: a Node.Stop whose context is
+// already done — the `<-ctx.Done(); n.Stop(ctx)` idiom — still takes the
+// bridge down, so the next node binds the same port. Before, about half of
+// these Stops left the bridge serving on a node marked stopped, and no
+// second Stop released it.
 //
 // The first node binds a port the system assigns, and every later node
 // that port: no probe bind opens a window before the first node, and
 // after each Stop the test binds the port itself before the next node
-// does (R2-P6-test-3104).
+// does.
 func TestStopWithDoneContextReleasesThePort(t *testing.T) {
 	t.Parallel()
 	done, cancel := context.WithCancel(t.Context())
@@ -92,7 +91,7 @@ func TestStopWithDoneContextReleasesThePort(t *testing.T) {
 		}
 		// The done context cuts the bridge's waits short: Stop answers
 		// nil or ErrStopIncomplete, and then keeps the store open until the
-		// next Stop, which closes it (review #109).
+		// next Stop, which closes it.
 		if err := n.Stop(done); err != nil && !errors.Is(err, node.ErrStopIncomplete) {
 			t.Fatalf("node %d: Stop with a done context: %v", i, err)
 		}
@@ -127,13 +126,13 @@ func (g *gatedPlug) Spec() endpoint.Spec {
 	return g.plug.Spec()
 }
 
-// TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable (review II,
-// R2-P1-dr-req-01): when the bridge's Stop gives up — its context ends
-// while a bridge Start holds the lifecycle — the node is not marked
-// stopped and keeps its store: a later Stop with a live context takes
-// the bridge down and frees the port. Before, the first Stop marked the
-// node stopped and closed its store under a serving bridge, and every
-// later Stop returned nil at once.
+// TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable: when the
+// bridge's Stop gives up — its context ends while a bridge Start holds
+// the lifecycle — the node is not marked stopped and keeps its store: a
+// later Stop with a live context takes the bridge down and frees the
+// port. Before, the first Stop marked the node stopped and closed its
+// store under a serving bridge, and every later Stop returned nil at
+// once.
 func TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable(t *testing.T) {
 	t.Parallel()
 	// The node binds a port the system assigns, through a listener the test

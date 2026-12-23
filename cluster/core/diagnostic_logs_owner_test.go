@@ -12,9 +12,9 @@ import (
 )
 
 // TestDiagLogsBDX_QuiesceEndsTheTransfer pins DiagnosticLogs as the owner
-// of its transfer goroutine (G1-14, ADR 0026 P5): MatterClose cancels a
-// transfer still streaming and returns after it ended — the collection
-// is ended by then — and the next request is not Busy.
+// of its transfer goroutine (ADR 0026 P5): MatterClose cancels a transfer
+// still streaming and returns after it ended — the collection is ended by
+// then — and the next request is not Busy.
 func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	t.Parallel()
 	gate := make(chan struct{}) // never opened: the collection blocks until cancelled

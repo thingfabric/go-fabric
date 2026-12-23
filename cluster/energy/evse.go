@@ -1154,7 +1154,7 @@ func (s *EvseServer) startSessionLocked(ctx context.Context) {
 // session: nothing else writes them, as chip's UpdateEnergyCharged
 // /Discharged are called only from StopSession (:2058-2059). The host's
 // EvseEnergyMeter feeds the EnergyTransferStarted / Stopped events only
-// (review II, R2-P6-fsm-1615, kept as chip's).
+// (kept as chip's).
 func (s *EvseServer) stopSessionLocked(ctx context.Context) {
 	s.recalculateSessionDurationLocked(ctx)
 	s.forceLocked(ctx, evse.AttrSessionEnergyCharged, -s.session.chargedAtStart)
@@ -1177,8 +1177,7 @@ func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 // (EnergyEvseDelegateImpl.cpp:389-467 at 043d5633): a timer to the earliest
 // enabled-until time of the supply state, none without one; a time already
 // passed is carried out at once. The timer runs under ctx entered
-// (hostcall.Enter, concept v15 A15): the arming change's host values, none of
-// its request's.
+// (hostcall.Enter): the arming change's host values, none of its request's.
 func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
 	armed := hostcall.Enter(ctx)
 	s.stopEnabledTimerLocked()
@@ -1485,9 +1484,9 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 // CHIP_ERROR_NO_MEMORY → EnergyEvseDelegateImpl.cpp:537-540). As in chip, a
 // new schedule that replaced a stored one is not appended for the days that
 // one did not cover: with Monday stored, SetTargets Monday+Tuesday leaves
-// Monday with the new targets and Tuesday stored nowhere (review II,
-// R2-P6-fsm-1604, kept as chip's; a stored schedule cannot lose all its days
-// — its days inside the new ones are the replaced case).
+// Monday with the new targets and Tuesday stored nowhere (kept as chip's; a
+// stored schedule cannot lose all its days — its days inside the new ones
+// are the replaced case).
 func mergeTargets(current, updates []evse.ChargingTargetScheduleStruct) ([]evse.ChargingTargetScheduleStruct, error) {
 	list := nonNilSchedules(deepcopy.Each(current))
 	for _, n := range updates {
@@ -1568,15 +1567,13 @@ func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.A
 // [EvseServer.MatterClose] stopped comes back here — a reassembly that
 // puts the same object back — and the enabled-until check runs again from
 // the state: a deadline still ahead re-arms the timer, one that passed
-// while the server was out disables at once (review II,
-// R2-P1-dr-rest-03).
+// while the server was out disables at once.
 func (s *EvseServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	ctx := context.Background() // no request: the bridge's reassembly carries no context
 	s.lock(ctx)
 	defer s.unlock(ctx)
 	s.endpoint = endpoint
-	// The store is stamped before the check, which may disable at once
-	// (review II, appinfra round 3).
+	// The store is stamped before the check, which may disable at once.
 	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	if s.quiesced {
 		s.quiesced = false
@@ -1651,5 +1648,5 @@ func (s *EvseServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID,
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ evse.Host = (*EvseServer)(nil)

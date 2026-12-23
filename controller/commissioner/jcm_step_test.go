@@ -108,7 +108,7 @@ func TestJointFabricStep(t *testing.T) {
 		{"refused", false, false, jcm.SelfAnchored, jcm.UserDeniedConsent},
 		{"no administrator", true, true, jcm.SelfAnchored, 0xFFFF},
 		// No trust anchors: the stage fails closed and the host is not
-		// asked (review II, R2-P6-sec-1850, owner decision 190).
+		// asked.
 		{"no trust anchors", true, false, nil, jcm.VendorIDVerificationFailed},
 	} {
 		dev := &jfbDevice{f: f, noAdmin: c.noAdmin}

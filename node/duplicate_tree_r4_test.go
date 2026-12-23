@@ -16,13 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestTreeHoldingOneKeyTwiceIsRefused (review II, R4-api-4790, decision
-// 617): an endpoint whose parts tree holds one StableKey twice is refused
-// with ErrDuplicateKey at its insertion — Add, Replace, Batch.Add, and
-// Device.AddPart on a device the node serves — nothing of it taken, and
-// the node's later changes are served. Before, the set took it and its
-// reassembly, and every later one, failed ("two Specs share this
-// StableKey").
+// TestTreeHoldingOneKeyTwiceIsRefused: an endpoint whose parts tree holds
+// one StableKey twice is refused with ErrDuplicateKey at its insertion —
+// Add, Replace, Batch.Add, and Device.AddPart on a device the node serves
+// — nothing of it taken, and the node's later changes are served. Before,
+// the set took it and its reassembly, and every later one, failed ("two
+// Specs share this StableKey").
 func TestTreeHoldingOneKeyTwiceIsRefused(t *testing.T) {
 	insertions := []struct {
 		name string
@@ -85,11 +84,10 @@ func TestTreeHoldingOneKeyTwiceIsRefused(t *testing.T) {
 	}
 }
 
-// TestBatchTakeGrowingOneKeyTwiceIsUndone (review II, R4-api-4790,
-// decision 617): an endpoint a Batch added whose tree, during fn, came to
-// hold one key twice is refused with ErrDuplicateKey once fn returned and
-// undone, as a take colliding with another endpoint is (decision 580), so
-// the node's later changes are served.
+// TestBatchTakeGrowingOneKeyTwiceIsUndone: an endpoint a Batch added
+// whose tree, during fn, came to hold one key twice is refused with
+// ErrDuplicateKey once fn returned and undone, as a take colliding with
+// another endpoint is, so the node's later changes are served.
 func TestBatchTakeGrowingOneKeyTwiceIsUndone(t *testing.T) {
 	for _, started := range []bool{false, true} {
 		t.Run(fmt.Sprint("started=", started), func(t *testing.T) {
@@ -135,8 +133,7 @@ func TestBatchTakeGrowingOneKeyTwiceIsUndone(t *testing.T) {
 		})
 	}
 	// A Replace whose replacement came to hold one key twice is undone
-	// the same way: the endpoint it replaced is served again (review II,
-	// R5-test-5202, the duplicateKey arm of the late judgement).
+	// the same way: the endpoint it replaced is served again.
 	t.Run("Replace", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)

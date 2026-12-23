@@ -18,7 +18,7 @@ import (
 // transfers. The
 // manager runs on [liveDeps]; a test replaces single operations before the
 // manager runs, as matter.js's OtaTest replaces BdxProtocol.sessionFor,
-// disablePeerForScope and announceOtaProvider (review #84).
+// disablePeerForScope and announceOtaProvider.
 type deps interface {
 	// updatable are the nodes that take an update now, in the registry's
 	// order; only narrows them to one node, nil is every node.

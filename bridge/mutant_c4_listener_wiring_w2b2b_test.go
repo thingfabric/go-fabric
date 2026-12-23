@@ -4,9 +4,8 @@
 // Kill tests for the C4 survivors in subscribe.go's change-notifier
 // wiring: wireMeasurementListeners, wireAttributeNotifiers,
 // detachListenersOfGeneration, reportServerChange and valueMemory.refresh
-// (phase 8 wave 2b, #602, decision 692). The wiring is called directly on
-// an assembled topology; every assertion counts registrations or reads a
-// DataVersion, synchronously.
+// (#602). The wiring is called directly on an assembled topology; every
+// assertion counts registrations or reads a DataVersion, synchronously.
 
 package bridge
 

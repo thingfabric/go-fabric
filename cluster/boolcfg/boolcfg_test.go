@@ -479,8 +479,8 @@ func TestNotificationsAndVersion(t *testing.T) {
 
 // TestDelegateStatusPassesThrough: a delegate's refusal that names its
 // status — a host's contract.StatusError — answers that status, not
-// FAILURE (docs/guides/ports.md; review II R2-P0-err-D01): the
-// CurrentSensitivityLevel write, EnableDisableAlarm and SuppressAlarm.
+// FAILURE (docs/guides/ports.md): the CurrentSensitivityLevel write,
+// EnableDisableAlarm and SuppressAlarm.
 func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

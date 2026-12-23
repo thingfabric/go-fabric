@@ -64,8 +64,8 @@ func scalarClass(k reflect.Kind) int {
 // t without changing its value: for numbers, an integer within t's range
 // (a negative one to an unsigned t refused), a float that is whole, finite
 // and within range to an integer t, and a float within range to a float t
-// (NaN and an infinity convert as they are). Go's conversion would wrap or truncate instead (review II,
-// R2-C2-api-1351). A bool or string always fits its own class.
+// (NaN and an infinity convert as they are). Go's conversion would wrap or truncate instead. A bool or
+// string always fits its own class.
 func numberFits(src reflect.Value, t reflect.Type) bool {
 	dst := reflect.New(t).Elem()
 	switch src.Kind() {

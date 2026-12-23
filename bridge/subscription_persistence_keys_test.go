@@ -33,7 +33,7 @@ func (s *loadCountingStore) LoadServerSubscriptions(ctx context.Context) ([][]by
 // rows the bridge itself saved — no row's payload is loaded or decoded per
 // save — and the rows kept are those the load-based bound keeps; the
 // re-establishment's order check needs no load either while the order
-// holds (review II, R2-C2-bound-0501).
+// holds.
 func TestSaveBoundsTheFabricWithoutLoadingRows(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -84,7 +84,7 @@ func (s *failingSaveStore) SaveServerSubscription(ctx context.Context, id uint32
 
 // TestFailedStoreWriteFallsBackToLoading: after a store write fails the
 // bridge's keys may not say what the store holds, so the next bound loads
-// the rows again (review II, R2-C2-bound-0501).
+// the rows again.
 func TestFailedStoreWriteFallsBackToLoading(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

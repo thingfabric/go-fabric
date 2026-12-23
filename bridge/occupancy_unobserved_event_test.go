@@ -62,11 +62,10 @@ func (s *observedOccupancy) set(value, observed bool) {
 
 // TestOccupancyChangedEventFollowsTheAttribute: OccupancyChanged follows
 // Occupancy, the attribute the materialised server holds, and nothing
-// else (review #99). A reading equal to Occupancy — the first observed
-// unoccupied included — emits nothing; a source that loses its
-// observation reads unoccupied, which changes Occupancy from occupied and
-// emits OccupancyChanged like any other change. matter.js emits on
-// occupancy$Changed
+// else. A reading equal to Occupancy — the first observed unoccupied included —
+// emits nothing; a source that loses its observation reads unoccupied, which
+// changes Occupancy from occupied and emits OccupancyChanged like any other
+// change. matter.js emits on occupancy$Changed
 // (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-69,
 // :88-90 at effbe2151).
 func TestOccupancyChangedEventFollowsTheAttribute(t *testing.T) {

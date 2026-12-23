@@ -20,11 +20,10 @@ import (
 // The access check compares requirement levels by number, which is the
 // grant set's chain over View, Operate, Manage and Administer only: a
 // ProxyView requirement would be met by a ProxyView entry alone and shut
-// out an Administer entry (findings register F-db91886c-15). The
-// assembly refuses it for an endpoint's host surface, the bridge for the
-// sets it mounts as they are (bridge.AttachRootClusters,
-// AttachAggregatorClusters) and for every endpoint of a topology it
-// installs.
+// out an Administer entry. The assembly refuses it for an endpoint's host
+// surface, the bridge for the sets it mounts as they are
+// (bridge.AttachRootClusters, AttachAggregatorClusters) and for every endpoint of
+// a topology it installs.
 var ErrPrivilegeNotRequirement = errors.New("endpoint: privilege is no requirement level (View 1, Operate 3, Manage 4 or Administer 5)")
 
 // CheckRequirementPrivileges holds the ReadPrivilege, WritePrivilege and

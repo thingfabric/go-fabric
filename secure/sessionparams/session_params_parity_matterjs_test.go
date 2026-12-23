@@ -47,7 +47,7 @@ func contextFields(t *testing.T, b []byte) map[uint32]uint64 {
 // SessionManager hands its PASE and CASE servers
 // (packages/protocol/src/session/SessionManager.ts:437-446,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210
-// at effbe2151). Review II, R2-P6-par-2905.
+// at effbe2151).
 func TestSessionParametersParityMatterJS(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/session-params-fixtures.json")

@@ -35,16 +35,15 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The commissioning cases of review II phase 4 (owner decision 68): the
-// administrator commissioning cases TC-CADMIN-1.1, 1.2, 1.7, 1.8 and 1.18
-// and the TC-DGWIFI-3.2 and TC-CNET-4.20 client cases, read mirrored (the
-// daemon is the DUT, the Go controllers play the TS file's controllers),
-// and TC-DD-1.9, 2.2 and 3.5 in matter.js's own direction (the Go
-// controller is the DUT commissioner, the daemon the TH). The TS lines cited
-// in comments are those of effbe2151, a step's own line (goStep.line) is that
-// of [goCertReadAt]: the CADMIN cases' steps are defined in
-// tc-cadmin-support.ts and tc-cadmin-window-support.ts, and each step names
-// that file.
+// The commissioning cases: the administrator commissioning cases
+// TC-CADMIN-1.1, 1.2, 1.7, 1.8 and 1.18 and the TC-DGWIFI-3.2 and
+// TC-CNET-4.20 client cases, read mirrored (the daemon is the DUT, the Go
+// controllers play the TS file's controllers), and TC-DD-1.9, 2.2 and 3.5 in
+// matter.js's own direction (the Go controller is the DUT commissioner, the
+// daemon the TH). The TS lines cited in comments are those of effbe2151, a
+// step's own line (goStep.line) is that of [goCertReadAt]: the CADMIN cases'
+// steps are defined in tc-cadmin-support.ts and tc-cadmin-window-support.ts,
+// and each step names that file.
 //
 // matter.js proves a step on the TH by the TH's log lines; the daemon's
 // own lines stand in for them here (bridge/, node/, cluster/core/ log

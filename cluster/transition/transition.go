@@ -178,8 +178,8 @@ type Transition struct {
 	// TargetFrom computes Target from the property's current value, read
 	// inside [Engine.Start] under the engine's lock, and replaces Target
 	// when set — the twin of RateFrom for a command whose target is a step
-	// from the current value (decision 164). Optional; a property whose
-	// value is unknown keeps Target, and NoTarget ignores it.
+	// from the current value. Optional; a property whose value is unknown
+	// keeps Target, and NoTarget ignores it.
 	TargetFrom func(current float64) float64
 	// NoTarget leaves Target unset: a bounded property then moves to the
 	// bound in the direction of Rate, a cyclic one moves until stopped.
@@ -788,12 +788,11 @@ func (e *Engine) step(now time.Time) {
 			// (Transitions.ts:856-868, #remove :447-460 at effbe2151);
 			// here each settles and RemainingTime 0 is reported where
 			// something was, so no subscriber keeps a RemainingTime above
-			// 0 for a transition that no longer runs (R2-P6-err-1415,
-			// ahead of matter.js; connectedhomeip too reports a RemainingTime
-			// that falls to 0, in either reporting mode
-			// (LevelControlCluster.cpp:694-697, :706 at 043d5633)). No hook
-			// runs, as in matter.js, and no retry: the transitions stay
-			// ended.
+			// 0 for a transition that no longer runs (ahead of matter.js;
+			// connectedhomeip too reports a RemainingTime that falls to 0, in
+			// either reporting mode (LevelControlCluster.cpp:694-697, :706 at
+			// 043d5633)). No hook runs, as in matter.js, and no retry: the
+			// transitions stay ended.
 			e.abort()
 			return
 		}

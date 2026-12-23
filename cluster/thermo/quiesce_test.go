@@ -21,8 +21,7 @@ import (
 // timer nor an atomic write's timeout is armed, and advancing the clock
 // past both changes nothing: no preset is activated and no change is
 // reported for a device the bridge no longer serves. The server stays
-// usable: a later re-evaluation arms the suggestion timer again (review
-// II, R2-P1-clu-02).
+// usable: a later re-evaluation arms the suggestion timer again.
 func TestThermostatMatterCloseStopsItsTimers(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
@@ -74,11 +73,11 @@ func TestThermostatMatterCloseStopsItsTimers(t *testing.T) {
 	}
 }
 
-// TestThermostatReAddedAfterMatterCloseArmsItsSuggestion (review II,
-// R2-P1-dr-rest-03): a reassembly drops the server (MatterClose) and a
-// later one puts the same object back, stamping its endpoint
-// (bridge.Reassemble → SetEndpoint). The suggestion it held becomes current
-// at its EffectiveTime without waiting for a command or a moved time.
+// TestThermostatReAddedAfterMatterCloseArmsItsSuggestion: a reassembly
+// drops the server (MatterClose) and a later one puts the same object back,
+// stamping its endpoint (bridge.Reassemble → SetEndpoint). The suggestion
+// it held becomes current at its EffectiveTime without waiting for a
+// command or a moved time.
 func TestThermostatReAddedAfterMatterCloseArmsItsSuggestion(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()

@@ -329,8 +329,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 	// after which Receive releases the connection, src/ble/BLEEndPoint.cpp:1162-1169, src/ble/BLEEndPoint.cpp:1294-1297).
 	// matter.js answers it with window 0
 	// (packages/protocol/src/ble/BtpSessionHandler.ts:130 at effbe2151); a
-	// peer that can never be sent a packet is no session (owner decision
-	// 2026-11-13, by_design).
+	// peer that can never be sent a packet is no session (by_design).
 	if req.ClientWindowSize == 0 {
 		return nil, protocolError("BTP handshake request states a window size of 0")
 	}
@@ -655,8 +654,7 @@ func (s *Session) written(segment bool) {
 		// watchBLEPASE) until a secure session runs; a session over
 		// BLE is a commissioning one (a node with a fabric is never
 		// on the radio, ADR 0031), bounded from then on by the
-		// commissioning window and its fail-safe (review II,
-		// R2-P6-fsm-0212).
+		// commissioning window and its fail-safe.
 		s.idle.start()
 	}
 	// A message holds its place in the queue until its last segment is out.

@@ -795,9 +795,9 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	})
 }
 
-// TestApplyErrorEndsAsACancel (R2-P6-err-1415): a step the host refuses
-// ends every transition — Settled for each, RemainingTime 0 reported — so
-// a subscriber holds no RemainingTime above 0 for a transition that no
+// TestApplyErrorEndsAsACancel: a step the host refuses ends every
+// transition — Settled for each, RemainingTime 0 reported — so a
+// subscriber holds no RemainingTime above 0 for a transition that no
 // longer runs. Ahead of matter.js, whose step error removes the
 // transitions without a report (Transitions.ts:856-868, #remove :447-460
 // at effbe2151; BD-Matter-Transition-StepErrorEndsAsCancel).

@@ -135,7 +135,7 @@ type acState struct {
 // clone is a deep copy of st: every list, pointer and nested value is the
 // copy's own, each generated value copied by its generated Clone, so a
 // mutation that works on the copy and is not committed leaves st as it
-// was (R2-P6-api-1461, decision 142).
+// was.
 func (st acState) clone() acState {
 	st.supported = deepcopy.Each(st.supported)
 	if st.detections != nil {
@@ -606,8 +606,8 @@ func (c *AmbientContext) mutateIn(ctx context.Context, tx *specserver.Tx, fn fun
 // rearmLocked arms the timer at the earliest end of a detection or of the
 // object count, or stops it when there is none (UpdateEventTimeout,
 // AmbientContextSensingCluster.cpp:669-701; FindEarliestEndTimestamp,
-// :842-862). The expiry runs under ctx entered (hostcall.Enter, concept v15
-// A15): the arming change's host values, none of its request's.
+// :842-862). The expiry runs under ctx entered (hostcall.Enter): the arming
+// change's host values, none of its request's.
 func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	c.gen++
 	if c.timer != nil {
@@ -818,7 +818,7 @@ func (c *AmbientContext) SetAttributes(ctx context.Context, patch specserver.Pat
 		}
 	}
 	// One set, one commit: the stores collect in tx, told once when the
-	// set closes it (F-db91886c-10).
+	// set closes it.
 	tx := c.srv.Begin(ctx)
 	defer tx.Commit()
 	return c.mutateIn(ctx, tx, func(st *acState, _ *[]event) error {

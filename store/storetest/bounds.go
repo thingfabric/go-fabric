@@ -18,7 +18,7 @@ import (
 const resumptionCap = 16
 
 // resumptionClientCap is the port's per-fabric cap on the records the CASE
-// client writes (ResumptionRecord.Initiator; owner decision 273).
+// client writes (ResumptionRecord.Initiator).
 const resumptionClientCap = 1024
 
 // resumptionRecordID is a resumption id distinct for each (fabric, peer).
@@ -28,11 +28,11 @@ func resumptionRecordID(f datatype.FabricIndex, peer datatype.NodeID) store.Resu
 	return rec
 }
 
-// resumptionCapPerFabric (R2-P6-bound-0106): a fabric holds at most
-// resumptionCap resumption records of the responder (store/port.go,
-// Resumption; resumptionCapRespondersOnly for the client's); the record written
-// least recently goes when one more peer's is written, a rewritten record
-// counts as just written, and another fabric's records are not touched.
+// resumptionCapPerFabric: a fabric holds at most resumptionCap resumption
+// records of the responder (store/port.go, Resumption;
+// resumptionCapRespondersOnly for the client's); the record written least
+// recently goes when one more peer's is written, a rewritten record counts as
+// just written, and another fabric's records are not touched.
 func resumptionCapPerFabric(ctx context.Context, t *testing.T, p store.Port) {
 	const n = resumptionCap
 	one, two := addFabric(ctx, t, p, 1), addFabric(ctx, t, p, 2)
@@ -71,11 +71,11 @@ func resumptionCapPerFabric(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
-// resumptionCapRespondersOnly (R2-P7-sec-01, decision 270): the cap of 16
-// bounds the records with Initiator false only; it neither counts nor
-// evicts the records the CASE client wrote (ResumptionRecord.Initiator),
-// which resumptionCapPerRole's bound covers. The role reads back by peer
-// and by id, and a rewrite by the other role takes its role.
+// resumptionCapRespondersOnly: the cap of 16 bounds the records with
+// Initiator false only; it neither counts nor evicts the records the CASE
+// client wrote (ResumptionRecord.Initiator), which resumptionCapPerRole's
+// bound covers. The role reads back by peer and by id, and a rewrite by
+// the other role takes its role.
 func resumptionCapRespondersOnly(ctx context.Context, t *testing.T, p store.Port) {
 	const clients, responders = 40, 20
 	f := addFabric(ctx, t, p, 1)
@@ -141,8 +141,8 @@ func resumptionCapRespondersOnly(ctx context.Context, t *testing.T, p store.Port
 	}
 }
 
-// resumptionCapPerRole (owner decision 273): the records the CASE client
-// wrote (ResumptionRecord.Initiator) have a per-fabric bound of their own,
+// resumptionCapPerRole: the records the CASE client wrote
+// (ResumptionRecord.Initiator) have a per-fabric bound of their own,
 // resumptionClientCap, the least recently written evicted first; each role
 // evicts only its own records — a client write never evicts a responder's
 // record, a responder write never a client's.
@@ -194,10 +194,10 @@ func resumptionCapPerRole(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
-// groupKeyMapOrder (F-38, decision 148): the key map reads back in the
-// order it was written — ReplaceGroupKeyMappings' input order;
-// SetGroupKeyMapping appends a GroupID the map does not hold and rewrites
-// one it holds in its place; a removal keeps the others' order.
+// groupKeyMapOrder: the key map reads back in the order it was written —
+// ReplaceGroupKeyMappings' input order; SetGroupKeyMapping appends a
+// GroupID the map does not hold and rewrites one it holds in its place; a
+// removal keeps the others' order.
 func groupKeyMapOrder(ctx context.Context, t *testing.T, p store.Port) {
 	f := addFabric(ctx, t, p, 1)
 	ids := func() []datatype.GroupID {

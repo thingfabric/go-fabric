@@ -16,7 +16,7 @@ package peer
 // here only when it came from the address a session proved to be the
 // node's (BD-Matter-PeerBusyDeadline), so the cases whose BUSY holds
 // another address take it from the operational address fd00::1; one from
-// another address holds the attempt that received it (decision 743).
+// another address holds the attempt that received it.
 
 import (
 	"context"
@@ -242,10 +242,9 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 	})
 
 	// PeerConnectionBusyTest.ts:309-313 — the later of two ends, in both orders. The second BUSY
-	// answers fd00::2, which holds its own attempt (decision 743) beside
-	// the peer's hold of the proven address's BUSY: fd00::2 waits for the
-	// later end. That the first BUSY's end does not hold fd00::1 longer
-	// when the second asked for more is BD-Matter-PeerBusyDeadline.
+	// answers fd00::2, which holds its own attempt beside the peer's hold of the proven
+	// address's BUSY: fd00::2 waits for the later end. That the first BUSY's end does not hold
+	// fd00::1 longer when the second asked for more is BD-Matter-PeerBusyDeadline.
 	for _, c := range []struct {
 		name          string
 		first, second time.Duration
@@ -328,7 +327,7 @@ func TestPeerConnectionBusyParity(t *testing.T) {
 
 	// PeerConnectionBusyTest.ts:386 — the handler sees the BUSY and returns 100 ms; the minimum
 	// wait holds. In Go the unproven variant holds the attempt that
-	// received it (decision 743).
+	// received it.
 	for _, c := range []struct{ name, at string }{
 		{"calls handleError for BUSY and keeps the minimum wait when it returns a shorter delay", addr1},
 		{"calls handleError for BUSY and keeps the minimum wait when it returns a shorter delay (unproven address)", addr2},

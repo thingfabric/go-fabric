@@ -5,19 +5,18 @@
 // method that changes module state — a generated typed server's Set,
 // MarkChanged and Record<Event>, a kit server's host mutator,
 // specserver's SetAttributes and EmitEvent — passes [Enter] before any of
-// the call's work sees it (concept v15 §D, class A; issue #811).
+// the call's work sees it (issue #811).
 //
-// Enter makes the call the host's, wherever the host makes it from
-// (owner decision K1, 2026-12-18). A host may hand back a context the
-// module gave it — the one an OnChanged observer, a command handler or a
-// write veto received — and that context carries a controller request's
-// module-owned values: the accessing subject, the change's origin, a
-// server's commit window, the write transaction, the after-response hook,
-// the session turn. None of them may change what the host's call means,
-// so Enter masks every one: its [context.Context.Value] answers nil for a
-// key whose type is a [RequestKey]. Every value the host put on the
-// context itself, and every value of a host's HandlerContext hook,
-// passes through unchanged.
+// Enter makes the call the host's, wherever the host makes it from. A
+// host may hand back a context the module gave it — the one an OnChanged
+// observer, a command handler or a write veto received — and that context
+// carries a controller request's module-owned values: the accessing
+// subject, the change's origin, a server's commit window, the write
+// transaction, the after-response hook, the session turn. None of them
+// may change what the host's call means, so Enter masks every one: its
+// [context.Context.Value] answers nil for a key whose type is a
+// [RequestKey]. Every value the host put on the context itself, and every
+// value of a host's HandlerContext hook, passes through unchanged.
 //
 // Enter also strips the cancellation and the deadline: a host call that
 // changes module state is not abortable. The module never checks the

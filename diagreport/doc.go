@@ -12,7 +12,7 @@
 // capture taken at debug level whatever the host's level, the
 // [Diagnosis], the variants and the size cap. Each kind adds its body
 // ([Report].Pairing for [KindPairing]) and its [Classifier]. This release
-// records one kind, the pairing attempt; concept v14 §H plans the others
+// records one kind, the pairing attempt; the others are planned
 // (reachability, composition, command, ota, camera, startup), each added
 // without a break.
 //

@@ -108,9 +108,8 @@ func ipStrings(ips []net.IP) []string {
 // responder released its lock, so fn may call the responder; a panic in it is logged and
 // contained, and the observers after it still run. A nil fn registers
 // nothing; calling stop more than once is safe. The node's reachability
-// recorder is one user (notes/reads/2026-12-14-fact-reachability-report.md
-// §1.5, §7.4, §7.5): a responder of its own sees the queries a system
-// responder in front of it would hide.
+// recorder is one user: a responder of its own sees the queries a system responder in
+// front of it would hide.
 func (r *Responder) OnObserve(fn func(ResponderEvent)) (stop func()) {
 	return r.observers.Add(fn)
 }

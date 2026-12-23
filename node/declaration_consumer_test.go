@@ -22,12 +22,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// The gate-1 consumer's bridge (notes/briefs/reports/G1-consumer/bridge.go.txt)
-// on the declaration (brief BU §1, the acceptance test in spirit): a
-// dimmable light whose level a simulated wall switch moves and a contact
-// sensor, declared once, observed by origin — no Underlying, no
-// HostServer, no Options.Clock, no copy of the host's own last value to
-// tell its changes from a controller's.
+// A consumer's bridge on the declaration: a dimmable light whose level a
+// simulated wall switch moves and a contact sensor, declared once, observed by
+// origin — no Underlying, no HostServer, no Options.Clock, no copy of the
+// host's own last value to tell its changes from a controller's.
 
 // consumerEvent is one change a controller made to the light.
 type consumerEvent struct {

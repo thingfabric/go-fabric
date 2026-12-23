@@ -13,9 +13,9 @@ import (
 	"time"
 )
 
-// The subscription re-establishment proof of phase 30 over the suite's
-// interactive chip-tool; connectedhomeip at the harness pin (043d5633) is
-// the authority on chip-tool's subscription client.
+// The subscription re-establishment proof over the suite's interactive
+// chip-tool; connectedhomeip at the harness pin (043d5633) is the
+// authority on chip-tool's subscription client.
 
 const clusterBooleanState = 0x0045
 

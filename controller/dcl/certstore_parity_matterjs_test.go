@@ -827,7 +827,7 @@ func TestDclCertificateServiceGetOrFetchCertificate(t *testing.T) {
 		f.add(dclCertSvcRootListPath, map[string]any{"error": "Server error"}, 500)
 		s := dclCertSvcOpen(t, f, CertificateOptions{UpdateInterval: -1})
 		// matter.js answers undefined; the Go lookup returns the failure,
-		// apart from ErrCertificateNotFound (review #6).
+		// apart from ErrCertificateNotFound.
 		if m, err := s.GetOrFetchCertificate(ctx, dclCertSvcNoVIDSKID, GetOrFetchCertificateOptions{}); err == nil || errors.Is(err, ErrCertificateNotFound) {
 			t.Fatalf("%+v, %v; want a failure other than ErrCertificateNotFound", m, err)
 		}

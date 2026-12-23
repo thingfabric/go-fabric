@@ -76,7 +76,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 		set[id] = true
 	}
 	// One set, one commit: the setters collect in tx, told — and the
-	// DataVersion advanced — once when the set closes it (F-db91886c-10).
+	// DataVersion advanced — once when the set closes it.
 	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
 	if err := s.setState(ctx, origin, tx, set, areas, mapList, selected, current, progress); err != nil {

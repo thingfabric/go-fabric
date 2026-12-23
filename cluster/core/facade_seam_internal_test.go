@@ -14,9 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestFabricHooksAddInRegistrationOrder (R2-P5-apinode-07): a second
-// callback of a fabric hook adds to the first instead of replacing it, the
-// first registered runs first, and a stopped one runs no more.
+// TestFabricHooksAddInRegistrationOrder: a second callback of a fabric
+// hook adds to the first instead of replacing it, the first registered
+// runs first, and a stopped one runs no more.
 func TestFabricHooksAddInRegistrationOrder(t *testing.T) {
 	t.Parallel()
 	var got []string

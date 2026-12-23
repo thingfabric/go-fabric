@@ -26,10 +26,10 @@
 // handle from, and stays writable", "refuses a schedule an observer marks
 // built-in after the thermostat issued its handle", "validates a change
 // an observer makes after the thermostat normalized"), a seam the Go
-// server does not have. A divergence (by_design BD-Thermostat-HostSchedules,
-// owner decision O-8): SetSchedules is the host's authoritative replace,
-// held to matter.js's content rules but not to the lifecycle rules of a
-// Matter write — "rejects a schedule citing an unknown handle and keeps
+// server does not have. A divergence (by_design
+// BD-Thermostat-HostSchedules): SetSchedules is the host's authoritative
+// replace, held to matter.js's content rules but not to the lifecycle rules
+// of a Matter write — "rejects a schedule citing an unknown handle and keeps
 // the stored schedules", "refuses to remove the active schedule" (the
 // replace clears it) and "refuses to remove a schedule the application
 // marked built-in" are not ported; schedules_host_test.go holds the Go

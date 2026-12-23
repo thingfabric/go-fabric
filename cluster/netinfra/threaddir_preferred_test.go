@@ -169,8 +169,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	if err := r.ReloadNetworks(ctx); err == nil {
 		t.Error("a failing save of the clearing passed the reload")
 	}
-	// The refused reload keeps the table its attribute lists
-	// (R2-P6-store-1119 b).
+	// The refused reload keeps the table its attribute lists.
 	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks); reflect.ValueOf(v).Len() != 1 {
 		t.Errorf("ThreadNetworks after the refused reload: %v", v)
 	}

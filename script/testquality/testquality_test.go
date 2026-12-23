@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package testquality guards two habits that let a test pass without
-// testing anything (review II, phase 5a, unit tassert, guards G1 and G2).
+// testing anything.
 //
 // # G1: a Test that cannot fail
 //
@@ -34,9 +34,7 @@
 // matter.js or connectedhomeip), or that stands in a live test file, is
 // not judged either, but it is listed ([environmentSkips]). Of the rest, a skip lexically inside a range statement is G2a: a loop over
 // loaded vectors or fixtures that skips an entry it does not know drops
-// that entry unseen (R2-P5-tassert-01, -11). Any other is G2b: a skip on a
-// fixture precondition, which turns a broken fixture into a pass
-// (R2-P5-tassert-03, -10).
+// that entry unseen. Any other is G2b: a skip on a fixture precondition, which turns a broken fixture into a pass.
 //
 // # The numbers
 //
@@ -114,7 +112,7 @@ var preconditionSkipsLeft = map[string]int{}
 // of skips in it, grouped by the environment each skips on. They are not
 // judged; they are listed so that a new one is read, and so that a skip
 // on a fixture precondition does not pass as the environment by its
-// wording (R2-P5 DR5a-ci-06).
+// wording.
 var environmentSkips = map[string]int{
 	// The -short flag, the race detector, a tool not on PATH: a slow or
 	// tool-bound test outside its run.
@@ -202,7 +200,7 @@ var environmentSkips = map[string]int{
 	"wifi/wpasupplicant/live_linux_test.go:TestLiveWPASupplicant": 2,
 
 	// The operating system: a test whose subject is the file of the
-	// other GOOS, on a system that has none (P10-test-6903).
+	// other GOOS, on a system that has none.
 	"script/mutate/notbuilt_p10_test.go:TestMutateOtherGOOSFileNotBuiltP10": 1,
 }
 
@@ -221,7 +219,7 @@ const minTests = 5000
 // (envX, xEnv); the two are kept apart because only envSkip ignores case.
 // livePath matches the path of a live test file (*_live_test.go,
 // live_*_test.go), whose skips are the host's by construction; it reads
-// the path only (R2-P5 DR5a-ci-06).
+// the path only.
 //
 // Every site the three match is in [environmentSkips]: the class is exact,
 // like the other two, so a skip that only looks like the environment is
@@ -736,7 +734,7 @@ func TestTestsCanFail(t *testing.T) {
 	}
 	compare(t, "G1 cannot fail", got, want)
 	// A row that excused nothing is stale: its test was renamed or removed,
-	// or it can fail now on its own (R2-P5 DR5a-ci-15).
+	// or it can fail now on its own.
 	for _, ref := range sortedKeys(boolKeys(cannotFailAllowed)) {
 		if !strings.Contains(ref, ":Test") {
 			t.Errorf("cannotFailAllowed %q is not <file>:<TestName>", ref)

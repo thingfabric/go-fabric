@@ -41,8 +41,8 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 		{"Operate does not cover Manage", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, true), privManage, contract.StatusUnsupportedAccess},
 		{"a CASE entry does not apply to a group message", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}, group(0x0101, true), privView, contract.StatusUnsupportedAccess},
 		{"no valid key mapping matches nothing", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, group(0x0101, false), privView, contract.StatusUnsupportedAccess},
-		// N4-w3gc-1: the zero value of the public contract.GroupSubject denies,
-		// even against an entry that matches every group.
+		// The zero value of the public contract.GroupSubject denies, even
+		// against an entry that matches every group.
 		{"the zero GroupSubject matches nothing", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{}}), privView, contract.StatusUnsupportedAccess},
 		{"a Group entry may never grant Administer", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeAdminister, nil, nil)}, group(0x0101, true), privView, contract.StatusUnsupportedAccess},
 		{"targets still apply", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, []contract.ACLTarget{{Endpoint: &ep3, Cluster: &onOff}})}, group(0x0101, true), privOperate, contract.StatusSuccess},
@@ -129,7 +129,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 // entries here are the shapes that would grant a group message without the
 // filter: no subjects (any subject), and a subject equal to the group id.
 // A CASE Administer entry is no test of it, since checkGroupACL denies a
-// best privilege of Administer anyway (R2-P5-tmut-01).
+// best privilege of Administer anyway.
 func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 	t.Parallel()
 	const groupID = 5

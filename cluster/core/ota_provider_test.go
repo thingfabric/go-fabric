@@ -279,8 +279,7 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 	}
 	// The first progress follows the negotiation, which stamps the
 	// transfer's last activity (serveSender in bdx/serve.go): waiting for
-	// it also keeps a clock move from racing that stamp (review II,
-	// F-db021da0-37).
+	// it also keeps a clock move from racing that stamp.
 	limit := time.NewTimer(5 * time.Second)
 	defer limit.Stop()
 	select {
@@ -654,8 +653,8 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 // session was last active before the query's — matter.js compares the two
 // sessions' activeTimestamp (SoftwareUpdateManager.ts:1863-1866,
 // admitQuery, called from OtaSoftwareUpdateProviderServer.ts:189-195 at
-// effbe2151; review II, F-db021da0-27). A transfer whose session heard
-// from the peer after the query's session did is not a reboot: Busy.
+// effbe2151). A transfer whose session heard from the peer after the
+// query's session did is not a reboot: Busy.
 func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	t.Parallel()
 	base := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
@@ -692,10 +691,10 @@ func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	}
 }
 
-// TestOTAStandaloneManagerUnderItsLock (decision 292 (b)): the default
-// manager changes the attempts only under its lock — the provider's
-// queries, applies and notifications and a consent removal race here, and
-// -race reports a path that does not; the outcome is not asserted.
+// TestOTAStandaloneManagerUnderItsLock: the default manager changes the
+// attempts only under its lock — the provider's queries, applies and
+// notifications and a consent removal race here, and -race reports a path
+// that does not; the outcome is not asserted.
 func TestOTAStandaloneManagerUnderItsLock(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -722,8 +721,8 @@ func TestOTAStandaloneManagerUnderItsLock(t *testing.T) {
 	wg.Wait()
 }
 
-// TestOTAUpdateAttemptZeroValue (review L5): an attempt or a set a host
-// builds as a zero value works on the system clock instead of panicking.
+// TestOTAUpdateAttemptZeroValue: an attempt or a set a host builds as a
+// zero value works on the system clock instead of panicking.
 func TestOTAUpdateAttemptZeroValue(t *testing.T) {
 	t.Parallel()
 	var a OTAUpdateAttempt
@@ -763,7 +762,7 @@ func TestOTAProviderRefusesDefaultManagerSettingsBesideAManager(t *testing.T) {
 	}
 }
 
-// TestOTAProviderAttemptStatusObserver (C-28): OnAttemptStatus learns the
+// TestOTAProviderAttemptStatusObserver: OnAttemptStatus learns the
 // reported statuses, the apply's outcome and Done, with the default
 // manager and the same with a Manager.
 func TestOTAProviderAttemptStatusObserver(t *testing.T) {

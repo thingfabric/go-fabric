@@ -5,20 +5,20 @@ package main
 
 import "slices"
 
-// The host interfaces (brief CK-2, issue #293): the methods of a kit
-// server that a host calls and the typed server does not reach — a
-// validated host change with its own rule, a state machine input, a
-// query of state no attribute carries. They are declared here, next to
-// the ports, so that every cluster whose kit server has some gets a Host
-// interface in its <cluster>def package and a Server.Host accessor, and
-// the kit server implements the interface. What Set, Get, OnChanged,
-// OnWrite, MarkChanged, Handle<Command> and Record<Event> already reach
-// stays out, as does the bridge's wiring (SetEndpoint). A Host may embed
-// a contract interface the kit server implements for host inputs (the
-// switch's contract.SwitchPositionSink and contract.SwitchEventEmitter):
-// a method line naming the interface embeds it, and the device's decision
-// table lists its methods as the Host's. Hand-written: which methods are
-// host methods is the server's decision, not the schema's.
+// The host interfaces (issue #293): the methods of a kit server that a
+// host calls and the typed server does not reach — a validated host
+// change with its own rule, a state machine input, a query of state no
+// attribute carries. They are declared here, next to the ports, so that
+// every cluster whose kit server has some gets a Host interface in its
+// <cluster>def package and a Server.Host accessor, and the kit server
+// implements the interface. What Set, Get, OnChanged, OnWrite,
+// MarkChanged, Handle<Command> and Record<Event> already reach stays out,
+// as does the bridge's wiring (SetEndpoint). A Host may embed a contract
+// interface the kit server implements for host inputs (the switch's
+// contract.SwitchPositionSink and contract.SwitchEventEmitter): a method
+// line naming the interface embeds it, and the device's decision table
+// lists its methods as the Host's. Hand-written: which methods are host
+// methods is the server's decision, not the schema's.
 
 // hostDecl is a cluster's Host interface: its doc after the standard
 // first line, its method lines (a line starting with "//" is the next

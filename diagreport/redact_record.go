@@ -22,10 +22,9 @@ func (p *publicizer) opaque(value string) string {
 	return "v-" + hex.EncodeToString(m.Sum(nil)[:4])
 }
 
-// composition replaces a composition body's identifiers
-// (notes/reads/2026-12-14-fact-composition-command-report.md §C): the
-// host keys, the UniqueIDs and the names (NodeLabel, a host's name, a
-// written label) are hashed; endpoint numbers, device type ids, PartsLists,
+// composition replaces a composition body's identifiers: the host keys, the
+// UniqueIDs and the names (NodeLabel, a host's name, a written label) are
+// hashed; endpoint numbers, device type ids, PartsLists,
 // ConfigurationVersions and fabric indexes stay — they are the diagnosis.
 func (p *publicizer) composition(b *Composition) {
 	for i := range b.Endpoints {
@@ -59,12 +58,12 @@ func (p *publicizer) compEndpoint(e *CompEndpoint) {
 	e.NodeLabel = p.token("name", e.NodeLabel)
 }
 
-// command replaces a command body's identifiers and drops its values
-// (fact note §C, §E.1): the requester's node id is hashed; a payload
-// keeps its field names and size, its value is dropped and its hash
-// hashed again with the report's salt; the target attribute's values are
-// hashed alike ("same / different" stays readable); the handler's error
-// text is dropped — free text a host writes may name anything.
+// command replaces a command body's identifiers and drops its values:
+// the requester's node id is hashed; a payload keeps its field names and
+// size, its value is dropped and its hash hashed again with the report's
+// salt; the target attribute's values are hashed alike ("same /
+// different" stays readable); the handler's error text is dropped — free
+// text a host writes may name anything.
 func (p *publicizer) command(b *CommandRecord) {
 	for i := range b.Entries {
 		e := &b.Entries[i]

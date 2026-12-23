@@ -97,9 +97,9 @@ func TestSetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 
 // TestSetpointRaiseLowerRejectsAPayloadItCannotRead covers the refusal
 // paths: every payload but the generated request — the tag map and the
-// string-keyed map included, which the server no longer reads (E8). Each must be an InvalidCommand and
-// must leave the setpoint alone: a command the server cannot read must
-// not move a heating setpoint to a guessed value.
+// string-keyed map included, which the server no longer reads. Each must be an InvalidCommand and must
+// leave the setpoint alone: a command the server cannot read must not move a heating setpoint to a
+// guessed value.
 func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 	t.Parallel()
 	cases := map[string]any{
@@ -209,7 +209,7 @@ func TestThermostatUnknownCommandIsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
 	_, err := srv.MatterInvoke(
-		context.Background(), 0x01, nil, // SetWeeklySchedule, a command id absent from the model, refused (R2-P6-api-1261)
+		context.Background(), 0x01, nil, // SetWeeklySchedule, a command id absent from the model, refused
 	)
 	var status im.StatusCodeError
 	if !errors.As(err, &status) {

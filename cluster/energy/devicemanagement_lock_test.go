@@ -27,9 +27,9 @@ func (h *settingDemHost) PowerAdjust(ctx context.Context, p int64, d uint32, c d
 	return h.demHost.PowerAdjust(ctx, p, d, c)
 }
 
-// TestDEMHookMayCallTheSetters pins G1-16 (ADR 0026 P6): the manager hooks
-// run with the state lock released, so a hook that calls a state setter
-// does not deadlock, and the command's own state stands after it.
+// TestDEMHookMayCallTheSetters (ADR 0026 P6): the manager hooks run with
+// the state lock released, so a hook that calls a state setter does not
+// deadlock, and the command's own state stands after it.
 func TestDEMHookMayCallTheSetters(t *testing.T) {
 	t.Parallel()
 	host := &settingDemHost{}

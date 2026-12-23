@@ -321,7 +321,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.Prese
 		return fmt.Errorf("thermo: save presets: %w", err)
 	}
 	// Every caller stores the pair it saved before it releases persist:
-	// the store is at memory again (R3-store-3253).
+	// the store is at memory again.
 	s.presetsBehind = false
 	return nil
 }
@@ -542,7 +542,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 	s.mu.Lock()
 	if s.activePresetHandle == nil || s.occupiedLocked() == unoccupied {
 		// Nothing ends; a pair an earlier clear could not save is saved
-		// now (R3-store-3253).
+		// now.
 		presets, active := s.presets, s.activePresetHandle
 		s.mu.Unlock()
 		var err error

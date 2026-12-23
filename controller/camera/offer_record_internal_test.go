@@ -11,12 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestRefusedReOfferRestoresTheOffer (review II, R2-P6-wire-2204): a
-// re-offer the camera refuses restores the session's earlier recorded
-// offer, so a later Answer is still narrowed to it; a withdraw whose offer
-// was replaced since changes nothing, and one with no earlier offer drops
-// the key. Before, the refusal deleted the key and later Answers passed
-// un-narrowed.
+// TestRefusedReOfferRestoresTheOffer: a re-offer the camera refuses
+// restores the session's earlier recorded offer, so a later Answer is
+// still narrowed to it; a withdraw whose offer was replaced since changes
+// nothing, and one with no earlier offer drops the key. Before, the
+// refusal deleted the key and later Answers passed un-narrowed.
 func TestRefusedReOfferRestoresTheOffer(t *testing.T) {
 	t.Parallel()
 	f := newPSFixture()

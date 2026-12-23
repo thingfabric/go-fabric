@@ -536,7 +536,7 @@ func (x *Exchange) notifySentLocked() {
 //
 // A reliable send with a tracer is a matter.mrp.send span, from the call
 // to the acknowledgement or the give-up, a retransmit event per
-// retransmission (concept v16 §E, B10).
+// retransmission.
 func (x *Exchange) Send(ctx context.Context, opcode uint8, payload []byte, opts SendOptions) (err error) {
 	var sp tracing.Span
 	var traced *pending
@@ -751,10 +751,9 @@ func (x *Exchange) awaitAck(ctx context.Context, p *pending, expectAckOnly bool,
 		return nil
 	case <-ctx.Done():
 		// The ack wait ends with the timer: a retransmission already past
-		// its unlock does not re-arm after the caller gave up
-		// (W4-ctlnet-03). Mirrors matter.js MessageExchange.ts:853-859
-		// at effbe2151 (#endAckWait, then the timer stopped; the message stays pending
-		// for close()).
+		// its unlock does not re-arm after the caller gave up. Mirrors matter.js
+		// MessageExchange.ts:853-859 at effbe2151 (#endAckWait, then the timer
+		// stopped; the message stays pending for close()).
 		x.mu.Lock()
 		x.endAckWaitLocked(p)
 		x.mu.Unlock()
@@ -866,8 +865,7 @@ func (x *Exchange) backoffForLocked(n int, initial time.Duration) time.Duration 
 	iv, active := x.session.timing()
 	d := RetransmissionInterval(n, iv, active, x.m.rand(), x.sendPad())
 	// Saturating: d is MaxInt64 once the unbounded fallback's backoff
-	// saturated (W4-ctlnet-01); matter.js MessageExchange.ts:1310-1312 at
-	// effbe2151.
+	// saturated; matter.js MessageExchange.ts:1310-1312 at effbe2151.
 	d = satAdd(d, initial)
 	if x.sendOpts.MaxRetransmissionTime > 0 {
 		d = min(d, max(x.sendOpts.MaxRetransmissionTime, iv.Idle))
@@ -914,8 +912,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	x.retransCount++
 	// Mirrors matter.js MessageExchange.ts:965 with considerClosed
 	// (:419-421) at effbe2151: closed, or an initiator closing — a
-	// responder exchange keeps retransmitting within its close wait
-	// (W4-ctlnet-06).
+	// responder exchange keeps retransmitting within its close wait.
 	closing := x.closed || (x.initiator && x.closing)
 	if closing || x.budgetSpentLocked(x.retransCount) {
 		if expectedProcessingTime > 0 && !closing {
@@ -1104,8 +1101,7 @@ func (x *Exchange) onMessageReceived(msg *Message, duplicate bool) {
 // size limit. Past it the exchange is aborted with [ErrFlow]: dropping
 // the message would leave its acknowledgement and the peer's view of the
 // exchange apart. The module's own bound, ahead of matter.js, whose
-// exchange queue has none (review II, R2-P6-bound-1807, U3-ctl-dev-1,
-// owner decision 45).
+// exchange queue has none.
 const maxQueuedMessages = 16
 
 // enqueueLocked queues msg for [Exchange.Next] with x.mu held and releases

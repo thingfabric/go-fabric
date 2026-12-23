@@ -3,14 +3,13 @@
 
 package node_test
 
-// The proof of brief BA item 2, after commissioner_control_live_test.go:
-// the module's commissioner finds the module's node by its BLE
-// advertisement, dials it over the in-memory BLE model, runs PASE and the
-// commissioning flow over that channel without MRP, and reaches the node
-// over IP (CASE) afterwards. The node's side is its own BLE radio
-// (Network.GATT, an in-memory bletest radio): the node advertises, serves
-// BTP through its bridge and leaves the radio once commissioned (brief
-// 28a).
+// The proof, after commissioner_control_live_test.go: the module's
+// commissioner finds the module's node by its BLE advertisement, dials it
+// over the in-memory BLE model, runs PASE and the commissioning flow over
+// that channel without MRP, and reaches the node over IP (CASE)
+// afterwards. The node's side is its own BLE radio (Network.GATT, an
+// in-memory bletest radio): the node advertises, serves BTP through its
+// bridge and leaves the radio once commissioned.
 
 import (
 	"context"

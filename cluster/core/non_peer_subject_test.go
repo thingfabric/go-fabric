@@ -18,12 +18,12 @@ import (
 )
 
 // The write and command sides read the accessing fabric through
-// contract.Subject.FabricView (wave v0.36.0, A60): a subject built by
-// hand that is neither a peer nor the node itself carries no fabric,
-// whatever its Fabric field says. Each test writes or invokes with such a
-// subject, naming fabric 1, and expects the refusal a session without a
-// fabric gets; the same call as a CASE peer of fabric 1 is accepted, so
-// the fixture cannot pass by refusing everything.
+// contract.Subject.FabricView: a subject built by hand that is neither a
+// peer nor the node itself carries no fabric, whatever its Fabric field
+// says. Each test writes or invokes with such a subject, naming fabric 1,
+// and expects the refusal a session without a fabric gets; the same call
+// as a CASE peer of fabric 1 is accepted, so the fixture cannot pass by
+// refusing everything.
 
 // handBuilt is a subject with no authentication that names fabric 1.
 func handBuilt() context.Context {

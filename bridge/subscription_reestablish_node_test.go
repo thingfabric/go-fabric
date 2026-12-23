@@ -19,11 +19,10 @@ import (
 )
 
 // TestReestablishedRecordAnswersForThisNodeOnly: a record written before
-// the node-clearing of a subscription's paths (R2-P2-alloc-07,
-// R2-P4-imread-07) restores as a fresh subscription would be admitted —
-// an attribute path naming this node becomes one naming none, so a change
-// notification (which names none) marks it dirty, and an event path naming
-// another node is left out (review II, R2-P6-store-0506, N4-im2-2).
+// the node-clearing of a subscription's paths restores as a fresh
+// subscription would be admitted — an attribute path naming this node
+// becomes one naming none, so a change notification (which names none)
+// marks it dirty, and an event path naming another node is left out.
 func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -82,7 +81,7 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 // suppresses an attribute path's — the subscription is simulated as one
 // that never went away. matter.js suppresses both with one flag
 // (packages/node/src/node/server/ServerSubscription.ts:701-704 beside
-// :667-670 at effbe2151; review II, R2-P6-wire-0510, N-rw3req-2).
+// :667-670 at effbe2151).
 func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -139,10 +138,10 @@ func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 	})
 }
 
-// TestReestablishStopsAtInvalidSubscription (review II, R2-P6-fsm-0807):
-// a peer that answers its newest former subscription's priming report
-// InvalidSubscription has dropped its state for this node, so its older
-// ones are not attempted; any other error status goes on with the next.
+// TestReestablishStopsAtInvalidSubscription: a peer that answers its
+// newest former subscription's priming report InvalidSubscription has
+// dropped its state for this node, so its older ones are not attempted;
+// any other error status goes on with the next.
 func TestReestablishStopsAtInvalidSubscription(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		for _, tc := range []struct {

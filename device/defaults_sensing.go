@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The kit's AmbientContextSensing server (cluster/sensing, brief 26-C).
-// It needs no port — chip's delegate is the server's own state and the
-// device's clock — so it is the default wherever a device type lists the
-// cluster, with the declaration's feature selection and its Initial as
-// the configuration ([take], configfill_gen.go); a selection without HA, OC, OI or AUD
-// keeps the generated server. No device type at the pin lists the cluster
-// as a server: matter.js has it only as the thermostat's client
+// The kit's AmbientContextSensing server (cluster/sensing). It needs no port — chip's
+// delegate is the server's own state and the device's clock — so it is the default
+// wherever a device type lists the cluster, with the declaration's feature selection
+// and its Initial as the configuration ([take], configfill_gen.go); a selection
+// without HA, OC, OI or AUD keeps the generated server. No device type at the pin
+// lists the cluster as a server: matter.js has it only as the thermostat's client
 // (AmbientContextSensingClient, packages/node/src/devices/thermostat.ts:133-138
 // at effbe2151). A host mounts it on another type as the declaration's
 // HostServer (acsdef.Declare{HostServer: srv} with
@@ -79,8 +78,7 @@ func newOccupancyServer(b defaultBuild) (contract.ClusterServer, error) {
 // selection alone refused (selectionOnly builds the server with the
 // selection and none of the Initial values) is the self-held server
 // declining the selection ([ErrSelectionNotServed]); otherwise a value of
-// the host's Initial is refused, which New reports as [ErrConfiguration]
-// (R2-P6-err-2516).
+// the host's Initial is refused, which New reports as [ErrConfiguration].
 func sensingError(err error, selectionOnly func() error) error {
 	if selectionOnly() != nil {
 		return notServed(err)

@@ -243,8 +243,7 @@ type ICDClient struct {
 	// closed is set by close before it cancels and waits: an operation or
 	// an automatic registration starts only while it is unset, and adds to
 	// work under mu, so close's Wait never races an Add and no work
-	// outlives close (review II, R2-P6-conc-2308). reopen clears it, with a
-	// new ctx.
+	// outlives close. reopen clears it, with a new ctx.
 	closed bool
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -482,8 +481,8 @@ func (n *Node) icdImage() icdImage {
 	}
 	// IcdClient.ts:768-783: the peer's timings, the schedule's defaults for
 	// what the image lacks.
-	// A value beyond the attribute's type is absent (uintWithin, review II,
-	// R2-P6-bound-2352): the schedule's default stands.
+	// A value beyond the attribute's type is absent (uintWithin): the
+	// schedule's default stands.
 	if v, ok := uintWithin(ic, icddef.AttrActiveModeThreshold, math.MaxUint16); ok {
 		out.timings.ActiveModeThreshold = time.Duration(v) * time.Millisecond //nolint:gosec // uintWithin bounds it to the attribute's uint16
 	}
@@ -711,7 +710,7 @@ func (c *ICDClient) register(ctx context.Context, opts ICDRegisterOptions, check
 	// The checks above ran without mu: a registration may have started, or
 	// finished, meanwhile — the automatic one, or another call's. Admit
 	// again under mu before starting, so such a call joins it or is
-	// refused as the doc says (review II, R2-P6-fsm-2355).
+	// refused as the doc says.
 	c.mu.Lock()
 	if join, err = c.admitRegisterLocked(&opts); join != nil || err != nil {
 		c.mu.Unlock()
@@ -834,10 +833,9 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	c.feed(table, addr, reg, true)
 	stored := t.end(op.ctx)
 	// A store that refused the registration fails the call; the
-	// registration stays committed in memory (review II, R2-C2-store-2350;
-	// matter.js: #commitIfOwned on failure follows the committed
-	// registration again and rethrows, and register awaits it,
-	// IcdClient.ts:356-372, :576-591 at effbe2151).
+	// registration stays committed in memory (matter.js: #commitIfOwned on
+	// failure follows the committed registration again and rethrows, and
+	// register awaits it, IcdClient.ts:356-372, :576-591 at effbe2151).
 	return c.abandoned(op, stored)
 }
 
@@ -1020,7 +1018,7 @@ func (c *ICDClient) feed(table *icd.PeerTable, addr PeerAddress, reg *ICDRegistr
 	}
 	w.SetTimings(c.n.icdImage().timings)
 	// The flip and the seed of activity in one step, as matter.js's two
-	// synchronous statements (F-b25ed960-C6).
+	// synchronous statements.
 	w.SetOperatingMode(c.litOperating(), seed)
 	c.unwatchAll()
 	unAvail := w.OnAvailableChanged(c.onAvailableChanged)
@@ -1110,8 +1108,7 @@ func (c *ICDClient) takeCheckIn(t *icdCommit, in icd.ReceivedCheckIn) {
 	fed := c.fed
 	closed := c.closed
 	c.mu.Unlock()
-	// A closed client takes no Check-In: it starts nothing (review II,
-	// R2-P6-store-2354, R2-P6-conc-2308).
+	// A closed client takes no Check-In: it starts nothing.
 	if closed || reg == nil || fed == nil {
 		return
 	}
@@ -1245,8 +1242,8 @@ func (c *ICDClient) onSubscriptionActive(active bool) {
 // automatic registration. The flip and the activity are one step
 // (SetOperatingMode): matter.js runs them with no await between, so a
 // sustained subscription's recreate, woken by the flip, finds the peer
-// awake and keeps the subscription live (F-b25ed960-C6).
-// Mirrors matter.js packages/node/src/behavior/system/icd/IcdClient.ts:166-178 at effbe2151 (#onOperatingModeChanged).
+// awake and keeps the subscription live. Mirrors matter.js packages/node/src/behavior/system/icd/IcdClient.ts:166-178
+// at effbe2151 (#onOperatingModeChanged).
 func (c *ICDClient) onOperatingModeChanged() {
 	if w := c.Wakefulness(); w != nil {
 		lit := c.litOperating()
@@ -1388,7 +1385,7 @@ func (c *ICDClient) onDecommissioned(ctx context.Context) error {
 	// The state lock first, then the registration and the fed peer, the
 	// lock order of onCheckIn: a commit already past its ownership check
 	// stores and feeds under commitMu, so what it fed is read here and
-	// removed below (review II, R2-P6-conc-2353).
+	// removed below.
 	t := c.begin()
 	if t.registration() != nil {
 		t.persist(nil)
@@ -1430,8 +1427,7 @@ func (c *ICDClient) removePeer(fed *PeerAddress) {
 // and the registration cleared in memory — the store is the registry's to
 // erase, so nothing is written and nothing announced. It returns what
 // [ICDClient.reopen] puts back when the delete fails. Close at shutdown
-// keeps the stored registration (close). A module rule (review II,
-// R2-P6-store-2354; Fable fact note fable-6b-w2 G1): matter.js removes
+// keeps the stored registration (close). A module rule: matter.js removes
 // the peer on decommission only
 // (packages/node/src/behavior/system/icd/IcdClient.ts:104, :426-437 at
 // effbe2151), and its dispose removes nothing (:930-934).

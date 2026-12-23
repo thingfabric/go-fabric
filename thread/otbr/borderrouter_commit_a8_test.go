@@ -15,8 +15,7 @@ import (
 // A commit takes off only the activations numbered before it began: one
 // numbered while the commit's state GET is held — the GET answered
 // "attached", the answer not yet seen by the commit — stays uncommitted,
-// and the next revert clears its dataset (review II, R5-fsm-5401,
-// C5-5401-residue-n1).
+// and the next revert clears its dataset.
 func TestCommitKeepsAnActivationThatOverlapsIt(t *testing.T) {
 	t.Parallel()
 	ds := fakeDataset(t)

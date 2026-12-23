@@ -31,7 +31,7 @@ type Internal struct {
 	ID   uint32
 }
 
-// D9Cluster and D9Attribute are the hand exception of concept v11 §D.9:
+// D9Cluster and D9Attribute are the hand exception:
 // BridgedDeviceBasicInformation's ConfigurationVersion
 // (cluster/spec/bridgeddevicebasicinformation AttrConfigurationVersion),
 // which the level never removes.
@@ -250,8 +250,7 @@ func Splice(doc, block []byte) ([]byte, error) {
 
 // Block returns doc's generated block, markers included, with the newline
 // after the end marker when there is one — bounded as Splice bounds it, so
-// a doc that ends at the marker yields the block instead of a panic
-// (R2-P6-err-2712).
+// a doc that ends at the marker yields the block instead of a panic.
 func Block(doc []byte) ([]byte, bool) {
 	i := bytes.Index(doc, []byte(DocBegin))
 	j := bytes.Index(doc, []byte(DocEnd))

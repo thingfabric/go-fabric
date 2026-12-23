@@ -82,9 +82,8 @@ func (b *Bridge) newPrimingSource(subCtx context.Context, dispatcher im.Dispatch
 	// Every status of a concrete path precedes the first value, as in a
 	// read: matter.js ServerSubscription.ts:663-691 at effbe2151 emits
 	// AttributeReadResponse's reports, statuses first, and holds them back
-	// until the first value (review II, R2-P4-imread-06). The predicate
-	// sees fully concrete paths only, so a result the subject may not read
-	// is its path's denial status (R2-P4-nv-02).
+	// until the first value. The predicate sees fully concrete paths only,
+	// so a result the subject may not read is its path's denial status.
 	p.exp.StatusesFirst(func(_ im.ConcreteAttributePath, rr im.ReadResult) bool {
 		switch {
 		case p.suppressStatuses:
@@ -126,7 +125,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // its read-level pass
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,
 // :272-274, :463-485 at effbe2151), as [im.ReadReports] answers it on a
-// Read (review II, R2-P4-nv-02).
+// Read.
 func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) contract.Status {
 	subject := contract.SubjectOf(ctx)
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
@@ -160,7 +159,7 @@ func (p *primingSource) result() (im.ReadResult, bool) {
 		// (AttributeReadResponse.ts:205-208 at effbe2151). A result the
 		// subject may not read is its concrete path's denial status, and
 		// left out of a wildcard's (AttributeReadResponse.ts:250-252,
-		// :272-274; review II, R2-P4-nv-02).
+		// :272-274).
 		if rr.Status != contract.StatusUnsupportedNode && !p.allow(rr) {
 			if !requested.HasEndpoint || !requested.HasCluster || !requested.HasAttribute {
 				continue
@@ -205,7 +204,7 @@ func (p *primingSource) next() (im.AttributeReport, bool) {
 		// (the filters indexed) and :276-281, :367-386 (a cluster at its
 		// filter's version skipped). Only a result that has a version is
 		// compared (ReadResult.HasDataVersion); every value, 0 and 1
-		// included, is an ordinary version (review II, decision 46).
+		// included, is an ordinary version.
 		if len(p.filters) > 0 && rr.Status == contract.StatusSuccess && rr.HasDataVersion {
 			if cached, ok := im.MatchDataVersionFilter(p.filters, rr.Path.Endpoint, rr.Path.Cluster); ok {
 				if cached == rr.DataVersion {
@@ -281,7 +280,7 @@ func (b *Bridge) primingEventPaths(subCtx context.Context, dispatcher im.Dispatc
 // matter.js registers no path naming another node
 // (packages/protocol/src/action/server/EventReadResponse.ts:138-140,
 // :159-162 at effbe2151), so it selects no event and counts as no existent
-// path (:104-110; review II, R2-P4-imread-07).
+// path (:104-110).
 func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []im.ConcreteEventPath {
 	return im.EventPathsForNode(paths, contract.SubjectOf(ctx).LocalNodeID)
 }
@@ -310,12 +309,12 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 // re-established subscription's priming report leaves its attribute
 // statuses out ([primingSource.suppressStatuses]): matter.js suppresses
 // both with one flag (ServerSubscription.ts:701-704 beside :667-670 at
-// effbe2151; review II, R2-P6-wire-0510, N-rw3req-2).
+// effbe2151).
 //
 // One EventFilterIB applies, the first for this node (matter.js
-// EventReadResponse.ts:68-77; review 2026-11 W2-wire-05);
-// [im.NewEventReports] selects it, as it runs every other step of the
-// read, the ACL verdict included (finding #139).
+// EventReadResponse.ts:68-77); [im.NewEventReports] selects it, as it
+// runs every other step of the read, the ACL verdict included (finding
+// #139).
 func (b *Bridge) primingEvents(subCtx context.Context, dispatcher im.Dispatcher, req im.SubscribeRequest, suppressStatuses bool) []im.EventReport {
 	statuses, allowed := im.NewEventReports(subCtx, b.primingEventAuthorizer(subCtx, dispatcher), b.eventLog, req.EventRequests, req.EventFilters)
 	if suppressStatuses {
@@ -353,8 +352,7 @@ var errNoPathMatches = errors.New("bridge: subscribe: no path matches")
 // subject may read none of is InvalidAction
 // (src/app/InteractionModelEngine.cpp:890-897 at 043d5633) — and then makes room
 // (:900-904, :1358-1367; one over its path share first, then the oldest,
-// :1232-1247). A subject that may read nothing takes nobody's place (review II,
-// R2-P3-admin-03, owner decision 53).
+// :1232-1247). A subject that may read nothing takes nobody's place.
 //
 // A Subscribe the manager REJECTS returns the manager's error so the caller
 // answers with a StatusResponse. Answering a rejected Subscribe with a normal
@@ -397,9 +395,8 @@ func (b *Bridge) registerSubscription(rx inbound, req im.SubscribeRequest, subje
 		// A path naming this node is kept as one naming no node: a
 		// change notification names none, and the subscription
 		// reports this node's changes for it as its priming report
-		// did (review II, R2-P2-alloc-07). A path naming another
-		// node is left out: it selects nothing in the priming
-		// report and matches no change (R2-P2-dr-req-06).
+		// did. A path naming another node is left out: it selects nothing in
+		// the priming report and matches no change.
 		AttributePaths: pathsForThisNode(req.AttributeRequests, localNodeID),
 		// EventPaths wiring was missing — without this every
 		// cluster-emitted event (GenericSwitch press, BDBI
@@ -410,8 +407,7 @@ func (b *Bridge) registerSubscription(rx inbound, req im.SubscribeRequest, subje
 		// packages/protocol/src/action/server/EventReadResponse.ts
 		// always passes both path arrays. A path naming another
 		// node is left out and the node of one naming this node
-		// cleared, as for the attribute paths (review II,
-		// R2-P4-imread-07).
+		// cleared, as for the attribute paths.
 		EventPaths: im.EventPathsForNode(req.EventRequests, localNodeID),
 		// Nothing is reported on it until the priming report and the
 		// SubscribeResponse have gone out (EndPriming below).
@@ -425,7 +421,7 @@ func (b *Bridge) registerSubscription(rx inbound, req im.SubscribeRequest, subje
 		// PASE session a KeepSubscriptions=false request replaces
 		// nothing, as matter.js tears nothing down without a fabric
 		// (InteractionServer.ts:657 at effbe2151); the header's
-		// source node id has no say (R2-P1-req2-02).
+		// source node id has no say.
 		//
 		// Gated on !req.KeepSubscriptions: a peer that sets
 		// KeepSubscriptions=true is explicitly asking for its existing
@@ -472,9 +468,9 @@ func (b *Bridge) registerSubscription(rx inbound, req im.SubscribeRequest, subje
 // SubscribeRequest: before the request is checked any further, so a
 // request refused afterwards (no path, an illegal path) has cancelled the
 // peer's subscriptions too, as matter.js InteractionServer.ts:657-675 at
-// effbe2151 runs it before those refusals (F-db021da0-14, review II
-// R2-P2-sess-04). A no-op when the request keeps its subscriptions, its
-// session has no fabric (PASE), or no manager is attached.
+// effbe2151 runs it before those refusals. A no-op when the request keeps
+// its subscriptions, its session has no fabric (PASE), or no manager is
+// attached.
 func (b *Bridge) teardownForSubscribe(rx inbound, req im.SubscribeRequest) {
 	m := b.subscriptionManagerLocked()
 	if m == nil || req.KeepSubscriptions {
@@ -517,8 +513,8 @@ func (b *Bridge) teardownForSubscribe(rx inbound, req im.SubscribeRequest) {
 // what a path naming no node selects — and without each path that names
 // another node, which selects nothing ([im.AttributeExpansion], whose
 // context carries localNodeID): a change notification names no node, so
-// a kept path naming node 0 would match every change (review II,
-// R2-P2-dr-req-06). Returns paths when none names a node.
+// a kept path naming node 0 would match every change. Returns paths
+// when none names a node.
 func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID datatype.NodeID) []im.ConcreteAttributePath {
 	if !slices.ContainsFunc(paths, func(p im.ConcreteAttributePath) bool { return p.HasNode }) {
 		return paths
@@ -557,7 +553,7 @@ func latestEventNumber(reports []im.EventReport) (datatype.EventNumber, bool) {
 // no subject, is attributed to its header's source node id. matter.js
 // takes the session's identity, never the header: InteractionServer.ts:657,
 // :661 (PeerAddress.is(sess.peerAddress, session.peerAddress)) and :733 at
-// effbe2151. Review II, R2-P1-req2-02.
+// effbe2151.
 func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.NodeID) datatype.NodeID {
 	if requestHdr.SessionID == 0 && requestHdr.HasSourceNodeID {
 		return datatype.NodeID(requestHdr.SourceNodeID)
@@ -613,8 +609,7 @@ func (b *Bridge) streamPrimingReport(ctx context.Context, abort <-chan struct{},
 	_, err = b.streamChunks(leg, first, chunker)
 	if errors.Is(err, errChunkAnswerUndecodable) {
 		// The peer's answer carried no status: the interaction
-		// ends with FAILURE on its own exchange (owner decision
-		// 176; [errChunkAnswerUndecodable]).
+		// ends with FAILURE on its own exchange ([errChunkAnswerUndecodable]).
 		_ = b.rejectSubscribeStatus(ctx, rx, "priming_answer_undecodable", contract.StatusFailure)
 	}
 	return err
@@ -734,8 +729,7 @@ func (b *Bridge) sendSubscribeResponse(
 	// primer above.
 	if m := b.subscriptionManagerLocked(); m != nil && subID != 0 {
 		if sub, err := m.Get(subID); err == nil {
-			// The events the priming report carried are not owed again
-			// (review II, R2-P1-req2-03).
+			// The events the priming report carried are not owed again.
 			if latest, ok := latestEventNumber(initialReport.EventReports); ok {
 				sub.PrimedEvents(latest)
 			}
@@ -784,8 +778,7 @@ func (b *Bridge) allowedEventPaths(ctx context.Context, dispatcher im.Dispatcher
 // (:216-218, :235), a wildcard endpoint or cluster registers a named event
 // only where the cluster has it (:286-291) and a wildcard event one path
 // per event of the cluster (:277-284), and only a registered path counts
-// as existent (:104-110) for ServerSubscription.ts:727-731 (review II,
-// R2-P4-imread-08).
+// as existent (:104-110) for ServerSubscription.ts:727-731.
 func eventPathAllowed(ctx context.Context, dispatcher im.Dispatcher, auth im.EventReadAuthorizer, p im.ConcreteEventPath) bool {
 	if dispatcher == nil {
 		return true

@@ -58,14 +58,14 @@ type docGoCert struct {
 	Role string `json:"role"`
 }
 
-// dut reports a case the Go controller runs as the DUT (phase 29b).
+// dut reports a case the Go controller runs as the DUT.
 func (c docGoCert) dut() bool { return c.Role == "dut" }
 
 // measured reports whether the Go-TH run passed at least one step of the
 // case. Steps counts the passed steps and those that fail with a recorded
 // finding (gocert_test.go), StepsSkipped the skipped ones; a port none of
 // whose steps passed measured nothing, so it never counts as passed: it is
-// a case not run, with its reason (coordinator decision D28).
+// a case not run, with its reason.
 func (c docGoCert) measured() bool { return c.Steps-len(c.Findings) > 0 }
 
 // notRunReason is the page's reason for a port that measured nothing.
@@ -285,9 +285,8 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 		var r row
 		for _, n := range names {
 			id := fam.name + "/" + n
-			// A pass of the family run ranks first (coordinator decision
-			// D28): the case is passed from its own measurement, whatever a
-			// Go-TH port of it shows.
+			// A pass of the family run ranks first: the case is passed from its own
+			// measurement, whatever a Go-TH port of it shows.
 			_, failed := g.Failed[id]
 			if !failed && familyRunPassed(g, id) {
 				passed++
@@ -667,9 +666,8 @@ func TestWorkflowRunsEveryFamily(t *testing.T) {
 
 // threadGroupFamilies are the families of the `thread` group: they need
 // the virtual OTBR agent and run in .github/workflows/otbr-virtual.yml's
-// thread-families job (dispatch and weekly, armed by the owner), never in
-// chiptool.yml's matrix, so never on a pull request (phase 34, owner
-// decision 2026-11-04).
+// thread-families job (dispatch and weekly), never in chiptool.yml's
+// matrix, so never on a pull request.
 const threadGroupFamilies = "TBRM,DGTHREAD,THNETDIR"
 
 // checkThreadGroup holds the dispatch-only rule: chiptool.yml's groups name
@@ -737,11 +735,11 @@ func TestFamilyDeviceTypesResolve(t *testing.T) {
 	}
 }
 
-// TestUnmeasuredGoCertPortDoesNotPass holds coordinator decision D28: a
-// Go-TH port that passed none of its steps measured nothing, so its case
-// is not passed — neither in the ADR 0011 check (passedIn) nor on the page,
-// which lists it as not run with its reason — while a port that passed one
-// step does pass, and a family run's pass counts first.
+// TestUnmeasuredGoCertPortDoesNotPass: a Go-TH port that passed none of its
+// steps measured nothing, so its case is not passed — neither in the ADR
+// 0011 check (passedIn) nor on the page, which lists it as not run with its
+// reason — while a port that passed one step does pass, and a family run's
+// pass counts first.
 func TestUnmeasuredGoCertPortDoesNotPass(t *testing.T) {
 	golden := func(gc docGoCert, familyRun bool) docGolden {
 		g := docGolden{

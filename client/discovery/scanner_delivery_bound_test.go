@@ -11,8 +11,7 @@ import (
 
 // TestDeliveryQueue_BoundDropsTheOldest: a search's delivery queue holds
 // at most maxQueuedDeliveries devices while found has not taken them; a
-// further one drops the oldest queued (review II, R3-bound-3552, owner
-// decision 573).
+// further one drops the oldest queued.
 func TestDeliveryQueue_BoundDropsTheOldest(t *testing.T) {
 	t.Parallel()
 	q := &deliveryQueue{signal: make(chan struct{}, 1)}
@@ -32,8 +31,7 @@ func TestDeliveryQueue_BoundDropsTheOldest(t *testing.T) {
 }
 
 // TestDeliveryQueue_DropIsLogged: the drops are logged with their count
-// when the search takes the queue, once per drain (review II,
-// R3-bound-3552, owner decision 573).
+// when the search takes the queue, once per drain.
 func TestDeliveryQueue_DropIsLogged(t *testing.T) {
 	t.Parallel()
 	var log recordedLog
@@ -53,7 +51,7 @@ func TestDeliveryQueue_DropIsLogged(t *testing.T) {
 // TestDeliveryQueue_DroppedDeviceIsDeliveredAgain: the bound equals the
 // waiter's maxSeenInstances, so the device an overflow drops is the one
 // the waiter forgets at the same push, and its next announcement is
-// delivered again (review II, R3-bound-3552, owner decision 573).
+// delivered again.
 func TestDeliveryQueue_DroppedDeviceIsDeliveredAgain(t *testing.T) {
 	t.Parallel()
 	q := &deliveryQueue{signal: make(chan struct{}, 1)}

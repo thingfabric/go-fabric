@@ -5,8 +5,7 @@ package core
 
 // A rejoin attempt of the committed network holds the driver alone: a
 // fail-safe expiry does not release it, a command cancels it and takes
-// its turn, and a disabled interface stops the rejoin (review II,
-// R2-P3-dr-net-05, R2-P3-dr-net-06, R2-P3-dr-net-07).
+// its turn, and a disabled interface stops the rejoin.
 
 import (
 	"bytes"
@@ -278,7 +277,7 @@ func (d *scanHeldDriver) ScanNetworks(context.Context, []byte) (status uint8, de
 // TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver: a rejoin attempt
 // that a fail-safe expiry started while a ScanNetworks ran keeps the
 // driver when the scan ends — a command that follows cancels the attempt
-// and waits for it, no two joins run at once (review II, R2-P3-rr-dev-05).
+// and waits for it, no two joins run at once.
 func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))

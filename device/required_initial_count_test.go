@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// TestRequiredInitialSetIsPinned (N5b-afacade-1, decision 203): decision
-// 17's refusal set as built — the generated device types New refuses
-// when built bare, each for an attribute matter.js requires a value of at
-// initialisation — is 21 types and 36 attributes. A regeneration that
-// moves the set fails here, so the CHANGELOG and the migration guide
+// TestRequiredInitialSetIsPinned: the refusal set as built — the
+// generated device types New refuses when built bare, each for an
+// attribute matter.js requires a value of at initialisation — is 21 types
+// and 36 attributes. A regeneration that moves the set fails here, so the
+// CHANGELOG and the migration guide
 // (docs/guides/migrating-to-the-facade.md) are corrected with it. Types
 // refused first for another reason (a feature selection, no default
 // server) are not in the count.

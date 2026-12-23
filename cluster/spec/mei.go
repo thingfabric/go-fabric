@@ -7,5 +7,5 @@ package spec
 // Identifier — a cluster, attribute, command or event id: its upper 16
 // bits, the split [CheckClusterID] and its siblings make. 0 names a
 // standard element; any other value the vendor whose manufacturer-specific
-// element the id is (review II, F-db021da0-55).
+// element the id is.
 func VendorPrefix(mei uint32) uint16 { return uint16(mei >> 16) } //nolint:gosec // the upper half of a 32-bit id

@@ -614,8 +614,8 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatalf("ACL list is empty — Bug M regression: Apple reads empty list on CASE Subscribe and rejects fabric")
 	}
-	// Bug-M guard: zero-length is the failure mode that triggers the
-	// Apple "unsupported bridge" pair symptom even after Bugs I/J/K/L.
+	// Guard: zero-length is the failure mode that triggers the Apple
+	// "unsupported bridge" pair symptom even after Bugs I/J/K/L.
 }
 
 // captureACLStore records the fabricIndex of the most recent ReplaceACL
@@ -927,7 +927,7 @@ func TestAccessControl_MatterReadFiltered_StoreError(t *testing.T) {
 // Acl or Extension attribute with a value of the wrong Go type answers
 // INVALID_DATA_TYPE, and a write of a non-writable attribute
 // UNSUPPORTED_WRITE — the statuses the other security-path servers give
-// the same classes (review II, R2-P7-acl-04).
+// the same classes.
 func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
@@ -1049,8 +1049,7 @@ func TestAccessControl_MatterWrite_ReplaceACLError(t *testing.T) {
 
 // TestAccessControl_MatterWrite_UnknownAttr verifies that writing to an
 // attribute other than Acl or Extension answers UNSUPPORTED_WRITE, as
-// GroupKeyManagement answers a write of any attribute but GroupKeyMap
-// (review II, R2-P7-acl-04).
+// GroupKeyManagement answers a write of any attribute but GroupKeyMap.
 func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})

@@ -49,8 +49,7 @@ const (
 // root's key identifier or certificate missing, an ICAC with some but not
 // all of its parts), whose certificate counter would repeat a serial, or
 // whose stored root or ICAC key is not its certificate's, and one whose
-// JSON, keys or certificates do not parse (review II, R2-P6-store-1851–1853,
-// Fable read F4).
+// JSON, keys or certificates do not parse.
 var ErrConfig = errors.New("ca: stored credentials do not match the configuration")
 
 // ErrInvalidCATs is a CASE Authenticated Tag list GenerateNOC refuses to
@@ -306,9 +305,8 @@ type CA struct {
 // identifier (:169-170), the RCAC (:225-249), the ICAC when configured
 // (:251-285), and the result is saved (:181-183). A stored record that is
 // not valid is [ErrConfig] and stays as it is — never replaced, as
-// matter.js replaces it; the module's own rule (review II,
-// R2-P6-store-1851, owner decision 191). ctx bounds the load from and
-// the saves to cfg.Store.
+// matter.js replaces it; the module's own rule. ctx bounds the load from
+// and the saves to cfg.Store.
 func New(ctx context.Context, cfg Config) (*CA, error) {
 	cfg.Clock = clock.Or(cfg.Clock)
 	if cfg.Rand == nil {
@@ -324,8 +322,7 @@ func New(ctx context.Context, cfg Config) (*CA, error) {
 		if ok {
 			// A record the store holds is loaded or refused, never
 			// replaced: a new root saved over an incomplete record would
-			// destroy the key it still holds (review II, R2-P6-store-1851,
-			// owner decision 191; ahead of matter.js, whose constructor
+			// destroy the key it still holds (ahead of matter.js, whose constructor
 			// creates a new root when the stored one is not valid).
 			if err := checkStored(s); err != nil {
 				return nil, err
@@ -396,7 +393,7 @@ func (c *CA) initVerifier() error {
 // incomplete — the root's key identifier or certificate missing, an ICAC
 // with some but not all of its parts — or whose certificate counter would
 // repeat a serial: below [FirstCertificateID], the root's, or not above
-// the stored ICAC's id (review II, R2-P6-store-1851, R2-P6-store-1852).
+// the stored ICAC's id.
 func checkStored(s Stored) error {
 	if !validStoredRoot(s) {
 		return fmt.Errorf("%w: the stored CA is incomplete: its root key identifier or root certificate is missing", ErrConfig)
@@ -481,8 +478,8 @@ type storedIssuer struct {
 
 // load reads s into i. The key is signer's when one is configured, else the
 // stored one; either has to be the certificate's, as another key would sign
-// certificates that verify nowhere (R2-P6-store-1853). Without either i has
-// no key and goes on naming the signer that keeps it.
+// certificates that verify nowhere. Without either i has no key and goes on
+// naming the signer that keeps it.
 func (s storedIssuer) load(signer crypto.Signer, i *issuer) error {
 	name := tierName(s.tag)
 	*i = issuer{authority: authority{tag: s.tag, id: s.id, keyID: bytes.Clone(s.keyID)}, cert: bytes.Clone(s.cert)}

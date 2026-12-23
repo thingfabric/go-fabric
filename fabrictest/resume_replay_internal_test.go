@@ -27,13 +27,12 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestR2P6Sec3320Replay: review II, R2-P6-sec-3320 — a Sigma1 replayed
-// after its resume was accepted takes the full path. Node a resumes with
-// node b after a restart; the genuine resuming Sigma1 is held back from b
-// and sent to it from another address instead, then sent again on another
-// exchange with another initiator session id (a field the resume MIC does
-// not cover): the first is answered with Sigma2_Resume, the second with
-// Sigma2.
+// TestR2P6Sec3320Replay: a Sigma1 replayed after its resume was accepted
+// takes the full path. Node a resumes with node b after a restart; the
+// genuine resuming Sigma1 is held back from b and sent to it from another
+// address instead, then sent again on another exchange with another
+// initiator session id (a field the resume MIC does not cover): the first
+// is answered with Sigma2_Resume, the second with Sigma2.
 func TestR2P6Sec3320Replay(t *testing.T) {
 	rig := newResumeReplayRig(t)
 	rig.send(rig.copyOn(0x7001, 1000, 0, 0))
@@ -42,11 +41,10 @@ func TestR2P6Sec3320Replay(t *testing.T) {
 	rig.await(0x7002, mrp.SCOpcodeSigma2)
 }
 
-// TestR2P6Sec3320Concurrent: review II, R2-P6-sec-3320 (owner decision
-// 231) — copies of one resuming Sigma1 sent at once, each on its own
-// exchange with its own initiator session id and source node id (fields
-// the resume MIC does not cover), resume exactly once; every other copy
-// takes the full path.
+// TestR2P6Sec3320Concurrent: copies of one resuming Sigma1 sent at
+// once, each on its own exchange with its own initiator session id and
+// source node id (fields the resume MIC does not cover), resume exactly
+// once; every other copy takes the full path.
 func TestR2P6Sec3320Concurrent(t *testing.T) {
 	rig := newResumeReplayRig(t)
 	const copies = 16

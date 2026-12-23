@@ -20,9 +20,9 @@ import (
 // memFixture is a module whose one guard bounds an allocation loop: More
 // stops the test at three blocks of 16 MiB. Switched off, the loop runs to
 // its own bound of 64 blocks (1 GiB, touched) and then holds them, spinning,
-// until the test deadline — the runaway the watchdog is for (decision 693),
-// held so that no poll can miss it; `>=` → `>` takes a fourth block and
-// stays far below the limit. The test appends its pid to $MUTATE_PIDS_W2B9.
+// until the test deadline — the runaway the watchdog is for, held so that no
+// poll can miss it; `>=` → `>` takes a fourth block and stays far below the
+// limit. The test appends its pid to $MUTATE_PIDS_W2B9.
 var memFixture = map[string]string{
 	"go.mod": "module example.test/memfixture\n\ngo 1.22\n",
 	"m/m.go": `package m

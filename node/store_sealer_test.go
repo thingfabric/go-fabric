@@ -15,12 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestStoreSealerSealsTheBuiltStore (seal round 2): with Store.Sealer the
-// node opens its credential store with store.NewSealed — a secret it writes
-// is sealed in the file, so a store without the sealer reads it as
-// store.ErrNoSealer; New under another key fails with store.ErrUnseal;
-// and Validate refuses a Sealer beside a Credentials
-// override.
+// TestStoreSealerSealsTheBuiltStore: with Store.Sealer the node opens its
+// credential store with store.NewSealed — a secret it writes is sealed in
+// the file, so a store without the sealer reads it as store.ErrNoSealer;
+// New under another key fails with store.ErrUnseal; and Validate refuses a
+// Sealer beside a Credentials override.
 func TestStoreSealerSealsTheBuiltStore(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -44,7 +43,7 @@ func TestStoreSealerSealsTheBuiltStore(t *testing.T) {
 	}
 
 	// Under another key New fails: NewSealed opens the sealed setting
-	// first (seal round 3).
+	// first.
 	if err := n.Stop(context.Background()); err != nil {
 		t.Fatal(err)
 	}

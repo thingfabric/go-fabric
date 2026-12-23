@@ -54,7 +54,7 @@ var (
 	// subscription admitted then would never be reported to; the refusal
 	// makes the missing wiring visible — the bridge answers the
 	// SubscribeRequest with FAILURE — instead of a successful subscribe to a
-	// device that never changes (review II, R2-P6-api-0508).
+	// device that never changes.
 	ErrNoReportSender = errors.New("subscription: no report sender")
 )
 
@@ -251,8 +251,7 @@ func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 // MaxSubscriptionsPerFabric is the number of subscriptions a fabric may
 // hold at once: [Config.MaxSubscriptionsPerFabric], or
 // [DefaultMaxSubscriptionsPerFabric] when the configuration left it zero.
-// The bridge bounds a fabric's persisted subscription rows by it (review
-// II, R2-P6-bound-0502, owner decision 175).
+// The bridge bounds a fabric's persisted subscription rows by it.
 func (m *Manager) MaxSubscriptionsPerFabric() int { return m.cfg.MaxSubscriptionsPerFabric }
 
 // NewManager constructs a manager. logger may be nil. Every report goes
@@ -370,9 +369,8 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// `CHIP_CONFIG_ENABLE_ICD_SERVER` block (:767-803, :780), and as the
 	// bound of an application's `SetMaxReportingInterval`
 	// (`src/app/ReadHandler.h:325`) — the non-ICD path has no cap on the
-	// request (review II, R2-P6-par-0705). matter.js (`packages/node/src/node/server/ServerSubscription.ts:317-347` at effbe2151)
-	// further clamps to min(subscriptionMaxInterval, maxIntervalCeiling) and
-	// also lifts by minIntervalFloor. go-fabric clamps maxCeil down to
+	// request. matter.js (`packages/node/src/node/server/ServerSubscription.ts:317-347` at effbe2151) further clamps to
+	// min(subscriptionMaxInterval, maxIntervalCeiling) and also lifts by minIntervalFloor. go-fabric clamps maxCeil down to
 	// cfg.MaxIntervalCeilingSeconds (default 3600 s, the value of chip's
 	// ICD-path limit, a cap of this module's own on the non-ICD path) and
 	// minFloor up to cfg.MinIntervalFloorSeconds (default 0: the request
@@ -391,7 +389,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// inverted after the clamp.
 	maxCeil := max(min(req.MaxIntervalCeiling, m.cfg.MaxIntervalCeilingSeconds), req.MinIntervalFloor)
 	// Never below matter.js's minimum interval of 2 s, whatever the
-	// subscriber's ceiling (review II, R2-P4-imread-11): matter.js
+	// subscriber's ceiling: matter.js
 	// packages/node/src/node/server/ServerSubscription.ts at effbe2151,
 	// #genericMaxInterval (:329-346) raises the granted MaxInterval to
 	// subscriptionMinInterval, which is MIN_INTERVAL = Seconds(2) (:72) or a
@@ -437,8 +435,8 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 		// it has piggyback-acked the initial report, and chip-tool's
 		// MRP layer drops it with `Dropping message without piggyback
 		// ack when we are waiting for an ack`, eventually timing out
-		// the entire subscription (chip-tool-test-brief T7/T8). Stamping
-		// here closes the race; TouchLastReport remains a no-op refresh.
+		// the entire subscription. Stamping here closes the race;
+		// TouchLastReport remains a no-op refresh.
 		lastReport: m.cfg.Clock.Now(),
 		priming:    req.Priming,
 	}
@@ -523,8 +521,7 @@ func (m *Manager) Close(id uint32) error {
 // the transport gave up on is terminated ([Manager.Close]): at effbe2151
 // matter.js marks every refused report terminated
 // (packages/node/src/node/server/ServerSubscription.ts:976-988) and so
-// the third failed update (#closeFromUpdate, :603, :811-813) — review
-// II, R2-P6-doc-0514, R2-P6-sec-0509.
+// the third failed update (#closeFromUpdate, :603, :811-813).
 func (m *Manager) Release(id uint32) error {
 	return m.closeOne(id, false)
 }
@@ -655,7 +652,7 @@ func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
 // and the teardown walks the sessions' subscriptions
 // (InteractionServer.ts:657-672), so a controller that subscribes twice
 // at once keeps the first; closing it here ended its priming report
-// under it (review II, R2-P1-req2-01 follow-on).
+// under it.
 func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) int {
 	victims := m.take(func(sub *Subscription) bool {
 		return sub.FabricIndex == fabricIndex && sub.PeerNodeID == peerNodeID && !sub.isPriming()
@@ -677,8 +674,7 @@ func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 // and returns once the reports are handed to the wire and answered or
 // given up; the subscriptions of exceptSessionID are left out (0 excepts
 // none — what the bridge passes, the session carrying RemoveFabric
-// included, R2-P1-req2-04). It is
-// the flush of matter.js's Fabric.leave before the fabric goes
+// included). It is the flush of matter.js's Fabric.leave before the fabric goes
 // (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151): every
 // session of the fabric runs `closeSubscriptions(true)`
 // (packages/protocol/src/session/NodeSession.ts:383-395 at effbe2151),
@@ -714,11 +710,11 @@ func (m *Manager) FlushFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // (packages/protocol/src/session/NodeSession.ts:476-481 at effbe2151,
 // `closeSubscriptions(true)` before the session closes;
 // NodeSession.ts:383-395, closeSubscriptions, which hands every
-// subscription of the session that very session, :386) (review II,
-// R2-P2-dr-req-07). The selection is by the subscription's current
-// session ([Subscription.CurrentSessionID]): a subscription moved to a
-// newer session is flushed with that one, as matter.js's #follow moves
-// it into the newer session's set (ServerSubscription.ts:820-834 at
+// subscription of the session that very session, :386). The selection
+// is by the subscription's current session
+// ([Subscription.CurrentSessionID]): a subscription moved to a newer
+// session is flushed with that one, as matter.js's #follow moves it
+// into the newer session's set (ServerSubscription.ts:820-834 at
 // effbe2151).
 func (m *Manager) FlushSession(ctx context.Context, sessionID datatype.SessionID) {
 	m.flush(ctx, func(sub *Subscription) bool { return sub.CurrentSessionID() == sessionID })
@@ -750,7 +746,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 			// (packages/node/src/node/server/ServerSubscription.ts:564-567
 			// at effbe2151; its #flush, :773-783, from #cancel only, :863,
 			// only notes the next update while one is in flight,
-			// :525-528). Review II, R2-P6-par-0702.
+			// :525-528).
 			sub.endReport()
 			continue
 		}
@@ -779,7 +775,7 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 // skipping the subscription; it gives up when sub closes or ctx ends.
 // It wakes when the report ends ([Subscription.endReport]) — it polled
 // the flag every millisecond, some ten thousand wake-ups for a report
-// that waits out its answer (review II, R2-P6-bound-0517).
+// that waits out its answer.
 //
 // waited reports whether a report was in flight when the claim began.
 func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, waited bool) {

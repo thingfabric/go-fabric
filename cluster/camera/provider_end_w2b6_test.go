@@ -14,10 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestProviderEndWithoutConnectorRemovesW2B6 (#620, decision 686): End on
-// a provider no PeerConnector was attached to removes the session as it
-// does when the requestor cannot be reached, and answers
-// ErrNoPeerConnector — nothing was sent.
+// TestProviderEndWithoutConnectorRemovesW2B6 (#620): End on a provider no
+// PeerConnector was attached to removes the session as it does when the
+// requestor cannot be reached, and answers ErrNoPeerConnector — nothing
+// was sent.
 func TestProviderEndWithoutConnectorRemovesW2B6(t *testing.T) {
 	t.Parallel()
 	p, peers := signalProvider(t)
@@ -38,9 +38,9 @@ func TestProviderEndWithoutConnectorRemovesW2B6(t *testing.T) {
 	}
 }
 
-// TestProviderEndReturnsSendAndRemovalErrorsW2B6 (#620, decision 686): a
-// send that fails and a removal the table refuses are both returned; a
-// refused removal is returned without a connector too.
+// TestProviderEndReturnsSendAndRemovalErrorsW2B6 (#620): a send that
+// fails and a removal the table refuses are both returned; a refused
+// removal is returned without a connector too.
 func TestProviderEndReturnsSendAndRemovalErrorsW2B6(t *testing.T) {
 	t.Parallel()
 	refusal := specserver.ErrInvalidValue

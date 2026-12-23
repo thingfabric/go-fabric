@@ -20,22 +20,21 @@ import (
 // each endpoint, cluster, attribute and TLV element, what the entry holds
 // in memory (imageEndpointBytes and its siblings) — so that it bounds the
 // image's heap and its store's rows, not only the values' bytes. Module's
-// own (review II, R2-P3-ctl-dev-02, owner decision 54; R2-P3-dr-ctl-02):
-// matter.js bounds neither what a peer's reports store nor their sum
+// own: matter.js bounds neither what a peer's reports store nor their sum
 // (ClientStructure.ts:582-624, :1122-1168 at effbe2151). The value is
-// chosen (decision 59), sixteen times the 2 MiB report bound of then;
-// since decision 220 interaction.DefaultMaxReportBytesPerSession is
-// 16 MiB of charged memory, half of this quota.
+// chosen, sixteen times the 2 MiB report bound of then;
+// interaction.DefaultMaxReportBytesPerSession is 16 MiB of charged memory,
+// half of this quota.
 const DefaultMaxImageBytesPerNode = 32 << 20
 
 // What the image charges towards a node's quota beside a value's stored
-// bytes (review II, R2-P3-dr-ctl-02): each entry costs what it holds in
-// memory, so the quota bounds the image's heap — within a factor of two,
-// measured by TestImageQuotaBoundsMemoryAndRows for one-byte values under
-// fresh attribute, cluster and endpoint ids and for lists of one-byte
-// elements — and the store's rows: an attribute is one row of the
-// store's values, a cluster one row of its versions, each charged at
-// least its entry's bytes.
+// bytes: each entry costs what it holds in memory, so the quota bounds
+// the image's heap — within a factor of two, measured by
+// TestImageQuotaBoundsMemoryAndRows for one-byte values under fresh
+// attribute, cluster and endpoint ids and for lists of one-byte elements
+// — and the store's rows: an attribute is one row of the store's values,
+// a cluster one row of its versions, each charged at least its entry's
+// bytes.
 const (
 	// imageElementBytes is one TLV element of a value, the value itself
 	// and every member of a list or structure in it: one spec.Node in the
@@ -82,8 +81,8 @@ func (s *structure) imageBytes() int { return s.bytes }
 
 // checkImageTotal makes admit check the running total against the
 // structure's sum (recountImageBytes) and panic on a difference: the
-// package's tests set it, so each of them holds the total's invariant
-// (review II, N3-finimg-3). Off in production.
+// package's tests set it, so each of them holds the total's invariant.
+// Off in production.
 var checkImageTotal = false
 
 // recountImageBytes is imageBytes summed from the structure.
@@ -160,9 +159,9 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 	return func(ep datatype.EndpointNumber, _ datatype.ClusterID) bool { return named[ep] }
 }
 
-// admit is the attribute data of r the image takes (review II,
-// R2-P3-ctl-dev-02, owner decision 54; module's own, matter.js stores
-// every path a report names, ClientStructure.ts:582-624 at effbe2151):
+// admit is the attribute data of r the image takes (module's own,
+// matter.js stores every path a report names,
+// ClientStructure.ts:582-624 at effbe2151):
 //
 //   - a path the peer's structure names ([structureNames], judged on the
 //     report's own Descriptor lists where it carries them, else the
@@ -176,13 +175,13 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 //     quota, and above its present size, is refused whole: nothing of it
 //     is applied, logged once per node.
 //
-// The self-described endpoint is owner decision 342, which narrows decision
-// 54 as decision 57 did: it is the evidence matter.js takes to treat an
-// endpoint a PartsList names as existing (ClientStructure.ts:1507,
-// :1517-1519 at effbe2151, #findEndpointsOnTheNode and
-// #hasReportedDescriptorList), so an aggregator and its devices reported
-// before the root's PartsList names the aggregator are kept and placed once
-// it does (097e5a8da). The quota stays the memory bound.
+// The self-described endpoint counts too: it is the evidence matter.js
+// takes to treat an endpoint a PartsList names as existing
+// (ClientStructure.ts:1507, :1517-1519 at effbe2151,
+// #findEndpointsOnTheNode and #hasReportedDescriptorList), so an aggregator
+// and its devices reported before the root's PartsList names the aggregator
+// are kept and placed once it does (097e5a8da). The quota stays the memory
+// bound.
 //
 // A report whose fabric filter differs from the cache's stores nothing
 // (mutateAttribute) and is returned as it is.
@@ -269,8 +268,7 @@ func (s *structure) admit(sc scope, r *Report) []AttributeData {
 
 // reportedDescriptorLists reads r's Descriptor data for admit: the
 // PartsLists it carries, per endpoint, and the endpoints that describe
-// themselves in it — it carries their DeviceTypeList or PartsList (owner
-// decision 342).
+// themselves in it — it carries their DeviceTypeList or PartsList.
 func reportedDescriptorLists(r *Report) (reported map[datatype.EndpointNumber]map[datatype.AttributeID]spec.Node, described map[datatype.EndpointNumber]bool) {
 	reported, described = map[datatype.EndpointNumber]map[datatype.AttributeID]spec.Node{}, map[datatype.EndpointNumber]bool{}
 	for i := range r.Attributes {
@@ -305,8 +303,8 @@ type imagePlace struct {
 // synchronizePartsList an endpoint for every part a PartsList names; the
 // image charges them once they exist, so admit's projection charges them
 // now — what a reported list would create, not only what the report
-// carries values for (review II, R2-P6-bound-2351, owner decision 54).
-// The structure code that creates them stays as it is.
+// carries values for. The structure code that creates them stays as it
+// is.
 func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map[datatype.EndpointNumber]bool, newClusters map[imagePlace]bool) {
 	for i := range kept {
 		a := &kept[i]
@@ -416,7 +414,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 	}
 	// A cut that dropped nothing is no cut: the image loads above its
 	// quota as it is, and a report that would grow it is refused (and
-	// logged) as at any other time (review II, N3-finimg-1).
+	// logged) as at any other time.
 	if dropped > 0 {
 		s.log.Warn("matter.controller.client.image_cut_at_load", slog.Int("bytes", total), slog.Int("trimmed_bytes", total-storedImageBytes(out)),
 			slog.Int("max_bytes", quota), slog.Int("dropped", dropped),

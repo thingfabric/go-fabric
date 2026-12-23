@@ -3,10 +3,9 @@
 
 package subscription_test
 
-// The single report hook (review II, R2-P6-api-0508, W2-conc-04, owner
-// decision 138): one [subscription.ReportSender] for every report of a
-// manager, and a manager without one that fails visibly instead of
-// draining what its subscriptions owe into nothing.
+// The single report hook: one [subscription.ReportSender] for every
+// report of a manager, and a manager without one that fails visibly
+// instead of draining what its subscriptions owe into nothing.
 
 import (
 	"bytes"

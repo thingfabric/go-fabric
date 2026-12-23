@@ -124,8 +124,8 @@ func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 
 func TestOpcreds_SupportedFabricsRespectsConfig(t *testing.T) {
 	t.Parallel()
-	// Configured value 1 must pass through (no floor); the floor was a
-	// non-spec invention removed by D-14.
+	// Configured value 1 must pass through (no floor); the specification
+	// names no floor.
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 1})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
@@ -184,9 +184,9 @@ func TestOpcreds_AttestationRequest_BadNonce(t *testing.T) {
 
 	})
 	// matter.js OperationalCredentialsServer.ts:99-100 (effbe2151):
-	// InvalidCommand (review II, W6-test-17) — the handler's status, which
-	// this test calls. Over the wire matter.js answers CONSTRAINT_ERROR
-	// before the handler: the request schema bounds the nonce to 32 bytes
+	// InvalidCommand — the handler's status, which this test calls. Over
+	// the wire matter.js answers CONSTRAINT_ERROR before the handler: the
+	// request schema bounds the nonce to 32 bytes
 	// (operational-credentials.element.ts:62) and is validated before the
 	// invoker (CommandInvokeResponse.ts:486).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
@@ -231,7 +231,7 @@ func TestOpcreds_CertChainRequest_InvalidType(t *testing.T) {
 	oc := newOpcreds(t)
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeEnum(99)})
 	// matter.js OperationalCredentialsServer.ts:156-164 (effbe2151):
-	// InvalidCommand (review II, W6-test-17).
+	// InvalidCommand.
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
 		t.Fatalf("invalid cert chain type: %v (status 0x%02X), want INVALID_COMMAND", err, got)
 	}
@@ -245,9 +245,9 @@ func TestOpcreds_CSRRequest_BadNonce(t *testing.T) {
 
 	})
 	// matter.js OperationalCredentialsServer.ts:122-123 (effbe2151):
-	// InvalidCommand (review II, W6-test-17) — the handler's status, which
-	// this test calls. Over the wire matter.js answers CONSTRAINT_ERROR
-	// before the handler: the request schema bounds the nonce to 32 bytes
+	// InvalidCommand — the handler's status, which this test calls. Over
+	// the wire matter.js answers CONSTRAINT_ERROR before the handler: the
+	// request schema bounds the nonce to 32 bytes
 	// (operational-credentials.element.ts:85) and is validated before the
 	// invoker (CommandInvokeResponse.ts:486).
 	if got := statusOf(err); got != contract.StatusInvalidCommand {
@@ -338,7 +338,7 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 	// matter.js's schema ("octstr, M, 16", operational-credentials.element.ts:98
 	// at effbe2151) refuses it before addNoc runs; chip answers
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 043d5633).
-	// The server used to answer in-band InvalidNOC (W3-clusec-07).
+	// The server used to answer in-band InvalidNOC.
 	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 8), // not 16
 		AdminVendorId: 0xFFF1,
@@ -353,8 +353,7 @@ func TestOpcreds_AddNOC_BadIPK(t *testing.T) {
 // issued on a named session is consumed by that session alone, as
 // matter.js compares csrSessionId with the request's session strictly
 // (OperationalCredentialsServer.ts:241-246 at effbe2151); the server used to
-// skip the comparison when the AddNOC context named no session
-// (W3-clusec-04).
+// skip the comparison when the AddNOC context named no session.
 func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T) {
 	t.Parallel()
 	oc := newOpcredsWithRoot(t)
@@ -387,9 +386,9 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 // session, which names no bridge id) is consumed by that session alone: not
 // from another identity, not from a bridge session (an id, with or without
 // its own identity), not from a request that names none — the binding used
-// to fall back to fabric-wide for a CSR without an id (review II, Fable
-// R2-1; matter.js binds the CSR to the requesting session whoever opened
-// it, OperationalCredentialsServer.ts:144-147 → FailsafeContext.ts:180-189,
+// to fall back to fabric-wide for a CSR without an id (matter.js binds the
+// CSR to the requesting session whoever opened it,
+// OperationalCredentialsServer.ts:144-147 → FailsafeContext.ts:180-189,
 // compared at :241-246). A bridge session that carries both
 // stamps binds to its identity.
 func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
@@ -441,7 +440,7 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 // fabric, whichever stack holds it; a session of another fabric is still
 // refused by the fail-safe check (ConstraintError). matter.js updateNoc
 // reads no csrSessionId (OperationalCredentialsServer.ts:318-389 at
-// effbe2151; the fabric check at :356; review II, Fable R3-1).
+// effbe2151; the fabric check at :356).
 func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) {
 	t.Parallel()
 	type clientSession struct{ n int }
@@ -492,7 +491,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 // TestWithInvokeSessionTakesPointersOnly: a key that is no pointer — a
 // slice cannot even be compared — is dropped, so nothing panics at the
 // CSR's comparison and the request is bound by its id alone; a pointer is
-// kept (review II, Fable R3-1c).
+// kept.
 func TestWithInvokeSessionTakesPointersOnly(t *testing.T) {
 	t.Parallel()
 	type session struct{ n int }
@@ -1081,9 +1080,9 @@ func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("AddFabric active: %v", err)
 	}
-	// Legacy row — pre-migration, no RootCert. Bug-I guard requires
-	// this fabric to be omitted from TrustedRootCertificates (rather
-	// than re-served as `pubKey`).
+	// Legacy row — pre-migration, no RootCert. guard requires this fabric
+	// to be omitted from TrustedRootCertificates (rather than re-served as
+	// `pubKey`).
 	if _, err := store.AddFabric(context.Background(), mstore.FabricRecord{
 		FabricIndex:   2,
 		FabricID:      2,
@@ -1109,10 +1108,10 @@ func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	if !bytes.Equal(list[0], fullRCAC) {
 		t.Errorf("TrustedRootCertificates[0] = %x, want %x (must serve RootCert, NOT RootPublicKey)", list[0], fullRCAC)
 	}
-	// Bug-I guard: list[0] must not be the EC pubkey, even when
-	// RootCert and RootPublicKey are both populated.
+	// Guard: list[0] must not be the EC pubkey, even when RootCert and
+	// RootPublicKey are both populated.
 	if bytes.Equal(list[0], pubKey) {
-		t.Errorf("TrustedRootCertificates[0] = RootPublicKey — Bug-I regression: Apple silently drops the Subscribe stream when entries aren't Matter Certificate TLV")
+		t.Errorf("TrustedRootCertificates[0] = RootPublicKey — regression: Apple silently drops the Subscribe stream when entries aren't Matter Certificate TLV")
 	}
 }
 
@@ -1291,8 +1290,7 @@ func TestOpcreds_SetFailSafeNoOp(t *testing.T) {
 
 // TestOpcreds_UpdateFabricLabelInvalidArgType verifies that UpdateFabricLabel
 // (0x09) with a wrong fields type answers INVALID_COMMAND, the status of
-// that class on every security-path server (review II, W6-test-17,
-// R2-P6-err-3112).
+// that class on every security-path server.
 func TestOpcreds_UpdateFabricLabelInvalidArgType(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)

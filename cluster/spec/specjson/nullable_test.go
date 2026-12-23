@@ -11,10 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 )
 
-// TestUnmarshalAttributeIntoNullable (review C-G2 M2): a nullable
-// attribute decodes into the field type of the generated Patch,
-// spec.Nullable[T] — a value as ValueOf, JSON null as NullOf — so a host
-// that fills a Patch from JSON needs no list of the nulls.
+// TestUnmarshalAttributeIntoNullable: a nullable attribute decodes into
+// the field type of the generated Patch, spec.Nullable[T] — a value as
+// ValueOf, JSON null as NullOf — so a host that fills a Patch from JSON
+// needs no list of the nulls.
 func TestUnmarshalAttributeIntoNullable(t *testing.T) {
 	t.Parallel()
 	for data, want := range map[string]spec.Nullable[onoffdef.StartUpOnOffEnum]{

@@ -161,7 +161,7 @@ func TestRevocationLookupFailures(t *testing.T) {
 // TestRevocationEndedContext: a lookup whose caller's context has ended is
 // an error, never "not revoked" — before the lookup and when the context
 // ends while the shared lookup runs, even where a failed lookup itself
-// would answer "not revoked" (E7).
+// would answer "not revoked".
 func TestRevocationEndedContext(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -500,7 +500,7 @@ func TestSameName(t *testing.T) {
 	// A BIT STRING attribute value compares by its content as DerCodec's
 	// DerNode holds it (_bytes), without the unused-bits octet (see content
 	// in crl.go): unused bits 0 and 1 over the same bits are the same name,
-	// different bits are not (review C, C-S3 F1).
+	// different bits are not.
 	bits := func(padding byte, b ...byte) []byte {
 		return enc(asn1.TagBitString, string(append([]byte{padding}, b...)))
 	}
@@ -518,7 +518,7 @@ func TestSameName(t *testing.T) {
 // TestDownloadCRLBounded pins the CRL download bound: a body past
 // maxCRLSize without a DataFileSize is a rejection, and one past the
 // point's DataFileSize is read only to DataFileSize+1 bytes (the size
-// check then rejects it, TestRevocationRejectedPoints). W4-ctlint-01.
+// check then rejects it, TestRevocationRejectedPoints).
 func TestDownloadCRLBounded(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

@@ -15,8 +15,7 @@ import (
 // duplicate entry — is a difference Diff names. Before, Diff compared the
 // list as a set: a reorder changed the digest and announced a
 // SurfaceChange with no Change, and an added duplicate with another
-// revision read as a revision change of the entry already there (review
-// II, R2-P6-api-1362).
+// revision read as a revision change of the entry already there.
 func TestDiffNamesADeviceTypeOrderOrDuplicateChange(t *testing.T) {
 	t.Parallel()
 	a := surface.Endpoint{Key: "k", DeviceTypes: []surface.DeviceTypeRef{{ID: 0x0100, Revision: 3}, {ID: 0x0013, Revision: 3}}}

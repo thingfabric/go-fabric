@@ -25,11 +25,10 @@ import (
 
 // TestPeerCreatedForAnEntryIsReleasedWithItsLastEntry: a peer the manager
 // created for a client entry is released — its connection process
-// stopped, the peer left in the set (owner decision 221) — once the last
-// entry naming that node goes; a peer the set already held is left alone.
-// matter.js keeps the peer it created (BindingManager.ts:584-585 with
-// :613-627 at effbe2151); the rule is this module's (review II,
-// R2-P6-bound-2104, TM R3.4).
+// stopped, the peer left in the set — once the last entry naming that
+// node goes; a peer the set already held is left alone. matter.js keeps
+// the peer it created (BindingManager.ts:584-585 with :613-627 at
+// effbe2151); the rule is this module's.
 func TestPeerCreatedForAnEntryIsReleasedWithItsLastEntry(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -95,7 +94,7 @@ func (quietMDNS) Close() error                           { return nil }
 // TestReleaseStopsConnectingOnly: releasing a peer over client/peer — the
 // entry's Connect call ended, then the peer's Disconnect — stops its
 // connection process and nothing else: the peer stays in the set, for
-// another holder may use it (owner decision 221, R2-P6-bound-2104).
+// another holder may use it.
 func TestReleaseStopsConnectingOnly(t *testing.T) {
 	t.Parallel()
 	mgr, err := exchange.NewManager(dropConn{}, exchange.Config{})
@@ -144,7 +143,7 @@ func TestReleaseStopsConnectingOnly(t *testing.T) {
 // TestPeerCreatedIsReleasedEveryBindingPeriod: the manager's record of a
 // peer it created outlives the release — the peer stays in the set — so a
 // later entry for the node opens a new binding period, released again
-// with its last entry (review II, R2-P6-bound-2104, Fable F1).
+// with its last entry.
 func TestPeerCreatedIsReleasedEveryBindingPeriod(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -171,8 +170,7 @@ func TestPeerCreatedIsReleasedEveryBindingPeriod(t *testing.T) {
 
 // TestReleaseWaitsForTheEntriesConnectCalls: the release stops the
 // connection process only once the entries' Connect calls have returned,
-// so none of them starts it again after the stop (review II,
-// R2-P6-bound-2104, Fable F2).
+// so none of them starts it again after the stop.
 func TestReleaseWaitsForTheEntriesConnectCalls(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -206,8 +204,7 @@ func TestReleaseWaitsForTheEntriesConnectCalls(t *testing.T) {
 
 // TestNextPeriodConnectsAfterTheRelease: a release that runs late — its
 // period's Connect call slow to return — does not stop the next period's
-// connection process: the next period's Connect call waits for it
-// (review II, R2-P6-bound-2104, stale release after the next period).
+// connection process: the next period's Connect call waits for it.
 func TestNextPeriodConnectsAfterTheRelease(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -242,8 +239,7 @@ func TestNextPeriodConnectsAfterTheRelease(t *testing.T) {
 // TestRecordOfAClosedPeerIsDropped: the record of a peer the manager
 // created goes once the set no longer holds the node's address (the set
 // closed the peer), and a replaced peer's open period is ended — neither
-// keeps the old peer or its context until the node is bound again
-// (review II, R2-P6-bound-2104, record lifetime and replaced peer).
+// keeps the old peer or its context until the node is bound again.
 func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 	t.Parallel()
 	created := func(h *harness, addr exchange.PeerAddress) *createdPeer {

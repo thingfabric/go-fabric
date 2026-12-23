@@ -33,13 +33,12 @@ func (d *noACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p 
 	return InvokeResult{Path: p, Status: contract.StatusSuccess}
 }
 
-// TestDispatcherWithoutACLCheckerDenies (review II, R2-P6-sec-0560, owner
-// decision 136): a Dispatcher without an [ACLChecker] denies a CASE
-// subject's read, write and invoke — UNSUPPORTED_ACCESS, nothing run — as
-// the group path and [AuthorityAt] already did; matter.js judges every
-// peer's request by an access control that grants nothing without an
-// entry (fable-6a-w3 H6). A PASE session keeps its implicit grant. "No
-// ACL" is endpoint.UnenforcedACL's, a checker that grants.
+// TestDispatcherWithoutACLCheckerDenies: a Dispatcher without an
+// [ACLChecker] denies a CASE subject's read, write and invoke —
+// UNSUPPORTED_ACCESS, nothing run — as the group path and [AuthorityAt]
+// already did; matter.js judges every peer's request by an access control
+// that grants nothing without an entry. A PASE session keeps its implicit
+// grant. "No ACL" is endpoint.UnenforcedACL's, a checker that grants.
 func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	t.Parallel()
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true})
@@ -67,7 +66,7 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 		t.Errorf("a denied subject ran %d writes, %d invokes, %d reads", d.writes, d.invokes, d.reads)
 	}
 	// Events: an authorizer without a Checker denies as the dispatcher
-	// does (Fable's read of sub round 1, B-1); PASE keeps its grant.
+	// does; PASE keeps its grant.
 	ev := []EventReport{{Path: ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: 1}}
 	noChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}}
 	if noChecker.Allows(caseCtx, 0, 0x0028) {
@@ -100,8 +99,8 @@ func (*noResponseDispatcher) Invoke(_ context.Context, subject contract.Subject,
 	return InvokeResult{Path: p, Status: contract.StatusSuccess, Response: NoResponse{}}
 }
 
-// TestNoResponseLeavesTheCommandOut (review II, R2-P6-fsm-1001): a command
-// whose handler answers [NoResponse] has no entry in the InvokeResponse.
+// TestNoResponseLeavesTheCommandOut: a command whose handler answers
+// [NoResponse] has no entry in the InvokeResponse.
 func TestNoResponseLeavesTheCommandOut(t *testing.T) {
 	t.Parallel()
 	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x0031, Command: 0x06}
@@ -123,9 +122,9 @@ func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject
 	return []InvokeResult{{Path: a, Status: contract.StatusSuccess, Response: NoResponse{}}, {Path: b, Status: contract.StatusSuccess}}
 }
 
-// TestWildcardNoResponseLeavesTheCommandOut (Fable's read of sub round 1,
-// C-1): a wildcard-endpoint command whose handler answers [NoResponse] at
-// an endpoint has no entry there — not a CommandDataIB of the sentinel.
+// TestWildcardNoResponseLeavesTheCommandOut: a wildcard-endpoint command
+// whose handler answers [NoResponse] at an endpoint has no entry there —
+// not a CommandDataIB of the sentinel.
 func TestWildcardNoResponseLeavesTheCommandOut(t *testing.T) {
 	t.Parallel()
 	cmd := WildcardCommandPath{Cluster: 0x0031, Command: 0x06}

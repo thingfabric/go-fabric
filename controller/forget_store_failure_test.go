@@ -29,11 +29,11 @@ func refuseErase(t *testing.T, db *sql.DB) (lift func()) {
 	}
 }
 
-// TestForgetReportsAStoreThatKeptTheNode (review II): a Forget whose
-// erase of the node's rows fails returns the store's error and keeps the
-// node in the registry, so a later Forget retries it. Before, the failure
-// was logged and Forget succeeded with the node's rows still stored: the
-// node came back at the next start.
+// TestForgetReportsAStoreThatKeptTheNode: a Forget whose erase of the
+// node's rows fails returns the store's error and keeps the node in the
+// registry, so a later Forget retries it. Before, the failure was logged
+// and Forget succeeded with the node's rows still stored: the node came
+// back at the next start.
 func TestForgetReportsAStoreThatKeptTheNode(t *testing.T) {
 	t.Parallel()
 	var cfg controller.Config
@@ -59,12 +59,11 @@ func TestForgetReportsAStoreThatKeptTheNode(t *testing.T) {
 	}
 }
 
-// TestOwnNodeRetiredAgainAfterAFailedForget (review II, R2-P1-ctl-03 part
-// b): a start whose Forget of the former own node fails keeps the
-// own-node record, and the controller starts all the same; the next start
-// retires the node. Before, the record was deleted after the failure was
-// logged — Forget reported success with the rows still stored — and the
-// node stayed for good.
+// TestOwnNodeRetiredAgainAfterAFailedForget: a start whose Forget of the
+// former own node fails keeps the own-node record, and the controller
+// starts all the same; the next start retires the node. Before, the
+// record was deleted after the failure was logged — Forget reported
+// success with the rows still stored — and the node stayed for good.
 func TestOwnNodeRetiredAgainAfterAFailedForget(t *testing.T) {
 	t.Parallel()
 	var cfg controller.Config

@@ -13,11 +13,11 @@ import (
 )
 
 // The check of a controller's written value against the definition, which
-// the dispatcher makes before any server runs (owner decision 64): what
-// matter.js validates when the written value enters the behavior's state
-// (packages/node/src/behavior/state/managed/values/StructManager.ts:278-298
-// at effbe2151, the model's ValueValidator), for every server whose cluster has
-// a generated definition, the hand-written ones included.
+// the dispatcher makes before any server runs: what matter.js validates when
+// the written value enters the behavior's state
+// (packages/node/src/behavior/state/managed/values/StructManager.ts:278-298 at
+// effbe2151, the model's ValueValidator), for every server whose cluster has a
+// generated definition, the hand-written ones included.
 
 // DefinitionFormer is implemented by a hand-written Go type that carries a
 // definition struct but cannot say, field by field, whether an optional
@@ -33,8 +33,7 @@ type DefinitionFormer interface {
 // definitionField returns the Go field of the struct value rv that holds
 // the definition field name, by the generated name; the zero Value when
 // rv's type has none. A value the checks read is the generated struct, or
-// the generated form a [DefinitionFormer] gives (owner decision of
-// 2026-12-10, review finding #39, ADR 0013 amendment).
+// the generated form a [DefinitionFormer] gives (ADR 0013 amendment).
 func definitionField(rv reflect.Value, name string) reflect.Value {
 	return rv.FieldByName(goFieldName(name))
 }

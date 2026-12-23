@@ -93,9 +93,8 @@ type central struct {
 	// work counts the goroutines the signal loop starts for a connection —
 	// a C2 delivery (deliver) and the Disconnect of a peripheral past
 	// maxC2Queue (enqueue); Close waits for them once the loop returned,
-	// so no subscriber runs after Close (review #16, the form of
-	// ble/esphome's Central.wg). Only the loop adds, so every Go happens
-	// before Close's Wait.
+	// so no subscriber runs after Close. Only the loop adds, so every Go
+	// happens before Close's Wait.
 	work sync.WaitGroup
 
 	// mu guards the fields below.
@@ -143,7 +142,7 @@ func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath) (*central, 
 			c.learnAddress(path, props)
 		}
 	}
-	// The signal loop lives until Close, past the constructor's ctx (WB-24a).
+	// The signal loop lives until Close, past the constructor's ctx.
 	go c.dispatch() //nolint:contextcheck // the loop outlives NewCentral's ctx; each disconnect runs on a fresh bounded one
 	return c, nil
 }
@@ -225,8 +224,7 @@ func (c *central) learnAddress(path dbus.ObjectPath, props map[string]dbus.Varia
 
 // forgetDeviceLocked drops what the central keeps of a device object
 // BlueZ removed: its address and its last advertisement, which a later
-// discovery callback is no longer handed (review II, R2-P3-ble-04). The
-// caller holds c.mu.
+// discovery callback is no longer handed. The caller holds c.mu.
 func (c *central) forgetDeviceLocked(path dbus.ObjectPath) {
 	addr, ok := c.addresses[path]
 	if !ok {
@@ -508,8 +506,7 @@ func (c *central) devicePath(address string) dbus.ObjectPath {
 func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	path := c.devicePath(p.Address)
 	// The path is reserved before the bus call, so a second Connect for
-	// the same peripheral is refused while the first one connects
-	// (review II, R2-P6-conc-2016).
+	// the same peripheral is refused while the first one connects.
 	c.mu.Lock()
 	closed := c.closed
 	_, connecting := c.connecting[path]
@@ -536,9 +533,8 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 	if err != nil && dbusName(err) != "org.bluez.Error.AlreadyConnected" {
 		// A Connect that ended without BlueZ's answer — the timeout, the
 		// caller's context, the bus daemon giving up — may still be
-		// carried out: the device is dropped as after a failed interview
-		// (review II, R2-P6-err-2017). A refusal BlueZ answered connected
-		// nothing.
+		// carried out: the device is dropped as after a failed interview. A
+		// refusal BlueZ answered connected nothing.
 		if name := dbusName(err); name == "" || name == "org.freedesktop.DBus.Error.NoReply" {
 			c.disconnectDevice(ctx, path)
 		}
@@ -766,7 +762,7 @@ func (k *connection) ATTMTUExchanged() <-chan struct{} { return k.mtuExchanged }
 // operations: the BTP session writes under a context that is never
 // cancelled (controller/ble/channel.go), so a WriteValue BlueZ never
 // answers would block its send path for good. An overrun is a lost link:
-// it wraps btp.ErrDisconnected and the session closes (W4-ctlint-04).
+// it wraps btp.ErrDisconnected and the session closes.
 func (k *connection) WriteC1(ctx context.Context, data []byte) error {
 	if k.isGone() {
 		return fmt.Errorf("bluez: write C1: %w", btp.ErrDisconnected)
@@ -899,7 +895,7 @@ func (k *connection) markGone() {
 // maxC2Queue bounds the C2 values queued for a subscriber: a peripheral
 // keeps at most the receive window the session announced unacknowledged,
 // and no window is larger than btp.MaximumWindowSize, so a queue past it
-// is a peripheral that ignores the window (review II, R2-P6-bound-2005).
+// is a peripheral that ignores the window.
 const maxC2Queue = btp.MaximumWindowSize
 
 // enqueue hands a C2 value to the delivery goroutine, starting it. A

@@ -112,12 +112,12 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 	return k.srv.Set(context.Background(), hepa.AttrCondition, c+1)
 }
 
-// TestWriteCommitNamesTheSiblingItsSinkMoves (review II, Fable read
-// 5b-write F1): a sibling the Sink sets inside a controller's write is
-// part of the write's commit — named beside the written attribute — and
-// the server's version advances once for the write, not once per Set.
-// matter.js advances a datasource's version once per transaction for every
-// field it noted (Datasource.ts:1672-1673, :1692-1700 at effbe2151).
+// TestWriteCommitNamesTheSiblingItsSinkMoves: a sibling the Sink sets
+// inside a controller's write is part of the write's commit — named beside
+// the written attribute — and the server's version advances once for the
+// write, not once per Set. matter.js advances a datasource's version once
+// per transaction for every field it noted (Datasource.ts:1672-1673,
+// :1692-1700 at effbe2151).
 func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 	t.Parallel()
 	sk := &siblingSink{}
@@ -148,10 +148,9 @@ func (k *panickingSiblingSink) MatterWriteAttribute(_ context.Context, attrID da
 	panic("sink fails after it moved a sibling")
 }
 
-// TestWriteCommitSettlesWhenTheSinkPanics (review II, Fable read
-// 5b-write T3): a Sink that sets a sibling and then panics leaves the
-// sibling changed — the version advances once and the change listener
-// is told before the panic goes on.
+// TestWriteCommitSettlesWhenTheSinkPanics: a Sink that sets a sibling
+// and then panics leaves the sibling changed — the version advances
+// once and the change listener is told before the panic goes on.
 func TestWriteCommitSettlesWhenTheSinkPanics(t *testing.T) {
 	t.Parallel()
 	sk := &panickingSiblingSink{}

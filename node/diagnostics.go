@@ -54,7 +54,7 @@ func (n *Node) OnDiagnosticEventAsync(fn func(ctx context.Context, e DiagnosticE
 		return func() {}
 	}
 	// Through queued, which contains a panic as every queued host
-	// callback's (review II, R2-P6-err-2410).
+	// callback's.
 	return n.diagRing.Observe(func(ctx context.Context, e DiagnosticEvent) {
 		ctx = hostcall.Enter(ctx)
 		n.queued("diagnostic_event", func() { fn(ctx, e) })

@@ -350,7 +350,7 @@ func (oneFabricGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, e
 	return []store.FabricRecord{{FabricIndex: 1}}, nil
 }
 
-// TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne (R2-P6-par-0404): a
+// TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne: a
 // wildcard-endpoint command — every group command's shape — ends the
 // validity of the endpoint's current scene as the same command on a
 // concrete path does, for a server that does not invalidate itself.

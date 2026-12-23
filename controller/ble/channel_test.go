@@ -348,7 +348,7 @@ func TestCloseDetachesTheC2Handler(t *testing.T) {
 // the disconnect without awaiting them
 // (packages/nodejs-ble/src/NobleBleChannel.ts:790-807 at effbe2151), so
 // the channel reports its loss and a send in that window reads as
-// channel loss, not as a bare BTP flow error (review II, R2-P1-sec-05).
+// channel loss, not as a bare BTP flow error.
 func TestSessionCloseEndsTheChannelBeforeTheGATTRelease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clock := clocktest.New(time.Unix(0, 0))

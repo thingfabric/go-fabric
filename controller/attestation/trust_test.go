@@ -82,10 +82,9 @@ func TestTrustModes(t *testing.T) {
 	}
 }
 
-// TestTrustRefusesAnUnsetOrUnknownMode (K10, review findings 5 and 145):
-// the zero TrustMode and a value out of range are an error and no store —
-// never the test roots, never the Unchecked store — and ParseTrustMode
-// names no zero mode.
+// TestTrustRefusesAnUnsetOrUnknownMode: the zero TrustMode and a value
+// out of range are an error and no store — never the test roots, never
+// the Unchecked store — and ParseTrustMode names no zero mode.
 func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
 	t.Parallel()
 	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
@@ -124,10 +123,10 @@ func (*errRevoker) IsRevoked(_ context.Context, _, _, _ []byte) (bool, error) {
 
 var errLookup = errors.New("lookup failed")
 
-// TestLayeredRevocationAsksEveryLayer holds R2-C2-sec-1802: a Layered asks
-// every layer — a nested Layered without a revoker,
-// a snapshot that is itself Layered, a second revoker behind a first that
-// says "not revoked" — and a failed lookup in any layer is the answer.
+// TestLayeredRevocationAsksEveryLayer: a Layered asks every layer — a
+// nested Layered without a revoker, a snapshot that is itself Layered, a
+// second revoker behind a first that says "not revoked" — and a failed
+// lookup in any layer is the answer.
 func TestLayeredRevocationAsksEveryLayer(t *testing.T) {
 	snap := &attestation.StaticStore{}
 	cases := []struct {
@@ -155,7 +154,7 @@ func TestLayeredRevocationAsksEveryLayer(t *testing.T) {
 		})
 	}
 	// An ended context is never "not revoked": not from a layer that
-	// checks nothing, not from a composition of such layers (E7).
+	// checks nothing, not from a composition of such layers.
 	t.Run("ended context", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()

@@ -39,10 +39,10 @@ func (e *reachHoldA2) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumb
 	e.mu.Unlock()
 }
 
-// TestBridgedReachableLastEventIsTheFinalValue (review II, R4-conc-4156):
-// two SetReachable calls that interleave — the second runs while the
-// first's event is on its way — leave the event log ending on the value
-// the attribute holds: the compare, the bump and the emit are one step.
+// TestBridgedReachableLastEventIsTheFinalValue: two SetReachable calls
+// that interleave — the second runs while the first's event is on its way
+// — leave the event log ending on the value the attribute holds: the
+// compare, the bump and the emit are one step.
 func TestBridgedReachableLastEventIsTheFinalValue(t *testing.T) {
 	t.Parallel()
 	cfg := validBridgedConfig()

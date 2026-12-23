@@ -109,13 +109,12 @@ type suggestions struct {
 	timer clock.Timer
 	// timerCtx is the context the timer re-evaluates under: the values of
 	// the re-evaluation that armed it, entered with its origin kept
-	// (hostcall.Enter, concept v15 A15) — a
-	// controller's suggestion command's, the host's handler context among
-	// them (node.Config.HandlerContext, issue 810), so a suggestion that
-	// takes effect later does not reach the Sink context-less; a host
-	// setter's entered context for one it scheduled, ReevaluateSuggestions'
-	// included; the no-request context for the one the first or a
-	// reassembling SetEndpoint scheduled.
+	// (hostcall.Enter) — a controller's suggestion command's, the host's
+	// handler context among them (node.Config.HandlerContext, issue 810),
+	// so a suggestion that takes effect later does not reach the Sink
+	// context-less; a host setter's entered context for one it scheduled,
+	// ReevaluateSuggestions' included; the no-request context for the one
+	// the first or a reassembling SetEndpoint scheduled.
 	timerCtx context.Context
 	// pending marks a re-evaluation scheduled (scheduleSuggestionReevaluation)
 	// that has not started: a re-evaluation already running read the Matter
@@ -377,7 +376,7 @@ func (s *ThermostatServer) readSuggestionLocked(attrID datatype.AttributeID) (an
 func cloneSuggestions(in []tdef.ThermostatSuggestionStruct) []tdef.ThermostatSuggestionStruct {
 	out := make([]tdef.ThermostatSuggestionStruct, len(in))
 	for i := range in {
-		out[i] = in[i].Clone() // the generated deep copy (decision 142)
+		out[i] = in[i].Clone() // the generated deep copy
 	}
 	return out
 }

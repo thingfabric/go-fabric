@@ -102,11 +102,11 @@ func split(subject, modulePath string) change {
 // module t: a symbol — a method as Type.Method — qualified by its
 // package's name, the last element of its path (the root package's name
 // for "."), so that a line naming node.Options does not announce a break
-// of onoff.Options (R2-P6-sup-2802); by the package's repository path
-// instead where another public package carries the same name (t.Shared),
-// so that a line naming cluster/spec/onoff.Options does not announce
-// cluster/onoff.Options, nor Server.Close any package's (R2-C2-sup-2801);
-// a removed package by its repository-relative path.
+// of onoff.Options; by the package's repository path instead where
+// another public package carries the same name (t.Shared), so that a line
+// naming cluster/spec/onoff.Options does not announce
+// cluster/onoff.Options, nor Server.Close any package's; a removed
+// package by its repository-relative path.
 func qualify(c change, t target) change {
 	repoPath := c.Package
 	if t.Dir != "." {
@@ -161,7 +161,7 @@ func isExcluded(pkg string) bool {
 // same; base is the tag's name (v0.10.3, ble/esphome/v0.10.3), the
 // heading its version. A changelog without [Unreleased] or without base's
 // heading is an error: reading on to the end of the file would count every
-// older release's lines as an announcement (R2-P6-sup-2801).
+// older release's lines as an announcement.
 func unreleased(changelog, base string) (string, error) {
 	_, rest, ok := strings.Cut(changelog, "## [Unreleased]")
 	if !ok {

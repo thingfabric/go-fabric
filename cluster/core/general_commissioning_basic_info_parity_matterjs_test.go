@@ -18,7 +18,7 @@ import (
 // (initialize): FailSafeExpiryLengthSeconds is 60 and
 // MaxCumulativeFailsafeSeconds 900 where the configuration leaves them
 // unset, and every other value is served as set — no floor, no raise
-// (review K7, finding 117; it was 900 for every value below 900).
+// (it was 900 for every value below 900).
 func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

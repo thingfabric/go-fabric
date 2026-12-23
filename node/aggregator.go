@@ -45,17 +45,16 @@ var (
 	ErrNoStableKey = errors.New("node: endpoint without a StableKey")
 	// ErrDuplicateKey: an endpoint with the key of one already added, in
 	// any partition, or with a key — its own or a part's — that another
-	// endpoint serves, itself or as a part (decision 580), or whose tree
-	// holds one key twice (decision 617; review II, R4-api-4790). In a [Batch]
-	// such a collision is judged against the batch's end state and the
-	// error arrives from [Partition.Batch], not from the call (decisions
-	// 582, 585) — but a [Batch.Add] of a key the batch already holds an
-	// Add of is refused at the call (review II, R4-doc-4705).
+	// endpoint serves, itself or as a part, or whose tree holds one key twice.
+	// In a [Batch] such a collision is judged against the batch's end state
+	// and the error arrives from [Partition.Batch], not from the call — but a
+	// [Batch.Add] of a key the batch already holds an Add of is refused at the
+	// call.
 	ErrDuplicateKey = errors.New("node: an endpoint with this StableKey is already added")
 	// ErrUnknownKey: no endpoint with this key is added (to the partition
-	// asked), or a Forget of a part key another endpoint serves (decision
-	// 567; in a [Batch] judged against its end state and returned from
-	// [Partition.Batch], decision 585).
+	// asked), or a Forget of a part key another endpoint serves (in a
+	// [Batch] judged against its end state and returned from
+	// [Partition.Batch]).
 	ErrUnknownKey = errors.New("node: no endpoint with this StableKey")
 	// ErrKeyMismatch: a replacement whose StableKey is not the key of the
 	// endpoint it replaces.
@@ -68,7 +67,7 @@ var (
 	ErrPartitionNotEmpty = errors.New("node: the partition still holds endpoints")
 	// ErrBatchDone: a call on a [Batch] after its fn returned. A Batch is
 	// valid only during the fn of [Partition.Batch] (or
-	// [Aggregator.Batch]); a later call changes nothing (decision 585).
+	// [Aggregator.Batch]); a later call changes nothing.
 	ErrBatchDone = errors.New("node: the batch's fn has returned")
 )
 
@@ -83,7 +82,7 @@ var (
 // state: a device whose key the set holds or another endpoint serves, or
 // a Forget of a part key another endpoint serves, is refused only when
 // the collision is still there once the batch's calls ran, whatever their
-// order ([Batch], decisions 582, 585).
+// order ([Batch]).
 //
 // Each stable key keeps its endpoint number: [Aggregator.Remove] reserves
 // it for the key's return, and only [Aggregator.Forget] (or
@@ -137,15 +136,15 @@ type Aggregator struct {
 	// aggregator.reassemblies metric counts beside it).
 	reassemblies atomic.Int64
 	// behind records that the last reassembly failed: the node serves a
-	// topology older than the set (issue #633, decision 718). Written
-	// under reassembleMu — set by a failure, cleared by a success, whose
-	// snapshot is taken after every change before it — and read by the
-	// next Batch, which reassembles while it is set (reassembleIfBehind).
+	// topology older than the set (issue #633). Written under reassembleMu
+	// — set by a failure, cleared by a success, whose snapshot is taken
+	// after every change before it — and read by the next Batch, which
+	// reassembles while it is set (reassembleIfBehind).
 	behind atomic.Bool
 	// leftDetach and leftErase are the unbinding and the erasures of the
 	// batches whose reassembly failed: their devices are still served,
-	// so they wait for a reassembly that succeeds, the next Batch's
-	// (decision 722). a.mu guards both.
+	// so they wait for a reassembly that succeeds, the next Batch's. a.mu
+	// guards both.
 	leftDetach []func()
 	leftErase  []reservationOp
 	// afterFailedReassembly, when set, runs in a batch whose reassembly
@@ -167,8 +166,8 @@ type Aggregator struct {
 	// staged is what the last assembled snapshot makes of instances,
 	// touched and retired. It applies once the bridge serves that
 	// snapshot's topology ([Aggregator.applyStagedLocked]) and never for
-	// one the bridge refused: a refused topology changes no node state
-	// (review II, P10F-fsm-6405). a.mu guards it.
+	// one the bridge refused: a refused topology changes no node state.
+	// a.mu guards it.
 	staged *stagedSnapshot
 	// idx is the index of the set's keys ([setIndex]); nil until a lookup
 	// builds it. a.mu guards it and indexBuilds, the times it was built
@@ -198,9 +197,8 @@ type stagedSnapshot struct {
 // previous assembly's verdict. After a reassembly returned (settled
 // false) a mismatch is left for that hook: a concurrent
 // Bridge().Reassemble may have staged a snapshot the bridge is about to
-// take (review II, P10F-fsm-6405). A write of a key's place since that
-// snapshot read the set stays recorded for the next one; a scope
-// retired again since stays retired.
+// take. A write of a key's place since that snapshot read the set stays
+// recorded for the next one; a scope retired again since stays retired.
 func (a *Aggregator) applyStagedLocked(served *endpoint.Topology, settled bool) {
 	st := a.staged
 	if st == nil {
@@ -228,8 +226,8 @@ func (a *Aggregator) applyStagedLocked(served *endpoint.Topology, settled bool) 
 // servedInstance is the [endpoint.Spec.Instance] the node hands the
 // assembler for a key: a new one whenever a new instance is put behind
 // the key, so the assembler gives its clusters new DataVersions and the
-// bridge announces it (issue #589, decisions 592, 595). Compared by
-// pointer; ep is the endpoint it was made for.
+// bridge announces it (issue #589). Compared by pointer; ep is the
+// endpoint it was made for.
 type servedInstance struct{ ep Endpoint }
 
 // partition is one snapshot scope of the set: its endpoints in insertion
@@ -352,7 +350,7 @@ func (a *Aggregator) findLocked(key string) (part *partition, idx int) {
 // unbinding and erasures that batch left then run as an empty
 // [Partition.Batch] of the default partition runs them; the store's or
 // the reassembly's error of that work is returned, wrapped, the
-// partition retired all the same (decisions 718, 722, 725).
+// partition retired all the same.
 func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 	scope := scopeOf(name)
 	if scope == Scope {
@@ -387,8 +385,8 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 		return err
 	}
 	// The work a batch whose reassembly failed left runs now that one
-	// succeeded (decision 722), through a batch, so an erasure holds back
-	// what it reaches as the batch that made the Forget would have.
+	// succeeded, through a batch, so an erasure holds back what it reaches
+	// as the batch that made the Forget would have.
 	a.mu.Lock()
 	left := len(a.leftDetach) > 0 || len(a.leftErase) > 0
 	a.mu.Unlock()
@@ -397,8 +395,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 	}
 	err := a.Partition(Scope).Batch(ctx, func(*Batch) error { return nil })
 	// The retirement stands: what failed is the work left, its parts
-	// returned plain — a [*BatchError] is a batch's result alone
-	// (decision 725).
+	// returned plain — a [*BatchError] is a batch's result alone.
 	if be, ok := errors.AsType[*BatchError](err); ok {
 		err = errors.Join(be.Store, be.Reassembly)
 	}
@@ -430,27 +427,24 @@ func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
 // attribute but the changes-omitted ones is reported to the running
 // subscriptions, as matter.js
 // announces a re-added endpoint (Datasource.ts:763, ProtocolService.ts:
-// 290-296 at effbe2151; issue #589, decision 592). What a controller wrote
-// under the key — the NodeLabel, the scene table, the Binding, a running
-// Identify — and the ConfigurationVersion stay with the key, and ep
-// serves them (decision 594); raising the ConfigurationVersion stays the
-// host's call ([Aggregator.IncreaseConfigurationVersions]). An invoke the
-// old endpoint is handling at the swap completes on it and is answered;
-// the announce of ep follows the swap (decision 593). It mirrors matter.js replacing
-// a part: `close()` keeps the endpoint's number reservation
-// (endpoint/Endpoint.ts:998-1007, ServerEndpointInitializer.ts:67-69,
-// where `delete()` would erase it, endpoint/Endpoint.ts:961-966, at
-// effbe2151) and the new endpoint with the same id is assigned it
-// (ServerEndpointInitializer.ts:34-42).
-// A replacement that fails validation ([ErrKeyMismatch],
-// [ErrPolicyMismatch], a part key another endpoint serves:
-// [ErrDuplicateKey], …) changes nothing. A replacement the
-// specification level withholds (ep's report lists withheld elements)
-// takes the endpoint off the wire as [Aggregator.Remove] does — the key
-// keeps its endpoint number, and its parts theirs — records ep as
-// withheld in [Node.Surface], and returns the *surface.WithheldError; an
-// Add of a declaration the level serves gets the number back.
-// It acts on the default partition.
+// 290-296 at effbe2151; issue #589). What a controller wrote under the key — the
+// NodeLabel, the scene table, the Binding, a running Identify — and the
+// ConfigurationVersion stay with the key, and ep serves them; raising the
+// ConfigurationVersion stays the host's call
+// ([Aggregator.IncreaseConfigurationVersions]). An invoke the old endpoint is
+// handling at the swap completes on it and is answered; the announce of ep follows
+// the swap. It mirrors matter.js replacing a part: `close()` keeps the endpoint's
+// number reservation (endpoint/Endpoint.ts:998-1007,
+// ServerEndpointInitializer.ts:67-69, where `delete()` would erase it,
+// endpoint/Endpoint.ts:961-966, at effbe2151) and the new endpoint with the same id
+// is assigned it (ServerEndpointInitializer.ts:34-42). A replacement that fails
+// validation ([ErrKeyMismatch], [ErrPolicyMismatch], a part key another endpoint
+// serves: [ErrDuplicateKey], …) changes nothing. A replacement the specification
+// level withholds (ep's report lists withheld elements) takes the endpoint off the
+// wire as [Aggregator.Remove] does — the key keeps its endpoint number, and its
+// parts theirs — records ep as withheld in [Node.Surface], and returns the
+// *surface.WithheldError; an Add of a declaration the level serves gets the number
+// back. It acts on the default partition.
 func (a *Aggregator) Replace(ctx context.Context, key device.SourceKey, ep Endpoint) error {
 	return a.Partition(Scope).Replace(ctx, key, ep)
 }
@@ -535,43 +529,36 @@ func (p *Partition) Endpoints() []Endpoint {
 // call validates and applies its change at once and returns its own error,
 // and [Partition.Batch] reassembles after fn returns.
 //
-// A batch is judged against its end state (decisions 582, 585): a call
-// that collides with a key another endpoint serves is not refused at the
-// call. It returns nil, and the change is held until fn returned; then
-// the held calls are judged against the set fn left, one at a time: the
-// first that applies — a Forget before a take — until none applies, and
-// what still collides then is refused. The calls held are:
+// A batch is judged against its end state: a call that collides with a
+// key another endpoint serves is not refused at the call. It returns
+// nil, and the change is held until fn returned; then the held calls are
+// judged against the set fn left, one at a time: the first that applies
+// — a Forget before a take — until none applies, and what still collides
+// then is refused. The calls held are:
 //
 //   - an Add of a key the set holds, or an Add or a Replace whose device —
 //     its own key or a part key — another endpoint serves: applied if no
 //     other endpoint serves any of its keys any more, refused with
-//     [ErrDuplicateKey] otherwise (decisions 580, 584). A UniqueID another
-//     endpoint has is judged as a key is, and refused with
-//     [endpoint.ErrUniqueIDShared];
+//     [ErrDuplicateKey] otherwise. A UniqueID another endpoint has is
+//     judged as a key is, and refused with [endpoint.ErrUniqueIDShared];
 //   - a Forget of a part key another endpoint serves: applied if no other
-//     endpoint serves it any more, refused with [ErrUnknownKey] otherwise
-//     (decision 567).
+//     endpoint serves it any more, refused with [ErrUnknownKey]
+//     otherwise.
 //
 // The device of a held Add or Replace is judged as it is then — a part
 // added to it during fn counts. So is the device of an Add or a Replace
 // applied at the call: one that gained during fn a part whose key another
 // endpoint serves is refused with [ErrDuplicateKey] and undone — an Add
 // leaves the set, a Replace puts the replaced endpoint back — so the
-// batch never assembles two Specs under one key (decision 585). Every
-// error of a held call arrives in the result of [Partition.Batch], in
+// batch never assembles two Specs under one key. Every error of a held call arrives in the result of [Partition.Batch], in
 // [BatchError.Calls] under the call: those refusals, and what the applied call itself returns ([ErrReservedKey],
-// [ErrPolicyMismatch], the refusal of a server that needs the node's
-// Matter time, a *surface.WithheldError, a device's attach error). So a batch that takes a key — or forgets a part key — and
-// removes or forgets the endpoint serving it gives the same outcome in
-// either call order. A Forget of a key that a device the batch added
-// serves as a part is not refused for it: the device keeps the key and
-// starts new with it, before or after the Forget (fable-diff-g5g N2). A
-// held change takes part in the batch's reassembly like any other. A
-// later Replace, Remove or Forget of a key the batch's partition holds
-// acts on the partition's endpoint, and a held Add of that key stays
-// held; of a key another partition holds, it is [ErrUnknownKey] and the
-// held Add stays; of a key no partition holds, it acts on the held Add: a
-// Replace replaces it, a Remove or Forget drops it.
+// [ErrPolicyMismatch], the refusal of a server that needs the node's Matter time, a *surface.WithheldError, a device's
+// attach error). So a batch that takes a key — or forgets a part key — and removes or forgets the endpoint serving it gives
+// the same outcome in either call order. A Forget of a key that a device the batch added serves as a part is not refused for
+// it: the device keeps the key and starts new with it, before or after the Forget. A held change takes part in the batch's
+// reassembly like any other. A later Replace, Remove or Forget of a key the batch's partition holds acts on the partition's
+// endpoint, and a held Add of that key stays held; of a key another partition holds, it is [ErrUnknownKey] and the held Add
+// stays; of a key no partition holds, it acts on the held Add: a Replace replaces it, a Remove or Forget drops it.
 //
 // A Batch is valid only during fn: a call after fn returned is refused
 // with [ErrBatchDone] and changes nothing.
@@ -590,12 +577,11 @@ type Batch struct {
 	ops []reservationOp
 	// pending are the Add, Replace and Forget calls that collided at the
 	// call with a key another endpoint served: judged after fn against
-	// the batch's end state, in call order (decisions 582, 585).
+	// the batch's end state, in call order.
 	pending []pendingCall
 	// taken are the Adds and Replaces the batch applied, at the call or
 	// at commit, in that order: judged again at the end of commitPending,
-	// as a part added to the device during fn may collide (decision 585,
-	// fable-diff-g5g N1).
+	// as a part added to the device during fn may collide.
 	taken []takenCall
 	// seq numbers the batch's Add, Replace and Forget calls in call
 	// order, so a call judged after fn still knows which calls came
@@ -661,9 +647,8 @@ type takenCall struct {
 // served at the call; see [Batch]) are judged against the set fn left:
 // each one is applied, or refused — an Add or a Replace with
 // [ErrDuplicateKey] when another endpoint still serves one of its keys,
-// a Forget with [ErrUnknownKey] (decisions 582, 585). Before [Node.Start]
-// a batch only changes the set. The [Batch] is valid only during fn
-// ([ErrBatchDone]).
+// a Forget with [ErrUnknownKey]. Before [Node.Start] a batch only changes
+// the set. The [Batch] is valid only during fn ([ErrBatchDone]).
 //
 // The result is nil, fn's error as it is when nothing failed after fn,
 // [ErrStopped] on a stopped node, or a [*BatchError]: fn's error, the
@@ -684,30 +669,23 @@ type takenCall struct {
 // endpoint serves ([ErrDuplicateKey], the take undone, see [Batch]) —
 // none of them applied, but for a held Replace whose declaration the
 // level withholds, which took the replaced endpoint off the wire
-// (decision 728) — and the store work of an applied call (an Add's
-// release, a Remove's reservation, a Forget's erasure). errors.Is finds
-// every sentinel through it (issue #616, decisions 719-721).
+// — and the store work of an applied call (an Add's release, a Remove's
+// reservation, a Forget's erasure). errors.Is finds every sentinel
+// through it (issue #616).
 //
 // A reassembly that fails leaves the topology before served
 // ([BatchError.Reassembly]): the devices the batch removed or replaced
-// stay bound and its erasures wait, since controllers still reach them
-// (decision 722). Each such erasure is recorded as a forget in progress
-// at once; the next batch reassembles, an empty one too, then unbinds and
-// erases what the failed one left; a repeated failure is that batch's
-// error. A deferred erasure is judged with the batch that runs it: it
-// spares what is served when it runs, as within one batch (decisions
-// 575, 729). [Node.Stop] unbinds and erases it once nothing is served, and
-// one that still cannot run — Stop, a crash, a store that refuses it —
-// is finished at the next [New] before the host adds anything (decision
-// 726). An erasure whose record cannot be written is its Forget's
-// [BatchCallError], applied: it still runs with the next batch; make the
-// Forget again only if the node may stop first. Until the next
-// reassembly succeeds a removed device is still bound, so an Add of the
-// same instance is refused at the call with [device.ErrAddedElsewhere];
-// the batch that refuses it heals when its reassembly succeeds and then
-// unbinds it, and an Add after that takes it (decision 727). So a batch that starts after a failed reassembly
-// returned serves the whole set, or returns why not (issue #633, decision
-// 718).
+// stay bound and its erasures wait, since controllers still reach them. Each such erasure is recorded as a
+// forget in progress at once; the next batch reassembles, an empty one too, then unbinds and erases what the
+// failed one left; a repeated failure is that batch's error. A deferred erasure is judged with the batch that
+// runs it: it spares what is served when it runs, as within one batch. [Node.Stop] unbinds and erases it once
+// nothing is served, and one that still cannot run — Stop, a crash, a store that refuses it — is finished at
+// the next [New] before the host adds anything. An erasure whose record cannot be written is its Forget's
+// [BatchCallError], applied: it still runs with the next batch; make the Forget again only if the node may
+// stop first. Until the next reassembly succeeds a removed device is still bound, so an Add of the same
+// instance is refused at the call with [device.ErrAddedElsewhere]; the batch that refuses it heals when its
+// reassembly succeeds and then unbinds it, and an Add after that takes it. So a batch that starts after a
+// failed reassembly returned serves the whole set, or returns why not (issue #633).
 //
 // A batch is not a transaction: an Add or Remove from another goroutine
 // during fn reassembles on its own, and that assembly shows the changes
@@ -732,20 +710,18 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 	// number — but a forgotten key's erasure last: the reassembly takes
 	// its endpoint off the wire and the device is unbound before what is
 	// stored under its keys is erased, so no write a controller or the
-	// host makes in between stores under an erased key again (review II,
-	// R2-P6-conc-2405, N-finp-3). A key forgotten and added again in the
-	// batch is held out of the first reassembly and served by a second
-	// one, after the erasure, so it starts as a new device would — and so
-	// is every served endpoint, of any partition, whose own key or a part
-	// key the erasure reaches, however it came to serve it (review II,
-	// R2-C2-store-2401, R3-store-3702); the erasure leaves such an
-	// endpoint's records, so it is served again at the number it had
-	// (decision 560) — only a key the batch forgot and serves anew starts
-	// with a fresh one.
+	// host makes in between stores under an erased key again. A key
+	// forgotten and added again in the batch is held out of the first
+	// reassembly and served by a second one, after the erasure, so it
+	// starts as a new device would — and so is every served endpoint, of
+	// any partition, whose own key or a part key the erasure reaches,
+	// however it came to serve it; the erasure leaves such an endpoint's
+	// records, so it is served again at the number it had — only a key the
+	// batch forgot and serves anew starts with a fresh one.
 	pre, erase := splitErasures(b.ops)
 	// The unbinding and the erasures a batch whose reassembly failed left
-	// run with this batch's, before them (decision 722); their errors are
-	// no call's of this batch.
+	// run with this batch's, before them; their errors are no call's of
+	// this batch.
 	a := p.a
 	a.mu.Lock()
 	detach := slices.Concat(a.leftDetach, b.detach)
@@ -762,7 +738,7 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 	erase, served, cancel, keep := plan.run, plan.held, plan.cancel, plan.keep
 	storeErr = errors.Join(storeErr, findErr)
 	// A parked erasure whose judgement could not read the store stays
-	// parked, its forget in progress still recorded (decision 726).
+	// parked, its forget in progress still recorded.
 	defer a.park(plan.again)
 	var reErr error
 	var restore func() bool
@@ -774,7 +750,7 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 	default:
 		// No change, but the topology served may be behind the set: a
 		// failed reassembly is redone by the next batch, an empty one
-		// too (issue #633, decision 718).
+		// too (issue #633).
 		reErr = a.reassembleIfBehind(ctx)
 	}
 	if reErr != nil {
@@ -786,10 +762,9 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 		if left {
 			// The topology before stays served, with the endpoints the
 			// set no longer holds: their devices stay bound and the
-			// erasures wait for a reassembly that succeeds (decision
-			// 722). The held endpoints go back into the set unserved,
-			// so the topology is behind it whatever a concurrent
-			// reassembly installed meanwhile (F2).
+			// erasures wait for a reassembly that succeeds. The held endpoints go
+			// back into the set unserved, so the topology is behind it whatever a
+			// concurrent reassembly installed meanwhile.
 			if restore != nil && restore() {
 				a.markBehind()
 			}
@@ -816,12 +791,12 @@ func (p *Partition) Batch(ctx context.Context, fn func(b *Batch) error) error {
 // leave keeps detach and erase for the next batch after a failed
 // reassembly and reports whether it did: on a stopped node nothing is
 // served any more, so they run at once. Each erasure is first recorded
-// as a forget in progress, with keep (decision 568), so a Stop, a crash
-// or a store failure before it runs leaves it to the next New
-// ([Aggregator.finishForgets], decision 726); an erasure whose record
-// cannot be written is its Forget's error in calls (applied: it still
-// runs with the next batch; make the Forget again only if the node may
-// stop first), or returned when it is no call's.
+// as a forget in progress, with keep, so a Stop, a crash or a store
+// failure before it runs leaves it to the next New
+// ([Aggregator.finishForgets]); an erasure whose record cannot be
+// written is its Forget's error in calls (applied: it still runs with
+// the next batch; make the Forget again only if the node may stop
+// first), or returned when it is no call's.
 func (a *Aggregator) leave(ctx context.Context, detach []func(), erase []reservationOp, keep []string, calls *callErrors) (bool, error) {
 	a.mu.Lock()
 	closed := a.closed
@@ -846,7 +821,7 @@ func (a *Aggregator) leave(ctx context.Context, detach []func(), erase []reserva
 		// The run covers every key the record names, and servedInErasure
 		// judges them all (it reads tree): a reservation under key that
 		// grew since the call and is released before the run is erased
-		// all the same, not cleared with the record unerased (Fable R1).
+		// all the same, not cleared with the record unerased.
 		erase[i].tree = slices.DeleteFunc(slices.Clone(f.Keys), func(k string) bool { return k == erase[i].key })
 	}
 	a.mu.Lock()
@@ -908,9 +883,9 @@ func batchResult(fnErr error, calls *callErrors, storeErr, reErr error) error {
 
 // Add adds ep to the batch's partition; see [Aggregator.Add]. An Add of
 // a key the set holds, or of a device another endpoint serves a key of,
-// is held and judged once fn returned ([Batch], decisions 582, 585). A
-// second Add of a key whose Add the batch holds is refused at the call
-// with [ErrDuplicateKey] (review II, R4-doc-4705).
+// is held and judged once fn returned ([Batch]). A second Add of a key
+// whose Add the batch holds is refused at the call with
+// [ErrDuplicateKey].
 func (b *Batch) Add(ep Endpoint) error {
 	if b.isDone() {
 		return ErrBatchDone
@@ -940,7 +915,7 @@ func (b *Batch) Add(ep Endpoint) error {
 	}
 	// A key the set holds is judged at the end like a key another
 	// endpoint serves: a Remove or Forget of it in the batch, before or
-	// after, lets the device in (decision 585).
+	// after, lets the device in.
 	if p, _ := a.findLocked(key); p != nil || b.collidesLocked(entries, nil, -1) {
 		b.pending = append(b.pending, pendingCall{kind: heldAdd, seq: b.nextSeq(), origins: origins, key: key, ep: ep, entries: entries})
 		return nil
@@ -954,7 +929,7 @@ func (b *Batch) Add(ep Endpoint) error {
 func (b *Batch) addLocked(seq int, origins []callOrigin, key string, ep Endpoint, entries []surfaceEntry, read uint64) error {
 	a := b.a
 	// Withheld only once the set takes the key, and never for a key it
-	// serves (review II, R2-P6-store-2414).
+	// serves.
 	if err := a.n.recordWithheld(b.ctx, entries, a.servesLocked); err != nil {
 		return err
 	}
@@ -980,14 +955,11 @@ func (b *Batch) addLocked(seq int, origins []callOrigin, key string, ep Endpoint
 // judged once per commit against what the batch serves at its end: a
 // Remove and an Add of the key in one batch announce as a Replace does,
 // and a Replace the batch holds and refuses, or one by the endpoint the
-// key serves, announces nothing (issue #589, decisions 593, 595). A replacement with a part key another endpoint serves is
-// held and judged against the batch's end state: refused
-// ([ErrDuplicateKey], from [Partition.Batch]) and changing nothing when
-// another endpoint still serves the key once fn returned (decisions 580,
-// 582); the replaced endpoint's own parts are not another's. A Replace of
-// a key the set does not hold but the batch's Add holds replaces the held
-// device; of a key the set holds, it replaces the set's endpoint and a
-// held Add of the key stays held ([Batch], decision 585).
+// key serves, announces nothing (issue #589). A replacement with a part key another endpoint serves is held and judged
+// against the batch's end state: refused ([ErrDuplicateKey], from [Partition.Batch]) and changing nothing when another
+// endpoint still serves the key once fn returned; the replaced endpoint's own parts are not another's. A Replace of a key
+// the set does not hold but the batch's Add holds replaces the held device; of a key the set holds, it replaces the set's
+// endpoint and a held Add of the key stays held ([Batch]).
 func (b *Batch) Replace(key device.SourceKey, ep Endpoint) error {
 	if b.isDone() {
 		return ErrBatchDone
@@ -1075,14 +1047,14 @@ func (b *Batch) replaceLocked(seq int, origins []callOrigin, part *partition, i 
 }
 
 // replaceWithheldLocked is Replace by a declaration the specification
-// level withholds (decision 550, #585): the served endpoint at i is
-// dropped as [Batch.Remove] drops it — its number and its parts' kept for
-// the key's return — and the declaration recorded as withheld for
-// [Node.Surface], in one step. A key another endpoint serves, withheld or
-// not, never reaches it: [Batch.Replace] holds it and [Partition.Batch]
-// refuses it with [ErrDuplicateKey] while another endpoint serves the key
-// (decisions 580, 582; before, a withheld one refused here, review II,
-// R2-P6-store-2414). It returns the *surface.WithheldError; a.mu is held.
+// level withholds (#585): the served endpoint at i is dropped as
+// [Batch.Remove] drops it — its number and its parts' kept for the key's
+// return — and the declaration recorded as withheld for [Node.Surface],
+// in one step. A key another endpoint serves, withheld or not, never
+// reaches it: [Batch.Replace] holds it and [Partition.Batch] refuses it
+// with [ErrDuplicateKey] while another endpoint serves the key (before, a
+// withheld one refused here). It returns the *surface.WithheldError; a.mu
+// is held.
 func (b *Batch) replaceWithheldLocked(origins []callOrigin, part *partition, i int, key string, entries []surfaceEntry) error {
 	a := b.a
 	old := part.eps[i]
@@ -1111,7 +1083,7 @@ func withheldKeys(entries []surfaceEntry) []string {
 // its withheld record from [Node.Surface] and returns nil. A Remove of a
 // key the set holds removes the set's endpoint, and a held Add of the key
 // stays held; of a key only the batch's held Add holds, it drops that Add
-// ([Batch], decision 585).
+// ([Batch]).
 func (b *Batch) Remove(key device.SourceKey) error {
 	if key == nil {
 		return ErrNoStableKey
@@ -1127,8 +1099,7 @@ func (b *Batch) Remove(key device.SourceKey) error {
 	if part == nil && b.dropPendingLocked(key.String(), heldAdd) {
 		// The batch's own held Add: dropped, the set never held it; a
 		// withheld record of the key from before the batch goes too, as
-		// an applied Add's served declaration would have cleared it
-		// (fable-diff-g5f N5).
+		// an applied Add's served declaration would have cleared it.
 		a.n.dropWithheld(key.String())
 		a.mu.Unlock()
 		return nil
@@ -1146,11 +1117,10 @@ func (b *Batch) Remove(key device.SourceKey) error {
 	b.dropPendingLocked(key.String(), heldReplace)
 	b.dropLocked(part, i, key.String())
 	// Appended under a.mu, as Add and Forget do: a.mu guards b.ops
-	// against a call racing the end of fn (fable-diff-g5g N4).
-	// Joined with the reservation the key holds while served — the
-	// parts of an undone Replace (refuseLateCollisionsLocked) — so its
-	// Forget still reaches them; a key served holds none otherwise (its
-	// Add released it).
+	// against a call racing the end of fn. Joined with the reservation the
+	// key holds while served — the parts of an undone Replace
+	// (refuseLateCollisionsLocked) — so its Forget still reaches them; a
+	// key served holds none otherwise (its Add released it).
 	b.ops = append(b.ops, reservationOp{kind: opReserve, key: key.String(), tree: reservationTree(removed.Spec()), join: true, origins: origins})
 	a.mu.Unlock()
 	return nil
@@ -1219,8 +1189,7 @@ func (b *Batch) isDone() bool {
 // collidesLocked reports whether a key of entries — an endpoint and its
 // parts — is served by an endpoint of the set other than the one at i of
 // part (and its parts; part nil: none), or declared by a take the batch
-// holds: such a take is held to the end of the batch (decision 582). a.mu
-// is held.
+// holds: such a take is held to the end of the batch. a.mu is held.
 func (b *Batch) collidesLocked(entries []surfaceEntry, part *partition, i int) bool {
 	if b.a.collisionLocked(entries, part, i) != nil {
 		return true
@@ -1247,17 +1216,15 @@ func (b *Batch) collidesLocked(entries []surfaceEntry, part *partition, i int) b
 // commitPending ends the batch's calls ([ErrBatchDone] from here on) and
 // judges the calls the batch held against the set fn left, one at a
 // time, the first that applies and a Forget before a take, until none
-// applies (decisions 582, 585). A held Add or Replace is judged by its device as
-// it is now — its surface computed and checked again, so a part added
-// during fn counts (fable-diff-g5f N1): applied as at its call when none
-// of its keys is the set's or another endpoint's, refused with
-// [ErrDuplicateKey] otherwise and nothing of it changed (a set that took
-// it would assemble two Specs under one key, decision 580). A held
-// Replace whose key the partition no longer holds is [ErrUnknownKey]. A
-// held Forget is applied when no other endpoint serves its key any more,
-// refused with [ErrUnknownKey] otherwise (decision 567); applied, it acts
-// as at its call — on a device the batch added before it, never on one
-// added after it.
+// applies. A held Add or Replace is judged by its device as it is now — its
+// surface computed and checked again, so a part added during fn counts: applied
+// as at its call when none of its keys is the set's or another endpoint's,
+// refused with [ErrDuplicateKey] otherwise and nothing of it changed (a set that
+// took it would assemble two Specs under one key). A held Replace whose key the
+// partition no longer holds is [ErrUnknownKey]. A held Forget is applied when no
+// other endpoint serves its key any more, refused with [ErrUnknownKey]
+// otherwise; applied, it acts as at its call — on a device the batch added
+// before it, never on one added after it.
 func (b *Batch) commitPending() error {
 	a := b.a
 	a.mu.Lock()
@@ -1266,15 +1233,14 @@ func (b *Batch) commitPending() error {
 	var errs []error
 	// One call at a time, the first that applies now — the Forgets
 	// before the takes — until none applies: so a Forget and an Add of
-	// one key end the same in either call order (decision 582,
-	// fable-diff-g5g N2), and a call that collides now may apply once a
-	// later one moved its collision away. The held calls stay in
-	// b.pending while they are judged, so an applied Forget drops a held
-	// Add of its key made before it, as at its call. What still collides
-	// when none applies is refused — with the refusal its last judgement
-	// returned: judged once more, a call could apply against a surface
-	// that moved since (a host Endpoint's live Spec) and drop a held call
-	// from under the judgement (review II, R4-fsm-4701).
+	// one key end the same in either call order, and a call that collides
+	// now may apply once a later one moved its collision away. The held
+	// calls stay in b.pending while they are judged, so an applied Forget
+	// drops a held Add of its key made before it, as at its call. What
+	// still collides when none applies is refused — with the refusal its
+	// last judgement returned: judged once more, a call could apply against
+	// a surface that moved since (a host Endpoint's live Spec) and drop a
+	// held call from under the judgement.
 	var refused map[int]error
 	for {
 		applied := false
@@ -1293,7 +1259,7 @@ func (b *Batch) commitPending() error {
 					continue
 				}
 				// An error of a call that changed the set anyway is the
-				// call's, applied (decision 728).
+				// call's, applied.
 				changed, isChanged := errors.AsType[changedError](err)
 				if isChanged {
 					err = changed.err
@@ -1392,22 +1358,18 @@ func (b *Batch) addedLocked(key string, ep Endpoint) (int, bool) {
 // applied once more, its device as it is at the end of fn: a part added
 // to it during fn whose key — or its own key, or its UniqueID — another endpoint serves
 // would make the batch's reassembly, and every later one, assemble two
-// Specs under one key (decision 580), and so would a tree that came to
-// hold one key twice itself (R4-api-4790, decision 617). Such a take is
-// refused with [ErrDuplicateKey] and undone: an Add leaves the set and
-// keeps the key's reservation, a Replace puts the endpoint it replaced
-// back (decision 585: no path wedges; fable-diff-g5g N1). The takes are judged from the last
-// to the first, so of two that collide the later one goes; after a
-// Replace is undone, all are judged again against the endpoint put back.
-// A take the batch removed or replaced again is not the set's and not
-// judged. a.mu is held.
+// Specs under one key, and so would a tree that came to hold one key twice itself. Such a
+// take is refused with [ErrDuplicateKey] and undone: an Add leaves the set and keeps the
+// key's reservation, a Replace puts the endpoint it replaced back (no path wedges). The
+// takes are judged from the last to the first, so of two that collide the later one goes;
+// after a Replace is undone, all are judged again against the endpoint put back. A take the
+// batch removed or replaced again is not the set's and not judged. a.mu is held.
 func (b *Batch) refuseLateCollisionsLocked() []error {
 	a := b.a
 	var errs []error
 	// judged are the keys whose take was judged as the set's: an earlier
 	// take of one is superseded and never the set's, also when an
-	// endpoint that cannot be compared makes sameEndpoint match it
-	// (review II, R5-api-5206).
+	// endpoint that cannot be compared makes sameEndpoint match it.
 	judged := map[string]bool{}
 	for j := len(b.taken) - 1; j >= 0; j-- {
 		t := b.taken[j]
@@ -1446,8 +1408,7 @@ func (b *Batch) refuseLateCollisionsLocked() []error {
 			// Remove reserves it, so a later Forget of the key erases its
 			// parts' numbers too — without the keys another endpoint
 			// serves (the collision's, not the take's) and joined with
-			// the reservation the key held before (review II,
-			// R4-store-4702).
+			// the reservation the key held before.
 			tree := slices.DeleteFunc(reservationTree(t.ep.Spec()), a.servesLocked)
 			b.ops = append(b.ops, reservationOp{kind: opReserve, key: t.key, tree: tree, join: true, origins: t.origins})
 			continue
@@ -1464,15 +1425,13 @@ func (b *Batch) refuseLateCollisionsLocked() []error {
 		// once the replaced one is back are reserved under the key alone,
 		// so a later Forget of the key — or of its Remove's reservation,
 		// which joins this one — erases their numbers too, while a Forget
-		// of such a part by name does not reach the served key's values
-		// (review II, R5-store-5205).
+		// of such a part by name does not reach the served key's values.
 		if extra := slices.DeleteFunc(reservationTree(t.ep.Spec()), a.servesLocked); len(extra) > 0 {
 			b.ops = append(b.ops, reservationOp{kind: opReserve, key: t.key, tree: append([]string{t.key}, extra...), join: true, keyOnly: true, origins: t.origins})
 		}
 		// The endpoint put back serves its keys again: the takes judged
-		// while it was out are judged once more against it
-		// (fable-read-close B1). Each restart removes a take, so the loop
-		// ends.
+		// while it was out are judged once more against it. Each restart
+		// removes a take, so the loop ends.
 		b.taken = slices.Delete(b.taken, j, j+1)
 		j = len(b.taken)
 		clear(judged)
@@ -1505,7 +1464,7 @@ func (a *Aggregator) servesLocked(key string) bool {
 // under one key — its own or a part's ([ErrDuplicateKey]) — or two bridged
 // endpoints of one UniqueID, stated or derived
 // ([endpoint.ErrUniqueIDShared]), and that assembly and every later one would
-// fail until the endpoint went (decision 580). a.mu is held.
+// fail until the endpoint went. a.mu is held.
 func (a *Aggregator) collisionLocked(entries []surfaceEntry, part *partition, i int) error {
 	for e := range entries {
 		if a.servesExceptAtLocked(entries[e].key, part, i) {
@@ -1532,8 +1491,8 @@ func (a *Aggregator) uniqueIDExceptAtLocked(uid string, part *partition, i int) 
 // (and its parts) left out, part nil: none. The endpoint left out is named
 // by its place, never compared, so an endpoint that cannot be compared is
 // judged as any other, and another endpoint of its type is not left out
-// with it (review II, R4-api-4703). The index answers for the endpoints
-// it holds ([setIndex]); a live one's Spec is read. a.mu is held.
+// with it. The index answers for the endpoints it holds ([setIndex]); a
+// live one's Spec is read. a.mu is held.
 func (a *Aggregator) servesExceptAtLocked(key string, part *partition, i int) bool {
 	x := a.indexLocked()
 	return x.servesExceptAt(key, part, i) || a.liveExceptAtLocked(x, part, i, func(served []surfaceEntry) bool {
@@ -1565,8 +1524,7 @@ func (a *Aggregator) liveExceptAtLocked(x *setIndex, part *partition, i int, hol
 // comparableValue reports whether x can be compared with == and used as a
 // map key without a panic. It judges the value, not its type: a struct of
 // a comparable type whose interface field holds a slice panics on ==
-// though its type is comparable (review II, R4-api-4703, R4-api-4753,
-// the Fable diff read's B1). A nil x is not comparable.
+// though its type is comparable. A nil x is not comparable.
 func comparableValue(x any) bool {
 	v := reflect.ValueOf(x)
 	return v.IsValid() && v.Comparable()
@@ -1591,8 +1549,8 @@ func sameEndpoint(x, y Endpoint) bool {
 // instance, so a Replace by it changes nothing the set serves. An
 // endpoint that is a value that cannot be compared cannot be shown to be
 // the instance it replaces and never is: a Replace by one is applied, as
-// a Replace by a new pointer is (review II, R4-api-4703). [Batch.Replace]'s
-// no-op and a held Replace's are judged by it.
+// a Replace by a new pointer is. [Batch.Replace]'s no-op and a held
+// Replace's are judged by it.
 func sameInstance(x, y Endpoint) bool {
 	if reflect.TypeOf(x) != reflect.TypeOf(y) || !comparableValue(x) || !comparableValue(y) {
 		return false
@@ -1617,9 +1575,8 @@ func (a *Aggregator) touchLocked(key string) {
 // new one otherwise. "The instance" is [sameInstance], H9's strict
 // predicate: an endpoint whose value cannot be compared is a new instance
 // once an Add or a Replace put it in place, and stays the one served while
-// nothing wrote its place (issue #589, decisions 595, 618). A same-pointer
-// Replace, and a Remove and an Add of the same pointer in one batch, keep
-// it.
+// nothing wrote its place (issue #589). A same-pointer Replace, and a
+// Remove and an Add of the same pointer in one batch, keep it.
 func instanceOf(prev *servedInstance, ep Endpoint, touched bool) *servedInstance {
 	switch {
 	case prev == nil:
@@ -1672,7 +1629,7 @@ func (a *Aggregator) detachAll(ctx context.Context) {
 	a.closed = true
 	a.mu.Unlock()
 	// The devices a batch whose reassembly failed removed first, then its
-	// erasures: nothing is served any more (decision 726).
+	// erasures: nothing is served any more.
 	for _, d := range left {
 		d()
 	}
@@ -1804,10 +1761,10 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 
 // ensureRequestorACL runs after a successful reassembly, with reassembleMu
 // released: GrantFabric is the host's and may call the Aggregator, whose
-// reassembly takes that lock (review II, P10-conc-6501, P10-conc-6003).
-// The entry is written after the surface is announced, and the ensures of
-// two reassemblies may interleave; the duplicate check runs under the
-// AccessControl write lock (AccessControl.EnsureEntry).
+// reassembly takes that lock. The entry is written after the surface is
+// announced, and the ensures of two reassemblies may interleave; the
+// duplicate check runs under the AccessControl write lock
+// (AccessControl.EnsureEntry).
 //
 // Mirrors matter.js packages/node/src/behaviors/web-rtc-transport-requestor/
 // WebRtcTransportRequestorServer.ts:125-127 at effbe2151: initialize runs
@@ -1868,8 +1825,8 @@ func (a *Aggregator) snapshot(ctx context.Context) (*endpoint.Topology, error) {
 			}
 			// A store that fails a read fails the assembly: the default
 			// served in the stored value's place would be stored over it at
-			// the next write, a version read as 0 would go down (review II,
-			// R2-P6-store-2403). The topology before stays served.
+			// the next write, a version read as 0 would go down. The topology
+			// before stays served.
 			label, err := a.n.endpoints.LoadNodeLabel(ctx, spec.StableKey)
 			if err != nil {
 				return nil, err

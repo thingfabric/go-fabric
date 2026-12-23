@@ -230,8 +230,7 @@ func readEventPathFields(dec *tlv.Decoder) (ConcreteEventPath, error) {
 		if err := contextMember(el); err != nil {
 			return ConcreteEventPath{}, fmt.Errorf("%w: %w", ErrInvalidPath, err)
 		}
-		// Type- and range-checked, never masked (review 2026-11
-		// W2-wire-03): matter.js
+		// Type- and range-checked, never masked: matter.js
 		// packages/types/src/protocol/types/TlvEventPath.ts:18-21 (bounded
 		// TlvEndpointNumber / TlvClusterId / TlvEventId); chip
 		// src/app/MessageDef/EventPathIB.cpp:160 ParsePath.

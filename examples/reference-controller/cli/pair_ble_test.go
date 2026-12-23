@@ -88,7 +88,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	if !errors.Is(err, refused) || !got.Discover || len(got.Proxies) != 0 || strings.Join(got.Keys, " ") != "kitchen=K1 AA:BB:CC:DD:EE:FF=K2" || got.AllowPlaintext {
 		t.Fatalf("discovery %+v: %v", got, err)
 	}
-	// Decision 196: plaintext proxies are opt-in, handed on as given.
+	// Plaintext proxies are opt-in, handed on as given.
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy-discover", "--bluetooth-proxy-allow-plaintext", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
 		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (Central, error) {
 			got = flags
@@ -111,7 +111,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 // the Wi-Fi network steps, then CASE over IP found by DNS-SD, and a read
 // over it.
 // closing is a test central with the Close [Central] asks for; closed
-// records that pair called it (review #44).
+// records that pair called it.
 type closing struct {
 	*bletest.Central
 	closed atomic.Bool

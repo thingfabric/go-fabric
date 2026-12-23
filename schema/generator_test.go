@@ -101,8 +101,7 @@ func tableRows(src, name string) string {
 // a base command states no direction of its own (RvcOperationalState's
 // Pause at the pin); its effective layer carries the inherited one. A
 // timed or Large Message request command stated so enters the timed and
-// Large Message tables as writeInvokeAccessFile's tables take it
-// (R2-P6-sec-2701).
+// Large Message tables as writeInvokeAccessFile's tables take it.
 func TestGeneratorReadsTheEffectiveDirection(t *testing.T) {
 	t.Parallel()
 	root, out, err := runGenerator(t, synthSnapshot(``,
@@ -121,7 +120,7 @@ func TestGeneratorReadsTheEffectiveDirection(t *testing.T) {
 // TestGeneratorRefusesARequestWithoutEffectiveLayer: a request command
 // without an effective block has no access to generate the timed, Large
 // Message or invoke tables from; the generation stops rather than leaving
-// the command out (R2-P6-sec-2701).
+// the command out.
 func TestGeneratorRefusesARequestWithoutEffectiveLayer(t *testing.T) {
 	t.Parallel()
 	_, out, err := runGenerator(t, synthSnapshot(``, `{"id":1,"name":"Pause","direction":"request"}`))
@@ -132,7 +131,7 @@ func TestGeneratorRefusesARequestWithoutEffectiveLayer(t *testing.T) {
 
 // TestGeneratorReadsTheEffectiveChangesOmitted: an attribute a derived
 // cluster inherits carries no quality string of its own; its effective
-// quality states changesOmitted, and the table reads that (R2-P6-par-2702).
+// quality states changesOmitted, and the table reads that.
 func TestGeneratorReadsTheEffectiveChangesOmitted(t *testing.T) {
 	t.Parallel()
 	root, out, err := runGenerator(t, synthSnapshot(
@@ -147,7 +146,7 @@ func TestGeneratorReadsTheEffectiveChangesOmitted(t *testing.T) {
 
 // TestGeneratorRefusesAFeatureWithoutAUsableBit: a feature without a bit,
 // or with one outside the 32-bit FeatureMap, is refused rather than left
-// out of clusterFeatures (R2-P6-par-2714).
+// out of clusterFeatures.
 func TestGeneratorRefusesAFeatureWithoutAUsableBit(t *testing.T) {
 	t.Parallel()
 	for name, feature := range map[string]string{
@@ -171,8 +170,8 @@ func TestGeneratorRefusesAFeatureWithoutAUsableBit(t *testing.T) {
 
 // TestGeneratorWritesNothingWhenItFails: a generation that fails at a later
 // table leaves every file as it was — none of the earlier tables is
-// written (R2-P6-err-2709). The snapshot fails at the attribute order,
-// after the cluster, access, timed and invoke tables.
+// written. The snapshot fails at the attribute order, after the cluster,
+// access, timed and invoke tables.
 func TestGeneratorWritesNothingWhenItFails(t *testing.T) {
 	t.Parallel()
 	snap := strings.Replace(synthSnapshot(``, ``), `"globalAttributeOrder":[65533]`, `"globalAttributeOrder":[]`, 1)
@@ -215,7 +214,7 @@ func TestGeneratorWritesNothingWhenItFails(t *testing.T) {
 // that selects request commands, not skipped — matter.js reads such a
 // command as a request (CommandModel.ts:23-25 at effbe2151, isRequest is
 // "not a response"), so skipping it would leave a timed request out of
-// timedInvokePaths (R2-P6-sec-2701, Fable fable-read-6b-gen R1).
+// timedInvokePaths.
 func TestGeneratorRefusesACommandWithoutADirection(t *testing.T) {
 	t.Parallel()
 	_, out, err := runGenerator(t, synthSnapshot(``,
@@ -225,7 +224,7 @@ func TestGeneratorRefusesACommandWithoutADirection(t *testing.T) {
 	}
 }
 
-// TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue (#125): a device or
+// TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue: a device or
 // cluster classification and a conformance node type are stated as their
 // schema constant; a value the generator does not know stops the
 // generation rather than slipping through as a string. A declared
@@ -254,8 +253,8 @@ func TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue(t *testing.T) {
 		"cluster classification": {strings.Replace(base, `"classification":"application"`, `"classification":"novel"`, 1), "novel"},
 		"condition name":         {strings.Replace(base, `"conditions":[]`, `"conditions":["Not an identifier"]`, 1), "identifier"},
 		// A condition whose constant would take an identifier the package
-		// declares (wave C, N3): ConditionLocation beside the type of that
-		// name would not compile, so the generator names the clash.
+		// declares: ConditionLocation beside the type of that name would not
+		// compile, so the generator names the clash.
 		"condition constant": {strings.Replace(base, `"conditions":[]`, `"conditions":["Location"]`, 1), "already declares"},
 		"conformance node": {strings.Replace(base, `"requirements":[]}}]`,
 			`"requirements":[{"element":"serverCluster","name":"A","id":6,"conformance":{"text":"?","ast":{"type":"novel"}}}]}}]`, 1), "novel"},

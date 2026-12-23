@@ -19,9 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// The startup report of the device side (concept v14 §H row `startup`,
-// notes/reads/2026-12-14-fact-startup-report.md): one per start — from
-// New to the end of Start — and one per self-test the host asks for
+// The startup report of the device side: one per start — from New to
+// the end of Start — and one per self-test the host asks for
 // ([Node.DiagnoseStartup]).
 
 // settingLastKnownGood is the persisted last-known-good time the clock
@@ -226,8 +225,7 @@ func (n *Node) startEnv() diagreport.Environment {
 // startFindings are a start's probes: the IPv6 addresses, the clock
 // against its floor, the multicast joins, the attestation material, the
 // advertiser's interfaces and addresses, and — with network, on a node
-// whose own responder advertises — the name check by query
-// (notes/reads/2026-12-14-fact-startup-report.md §4).
+// whose own responder advertises — the name check by query.
 func (n *Node) startFindings(ctx context.Context, rec *diagrecord.StartRecorder, network bool, unobservedJoins string) []diagreport.Finding {
 	env := n.startEnv()
 	out := []diagreport.Finding{diagrecord.IPv6Finding(env)}

@@ -11,8 +11,8 @@
 //
 // The span rides on the context under this package's own key — a host
 // value, which the module passes on to every host callback of the work
-// (concept v16 rule T3) — so [SpanID] reads, in a host callback or a slog
-// handler, the span the work runs under.
+// — so [SpanID] reads, in a host callback or a slog handler, the span the
+// work runs under.
 package logtrace
 
 import (

@@ -7,7 +7,6 @@ package subscription
 // packages/node/src/node/server/ServerSubscription.ts:393-397
 // (#handleAddedEvents keeps #outstandingEventsMinNumber) and :541-555
 // (#sendUpdate reads the occurrences from the log at send time).
-// Review 2026-11 W2-conc-02, W2-conc-03.
 
 import (
 	"testing"

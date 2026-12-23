@@ -374,9 +374,9 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 // request's values — the host's handler context among them (#814) —
 // without its cancellation, ended by the server's own context (Close).
 // The work calls the returned cancel when it ends. It is entered
-// (hostcall.Enter, concept v15 A15): nothing it calls reads the request's
-// subject — the requesting controller travels in the request struct, as
-// chip's delegate receives only that (Delegate.h:62, Delegate.h:98 at 043d5633).
+// (hostcall.Enter): nothing it calls reads the request's subject — the
+// requesting controller travels in the request struct, as chip's delegate
+// receives only that (Delegate.h:62, Delegate.h:98 at 043d5633).
 func (c *CommissionerControl) detach(req context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(hostcall.Enter(req))
 	stop := context.AfterFunc(c.ctx, cancel)

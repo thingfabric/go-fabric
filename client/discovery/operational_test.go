@@ -168,7 +168,7 @@ func TestOperational_ResolveOnAClosedCache(t *testing.T) {
 // TestOperational_ResolveBoundsItsHostDiscoveries: one resolution runs at
 // most maxHostDiscoveries host discoveries at once, however many SRV
 // targets without addresses the service names; a target that waited
-// starts when a place frees (review II, U3-ctl-lan-1).
+// starts when a place frees.
 func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)

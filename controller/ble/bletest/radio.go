@@ -58,8 +58,8 @@ type Radio struct {
 	links   []*radioLink
 	// acceptMu serialises the node's accept, as contract.GATTService.Serve
 	// promises ("calls of accept do not overlap"), and orders it against
-	// the end of Serve: no accept runs once Serve dropped its links
-	// (review II, R2-P6-conc-2051). Taken before mu, never under it.
+	// the end of Serve: no accept runs once Serve dropped its links. Taken
+	// before mu, never under it.
 	acceptMu sync.Mutex
 }
 

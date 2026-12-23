@@ -12,11 +12,10 @@ import (
 
 // TestResumeTakesARecordOfItsOwnFabricOnly: a record resumes under the identity
 // of the fabric it names, and any other record gets the full handshake, or its
-// peer would have a session on a fabric it proved nothing about
-// (R2-C2-sec-0101). A resolver says which identity a fabric has. Without one
-// the responder's own takes the records of its fabric index and those that name
-// none; an identity without a fabric index, and no identity, take no record
-// that names one (decision 517).
+// peer would have a session on a fabric it proved nothing about. A resolver
+// says which identity a fabric has. Without one the responder's own takes the
+// records of its fabric index and those that name none; an identity without a
+// fabric index, and no identity, take no record that names one.
 func TestResumeTakesARecordOfItsOwnFabricOnly(t *testing.T) {
 	t.Parallel()
 	const none = -1 // no identity

@@ -622,8 +622,8 @@ func TestMatterWriteRefusesEveryWrite(t *testing.T) {
 	}
 }
 
-// TestOneEmitPathWhileUnmounted holds review finding #149: both public
-// ways to the OperationCompletion event answer an unmounted server with
+// TestOneEmitPathWhileUnmounted: both public ways to the
+// OperationCompletion event answer an unmounted server with
 // specserver.ErrNotMounted, and SetOperationalError — a setter — keeps its
 // attributes and drops the event it cannot emit yet, through the same
 // path. Once mounted, all three emit on the server's endpoint.

@@ -14,7 +14,7 @@ import (
 // out ([Peer.Descriptor]) and the one it keeps share no TXT field, so a
 // caller writing through a returned descriptor's *DN leaves the peer's
 // alone — every pointer field of [discovery.TXTData], so a field added
-// later is held too (review II, R2-C2-api-2157).
+// later is held too.
 func TestDescriptor_CloneCopiesTheDiscoveryDataFields(t *testing.T) {
 	t.Parallel()
 	var txt discovery.TXTData

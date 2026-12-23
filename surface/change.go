@@ -13,13 +13,13 @@ import (
 )
 
 // SurfaceChange is one announced change of an endpoint's served surface
-// (ADR 0030 decision 6, concept v11 §C.9): the endpoint with key Endpoint
-// came back — after a restart, a reassembly or a replacement — with an
-// effective surface whose [Endpoint.Digest] is After where the one last
-// persisted for it was Before, and its node raised the ConfigurationVersion
-// at At. Changes is the [Diff] of the two, empty when the earlier surface
-// itself was not available (only its digest was).
-type SurfaceChange struct { //nolint:revive // the name brief S4 gives; Change is taken by the element-level difference
+// (ADR 0030 decision 6): the endpoint with key Endpoint came back — after a
+// restart, a reassembly or a replacement — with an effective surface whose
+// [Endpoint.Digest] is After where the one last persisted for it was
+// Before, and its node raised the ConfigurationVersion at At. Changes is
+// the [Diff] of the two, empty when the earlier surface itself was not
+// available (only its digest was).
+type SurfaceChange struct { //nolint:revive // Change is taken by the element-level difference
 	Endpoint      string
 	Before, After [32]byte
 	Changes       []Change
@@ -59,7 +59,7 @@ func stateWire(s State) *wireState {
 }
 
 // UnmarshalJSON reads the object and rejects the text form a report held
-// before review #127; an unknown list fails its
+// before the text encoding was replaced; an unknown list fails its
 // [CommandList.UnmarshalText].
 func (w *wireState) UnmarshalJSON(b []byte) error {
 	if err := structured(b, "before/after"); err != nil {

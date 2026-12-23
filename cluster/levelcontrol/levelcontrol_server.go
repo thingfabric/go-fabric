@@ -590,9 +590,9 @@ type forward struct {
 // change listener is registered, the server's own observation of
 // CurrentLevel, all under ctx, the host notification's context. The
 // observation runs under it without its cancellation: the host's ctx
-// never ends the read of CurrentLevel (concept v15 invariant I), and its
-// values stay — a change reported as OriginCommand while a command is
-// handed to the port carries that request's subject (A18).
+// never ends the read of CurrentLevel, and its values stay — a change
+// reported as OriginCommand while a command is handed to the port
+// carries that request's subject.
 //
 //nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (s *Server) onHost(ctx context.Context) {

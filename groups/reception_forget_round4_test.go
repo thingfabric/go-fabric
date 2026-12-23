@@ -246,7 +246,7 @@ func TestOwedReloadIsPacedOnTheReceivePath(t *testing.T) {
 
 // TestLoadReadsAnOwedFabricOnce: Load does not run the receive path's
 // paced attempt besides its own — one store read and one backoff step per
-// Load (round 6).
+// Load.
 func TestLoadReadsAnOwedFabricOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -276,7 +276,7 @@ func TestLoadReadsAnOwedFabricOnce(t *testing.T) {
 // TestNewForgetStartsUnpaced: a debt cleared by another route (here a
 // Reload after the store recovered) leaves no deadline behind — the next
 // forget's first receive-path attempt is not held back by the old
-// backoff (round 6).
+// backoff.
 func TestNewForgetStartsUnpaced(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

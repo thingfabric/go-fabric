@@ -308,13 +308,12 @@ type serverTimer struct {
 // without ctx's cancellation and deadline: the action is never cancelled
 // (goTimerAction).
 //
-// It is entered (hostcall.Enter, concept v15 A15): the arming call's host
-// values, none of its request's module values. The timer's events name no
-// source: matter.js emits the auto relock and the expiry with fabricIndex
-// and sourceNode null (DoorLockServer.ts:984-1010, :1273-1284 at
-// effbe2151), chip locks with kAuto and null defaults
-// (door-lock-server/CodegenIntegration.cpp:4379-4389 at 043d5633), and emitAuto /
-// disableUserLocked pass nulls.
+// It is entered (hostcall.Enter): the arming call's host values, none of its
+// request's module values. The timer's events name no source: matter.js emits the
+// auto relock and the expiry with fabricIndex and sourceNode null
+// (DoorLockServer.ts:984-1010, :1273-1284 at effbe2151), chip locks with kAuto
+// and null defaults (door-lock-server/CodegenIntegration.cpp:4379-4389 at
+// 043d5633), and emitAuto / disableUserLocked pass nulls.
 func timerContext(ctx context.Context) context.Context {
 	return hostcall.Enter(ctx)
 }
@@ -523,12 +522,12 @@ func (s *DoorLockServer) initialAttributes(cfg Config, mode lockdef.OperatingMod
 // encrypted (DoorLockServer.ts:153-164).
 //
 // A key generated here is created in the AuthStore only once the records
-// passed their check, so a refused start leaves the store as it found it
-// (R4-store-4201): created first, the key of a start refused for saved
-// credentials it does not open would be the key every later start loads.
-// The creation is the store's atomic CreateSetting, so servers that start
-// together on one store end on one key (R3-store-3254): a server whose
-// key another one created first takes its records again under that key.
+// passed their check, so a refused start leaves the store as it found it:
+// created first, the key of a start refused for saved credentials it does
+// not open would be the key every later start loads. The creation is the
+// store's atomic CreateSetting, so servers that start together on one
+// store end on one key: a server whose key another one created first
+// takes its records again under that key.
 func (s *DoorLockServer) loadRecords(ctx context.Context, initial store.DoorLockAuth) error {
 	if s.cipher != nil {
 		return s.takeRecords(ctx, initial)
@@ -582,7 +581,7 @@ func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLock
 			// The key and the records live in two areas of the store that
 			// can drift apart; a record the loaded key does not open would
 			// refuse its PIN on every use, so the start is refused instead
-			// (R3-store-3254, decision 569; a hardening, see by_design.md).
+			// (a hardening, see by_design.md).
 			for _, c := range saved.Credentials {
 				if _, err := s.cipher.Decrypt(c.Data); err != nil {
 					return fmt.Errorf("%w: stored credential %d (type %d) does not decrypt under the loaded credential key: %w", ErrConfig, c.Index, c.Type, err)
@@ -798,7 +797,7 @@ func (s *DoorLockServer) SetLockState(ctx context.Context, state lockdef.LockSta
 // equal to the stored one is no change: matter.js's $Changed does not
 // fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
 // at effbe2151, #noteIfChanged: an equal value notes no change), so
-// nothing is emitted or counted (W3-clua2-03).
+// nothing is emitted or counted.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and the event see it, and the call is not abortable.
@@ -855,7 +854,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		err = s.actuate(ctx, actuation, pinCode)
 		// The lock moved but its records were not saved: the physical
 		// outcome stands, so the relock follows the lock as after a
-		// success, and the command answers FAILURE (R2-P6-err-1504).
+		// success, and the command answers FAILURE.
 		if err != nil && !errors.Is(err, errRecordsNotSaved) {
 			return nil, err
 		}
@@ -879,7 +878,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 // (DoorLockServer.ts:1033-1041 at effbe2151), saves at the transaction
 // commit after it (CommandInvokeResponse.ts:493) and answers a failed
 // commit FAILURE (:509-520) with the state rolled back
-// (Datasource.ts:1539-1550), where go-fabric keeps it (R2-P6-err-1504).
+// (Datasource.ts:1539-1550), where go-fabric keeps it.
 var errRecordsNotSaved = errors.New("lock: save records")
 
 // lockRequest reads the PINCode and the UnlockWithTimeout timeout of a
@@ -1397,7 +1396,7 @@ func (s *DoorLockServer) emit(ctx context.Context, events []queuedEvent) {
 // pending: they are not fn's, so neither fn's refusal nor a failed save
 // drops them. commit saves them with its own changes, or alone when fn
 // refused or changed nothing; a save that fails leaves them pending for
-// the next transaction (R2-C2-store-1502).
+// the next transaction.
 func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	s.mu.Lock()
 	pending := s.dirty
@@ -1451,8 +1450,8 @@ func (s *DoorLockServer) logger() *slog.Logger {
 // commitMoved runs fn under mu after the hardware moved and saves the
 // records it changed. A failed save keeps them — the physical outcome
 // stands — and dirty, so the next commit saves them; it is logged and
-// answers [errRecordsNotSaved] (R2-P6-err-1504). The events fn queued leave
-// either way. The caller holds op.
+// answers [errRecordsNotSaved]. The events fn queued leave either way. The
+// caller holds op.
 func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Lock()
 	fn()
@@ -1528,5 +1527,5 @@ func (s *DoorLockServer) OnMatterValueChanged(cb func(ctx context.Context)) (uns
 	})
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ lockdef.Host = (*DoorLockServer)(nil)

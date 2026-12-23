@@ -21,7 +21,7 @@ import (
 )
 
 // The edges of the auxiliary ACL's synchronisation and read that no other
-// test reaches (R2-P5-tmut-18 rest).
+// test reaches.
 
 // failingAuxSource is an auxSource whose AuxiliaryACL fails while failing
 // is set.

@@ -2305,11 +2305,11 @@ func TestMomentarySwitchFeaturesFollowTheSource(t *testing.T) {
 	}
 }
 
-// TestWhToMilliWattHoursSaturatesAtTheBound holds R2-P6-wire-1417 and
-// R2-C2-wire-1454: the Energy field's constraint is "0 to 2^62" mWh, so a
-// negative reading (a meter reset, a host's signed counter) serves 0 and
-// one above 2^62 serves 2^62; 2^63 is beyond int64 and saturates rather
-// than converting (implementation-defined: MinInt64 on amd64).
+// TestWhToMilliWattHoursSaturatesAtTheBound: the Energy field's
+// constraint is "0 to 2^62" mWh, so a negative reading (a meter reset, a
+// host's signed counter) serves 0 and one above 2^62 serves 2^62; 2^63 is
+// beyond int64 and saturates rather than converting
+// (implementation-defined: MinInt64 on amd64).
 func TestWhToMilliWattHoursSaturatesAtTheBound(t *testing.T) {
 	for _, tc := range []struct {
 		wh   float64

@@ -168,7 +168,7 @@ func (n *Network) route(md memnet.Datagram) {
 	n.sent.Add(1)
 	d := Datagram(md)
 	// The filter runs outside the lock: one that reads or sets the
-	// network's options returns (R2-P6-conc-2520).
+	// network's options returns.
 	n.mu.Lock()
 	filter := n.filter
 	n.mu.Unlock()

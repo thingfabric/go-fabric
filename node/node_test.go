@@ -754,7 +754,7 @@ func TestAggregatorConcurrentAdds(t *testing.T) {
 // the target state back to "offline", the error rethrown): the store New
 // opened stays usable, the Aggregator takes a device, and once the port
 // is free the second Start succeeds; an explicit Stop then makes a later
-// Start ErrStopped (W5-api-06, owner decision 2026-11-02).
+// Start ErrStopped.
 func TestStartFailureLeavesTheNodeStartable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -803,7 +803,7 @@ func TestStartFailureLeavesTheNodeStartable(t *testing.T) {
 }
 
 // TestAggregatorAfterStop: an Add, a Remove and a RetirePartition on a
-// stopped node answer ErrStopped, as Start does (W5-api-06).
+// stopped node answer ErrStopped, as Start does.
 func TestAggregatorAfterStop(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -26,12 +26,12 @@ import (
 // and fails instead under GOFABRIC_CHIP_REQUIRED, as internal/chipdm's
 // cross-check does (crosscheck_test.go chipRoot / chipModel).
 //
-// Why it exists (decision 642, the run-5 handover's second lesson): the
-// families' case lists come from the harness image's descriptor
-// (/lib/test-descriptor.json), not from chip's file tree, and the image's
-// generator skips a case file whose import raises — so a case missing there
-// is silently not run. This check holds the golden file's families lists to
-// chip's own Python cases at the commit the image was built from.
+// Why it exists: the families' case lists come from the harness image's
+// descriptor (/lib/test-descriptor.json), not from chip's file tree, and
+// the image's generator skips a case file whose import raises — so a case
+// missing there is silently not run. This check holds the golden file's
+// families lists to chip's own Python cases at the commit the image was
+// built from.
 
 var (
 	// rePyTestMethod is a test method of a Python case file. The generator

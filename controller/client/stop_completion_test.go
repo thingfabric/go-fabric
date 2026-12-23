@@ -147,12 +147,11 @@ func shortContext(t *testing.T) context.Context {
 	return ctx
 }
 
-// TestStopThatTimedOutIsCompletedByTheQueue (review II, R2-P0-rv-C03): a
-// Stop that returns its context's error leaves no timer of the persister
-// armed, and the store's final flush is the job queue's last job — it
-// runs when the hook returns, whether or not a second Stop asks. Before,
-// the flush timer stayed armed and the final flush waited for a second
-// Stop.
+// TestStopThatTimedOutIsCompletedByTheQueue: a Stop that returns its
+// context's error leaves no timer of the persister armed, and the
+// store's final flush is the job queue's last job — it runs when the
+// hook returns, whether or not a second Stop asks. Before, the flush
+// timer stayed armed and the final flush waited for a second Stop.
 func TestStopThatTimedOutIsCompletedByTheQueue(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -191,9 +190,9 @@ func TestStopThatTimedOutIsCompletedByTheQueue(t *testing.T) {
 	})
 }
 
-// TestSecondStopWaitsForTheFinalFlush (review II, R2-P0-rv-C03): a second
-// Stop with a live context returns once the drain and the final flush are
-// done — the value is in the store when it returns.
+// TestSecondStopWaitsForTheFinalFlush: a second Stop with a live context
+// returns once the drain and the final flush are done — the value is in
+// the store when it returns.
 func TestSecondStopWaitsForTheFinalFlush(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -226,11 +225,11 @@ func TestSecondStopWaitsForTheFinalFlush(t *testing.T) {
 	})
 }
 
-// TestRegistryCloseCalledAgainCompletesTheStop (review II, R2-P0-rv-C03):
-// a Registry.Close whose context ended while a node's hook blocked is
-// completed by calling Close again — the second call closes the nodes
-// again and answers for them. Before, it returned nil at once: the
-// registry was closed, and nothing waited for the node.
+// TestRegistryCloseCalledAgainCompletesTheStop: a Registry.Close whose
+// context ended while a node's hook blocked is completed by calling Close
+// again — the second call closes the nodes again and answers for them.
+// Before, it returned nil at once: the registry was closed, and nothing
+// waited for the node.
 func TestRegistryCloseCalledAgainCompletesTheStop(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -269,14 +268,13 @@ func TestRegistryCloseCalledAgainCompletesTheStop(t *testing.T) {
 	})
 }
 
-// TestStopWithAnEndedContextLeavesNoTimerOnAClosedStore (review II,
-// R2-P0-rv-C03): the shutdown with the signal's already-cancelled context
-// while a report job runs — Stop returns the context's error at once, the
-// host closes its database, and the node writes to it once more, when the
-// queue runs the final flush, and never again. Before, the flush timer
-// stayed armed, each of its flushes failed, marked the cache dirty and
-// armed the next: a write to the closed store per interval for the life
-// of the process.
+// TestStopWithAnEndedContextLeavesNoTimerOnAClosedStore: the shutdown
+// with the signal's already-cancelled context while a report job runs —
+// Stop returns the context's error at once, the host closes its database,
+// and the node writes to it once more, when the queue runs the final
+// flush, and never again. Before, the flush timer stayed armed, each of
+// its flushes failed, marked the cache dirty and armed the next: a write
+// to the closed store per interval for the life of the process.
 func TestStopWithAnEndedContextLeavesNoTimerOnAClosedStore(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

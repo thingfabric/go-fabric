@@ -196,12 +196,12 @@ func TestWaitIdleWaitsForRunningHandlers(t *testing.T) {
 	}
 }
 
-// TestOrderedBacklogLeavesRoomForAnotherSource holds R2-P6-bound-0211: the
-// stream key is read before any decryption, so a party may flood forged
-// datagrams carrying an active session's id from its own address — here
-// from two ports, which count as one source. Alone it fills the backlog;
-// the genuine peer's datagrams then take the places of the flooder's
-// newest (the longest sub-queue's).
+// TestOrderedBacklogLeavesRoomForAnotherSource: the stream key is read
+// before any decryption, so a party may flood forged datagrams carrying an
+// active session's id from its own address — here from two ports, which
+// count as one source. Alone it fills the backlog; the genuine peer's
+// datagrams then take the places of the flooder's newest (the longest
+// sub-queue's).
 func TestOrderedBacklogLeavesRoomForAnotherSource(t *testing.T) {
 	block, started := make(chan struct{}), make(chan struct{})
 	var once sync.Once

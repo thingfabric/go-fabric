@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// The group-messaging proof of phase 30 over the suite's interactive
-// chip-tool; connectedhomeip at the harness pin (043d5633) is the
-// authority on how chip-tool configures and sends a group command.
+// The group-messaging proof over the suite's interactive chip-tool;
+// connectedhomeip at the harness pin (043d5633) is the authority on how
+// chip-tool configures and sends a group command.
 
 const (
 	clusterOnOff = 0x0006

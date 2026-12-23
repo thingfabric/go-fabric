@@ -24,13 +24,12 @@ import (
 // nullSync is a DatastoreSync the test never calls.
 type nullSync struct{ jfdsdef.DatastoreSync }
 
-// TestReusedFabricIndexDoesNotInheritTheAnchor (Fable RECORD-13): a
-// datastore that still records a removed fabric's index as its anchor —
-// here re-recorded after the removal, as a record an absent endpoint kept
-// would be — does not hand the Joint Fabric's registry to the next fabric
-// of that index: the node drops every FabricScopedState server's state
-// for the index (the datastore's included) before it announces the new
-// fabric (R2-P5-port-13's path).
+// TestReusedFabricIndexDoesNotInheritTheAnchor: a datastore that still
+// records a removed fabric's index as its anchor — here re-recorded after
+// the removal, as a record an absent endpoint kept would be — does not
+// hand the Joint Fabric's registry to the next fabric of that index: the
+// node drops every FabricScopedState server's state for the index (the
+// datastore's included) before it announces the new fabric.
 func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
@@ -106,9 +105,9 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	}
 }
 
-// TestNodeAttachesTheKitDatastore (Fable RECORD-19): the node hands the
-// kit's JointFabricDatastore its fabric table (Datastore.AttachNode): once
-// the anchor is recorded, the anchor fabric reads the tables and another
+// TestNodeAttachesTheKitDatastore: the node hands the kit's
+// JointFabricDatastore its fabric table (Datastore.AttachNode): once the
+// anchor is recorded, the anchor fabric reads the tables and another
 // fabric reads them withheld. Without the attach every peer is refused.
 func TestNodeAttachesTheKitDatastore(t *testing.T) {
 	t.Parallel()

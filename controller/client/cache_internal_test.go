@@ -388,11 +388,11 @@ func (b *gatedStore) Save(ctx context.Context, node string, ep datatype.Endpoint
 	return b.MemoryStore.Save(ctx, node, ep, cluster, values, version)
 }
 
-// TestFlushesAreSerialised (W4-ctlim-06): a direct flush stops the armed
-// timer instead of leaving a second one next to it, and a flush waits for
-// one that is writing, so an older snapshot cannot land after a newer
-// one. Mirrors matter.js ClientCacheBuffer.ts:24, :79-80, :174-175 (one
-// mutex for every flush).
+// TestFlushesAreSerialised: a direct flush stops the armed timer instead
+// of leaving a second one next to it, and a flush waits for one that is
+// writing, so an older snapshot cannot land after a newer one. Mirrors
+// matter.js ClientCacheBuffer.ts:24, :79-80, :174-175 (one mutex for
+// every flush).
 func TestFlushesAreSerialised(t *testing.T) {
 	t.Parallel()
 	st := &gatedStore{entered: make(chan struct{}, 4), release: make(chan struct{})}

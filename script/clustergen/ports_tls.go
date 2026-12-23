@@ -3,10 +3,10 @@
 
 package main
 
-// The host ports of the TLS servers (brief 26-A3, concept v10 §D): the
-// kit's servers in cluster/tls keep the certificate and endpoint tables
-// and their rules, after connectedhomeip's TLSCertificateManagementCluster
-// and TLSClientManagementCluster; the key material, the CSR and the
+// The host ports of the TLS servers: the kit's servers in cluster/tls keep
+// the certificate and endpoint tables and their rules, after
+// connectedhomeip's TLSCertificateManagementCluster and
+// TLSClientManagementCluster; the key material, the CSR and the
 // certificate's validity are the host's, and the tables persist through a
 // settings store. No TLS stack enters the module.
 var tlsPorts = map[string]portSet{

@@ -20,10 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// The store-error rule for the endpoint state (review II, D-store-4,
-// R2-P5-apinode-11, R2-P5-port-16; store/doc.go): a change a controller
-// causes is stored with the change, and a refused store answers FAILURE
-// with the old value served.
+// The store-error rule for the endpoint state (store/doc.go): a change
+// a controller causes is stored with the change, and a refused store
+// answers FAILURE with the old value served.
 
 const (
 	bdbiCluster   = 0x0039

@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-// The typed server ("the hull", concept v6 A.3 step 1): server_gen.go
-// beside each definition declares State, Patch and Server, a typed view of
-// any contract.ClusterServer of the cluster (brief BT and its addendum) that
-// adds no behavior, with Record<Event> per event. The runtime half is
-// cluster/specserver/typed.go and cluster/specserver/wrapper.go.
+// The typed server ("the hull"): server_gen.go beside each definition
+// declares State, Patch and Server, a typed view of any
+// contract.ClusterServer of the cluster that adds no behavior, with
+// Record<Event> per event. The runtime half is cluster/specserver/typed.go
+// and cluster/specserver/wrapper.go.
 //
 // Server.Set takes a Patch: the fields set, the others left. Mirrors
 // matter.js packages/node/src/endpoint/Endpoint.ts:260-266 at effbe2151
@@ -147,7 +147,7 @@ func (g *generator) hullCommands() []hullCommand {
 			}
 			// A named response no payload answers fails the generation
 			// ([renderError]) rather than typing the handler as answering
-			// by status alone (R2-P6-par-2715).
+			// by status alone.
 			if hc.response == "struct{}" {
 				panic(renderError{fmt.Errorf("command %s: response %q is no response payload of the cluster", cmd.Name, e.Response)})
 			}
@@ -356,9 +356,9 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 
 // stateClone renders State.Clone, on every State whatever its fields
 // hold, so a server copies its state by one call that stays deep when a
-// snapshot adds a list (decision 142, review II, R2-P6-err-1460): each
-// list, octet string, nullable attribute's pointer and nested struct of
-// the copy is its own, through the structs' generated Clone.
+// snapshot adds a list: each list, octet string, nullable attribute's
+// pointer and nested struct of the copy is its own, through the
+// structs' generated Clone.
 func (g *generator) stateClone(w *writer, fields []hullField) {
 	w.p("// Clone returns a deep copy of st: every list, octet string, nullable")
 	w.p("// attribute and nested struct of the copy is its own, so a change to")

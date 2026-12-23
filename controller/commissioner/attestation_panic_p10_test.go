@@ -25,9 +25,9 @@ func (panickingStore) PAA(context.Context, []byte) (attestation.PAA, bool) {
 // TestAttestationStorePanicIsAFinding: a panic in the host's PAAStore,
 // called on the validation's own goroutine, does not end the process; it
 // becomes one error finding of check ValidationError that the
-// OnAttestationFailure policy judges, naming the panic value by type only
-// (review II, P10-err-6202). The recovered panic leaves one DEBUG record
-// with the type and the stack, never the value (P10S-err-7302).
+// OnAttestationFailure policy judges, naming the panic value by type
+// only. The recovered panic leaves one DEBUG record with the type and the
+// stack, never the value.
 func TestAttestationStorePanicIsAFinding(t *testing.T) {
 	t.Parallel()
 	d := newAttestingDevice(t)

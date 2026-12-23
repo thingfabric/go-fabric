@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Kill tests for the C4 survivors of shard 10, bridge/subscribe_dispatch.go
-// (phase 8 wave 2b batch 2, #602, decision 692): the priming source's
-// access and DataVersionFilter gates, primingMatches, the small helpers,
-// the chunk loop's error returns and sendSubscribeResponse.
+// (#602): the priming source's access and DataVersionFilter gates,
+// primingMatches, the small helpers, the chunk loop's error returns and
+// sendSubscribeResponse.
 
 package bridge
 
@@ -46,7 +46,7 @@ func drainPrimingW2B2b(ctx context.Context, b *Bridge, req im.SubscribeRequest) 
 // TestPrimingLeavesDeniedWildcardResultsOutW2B2b: a result the subject may
 // not read is left out of a path with any wildcard — the attribute or the
 // endpoint — and answered with a denial status only on a fully concrete
-// path. Kills subscribe_dispatch.go:197 (|| → &&, both operators).
+// path. Kills subscribe_dispatch.go:196 (|| → &&, both operators).
 func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -74,8 +74,8 @@ func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 
 // TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b: a cluster
 // at its filter's version is left out, one at another version reported, a
-// status reported whatever the filter. Kills subscribe_dispatch.go:241
-// (== → !=, the second && → ||) and :243 (guard off, == → !=).
+// status reported whatever the filter. Kills subscribe_dispatch.go:240
+// (== → !=, the second && → ||) and :242 (guard off, == → !=).
 func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -105,7 +105,7 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 }
 
 // TestPrimingDataVersionFiltersForAnotherNodeW2B2b: a filter naming
-// another node is ignored. Kills subscribe_dispatch.go:177 (guard off).
+// another node is ignored. Kills subscribe_dispatch.go:176 (guard off).
 func TestPrimingDataVersionFiltersForAnotherNodeW2B2b(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, LocalNodeID: 0xAAAA})
@@ -120,7 +120,7 @@ type nonACLDispatcherW2B2b struct{ paritytest.Dispatcher }
 
 // TestReadDenialStatusWithoutCheckerOrFabricW2B2b: with no access checker,
 // or no accessing fabric, the denial is UnsupportedAccess. Kills
-// subscribe_dispatch.go:158 (guard off, || → &&).
+// subscribe_dispatch.go:157 (guard off, || → &&).
 func TestReadDenialStatusWithoutCheckerOrFabricW2B2b(t *testing.T) {
 	t.Parallel()
 	rr := im.ReadResult{Path: accessControlACLPath()}
@@ -134,7 +134,7 @@ func TestReadDenialStatusWithoutCheckerOrFabricW2B2b(t *testing.T) {
 
 // TestPrimingMatchesOnEventPathsW2B2b: an event-only Subscribe matches
 // when the subject may read one of its events and not otherwise. Kills
-// subscribe_dispatch.go:370 (guard off, && → ||, the second > → >=), the
+// subscribe_dispatch.go:368 (guard off, && → ||, the second > → >=), the
 // three rows node killed (bridge-blind).
 func TestPrimingMatchesOnEventPathsW2B2b(t *testing.T) {
 	t.Parallel()
@@ -160,7 +160,7 @@ func TestPrimingMatchesOnEventPathsW2B2b(t *testing.T) {
 
 // TestLatestEventNumberOfTheDataEventsW2B2b: the highest number among the
 // events with data, statuses aside, in any order. Kills
-// subscribe_dispatch.go:591 (&& → ||, || → &&, drop ! twice).
+// subscribe_dispatch.go:587 (&& → ||, || → &&, drop ! twice).
 func TestLatestEventNumberOfTheDataEventsW2B2b(t *testing.T) {
 	t.Parallel()
 	got, ok := latestEventNumber([]im.EventReport{{IsStatus: true, Number: 99}, {Number: 5}, {Number: 9}, {Number: 7}})
@@ -174,7 +174,7 @@ func TestLatestEventNumberOfTheDataEventsW2B2b(t *testing.T) {
 
 // TestSubscriptionPeerOfAnUnsecuredFrameW2B2b: a frame of the unsecured
 // session is attributed to its header's source node id. Kills
-// subscribe_dispatch.go:608 (guard off).
+// subscribe_dispatch.go:604 (guard off).
 func TestSubscriptionPeerOfAnUnsecuredFrameW2B2b(t *testing.T) {
 	t.Parallel()
 	if got := subscriptionPeerNodeID(&message.Header{HasSourceNodeID: true, SourceNodeID: 0x5A}, 0); got != 0x5A {
@@ -193,8 +193,8 @@ func TestEventPathAllowedWithoutDispatcherW2B2b(t *testing.T) {
 
 // TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b: the
 // SubscribeResponse announces the subscription's own MaxIntervalCeiling,
-// and without a manager the requested one. Kills subscribe_dispatch.go:799
-// (&& → ||, != → == twice), :800 (== → !=) and :883 (&& → ||); the three
+// and without a manager the requested one. Kills subscribe_dispatch.go:792
+// (&& → ||, != → == twice), :793 (== → !=) and :883 (&& → ||); the three
 // != / == rows node killed (bridge-blind).
 func TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b(t *testing.T) {
 	t.Parallel()

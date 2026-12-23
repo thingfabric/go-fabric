@@ -783,8 +783,8 @@ func testPake1(t *testing.T) []byte {
 // verifier its factory made when the handshake ends — after a confirmed
 // Pake3 and after a refused message — so Ke
 // and the handshake's secrets are overwritten (spake2.Verifier.Close)
-// rather than left to the collector (review II, R2-P5-port-01, W1-sec-05).
-// The callback still receives the shared secret: it is a copy.
+// rather than left to the collector. The callback still receives the
+// shared secret: it is a copy.
 func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 	t.Parallel()
 	observe := func(a *PaseAdapter) (made *[]*spake2.Verifier) {
@@ -896,7 +896,7 @@ func TestPaseProviderDropClosesTheVerifier(t *testing.T) {
 
 // TestPaseAdapter_PBKDFParamsNeedBoth: the PBKDFParamResponse needs both
 // an iteration count and a salt; with either one missing the adapter
-// answers ErrPBKDFParamsMissing (R2-P6-test-0819).
+// answers ErrPBKDFParamsMissing.
 func TestPaseAdapter_PBKDFParamsNeedBoth(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

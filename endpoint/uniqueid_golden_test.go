@@ -23,8 +23,8 @@ func (k goldenStructKey) String() string {
 // key under a fixed salt: the rendering of a [SourceKey] is the persisted
 // endpoint identity, so a change of renderSourceKey or of the derivation
 // re-fingerprints every paired endpoint. The values were taken from the
-// derivation before renderSourceKey took a [SourceKey] (review E17 #49);
-// the salt is held fixed because its source moves separately (D7).
+// derivation before renderSourceKey took a [SourceKey]; the salt is held
+// fixed because its source moves separately.
 func TestUniqueIDGolden(t *testing.T) {
 	t.Parallel()
 	salt := [16]byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10}

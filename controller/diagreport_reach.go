@@ -37,19 +37,18 @@ const (
 	reachProbeLimit = 5 * time.Second
 )
 
-// reachRecorder is the controller's reachability recorder (concept v14
-// §H row `reachability`, controller side): a rolling record per
-// commissioned node — its CASE sessions established, closed and lost,
-// the StatusReports its handshakes were answered with, its CloseSession,
-// the contact attempts and the address monitor's probes, its operational
-// record appearing and leaving DNS-SD, its connection states, its
-// StartUp, ShutDown and Leave events, its subscription's state and its
-// ICD Check-Ins — cut into a [diagreport.KindReachability] report on
-// demand ([Controller.DiagnoseReachability]) and on its own when the node
-// goes offline (it waits for its operational record), leaves our fabric
-// or no longer holds it. The producers are the trace's own observers
-// (diagnostics.go); notes/reads/2026-12-14-fact-reachability-report.md
-// §1, §3.2 is the source of every signal it keeps.
+// reachRecorder is the controller's reachability recorder (controller
+// side): a rolling record per commissioned node — its CASE sessions
+// established, closed and lost, the StatusReports its handshakes were
+// answered with, its CloseSession, the contact attempts and the address
+// monitor's probes, its operational record appearing and leaving DNS-SD,
+// its connection states, its StartUp, ShutDown and Leave events, its
+// subscription's state and its ICD Check-Ins — cut into a
+// [diagreport.KindReachability] report on demand
+// ([Controller.DiagnoseReachability]) and on its own when the node goes
+// offline (it waits for its operational record), leaves our fabric or no
+// longer holds it. The producers are the trace's own observers
+// (diagnostics.go).
 type reachRecorder struct {
 	c   *Controller
 	clk Clock
@@ -400,7 +399,7 @@ func (rec *reachRecorder) subscription(n *client.Node, active bool) {
 // priming data (matter.js #onShutdown Peers.ts:894-908 and #onStartUp
 // Peers.ts:921-938 at effbe2151 ignore
 // an event without an active subscription; a report still reads it as
-// evidence, fact note §7.2). A Leave cuts a report.
+// evidence). A Leave cuts a report.
 func (rec *reachRecorder) event(n *client.Node, e client.RecordedEvent) {
 	if rec == nil || e.Path.Endpoint != 0 || e.Path.Cluster != basicinformation.ClusterID {
 		return

@@ -16,11 +16,11 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// TestChangesOmittedIsNotReported (review II, Fable read 5b-write F6): a
-// change of a changes-omitted attribute ("C") advances the version and is
-// told to the change listeners, and is left out of the report listeners'
-// broadcast; a plain attribute changed with it is reported. matter.js
-// filters the suppressed names out before broadcastChanges
+// TestChangesOmittedIsNotReported: a change of a changes-omitted attribute
+// ("C") advances the version and is told to the change listeners, and is
+// left out of the report listeners' broadcast; a plain attribute changed
+// with it is reported. matter.js filters the suppressed names out before
+// broadcastChanges
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:167-172 at
 // effbe2151).
 func TestChangesOmittedIsNotReported(t *testing.T) {

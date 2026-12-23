@@ -19,8 +19,7 @@ import (
 // waits sees its found callback wait once that many run — the
 // preparations are not started one goroutine per device — and once they
 // may finish, every device reported is prepared and handed to the
-// discovery: none is dropped (review II, R3-bound-3552, owner decision
-// 563).
+// discovery: none is dropped.
 func TestSession_ConcurrentPreparationsAreBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -106,8 +105,7 @@ func (b backlog) FindContinuously(ctx context.Context, _ discovery.Identifier, f
 // 2 s Timeout still ends the discovery within one more Prepare time. A
 // device still waiting for a preparation slot when the search stops is
 // not prepared, so the backlog does not hold the discovery past its end
-// (review II, R3-bound-3552, Fable diff read of decision 563: at
-// 68323f566 the discovery ended after 13 s).
+// (at 68323f566 the discovery ended after 13 s).
 func TestSession_PreparationBacklogEndsWithTheSearch(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -176,14 +176,13 @@ var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage 
 // ("MS & !AS"), a group in parentheses or a comparison other than the
 // revision's — fails the test (tb.Fatalf) rather than answering "not
 // allowed": a caller computing the mandatory set would otherwise drop a
-// mandatory element silently (W6-test-16).
+// mandatory element silently.
 func Conformance(tb testing.TB, expr string, names map[string]bool) (required, allowed bool) {
 	tb.Helper()
 	// Every term is checked before any is evaluated: an unmodelled form
 	// behind a term that holds still fails. A revision term is modelled in
 	// the "Rev >= vN" form only, which holds at the snapshot's revision; in
-	// a conjunction or as another comparison it is unmodelled
-	// (R2-P6-test-2512).
+	// a conjunction or as another comparison it is unmodelled.
 	for term := range strings.SplitSeq(expr, ",") {
 		inner, _ := conformanceTerm(term)
 		if strings.HasPrefix(inner, "Rev") {
@@ -220,8 +219,7 @@ var choiceSuffix = regexp.MustCompile(`\.[a-z]\d*\+?$`)
 
 // conformanceTerm is one comma-separated term without its choice suffix
 // and its optional brackets, and whether it was bracketed. The suffix is
-// cut before the bracket test, so "[ICTL].b+" is the optional ICTL
-// (R2-P6-test-2512).
+// cut before the bracket test, so "[ICTL].b+" is the optional ICTL.
 func conformanceTerm(term string) (inner string, optional bool) {
 	term = strings.TrimSpace(choiceSuffix.ReplaceAllString(strings.TrimSpace(term), ""))
 	if strings.HasPrefix(term, "[") && strings.HasSuffix(term, "]") {

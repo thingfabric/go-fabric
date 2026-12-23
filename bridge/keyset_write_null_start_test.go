@@ -11,11 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestKeySetWriteKeepsANullStartTimeApartFromZero (R2-P6-par-1013, the
-// wire half): a KeySetWrite whose EpochKey1 is null reaches the server
-// with EpochStartTime1 null when the wire says null and as a set 0 when
-// the wire says 0 — the server refuses the second (InvalidCommand), which
-// it can only do when the decode keeps the two apart.
+// TestKeySetWriteKeepsANullStartTimeApartFromZero: a KeySetWrite whose
+// EpochKey1 is null reaches the server with EpochStartTime1 null when the
+// wire says null and as a set 0 when the wire says 0 — the server refuses
+// the second (InvalidCommand), which it can only do when the decode keeps
+// the two apart.
 func TestKeySetWriteKeepsANullStartTimeApartFromZero(t *testing.T) {
 	t.Parallel()
 	key := make([]byte, 16)

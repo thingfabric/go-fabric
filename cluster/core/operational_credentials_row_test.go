@@ -3,12 +3,12 @@
 
 package core_test
 
-// The fail-safe on the fabric row's own state (review II, owner decision
-// 36): an AddNOC or UpdateNOC writes its fabric row as pending, the
-// commit of CommissioningComplete and the rollback of the fail-safe's end
-// or of a start move it, and the fail-safe context in memory names no
-// more than which row it wrote. Each test is the scenario of the finding
-// it names, over the node's wiring of the two clusters (node/root.go).
+// The fail-safe on the fabric row's own state: an AddNOC or UpdateNOC
+// writes its fabric row as pending, the commit of CommissioningComplete
+// and the rollback of the fail-safe's end or of a start move it, and the
+// fail-safe context in memory names no more than which row it wrote. Each
+// test is the scenario of the finding it names, over the node's wiring of
+// the two clusters (node/root.go).
 
 import (
 	"bytes"
@@ -323,12 +323,11 @@ func credentialsOf(ctx context.Context, t *testing.T, st core.StoreFacade, idx d
 	return id.NOC, fab.NodeID
 }
 
-// TestRow_RemovingAnotherFabricKeepsThePendingUpdate is R2-P2-comm-01 =
-// R2-P2-fabric-01 (the UpdateNOC shape): fabric 2 was added last in this
-// run; fabric 1's administrator updates its NOC in a fail-safe; fabric 2
-// is removed; the fail-safe is disarmed without CommissioningComplete.
-// Fabric 1 is back on its old NOC and node id, and stays so across a
-// restart.
+// TestRow_RemovingAnotherFabricKeepsThePendingUpdate (the UpdateNOC
+// shape): fabric 2 was added last in this run; fabric 1's administrator
+// updates its NOC in a fail-safe; fabric 2 is removed; the fail-safe is
+// disarmed without CommissioningComplete. Fabric 1 is back on its old
+// NOC and node id, and stays so across a restart.
 func TestRow_RemovingAnotherFabricKeepsThePendingUpdate(t *testing.T) {
 	t.Parallel()
 	for name, open := range rowBackings {
@@ -361,9 +360,9 @@ func TestRow_RemovingAnotherFabricKeepsThePendingUpdate(t *testing.T) {
 	}
 }
 
-// TestRow_RemovingAnotherFabricKeepsThePendingCSR is R2-P2-fabric-01 (the
-// CSR shape): a commissioning at the CSR stage survives the removal of
-// the fabric added last in this run, and its AddNOC succeeds.
+// TestRow_RemovingAnotherFabricKeepsThePendingCSR (the CSR shape): a
+// commissioning at the CSR stage survives the removal of the fabric added
+// last in this run, and its AddNOC succeeds.
 func TestRow_RemovingAnotherFabricKeepsThePendingCSR(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -388,10 +387,10 @@ func TestRow_RemovingAnotherFabricKeepsThePendingCSR(t *testing.T) {
 	}
 }
 
-// TestRow_FailedUpdateNOCWritesNothing is R2-P2-comm-04: an UpdateNOC
-// whose store write fails answers InvalidNOC and leaves nothing a
-// CommissioningComplete in the same fail-safe could commit — the fabric
-// keeps its NOC and node id, across a restart too.
+// TestRow_FailedUpdateNOCWritesNothing: an UpdateNOC whose store write
+// fails answers InvalidNOC and leaves nothing a CommissioningComplete
+// in the same fail-safe could commit — the fabric keeps its NOC and
+// node id, across a restart too.
 func TestRow_FailedUpdateNOCWritesNothing(t *testing.T) {
 	t.Parallel()
 	for name, open := range rowBackings {
@@ -423,10 +422,10 @@ func TestRow_FailedUpdateNOCWritesNothing(t *testing.T) {
 	}
 }
 
-// TestRow_FailedAddNOCIsRolledBackByTheFailSafe is R2-P2-comm-05: an AddNOC
-// fails after its fabric was inserted and its own rollback fails too; a
-// second AddNOC in the same fail-safe succeeds. The fail-safe's end
-// removes both fabrics, and a restart finds none.
+// TestRow_FailedAddNOCIsRolledBackByTheFailSafe: an AddNOC fails after its
+// fabric was inserted and its own rollback fails too; a second AddNOC in
+// the same fail-safe succeeds. The fail-safe's end removes both fabrics,
+// and a restart finds none.
 func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 	t.Parallel()
 	for name, open := range rowBackings {
@@ -476,9 +475,9 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 	}
 }
 
-// TestRow_UpdateNOCKeepsTheVIDDataOnAReadError is R2-P2-comm-06: a
-// settings read that fails while UpdateNOC runs does not make the
-// rollback erase the fabric's VID verification statement.
+// TestRow_UpdateNOCKeepsTheVIDDataOnAReadError: a settings read that
+// fails while UpdateNOC runs does not make the rollback erase the
+// fabric's VID verification statement.
 func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	t.Parallel()
 	ctx := overPASE(context.Background())
@@ -504,8 +503,8 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	}
 }
 
-// TestRow_SetVIDVerificationStatementWritesBothOrNeither is R2-P5-port-05:
-// a SetVIDVerificationStatement that carries a VendorID and a statement
+// TestRow_SetVIDVerificationStatementWritesBothOrNeither: a
+// SetVIDVerificationStatement that carries a VendorID and a statement
 // changes both in one store write, so a store that fails after its first
 // write changes neither and the command fails; a store that takes the
 // write changes both. Before the fix the vendor id landed alone.
@@ -545,8 +544,8 @@ func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 	}
 }
 
-// TestRow_AddNOCFailsWhenTheFabricListCannotBeRead is R2-P2-comm-10: on a
-// full table, an AddNOC whose fabric list read fails installs nothing.
+// TestRow_AddNOCFailsWhenTheFabricListCannotBeRead: on a full table, an
+// AddNOC whose fabric list read fails installs nothing.
 func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -570,10 +569,9 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	}
 }
 
-// TestRow_ExpiryReportsARemovalWhenItLands is R2-P2-fabric-07: a
-// fail-safe's end whose rollback of the AddNOC fails reports nothing
-// removed — the fabric is still there; the next end, whose rollback
-// lands, reports it once.
+// TestRow_ExpiryReportsARemovalWhenItLands: a fail-safe's end whose
+// rollback of the AddNOC fails reports nothing removed — the fabric is
+// still there; the next end, whose rollback lands, reports it once.
 func TestRow_ExpiryReportsARemovalWhenItLands(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -606,11 +604,11 @@ func TestRow_ExpiryReportsARemovalWhenItLands(t *testing.T) {
 	}
 }
 
-// TestRow_FreshArmDoesNotArmForTheFabricItRollsBack is R2-P2-dr-noc-04:
-// an AddNOC's fabric whose rollback failed stays pending and serving; an
-// ArmFailSafe from that fabric's administrator rolls it back before the arm
-// is recorded, and arms nothing for the fabric it removed — another
-// administrator's ArmFailSafe is not answered BusyWithOtherAdmin.
+// TestRow_FreshArmDoesNotArmForTheFabricItRollsBack: an AddNOC's fabric
+// whose rollback failed stays pending and serving; an ArmFailSafe from that
+// fabric's administrator rolls it back before the arm is recorded, and arms
+// nothing for the fabric it removed — another administrator's ArmFailSafe
+// is not answered BusyWithOtherAdmin.
 func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -643,15 +641,14 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	r.armOver(ctx, t, idx+1, 0)
 }
 
-// TestRow_RefusedArmLeavesThePendingRow is fact-w10 M1 (fix round of
-// PR 2): an ArmFailSafe is judged before a new fail-safe context starts,
-// as matter.js judges it before it builds the context. An AddNOC's fabric
-// whose rollback failed stays pending; while a commissioning window is
-// open, a CASE arm — from another fabric's session or from that fabric's
-// own — is answered BusyWithOtherAdmin and runs no FailSafeStarting: the
-// row stays pending and no fabric removal is reported. Once the window is
-// closed, the arm from the fabric's own session rolls the row back and
-// arms nothing (R2-P2-dr-noc-04, unchanged).
+// TestRow_RefusedArmLeavesThePendingRow: an ArmFailSafe is judged before
+// a new fail-safe context starts, as matter.js judges it before it builds
+// the context. An AddNOC's fabric whose rollback failed stays pending;
+// while a commissioning window is open, a CASE arm — from another
+// fabric's session or from that fabric's own — is answered
+// BusyWithOtherAdmin and runs no FailSafeStarting: the row stays pending
+// and no fabric removal is reported. Once the window is closed, the arm
+// from the fabric's own session rolls the row back and arms nothing.
 func TestRow_RefusedArmLeavesThePendingRow(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -715,12 +712,12 @@ func TestRow_RefusedArmLeavesThePendingRow(t *testing.T) {
 	}
 }
 
-// TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle is
-// R2-P2-rr-dev-01: an AddNOC's fabric whose rollback failed at the
-// fail-safe's end, and fails again at the fresh start, keeps its row
-// pending — its administrator's ArmFailSafe arms nothing, and its
-// CommissioningComplete does not answer OK, so no commissioner is told the
-// fabric is committed that the next start removes.
+// TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle: an AddNOC's
+// fabric whose rollback failed at the fail-safe's end, and fails again at
+// the fresh start, keeps its row pending — its administrator's ArmFailSafe
+// arms nothing, and its CommissioningComplete does not answer OK, so no
+// commissioner is told the fabric is committed that the next start
+// removes.
 func TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -749,12 +746,11 @@ func TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle(t *testing.T) {
 	}
 }
 
-// TestRow_CommissioningCompleteCommitsTheRowOfItsFabric is
-// R2-P2-rr-dev-01's other half: a fail-safe armed for a fabric whose row
-// stays pending outside the arm's judgement (ArmFailSafeFor, the host's
-// arm for a session to come, does not refuse it) is completed only with
-// that row: CommissioningComplete commits the row it finds pending for its
-// fabric, or answers FAILURE.
+// TestRow_CommissioningCompleteCommitsTheRowOfItsFabric: a fail-safe armed
+// for a fabric whose row stays pending outside the arm's judgement
+// (ArmFailSafeFor, the host's arm for a session to come, does not refuse
+// it) is completed only with that row: CommissioningComplete commits the
+// row it finds pending for its fabric, or answers FAILURE.
 func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -784,14 +780,14 @@ func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 	}
 }
 
-// TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession is
-// R2-P2-rr-dev-06: fabric 1's UpdateNOC was left pending by a rollback
-// that failed at its fail-safe's end; an ArmFailSafe of another
-// administrator rolls it back at the fresh start. The rolled-back update is
-// reported without the arming session, which belongs to the other fabric
-// (the node's fabric-updated hook closes the session the context names
-// after its response, bridge.CloseFabricSessionsAfterUpdate); an arm from
-// fabric 1's own session reports it with that session, as before.
+// TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession:
+// fabric 1's UpdateNOC was left pending by a rollback that failed at its
+// fail-safe's end; an ArmFailSafe of another administrator rolls it back at
+// the fresh start. The rolled-back update is reported without the arming
+// session, which belongs to the other fabric (the node's fabric-updated
+// hook closes the session the context names after its response,
+// bridge.CloseFabricSessionsAfterUpdate); an arm from fabric 1's own
+// session reports it with that session, as before.
 func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *testing.T) {
 	t.Parallel()
 	const armingSession = 0x77
@@ -880,8 +876,8 @@ func TestRow_RollbackByCommandNamesItsSession(t *testing.T) {
 	}
 }
 
-// TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric is R2-P2-comm-07:
-// a CommissioningComplete whose fabric commit fails leaves the terms
+// TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric: a
+// CommissioningComplete whose fabric commit fails leaves the terms
 // acceptance of the window uncommitted — in the store too — so the
 // fail-safe's end reverts it.
 func TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric(t *testing.T) {

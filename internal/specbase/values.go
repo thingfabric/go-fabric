@@ -11,7 +11,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // they hold rather than through a cluster's generated Patch. A host sets
 // attributes through the generated Patch; this type is module-internal so
 // the untyped map does not return to the host's API (ADR 0025 principle
-// 2, wave v0.36.0 A56).
+// 2).
 type Values map[datatype.AttributeID]any
 
 // AttributeValues implements cluster/specserver.Patch: v itself.

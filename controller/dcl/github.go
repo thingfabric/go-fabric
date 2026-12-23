@@ -34,9 +34,9 @@ type GitHubConfig struct {
 	CertPath, CDSignerCertPath string
 	// Timeout bounds each request; 0 is [DefaultTimeout], the ledger's
 	// bound, so a server that never answers cannot hold an update — or
-	// [OpenCertificateStore], which runs the first one (review II,
-	// R2-P3-net-07); a negative value is none, as matter.js's GitHub client
-	// without a timeout option (packages/general/src/util/Github.ts:131-133).
+	// [OpenCertificateStore], which runs the first one; a negative value is
+	// none, as matter.js's GitHub client without a timeout option
+	// (packages/general/src/util/Github.ts:131-133).
 	Timeout time.Duration
 }
 
@@ -175,6 +175,6 @@ func (g *githubClient) fetch(ctx context.Context, url string, named bool) ([]byt
 	if resp.StatusCode != http.StatusOK {
 		return nil, &gitHubHTTPError{msg: fmt.Sprintf("HTTP error %s (%d) from %s", http.StatusText(resp.StatusCode), resp.StatusCode, url), status: resp.StatusCode}
 	}
-	// Bounded as the ledger's answers are (dclguard.MaxResponseBody, W4-ctlint-10).
+	// Bounded as the ledger's answers are (dclguard.MaxResponseBody).
 	return io.ReadAll(http.MaxBytesReader(nil, resp.Body, dclguard.MaxResponseBody))
 }

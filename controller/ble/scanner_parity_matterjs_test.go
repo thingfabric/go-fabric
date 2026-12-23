@@ -863,8 +863,8 @@ func wantAddrs(t *testing.T, got []string, addrs ...string) {
 // peripherals, then holds the offers to addrs. settle orders nothing
 // against the callback: FindContinuously registers its next waiter
 // (nextRound) before it runs the round's callbacks, so a read right after
-// settle can run before the callback (R2-P6-test-3103, N4-d4gate-2). A
-// positive read therefore waits on what it checks.
+// settle can run before the callback. A positive read therefore waits on
+// what it checks.
 func waitAddrs(t *testing.T, s *Scanner, got *collector, addrs ...string) {
 	t.Helper()
 	eventually(t, s, func() bool { return len(got.get()) >= len(addrs) }, "the discovery's offers")
@@ -874,7 +874,7 @@ func waitAddrs(t *testing.T, s *Scanner, got *collector, addrs ...string) {
 // endAddrs closes the scanner, waits for the discovery res to return —
 // every callback of its rounds has run then — and holds the offers to
 // addrs: the read that also catches a callback still pending when an
-// earlier read ran (R2-P6-test-3103).
+// earlier read ran.
 func endAddrs(t *testing.T, s *Scanner, res <-chan findResult, got *collector, addrs ...string) {
 	t.Helper()
 	_ = s.Close(bg)

@@ -171,10 +171,10 @@ func reachFabric(index uint8, vendor uint16, present bool, info FabricInfo) diag
 	return f
 }
 
-// probes are the device side's probes (fact note §4): the host's IPv6,
-// the clock, whether queries are observable, a route to each controller
-// address the record holds, and — on demand — the self-resolve of the
-// fabric's own operational record over multicast.
+// probes are the device side's probes: the host's IPv6, the clock,
+// whether queries are observable, a route to each controller address
+// the record holds, and — on demand — the self-resolve of the fabric's
+// own operational record over multicast.
 func (rec *reachRecorder) probes(ctx context.Context, r *diagreport.Report, b *diagreport.Reachability, selfResolve bool, info FabricInfo, peers []netip.AddrPort) []diagreport.Finding {
 	out := []diagreport.Finding{
 		diagrecord.IPv6Finding(r.Environment),

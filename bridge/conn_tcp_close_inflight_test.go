@@ -15,11 +15,10 @@ import (
 // TestTCPCloseEvictsSessionBoundByHandlerInFlight: a handler that passed
 // the reader's closed check before the connection closed and binds a
 // session after the close-time eviction ran leaves no route behind — the
-// session it bound is evicted once the handler returned (review II,
-// R2-P6-conc-0306, the TCP half). matter.js delivers nothing on a closed
-// channel and evicts every session whose transport channel is the closed
-// one (TcpChannel.ts:196-198; ExchangeManager.ts:707-722, :724-740 at
-// effbe2151).
+// session it bound is evicted once the handler returned. matter.js
+// delivers nothing on a closed channel and evicts every session whose
+// transport channel is the closed one (TcpChannel.ts:196-198;
+// ExchangeManager.ts:707-722, :724-740 at effbe2151).
 //
 // The listener is the test's own, so the handler can be parked across the
 // close; behind the park run the bridge's own receive steps (routeFor,

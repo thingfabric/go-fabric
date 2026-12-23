@@ -42,8 +42,8 @@ func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {
 	t.Cleanup(func() { cancel(); <-served; _ = l.Close() })
 
 	// The burst is spread over enough exchanges that none holds more
-	// than maxQueuedMessages unread (R2-P6-bound-1807); the order is
-	// checked over the session's whole burst.
+	// than maxQueuedMessages unread; the order is checked over the
+	// session's whole burst.
 	const burst = 200
 	const spread = burst/maxQueuedMessages + 1
 	var mu sync.Mutex

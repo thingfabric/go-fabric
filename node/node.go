@@ -61,15 +61,14 @@ var ErrStopped = errors.New("node: stopped")
 // Groups server assembled — the group send socket did not open
 // ([groups.Manager.Sender] answers groups.ErrNoInterface; without one the
 // failure is only logged). The node runs and counts as started — Stop
-// takes it down; [Node.Run] logs the error and keeps running (review
-// #110).
+// takes it down; [Node.Run] logs the error and keeps running.
 var ErrStartIncomplete = errors.New("node: start incomplete: the node runs, but steps failed closed")
 
 // ErrStopIncomplete is wrapped by a [Node.Stop] whose bridge stopped
 // with a bounded wait cut short (bridge.ErrStopIncomplete): a handler of
 // the run may still be running. The node is stopped; a store it opened
 // for [StorePath].Path stays open, which the error says, and the next Stop
-// closes it (review #109).
+// closes it.
 var ErrStopIncomplete = bridge.ErrStopIncomplete
 
 // ErrNotStarted is returned by a call that needs the running node's
@@ -134,7 +133,7 @@ type Node struct {
 	// deliverQ holds the announced changes deliverSurfaceChanges has not
 	// yet handed to the OnSurfaceChanged observers; delivering is set
 	// while one goroutine delivers. Both under deliverMu, which no
-	// observer runs under (decision 768).
+	// observer runs under.
 	deliverMu  sync.Mutex
 	deliverQ   []SurfaceChange
 	delivering bool
@@ -155,10 +154,9 @@ type Node struct {
 	// owedHooks is set while an owed fabric event's fabric hooks run
 	// (owedHookCalls) — at start in deliverOwedFabricEvents, at run time in
 	// owedFabricEvent: an ObserveAsync OnFabricRemoved or OnFabricUpdated
-	// queued then is exempt from the callback queue's drop rule (queued;
-	// decisions 615, 622). owedRunning counts those fan-outs under
-	// owedMu, so one that ends does not clear the mark of another that
-	// still runs.
+	// queued then is exempt from the callback queue's drop rule (queued).
+	// owedRunning counts those fan-outs under owedMu, so one that ends does
+	// not clear the mark of another that still runs.
 	owedHooks   atomic.Bool
 	owedMu      sync.Mutex
 	owedRunning int
@@ -257,7 +255,7 @@ type Node struct {
 	// called once by New, without its cancellation — context.Background()
 	// without a hook. The bridge's handlers and every client stack's
 	// reports run under it, and a host callback no request caused gets it
-	// ([Node.runValues]; concept v15 §D).
+	// ([Node.runValues]).
 	handlers context.Context //nolint:containedctx // the host's values for the node's lifetime, never cancelled
 	// reopenPending is set while a reopen after the last fabric waits for
 	// the node to become idle (reopenWhenIdle).
@@ -288,24 +286,24 @@ type Node struct {
 	// stopFlag is stopping for the readers that must take no lock
 	// (stopBegan): stopParts sets it with stopping, under keeperMu, before
 	// Stop closes the first session, and nothing clears it. keeperMu's own
-	// takers keep reading stopping under the lock (decision 650).
+	// takers keep reading stopping under the lock.
 	stopFlag atomic.Bool
 	// windowLife bounds the commissioning window's transitions — the
 	// announce and the BLE advertisement of the transition hook — and a
 	// reopen's (wireCommissioningWindow, reopenUnlessStopping). Stop
 	// cancels it first, before it takes keeperMu, which a reopen holds
 	// across the window's open: a reopen waiting on its context ends, and
-	// Stop does not wait on the lock for a lifetime only it ends (review
-	// II, R2-P1-dr-req-04). No transition is announced once Stop began.
+	// Stop does not wait on the lock for a lifetime only it ends. No
+	// transition is announced once Stop began.
 	windowLife   context.Context //nolint:containedctx // a child of life that Stop cancels first
 	cancelWindow context.CancelFunc
 
 	// lifecycle serialises Start, Stop and FactoryReset: a slot of
 	// capacity one, held across them, host callbacks included (the host's
 	// Snapshotter), and taken by nothing else. Stop's wait for it ends
-	// with Stop's ctx (enterLifecycle; review II, R2-P2-stop-08). started
-	// is atomic so a host's call during either (SetCommissioningBlocked)
-	// never waits for it (ADR 0026 P6).
+	// with Stop's ctx (enterLifecycle). started is atomic so a host's call
+	// during either (SetCommissioningBlocked) never waits for it (ADR 0026
+	// P6).
 	lifecycle chan struct{}
 	started   atomic.Bool
 	// devicesLive is what the devices' host answers as Running
@@ -315,7 +313,7 @@ type Node struct {
 	stopped     bool
 	// stopBegun: a Stop took the node's own parts down; stopped is set
 	// only once the bridge stopped too, so a Stop whose bridge stop gave
-	// up is resumed by the next one (review II, R2-P1-dr-req-01).
+	// up is resumed by the next one.
 	stopBegun bool
 	// rolledBackReported: Start ran the fabric hooks the store owes
 	// (deliverOwedFabricEvents); a Start after a failed one does not run
@@ -450,7 +448,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 			Groups:      n.groups,
 			Persistence: n.endpoints,
 			// The node's fabric list: every Binding server checks a
-			// request's write against it (R2-P6-store-1010, decision 158).
+			// request's write against it.
 			Fabrics: n.st,
 			// The node's own conditions on the root: WiFi with a Wi-Fi
 			// reporter (Network.WiFi).
@@ -484,8 +482,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		// The operational record advertises the reported intervals.
 		SessionIntervals: resolvedSessions(cfg.Sessions),
 		// The host's values on every handler's context (issue 810): the
-		// base New derived once, handed to every run unchanged (concept
-		// v15 §D, A7).
+		// base New derived once, handed to every run unchanged.
 		HandlerContext: n.handlerHook(), //nolint:contextcheck // the handler base New derived once, not New's call
 	}, n.logger)
 	if err != nil {
@@ -657,13 +654,13 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		return err
 	}, 0)
 
-	// --- the client stack and the binding manager (brief AO) -------------
+	// --- the client stack and the binding manager -------------
 	if cfg.Client != nil {
 		if n.client, err = n.newClientStack(*cfg.Client); err != nil { //nolint:contextcheck // the client stack runs for the node's lifetime, not New's call
 			return nil, err
 		}
 		// The root's time client reads the trusted time source over the
-		// client stack, as the commissioner reach does (brief 39 §2.3).
+		// client stack, as the commissioner reach does.
 		if ts := n.root.TimeSynchronization; ts != nil {
 			ts.AttachTimePeerReader(timePeerReader{n})
 		}
@@ -725,9 +722,9 @@ func (n *Node) openStores(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			// A sealing whose scrub did not finish opens the store (decision
-			// 132): the rows are sealed, the old bytes may remain in the file
-			// until a later open scrubs it — said once here.
+			// A sealing whose scrub did not finish opens the store: the rows are
+			// sealed, the old bytes may remain in the file until a later open
+			// scrubs it — said once here.
 			if sc.Sealer != nil {
 				if owed, err := st.ScrubOwed(ctx); err != nil || owed {
 					n.logger.WarnContext(ctx, "matter.store.seal_scrub_owed",
@@ -771,8 +768,7 @@ func (n *Node) buildRestoredRoot(ctx context.Context, d rootDeps) error {
 // restoreStored is New's restore of what the store keeps for the node
 // itself: the root's NodeLabel, Location and ConfigurationVersion
 // (restoreRoot), and the forgets a refused write or a crash left half
-// done, finished before the host adds anything (review II,
-// R2-P6-store-2406).
+// done, finished before the host adds anything.
 func (n *Node) restoreStored(ctx context.Context) error {
 	if err := n.persisted.restoreRoot(ctx, n.root.BasicInformation); err != nil {
 		return err
@@ -947,9 +943,9 @@ func (n *Node) invalidateFabricCount() {
 // one. A removal or an UpdateNOC that forgot or replaced the identity
 // while the record was being published withdrew a record that was not
 // yet out; the record is withdrawn again once it is, so a removed
-// fabric's record does not stay published (review II, R2-P2-fabric-05).
-// The withdraw and the publish of one fabric are ordered by the identity:
-// a removal forgets it before it withdraws ([Node.fabricRemoved]).
+// fabric's record does not stay published. The withdraw and the publish
+// of one fabric are ordered by the identity: a removal forgets it before
+// it withdraws ([Node.fabricRemoved]).
 func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.FabricIndex) bool {
 	compressedID, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
 	if !ok {
@@ -965,8 +961,7 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.Fabri
 // announceFabric publishes the operational record of fabricIndex's
 // identity through the bridge. It returns no error: when the advertiser
 // refuses, the log says so, the fabric stays committed and the next
-// announcement publishes it; a failed AddNOC would not be repeated (review
-// #2, decision WB-2).
+// announcement publishes it; a failed AddNOC would not be repeated.
 func (n *Node) announceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
 	if err := n.br.AnnounceFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
 		n.logger.WarnContext(ctx, "matter.mdns.fabric_publish_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
@@ -1017,7 +1012,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
 	// The client stacks' peers of the fabric, after its identity went: no
 	// handshake starts for the fabric from here on, and the sweep ends one
-	// that started before (review II, Fable P-3).
+	// that started before.
 	n.forgetClientPeers(ctx, fabricIndex)
 	if hadIdentity {
 		n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID)
@@ -1033,8 +1028,8 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	// (GeneralCommissioningCluster.cpp:357-374 at 043d5633).
 	if srv := n.root.GeneralCommissioning; srv != nil {
 		// A fail-safe armed for the removed fabric expires with its
-		// rollback (review II, R2-P3-admin-06); one the rollback itself
-		// removed the fabric of is disarmed already.
+		// rollback; one the rollback itself removed the fabric of is disarmed
+		// already.
 		n.root.failSafe.FabricRemoved(ctx, fabricIndex)
 		switch fabrics, err := n.st.ListFabrics(ctx); {
 		case err != nil:
@@ -1123,9 +1118,8 @@ func (n *Node) reopenUnlessStopping() {
 }
 
 // stopBegan reports whether a Stop began: the keepers' gate (stopping),
-// which the host's window calls share (review II, R2-P2-stop-02), read
-// lock-free (stopFlag) — it takes no keeperMu, so a caller under another
-// lock adds no edge to it (decision 650).
+// which the host's window calls share, read lock-free (stopFlag) — it
+// takes no keeperMu, so a caller under another lock adds no edge to it.
 func (n *Node) stopBegan() bool {
 	return n.stopFlag.Load()
 }
@@ -1160,7 +1154,7 @@ func (n *Node) goKeeper(fn func()) bool {
 // the sessions close by the command itself,
 // `await timedOp.associatedFabric.replaced(this.context.exchange)`
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at effbe2151; review II, R2-P6-doc-2910).
+// at effbe2151).
 func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
@@ -1174,18 +1168,17 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// pending data fails in storage, on an update as well
 		// (FabricTable.cpp:2064-2070 at 043d5633); the stored fabric is
 		// kept here, a failed read being one a later read may serve
-		// (judgement; fix-fxo-node Q3, Fable D3).
+		// (judgement).
 		if c, nd, ok := n.caseIDs.forget(fabricIndex); ok {
 			n.withdrawFabric(ctx, fabricIndex, c, nd)
 		}
 	}
 	// The identity moved first: a handshake from here on runs under the
 	// new NOC, a handshake in flight that began under the old one admits
-	// no session (caseIdentities.admitSessionAt, handshakeStake.of; review
-	// II, R2-P6-sec-2412), and the sweep below takes every record and
-	// session made under the old one (review II, Fable P-3); the bridge's
-	// CloseFabricSessionsAfterUpdate is where a pending handshake of the
-	// fabric is aborted.
+	// no session (caseIdentities.admitSessionAt, handshakeStake.of), and
+	// the sweep below takes every record and session made under the old
+	// one; the bridge's CloseFabricSessionsAfterUpdate is where a pending
+	// handshake of the fabric is aborted.
 	if err := n.st.RemoveResumptionsByFabric(ctx, fabricIndex); err != nil {
 		n.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
@@ -1226,8 +1219,7 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype
 	// An index handed out again (the counter wrapped, or an explicit
 	// index) starts without what a server still holds for the removed
 	// fabric of that index: no controller wrote for the new fabric yet,
-	// so whatever is held for the index is the old one's (review II,
-	// R2-P5-port-13).
+	// so whatever is held for the index is the old one's.
 	n.dropFabricState(ctx, fabricIndex)
 	// The bridge admits the index to the event log when the root reports the
 	// administrator's entry, before this hook; a root without that report is
@@ -1331,24 +1323,24 @@ func (n *Node) setAnnounced(fabricIndex datatype.FabricIndex, known bool) bool {
 // rollback: FabricTable::Init remembers the deleted index
 // (src/credentials/FabricTable.cpp:1129-1140) and Server::Init schedules
 // the fail-safe cleanup for it once everything is initialised
-// (src/app/server/Server.cpp:672-695 at 043d5633). Review II,
-// R2-P2-comm-03. A removed fabric whose index the table holds again — its
-// event outlived a refused acknowledgement and the index was handed out
-// anew — is acknowledged without running anything: the new fabric's add
-// dropped what the node held for the index (observedFabricInstalled). The
-// removal runs only when the store answers that the index holds no fabric
+// (src/app/server/Server.cpp:672-695 at 043d5633). A removed fabric whose
+// index the table holds again — its event outlived a refused
+// acknowledgement and the index was handed out anew — is acknowledged
+// without running anything: the new fabric's add dropped what the node
+// held for the index (observedFabricInstalled). The removal runs only when
+// the store answers that the index holds no fabric
 // ([store.ErrFabricNotFound]); a lookup that fails otherwise runs nothing
 // and leaves the event owed for the next start.
 //
 // For a reverted fabric — an UpdateNOC that no CommissioningComplete
 // committed — the node runs what the rollback at run time runs through
 // the OnFabricUpdated hook (observedFabricUpdated): the client stack's
-// sessions of the fabric close and the host hears the fabric reverted
-// (review II, R2-P2-dr-noc-05); the resumption records made under the
-// uncommitted identity went with the rollback's write. The CASE identity
-// and the operational record are not moved here: nothing is announced
-// and no session exists before the bridge starts, and Start loads and
-// announces the identity as the store holds it again.
+// sessions of the fabric close and the host hears the fabric reverted;
+// the resumption records made under the uncommitted identity went with
+// the rollback's write. The CASE identity and the operational record are
+// not moved here: nothing is announced and no session exists before the
+// bridge starts, and Start loads and announces the identity as the store
+// holds it again.
 //
 // A fabric removed for the pending marker of a release before schema v8
 // is OperationalCredentials' in-memory record
@@ -1411,12 +1403,11 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 // the event's hooks ran: at once when they queued nothing since queued
 // (queuedCalls), else behind them on the callback queue. An ObserveAsync
 // hook only queued its call, so the event is acknowledged behind it on
-// the same queue, once it ran (decision 600, review II R4-err-4751). The
-// hook's call and the acknowledgement are exempt from the queue's drop
-// rule (decision 615): a full queue drops other callbacks, never these,
-// so the hook runs in this process and the acknowledgement after it. A
-// queue that no longer runs takes neither: the event stays owed for the
-// next start.
+// the same queue, once it ran. The hook's call and the acknowledgement
+// are exempt from the queue's drop rule: a full queue drops other
+// callbacks, never these, so the hook runs in this process and the
+// acknowledgement after it. A queue that no longer runs takes neither:
+// the event stays owed for the next start.
 func (n *Node) ackBehindQueued(ctx context.Context, queued uint64, ack func(context.Context)) {
 	if n.queuedCalls.Load() == queued {
 		ack(ctx)
@@ -1431,10 +1422,10 @@ func (n *Node) ackBehindQueued(ctx context.Context, queued uint64, ack func(cont
 // (internal/facadeseam.SetOwedFabricEvent): hooks, the rollback's fabric
 // hooks, run with the ObserveAsync hooks they queue exempt from the drop
 // rule, and ack runs once those ran (ackBehindQueued) — the rule
-// deliverOwedFabricEvents applies at start (review II, R4-err-4751b,
-// decisions 616, 622). A call another goroutine queues meanwhile only
-// moves the acknowledgement behind it; a fabric hook it queues meanwhile
-// is exempt too, bounded by the fabrics removed or updated in that time.
+// deliverOwedFabricEvents applies at start. A call another goroutine
+// queues meanwhile only moves the acknowledgement behind it; a fabric
+// hook it queues meanwhile is exempt too, bounded by the fabrics removed
+// or updated in that time.
 func (n *Node) owedFabricEvent(ctx context.Context, hooks, ack func(context.Context)) {
 	queued := n.queuedCalls.Load()
 	n.owedHookCalls(func() { hooks(ctx) })
@@ -1443,7 +1434,7 @@ func (n *Node) owedFabricEvent(ctx context.Context, hooks, ack func(context.Cont
 
 // owedHookCalls runs fn, an owed fabric event's hook fan-out, with the
 // ObserveAsync fabric hooks it queues exempt from the callback queue's
-// drop rule (owedHooks, queued; decision 615).
+// drop rule (owedHooks, queued).
 func (n *Node) owedHookCalls(fn func()) {
 	n.owedMu.Lock()
 	n.owedRunning++
@@ -1582,7 +1573,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 // A step after the bridge's start that fails closed does not fail Start:
 // the node runs and counts as started, and Start returns
 // [ErrStartIncomplete] joined with each step's error, so the host decides
-// visibly whether a degraded node may run (review #110).
+// visibly whether a degraded node may run.
 func (n *Node) Start(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1642,19 +1633,18 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	}
 	// The root's and the Aggregator's live PartsList are the bridge's own
 	// (bridge.Bridge.Start installs both providers).
-	// The fabric hooks the store owes run before anything is served
-	// (R2-P2-comm-03, R2-P5-port-18), and the callback queue runs before
-	// them: a delivery acknowledges the event in the store, so an
-	// ObserveAsync hook handed to a queue not yet running would never
-	// hear it (review II, R2-P6-err-2402). A failed bridge start stops
-	// the queue again, after the owed callbacks ran.
+	// The fabric hooks the store owes run before anything is served, and
+	// the callback queue runs before them: a delivery acknowledges the
+	// event in the store, so an ObserveAsync hook handed to a queue not yet
+	// running would never hear it. A failed bridge start stops the queue
+	// again, after the owed callbacks ran.
 	n.callbacks.Start()
 	n.startReachRecorder(ctx)
 	n.deliverOwedFabricEvents(ctx)
 	// The bridge's start is the last step that can fail; it leaves
 	// nothing bound or published when it does (bridge.Bridge.Start).
 	// The devices count as served before the bridge's snapshot, so no
-	// part moves between that snapshot and Start's end (decision 225).
+	// part moves between that snapshot and Start's end.
 	n.markDevicesLive(true)
 	n.observeStart(rec)
 	begun := rec.Now()
@@ -1704,8 +1694,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// The committed Wi-Fi network is rejoined before the fabrics'
 	// subscriptions and records go out ([Network].WiFi's Driver): chip's
 	// link comes back with the device (WiFiNetworkCommissioning.Start). A
-	// rejoin that fails is retried for the node's lifetime (review II,
-	// R2-P3-net-01).
+	// rejoin that fails is retried for the node's lifetime.
 	if wifi := n.root.WiFiNetworkCommissioning; wifi != nil {
 		work.pause()
 		wifi.Start(n.life) //nolint:contextcheck // the rejoin is retried for the node's lifetime, not the call's
@@ -1811,8 +1800,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 // stopped with a bounded wait cut short ([ErrStopIncomplete]), and then
 // the node is stopped, but a store it opened for [StorePath].Path stays open —
 // a handler of the run may still write to it — which the error says, and
-// the next Stop closes it (review #109). Start is refused from the first
-// Stop on.
+// the next Stop closes it. Start is refused from the first Stop on.
 func (n *Node) Stop(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1823,10 +1811,9 @@ func (n *Node) Stop(ctx context.Context) error {
 
 // enterLifecycle takes the lifecycle slot, waiting for a Start, Stop or
 // FactoryReset in progress until ctx ends (Start, Stop and FactoryReset
-// all take it here, review II R2-P5-apinode-04). A free slot is taken whatever
-// ctx's state, so a Stop with a context already done still stops an idle
-// node. The shape of bridge.Bridge.enterLifecycle (review II,
-// R2-P2-stop-08).
+// all take it here). A free slot is taken whatever ctx's state, so a Stop with
+// a context already done still stops an idle node. The shape of
+// bridge.Bridge.enterLifecycle.
 func (n *Node) enterLifecycle(ctx context.Context) error {
 	select {
 	case n.lifecycle <- struct{}{}:
@@ -1847,8 +1834,7 @@ func (n *Node) leaveLifecycle() { <-n.lifecycle }
 // stopLocked is Stop's work; the lifecycle slot is held. When the bridge does not
 // stop (its Stop waited for a bridge Start or Stop in progress until ctx
 // ended), the node is not stopped: the advertiser, the lifetime context
-// and the store stay, and the next Stop resumes at the bridge (review II,
-// R2-P1-dr-req-01).
+// and the store stay, and the next Stop resumes at the bridge.
 func (n *Node) stopLocked(ctx context.Context) error {
 	if n.stopped {
 		// A store an incomplete stop left open closes now: the host
@@ -1872,8 +1858,8 @@ func (n *Node) stopLocked(ctx context.Context) error {
 		partsErr = n.stopParts(ctx, work)
 	}
 	// A fail-safe rollback that began before the stop ends before the
-	// store goes (review II, R2-P2-stop-06); a ctx that ends first fails
-	// Stop, and the next Stop waits again.
+	// store goes; a ctx that ends first fails Stop, and the next Stop waits
+	// again.
 	if err := n.root.failSafe.Close(ctx); err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
@@ -1938,10 +1924,10 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// ServerNetworkRuntime.ts:446, `await env.close(DeviceCommissioner)`),
 	// and packages/protocol/src/common/FailsafeContext.ts:198-207 (a close
 	// with the fail-safe armed rolls back). No reopen follows: stopping
-	// is set (review II, R2-P6-fsm-2411). The server is closed first, so no
-	// arm — an administrator's over CASE above all — takes the fail-safe
-	// again between the expiry and the store's close (facade residual 2a);
-	// a Close that ctx ends is Close's error again in stopLocked.
+	// is set. The server is closed first, so no arm — an administrator's
+	// over CASE above all — takes the fail-safe again between the expiry
+	// and the store's close (facade residual 2a); a Close that ctx ends is
+	// Close's error again in stopLocked.
 	_ = n.root.failSafe.Close(ctx)
 	n.root.failSafe.ExpireFailSafe(context.WithoutCancel(ctx))
 	if n.root.OTARequestor != nil {
@@ -2026,7 +2012,7 @@ func (w *countedWork) resume() {
 // newCallbackQueue is the node's own `…Async` callback queue; a callback
 // counts as work of the in-flight group clk carries until it returned
 // (internal/inflight DeviceCallbacks). Its warnings (a dropped callback,
-// the end of an overflow) go to the host's logger (R2-P6-bound-0209).
+// the end of an overflow) go to the host's logger.
 func newCallbackQueue(clk Clock, log *slog.Logger) *serialqueue.Queue {
 	q := serialqueue.New()
 	q.SetLogger(log)
@@ -2114,12 +2100,12 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // the call the command itself makes (OperationalCredentialsServer.ts:426).
 // An unknown index is [ErrFabricNotFound].
 //
-// It is a host call (concept v15 K1): ctx is entered
-// (internal/hostcall.Enter), so a ctx the host got from a request's
-// observer neither cancels the removal nor gives it a share in that
-// request — its invoking session is not spared, the session close does
-// not wait for its response, and its session turn is not released. The
-// RemoveFabric command takes the command's own path.
+// It is a host call: ctx is entered (internal/hostcall.Enter), so a ctx
+// the host got from a request's observer neither cancels the removal
+// nor gives it a share in that request — its invoking session is not
+// spared, the session close does not wait for its response, and its
+// session turn is not released. The RemoveFabric command takes the
+// command's own path.
 func (n *Node) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return n.root.OperationalCredentials.RemoveFabric(hostcall.Enter(ctx), fabricIndex)
 }
@@ -2227,10 +2213,9 @@ func (n *Node) wireEventsUTC() {
 // "fabric_index", bridge sessionEventDetail). Another fabric's event, an
 // event with no fabric (a PASE commissioner's) and a request with no
 // accessing fabric or fabric 0 get neither; they stay in the host's trace
-// ([Node.DiagnosticEvents]) and the logs (review II, R2-C2-sec-2451,
-// owner decision 524). An event of a removed fabric carries no
-// "fabric_index" ([diagevent.Ring.ForgetFabric]), so it is no fabric's
-// own — not the next holder's of the index either.
+// ([Node.DiagnosticEvents]) and the logs. An event of a removed fabric
+// carries no "fabric_index" ([diagevent.Ring.ForgetFabric]), so it is no
+// fabric's own — not the next holder's of the index either.
 type ringLogs struct{ ring *diagevent.Ring }
 
 // ringLogsDetail is the event details a retrieved log carries: the

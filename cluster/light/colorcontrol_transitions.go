@@ -133,9 +133,9 @@ func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
 // value leaves every attribute where it was.
 //
 // The writers run with commit held but not mu, so a writer may call
-// [ColorControlServer.Set] (brief AA's rule). A Set that stored the
-// device's colour while the writers ran wins: the update then stores
-// nothing and reports nothing.
+// [ColorControlServer.Set]. A Set that stored the device's colour while
+// the writers ran wins: the update then stores nothing and reports
+// nothing.
 func (s *ColorControlServer) update(ctx context.Context, change func(st *colorState)) error {
 	s.commit.Lock()
 	defer s.commit.Unlock()
@@ -290,7 +290,7 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 // where it is, without a report (matter.js ColorControlServer
 // [Symbol.asyncDispose]), and a report a quieter holds back is dropped
 // with its timer, so no timer of the server outlives it, as LevelControl's
-// MatterClose drops its own (R2-P6-fsm-1403). The quieters stay usable.
+// MatterClose drops its own. The quieters stay usable.
 func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	s.engine.Close()
 	for _, q := range s.quiet {
@@ -519,12 +519,9 @@ type armedContext struct{ ctx context.Context }
 // the values of the call that started the transitions last — the host's
 // handler context among them (node.Config.HandlerContext, issue 810), so
 // a step a controller's command started does not reach the host
-// context-less — entered (hostcall.Enter, concept v15 A15; the changes it reports name OriginCommand themselves), since
-// the steps outlive it.
-// context.Background() before any transition started: no request has
-// armed one. The engine applies
-// the steps of every running transition together, so one context serves
-// them all.
+// context-less — entered (hostcall.Enter; the changes it reports name OriginCommand themselves), since the steps
+// outlive it. context.Background() before any transition started: no request has armed one. The engine applies the
+// steps of every running transition together, so one context serves them all.
 func (s *ColorControlServer) stepContext() context.Context {
 	if a := s.stepCtx.Load(); a != nil {
 		return a.ctx

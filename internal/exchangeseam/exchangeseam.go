@@ -40,11 +40,11 @@
 // consumer closes the manager, and Close is idempotent — so it is not a
 // method of exchange.Manager.
 //
-// The fourth is the manager's tracer port (concept v16 §D), for the
-// handshakes and the interactions that run on the manager: the tracer is
-// configured once, on exchange.Config, and the packages above read it
-// here rather than through an exported accessor — a consumer configures
-// the tracer, it never needs to read it back.
+// The fourth is the manager's tracer port, for the handshakes and the
+// interactions that run on the manager: the tracer is configured once,
+// on exchange.Config, and the packages above read it here rather than
+// through an exported accessor — a consumer configures the tracer, it
+// never needs to read it back.
 package exchangeseam
 
 import (
@@ -115,7 +115,7 @@ var (
 	// ManagerTracer is func(*exchange.Manager) tracing.Port: the tracer
 	// port of the manager's exchange.Config.Tracer, the zero port for a
 	// nil manager. client/handshake and client/interaction begin their
-	// spans on it, so the stack has one wiring point (concept v16 §D).
+	// spans on it, so the stack has one wiring point.
 	ManagerTracer any
 	// ExchangeTracer is func(*exchange.Exchange) tracing.Port: the tracer
 	// port of the exchange's manager, for a handler that holds only the

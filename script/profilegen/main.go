@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Command profilegen generates the controller profiles (concept v11 §C.6,
-// brief S5 part 2) from the evidence register
-// notes/parity/controller_profiles.md: surface/profiles_gen.go.
+// Command profilegen generates the controller profiles from the evidence
+// register notes/parity/controller_profiles.md: surface/profiles_gen.go.
 //
 // The register's header names the profile ids ("`Profile` is the profile
 // id (`apple-home`, …)") and its "## Register" table carries the rows,
@@ -13,9 +12,8 @@
 // not name, whose element does not parse or is not in the pin's schema
 // (package schema), whose effect or confidence is none of the register's,
 // whose source or reason is empty, on a remove or level row that is not
-// Reproduced (only a Reproduced row removes, owner decision E.5), on a
-// second level row of one profile and on a second row of one profile for
-// one element.
+// Reproduced (only a Reproduced row removes), on a second level row of one
+// profile and on a second row of one profile for one element.
 //
 // It imports package schema for the feature codes and the levels, never
 // package surface, so it runs while profiles_gen.go is stale.
@@ -166,7 +164,7 @@ func parseRegister(doc string) (register, error) {
 		}
 		// A row after the table ended — past a blank line or a paragraph
 		// of the section — would be dropped; the register fails on it,
-		// naming the line (R2-P6-err-2711).
+		// naming the line.
 		if ended {
 			return reg, fmt.Errorf("line %d: a table row after the register table ended (one table per %s)", i+1, tableHeading)
 		}
@@ -239,7 +237,7 @@ func parseRule(profiles []string, line int, cell func(string) string) (rule, err
 		return fail("the source and the reason must not be empty")
 	}
 	if r.effect != "warn" && r.confidence != "Reproduced" {
-		return fail("a %s row needs the confidence Reproduced, not %s: only a Reproduced row removes (owner decision E.5)", r.effect, r.confidence)
+		return fail("a %s row needs the confidence Reproduced, not %s: only a Reproduced row removes", r.effect, r.confidence)
 	}
 	return r, nil
 }

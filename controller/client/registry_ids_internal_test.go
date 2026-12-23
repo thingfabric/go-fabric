@@ -10,12 +10,11 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 )
 
-// TestCallerChosenIDIsReserved (review II, R2-P1-ctl-01): a local id the
-// caller names in ForDevice or ForAddress is reserved like a stored one,
-// so the counter never hands it to a second node, and an allocation skips
-// an id a node already holds. Before, the caller's "peer1" stayed free
-// and the next allocation returned it again: two nodes under one id and
-// one set of store rows.
+// TestCallerChosenIDIsReserved: a local id the caller names in ForDevice
+// or ForAddress is reserved like a stored one, so the counter never hands
+// it to a second node, and an allocation skips an id a node already
+// holds. Before, the caller's "peer1" stayed free and the next allocation
+// returned it again: two nodes under one id and one set of store rows.
 func TestCallerChosenIDIsReserved(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)

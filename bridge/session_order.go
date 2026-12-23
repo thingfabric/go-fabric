@@ -32,13 +32,13 @@ import (
 // waits for is not queued behind it. Unsecured messages (the PASE / CASE
 // handshakes, session id 0) are queued by the node id of their initiator,
 // so one initiator's counters reach its unsecured window in arrival order
-// (message.SessionOrderKey; review II, N3-coord-1); group messages, which
-// the bridge serialises itself, are not queued.
+// (message.SessionOrderKey); group messages, which the bridge serialises
+// itself, are not queued.
 
 // The turn travels in the dispatch context (internal/sessionturn.With); a
 // cluster server's handler that waits for something other than the
-// session's next message releases it the same way (decision 744: a held
-// WebRTC signal, cluster/camera Requestor.HoldUnknownSignals).
+// session's next message releases it the same way (a held WebRTC signal,
+// cluster/camera Requestor.HoldUnknownSignals).
 
 // handleOrderedDatagram is the ordered listener's handler: the dispatch
 // context carries the release of the session's turn.

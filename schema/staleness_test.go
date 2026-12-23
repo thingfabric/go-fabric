@@ -184,7 +184,7 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 	if len(live) == 0 {
 		// The checkout is there and nothing parsed: the parser or the
 		// element layout broke, which the guard reports rather than
-		// passing (R2-P5 DR5a-ci-06).
+		// passing.
 		t.Fatalf("no cluster revisions parsed from %s — matter.js element layout may have changed", dir)
 	}
 

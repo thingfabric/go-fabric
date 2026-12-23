@@ -10,9 +10,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestPowerServersListNoEvent (review II, R2-P4-nw-05): PowerSource and
-// ElectricalPowerMeasurement have events in the model, and neither server
-// emits one, so each lists none — an event path on them selects nothing.
+// TestPowerServersListNoEvent: PowerSource and ElectricalPowerMeasurement have events in the model,
+// and neither server emits one, so each lists none — an event path on them selects nothing.
 // matter.js gives a server's cluster type an event only when the selection
 // makes it mandatory or the behaviour implements it
 // (packages/node/src/node/integration/ProtocolService.ts:532-534,

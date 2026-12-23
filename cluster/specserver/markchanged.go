@@ -61,8 +61,8 @@ type ChangeMarker interface {
 // module state does (internal/hostcall.Enter) — its cancellation and
 // deadline stripped, every module request value masked, so a context a
 // listener or a handler received and handed back makes the call no
-// controller's (owner decision K1). The call is not abortable: a
-// cancelled ctx changes nothing. Its listeners see the entered context.
+// controller's. The call is not abortable: a cancelled ctx changes
+// nothing. Its listeners see the entered context.
 func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
 	return s.markChanged(hostcall.Enter(ctx), nil, attrIDs...)
 }
@@ -91,7 +91,7 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 	// Inside an open commit — a controller write's veto or Sink — the
 	// change joins that commit as a Set there does ([Server.storeWith]):
 	// the write advances the version once for the union and tells it once
-	// the window is released (review II, R2-P6-conc-1308).
+	// the window is released.
 	s.mu.Lock()
 	if open := s.commit; open != nil {
 		open.changed = append(open.changed, ids...)
@@ -122,7 +122,7 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 // behavior reports changes"), so a backing that does not own its version
 // never advances it. ctx is the host's, entered here
 // (internal/hostcall.Enter) before srv sees it, so a ChangeMarker that is
-// no [*Server] receives it masked too (owner decision K1).
+// no [*Server] receives it masked too.
 func MarkChanged(ctx context.Context, srv contract.ClusterServer, attrIDs ...datatype.AttributeID) error {
 	m, ok := srv.(ChangeMarker)
 	if !ok {

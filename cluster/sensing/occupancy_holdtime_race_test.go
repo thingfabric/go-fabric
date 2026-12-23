@@ -16,7 +16,7 @@ import (
 // and the host's Set of HoldTime run at once. Whichever goes last, the
 // HoldTime attribute and the hold time the timer and the deprecated delay
 // attributes use are the same value: the write's change of the hold time
-// and its store are one step (review II, R2-P1-clu-04).
+// and its store are one step.
 func TestOccupancyHoldTimeWriteAndHostSetAgree(t *testing.T) {
 	t.Parallel()
 	const runs = 2000

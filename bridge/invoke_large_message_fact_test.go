@@ -49,9 +49,8 @@ func (*bleLikeConn) Remote() net.Addr { return bleAddr{} }
 // the session fact the invoke path's Large Message gate reads
 // ([im.WithLargeMessageSession]) — false over UDP, true over a TCP
 // connection — so a Large Message command on a UDP session answers
-// InvalidTransportType (review II, R2-P4-imwrite-01; matter.js
-// CommandInvokeResponse.ts:281-285 at effbe2151, connectedhomeip
-// SecureSession.h:163 at 043d5633).
+// InvalidTransportType (matter.js CommandInvokeResponse.ts:281-285 at
+// effbe2151, connectedhomeip SecureSession.h:163 at 043d5633).
 func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}
@@ -129,7 +128,7 @@ func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd datatype.C
 
 // TestInvokeStampsTheSessionIdentity: the bridge names the invoking session
 // both by its registry id and by its identity — the session itself — so a
-// CSR binds to it as to a session of another stack (review II, Fable R2-1).
+// CSR binds to it as to a session of another stack.
 func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

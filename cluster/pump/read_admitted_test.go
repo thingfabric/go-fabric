@@ -15,11 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestReadServesOnlyAdmittedModes (R2-C2-wire-1553): an OperationMode,
-// ControlMode or their Effective twin the host reports that the selection
-// does not admit — outside the enum, or a value whose feature is not
-// selected — is not put on the wire; the last admitted value is served,
-// the first value the selection admits before any.
+// TestReadServesOnlyAdmittedModes: an OperationMode, ControlMode or their
+// Effective twin the host reports that the selection does not admit —
+// outside the enum, or a value whose feature is not selected — is not put
+// on the wire; the last admitted value is served, the first value the
+// selection admits before any.
 func TestReadServesOnlyAdmittedModes(t *testing.T) {
 	t.Parallel()
 	d := &device{}

@@ -24,8 +24,8 @@ import (
 // effbe2151: list, entry semtag), and a
 // controller's read stores the entries in its image — not the TLV null the
 // bridge's value writer sent for the plain []Semtag slice before the
-// general Encodable-slice rule (G-N4, issue #388). The FixedLabel
-// LabelList on the same endpoint takes the same path.
+// general Encodable-slice rule (issue #388). The FixedLabel LabelList on
+// the same endpoint takes the same path.
 func TestTagListOverTheWire(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

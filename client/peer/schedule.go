@@ -390,9 +390,8 @@ func (c *connection) fallbackSupersededLocked() bool {
 // An address that cannot be the destination of a datagram to one host is
 // not queued, silently as a hinted one: the filter a hinted address meets
 // (unicastDestination, HintAddresses),
-// since any host on the link can send the record that names it (review
-// II, R2-P3-ctl-lan-09). matter.js takes a discovered address as it
-// stands (unicastDestination's doc).
+// since any host on the link can send the record that names it. matter.js
+// takes a discovered address as it stands (unicastDestination's doc).
 func (c *connection) addAddressLocked(a discovery.Address) {
 	if !unicastDestination(a.IP) {
 		return

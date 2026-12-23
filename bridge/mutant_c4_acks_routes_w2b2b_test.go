@@ -4,8 +4,7 @@
 // Kill tests for the C4 survivors in the acknowledgement and route
 // bookkeeping: ackpump.go, receive.go's inboundAckRoute, securechannel.go's
 // sendHandshakeFailureReport, pase_deferred_close.go's peerExchangeHeld and
-// exchange_routing.go's sweep throttle (phase 8 wave 2b, #602, decision
-// 692).
+// exchange_routing.go's sweep throttle (#602).
 
 package bridge
 
@@ -136,7 +135,7 @@ func TestPeerExchangeHeldByAStatusResponseWaitW2B2b(t *testing.T) {
 
 // TestTimedSweepRunsOncePerIntervalW2B2b: the sweep runs on the first
 // call, not again before timedSweepInterval has passed, and again once it
-// has, to the nanosecond. Kills exchange_routing.go:191 (guard off,
+// has, to the nanosecond. Kills exchange_routing.go:190 (guard off,
 // < → <=).
 func TestTimedSweepRunsOncePerIntervalW2B2b(t *testing.T) {
 	t.Parallel()

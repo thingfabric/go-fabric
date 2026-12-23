@@ -108,10 +108,9 @@ func suppliedCredentials(vc *spake2.VerifierContext, iterations int, salt []byte
 // node's passcode
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at effbe2151);
 // nothing stores it, a commissioner learns it from the PBKDFParamResponse of
-// the window it uses (review II, decision 251). connectedhomeip answers every
-// basic window with the provisioned salt
-// (src/app/server/CommissioningWindowManager.cpp:343-346 at 043d5633); the
-// node follows matter.js.
+// the window it uses. connectedhomeip answers every basic window with the
+// provisioned salt (src/app/server/CommissioningWindowManager.cpp:343-346 at
+// 043d5633); the node follows matter.js.
 //
 // The verifier is derived once, on the first pairing: a window nobody pairs
 // with costs no PBKDF.

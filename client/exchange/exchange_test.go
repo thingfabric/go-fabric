@@ -870,7 +870,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 // is acknowledged and aborts the exchange with a flow error — dropping it
 // would desynchronise the acknowledgements — and the delivered-work count
 // returns to zero. The module's own bound, ahead of matter.js, whose
-// queue has none (review II, R2-P6-bound-1807, U3-ctl-dev-1).
+// queue has none.
 func TestExchangeQueueIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

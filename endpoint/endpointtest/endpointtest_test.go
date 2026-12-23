@@ -57,8 +57,7 @@ func TestAssertDeviceTypeConformance(t *testing.T) {
 }
 
 // TestEveryFabricListsEveryIndex: the fabric source a test's Binding
-// servers take lists the indexes 1 to 254, once each (review II,
-// R2-P6-store-1010, decision 158).
+// servers take lists the indexes 1 to 254, once each.
 func TestEveryFabricListsEveryIndex(t *testing.T) {
 	t.Parallel()
 	got, err := endpointtest.EveryFabric.ListFabrics(context.Background())

@@ -17,12 +17,11 @@ import (
 )
 
 // TestOpCredsWithoutFailSafeControlIsRefused pins what a missing fail-safe
-// control means (review II, W2-sec-06; #64): the constructor refuses it —
-// nil or a zero control alike — so no server runs whose NOC commands could
-// not see the fail-safe or re-stamp it. A control over a disarmed
-// fail-safe gives the four commands that need an armed one
-// FailsafeRequired. Before W2-sec-06, a nil [core.OpcredsConfig.FailSafe]
-// skipped the guard, so a host that forgot the port ran CSRRequest,
+// control means: the constructor refuses it — nil or a zero control alike — so no
+// server runs whose NOC commands could not see the fail-safe or re-stamp it. A
+// control over a disarmed fail-safe gives the four commands that need an armed
+// one FailsafeRequired. Earlier a nil [core.OpcredsConfig.FailSafe] skipped the
+// guard, so a host that forgot the port ran CSRRequest,
 // AddTrustedRootCertificate, AddNOC and UpdateNOC outside any fail-safe;
 // until #64 it answered FailsafeRequired, and AddNOC's re-stamp was a
 // second port a host could leave out. chip's guard is unconditional —
@@ -72,7 +71,7 @@ func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 // asks IsFailSafeArmed, not whether a port exists (the lines above). The
 // UpdateNOC case also leaves a CSR key for UpdateNOC in place from a
 // window that has since closed: without the armed check UpdateNOC would
-// go on to consume it (R2-P5-tmut-07).
+// go on to consume it.
 func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 	t.Parallel()
 	type statusCoder interface{ MatterStatusCode() contract.Status }
@@ -124,8 +123,7 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 
 // TestZeroFailSafeControlArmsNothing: a control no server made never says it
 // armed a fail-safe. The node keeps a PASE session only when its arm
-// succeeded, so a silent nil would leave one without a fail-safe
-// (R2-P3-pase-03).
+// succeeded, so a silent nil would leave one without a fail-safe.
 func TestZeroFailSafeControlArmsNothing(t *testing.T) {
 	t.Parallel()
 	for name, arm := range map[string]func(c *core.FailSafeControl) error{

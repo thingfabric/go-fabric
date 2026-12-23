@@ -230,10 +230,10 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 	case tagExtensions:
 		// The extensions are a TLV list, as the encoder writes them
 		// (encode.go); a structure, an array or a scalar is malformed,
-		// not descended into as if it were one (R2-P6-wire-0103). Mirrors
-		// matter.js: a TlvTaggedListPreservingOrder (operational.ts:37,
-		// :150 at effbe2151) is of type List (TlvObject.ts:392-393) and
-		// refuses another type (:205-207).
+		// not descended into as if it were one. Mirrors matter.js: a
+		// TlvTaggedListPreservingOrder (operational.ts:37, :150 at effbe2151)
+		// is of type List (TlvObject.ts:392-393) and refuses another type
+		// (:205-207).
 		if el.Type != tlv.TypeList {
 			return fmt.Errorf("%w: extensions are not a TLV list (type 0x%02X)", ErrMalformed, el.Type)
 		}
@@ -302,12 +302,12 @@ func assignAlgorithm(cert *Certificate, el tlv.Element, tag uint8) error {
 
 // uintField is an unsigned-integer member's value: an element of another
 // TLV type, or a value wider than the member's bits, is refused — not
-// masked to the width or read as 0 (R2-P6-wire-0103). The encoding's own
-// width is free; only the value is bounded. Mirrors matter.js's number
-// schemas, which refuse another type (packages/types/src/tlv/TlvNumber.ts:124-131
-// at effbe2151) and validate the bounds (:151-155) of the certificate's
-// integer members (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151;
-// the DN's Matter ids :58-64).
+// masked to the width or read as 0. The encoding's own width is free; only the value is
+// bounded. Mirrors matter.js's number schemas, which refuse another type
+// (packages/types/src/tlv/TlvNumber.ts:124-131 at effbe2151) and validate the bounds
+// (:151-155) of the certificate's integer members
+// (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151; the DN's Matter
+// ids :58-64).
 func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 	switch el.Type {
 	case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
@@ -321,9 +321,8 @@ func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 }
 
 // octetsField is an octet-string member's value; an element of another
-// TLV type is refused rather than read as empty (R2-P6-wire-0103), as
-// matter.js refuses it (packages/types/src/tlv/TlvString.ts:67 at
-// effbe2151).
+// TLV type is refused rather than read as empty, as matter.js refuses
+// it (packages/types/src/tlv/TlvString.ts:67 at effbe2151).
 func octetsField(el tlv.Element, name string) ([]byte, error) {
 	if el.Type < tlv.TypeOctetStr1 || el.Type > tlv.TypeOctetStr8 {
 		return nil, fmt.Errorf("%w: %s: TLV type 0x%02X, want an octet string", ErrMalformed, name, uint8(el.Type))

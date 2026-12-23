@@ -12,14 +12,11 @@ import (
 	"testing"
 )
 
-// TestBackgroundContextsAreNamed (review II, R2-P6-conc-1906,
-// R2-P6-conc-1907) is the standing guard of the class "work a Close cannot
-// cancel": every context.Background() in controller/dcl,
-// controller/softwareupdate, controller/internal/updates and dcl (where the ledger client moved, review
-// II, decision 553) is listed here by file and function, with the
-// reason it is not a caller's or the service's life. Periodic work runs
-// under the context its Close cancels; a new Background joins the list
-// with its reason or takes such a context.
+// TestBackgroundContextsAreNamed is the standing guard of the class "work a Close cannot cancel": every
+// context.Background() in controller/dcl, controller/softwareupdate, controller/internal/updates and
+// dcl (where the ledger client moved) is listed here by file and function, with the reason it is not a
+// caller's or the service's life. Periodic work runs under the context its Close cancels; a new
+// Background joins the list with its reason or takes such a context.
 func TestBackgroundContextsAreNamed(t *testing.T) {
 	t.Parallel()
 	allowed := map[string]string{

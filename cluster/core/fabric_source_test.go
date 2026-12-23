@@ -30,12 +30,11 @@ func (l fabricList) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 	return out, nil
 }
 
-// TestBindingRefusesARemovedFabricsWrite (review II, R2-P6-store-1010,
-// decision 158): a persisted Binding checks a request's fabric against the
-// node's fabric list — the source AccessControl uses — and refuses, with
-// nothing stored, a write of a fabric the list no longer holds; without a
-// fabric source a persisted Binding refuses every request write (fail
-// closed).
+// TestBindingRefusesARemovedFabricsWrite: a persisted Binding checks a
+// request's fabric against the node's fabric list — the source
+// AccessControl uses — and refuses, with nothing stored, a write of a
+// fabric the list no longer holds; without a fabric source a persisted
+// Binding refuses every request write (fail closed).
 func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	t.Parallel()
 	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
@@ -66,9 +65,8 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	}
 }
 
-// TestICDRegistrationOfARemovedFabricStoresNothing (review II,
-// R2-P6-store-1010, decision 158): RegisterClient of a fabric the store no
-// longer lists is refused and nothing is stored.
+// TestICDRegistrationOfARemovedFabricStoresNothing: RegisterClient of a
+// fabric the store no longer lists is refused and nothing is stored.
 func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 	t.Parallel()
 	st := icdStore(t)
@@ -90,10 +88,10 @@ func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 	}
 }
 
-// TestFabricChecksFailClosedWithoutASource (review II, R2-P6-store-1010,
-// decision 158, rounds 2 and 3): a Binding given a source is checked
-// although it persists nothing, a Binding without a source and an ICD
-// Management without a Store refuse UNSUPPORTED_ACCESS, nothing kept.
+// TestFabricChecksFailClosedWithoutASource: a Binding given a source is
+// checked although it persists nothing, a Binding without a source and
+// an ICD Management without a Store refuse UNSUPPORTED_ACCESS, nothing
+// kept.
 func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	t.Parallel()
 	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
@@ -108,7 +106,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 		t.Errorf("in-memory Binding with a source, fabric 1: %v", err)
 	}
 
-	// Neither persisted nor given a source: refused as well (round 3).
+	// Neither persisted nor given a source: refused as well.
 	bare := mustNew(core.NewBinding(core.BindingConfig{}))
 	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("Binding without a source: %v, want UNSUPPORTED_ACCESS", err)
@@ -136,16 +134,16 @@ var everyFabric = func() fabricList {
 }()
 
 // sourcedBinding is core.NewBinding with every fabric listed as its source
-// (a Binding without one refuses every request write, decision 158).
+// (a Binding without one refuses every request write).
 func sourcedBinding() *core.Binding {
 	b := mustNew(core.NewBinding(core.BindingConfig{}))
 	b.SetFabricSource(everyFabric)
 	return b
 }
 
-// TestSetFabricSourceDoesNotWaitForAStore (review II, R2-P6-store-1010
-// round 4): the assembler hands the source on every ClusterServers call;
-// it must not wait behind a write whose store call is under way.
+// TestSetFabricSourceDoesNotWaitForAStore: the assembler hands the
+// source on every ClusterServers call; it must not wait behind a write
+// whose store call is under way.
 func TestSetFabricSourceDoesNotWaitForAStore(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})

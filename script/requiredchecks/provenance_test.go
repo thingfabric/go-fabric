@@ -20,7 +20,7 @@ var provenanceScript = filepath.Join(repoRoot, "script", "release-provenance.sh"
 // the workflow whose job does. release-provenance.sh reads ci.yml's runs
 // only, so it does not check these on a tag; a required check that leaves
 // ci.yml must be named here, or TestProvenanceRequiredCI fails instead of
-// the release check dropping it without a word (review II, RR5a-01).
+// the release check dropping it without a word.
 var requiredOutsideCI = map[string]string{
 	"codeql (go)": "codeql.yml",
 	"chip-tool commissions the reference daemon":               "chiptool.yml",
@@ -38,11 +38,11 @@ var releaseRequiresCI = []string{"test (linux, race)"}
 // ci run are exactly the contexts of required.txt that are jobs of ci.yml,
 // read by the same parser as the rest of this package. A job ci.yml runs
 // but the protection does not require is not among them, so a pending
-// guard cannot block a release before it blocks a merge (review II,
-// DR5a-ci-04). Every other context of required.txt is a job of the
-// workflow [requiredOutsideCI] names for it, and the checks of
-// [releaseRequiresCI] are in the list, so a required check that moves out
-// of ci.yml cannot drop out of the release check unseen (RR5a-01).
+// guard cannot block a release before it blocks a merge. Every other
+// context of required.txt is a job of the workflow [requiredOutsideCI]
+// names for it, and the checks of [releaseRequiresCI] are in the list, so
+// a required check that moves out of ci.yml cannot drop out of the release
+// check unseen.
 func TestProvenanceRequiredCI(t *testing.T) {
 	bash := lookBash(t)
 	out, err := exec.Command(bash, provenanceScript, "--required-ci").Output() //nolint:gosec // the repository's own script
@@ -109,8 +109,8 @@ func TestProvenanceRequiredCI(t *testing.T) {
 // that answers each API path with the text the script's --jq would
 // produce. The jq expressions themselves are proven against the real API
 // (fix notes, tags v0.22.1 and v0.22.2); this holds what the script makes
-// of the answers: a pending non-required job does not block (DR5a-ci-04),
-// and an answer that is no count fails closed (DR5a-ci-05).
+// of the answers: a pending non-required job does not block, and an
+// answer that is no count fails closed.
 func TestProvenanceVerdict(t *testing.T) {
 	t.Parallel()
 	bash := lookBash(t)
@@ -235,7 +235,7 @@ func TestProvenanceVerdict(t *testing.T) {
 			if got != tc.want {
 				t.Errorf("exit %d, want %d:\n%s", got, tc.want, out)
 			}
-			// The required checks it does not read are named (RR5a-01).
+			// The required checks it does not read are named.
 			for ctx := range requiredOutsideCI {
 				if !strings.Contains(string(out), ctx) {
 					t.Errorf("the output does not name %q, a required check outside ci.yml:\n%s", ctx, out)

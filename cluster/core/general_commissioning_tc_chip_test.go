@@ -241,7 +241,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 		t.Fatal("TcAcknowledgementsRequired = false before any acceptance (TC-CGEN-2.5 step 2)")
 	}
 	// Read through the bridge's value writer, the path TC-CGEN-2.5 step 3
-	// takes: a value the writer cannot encode answers FAILURE (E6).
+	// takes: a value the writer cannot encode answers FAILURE.
 	v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcUpdateDeadline)
 	if got, ok := v.(uint32); !ok || got != deadline {
 		t.Fatalf("TcUpdateDeadline = %#v, want %d", v, deadline)
@@ -499,9 +499,8 @@ func TestGencommTerms_StoreErrors(t *testing.T) {
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1},
 		Settings:           failing,
 	})
-	// One status per class (review II, W6-test-17, R2-P6-err-3112): a
-	// failing store answers FAILURE and carries the store's error, a
-	// payload of the wrong Go type INVALID_COMMAND.
+	// One status per class: a failing store answers FAILURE and carries the
+	// store's error, a payload of the wrong Go type INVALID_COMMAND.
 	_, err := gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure || !errors.Is(err, failing.fail) {
@@ -565,12 +564,11 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	}
 }
 
-// TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance pins
-// R2-P1-core-04: a SetTCAcknowledgements outside a fail-safe whose store
-// write fails answers the error and leaves the acceptance as it was — not
-// in force unpersisted, which would pass CommissioningComplete's gate, be
-// lost at the next restart, and turn a retry into a no-op that never
-// writes it.
+// TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance: a
+// SetTCAcknowledgements outside a fail-safe whose store write fails
+// answers the error and leaves the acceptance as it was — not in force
+// unpersisted, which would pass CommissioningComplete's gate, be lost at
+// the next restart, and turn a retry into a no-op that never writes it.
 func TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance(t *testing.T) {
 	t.Parallel()
 	st := newSettingsFake()

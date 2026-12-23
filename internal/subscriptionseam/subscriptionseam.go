@@ -4,7 +4,7 @@
 // Package subscriptionseam carries the one-way seam through which the
 // module's tests reach a subscription manager's engine tick, which is not
 // public API: a test drives one tick at a time and waits for the reports
-// it started, where production runs the manager's own ticker (review #69).
+// it started, where production runs the manager's own ticker.
 //
 // Direction of the edge: package im/subscription installs the resolver
 // from its init; the module's tests read it.

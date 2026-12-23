@@ -8,12 +8,10 @@ import (
 	"time"
 )
 
-// TestGrantedMaxIntervalIsAtLeastTwoSeconds (review II, R2-P4-imread-11):
-// the granted MaxInterval is never below 2 s, whatever MaxIntervalCeiling
-// the subscriber asked for, and the reports are sent no faster than every
-// 2 s. Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// at effbe2151: MIN_INTERVAL = Seconds(2) (:72), the configured minimum never
-// below it (:110), #genericMaxInterval raising the granted MaxInterval to it
+// TestGrantedMaxIntervalIsAtLeastTwoSeconds: the granted MaxInterval is never below 2 s, whatever
+// MaxIntervalCeiling the subscriber asked for, and the reports are sent no faster than every 2 s. Mirrors
+// matter.js packages/node/src/node/server/ServerSubscription.ts at effbe2151: MIN_INTERVAL = Seconds(2) (:72),
+// the configured minimum never below it (:110), #genericMaxInterval raising the granted MaxInterval to it
 // (:329-346, called with that minimum at :187-191) and #determineSendingIntervals the send interval (:288-293).
 func TestGrantedMaxIntervalIsAtLeastTwoSeconds(t *testing.T) {
 	t.Parallel()

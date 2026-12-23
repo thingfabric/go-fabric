@@ -82,13 +82,13 @@ func TestFullTableIsExhausted(t *testing.T) {
 	}
 }
 
-// TestBusyWriterIsWaitedOut is brief AV's D2 check on the SQLITE_BUSY
-// retry the issue (#121) proposed: a second connection holding a write
-// transaction makes the upsert fail with SQLITE_BUSY without a busy
-// timeout, and with one — in WAL and in rollback-journal mode — the
-// upsert waits the holder out and succeeds, because BEGIN IMMEDIATE takes
-// the write lock through the busy handler. busy_timeout covers the case,
-// so the store carries no retry of its own.
+// TestBusyWriterIsWaitedOut checks the SQLITE_BUSY retry the issue (#121)
+// proposed: a second connection holding a write transaction makes the
+// upsert fail with SQLITE_BUSY without a busy timeout, and with one — in
+// WAL and in rollback-journal mode — the upsert waits the holder out and
+// succeeds, because BEGIN IMMEDIATE takes the write lock through the busy
+// handler. busy_timeout covers the case, so the store carries no retry of
+// its own.
 func TestBusyWriterIsWaitedOut(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

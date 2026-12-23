@@ -41,8 +41,8 @@ func TestZeroValues(t *testing.T) {
 	}
 }
 
-// TestRingDefaultCapacityIsTheDiagnosticsDefault holds R2-P6-api-0225: the
-// ring's own default for a capacity below one is the same number as
+// TestRingDefaultCapacityIsTheDiagnosticsDefault: the ring's own default
+// for a capacity below one is the same number as
 // [diag.DefaultDiagnosticsCapacity] — one default for one ring.
 func TestRingDefaultCapacityIsTheDiagnosticsDefault(t *testing.T) {
 	t.Parallel()

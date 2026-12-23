@@ -42,7 +42,7 @@ type exception struct {
 // of From must not import a package matching one of To, whatever their
 // layers. A pattern is a layers.json pattern ("x" or "x/..."). Except names
 // the packages a from-pattern matches that the rule still does not hold, each
-// with its own reason (decision 583).
+// with its own reason.
 type forbidden struct {
 	From   []string          `json:"from"`
 	To     []string          `json:"to"`
@@ -216,12 +216,11 @@ func check(r rules, graph map[string][]string) []string {
 
 // forbiddenReach returns, for every package matching one of to that from
 // depends on — directly or through any chain of non-test imports in graph
-// (R4-test-4801, decision 601: the ADR 0020 rule judges the transitive
-// dependencies, so a seam between from and controller/ does not hide the
-// edge) — the shortest import chain to it, from's own import first and the
-// forbidden package last. The walk does not continue past a forbidden
-// package: what it imports in turn is its own dependency, reached only
-// through it.
+// (the ADR 0020 rule judges the transitive dependencies, so a seam between
+// from and controller/ does not hide the edge) — the shortest import chain
+// to it, from's own import first and the forbidden package last. The walk
+// does not continue past a forbidden package: what it imports in turn is
+// its own dependency, reached only through it.
 func forbiddenReach(graph map[string][]string, from string, to []string) [][]string {
 	prev := map[string]string{from: ""}
 	queue := []string{from}
@@ -330,11 +329,11 @@ var (
 // repoPackages loads every package of the module and of each nested module
 // (every go.mod below the root: ble/bluez, ble/esphome, wifi/wpasupplicant,
 // examples/ble-wifi-light), keyed by repository-relative path. A nested
-// module is released on its own (R2-P6-test-2808): the root's ./... does not
-// reach it, so it is loaded from its own directory. Every load is for
-// GOOS=linux, the platform CI runs on and the one ble/bluez and
-// wifi/wpasupplicant implement (elsewhere a stub). The load runs once per
-// test binary; [TestLayering] and [TestSoftwareMap] read the same result.
+// module is released on its own: the root's ./... does not reach it, so it
+// is loaded from its own directory. Every load is for GOOS=linux, the
+// platform CI runs on and the one ble/bluez and wifi/wpasupplicant implement
+// (elsewhere a stub). The load runs once per test binary; [TestLayering] and
+// [TestSoftwareMap] read the same result.
 func repoPackages(t *testing.T) map[string]modulePkg {
 	t.Helper()
 	repoOnce.Do(func() { repoPkgs, repoErr = loadRepoPackages() })
@@ -447,7 +446,7 @@ func nestedModules(root string) ([]string, error) {
 // TestLayering holds ADR 0026 principle 1: a package imports only its own
 // layer or a lower one, apart from the exceptions in layers.json; and the
 // forbidden rules of layers.json, among them ADR 0020 decision 1's sibling
-// rule (review II, R3-api-3780, decision 556).
+// rule.
 func TestLayering(t *testing.T) {
 	r := loadRules(t)
 	if v := check(r, moduleGraph(t)); len(v) > 0 {
@@ -523,12 +522,11 @@ func TestCheckReportsUpwardStaleAndUnassigned(t *testing.T) {
 	}
 }
 
-// TestCheckReportsForbiddenSubPackages is the fixture of decision 583
-// (review II, R3-api-3780): a from-pattern bridge/... holds every non-test
-// sub-package of bridge, so bridge/x importing controller/... is reported,
-// while bridge/bridgetest, the rule's one reasoned exception, is not; and an
-// exception whose package no longer depends on what the rule forbids is reported
-// as stale.
+// TestCheckReportsForbiddenSubPackages is the fixture of a pattern rule: a
+// from-pattern bridge/... holds every non-test sub-package of bridge, so
+// bridge/x importing controller/... is reported, while bridge/bridgetest, the
+// rule's one reasoned exception, is not; and an exception whose package no
+// longer depends on what the rule forbids is reported as stale.
 func TestCheckReportsForbiddenSubPackages(t *testing.T) {
 	r := rules{
 		Layers: []layerDef{
@@ -565,10 +563,10 @@ func TestCheckReportsForbiddenSubPackages(t *testing.T) {
 	}
 }
 
-// TestCheckReportsForbiddenImports is the forbidden rule's fixture
-// (review II, R3-api-3780, decision 556): an edge the layer order allows is
-// still reported when a forbidden rule names both ends, whichever layer
-// either end is in; an edge from a package no from-pattern names is not.
+// TestCheckReportsForbiddenImports is the forbidden rule's fixture: an edge
+// the layer order allows is still reported when a forbidden rule names both
+// ends, whichever layer either end is in; an edge from a package no
+// from-pattern names is not.
 func TestCheckReportsForbiddenImports(t *testing.T) {
 	r := rules{
 		Layers: []layerDef{
@@ -598,10 +596,10 @@ func TestCheckReportsForbiddenImports(t *testing.T) {
 	}
 }
 
-// TestADR0020SiblingRuleIsInTheRules holds the rule file to decisions 556
-// and 583: the forbidden rule that keeps bridge, node, device and endpoint
-// and every sub-package of them off controller/... is present, so deleting
-// or narrowing it in layers.json fails here rather than silently disarming
+// TestADR0020SiblingRuleIsInTheRules holds the rule file to ADR 0020: the
+// forbidden rule that keeps bridge, node, device and endpoint and every
+// sub-package of them off controller/... is present, so deleting or
+// narrowing it in layers.json fails here rather than silently disarming
 // TestLayering; and its only exception is bridge/bridgetest, with a reason.
 func TestADR0020SiblingRuleIsInTheRules(t *testing.T) {
 	r := loadRules(t)
@@ -615,7 +613,7 @@ func TestADR0020SiblingRuleIsInTheRules(t *testing.T) {
 				hit = hit || (matchesAny(f.From, from) && matchesAny(f.To, to) && !excepted(f, from))
 			}
 			if !hit {
-				t.Errorf("no forbidden rule in layers.json keeps %s off %s (ADR 0020 decision 1, decisions 556, 583)", from, to)
+				t.Errorf("no forbidden rule in layers.json keeps %s off %s (ADR 0020 decision 1)", from, to)
 			}
 		}
 	}
@@ -628,17 +626,18 @@ func TestADR0020SiblingRuleIsInTheRules(t *testing.T) {
 		}
 	}
 	if !slices.Equal(exc, []string{"bridge/bridgetest"}) {
-		t.Errorf("ADR 0020 rule exceptions = %q, want only bridge/bridgetest (decision 583)", exc)
+		t.Errorf("ADR 0020 rule exceptions = %q, want only bridge/bridgetest", exc)
 	}
 }
 
-// TestCheckReportsTransitiveForbidden is R4-test-4801's fixture (decision
-// 601): the forbidden rule judges what a package depends on, not only what
-// it imports. node reaching controller/dcl through an internal seam is
-// reported with the chain, once per forbidden package and by its shortest
-// chain; a package the walk reaches only through a forbidden one is not
-// reported again; an excepted package's own reach stays allowed, while a
-// package that reaches controller/ through the excepted one is reported.
+// TestCheckReportsTransitiveForbidden is the fixture of a transitive
+// import: the forbidden rule judges what a package depends on, not only
+// what it imports. node reaching controller/dcl through an internal seam
+// is reported with the chain, once per forbidden package and by its
+// shortest chain; a package the walk reaches only through a forbidden one
+// is not reported again; an excepted package's own reach stays allowed,
+// while a package that reaches controller/ through the excepted one is
+// reported.
 func TestCheckReportsTransitiveForbidden(t *testing.T) {
 	r := rules{
 		Layers: []layerDef{

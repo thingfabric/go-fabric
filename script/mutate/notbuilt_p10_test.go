@@ -11,9 +11,9 @@ import (
 	"testing"
 )
 
-// TestMutateNotBuiltP10 (P10-test-6903): every mutant of a file the
-// build excludes — here by `//go:build ignore` — is NOTBUILT, not
-// SURVIVED: the overlay replaces a file no test compiles.
+// TestMutateNotBuiltP10: every mutant of a file the build excludes —
+// here by `//go:build ignore` — is NOTBUILT, not SURVIVED: the overlay
+// replaces a file no test compiles.
 func TestMutateNotBuiltP10(t *testing.T) {
 	t.Setenv("GOWORK", "off")
 	t.Setenv("GOFLAGS", "")
@@ -36,10 +36,9 @@ func TestMutateNotBuiltP10(t *testing.T) {
 	}
 }
 
-// TestMutateOtherGOOSFileNotBuiltP10 (P10-test-6903, the probe
-// rss_linux_on_darwin.tsv): this package's file for the other system is
-// outside the build here, so both its mutants are NOTBUILT — on the
-// runner of the probe they read SURVIVED.
+// TestMutateOtherGOOSFileNotBuiltP10: this package's file for the other
+// system is outside the build here, so both its mutants are NOTBUILT —
+// on the runner of the probe they read SURVIVED.
 func TestMutateOtherGOOSFileNotBuiltP10(t *testing.T) {
 	file := map[string]string{"darwin": "script/mutate/rss_linux.go", "linux": "script/mutate/rss_darwin.go"}[runtime.GOOS]
 	if file == "" {

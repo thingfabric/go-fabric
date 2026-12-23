@@ -126,8 +126,7 @@ func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byt
 		return nil, fmt.Errorf("channel: privacy keystream length %d is negative", n)
 	}
 	// The block counter is 16 bits and starts at 1: it covers 0xFFFF
-	// blocks. A longer keystream would repeat after the counter wraps
-	// (R2-P6-api-0115).
+	// blocks. A longer keystream would repeat after the counter wraps.
 	if n > maxPrivacyKeystreamLen {
 		return nil, fmt.Errorf("channel: privacy keystream length %d exceeds %d", n, maxPrivacyKeystreamLen)
 	}

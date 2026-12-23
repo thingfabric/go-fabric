@@ -40,8 +40,7 @@ func TestCommissioningBlockedUncommissioned(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	// Start decides on the own window and publishes its CM record before
-	// it returns (node.go, the own window at the end of Start); before
-	// review II, phase 5 a 200 ms sleep stood here (R2-P5-tassert-12).
+	// it returns (node.go, the own window at the end of Start).
 	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Fatal("a blocked uncommissioned node opened its own window / advertised CM")
 	}
@@ -115,7 +114,7 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 // commissionable record (matter.js asks whether the fabric table is
 // empty, CommissioningServer enterCommissionableMode). Start says so: it
 // returns ErrStartIncomplete with the fabric's failed load, and the node
-// runs (review #110).
+// runs.
 func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	ctx := context.Background()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))

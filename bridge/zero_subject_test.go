@@ -14,11 +14,10 @@ import (
 )
 
 // TestZeroSubjectIsRefusedByTheBridgeGates: the zero contract.Subject is no
-// one (B7, owner decision B-O4). The subscription and report gates of the
-// bridge refuse it as im's gates do — even against an ACL entry that
-// grants every CASE subject of the fabric Administer; the node itself
-// (datatype.AuthModeInternal) is no peer and is refused the same — and a session the
-// bridge cannot name gives no subject at all.
+// one. The subscription and report gates of the bridge refuse it as im's gates do —
+// even against an ACL entry that grants every CASE subject of the fabric Administer;
+// the node itself (datatype.AuthModeInternal) is no peer and is refused the same —
+// and a session the bridge cannot name gives no subject at all.
 func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -70,7 +69,7 @@ func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 
 // TestSessionSubjectNamesCASEOnlyWithAFabricAndANode: a session that is not
 // PASE is CASE only when it names a fabric in 1..254 and a peer node;
-// otherwise it has no subject (L2 of the W5 B7 fact note).
+// otherwise it has no subject.
 func TestSessionSubjectNamesCASEOnlyWithAFabricAndANode(t *testing.T) {
 	t.Parallel()
 	b := newACLTestBridge(t, &aclStoreFake{})

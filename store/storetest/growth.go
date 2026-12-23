@@ -15,10 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// The cases of the port's review II growth (decisions 107 and 109,
-// Q-port-6): the settings deletes, the atomic key-map replace, the one
-// vendor-verification write, the owed fabric events and the resumption
-// record's session parameters.
+// The cases of the port's later methods: the settings deletes, the
+// atomic key-map replace, the one vendor-verification write, the owed
+// fabric events and the resumption record's session parameters.
 
 // settingsDeleteCase: DeleteSettings removes the keys it names and no
 // other, a key the store does not hold is no error, no key is a no-op,

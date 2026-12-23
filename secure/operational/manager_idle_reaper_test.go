@@ -141,12 +141,11 @@ func TestStartReaper_ActiveSessionSurvivesSweeps(t *testing.T) {
 }
 
 // TestReapIdleTakesANeverUsedSessionAfterTheTimeout pins the idle clock
-// of a session that never carried a message (review II, W1-sec-06): it
-// starts at the session's creation, so the session survives every sweep
-// inside one idle timeout — commissioning may still be in flight — and is
-// reaped by the first sweep past it, with the close cascade of any other
-// idle session. Before, a zero last-activity time exempted the session
-// for good.
+// of a session that never carried a message: it starts at the session's
+// creation, so the session survives every sweep inside one idle timeout —
+// commissioning may still be in flight — and is reaped by the first sweep
+// past it, with the close cascade of any other idle session. Before, a
+// zero last-activity time exempted the session for good.
 func TestReapIdleTakesANeverUsedSessionAfterTheTimeout(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -203,10 +202,10 @@ func TestReapIdleIgnoresAWallClockStep(t *testing.T) {
 	}
 }
 
-// TestStopReaperWaitsForTheReaper pins the reaper's owner (G1-14, ADR
-// 0026 principle 5): StopReaper returns once the goroutine returned —
-// its deferred ticker Stop has run, so nothing is armed on the clock —
-// is idempotent, and a second StartReaper while one runs starts none.
+// TestStopReaperWaitsForTheReaper pins the reaper's owner (ADR 0026
+// principle 5): StopReaper returns once the goroutine returned — its
+// deferred ticker Stop has run, so nothing is armed on the clock — is
+// idempotent, and a second StartReaper while one runs starts none.
 func TestStopReaperWaitsForTheReaper(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -235,11 +234,10 @@ func TestStopReaperWaitsForTheReaper(t *testing.T) {
 	}
 }
 
-// TestReapIdleAsksTheExemptionOutsideTheLock pins the reap exemption
-// (review II, R2-P2-sess-02, owner decision 43): an idle session the
-// exemption spares stays, one it does not spare is reaped in the same
-// sweep, and the exemption runs outside the manager's lock — it may call
-// back into the manager.
+// TestReapIdleAsksTheExemptionOutsideTheLock pins the reap exemption: an
+// idle session the exemption spares stays, one it does not spare is
+// reaped in the same sweep, and the exemption runs outside the manager's
+// lock — it may call back into the manager.
 func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))

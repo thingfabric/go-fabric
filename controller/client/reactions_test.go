@@ -69,7 +69,7 @@ func eventReport(event, number uint64) im.EventReport {
 // (Peers.ts:869-881, :899-908, :929-938 at effbe2151). The events come from the
 // newly-commissioned read, which emits them (NetworkClient.ts:304-310 at effbe2151)
 // with no default subscription active; a host read would not emit them
-// at all (W4-ctlim-01).
+// at all.
 func TestReactionsNeedSubscription(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

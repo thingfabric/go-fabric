@@ -19,13 +19,12 @@ import (
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
-// TestFailedAddNOCAcksOnlyItsOwnOwedEvent (review II, P10-store-6803): an
-// earlier rollback of fabric index 1 is still owed — its delivery's hooks
-// wait in the node's queue — when an AddNOC gets index 1 again (the
-// double hands the index out again, which a real store does only after
-// its counter wrapped) and fails after AddFabric. The failed AddNOC
-// acknowledges the removal its own rollback recorded, not the earlier
-// one.
+// TestFailedAddNOCAcksOnlyItsOwnOwedEvent: an earlier rollback of fabric
+// index 1 is still owed — its delivery's hooks wait in the node's queue —
+// when an AddNOC gets index 1 again (the double hands the index out
+// again, which a real store does only after its counter wrapped) and
+// fails after AddFabric. The failed AddNOC acknowledges the removal its
+// own rollback recorded, not the earlier one.
 func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

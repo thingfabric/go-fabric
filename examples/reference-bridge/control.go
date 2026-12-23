@@ -125,7 +125,7 @@ func serveAppPipe(ctx context.Context, f *fleet, path string, logger *slog.Logge
 
 // maxPipeLine is the longest app-pipe line readPipe applies, in bytes; a
 // longer one is logged as apppipe.error and skipped, and the writer's next
-// lines are read on (R2-P6-err-2610).
+// lines are read on.
 const maxPipeLine = 64 << 10
 
 // readPipe applies the commands of one writer, line by line. A read error

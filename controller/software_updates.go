@@ -146,7 +146,7 @@ func (s *SoftwareUpdates) HasConsent(p client.PeerAddress, version uint32) bool 
 // naming its nodes (errors.Join, [softwareupdate.ProductCheckErrors]; the event's Err is
 // the same error). It is nil only when every product's check succeeded, so a
 // caller that treats any error as fatal discards the updates found
-// besides (review II, R2-P6-err-1912).
+// besides.
 func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]OTAPeerUpdate, error) {
 	out, err := s.m.QueryUpdates(ctx, only, includeStored)
 	return out, closed(err)
@@ -192,8 +192,7 @@ func (s *SoftwareUpdates) AvailableUpdates() []OTAAvailableUpdate { return s.m.A
 // A product whose check failed is logged and passed over, the others are
 // still checked and the purge still runs; the error joins the failures of
 // those products (errors.Join), as [SoftwareUpdates.QueryUpdates] returns them,
-// and is nil only when every product's check succeeded (review II,
-// R2-P6-err-1912).
+// and is nil only when every product's check succeeded.
 func (s *SoftwareUpdates) CheckForUpdates(ctx context.Context) error {
 	return closed(s.m.CheckForUpdates(ctx))
 }

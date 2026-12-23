@@ -12,9 +12,9 @@ import (
 )
 
 // TestAtomicPeerOfNeedsAPeer holds the Atomic Writer to a peer's subject,
-// its fabric read through contract.Subject.FabricView (A60): a subject
-// built by hand with a fabric but no peer's auth mode is no writer, as the
-// node itself, a group and a PASE session (node id 0) are none.
+// its fabric read through contract.Subject.FabricView: a subject built by
+// hand with a fabric but no peer's auth mode is no writer, as the node
+// itself, a group and a PASE session (node id 0) are none.
 func TestAtomicPeerOfNeedsAPeer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

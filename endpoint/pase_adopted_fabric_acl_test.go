@@ -23,7 +23,7 @@ const privAdminister5 = datatype.PrivilegeAdminister
 func TestCheckACL_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	// Over a real topology: NewTopologyDispatcher(nil) is nil, ignores the
 	// lister, and denies every CASE call — the negative control below then
-	// held nothing (R2-P5-tmut-06).
+	// held nothing.
 	d := NewTopologyDispatcher(&Topology{})
 	// The post-AddNOC ACL table: one CASE ACE for a real admin subject.
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{

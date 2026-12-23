@@ -116,8 +116,7 @@ type fabricGroups struct {
 	// group to by their group session id, each list ordered by key set
 	// id: the receive path's candidates ([Manager.candidates]). Built
 	// once by loadFabric from keySets and idMap, which nothing changes
-	// afterwards — a change installs a newly loaded fabricGroups (review
-	// II, R2-C2-bound-0301).
+	// afterwards — a change installs a newly loaded fabricGroups.
 	bySession map[datatype.SessionID][]candidate
 	table     map[datatype.GroupID]*TableEntry
 	// props is the Groupcast cluster's per-group state (matter.js
@@ -205,8 +204,7 @@ type Manager struct {
 
 	// The send side (sender.go): the outbound group sessions, the
 	// socket they leave through and the exchange id counter. senderMu is
-	// never held across a store call nor taken while mu is held (review
-	// II, R2-C2-conc-0304).
+	// never held across a store call nor taken while mu is held.
 	senderMu       sync.Mutex
 	senders        map[senderKey]*Sender
 	transport      MulticastTransport
@@ -555,7 +553,7 @@ const (
 	// loadForDatagram is a group datagram, unauthenticated: the first
 	// load and an owed reload are each tried at most once per interval,
 	// so a group sender cannot drive a store read per datagram while the
-	// store fails (review II, R2-P7-sec-04, owner decision 279).
+	// store fails.
 	loadForDatagram
 )
 
@@ -634,8 +632,7 @@ func (m *Manager) ensureAllLoaded(ctx context.Context, mode loadMode) error {
 		if _, err := m.fabricStore(ctx, idx); err != nil {
 			// The fabric the store cannot read stays absent and owed —
 			// tried again on its own, paced, as a fabric ForgetFabric
-			// dropped is — and the others load and serve (review II,
-			// R2-P6-fsm-0315).
+			// dropped is — and the others load and serve.
 			m.logger.Warn("groups.load_failed",
 				slog.Int("fabric_index", int(idx)),
 				slog.Any("err", err))
@@ -980,8 +977,8 @@ func (m *Manager) park(idx datatype.FabricIndex, f *fabricGroups, dropped map[op
 // key set id gets them back — merged into a window set created after the
 // forget, the parked window winning per source node; every other parked
 // window is dropped. A decode in flight across the forget no longer
-// creates one (it is dropped, review II, R2-P7-sec-02); the merge stays
-// for a window another fabric deriving the same key created.
+// creates one (it is dropped); the merge stays for a window another
+// fabric deriving the same key created.
 func (m *Manager) restoreParked(f *fabricGroups) {
 	m.receptionMu.Lock()
 	defer m.receptionMu.Unlock()

@@ -129,11 +129,10 @@ var sweptTriggers = []struct {
 	{"triggerWiFiDisconnection", triggerWiFiDisconnection},
 }
 
-// TestEveryTriggerAtEveryLevelAnswersWithoutPanic holds R2-P6-err-2650:
-// every TestEventTrigger the daemon knows, sent to a fleet composed at
-// every specification level, returns — a device the level withheld is not
-// built, and its handler answers not handled instead of reaching a nil
-// server.
+// TestEveryTriggerAtEveryLevelAnswersWithoutPanic: every TestEventTrigger
+// the daemon knows, sent to a fleet composed at every specification
+// level, returns — a device the level withheld is not built, and its
+// handler answers not handled instead of reaching a nil server.
 func TestEveryTriggerAtEveryLevelAnswersWithoutPanic(t *testing.T) {
 	t.Parallel()
 	for _, level := range append([]schema.Level{""}, schema.Levels()...) {
@@ -201,11 +200,11 @@ func TestSweptTriggersAreEveryTriggerConstant(t *testing.T) {
 	}
 }
 
-// TestStateForecastEsaTakesNoPowerAdjustmentCapability holds
-// R2-P6-err-2655: the ESA without PowerAdjustment runs the shared DEM
-// trigger handler, and its PowerAdjustment triggers write no capability
-// it does not serve — nothing is refused, nothing is logged. Not
-// parallel: it replaces the default logger.
+// TestStateForecastEsaTakesNoPowerAdjustmentCapability: the ESA without
+// PowerAdjustment runs the shared DEM trigger handler, and its
+// PowerAdjustment triggers write no capability it does not serve —
+// nothing is refused, nothing is logged. Not parallel: it replaces the
+// default logger.
 func TestStateForecastEsaTakesNoPowerAdjustmentCapability(t *testing.T) {
 	var logs bytes.Buffer
 	saved := slog.Default()
@@ -223,14 +222,14 @@ func TestStateForecastEsaTakesNoPowerAdjustmentCapability(t *testing.T) {
 	}
 }
 
-// TestWithheldDevicesHandleNoTrigger holds R2-C2-err-2606 and is the
-// class guard of R2-P6-err-2650's rule: a device --spec-level can withhold
-// (its constructor returns withheldOr) is not built then, and answers
-// every TestEventTrigger "not handled", so the fleet's dispatch goes on and
-// a trigger for a withheld device fails as it does for every other. The
-// devices of a fleet that was never composed stand for withheld ones; the
-// table is held to the source: every type whose methods call withheldOr
-// and which has a testEventTrigger method is in it.
+// TestWithheldDevicesHandleNoTrigger is a standing guard: a device
+// --spec-level can withhold (its constructor returns withheldOr) is not
+// built then, and answers every TestEventTrigger "not handled", so the
+// fleet's dispatch goes on and a trigger for a withheld device fails as it
+// does for every other. The devices of a fleet that was never composed
+// stand for withheld ones; the table is held to the source: every type
+// whose methods call withheldOr and which has a testEventTrigger method is
+// in it.
 func TestWithheldDevicesHandleNoTrigger(t *testing.T) {
 	t.Parallel()
 	f := newFleet()

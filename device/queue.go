@@ -27,7 +27,7 @@ type queue = serialqueue.Queue
 // until it returned (internal/inflight DeviceCallbacks): a fabrictest site
 // does not move its clock while the host's code for a change still runs.
 // Its warnings (a dropped callback, the end of an overflow) go to the
-// device's logger (R2-P6-bound-0209).
+// device's logger.
 func newQueue(clk *deviceClock, log *slog.Logger) *queue {
 	q := serialqueue.New()
 	q.SetLogger(log)

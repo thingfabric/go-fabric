@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-// TestPake2OutputYIsTheCallersCopy holds R2-P6-api-0115 (a): the Y a
-// Pake2Output carries is a copy. A caller that changes it after
-// ProcessPake1 changes nothing the verifier checks cA against, so the
-// handshake still completes with the prover's genuine cA.
+// TestPake2OutputYIsTheCallersCopy: the Y a Pake2Output carries is a
+// copy. A caller that changes it after ProcessPake1 changes nothing the
+// verifier checks cA against, so the handshake still completes with the
+// prover's genuine cA.
 func TestPake2OutputYIsTheCallersCopy(t *testing.T) {
 	t.Parallel()
 	salt := testSalt()
@@ -49,7 +49,7 @@ func TestPake2OutputYIsTheCallersCopy(t *testing.T) {
 // TestGeneratePake1XIsTheCallersCopy: the X GeneratePake1 returns is a
 // copy, as Pake2Output's Y is. A caller that changes it after sending it
 // changes nothing the prover checks cB against or derives its keys from,
-// so the handshake still completes (review II, R2-P7-sec-06).
+// so the handshake still completes.
 func TestGeneratePake1XIsTheCallersCopy(t *testing.T) {
 	t.Parallel()
 	salt := testSalt()
@@ -82,10 +82,10 @@ func TestGeneratePake1XIsTheCallersCopy(t *testing.T) {
 	}
 }
 
-// TestProcessPake1RefusesAVerifierContextThatDoesNotFit holds
-// R2-P6-api-0115 (b): a VerifierContext built by hand with a W0 that is
-// not a 32-byte scalar, or without L, is refused with an error instead of
-// panicking in the scalar encoding.
+// TestProcessPake1RefusesAVerifierContextThatDoesNotFit: a
+// VerifierContext built by hand with a W0 that is not a 32-byte scalar,
+// or without L, is refused with an error instead of panicking in the
+// scalar encoding.
 func TestProcessPake1RefusesAVerifierContextThatDoesNotFit(t *testing.T) {
 	t.Parallel()
 	salt := testSalt()

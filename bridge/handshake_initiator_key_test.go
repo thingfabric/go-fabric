@@ -23,7 +23,7 @@ import (
 // (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and :400 at
 // effbe2151). A message from another source node id that names the same
 // exchange id meets another handshake, and the first initiator's next message
-// still completes its own (review II, R2-P3-lan-dev-01).
+// still completes its own.
 
 func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) {
 	t.Parallel()

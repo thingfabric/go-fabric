@@ -12,10 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// TestControllerAddrDuringRestart (R2-P6-conc-2509): the site's resolver
-// reads Controller.Addr from the devices' goroutines while a test restarts
-// the controller; the controller is safe for concurrent use, so -race
-// reports nothing.
+// TestControllerAddrDuringRestart: the site's resolver reads
+// Controller.Addr from the devices' goroutines while a test restarts the
+// controller; the controller is safe for concurrent use, so -race reports
+// nothing.
 func TestControllerAddrDuringRestart(t *testing.T) {
 	t.Parallel()
 	s := fabrictest.NewSite(t, fabrictest.Options{})

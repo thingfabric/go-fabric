@@ -275,7 +275,7 @@ func (c *clusterSettings) onlyHostServer() bool {
 func (s *settings) declare(d Declaration) error {
 	if rv := reflect.ValueOf(d); rv.Kind() == reflect.Pointer && rv.IsNil() {
 		// A typed nil *<cluster>def.Declare declares nothing; its value
-		// methods would panic (R2-P6-err-2507).
+		// methods would panic.
 		return fmt.Errorf("%w: a nil %T declares nothing", ErrConfiguration, d)
 	}
 	switch o := d.(type) {
@@ -302,8 +302,8 @@ func (s *settings) declare(d Declaration) error {
 			if err := checkServedIDs(o.decl.Server); err != nil {
 				return fmt.Errorf("%w: HostServer for cluster 0x%08X: %w", ErrConfiguration, o.decl.Cluster, err)
 			}
-			// A cluster is declared once (R2-P6-err-2508): a second
-			// server for it would replace the first.
+			// A cluster is declared once: a second server for it would replace the
+			// first.
 			if s.at(o.decl.Cluster).server != nil {
 				return fmt.Errorf("%w: cluster 0x%08X is declared twice", ErrConfiguration, o.decl.Cluster)
 			}
@@ -336,9 +336,8 @@ func (s *settings) declare(d Declaration) error {
 	}
 	if decl.Server != nil {
 		// The host's server serves the declared cluster, and holds to the
-		// IDs an undeclared HostServer is held to (R2-P6-err-2505): one
-		// of another cluster would be mounted under id and leave the
-		// declared cluster unserved.
+		// IDs an undeclared HostServer is held to: one of another cluster would
+		// be mounted under id and leave the declared cluster unserved.
 		if got := decl.Server.MatterDescribe().ID; got != id {
 			return fmt.Errorf("%w: cluster 0x%04X is declared with a HostServer of cluster 0x%04X", ErrConfiguration, id, got)
 		}

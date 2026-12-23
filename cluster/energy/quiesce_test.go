@@ -22,7 +22,7 @@ import (
 // SetEndpoint of a reassembly that puts the server back arms both again
 // for the time left to their deadlines, as EvseServer re-arms its own.
 // Before, MatterClose left both armed and only the uncalled Close
-// stopped them (review II, R2-P6-conc-1605, N-clumisc-4).
+// stopped them.
 func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))
@@ -81,8 +81,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 // back (SetEndpoint) derives its clock-driven attributes again at once and
 // on the clock afterwards: a delayed tariff whose StartDate passed while
 // the server was out activates at the remount. Before, the sync stayed
-// stopped until the host's next UpdateTariff (review II, R2-P6-fsm-1607,
-// R2-P1-dr-rest-03 rest).
+// stopped until the host's next UpdateTariff.
 func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	t.Parallel()
 	const interval = 30 * time.Second
@@ -116,11 +115,11 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	}
 }
 
-// TestDEMCommandAfterQuiesceArmsNoTimer (R2-P6-conc-1606 follow-on): a
-// command in flight across MatterClose — here one that arms after it —
-// keeps its deadline but arms no timer; the SetEndpoint of a reassembly
-// arms it for the time left. Before, the PowerAdjustRequest and
-// PauseRequest armed their timers on the quiesced server.
+// TestDEMCommandAfterQuiesceArmsNoTimer: a command in flight across
+// MatterClose — here one that arms after it — keeps its deadline but
+// arms no timer; the SetEndpoint of a reassembly arms it for the time
+// left. Before, the PowerAdjustRequest and PauseRequest armed their
+// timers on the quiesced server.
 func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))

@@ -3,8 +3,8 @@
 
 package device_test
 
-// The host-value check of AirQuality (brief 27-B §6), by meaning a
-// port of connectedhomeip's src/app/clusters/air-quality-server/tests/
+// The host-value check of AirQuality, by meaning a port of
+// connectedhomeip's src/app/clusters/air-quality-server/tests/
 // TestAirQualityCluster.cpp at 043d5633 against the kit's AirQuality
 // server: chip's SetAirQuality (AirQualityCluster.cpp:63-90) refuses Fair,
 // Moderate, VeryPoor and ExtremelyPoor with ConstraintError when their

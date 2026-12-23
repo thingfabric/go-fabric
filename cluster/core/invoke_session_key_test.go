@@ -13,10 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
-// TestWithInvokeSessionLogsADroppedKey (review II, 5b-peer R4-1b): a key
-// that is not a pointer stamps nothing, as before, and is logged. Not
-// parallel: it swaps the default logger, and the package's parallel tests
-// start only after the serial ones ended.
+// TestWithInvokeSessionLogsADroppedKey: a key that is not a pointer
+// stamps nothing, as before, and is logged. Not parallel: it swaps the
+// default logger, and the package's parallel tests start only after the
+// serial ones ended.
 func TestWithInvokeSessionLogsADroppedKey(t *testing.T) { //nolint:paralleltest // swaps slog's default logger
 	var buf bytes.Buffer
 	prev := slog.Default()

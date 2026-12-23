@@ -16,12 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestFabricSceneInfoFailsOnAFabricListError (R2-C2-err-0455, decision
-// 527): a fabric list that cannot be read is not a node without fabrics.
-// FabricSceneInfo answers FAILURE ([contract.FabricScopedReader]'s (nil,
-// false)), as it does on a scene table the store cannot load — not Success
-// with an empty list, nor with the accessing fabric's entry alone. A list
-// that reads is served as before.
+// TestFabricSceneInfoFailsOnAFabricListError: a fabric list that cannot be
+// read is not a node without fabrics. FabricSceneInfo answers FAILURE
+// ([contract.FabricScopedReader]'s (nil, false)), as it does on a scene
+// table the store cannot load — not Success with an empty list, nor with
+// the accessing fabric's entry alone. A list that reads is served as
+// before.
 func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})

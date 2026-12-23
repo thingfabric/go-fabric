@@ -69,8 +69,7 @@ type AttributePathChecker interface {
 // A status answers only a fully concrete request path (endpoint, cluster
 // and attribute named): a result that is not Success is handed out for
 // such a path alone, whatever the [Dispatcher] returned — a path with a
-// wildcard yields what exists and nothing else (review II,
-// R2-P4-imread-02, -03). Mirrors matter.js
+// wildcard yields what exists and nothing else. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts at
 // effbe2151: a path missing an endpoint, cluster or attribute goes to
 // addWildcard (:88-94), which installs nothing for a named endpoint the
@@ -156,8 +155,7 @@ func (e *AttributeExpansion) Ascending() *AttributeExpansion {
 // path first (:88-94); addConcrete adds a failing path's status to the
 // chunk at once (:202-274, addStatus :490-502) while a resolving path only
 // installs a producer (:283-309); the producers run afterwards (:96-100),
-// so every status of the request precedes every value (review II,
-// R2-P4-imread-06).
+// so every status of the request precedes every value.
 func (e *AttributeExpansion) StatusesFirst(isStatus func(requested ConcreteAttributePath, result ReadResult) bool) *AttributeExpansion {
 	e.isStatus = isStatus
 	return e
@@ -242,7 +240,7 @@ func (e *AttributeExpansion) Next() (requested ConcreteAttributePath, result Rea
 	for {
 		for e.pos < len(e.batch) {
 			// The batch stays the dispatcher's: nothing is written into
-			// it (review II, R2-P2-dr-req-04).
+			// it.
 			r := e.batch[e.pos]
 			e.pos++
 			if r.Status != contract.StatusSuccess && !isConcreteAttributePath(e.path) {
@@ -323,8 +321,7 @@ func isConcreteAttributePath(p ConcreteAttributePath) bool {
 
 // setBatch makes results the batch Next hands out. Under Ascending an
 // unsorted batch is sorted on a copy: the slice a [Dispatcher] or
-// [EndpointExpander] returned is not the expansion's to write (review II,
-// R2-P2-dr-req-04).
+// [EndpointExpander] returned is not the expansion's to write.
 func (e *AttributeExpansion) setBatch(results []ReadResult) {
 	if e.ascending && !slices.IsSortedFunc(results, compareReadResultPaths) {
 		results = slices.Clone(results)
@@ -355,7 +352,7 @@ func compareReadResultPaths(a, b ReadResult) int {
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:450-524
 // at effbe2151 — clusterTypeProtocolOf builds a cluster's attribute list in
 // Scope.membersOf order — and AttributeReadResponse.ts:379-381, which walks
-// that list as built (review II, R2-P4-imread-12).
+// that list as built.
 //
 // An attribute that order does not list comes before the listed ones,
 // ascending by id among its kind. matter.js lists the members a server's
@@ -410,8 +407,8 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 	r.aclChecker, r.privProvider = d, d
 	// The subject's access check rides with the request, so a dispatcher
 	// authorises each location before it reads the server there
-	// ([LookupAuthority], R2-P6-bound-0405); the per-result check below
-	// stays the gate of what is reported.
+	// ([LookupAuthority]); the per-result check below stays the gate of
+	// what is reported.
 	if !r.pase {
 		base := ctx
 		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
@@ -497,7 +494,7 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 	// Check if the controller's cached DataVersion matches the cluster's
 	// current DataVersion — if so, skip this cluster. Only a result that
 	// has a version is compared (ReadResult.HasDataVersion); every value,
-	// 0 and 1 included, is an ordinary version (review II, decision 46).
+	// 0 and 1 included, is an ordinary version.
 	if len(r.filters) > 0 && res.Status == contract.StatusSuccess && res.HasDataVersion {
 		if cached, ok := matchDataVersionFilter(r.filters, res.Path.Endpoint, res.Path.Cluster); ok {
 			if cached == res.DataVersion {

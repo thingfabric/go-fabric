@@ -69,9 +69,9 @@ func schemaNullable(t *testing.T) map[uint32]map[uint32]bool {
 // (a plain Go slice of a struct without an EncodeTLV — a plain slice of
 // generated structs was the defect class of the #47 fix-up,
 // cluster/energy/commodity_wire.go, until the writer's general
-// Encodable-slice rule, issue #388 G-N4), or a null where the snapshot
-// says the attribute is not nullable. It extends
-// TestEnergyMarketWireShapes from the energy-market clusters to the fleet.
+// Encodable-slice rule, issue #388), or a null where the snapshot says the
+// attribute is not nullable. It extends TestEnergyMarketWireShapes from
+// the energy-market clusters to the fleet.
 func TestFleetWireShapes(t *testing.T) {
 	// The mechanism: a plain slice of generated structs and its spec.List
 	// both encode (the writer's Encodable-slice rule); a slice of a struct

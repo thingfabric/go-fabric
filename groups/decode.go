@@ -223,8 +223,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 		// SecureMessageCodec::Decrypt, which decodes the payload header
 		// after the decryption, fails, and goes on to the next key
 		// (src/transport/SessionManager.cpp:1175-1178, SessionManager.cpp:1240-1257;
-		// src/transport/SecureMessageCodec.cpp:91-93 at 043d5633). Review
-		// II, F-db021da0-35.
+		// src/transport/SecureMessageCodec.cpp:91-93 at 043d5633).
 		proto, _, err := message.UnmarshalProtocolHeader(msg.Payload)
 		if err != nil {
 			continue
@@ -280,9 +279,9 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 // GroupKeyMap maps a group to, ordered by fabric index and key set id so
 // the outcome does not depend on map iteration. Each fabric's keys are
 // looked up in its session index (fabricGroups.bySession), so the cost
-// is a walk of the fabrics whatever the datagram's session id (review II,
-// R2-C2-bound-0301). Mirrors matter.js GroupSession.ts:366-378 at
-// effbe2151 (fabric.groups.isKeySetMapped).
+// is a walk of the fabrics whatever the datagram's session id. Mirrors
+// matter.js GroupSession.ts:366-378 at effbe2151
+// (fabric.groups.isKeySetMapped).
 func (m *Manager) candidates(sessionID datatype.SessionID) []candidate {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -358,9 +357,8 @@ func protectedHeaderEnd(buf []byte) int {
 // The installed-fabric check, the window and its Accept share one m.mu
 // read lock: ForgetFabric deletes the fabric under the write lock, so a
 // decode either takes its counter before the delete — into the window
-// ForgetFabric then parks — or sees the fabric gone and is dropped
-// (review II, R2-P7-sec-02). Lock order m.mu → receptionMu; no path takes
-// m.mu while holding receptionMu.
+// ForgetFabric then parks — or sees the fabric gone and is dropped. Lock
+// order m.mu → receptionMu; no path takes m.mu while holding receptionMu.
 func (m *Manager) completeMessage(msg *Message, c candidate) error {
 	msg.FabricIndex = c.fabric.index
 	msg.GroupID = datatype.GroupID(msg.Header.DestGroupID)
@@ -407,8 +405,8 @@ var errReliabilityFlags = errors.New("groups: group message with the R or A flag
 // or reloaded while the message was being decrypted: the reception window
 // is taken only for the fabric state the candidate came from, so a forget
 // in between neither hands the message a fresh, unprimed window nor takes
-// a counter the parked window misses (review II, R2-P7-sec-02). The
-// sender's next message decodes against the state now installed.
+// a counter the parked window misses. The sender's next message decodes
+// against the state now installed.
 var errFabricChanged = errors.New("groups: the candidate's fabric changed during the decode")
 
 // maxGroupSendersPerKey bounds the source node ids an operational key
@@ -442,16 +440,14 @@ var errReceptionFull = errors.New("groups: the operational key's reception state
 // (src/transport/GroupPeerMessageCounter.cpp:53-98 at 043d5633). A table that evicts
 // must trust the first counter of a sender it no longer holds, and a
 // party without the key can then replay what it recorded; this package
-// did while it was bounded that way (review II, R2-P0-rv-B01; pinned by
-// TestRecordedGroupMessageStaysADuplicate). So the bound here evicts
-// nobody: a sender beyond it that the table does not hold yet is refused
-// (decision 133, ahead of matter.js). Every held sender keeps its replay
-// protection whole, and what a holder of the key can deny by stating
-// source node ids is its own key's group traffic — a key belongs to one
-// fabric's key set, so the fault stays inside the fabric that caused it.
-// Only a message that authenticated under a mapped key reaches here
-// ([Manager.Decode]; pinned by
-// TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState), so a party
+// did while it was bounded that way (pinned by
+// TestRecordedGroupMessageStaysADuplicate). So the bound here evicts nobody: a
+// sender beyond it that the table does not hold yet is refused (ahead of matter.js).
+// Every held sender keeps its replay protection whole, and what a holder of the key
+// can deny by stating source node ids is its own key's group traffic — a key belongs
+// to one fabric's key set, so the fault stays inside the fabric that caused it. Only
+// a message that authenticated under a mapped key reaches here ([Manager.Decode];
+// pinned by TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState), so a party
 // without the key takes no place.
 //
 // The state is keyed on the operational key, not on fabric and key set:
@@ -461,12 +457,12 @@ var errReceptionFull = errors.New("groups: the operational key's reception state
 // :67 at effbe2151) and this manager one map for the node: the operational
 // key is derived with the fabric's compressed id as salt
 // ([OperationalKey]), so two fabrics derive the same key only under the
-// same compressed fabric id (review II, TM R3.6). It is dropped with the
-// last key set deriving the key — [Manager.Reload] after KeySetWrite /
-// KeySetRemove and [Manager.ForgetFabric] run forgetUnreferenced, matter.js
+// same compressed fabric id. It is dropped with the last key set deriving
+// the key — [Manager.Reload] after KeySetWrite / KeySetRemove and
+// [Manager.ForgetFabric] run forgetUnreferenced, matter.js
 // packages/protocol/src/groups/FabricGroups.ts:207-225
 // (#forgetUnreferencedReceptionState). Pinned by
-// TestReceptionStateTeardownParity (review 2026-11 W2-sec-05).
+// TestReceptionStateTeardownParity.
 func (m *Manager) receptionWindow(key opKey, source uint64) (w *mrp.Window, firstRefusal bool) {
 	m.receptionMu.Lock()
 	defer m.receptionMu.Unlock()

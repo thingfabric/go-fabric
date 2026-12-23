@@ -65,8 +65,7 @@ func (d Descriptor) clone() Descriptor {
 }
 
 // cloneTXTData deep-copies t: every field is a pointer, and a copy that
-// shares one lets a write through it reach the original (review II,
-// R2-C2-api-2157).
+// shares one lets a write through it reach the original.
 func cloneTXTData(t *discovery.TXTData) *discovery.TXTData {
 	return &discovery.TXTData{
 		VP:  clonePtr(t.VP),

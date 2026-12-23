@@ -34,11 +34,11 @@ func (a *failingAuth) SaveDoorLockAuth(ctx context.Context, key string, d store.
 	return a.memoryAuth.SaveDoorLockAuth(ctx, key, d)
 }
 
-// TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome
-// (R2-P6-err-1504): the hardware unlocked, then the AuthStore refused the
-// records. The command answers FAILURE, as matter.js answers a failed
-// commit; the physical outcome stands — the DisposableUser that opened the
-// door stays disabled, and the auto-relock locks the door again.
+// TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome: the hardware
+// unlocked, then the AuthStore refused the records. The command answers
+// FAILURE, as matter.js answers a failed commit; the physical outcome
+// stands — the DisposableUser that opened the door stays disabled, and the
+// auto-relock locks the door again.
 func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 	auth := &failingAuth{memoryAuth: newMemoryAuth()}
 	f := setUpScheduledLock(t, func(c *lock.Config) {
@@ -67,10 +67,10 @@ func TestUnlockWhoseRecordsAreNotSavedKeepsThePhysicalOutcome(t *testing.T) {
 	}
 }
 
-// TestRecordsNotSavedAreSavedByTheNextCommit (R2-P6-err-1504, round 2):
-// records the store refused stay dirty, so the next commit that saves —
-// here a LockDoor that changes no record — writes the disabled
-// DisposableUser, and a restart cannot enable it again.
+// TestRecordsNotSavedAreSavedByTheNextCommit: records the store refused
+// stay dirty, so the next commit that saves — here a LockDoor that
+// changes no record — writes the disabled DisposableUser, and a restart
+// cannot enable it again.
 func TestRecordsNotSavedAreSavedByTheNextCommit(t *testing.T) {
 	auth := &failingAuth{memoryAuth: newMemoryAuth()}
 	f := setUpScheduledLock(t, func(c *lock.Config) {

@@ -31,11 +31,10 @@ func (e *aclReadingEmitterP8G) MatterEmitEvent(_ context.Context, _ datatype.End
 	}
 }
 
-// TestAccessControlEventHookReadsAclDuringAWriteP8G (decision 681, gate
-// a-B1 of R5-conc-5004): a hook that reads Acl from inside the emit of an
-// Acl write's AccessControlEntryChanged returns, and the write with it. Not
-// parallel:
-// WaitParkedOnMutexA1 reads every goroutine's stack.
+// TestAccessControlEventHookReadsAclDuringAWriteP8G: a hook that reads Acl
+// from inside the emit of an Acl write's AccessControlEntryChanged returns,
+// and the write with it. Not parallel: WaitParkedOnMutexA1 reads every
+// goroutine's stack.
 func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3
@@ -71,10 +70,10 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	}
 }
 
-// TestAccessControlDropForgetsTheOwedContextP8G (R4-err-4055, gate a N1):
-// a fabric's drop forgets the context its failed auxiliary change left
-// owed, so an event of a later fabric at the same index never names the
-// dropped fabric's administrator.
+// TestAccessControlDropForgetsTheOwedContextP8G: a fabric's drop forgets
+// the context its failed auxiliary change left owed, so an event of a
+// later fabric at the same index never names the dropped fabric's
+// administrator.
 func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

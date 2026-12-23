@@ -12,8 +12,7 @@ import (
 
 // A retry callback that lost the race against a Stop — the retry was
 // disarmed and armed again before the callback ran — does nothing: it
-// neither clears the newer timer nor starts a chain of its own (review II,
-// R2-P6-err-1701 R3-a).
+// neither clears the newer timer nor starts a chain of its own.
 func TestGKMSupersededRetryCallbackLeavesTheArmedOne(t *testing.T) {
 	t.Parallel()
 	g := &GroupKeyManagement{clk: clocktest.New(time.Unix(1_700_000_000, 0))}

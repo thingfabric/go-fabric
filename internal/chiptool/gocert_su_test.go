@@ -151,7 +151,7 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	// The controller starts with no node, so the observer misses none.
 	c.Registry().OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) { o.event(n, e) })
 	// The provider is the controller itself: RootNodeID at its provider
-	// endpoint (phase 37, one identity).
+	// endpoint.
 	o.nodeID, o.endpoint = c.Fabric().RootNodeID, gocontroller.OTAProviderEndpoint
 	if c.BDX() == nil {
 		return nil, errors.New("the controller serves no OTA provider")

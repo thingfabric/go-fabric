@@ -17,13 +17,12 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestBatchReplaceUndoKeepsItsPartsReserved (review II, R5-store-5205): a
-// Replace the commit undoes — its live Spec gained, during fn, a part key
-// another endpoint serves — after a reassembly during fn served it and
-// stored a number for the replacement's own part leaves that part
-// reserved under the key: a later Forget of the key erases the part's
-// endpoint record too, directly or after a Remove, and the colliding
-// endpoint's part is kept.
+// TestBatchReplaceUndoKeepsItsPartsReserved: a Replace the commit undoes
+// — its live Spec gained, during fn, a part key another endpoint serves —
+// after a reassembly during fn served it and stored a number for the
+// replacement's own part leaves that part reserved under the key: a later
+// Forget of the key erases the part's endpoint record too, directly or
+// after a Remove, and the colliding endpoint's part is kept.
 func TestBatchReplaceUndoKeepsItsPartsReserved(t *testing.T) {
 	for _, removeFirst := range []bool{false, true} {
 		name := "Forget"
@@ -88,9 +87,9 @@ func TestBatchReplaceUndoKeepsItsPartsReserved(t *testing.T) {
 	}
 }
 
-// TestKeylessPartRefusedAtAdd (review II, R5-err-5203): an endpoint whose
-// tree holds a part whose key renders empty is refused at Add with
-// ErrNoStableKey — one such part as two — and the node starts.
+// TestKeylessPartRefusedAtAdd: an endpoint whose tree holds a part whose
+// key renders empty is refused at Add with ErrNoStableKey — one such part
+// as two — and the node starts.
 func TestKeylessPartRefusedAtAdd(t *testing.T) {
 	for _, keyless := range []int{1, 2} {
 		t.Run(strings.Repeat("keyless part ", keyless), func(t *testing.T) {
@@ -143,13 +142,13 @@ func (s *failingReadA9) GetSetting(ctx context.Context, key store.SettingKey) (v
 	return s.Port.GetSetting(ctx, key)
 }
 
-// TestForgetReadErrorErasesNothing (review II, R3-store-3703): when the
-// reservation read a batch's erasure judges the served endpoints by fails,
-// the Forget's erasure is skipped and the error returned — it does not
-// run with a smaller set and take the record of an endpoint the set
-// serves. Here a removed owner's part key is served by another endpoint
-// the same batch added, and the owner's reservation is first written by
-// that batch, so only the read after fn names the part.
+// TestForgetReadErrorErasesNothing: when the reservation read a batch's
+// erasure judges the served endpoints by fails, the Forget's erasure is
+// skipped and the error returned — it does not run with a smaller set and
+// take the record of an endpoint the set serves. Here a removed owner's
+// part key is served by another endpoint the same batch added, and the
+// owner's reservation is first written by that batch, so only the read
+// after fn names the part.
 func TestForgetReadErrorErasesNothing(t *testing.T) {
 	ctx := t.Context()
 	const partKey = "owner/light"

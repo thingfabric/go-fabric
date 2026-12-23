@@ -73,7 +73,7 @@ func TestTrustModes(t *testing.T) {
 		t.Fatalf("Trust(None) = %v, %v; want attestation.Unchecked()", trust, err)
 	}
 	// An unset mode and one out of range are ErrConfiguration and no
-	// store: never the test roots, never the Unchecked store (K10).
+	// store: never the test roots, never the Unchecked store.
 	var unset attestation.TrustMode
 	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99)} {
 		if trust, err := Trust(mode); !errors.Is(err, ErrConfiguration) || trust != nil {
@@ -82,9 +82,9 @@ func TestTrustModes(t *testing.T) {
 	}
 }
 
-// TestCheckRequiredTakesTheUncheckedStore (K10): a Config without a trust
-// store is ErrConfiguration; the store of None, which checks no chain, is
-// a named choice New accepts.
+// TestCheckRequiredTakesTheUncheckedStore: a Config without a trust store
+// is ErrConfiguration; the store of None, which checks no chain, is a
+// named choice New accepts.
 func TestCheckRequiredTakesTheUncheckedStore(t *testing.T) {
 	t.Parallel()
 	db := &sql.DB{}

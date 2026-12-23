@@ -17,8 +17,7 @@ import (
 
 // ArmFailSafe with ExpiryLengthSeconds 0 on a fail-safe that is not armed
 // answers OK and changes nothing, the DataVersion included; the disarm of
-// an armed one resets the Breadcrumb and advances it (review II,
-// R2-P6-par-1020).
+// an armed one resets the Breadcrumb and advances it.
 func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
@@ -47,7 +46,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 }
 
 // ArmFailSafeFor refuses a fail-safe another fabric holds and leaves it
-// as it is (review II, R2-P6-fsm-1017).
+// as it is.
 func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
@@ -67,8 +66,7 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 }
 
 // ArmFailSafeFor's fresh arm keeps a Breadcrumb written while the
-// fail-safe was disarmed, as the PASE auto-arm does (review II,
-// N-findev-4).
+// fail-safe was disarmed, as the PASE auto-arm does.
 func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
@@ -84,8 +82,7 @@ func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 }
 
 // SetCurrentFabric (AddNOC's re-stamp) leaves a fail-safe that is not armed
-// alone: a later arm does not inherit a stale added fabric (review II,
-// R2-P6-fsm-1024).
+// alone: a later arm does not inherit a stale added fabric.
 func TestSetCurrentFabricWhileDisarmedStampsNothing(t *testing.T) {
 	t.Parallel()
 	var got core.FailSafeExpiry
@@ -106,7 +103,7 @@ func TestSetCurrentFabricWhileDisarmedStampsNothing(t *testing.T) {
 
 // LastFabricRemoved whose delete of the stored acceptance fails keeps the
 // acceptance in force — the one a restart would restore — and returns the
-// error (review II, R2-P6-err-1023).
+// error.
 func TestLastFabricRemovedKeepsTheAcceptanceWhenTheDeleteFails(t *testing.T) {
 	t.Parallel()
 	st := newSettingsFake()

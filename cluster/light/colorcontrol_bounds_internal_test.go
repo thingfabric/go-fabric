@@ -6,8 +6,8 @@ package light
 import "testing"
 
 // TestFieldBoundsComeFromTheDefinition: every field the server holds to a
-// bound has one in the generated definition (#176), so fieldMax never
-// panics on a request.
+// bound has one in the generated definition, so fieldMax never panics on
+// a request.
 func TestFieldBoundsComeFromTheDefinition(t *testing.T) {
 	t.Parallel()
 	for _, p := range [][2]string{

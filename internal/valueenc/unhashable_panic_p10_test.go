@@ -22,12 +22,12 @@ func encodeEscapes(encode func() error) (escaped any, err error) {
 	return nil, encode()
 }
 
-// TestUnhashablePanicIsContainedAndCountedP10 (P10-err-6401): a panic
-// value of a comparable type that is unhashable — the tripwire's lookup
-// hashes it — is contained by Encode and by Scratch.Encode like any other
-// panic ([valueenc.ErrPanic]), and counted as undeclared. Red at
-// d1ab4e970: the lookup's own panic left the deferred recover, so the
-// panic escaped both entry points.
+// TestUnhashablePanicIsContainedAndCountedP10: a panic value of a
+// comparable type that is unhashable — the tripwire's lookup hashes it —
+// is contained by Encode and by Scratch.Encode like any other panic
+// ([valueenc.ErrPanic]), and counted as undeclared. Red at d1ab4e970: the
+// lookup's own panic left the deferred recover, so the panic escaped both
+// entry points.
 func TestUnhashablePanicIsContainedAndCountedP10(t *testing.T) {
 	var s valueenc.Scratch
 	for name, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag) error) ([]byte, error){
@@ -53,9 +53,9 @@ func TestUnhashablePanicIsContainedAndCountedP10(t *testing.T) {
 	}
 }
 
-// TestDeclaredPanicControlsP10: the controls beside P10-err-6401 — a
-// hashable value of the same type, declared, is contained and not counted;
-// a value of a type that is not comparable is contained and counted.
+// TestDeclaredPanicControlsP10: the controls — a hashable value of the
+// same type, declared, is contained and not counted; a value of a type
+// that is not comparable is contained and counted.
 func TestDeclaredPanicControlsP10(t *testing.T) {
 	valueenc.ExpectPanic(unhashableP10{V: 1})
 	before, _ := valueenc.UnexpectedPanics()

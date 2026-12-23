@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestPairOptionsReachTheCommissioner holds review C #82: with Edit gone,
-// every commissioning setting a caller states is a field of PairOptions,
-// and each reaches the commissioner's options; the zero value keeps the
+// TestPairOptionsReachTheCommissioner: with Edit gone, every
+// commissioning setting a caller states is a field of PairOptions, and
+// each reaches the commissioner's options; the zero value keeps the
 // commissioner's defaults and rejects a failed attestation.
 func TestPairOptionsReachTheCommissioner(t *testing.T) {
 	t.Parallel()
@@ -72,7 +72,7 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 
 // TestPairRefusesANonOperationalNodeID: a stated PairOptions.NodeID
 // outside the operational range is ErrConfiguration before the entry's
-// own checks run and before anything is sent (review C #82, note 8).
+// own checks run and before anything is sent.
 func TestPairRefusesANonOperationalNodeID(t *testing.T) {
 	t.Parallel()
 	var c *Controller

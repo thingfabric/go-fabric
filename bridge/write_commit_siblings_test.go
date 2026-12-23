@@ -47,13 +47,13 @@ func (w *clusterWatch) stepAll(what func(), attrs ...datatype.AttributeID) (adva
 	return advanced, reports
 }
 
-// TestWriteCommitSiblingsReportedOnceBesideAHostNotifier (F-db021da0-57):
-// a write whose MatterWrite names siblings it moved — FanControl's
-// PercentSetting moving FanMode and SpeedSetting, WindowCovering's Mode
-// moving ConfigStatus — advances the cluster's DataVersion once and
-// reports the written attribute and each sibling once, while the host's
-// change notifier covering them fires as well: inside the write (the fan
-// host notifies in ApplyFanSettings) or after it (the endpoint source's
+// TestWriteCommitSiblingsReportedOnceBesideAHostNotifier: a write whose
+// MatterWrite names siblings it moved — FanControl's PercentSetting
+// moving FanMode and SpeedSetting, WindowCovering's Mode moving
+// ConfigStatus — advances the cluster's DataVersion once and reports the
+// written attribute and each sibling once, while the host's change
+// notifier covering them fires as well: inside the write (the fan host
+// notifies in ApplyFanSettings) or after it (the endpoint source's
 // notifier of the cover) — and, for the fan, when no notifier fires, the
 // commit's names alone report them.
 func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {

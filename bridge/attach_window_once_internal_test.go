@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// TestRefusedWindowAttachKeepsTheSessionOwner (Fable W7 C6 N1): an attach
-// that is refused — the same window after Start, another window, nil —
-// never takes the session owner from the window attached already, so a
-// revoke of it still closes the PASE sessions through the bridge; the
-// refused other window is left without the bridge as its owner.
+// TestRefusedWindowAttachKeepsTheSessionOwner: an attach that is refused
+// — the same window after Start, another window, nil — never takes the
+// session owner from the window attached already, so a revoke of it still
+// closes the PASE sessions through the bridge; the refused other window
+// is left without the bridge as its owner.
 func TestRefusedWindowAttachKeepsTheSessionOwner(t *testing.T) {
 	t.Parallel()
 	b, mgr, _ := paseCloseBridge(t)

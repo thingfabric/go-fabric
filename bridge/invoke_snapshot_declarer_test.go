@@ -66,11 +66,11 @@ func (s fencedSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
 
-// TestInvokeCommitSeesAChangeTheInvokerMayNotRead (fable-read-6a-gate §6):
-// the invoke commit's before/after snapshot is the bridge's own and is
-// never delivered, so it reads without the requester's refusals — a
-// command of a requester a ReadAccessDeclarer refuses still advances the
-// DataVersion and reaches the subscribers the declarer admits.
+// TestInvokeCommitSeesAChangeTheInvokerMayNotRead: the invoke commit's
+// before/after snapshot is the bridge's own and is never delivered, so it
+// reads without the requester's refusals — a command of a requester a
+// ReadAccessDeclarer refuses still advances the DataVersion and reaches
+// the subscribers the declarer admits.
 func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

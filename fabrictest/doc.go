@@ -107,8 +107,7 @@
 // mdns.Noop advertiser, so the production responder (its announcements,
 // goodbyes and question handling) is not on the path; and [Pair.Grant]
 // writes the access control list to the device's store, not through the
-// AccessControl cluster, so it emits no AccessControl event
-// (R2-P6-test-2519).
+// AccessControl cluster, so it emits no AccessControl event.
 //
 // The package is test support: it is imported from _test.go files, its
 // hosts accept the CSA test attestation chain and their credentials are

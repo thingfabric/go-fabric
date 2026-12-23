@@ -126,9 +126,9 @@ func (b *Bridge) endAwaitedResume(key HandshakeKey) datatype.SessionID {
 
 // fail closes the resumed session, whose handshake failed
 // before it was established: through its adapter's host hook, which closes the
-// installed session itself and not whatever holds its id by then (decision
-// 159) — a force close, no CloseSession (matter.js CaseServer.ts:216-219 at
-// effbe2151). A nil wait has none.
+// installed session itself and not whatever holds its id by then — a force
+// close, no CloseSession (matter.js CaseServer.ts:216-219 at effbe2151). A nil
+// wait has none.
 func (w *resumeWait) fail() {
 	if w != nil {
 		w.adapter.completeEstablishment(w.session, false)
@@ -149,13 +149,12 @@ func (w *resumeWait) fail() {
 // effbe2151). A session a host installed establishing was closed by entry,
 // where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
-// ([Bridge.answerResume], F-b25ed960-38). The controller's CASE
-// responder closes such a session too (client/handshake). It is a liveness
-// rule, not a defence: an acknowledgement authenticates nothing. An entry
-// that lost its place in the retransmit table to a newer one
-// ([unsecuredEntryLimit]) closes nothing — its datagram went out, and the
-// peer's acknowledgement may still come; the session is left to the idle
-// reaper. Review II, R2-P6-sec-3320.
+// ([Bridge.answerResume]). The controller's CASE responder closes such a
+// session too (client/handshake). It is a liveness rule, not a defence: an
+// acknowledgement authenticates nothing. An entry that lost its place in the
+// retransmit table to a newer one ([unsecuredEntryLimit]) closes nothing —
+// its datagram went out, and the peer's acknowledgement may still come; the
+// session is left to the idle reaper.
 func (b *Bridge) closeUnacknowledgedResume(sessionID datatype.SessionID) {
 	b.mu.RLock()
 	reg := b.sessionRegistry

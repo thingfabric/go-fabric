@@ -198,7 +198,7 @@ func TestParityMatterJS_BasicInfoServer_MaxPathsPerInvoke10(t *testing.T) {
 //   - CaseSessionsPerFabric: default 3, constraint "3 to 10000"
 //   - SubscriptionsPerFabric: default 3, constraint "3 to 10000"
 //
-// Bug-J root cause: zero values silently disabled Apple's subscription
+// root cause: zero values silently disabled Apple's subscription
 // pipeline — controllers interpreted 0 as "no subscriptions allowed".
 func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 	t.Parallel()
@@ -214,10 +214,10 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 	}
 	got := v.(core.CapabilityMinimaStruct)
 	if got.CaseSessionsPerFabric < 3 {
-		t.Errorf("CaseSessionsPerFabric = %d, want ≥ 3 (matter.js default 3, Bug-J floor)", got.CaseSessionsPerFabric)
+		t.Errorf("CaseSessionsPerFabric = %d, want ≥ 3 (matter.js default 3)", got.CaseSessionsPerFabric)
 	}
 	if got.SubscriptionsPerFabric < 3 {
-		t.Errorf("SubscriptionsPerFabric = %d, want ≥ 3 (matter.js default 3, Bug-J floor)", got.SubscriptionsPerFabric)
+		t.Errorf("SubscriptionsPerFabric = %d, want ≥ 3 (matter.js default 3)", got.SubscriptionsPerFabric)
 	}
 }
 
@@ -501,7 +501,7 @@ func TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported(t *te
 // BasicInformationServer defaults no serialNumber
 // (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an unset
 // optional attribute is not listed (ValidatedElements.ts:252, :270-278).
-// No value is derived from UniqueID (owner decision 166).
+// No value is derived from UniqueID.
 func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()

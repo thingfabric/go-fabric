@@ -192,8 +192,7 @@ func TestParityStatusReport(t *testing.T) {
 // (SecureChannelProtocol.ts:121-129); the IM handlers require a secure session
 // (ClientSubscriptionHandler.ts:25, true). The matter.js cases run on an
 // unsecured session a peer opened; on one this node opened the Secure
-// Channel opens nothing — ahead of matter.js (review II, R2-P6-sec-1801,
-// owner decision 189).
+// Channel opens nothing — ahead of matter.js.
 func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})
@@ -216,9 +215,9 @@ func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
 		{"ReportData secure (ClientSubscriptionHandler.ts:25)", secure, im.InteractionModelProtocolID, im.OpcodeReportData, "installed"},
 		{"ReportData unsecured (requiresSecureSession mismatch, ExchangeManager.ts:442-460)", unsecured, im.InteractionModelProtocolID, im.OpcodeReportData, "none"},
-		{"Sigma1 on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
-		{"PBKDFParamRequest on a session this node opened (ahead, R2-P6-bound-1802)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "none"},
-		{"Check-In on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeIcdCheckIn), "none"},
+		{"Sigma1 on a session this node opened (ahead)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
+		{"PBKDFParamRequest on a session this node opened (ahead)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "none"},
+		{"Check-In on a session this node opened (ahead)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeIcdCheckIn), "none"},
 	} {
 		h := m.handlerFor(c.s, &Message{ProtocolID: c.protocol, Opcode: c.opcode})
 		got := "none"

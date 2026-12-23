@@ -13,8 +13,8 @@
 // P-256 key and the signature check are controller/attestation's
 // (MatterIDs, P256Key, VerifySignedBy).
 //
-// It is module-internal (review finding #175): the helpers serve the
-// module's own store, snapshot and maintainer tool, not an embedder.
+// It is module-internal: the helpers serve the module's own store,
+// snapshot and maintainer tool, not an embedder.
 package dclcert
 
 import (

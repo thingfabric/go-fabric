@@ -26,8 +26,7 @@ import (
 // nodes that claim one extended address, or one RLOC16 within one network,
 // resolve to neither: both are self-reported diagnostics and nothing tells
 // which claim is true, so a neighbour entry naming it shows as
-// unknown_<ext> rather than as an edge to the node that claimed it last
-// (review II, R2-P6-bound-2362, owner decisions 222 and 237).
+// unknown_<ext> rather than as an edge to the node that claimed it last.
 // matterjs-server keeps the later node's claim (Map.set) and its neighbour
 // path uses a global RLOC16 map.
 type threadMaps struct {

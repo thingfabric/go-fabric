@@ -178,7 +178,7 @@ type Server struct {
 
 // positionSource is the Switch server's [specserver.Source]: it answers
 // CurrentPosition with the position the server reported last, so the
-// press logic, not the store, holds it (review #91, issue #768).
+// press logic, not the store, holds it (issue #768).
 type positionSource struct{ s *Server }
 
 func (p positionSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -198,8 +198,7 @@ func (p positionSource) value(attrID datatype.AttributeID) (any, bool) {
 // position it reported last — its Source, as MatterRead and StateOf answer
 // it — and every other attribute the stored one
 // ([specserver.Server.Value]). The press logic holds CurrentPosition, not
-// the store, so the promoted Value would answer the position of New
-// (review C6 N5).
+// the store, so the promoted Value would answer the position of New.
 func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := (positionSource{s}).value(attrID); ok {
 		return v, true
@@ -580,8 +579,8 @@ func (*Server) MatterStart(context.Context) error { return nil }
 
 // startTimer arms slot to run fn under s.mu after d, unless it is stopped
 // or re-armed first; the caller holds s.mu. fn decides under ctx — the
-// context of the input that armed the timer — entered (hostcall.Enter,
-// concept v15 A15): its host values, none of its request's.
+// context of the input that armed the timer — entered (hostcall.Enter):
+// its host values, none of its request's.
 func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duration, fn func(ctx context.Context)) {
 	slot.stop()
 	gen, armed := slot.gen, hostcall.Enter(ctx)
@@ -689,5 +688,5 @@ func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload an
 	return err
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ swdef.Host = (*Server)(nil)

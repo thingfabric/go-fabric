@@ -5,8 +5,7 @@ package tcp
 
 // At its total bound the listener gives the place of the connection that
 // has been idle longest to a new one, sparing every connection that
-// carried traffic within the session's idle timeout (review II,
-// R2-P3-dr-net-02).
+// carried traffic within the session's idle timeout.
 
 import (
 	"errors"

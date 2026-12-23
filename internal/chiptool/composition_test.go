@@ -51,14 +51,14 @@ var harnessExtensions = []string{
 // to be the same device in every case.
 func compositionArgs(has func(flag string) bool, variant string) []string {
 	// --ota-harness applies a downloaded OTA image in place, so TC-SU cases
-	// that read the new SoftwareVersion see it (brief N).
+	// that read the new SoftwareVersion see it.
 	args := []string{"--ota-harness"}
 	if has("extensions") && len(harnessExtensions) > 0 {
 		args = append(args, "--extensions", strings.Join(harnessExtensions, ","))
 	}
 	// --wifi serves WiFiNetworkDiagnostics on the root from the daemon's
-	// simulated Wi-Fi link (examples/reference-bridge/wifi.go, brief AM),
-	// for the DGWIFI family.
+	// simulated Wi-Fi link (examples/reference-bridge/wifi.go), for the
+	// DGWIFI family.
 	if has("wifi") {
 		args = append(args, "--wifi")
 	}
@@ -68,8 +68,8 @@ func compositionArgs(has func(flag string) bool, variant string) []string {
 	// family): chip's TC-IDM-10.5 at 043d5633 judges the player's
 	// `[Rev >= v2]` term against its declared revision
 	// (matter/testing/conformance.py:329-336,
-	// device_conformance_tests.py:421-424; notes/reads/2026-12-21-cert-
-	// wave-fact.md §d), so the cluster no longer needs a variant of its own.
+	// device_conformance_tests.py:421-424), so the cluster no longer needs a
+	// variant of its own.
 	if has("media") {
 		args = append(args, "--media")
 		if has("media-messages") {

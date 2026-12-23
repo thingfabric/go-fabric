@@ -10,7 +10,7 @@ import (
 )
 
 // ReasonCode is what a [Reason] says, as a value a reader branches on;
-// the text of a reason is for display only (review finding #127).
+// the text of a reason is for display only.
 type ReasonCode uint8
 
 // Reason codes. The zero value is no reason: a plain Keep.
@@ -33,8 +33,7 @@ const (
 	// conformance at the pin without it.
 	ReasonFeatureSetInvalid
 	// ReasonSurfaceChangeSignal: the level policy keeps
-	// BridgedDeviceBasicInformation's ConfigurationVersion at every level
-	// (concept v11 §D.9).
+	// BridgedDeviceBasicInformation's ConfigurationVersion at every level.
 	ReasonSurfaceChangeSignal
 	// ReasonServerInternal: the level policy keeps an effective element
 	// the level does not know that no candidate decided — a hand-written
@@ -153,7 +152,7 @@ func reasonWire(r Reason) *wireReason {
 }
 
 // UnmarshalJSON reads the object and rejects the text form a report held
-// before review #127, an overruled code beside a code other than
+// earlier an overruled code beside a code other than
 // [ReasonMandatoryAtPin] and a detail without a code; an unknown code
 // fails its [ReasonCode.UnmarshalText].
 func (w *wireReason) UnmarshalJSON(b []byte) error {
@@ -178,14 +177,15 @@ func (w *wireReason) value() Reason {
 }
 
 // structured fails unless b, the JSON value of the report's key, is an
-// object: a string is the text form a report held before review #127.
+// object: a string is the text form a report held before the text
+// encoding was replaced.
 func structured(b []byte, key string) error {
 	b = bytes.TrimLeft(b, " \t\r\n")
 	switch {
 	case len(b) > 0 && b[0] == '{':
 		return nil
 	case len(b) > 0 && b[0] == '"':
-		return fmt.Errorf("surface: report written before review #127: %q is text, not an object; this version reads only the structured form", key)
+		return fmt.Errorf("surface: report written before the text encoding was replaced: %q is text, not an object; this version reads only the structured form", key)
 	default:
 		return fmt.Errorf("surface: report %q is %.20s, not an object", key, b)
 	}

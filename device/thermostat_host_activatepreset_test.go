@@ -16,7 +16,7 @@ import (
 )
 
 // TestThermostatHostActivatePreset: the device facade reaches the kit's
-// ActivatePreset through the typed server's Host (decision 356) — the
+// ActivatePreset through the typed server's Host — the
 // SetActivePresetRequest command's path run as the host: a known handle
 // becomes ActivePresetHandle and moves the setpoints, an unknown one is
 // INVALID_COMMAND and changes nothing, nil clears the handle and leaves

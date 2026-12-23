@@ -196,10 +196,9 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 }
 
 // TestDeviceReachableReachesSubscription: SetReachable, the one
-// reachability input (W5-api-02), reaches an active subscription to the
-// Reachable attribute without a re-read — matter.js's server reacts to
-// the reachable state's change (BridgedDeviceBasicInformationServer.ts:37,
-// :100-102).
+// reachability input, reaches an active subscription to the Reachable
+// attribute without a re-read — matter.js's server reacts to the reachable
+// state's change (BridgedDeviceBasicInformationServer.ts:37, :100-102).
 func TestDeviceReachableReachesSubscription(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

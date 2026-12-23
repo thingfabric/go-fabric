@@ -5,8 +5,7 @@ package core
 
 // The Wi-Fi server keeps the node on its committed network: a join of it
 // that fails is tried again with a backoff on the node's clock, and a
-// fail-safe expiry brings the radio back to it (review II, R2-P3-net-01,
-// R2-P3-net-02).
+// fail-safe expiry brings the radio back to it.
 
 import (
 	"bytes"

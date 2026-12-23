@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// TestThreadDirectorySetAttributesIsOneCommit: one host set of one attribute is one commit (F-db91886c-10).
+// TestThreadDirectorySetAttributesIsOneCommit: one host set of one attribute is one commit.
 func TestThreadDirectorySetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

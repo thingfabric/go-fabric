@@ -25,12 +25,12 @@ func (s countingSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{&listServer{list: []uint16{1}}}
 }
 
-// TestRequestMaterialisesEachEndpointOnce pins review E17, finding 138: a
-// request dispatched through [TopologyDispatcher.ForRequest] materialises
-// each endpoint's cluster servers once — the ACL verdict, the privilege
-// lookup and the answer come from the same instances — and the next
-// request materialises afresh, so no surface outlives its request. The
-// endpoint is the same *Endpoint in every request.
+// TestRequestMaterialisesEachEndpointOnce: a request dispatched through
+// [TopologyDispatcher.ForRequest] materialises each endpoint's cluster
+// servers once — the ACL verdict, the privilege lookup and the answer
+// come from the same instances — and the next request materialises
+// afresh, so no surface outlives its request. The endpoint is the same
+// *Endpoint in every request.
 func TestRequestMaterialisesEachEndpointOnce(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
@@ -92,12 +92,12 @@ func sourceServer(t *testing.T, servers []contract.ClusterServer) *listServer {
 	return nil
 }
 
-// TestBridgedServerOutlivesReassemblyAndRequests pins review E17, finding
-// 133 against finding 138: the BridgedDeviceBasicInformation server is the
-// key's, so every request view, every materialisation and every
-// reassembly of the key serve the same server, and the state set on one
-// endpoint of the key — Reachable, the ConfigurationVersion — is served by
-// the next. The endpoint keeps its number.
+// TestBridgedServerOutlivesReassemblyAndRequests: the
+// BridgedDeviceBasicInformation server is the key's, so every request
+// view, every materialisation and every reassembly of the key serve the
+// same server, and the state set on one endpoint of the key — Reachable,
+// the ConfigurationVersion — is served by the next. The endpoint keeps its
+// number.
 func TestBridgedServerOutlivesReassemblyAndRequests(t *testing.T) {
 	t.Parallel()
 	a := c3Assembler(t)

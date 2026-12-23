@@ -223,9 +223,9 @@ func TestClientConnectivityParity(t *testing.T) {
 		}
 	})
 
-	// W4-ctlim-03: deleting the node closes the host's sustained
-	// subscription instead of re-establishing it against the deleted peer
-	// (ClientNode.ts:291-300, ClientInteraction.ts:264-282).
+	// Deleting the node closes the host's sustained subscription instead of
+	// re-establishing it against the deleted peer (ClientNode.ts:291-300,
+	// ClientInteraction.ts:264-282).
 	t.Run("closes a host's sustained subscription when the node is deleted", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})

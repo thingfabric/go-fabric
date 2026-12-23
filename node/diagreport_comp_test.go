@@ -24,11 +24,9 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// The device side's composition report (concept v14 §H row
-// `composition`): each reassembly's change, per fabric whether a
-// subscription acknowledged a report with the new PartsList, and which
-// fabric used what it added or removed
-// (notes/reads/2026-12-14-fact-composition-command-report.md §A, §E.3).
+// The device side's composition report: each reassembly's change, per
+// fabric whether a subscription acknowledged a report with the new
+// PartsList, and which fabric used what it added or removed.
 
 // subscribeParts subscribes p to every endpoint's PartsList — a path
 // without an endpoint, the shape that receives a new endpoint by report.
@@ -116,7 +114,7 @@ func TestNodeCompositionDelivery(t *testing.T) {
 		t.Fatalf("change %+v, want endpoint %d added", c, ep2)
 	}
 	// An added endpoint does not raise the root's ConfigurationVersion:
-	// neither reference does (fact note §A.1); the record shows it as is.
+	// neither reference does; the record shows it as is.
 	if c.ConfigurationVersionBefore == 0 || c.ConfigurationVersionAfter != c.ConfigurationVersionBefore {
 		t.Errorf("ConfigurationVersion %d → %d, want the served value, unchanged", c.ConfigurationVersionBefore, c.ConfigurationVersionAfter)
 	}

@@ -172,9 +172,9 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		sentMu.Unlock()
 		// The image changes now and the caller's Updated sees it; the
 		// store writes and the hooks run on the node's job queue, so the
-		// report's final StatusResponse waits for neither (W4-ctlim-04,
-		// ClientStructure.ts:417-439; the caller's updated iterates the
-		// mutate inline, ClientNodeInteraction.ts:147-158).
+		// report's final StatusResponse waits for neither
+		// (ClientStructure.ts:417-439; the caller's updated iterates the mutate
+		// inline, ClientNodeInteraction.ts:147-158).
 		n.applyDeferred(ctx, sc, rep, emitEvents != nil && emitEvents(), in)
 		if req.Updated != nil {
 			return req.Updated(ctx, rep)
@@ -192,8 +192,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		// itself (requestNewEvents). Mirrors matter.js
 		// ClientNodeInteraction.ts:162-168 (refresh touches the version
 		// filters only) and SustainedSubscription.ts:379-384; the
-		// node-wide cursor here replaced a host's own filters
-		// (W4-ctlim-05).
+		// node-wide cursor here replaced a host's own filters.
 		n.mu.RLock()
 		in := n.s.epoch
 		x.DataVersionFilters = withKnownVersions(sc, x.DataVersionFilters)

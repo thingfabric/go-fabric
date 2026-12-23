@@ -14,9 +14,9 @@ import (
 )
 
 // TestControllerFailedStartReleasesItsAddress pins the second half of the
-// restart flake's fix (G1-15): a start that fails after it listened closes
-// what it built, the listener first, so the next start on the host's
-// address listens again instead of finding it in use.
+// restart flake's fix: a start that fails after it listened closes what it
+// built, the listener first, so the next start on the host's address
+// listens again instead of finding it in use.
 func TestControllerFailedStartReleasesItsAddress(t *testing.T) {
 	t.Parallel()
 	site := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler)})

@@ -9,13 +9,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestRemovedNodeLeavesNoLeases (review II, R2-P1-cam-a-02): a node that
-// leaves the fabric takes this controller's leases of its streams along,
-// where its sessions and provider records already go. Another camera
-// commissioned under the same node id that reports a stream of the same
-// id — allocated by another controller — is not taken for this
-// controller's own. Before, the lease survived the removal, and the
-// report kept it as this controller's allocation.
+// TestRemovedNodeLeavesNoLeases: a node that leaves the fabric takes
+// this controller's leases of its streams along, where its sessions and
+// provider records already go. Another camera commissioned under the
+// same node id that reports a stream of the same id — allocated by
+// another controller — is not taken for this controller's own. Before,
+// the lease survived the removal, and the report kept it as this
+// controller's allocation.
 func TestRemovedNodeLeavesNoLeases(t *testing.T) {
 	t.Parallel()
 	x := newReuseFixture(t, 42)

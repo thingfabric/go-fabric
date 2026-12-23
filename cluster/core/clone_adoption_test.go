@@ -16,12 +16,12 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 )
 
-// TestReadsAreDeepCopies (review II, decision 142): a stateful server of
-// the package hands out the generated state it holds through the
-// generated Clone — a reader that changes what it got, down to a slice's
-// bytes or a pointer's target, changes nothing the server serves. The
-// standing guard of the class in this package: a server added to the
-// table below that hands out a shallow copy fails here.
+// TestReadsAreDeepCopies: a stateful server of the package hands out the
+// generated state it holds through the generated Clone — a reader that
+// changes what it got, down to a slice's bytes or a pointer's target,
+// changes nothing the server serves. The standing guard of the class in
+// this package: a server added to the table below that hands out a
+// shallow copy fails here.
 func TestReadsAreDeepCopies(t *testing.T) {
 	t.Parallel()
 	t.Run("Messages", func(t *testing.T) {

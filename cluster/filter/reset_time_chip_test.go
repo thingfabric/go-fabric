@@ -18,9 +18,9 @@ import (
 
 // TestResetConditionStampsLastChangedTime: ResetCondition sets a served
 // LastChangedTime to the time of the reset, as connectedhomeip's
-// OnResetCondition does (ResourceMonitoringCluster.cpp:372-382 at 043d5633;
-// W3-club2-03) — in seconds since the Matter epoch, where chip stores Unix
-// seconds; a server without the attribute keeps none.
+// OnResetCondition does (ResourceMonitoringCluster.cpp:372-382 at 043d5633)
+// — in seconds since the Matter epoch, where chip stores Unix seconds; a
+// server without the attribute keeps none.
 func TestResetConditionStampsLastChangedTime(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))

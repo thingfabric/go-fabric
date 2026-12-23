@@ -117,7 +117,7 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 		b, nw := newACLTestBridgeNet(t, fake)
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
-		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
+		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants
 
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
@@ -235,7 +235,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
-		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
+		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants
 		path := accessControlACLPath()
 		results := b.readAuthorizedResults(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), b.Dispatcher(), path)
 		if len(results) != 1 || results[0].Status != contract.StatusSuccess {

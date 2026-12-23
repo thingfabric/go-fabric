@@ -14,13 +14,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestFailedStartReleasesItsSignals (review II, R2-P1-cam-b-01): a start
-// that fails after the camera already signalled its session — the owner
-// stopped it once the offer was answered, and the camera's candidates
-// arrived while the start's EndSession was in flight — drops the queued
-// signals and ends the session's pump at once: nobody ever receives that
-// Session. Before, the mailbox was closed with the signals queued, and the
-// pump stayed parked on a send no one would take until the Service closed.
+// TestFailedStartReleasesItsSignals: a start that fails after the camera
+// already signalled its session — the owner stopped it once the offer was
+// answered, and the camera's candidates arrived while the start's
+// EndSession was in flight — drops the queued signals and ends the
+// session's pump at once: nobody ever receives that Session. Before, the
+// mailbox was closed with the signals queued, and the pump stayed parked
+// on a send no one would take until the Service closed.
 func TestFailedStartReleasesItsSignals(t *testing.T) {
 	t.Parallel()
 	s := sigService()

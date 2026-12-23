@@ -16,9 +16,9 @@ import (
 // contract/ (AGENTS.md, "Where the host's obligation begins").
 var hostVocabulary = regexp.MustCompile(`\b(HM|HmIP|HM-[A-Z]+|CCU|LOWBAT|Homematic)\b`)
 
-// TestNoHostVocabulary holds R2-P6-doc-1465's class for this package: a
-// server here states its behaviour in the contract's and Matter's terms,
-// never in one host's hardware (decision 141).
+// TestNoHostVocabulary, for this package: a server here states its
+// behaviour in the contract's and Matter's terms, never in one host's
+// hardware.
 func TestNoHostVocabulary(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")

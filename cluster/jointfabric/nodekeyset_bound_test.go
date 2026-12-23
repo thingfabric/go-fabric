@@ -23,11 +23,10 @@ func (unreachableRemovals) SyncNodeKeySet(_ context.Context, _ datatype.NodeID, 
 	return nil
 }
 
-// TestNodeKeySetListIsBounded (R2-C2-bound-1101): UpdateGroup with a fresh
-// GroupKeySetId adds a key set entry for every member; while the members
-// cannot be reached for the removals, the replaced ones stay. The list has
-// a capacity: the UpdateGroup that would pass it is ErrNoMemory and changes
-// nothing.
+// TestNodeKeySetListIsBounded: UpdateGroup with a fresh GroupKeySetId adds
+// a key set entry for every member; while the members cannot be reached for
+// the removals, the replaced ones stay. The list has a capacity: the
+// UpdateGroup that would pass it is ErrNoMemory and changes nothing.
 func TestNodeKeySetListIsBounded(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, unreachableRemovals{newTrackingSync()})

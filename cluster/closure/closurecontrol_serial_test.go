@@ -47,10 +47,10 @@ func (m *blockingMover) MoveTo(_ context.Context, p closuredef.TargetPositionEnu
 
 func (*blockingMover) Stop(context.Context) error { return nil }
 
-// TestClosureControlCommandsRunOneAtATime (R2-P6-conc-1511): a MoveTo
-// that arrives while another holds the mover waits for it; the mover is
-// never driven by two commands at once, and the target recorded last is
-// the command that ran last.
+// TestClosureControlCommandsRunOneAtATime: a MoveTo that arrives while
+// another holds the mover waits for it; the mover is never driven by
+// two commands at once, and the target recorded last is the command
+// that ran last.
 func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

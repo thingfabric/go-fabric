@@ -28,11 +28,11 @@ func TestEntryKeepsPeerTransportParameters(t *testing.T) {
 	}
 }
 
-// TestOpenPathsRecordThePeerParameters (review #162): every open path takes
-// the peer's SessionParameters and the entry it returns — the one already
-// in the table — carries them; a nil set records nothing. The parameters
-// are an argument of the install, not a setter called on an entry other
-// goroutines may already hold.
+// TestOpenPathsRecordThePeerParameters: every open path takes the peer's
+// SessionParameters and the entry it returns — the one already in the table
+// — carries them; a nil set records nothing. The parameters are an argument
+// of the install, not a setter called on an entry other goroutines may
+// already hold.
 func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 	t.Parallel()
 	peer := &sessionparams.Parameters{
@@ -95,9 +95,9 @@ func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 	}
 }
 
-// TestEntryAttestationChallengeIsACopy (review #162): the accessor hands
-// out a copy, so a caller cannot rewrite the challenge a later
-// attestation or CSR request is signed over.
+// TestEntryAttestationChallengeIsACopy: the accessor hands out a copy,
+// so a caller cannot rewrite the challenge a later attestation or CSR
+// request is signed over.
 func TestEntryAttestationChallengeIsACopy(t *testing.T) {
 	t.Parallel()
 	m := NewManager()
@@ -123,10 +123,10 @@ func TestEntryAttestationChallengeIsACopy(t *testing.T) {
 	}
 }
 
-// TestInitiatorFallsBackToKnownParameters (F-db91886c-16): a field the
-// responder's Sigma2 or Sigma2Resume leaves out takes what the initiator
-// knew of the peer before the answer — the resumption record's — and the
-// spec default only where neither states it, the overlay
+// TestInitiatorFallsBackToKnownParameters: a field the responder's
+// Sigma2 or Sigma2Resume leaves out takes what the initiator knew of the
+// peer before the answer — the resumption record's — and the spec
+// default only where neither states it, the overlay
 // client/handshake/case.go builds; PeerMRPIntervals stays what the peer
 // stated.
 func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
@@ -202,10 +202,10 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 }
 
 // TestSentZeroIntervalsScheduleTheDefaults runs
-// BD-Matter-SessionIntervalZeroIsUnstated (F-db91886c-17) through to the
-// schedule: SessionParameters that state the idle interval, the active
-// interval and the active threshold as 0 open a session whose
-// PeerMRPSchedule is the spec defaults, as one whose peer stated none
+// BD-Matter-SessionIntervalZeroIsUnstated through to the schedule:
+// SessionParameters that state the idle interval, the active interval and
+// the active threshold as 0 open a session whose PeerMRPSchedule is the
+// spec defaults, as one whose peer stated none
 // (secure/sessionparams:TestSessionIntervalZeroIsUnstatedDivergence holds
 // the decoding).
 func TestSentZeroIntervalsScheduleTheDefaults(t *testing.T) {

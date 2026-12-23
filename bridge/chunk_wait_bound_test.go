@@ -24,7 +24,7 @@ import (
 // White-box tests for the end of a chunk wait — the handler that has sent
 // a chunk of a priming report or of a chunked read and waits for the
 // peer's StatusResponse — and for the number of such waits one session may
-// hold (review II, R2-P1-req2-01).
+// hold.
 
 // chunkWaitPeer is one session's peer side: its socket, its half of the
 // session and its address.
@@ -247,13 +247,13 @@ func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 	})
 }
 
-// TestReestablishPrimingWaitEnds (review II, R2-P5-write-07): the priming
-// report of a re-established subscription waits for each chunk's answer
-// through the same chunk sender as the other legs, so its wait ends with
-// the bridge's handler context — which Stop cancels; an abort, no verdict
-// on the peer — and with its session's close, which says the peer is
-// gone; neither runs out the chunk bound. The wait lives as long as the
-// bridge, not as long as the call that started the re-establishment.
+// TestReestablishPrimingWaitEnds: the priming report of a re-established
+// subscription waits for each chunk's answer through the same chunk
+// sender as the other legs, so its wait ends with the bridge's handler
+// context — which Stop cancels; an abort, no verdict on the peer — and
+// with its session's close, which says the peer is gone; neither runs out
+// the chunk bound. The wait lives as long as the bridge, not as long as
+// the call that started the re-establishment.
 func TestReestablishPrimingWaitEnds(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -307,9 +307,8 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 // TestChunkWaitsBoundTheBatchInvoke: a batch invoke takes one of the
 // session's chunk wait claims before any command runs, so a session that
 // holds all [maxChunkWaitsPerSession] gets its batch answered Busy and the
-// claims stay as they were (R2-P6-bound-0803); a single-command invoke
-// never waits for a chunk's answer, takes no claim and is served at the
-// bound (R2-P6-bound-0809).
+// claims stay as they were; a single-command invoke never waits for a
+// chunk's answer, takes no claim and is served at the bound.
 func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -375,8 +374,7 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 }
 
 // TestEndSessionChunkWaitsEndsOnlyItsOwn: the end of one session's chunk
-// waits leaves another session's wait armed (R2-P5-tmut-20, bridge's own
-// test of a mutant only fabrictest caught).
+// waits leaves another session's wait armed.
 func TestEndSessionChunkWaitsEndsOnlyItsOwn(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

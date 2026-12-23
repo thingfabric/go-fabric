@@ -29,7 +29,7 @@ func refusingWriter(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 	return nil
 }
 
-// TestUnencodableValueAnswersFailure (E6): on the direct encoding path
+// TestUnencodableValueAnswersFailure: on the direct encoding path
 // (ReportData.MarshalTLV, no chunker in front), an attribute value the
 // writer refuses answers its path's AttributeStatusIB FAILURE and an event
 // payload it refuses its EventStatusIB FAILURE; what the writer had
@@ -74,9 +74,9 @@ func TestUnencodableValueAnswersFailure(t *testing.T) {
 	}
 }
 
-// TestUnencodableValueFailsTheWriteRequest (E6): a client's WriteRequest
-// with a value the writer refuses is an error naming the path and
-// wrapping ErrUnencodableValue — the caller has no request to send, and no
+// TestUnencodableValueFailsTheWriteRequest: a client's WriteRequest with a
+// value the writer refuses is an error naming the path and wrapping
+// ErrUnencodableValue — the caller has no request to send, and no
 // AttributeDataIB goes out with a value in place of the one asked for.
 func TestUnencodableValueFailsTheWriteRequest(t *testing.T) {
 	t.Parallel()
@@ -101,11 +101,11 @@ func TestUnencodableValueFailsTheWriteRequest(t *testing.T) {
 // containers.
 type refusedAt struct{ depth int }
 
-// TestUnencodableValueRewindTable (E6, review L3): however deep the
-// writer got before it refused — no container, one, two — and whatever
-// list path the report named, the path answers FAILURE for the whole
-// attribute (no ListIndex, no append) and the message decodes with its
-// neighbour intact.
+// TestUnencodableValueRewindTable: however deep the writer got before
+// it refused — no container, one, two — and whatever list path the
+// report named, the path answers FAILURE for the whole attribute (no
+// ListIndex, no append) and the message decodes with its neighbour
+// intact.
 func TestUnencodableValueRewindTable(t *testing.T) {
 	t.Parallel()
 	write := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
@@ -166,9 +166,9 @@ func TestUnencodableValueRewindTable(t *testing.T) {
 	}
 }
 
-// TestRewindAfterAWriterResetPanics (review L2): a writer that resets the
-// message's encoder and refuses its value leaves nothing a status could
-// stand in for; the encoder says so instead of writing a broken message.
+// TestRewindAfterAWriterResetPanics: a writer that resets the message's
+// encoder and refuses its value leaves nothing a status could stand in
+// for; the encoder says so instead of writing a broken message.
 func TestRewindAfterAWriterResetPanics(t *testing.T) {
 	t.Parallel()
 	resetting := func(enc *tlv.Encoder, _ tlv.Tag, _ AttributeValue) error {

@@ -94,7 +94,7 @@ type Conn struct {
 	lastSession  atomic.Int64
 	// sendRenews is set by [Conn.NoteSessionTraffic] and cleared by
 	// [Conn.NoteSessionsEnded]: while it is set, a message sent renews
-	// lastSession (markSentSession). R3-bound-3402.
+	// lastSession (markSentSession).
 	sendRenews atomic.Bool
 
 	recoveredPanics *panicCounter
@@ -180,9 +180,8 @@ func (c *Conn) Send(msg []byte) error {
 // without a session cannot cause it. Once the host noted that the
 // connection's last session ended ([Conn.NoteSessionsEnded]), a send — a
 // reply to a handshake's unsecured frame — counts no more until the next
-// note (R3-bound-3402). A received frame does not count — the host notes
-// the authenticated ones. A no-op on a dialed connection and before the
-// first note. R2-C2-bound-0201.
+// note. A received frame does not count — the host notes the authenticated
+// ones. A no-op on a dialed connection and before the first note.
 func (c *Conn) markSentSession() {
 	if c.now == nil || !c.sendRenews.Load() {
 		return
@@ -212,7 +211,7 @@ func (c *Conn) markTraffic() {
 // frames it sends. A host that terminates sessions on the listener's
 // connections calls it for every authenticated message; one that does not
 // leaves its connections measured as sessionless. A no-op on a dialed
-// connection. Review II, N3-finnet-4.
+// connection.
 func (c *Conn) NoteSessionTraffic() {
 	if c.now == nil {
 		return
@@ -229,7 +228,7 @@ func (c *Conn) NoteSessionTraffic() {
 // renews that measure until the host notes session traffic again, so a
 // peer without a session cannot keep the connection's place at
 // [MaxInboundConnections] by frames that draw a reply. A no-op on a dialed
-// connection. Review II, R3-bound-3402.
+// connection.
 func (c *Conn) NoteSessionsEnded() {
 	if c.now == nil {
 		return

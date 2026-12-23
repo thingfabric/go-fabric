@@ -13,10 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestGroupSendSocketFailureAtStart (owner decision 2026-12-07): a group
-// send socket that does not open is ErrStartIncomplete only when the
-// served topology assembles a Groups server — a bridged OnOff plug-in
-// unit carries one; a node without one only logs it and starts cleanly.
+// TestGroupSendSocketFailureAtStart: a group send socket that does not
+// open is ErrStartIncomplete only when the served topology assembles a
+// Groups server — a bridged OnOff plug-in unit carries one; a node
+// without one only logs it and starts cleanly.
 func TestGroupSendSocketFailureAtStart(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

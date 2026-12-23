@@ -74,13 +74,13 @@ func TestIcdClientKeyStoreParity(t *testing.T) {
 	}
 }
 
-// TestIcdClientRegisterFailsWhenTheStoreRefuses holds R2-C2-store-2350:
-// Register returns the store's error when the commit that stores the new
-// registration fails, the registration staying committed in memory. As
-// matter.js: #commitIfOwned runs write() and transaction.commit() in a
-// try, on failure follows the committed registration again and rethrows,
-// and register awaits it (IcdClient.ts:356-372, :576-591 at effbe2151).
-// The memory state staying after a phase-two failure is shown for the
+// TestIcdClientRegisterFailsWhenTheStoreRefuses: Register returns the
+// store's error when the commit that stores the new registration fails,
+// the registration staying committed in memory. As matter.js:
+// #commitIfOwned runs write() and transaction.commit() in a try, on
+// failure follows the committed registration again and rethrows, and
+// register awaits it (IcdClient.ts:356-372, :576-591 at effbe2151). The
+// memory state staying after a phase-two failure is shown for the
 // offered key (IcdClientTest.ts:806-824 at effbe2151); register goes
 // through the same #commitIfOwned.
 func TestIcdClientRegisterFailsWhenTheStoreRefuses(t *testing.T) {

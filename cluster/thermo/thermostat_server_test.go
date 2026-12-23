@@ -352,10 +352,9 @@ func TestMatterWriteAcceptsDecoderWidths(t *testing.T) {
 	}
 }
 
-// TestHostSettersReturnTheirRefusal holds review finding #9: every
-// Thermostat host setter answers an input it cannot serve with an error
-// that errors.Is finds through the chain, instead of a log line, and
-// changes nothing.
+// TestHostSettersReturnTheirRefusal: every Thermostat host setter
+// answers an input it cannot serve with an error that errors.Is finds
+// through the chain, instead of a log line, and changes nothing.
 func TestHostSettersReturnTheirRefusal(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

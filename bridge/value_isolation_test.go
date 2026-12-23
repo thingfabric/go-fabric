@@ -35,8 +35,8 @@ type failingValueW625 struct{ kind string }
 var failingKindsW625 = []string{"one open", "two open", "panic", "zero elements", "two elements"}
 
 // unencodableKindW625 is a value of a type the attribute writer has no
-// encoding for (E6): it was served as null before, and now costs its path
-// as a failing encoder does.
+// encoding for: it was served as null before, and now costs its path as a
+// failing encoder does.
 const unencodableKindW625 = "unencodable type"
 
 // valueFailingKindsW625 are the ways an attribute value or an event
@@ -529,10 +529,10 @@ func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 	})
 }
 
-// TestAlwaysFailingValueIsNoChangeW625 (#625, review L4): a value whose
-// encoder always fails compares equal to itself, so the change filter
-// reports it once when it turns bad and not again on every check — no
-// FAILURE report, and no ERROR line, per tick.
+// TestAlwaysFailingValueIsNoChangeW625 (#625): a value whose encoder
+// always fails compares equal to itself, so the change filter reports
+// it once when it turns bad and not again on every check — no FAILURE
+// report, and no ERROR line, per tick.
 func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 	t.Parallel()
 	for _, kind := range valueFailingKindsW625 {
@@ -560,10 +560,10 @@ func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 	}
 }
 
-// TestFailingResponseInAChunkedBatchW625 (#625, review L4): a batch whose
-// responses need several messages, one of them failing, is chunked with
-// that command answered FAILURE on its request path with its CommandRef
-// and the others' responses delivered.
+// TestFailingResponseInAChunkedBatchW625 (#625): a batch whose responses
+// need several messages, one of them failing, is chunked with that
+// command answered FAILURE on its request path with its CommandRef and
+// the others' responses delivered.
 func TestFailingResponseInAChunkedBatchW625(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32

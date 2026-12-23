@@ -183,10 +183,9 @@ func TestMessageExchangeMRPBackoffMargin(t *testing.T) {
 			t.Errorf("pad %+v", pad)
 		}
 	})
-	// W4-ctlnet-01: from transmission ~52 on mrp.BackoffDuration saturates;
-	// the pads added after it must not wrap the wait negative. matter.js
-	// grows to Infinity and caps (MRP.ts:182-189, MessageExchange.ts:1310-1318
-	// at effbe2151).
+	// From transmission ~52 on mrp.BackoffDuration saturates; the pads added
+	// after it must not wrap the wait negative. matter.js grows to Infinity
+	// and caps (MRP.ts:182-189, MessageExchange.ts:1310-1318 at effbe2151).
 	t.Run("caps a saturated backoff plus initialRetransmissionTime instead of wrapping", func(t *testing.T) {
 		t.Parallel()
 		x := marginExchange(t, 0, nil, nil, false, mrp.SecureChannelProtocolID)

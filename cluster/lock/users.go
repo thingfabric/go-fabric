@@ -237,13 +237,12 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 }
 
 // fabricThroughMatter is a record's creator or last-modifier fabric as
-// GetUser and GetCredentialStatus answer it (R2-P5-port-08): the index
-// when a Matter command made the creation or the change, null for a record
-// the host seeded (Config.Initial), which no fabric made. Each
-// index follows its own source: connectedhomeip sets the creator only when
-// the creation, and the last modifier only when the last modification,
-// came through Matter IM
-// (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
+// GetUser and GetCredentialStatus answer it: the index when a Matter
+// command made the creation or the change, null for a record the host
+// seeded (Config.Initial), which no fabric made. Each index follows its
+// own source: connectedhomeip sets the creator only when the creation, and
+// the last modifier only when the last modification, came through Matter
+// IM (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
 // CodegenIntegration.cpp:975-982 at 043d5633).
 func fabricThroughMatter(throughMatter bool, fabricIndex datatype.FabricIndex) spec.Nullable[datatype.FabricIndex] {
 	if !throughMatter {

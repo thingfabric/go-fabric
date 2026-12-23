@@ -18,7 +18,7 @@ import (
 // TestHeldServerReadsTheServersState: the specserver.Server a self-held server
 // routes its commands through answers its attributes — the peers a
 // request's or response's conformance names — from the server's own
-// read, not from defaults of its own (decision 154).
+// read, not from defaults of its own.
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}

@@ -196,8 +196,8 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 	t.Parallel()
 	// Contract: optional attributes return (nil, false) when the
 	// Config field is empty/zero — SerialNumber included (no value is
-	// derived, decision 166) — except ProductLabel, which defaults to the
-	// ProductName as matter.js's (TestParityMatterJS_BasicInfoServer_InitializeDefaults).
+	// derived) — except ProductLabel, which defaults to the ProductName as matter.js's
+	// (TestParityMatterJS_BasicInfoServer_InitializeDefaults).
 	optionalIDs := []uint32{
 		0x000B, // ManufacturingDate
 		0x000C, // PartNumber
@@ -214,8 +214,8 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 }
 
 // TestBasicInfo_SerialNumberFallback: without a configured SerialNumber
-// the root serves none — no value is derived from UniqueID (owner
-// decision 166; TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated).
+// the root serves none — no value is derived from UniqueID
+// (TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated).
 func TestBasicInfo_SerialNumberFallback(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -410,8 +410,8 @@ func TestBasicInfo_RestoreNodeLabelValid(t *testing.T) {
 
 // TestBasicInfo_RestoreNodeLabelTooLong: a stored NodeLabel over its 32
 // bytes in UTF-8 restores cut to them between two runes (Datasource.ts:149-165
-// at effbe2151, #4995; decision 294) — it used to be refused, and the
-// default served instead.
+// at effbe2151, #4995) — it used to be refused, and the default served
+// instead.
 func TestBasicInfo_RestoreNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	for stored, want := range map[string]string{
@@ -464,10 +464,10 @@ func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	}
 }
 
-// TestBasicInfo_ProductAppearanceOtherBlackIsServed (#123): the zero
-// appearance — Finish Other, PrimaryColor Black — is a value, not "unset":
-// a configured {Other, Black} is served, and only nil leaves the optional
-// attribute out.
+// TestBasicInfo_ProductAppearanceOtherBlackIsServed: the zero appearance —
+// Finish Other, PrimaryColor Black — is a value, not "unset": a configured
+// {Other, Black} is served, and only nil leaves the optional attribute
+// out.
 func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -724,14 +724,14 @@ func TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum(t *testing.T) {
 			if got.SubscriptionsPerFabric != tc.wantSubscriptions {
 				t.Errorf("SubscriptionsPerFabric = %d, want %d (floor 3)", got.SubscriptionsPerFabric, tc.wantSubscriptions)
 			}
-			// Bug-J guard: never let zero reach the wire — strict
-			// controllers interpret 0 as "no subscriptions allowed"
-			// and silently refuse the subscription path.
+			// Guard: never let zero reach the wire — strict controllers interpret 0
+			// as "no subscriptions allowed" and silently refuse the subscription
+			// path.
 			if got.CaseSessionsPerFabric == 0 {
-				t.Error("CaseSessionsPerFabric = 0 — Bug-J regression: Apple Home reads 0 and refuses subscription path")
+				t.Error("CaseSessionsPerFabric = 0 — regression: Apple Home reads 0 and refuses subscription path")
 			}
 			if got.SubscriptionsPerFabric == 0 {
-				t.Error("SubscriptionsPerFabric = 0 — Bug-J regression: Apple Home reads 0 and refuses subscription path")
+				t.Error("SubscriptionsPerFabric = 0 — regression: Apple Home reads 0 and refuses subscription path")
 			}
 		})
 	}
@@ -1256,7 +1256,7 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 func TestBasicInfo_UniqueIDSurvivesNodeLabelWrite(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.SerialNumber = "" // none configured: none served (decision 166)
+	cfg.SerialNumber = "" // none configured: none served
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -1286,11 +1286,11 @@ func TestBasicInfo_UniqueIDSurvivesNodeLabelWrite(t *testing.T) {
 // the configured label and only afterwards restores the commissioner-
 // written NodeLabel it persisted on an earlier run. UniqueID must not move
 // when it does — it carries quality F (Matter §11.1.5.19); SerialNumber,
-// not configured here, is not served (decision 166).
+// not configured here, is not served.
 func TestBasicInfo_UniqueIDSurvivesRestoredNodeLabel(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.SerialNumber = "" // none configured: none served (decision 166)
+	cfg.SerialNumber = "" // none configured: none served
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
@@ -1338,7 +1338,7 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 		t.Errorf("UniqueID = %v, want the persisted %q — the attribute is quality F and must not follow the label", got, persisted)
 	}
 	if got, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
-		t.Errorf("SerialNumber = %v, want none: it is no longer derived from UniqueID (decision 166)", got)
+		t.Errorf("SerialNumber = %v, want none: it is no longer derived from UniqueID", got)
 	}
 }
 
@@ -1403,7 +1403,7 @@ func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 // bridge sample leaves it off the root, basic-information.element.ts:79 at
 // effbe2151, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
 // dispatcher answers it for an unlisted attribute. The arm that accepted
-// and discarded the value was unreachable (W3-clucore-10).
+// and discarded the value was unreachable.
 func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBasicInformation(validBasicInfoConfig())

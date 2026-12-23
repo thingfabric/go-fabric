@@ -26,12 +26,12 @@ import (
 
 // TestRecordKeepsTheAttestedProduct: a commission whose attestation
 // validates keeps the BasicInformation vendor and product id the
-// Certification Declaration was checked against (review II decision 105);
-// a decommission clears them; a commission whose attestation failed, ran
-// without a trust store, had an error finding the policy accepted, ended
-// in a test root or carried a declaration of the Matter test CD signer
-// keeps none (decisions 119, 192, 214). The attested cases use a root the
-// store holds as production and a CD signed by a store signer.
+// Certification Declaration was checked against; a decommission clears
+// them; a commission whose attestation failed, ran without a trust store,
+// had an error finding the policy accepted, ended in a test root or
+// carried a declaration of the Matter test CD signer keeps none. The
+// attested cases use a root the store holds as production and a CD signed
+// by a store signer.
 func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 	t.Run("attested, then decommissioned", func(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{
@@ -77,8 +77,7 @@ func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 		}
 	})
 	// The test root and the test CD signer raise no finding under a store
-	// that accepts test certificates, and their keys are public (review
-	// II, R2-P6-sec-1803).
+	// that accepts test certificates, and their keys are public.
 	t.Run("a test root is not attested", func(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{
 			rootOnly:   true,

@@ -27,12 +27,11 @@ const generalCommissioningClusterID datatype.ClusterID = 0x0030
 // now, the ones AddNOC adopted onto a fabric included — the fail-safe
 // ended without a CommissioningComplete, and what it covered is rolled
 // back — and names them, so an arm for a PASE session opened after the
-// close is not refused (review II, R2-P2-comm-11). Inside an interaction
-// that arrived on one of those PASE sessions (ctx is the command's context
-// — ArmFailSafe with expiry 0 or RevokeCommissioning over the PASE
-// session) the sessions close once its response is out; otherwise — a
-// command over CASE, or the fail-safe's timer, whose context belongs to an
-// interaction long answered — at once. Needs a [SessionRegistry] that
+// close is not refused. Inside an interaction that arrived on one of those PASE
+// sessions (ctx is the command's context — ArmFailSafe with expiry 0 or
+// RevokeCommissioning over the PASE session) the sessions close once its response
+// is out; otherwise — a command over CASE, or the fail-safe's timer, whose context
+// belongs to an interaction long answered — at once. Needs a [SessionRegistry] that
 // lists its sessions (the operational manager does); without one it
 // closes nothing.
 //
@@ -78,10 +77,9 @@ func (b *Bridge) trackFailSafeAttempt(_ context.Context, started bool) {
 // capability — the root's server or a host's own alike. It fails closed:
 // a server of the cluster without the capability is an error, before
 // anything is wired. Before, the fail-safe's close was the host's call
-// from its fail-safe-expiry hook (review II, R2-P0-sec-A03, owner
-// decision 9), and the window's end and the completion's close reached
-// only a *core.GeneralCommissioning; a host's own server without them left
-// the PASE sessions or the window open (review of PR A, R2).
+// from its fail-safe-expiry hook, and the window's end and the
+// completion's close reached only a *core.GeneralCommissioning; a host's
+// own server without them left the PASE sessions or the window open.
 func rootGeneralCommissioning(servers []contract.ClusterServer) ([]contract.GeneralCommissioningServer, error) {
 	var out []contract.GeneralCommissioningServer
 	for _, s := range servers {
@@ -289,7 +287,7 @@ func (b *Bridge) closePASESessionsOnCommissioningComplete() {
 // ([Bridge.paseSessionExists]). Before, the close waited for the response
 // of a command over CASE as well, and a request on the PASE session in
 // that window was served with the commissioning channel's implicit
-// Administer grant (F-b25ed960-54).
+// Administer grant.
 func (b *Bridge) closePASESessions(ctx context.Context, closing func(ids []datatype.SessionID)) []datatype.SessionID {
 	closeNow, ids := b.paseSessionsCloser()
 	if closeNow == nil {

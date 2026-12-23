@@ -139,8 +139,7 @@ func (sl *Slot) Close() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		// The timeout is read under the lock grantLocked sets it under: the
-		// timer may fire before the grant has returned (review II,
-		// R2-P6-conc-2103).
+		// timer may fire before the grant has returned.
 		if sl.timeout != nil {
 			sl.timeout.Stop()
 		}

@@ -19,13 +19,12 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestFabricRemovalReachesAnotherFabricsSubscription holds, on the wire,
-// what review II's R4-par-4052 and R4-par-4051 fixed at the server
-// (decision 618): fabric B subscribes to the root's OperationalCredentials
-// Fabrics and CommissionedFabrics and AccessControl Acl; fabric A is
-// removed — by the host (Node.RemoveFabric, 4052's path) or by B's
-// RemoveFabric command (the control) — and B's subscription receives one
-// report after its priming report, carrying all three attributes.
+// TestFabricRemovalReachesAnotherFabricsSubscription, on the wire: fabric
+// B subscribes to the root's OperationalCredentials Fabrics and
+// CommissionedFabrics and AccessControl Acl; fabric A is removed — by the
+// host (Node.RemoveFabric, 4052's path) or by B's RemoveFabric command
+// (the control) — and B's subscription receives one report after its
+// priming report, carrying all three attributes.
 func TestFabricRemovalReachesAnotherFabricsSubscription(t *testing.T) {
 	for _, mode := range []string{"host", "command"} {
 		t.Run(mode, func(t *testing.T) {

@@ -61,8 +61,8 @@ func testRootClusters(t *testing.T) (servers []contract.ClusterServer, root *nod
 // the fresh-fail-safe hook after Complete's commit, so either alone
 // passes it. The node holds each clearing path on its own — the commit,
 // on an Ethernet and on a Wi-Fi node, the fresh fail-safe's start and the
-// expiry — with the others unwired (node:TestEachPathClearsThePendingCredentialState,
-// review II, N4-fixex-1).
+// expiry — with the others unwired
+// (node:TestEachPathClearsThePendingCredentialState).
 func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	_, root := testRootClusters(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -284,9 +284,8 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 // daemon and refuses a call of a method named Bridge: the facade lists
 // the endpoints itself (node.Node.Endpoints, node.Node.Topology), so the
 // daemon reads the assembled tree through neither node.Node.Bridge nor
-// anything else spelled that way (review 2026-11 W5-ex-10, gap 1). The
-// check is syntactic — it has no type information, so it refuses the
-// selector whatever its receiver.
+// anything else spelled that way. The check is syntactic — it has no
+// type information, so it refuses the selector whatever its receiver.
 func TestTheDaemonCallsNoBridgeAccessor(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")

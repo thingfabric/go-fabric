@@ -12,8 +12,8 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 )
 
-// TestStartRequestTracks holds review C #37: a track is one value — the
-// zero value defers, DemandVideo/DemandAudio demand within bounds,
+// TestStartRequestTracks: a track is one value — the zero value defers,
+// DemandVideo/DemandAudio demand within bounds,
 // DeclineVideo/DeclineAudio decline — so a declined and bounded track
 // cannot be stated, and each reaches the start's arguments as stated.
 func TestStartRequestTracks(t *testing.T) {
@@ -71,7 +71,7 @@ func TestStartRequestTracks(t *testing.T) {
 }
 
 // snakeKey is a lower-case word joined by an underscore: a WebSocket
-// argument's key, which the Go API's refusals do not name (review C #37).
+// argument's key, which the Go API's refusals do not name.
 var snakeKey = regexp.MustCompile(`\b[a-z]+_[a-z_]+\b`)
 
 // TestStartRequestRefusalsNameGoFields: every refusal of a start names the
@@ -106,8 +106,8 @@ func TestStartRequestRefusalsNameGoFields(t *testing.T) {
 	}
 }
 
-// TestOwner holds review C #161: an owner is named by OwnerOf, and the
-// zero Owner is no owner, not the name "".
+// TestOwner: an owner is named by OwnerOf, and the zero Owner is no
+// owner, not the name "".
 func TestOwner(t *testing.T) {
 	t.Parallel()
 	o := OwnerOf("conn-1")

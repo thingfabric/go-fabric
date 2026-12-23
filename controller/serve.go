@@ -120,7 +120,7 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 	if !servesEndpoints(cfg) {
 		return nil
 	}
-	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base (concept v15 §D)
+	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base
 	if err := c.composeTree(cfg, log); err != nil {
 		return err
 	}
@@ -221,8 +221,7 @@ type servedACL struct {
 	s *served
 	// ota is whether the tree serves the OTA provider, fixed when the tree
 	// is built: ListACL runs on the receive path, which Close does not
-	// wait for, while Close clears c.otaProvider (review II,
-	// R2-P6-conc-2305).
+	// wait for, while Close clears c.otaProvider.
 	ota bool
 }
 

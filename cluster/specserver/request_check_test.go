@@ -44,8 +44,7 @@ func handCluster() *spec.Cluster {
 // states; the request gate ([specserver.CheckRequest], before the server)
 // refuses a request it refuses before any handler for a command that
 // states a refusal, and logs it and runs the handler
-// for one that states none (decision 113, R2-P5-apispec-08, -09 as
-// narrowed).
+// for one that states none.
 func TestCheckRequestHoldsAHandWrittenDefinition(t *testing.T) {
 	def := handCluster()
 	calls := 0

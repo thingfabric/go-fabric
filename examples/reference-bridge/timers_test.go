@@ -31,9 +31,9 @@ func (h *heldTimers) fire(t *testing.T, i int) {
 	h.fns[i]()
 }
 
-// TestLatestTimerRunsOnlyTheLatestArming is the class guard of
-// R2-P6-conc-2607 / -2651: a re-arm or a stop makes an earlier arming's
-// callback stale, and the latest one is taken once.
+// TestLatestTimerRunsOnlyTheLatestArming is a standing guard: a re-arm
+// or a stop makes an earlier arming's callback stale, and the latest
+// one is taken once.
 func TestLatestTimerRunsOnlyTheLatestArming(t *testing.T) {
 	var h heldTimers
 	var lt latestTimer
@@ -63,10 +63,9 @@ func TestLatestTimerRunsOnlyTheLatestArming(t *testing.T) {
 	}
 }
 
-// TestValveStaleArrivalLeavesTheNewTravel holds R2-P6-conc-2607 on the
-// valve: an Open's arrival that fires after a Close re-armed the travel
-// leaves the valve Transitioning towards Closed; the Close's own arrival
-// closes it.
+// TestValveStaleArrivalLeavesTheNewTravel, on the valve: an Open's
+// arrival that fires after a Close re-armed the travel leaves the valve
+// Transitioning towards Closed; the Close's own arrival closes it.
 func TestValveStaleArrivalLeavesTheNewTravel(t *testing.T) {
 	var arrive, closer heldTimers
 	v := newDemoValve("valve", 60)
@@ -91,11 +90,11 @@ func TestValveStaleArrivalLeavesTheNewTravel(t *testing.T) {
 	}
 }
 
-// TestGarageStaleCallbacksLeaveTheNewAction holds R2-P6-conc-2651 (a): a
-// travel's or calibration's callback that fires after a newer MoveTo,
-// Calibrate or Stop replaced it reports nothing and leaves the newer
-// timer in place, where Stop still stops it. Stale callbacks return before
-// they reach the server, so the garage needs none.
+// TestGarageStaleCallbacksLeaveTheNewAction: a travel's or calibration's
+// callback that fires after a newer MoveTo, Calibrate or Stop replaced it
+// reports nothing and leaves the newer timer in place, where Stop still
+// stops it. Stale callbacks return before they reach the server, so the
+// garage needs none.
 func TestGarageStaleCallbacksLeaveTheNewAction(t *testing.T) {
 	var travel, calibration heldTimers
 	g := newDemoGarage("garage")
@@ -135,9 +134,9 @@ func TestGarageStaleCallbacksLeaveTheNewAction(t *testing.T) {
 	calibration.fire(t, 1)
 }
 
-// TestPanelStaleTickStartsNoSecondChain holds R2-P6-conc-2651 (b): a tick
-// of the chain a newer start replaced does nothing — it neither touches
-// the server nor arms a second chain.
+// TestPanelStaleTickStartsNoSecondChain: a tick of the chain a newer
+// start replaced does nothing — it neither touches the server nor arms a
+// second chain.
 func TestPanelStaleTickStartsNoSecondChain(t *testing.T) {
 	var motion heldTimers
 	p := newDemoPanel("panel")
@@ -156,9 +155,8 @@ func TestPanelStaleTickStartsNoSecondChain(t *testing.T) {
 	}
 }
 
-// TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost holds R2-P6-conc-2651
-// (d): the expiry of a boost a newer Boost re-armed does not end the new
-// boost.
+// TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost: the expiry of a
+// boost a newer Boost re-armed does not end the new boost.
 func TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost(t *testing.T) {
 	var ends heldTimers
 	w := newDemoWaterHeater("heater")
@@ -178,9 +176,9 @@ func TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost(t *testing.T) {
 	}
 }
 
-// TestWasherStaleCountdownTickWritesNothing holds R2-P6-conc-2651 (c): a
-// countdown tick that fired before a Stop and runs after it writes no
-// CountdownTime over the Stop's null.
+// TestWasherStaleCountdownTickWritesNothing: a countdown tick that fired
+// before a Stop and runs after it writes no CountdownTime over the
+// Stop's null.
 func TestWasherStaleCountdownTickWritesNothing(t *testing.T) {
 	w := newDemoWasher("washer")
 	if _, err := w.device(t.Context(), bridged("washer", w.name)); err != nil {

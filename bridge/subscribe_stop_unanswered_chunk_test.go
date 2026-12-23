@@ -19,13 +19,13 @@ import (
 
 // TestManagerStopDoesNotWaitOutAnUnansweredReportChunk pins the shutdown
 // of the subscription engine while an ongoing report is parked on a chunk
-// its peer never answers (review II, W2-conc-06). Manager.Stop waits for
-// the report goroutines; the chunk wait knew only its answer and its
-// timer — the MRP-derived bound, about 14 s at the defaults — so
-// Node.Stop, which stops the engine before the bridge, stood still that
-// long whatever its context said. The reporter's context now ends when
-// the engine stops, and the chunk wait of an ongoing report ends with it.
-// The bound here is 30 s, so only the stop can end the wait in time.
+// its peer never answers. Manager.Stop waits for the report goroutines;
+// the chunk wait knew only its answer and its timer — the MRP-derived
+// bound, about 14 s at the defaults — so Node.Stop, which stops the
+// engine before the bridge, stood still that long whatever its context
+// said. The reporter's context now ends when the engine stops, and the
+// chunk wait of an ongoing report ends with it. The bound here is 30 s,
+// so only the stop can end the wait in time.
 func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -78,11 +78,11 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	})
 }
 
-// TestSubscriptionCloseEndsAnOngoingReportWait (review II,
-// R2-P6-fsm-0513): an ongoing report parked on a chunk its peer never
-// answers returns as soon as its subscription closes — a
-// KeepSubscriptions=false teardown, a fabric's removal — as a priming
-// report's wait does, not after chunkStatusResponseTimeout (30 s here).
+// TestSubscriptionCloseEndsAnOngoingReportWait: an ongoing report
+// parked on a chunk its peer never answers returns as soon as its
+// subscription closes — a KeepSubscriptions=false teardown, a fabric's
+// removal — as a priming report's wait does, not after
+// chunkStatusResponseTimeout (30 s here).
 func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

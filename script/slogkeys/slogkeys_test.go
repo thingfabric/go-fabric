@@ -114,41 +114,41 @@ var areaKeys = []string{
 	"role", "running", "schedule_handle", "scope", "send_failures", "send_interval", "serial", "served", "service",
 	"sessions", "since_last_restart", "skid", "source", "source_endpoint",
 	"source_node_id", "ssid", "stack", "stage", "state", "status_code",
-	// client/discovery sessions and the DCL vendor info (brief 27-A).
+	// client/discovery sessions and the DCL vendor info.
 	"built_at", "discovery", "instead_of", "transport", "vendors",
-	// ble/esphome (brief BP1): the proxy, its advertisement and its link.
+	// ble/esphome: the proxy, its advertisement and its link.
 	"encrypted", "feature_flags", "note", "proxy", "rssi", "silent",
-	// ble/bluez (#610, decision 678): the peripheral's adapter object path and,
-	// at its Powered edge, whether an advertisement is registered and a
-	// service registered or served.
+	// ble/bluez (#610): the peripheral's adapter object path and, at its
+	// Powered edge, whether an advertisement is registered and a service
+	// registered or served.
 	"adapter", "advertising", "serving",
 	"status_name", "statuses", "step", "stored", "stored_fabrics", "subject",
 	"subsystem", "supported", "suppress_response",
 	"sw_version", "target", "targets", "tcp", "test", "timed", "timeout",
 	"timeout_ms", "to", "token_bytes", "took", "total", "total_endpoints",
 	"trimmed_bytes", "type", "uri_node", "url", "valid",
-	// controller/camera (phase 37): a camera's WebRTC session and stream ids
-	// and the track of a session start.
+	// controller/camera: a camera's WebRTC session and stream ids and the
+	// track of a session start.
 	"stream_id", "track", "webrtc_session_id",
-	// node/tracing/logtrace: the stdlib tracing adapter (concept v16).
+	// node/tracing/logtrace: the stdlib tracing adapter.
 	"span_id", "links",
-	// controller/commissioner (W17): the reconnect probe's report of the
-	// device's network state.
+	// controller/commissioner: the reconnect probe's report of the device's
+	// network state.
 	"connect_error", "connected", "network_name", "networking_status", "partition_id",
 	"valid_mapping", "value", "value_type", "vendor_id", "version",
 	"violation", "what", "with_paths",
-	// bridge (review II, 6a wave 3): whether the StatusResponse answering a
-	// flushed report could not be decoded (matter.tx.*.flush_answered).
+	// bridge: whether the StatusResponse answering a flushed report could
+	// not be decoded (matter.tx.*.flush_answered).
 	"undecodable",
-	// controller/client (review II, 6b wave 2): the redacting LogValue of
-	// ICDRegistration and CommissioningWindow, one key per field.
+	// controller/client: the redacting LogValue of ICDRegistration and
+	// CommissioningWindow, one key per field.
 	"client_type", "last_offset", "manual_code", "monitored_subject",
 	"passcode", "pending_key", "qr_code",
-	// controller/topology (review II, 6b wave 2): the nodes that claim one
-	// Thread address (matter.controller.topology.claim_collision).
+	// controller/topology: the nodes that claim one Thread address
+	// (matter.controller.topology.claim_collision).
 	"nodes",
-	// bridge (review II, C3): how many lines of a per-datagram warning
-	// went to Debug since its last Warn (bridge/rx_warn_limit.go).
+	// bridge: how many lines of a per-datagram warning went to Debug since
+	// its last Warn (bridge/rx_warn_limit.go).
 	"suppressed_since_last",
 }
 

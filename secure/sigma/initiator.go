@@ -34,7 +34,7 @@ var ErrUnexpectedSigma2Resume = errors.New("sigma: unexpected Sigma2_Resume")
 // derives the destination id from the Sigma1 random as Matter
 // §4.14.2.4 requires, offers resumption when it holds a record, and
 // binds the responder's NOC to the node and fabric it meant to reach.
-// There is no initiator without that binding (review wave B, #74).
+// There is no initiator without that binding.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:pair.
 type Initiator struct {

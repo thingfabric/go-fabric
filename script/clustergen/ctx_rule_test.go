@@ -15,11 +15,11 @@ import (
 
 // ctxRuleExempt are the generated methods that take no context: the
 // accessors and the configuration a host reads or sets with no follow-on
-// work, the server's Close, and the readers fixed at assembly (concept
-// v15 §B rule R, decision A8). Each is "<Cluster>.<Type>.<Method>"; a
-// func-typed parameter is "<Cluster>.<Type>.<Method>(<param>)". An entry
-// that no longer matches a generated method fails the guard, so the list
-// shrinks with the surface.
+// work, the server's Close, and the readers fixed at assembly. Each is
+// "<Cluster>.<Type>.<Method>"; a func-typed parameter is
+// "<Cluster>.<Type>.<Method>(<param>)". An entry that no longer matches
+// a generated method fails the guard, so the list shrinks with the
+// surface.
 var ctxRuleExempt = map[string]string{
 	// The typed server: identity and the Host accessor.
 	"*.Server.ClusterID": "the typed cluster's identity",
@@ -67,19 +67,18 @@ var ctxRuleExempt = map[string]string{
 	"PushAvStreamTransport.TLSCertificates.RootCertificate":   "answered by the module's TlsCertificateManagement server from its own state",
 	"PushAvStreamTransport.TLSCertificates.ClientCertificate": "answered by the module's TlsCertificateManagement server from its own state",
 
-	// Port readers fixed at assembly (decision A8).
+	// Port readers fixed at assembly.
 	"ThreadNetworkDirectory.ThreadNetworkStore.Capacity": "a constant read at construction and per command",
 	"CommodityTariff.TimeSource.Now":                     "a clock read: no host I/O, no request behind it",
 	"ClosureControl.Latcher.LatchControlModes":           "a constant read at construction",
 }
 
 // TestGeneratedSurfaceTakesAContext holds every generated server_gen.go to
-// rule R of concept v15 §B: every Host and port method takes a
-// context.Context first, every func-typed parameter — an observer, a
-// handler, a veto — takes one first, and every typed-server method that
-// changes module state or reaches a Source takes one first, outside
-// ctxRuleExempt. A new port or host method without a context fails here,
-// so the rule cannot erode.
+// rule R: every Host and port method takes a context.Context first, every
+// func-typed parameter — an observer, a handler, a veto — takes one first,
+// and every typed-server method that changes module state or reaches a
+// Source takes one first, outside ctxRuleExempt. A new port or host method
+// without a context fails here, so the rule cannot erode.
 func TestGeneratedSurfaceTakesAContext(t *testing.T) {
 	t.Parallel()
 	snap := testSnapshot(t)
@@ -99,7 +98,7 @@ func TestGeneratedSurfaceTakesAContext(t *testing.T) {
 	}
 	slices.Sort(bad)
 	if len(bad) > 0 {
-		t.Errorf("%d generated signature(s) break rule R (concept v15 §B):\n  %s", len(bad), strings.Join(bad, "\n  "))
+		t.Errorf("%d generated signature(s) break rule R:\n  %s", len(bad), strings.Join(bad, "\n  "))
 	}
 }
 

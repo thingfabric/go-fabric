@@ -77,8 +77,7 @@ func countingStoreWithLabel(t *testing.T, label string, signer *opSigner) (*ca.C
 // is cut and the record saved once at load — on the key path, which saves
 // nothing else at load, and on the signer path that keeps its NOC — with
 // every other field of the record as stored; a label within the bound
-// saves nothing; the next load neither saves nor warns
-// (R4-par-4403, decision 597).
+// saves nothing; the next load neither saves nor warns.
 func TestStoredFabricLabelCutIsSavedOnceAtLoad(t *testing.T) {
 	t.Parallel()
 	stored, want := strings.Repeat("ü", 32), strings.Repeat("ü", 16)
@@ -141,8 +140,7 @@ func TestStoredFabricLabelCutIsSavedOnceAtLoad(t *testing.T) {
 
 // TestStoredFabricLabelCutSaveFailureIsWarned: a failed save of the cut
 // label at load is warned and the load continues with the cut label; the
-// record keeps the stored label, cut again at the next start
-// (R4-par-4403, decision 597).
+// record keeps the stored label, cut again at the next start.
 func TestStoredFabricLabelCutSaveFailureIsWarned(t *testing.T) {
 	t.Parallel()
 	stored, want := strings.Repeat("ü", 32), strings.Repeat("ü", 16)
@@ -176,8 +174,7 @@ func TestStoredFabricLabelCutSaveFailureIsWarned(t *testing.T) {
 // OperationalSigner over the same key, is saved once: the signer path's own
 // save carries the cut label, and the cut label's save does not follow it
 // with the stored record, which would write the private key back
-// (R5-test-5402; the `!saved` guard of loadFabric's signer branch,
-// R4-par-4403, decision 597).
+// (the `!saved` guard of loadFabric's signer branch).
 func TestStoredFabricLabelCutSignerTakeoverSavesOnce(t *testing.T) {
 	t.Parallel()
 	stored, want := strings.Repeat("ü", 32), strings.Repeat("ü", 16)

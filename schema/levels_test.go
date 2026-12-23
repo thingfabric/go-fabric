@@ -80,9 +80,9 @@ func TestLevelsEndAtThePin(t *testing.T) {
 	}
 }
 
-// TestLevelAccessors reads elements whose history the level files show
-// (brief S3 part 1, measured): Thermostat (0x0201) SCH (bit 3) up to
-// 1.4.2 and not after, TEVT (bit 9) from 1.6.0.
+// TestLevelAccessors reads elements whose history the level files show:
+// Thermostat (0x0201) SCH (bit 3) up to 1.4.2 and not after, TEVT (bit
+// 9) from 1.6.0.
 func TestLevelAccessors(t *testing.T) {
 	t.Parallel()
 	const thermostat = 0x0201
@@ -112,7 +112,7 @@ func TestLevelAccessors(t *testing.T) {
 		t.Error("an element every level knows is missing")
 	}
 	// Thermostat command 2 is a request up to 1.4.2 and a response from
-	// 1.6.0 (R2-P6-par-2713): the directed lookups keep them apart.
+	// 1.6.0: the directed lookups keep them apart.
 	req, resp := schema.ClusterRequestCommandLevels(thermostat, 2), schema.ClusterResponseCommandLevels(thermostat, 2)
 	if got := req.Levels(); len(got) != 3 || got[0] != "1.4" || got[2] != "1.4.2" {
 		t.Errorf("request 2 levels = %v, want [1.4 1.4.1 1.4.2]", got)

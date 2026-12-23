@@ -12,10 +12,9 @@ import (
 
 // FuzzUnmarshalSigma1 feeds arbitrary bytes to the Sigma1 decoder — the
 // first attacker-controlled TLV a CASE responder parses, before any
-// authentication, with the session-parameter struct nested in it
-// (W6-test-06). It must not panic, and a Sigma1 it accepts must survive
-// Marshal: the re-encoded message decodes again and encodes to the same
-// bytes.
+// authentication, with the session-parameter struct nested in it. It
+// must not panic, and a Sigma1 it accepts must survive Marshal: the
+// re-encoded message decodes again and encodes to the same bytes.
 func FuzzUnmarshalSigma1(f *testing.F) {
 	full := Sigma1{
 		InitiatorSessionID: 0x1234,

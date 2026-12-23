@@ -143,11 +143,10 @@ func TestEmitFabricRemoved_InvokingSessionLast(t *testing.T) {
 }
 
 // TestFabricSessionClosesRunThroughTheRegistry: the fabric-wide closes
-// are required methods of a [SessionRegistry] (decision A8), so a
-// RemoveFabric and an UpdateNOC reach the registry on every bridge — the
-// removed fabric through CloseFabric, the rotated one through
-// CloseFabricExcept with the kept session — and fabric 0 (PASE) is never
-// told.
+// are required methods of a [SessionRegistry], so a RemoveFabric and an
+// UpdateNOC reach the registry on every bridge — the removed fabric
+// through CloseFabric, the rotated one through CloseFabricExcept with
+// the kept session — and fabric 0 (PASE) is never told.
 func TestFabricSessionClosesRunThroughTheRegistry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

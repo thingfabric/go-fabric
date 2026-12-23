@@ -16,12 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestFacadeResealRotatesTheKey (#584, decision 561): a host that imports
-// the facade only — node and the standard library, no store — seals a node
-// store, rotates the key with node.Reseal, and tells a wrong key
-// (node.ErrUnseal) from a missing sealer (node.ErrNoSealer). The database
-// handle Reseal takes is opened with database/sql under the "sqlite"
-// driver the node itself registers.
+// TestFacadeResealRotatesTheKey (#584): a host that imports the facade
+// only — node and the standard library, no store — seals a node store,
+// rotates the key with node.Reseal, and tells a wrong key (node.ErrUnseal)
+// from a missing sealer (node.ErrNoSealer). The database handle Reseal
+// takes is opened with database/sql under the "sqlite" driver the node
+// itself registers.
 func TestFacadeResealRotatesTheKey(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

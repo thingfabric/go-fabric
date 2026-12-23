@@ -54,8 +54,7 @@ const NoJitter float64 = -1
 // sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:267-270),
 // "{ ...defaults, ...config }" (packages/general/src/net/RetrySchedule.ts:114-119)
 // at effbe2151. matter.js sets that configuration per ClientInteraction
-// (ClientInteraction.ts:178, :1177), this module per request (review II,
-// R3-api-3580, owner decision 566).
+// (ClientInteraction.ts:178, :1177), this module per request.
 func sustainRetries(asked clock.RetrySchedule) clock.RetrySchedule {
 	s := asked.WithDefaults(defaultSustainRetries)
 	s.Timeout, s.MaximumCount = 0, 0
@@ -164,7 +163,7 @@ func (st *sustainedState) delivering(consumer func(context.Context, *Report) err
 // at effbe2151. After an event numbered 2^64-1 the bound is held at
 // 2^64-1 rather than wrapping to 0, which would ask the peer for every
 // event it still holds again: this module's own choice, as the
-// controller's nextEventMin (review II, R2-C2-wire-2351).
+// controller's nextEventMin.
 func (st *sustainedState) requestNewEvents(req SubscribeRequest) SubscribeRequest {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -223,7 +222,7 @@ func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, n
 // setActive is the active/inactive observable pair
 // (SustainedSubscription.ts:403-447 at effbe2151).
 //
-//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx
 func (s *Subscription) setActive(active bool) {
 	st := s.sustained
 	st.mu.Lock()
@@ -233,7 +232,7 @@ func (s *Subscription) setActive(active bool) {
 	// Every new underlying subscription is told to the host, also the one
 	// made after a mode flip, through which the subscription stayed active;
 	// the end of one only when it was active. Mirrors matter.js
-	// SustainedSubscription.ts:403-447 (#setLive) at effbe2151 (W4-ctlim-10).
+	// SustainedSubscription.ts:403-447 (#setLive) at effbe2151.
 	if (active || changed) && st.opts.ActiveChanged != nil {
 		st.opts.ActiveChanged(s.reg.BaseContext(), active)
 	}
@@ -278,8 +277,8 @@ type sustainRun struct {
 	// min and is then lost still waits 16 min and doubles the interval again.
 	// So a peer that grants and drops at once is not re-subscribed without a
 	// pause, and the failed attempts of an outage do not count against the
-	// subscription that ends it. Ahead of matter.js; the rule is this module's
-	// (review II, R2-P6-fsm-2110).
+	// subscription that ends it. Ahead of matter.js; the rule is this
+	// module's.
 	losses *clock.RetryIntervals
 	// releaseHold ends the live subscription's hold on the peer's
 	// wakefulness, nil without one.
@@ -608,7 +607,7 @@ func (s *Subscription) wakefulness() *icd.PeerWakefulness {
 }
 
 // tracedAttempt is one sustained attempt's subscribe, a
-// matter.im.subscribe client span of its own (concept v16 §E).
+// matter.im.subscribe client span of its own.
 func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, opts clientpeer.ExchangeOptions) (sub *Subscription, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
 	defer func() { endSubscribe(sp, sub, err) }()

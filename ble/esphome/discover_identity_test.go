@@ -45,10 +45,10 @@ func (c *capture) count(msg string) int {
 	return n
 }
 
-// TestDiscoveredAliasesOfOneDeviceAreOneProxy holds R2-C2-bound-2003: n
-// instance names announced for one device (its TXT mac and address, the
-// key held by MAC) become one proxy with one API connection — the device
-// is identified by the MAC its DeviceInfoResponse states on the keyed
+// TestDiscoveredAliasesOfOneDeviceAreOneProxy: n instance names
+// announced for one device (its TXT mac and address, the key held by
+// MAC) become one proxy with one API connection — the device is
+// identified by the MAC its DeviceInfoResponse states on the keyed
 // connection, not by the instance name.
 func TestDiscoveredAliasesOfOneDeviceAreOneProxy(t *testing.T) {
 	const n = 8
@@ -80,7 +80,6 @@ func TestDiscoveredAliasesOfOneDeviceAreOneProxy(t *testing.T) {
 
 // TestDiscoveredProxiesAreBounded: the discovered set holds at most
 // MaxDiscoveredProxies devices; the rest are logged, not dialled.
-// R2-C2-bound-2003.
 func TestDiscoveredProxiesAreBounded(t *testing.T) {
 	const n = esphome.MaxDiscoveredProxies + 2
 	b := make(listBrowser, 0, n)

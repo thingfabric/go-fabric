@@ -54,11 +54,11 @@ func (o *lcOnOff) SetOnOff(_ context.Context, on bool) error {
 	return nil
 }
 
-// TestNativeSourceQuiesceDropsTheOwedSwitchOff holds R2-P6-fsm-1406: on
-// the hand-off path, a "with On/Off" ramp to the minimum arms a deadline
-// that switches the device off; MatterClose drops it, so no timer of the
-// server outlives it, and releases the device's notifier the source
-// subscribed to. A later ramp subscribes again: the server stays usable.
+// TestNativeSourceQuiesceDropsTheOwedSwitchOff: on the hand-off path, a
+// "with On/Off" ramp to the minimum arms a deadline that switches the
+// device off; MatterClose drops it, so no timer of the server outlives
+// it, and releases the device's notifier the source subscribed to. A
+// later ramp subscribes again: the server stays usable.
 func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	fc := clocktest.New(time.Unix(0, 0))
 	dev, oo := &lcRamp{}, &lcOnOff{}
@@ -117,10 +117,9 @@ func (l *lcLevel) CurrentLevel(context.Context) (uint8, bool) {
 	return uint8(l.level.Load()), true //nolint:gosec // a level
 }
 
-// TestObserveLevelKeepsTheNewestReading holds R2-P6-conc-1408: two
-// observers of CurrentLevel — the host's notifier and a command — read and
-// store as one step, so an older reading is never stored after a newer
-// one.
+// TestObserveLevelKeepsTheNewestReading: two observers of CurrentLevel —
+// the host's notifier and a command — read and store as one step, so an
+// older reading is never stored after a newer one.
 func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	src := &lcLevel{entered: make(chan struct{}), release: make(chan struct{})}
 	src.level.Store(10)
@@ -152,9 +151,9 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	}
 }
 
-// TestSupersededTransitionKeepsTheNewCoupling holds R2-P6-conc-1409: the
-// coupling a step of a replaced transition records does not overwrite the
-// one the newer command recorded.
+// TestSupersededTransitionKeepsTheNewCoupling: the coupling a step of a
+// replaced transition records does not overwrite the one the newer
+// command recorded.
 func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	oo := &lcOnOff{}
 	oo.on.Store(true)
@@ -198,9 +197,9 @@ func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
 	return nil
 }
 
-// TestSetAttributesAllOrNothingOverAPort holds R2-P6-api-1410: a set whose
-// OnLevel the port refuses leaves Options as it was — the set is all or
-// nothing, as its documentation says.
+// TestSetAttributesAllOrNothingOverAPort: a set whose OnLevel the port
+// refuses leaves Options as it was — the set is all or nothing, as its
+// documentation says.
 func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	port := &lcPort{}
 	s := mustServer(New(PortConfig{Source: port}))
@@ -218,11 +217,11 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	}
 }
 
-// TestRawPayloadKeepsTheDecoderStatus holds R2-P6-wire-1416 over the
-// definition's decoders of the four payloads, which replaced the
-// hand-written raw-payload ones: a field refused with a status of its own
-// answers that status (CONSTRAINT_ERROR for a value above the field's
-// width), never INVALID_COMMAND in its place.
+// TestRawPayloadKeepsTheDecoderStatus: the definition's decoders of the
+// four payloads, which replaced the hand-written raw-payload ones: a
+// field refused with a status of its own answers that status
+// (CONSTRAINT_ERROR for a value above the field's width), never
+// INVALID_COMMAND in its place.
 func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 	e := tlv.NewEncoder()
 	e.StartStruct(tlv.AnonymousTag())

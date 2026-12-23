@@ -366,9 +366,8 @@ type ThermostatServer struct {
 	// presetsBehind, guarded by persist, marks a pair memory holds that
 	// the PresetStore refused: a direct setpoint change ended the active
 	// preset in memory, or a reverted commit restored the presets in memory,
-	// and its save failed (decision 570). The next save of the pair
-	// clears it; a direct change that ends nothing saves the pair again
-	// while it is set (R3-store-3253).
+	// and its save failed. The next save of the pair clears it; a direct
+	// change that ends nothing saves the pair again while it is set.
 	presetsBehind bool
 	features      tdef.Feature
 	// suggestTime is the time TSUGGEST reads ([ThermostatConfig.SuggestionTime]).
@@ -962,13 +961,13 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 			// LTNE the attribute stays null whatever the host reports.
 			// Mirrors matter.js
 			// packages/node/src/behaviors/thermostat/ThermostatServer.ts:990-993
-			// at effbe2151 (W3-clua1-03).
+			// at effbe2151.
 			return nil, true
 		}
 		return *s.localTemp, true
 	case tdef.AttrLocalTemperatureCalibration:
-		// The stored form of an int8 attribute, as the veto hears it
-		// (R2-P6-api-1505); the field is int16 for the sums it takes part in.
+		// The stored form of an int8 attribute, as the veto hears it; the field
+		// is int16 for the sums it takes part in.
 		return int8(s.localTempCalib), true //nolint:gosec // an int8 per the definition and every setter
 	case tdef.AttrMinSetpointDeadBand:
 		return int8(s.setpoints.deadband / 10), true //nolint:gosec // an int8 configured, served with AUTO only
@@ -1593,7 +1592,7 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 // inbound setter stored meanwhile. When a setpoint the Sink was told, or
 // one the re-run moves, ends at another value than the Sink was told, the
 // server logs matter.thermostat.sink_companions_moved; should the re-run
-// not reconcile, next is stored (R4-conc-4251).
+// not reconcile, next is stored.
 func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next setpointState, set []datatype.AttributeID, what string) error {
 	moves := setpointDiff(cur, next)
 	if len(moves) == 0 {

@@ -142,7 +142,7 @@ func TestGroupCommandPayloadsMatchMatterJS(t *testing.T) {
 					t.Fatal(err)
 				}
 				// The request decodes into the generated type, whose
-				// nullable fields keep a null apart from a 0 (R2-P6-par-1013).
+				// nullable fields keep a null apart from a 0.
 				got, ok := decodeCommandFields(t, 0x003F, 0x00, f.BytesHex).(gkmdef.KeySetWriteRequest)
 				if !ok {
 					t.Fatalf("decoded %T, want the generated KeySetWriteRequest", got)

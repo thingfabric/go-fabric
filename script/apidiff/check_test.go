@@ -41,7 +41,7 @@ func TestParse(t *testing.T) {
 
 // TestSplitGenericReceiver: a generic receiver's type argument names a
 // package path of its own; the symbol's package is the one before the
-// receiver (review #811 Fable L5).
+// receiver.
 func TestSplitGenericReceiver(t *testing.T) {
 	c := split("./cluster/media.(*stateful[thingfabric.dev/go-fabric/cluster/spec/channel.State]).State", module)
 	if c.Package != "cluster/media" || c.Symbol != "stateful[thingfabric.dev/go-fabric/cluster/spec/channel.State].State" {
@@ -64,8 +64,7 @@ func TestSplitRoot(t *testing.T) {
 }
 
 // TestNestedModule: a nested module's changes are named by its package
-// names and, for a removed package, by the repository-relative path
-// (R2-P6-sup-2803).
+// names and, for a removed package, by the repository-relative path.
 func TestNestedModule(t *testing.T) {
 	esphome := target{Dir: "ble/esphome", Path: module + "/ble/esphome", Name: "esphome"}
 	out := "- DiscoverOptions: removed\n- ./esphometest.Proxy: removed\n- package " + module + "/ble/esphome/esphometest: removed\n"
@@ -122,7 +121,7 @@ func TestUnannounced(t *testing.T) {
 // TestUnreleasedFailsClosed: a base whose heading the changelog does not
 // carry — a nested module's tag taken for the root's, a mistyped -base —
 // is an error, not a read to the end of the file that counts every older
-// release's lines (R2-P6-sup-2801).
+// release's lines.
 func TestUnreleasedFailsClosed(t *testing.T) {
 	if _, err := unreleased("# no section\n", "v0.10.2"); err == nil {
 		t.Error("a changelog without [Unreleased] reads as announcing")
@@ -137,7 +136,7 @@ func TestUnreleasedFailsClosed(t *testing.T) {
 }
 
 // TestUnannouncedNeedsThePackage: a line that names another package's
-// symbol of the same name does not announce the break (R2-P6-sup-2802).
+// symbol of the same name does not announce the break.
 func TestUnannouncedNeedsThePackage(t *testing.T) {
 	changes := parse("- ./cluster/onoff.Options: removed\n", root)
 	if got := unannounced(changes, "- `node.Options` gains a field.\n"); len(got) != 1 {
@@ -159,7 +158,7 @@ func TestUnannouncedNeedsThePackage(t *testing.T) {
 
 // TestLastTagSkipsNestedTags: with a nested module's tag on the same
 // commit as the root's release, the root's base is still the v* tag, and a
-// nested module finds its own (R2-P6-sup-2801, R2-P6-sup-2803).
+// nested module finds its own.
 func TestLastTagSkipsNestedTags(t *testing.T) {
 	// Under a localised git a nested module without a tag still reads as
 	// none: lastTag matches git's English message, so output runs git in
@@ -227,10 +226,10 @@ func TestModulePath(t *testing.T) {
 	}
 }
 
-// TestUnannouncedNeedsTheRepositoryPathOfASharedName holds R2-C2-sup-2801:
-// where two public packages share a name, a line naming the other one's
-// symbol of the same name does not announce the break, and a method is
-// named with its package as well — Server.Close alone names no package.
+// TestUnannouncedNeedsTheRepositoryPathOfASharedName: where two public
+// packages share a name, a line naming the other one's symbol of the same
+// name does not announce the break, and a method is named with its package
+// as well — Server.Close alone names no package.
 func TestUnannouncedNeedsTheRepositoryPathOfASharedName(t *testing.T) {
 	shared := root
 	shared.Shared = map[string]bool{"onoff": true}
@@ -272,8 +271,8 @@ func TestSharedNames(t *testing.T) {
 }
 
 // TestPackageNamesOfTheModule: the module's own listing finds the names
-// the CHANGELOG qualifies by, the shared ones of the finding among them
-// (R2-C2-sup-2801), and none of the trees that are not public API.
+// the CHANGELOG qualifies by, the shared ones of the finding among
+// them, and none of the trees that are not public API.
 func TestPackageNamesOfTheModule(t *testing.T) {
 	t.Chdir(filepath.Join("..", ".."))
 	names, err := packageNames(root)

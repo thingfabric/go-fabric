@@ -29,13 +29,12 @@ func hooksAdmitDefinition() *spec.Cluster {
 
 // TestHostHandlersInvokeAdmitsTheRequestFirst: a self-held server's
 // command is held by the one request gate in front of every server
-// ([specserver.CheckRequest], decision 339): a request its definition refuses
-// answers the command's Refusal there, so neither the host's handler nor
-// the server's own logic runs; HostHandlers.Invoke itself is a local call
-// and does not validate (matter.js validates only the commands its
-// interaction layer invokes, ProtocolService.ts:340-343 at effbe2151).
-// Before decision 339 the gate sat in the removed Hooks.Invoke (review II,
-// DR5b-c2-06, R2-P6-api-1307).
+// ([specserver.CheckRequest]): a request its definition refuses answers the
+// command's Refusal there, so neither the host's handler nor the server's own
+// logic runs; HostHandlers.Invoke itself is a local call and does not
+// validate (matter.js validates only the commands its interaction layer
+// invokes, ProtocolService.ts:340-343 at effbe2151). Earlier the gate sat in
+// the removed Hooks.Invoke.
 func TestHostHandlersInvokeAdmitsTheRequestFirst(t *testing.T) {
 	t.Parallel()
 	def := hooksAdmitDefinition()

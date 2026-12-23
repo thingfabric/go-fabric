@@ -21,10 +21,10 @@ import (
 // (ControllerBehavior.ts:43-50 at effbe2151) that serves GroupKeyManagement
 // and sends through its own interface. matterjs-server composes its
 // controller so (packages/ws-controller/src/controller/ControllerNode.ts:33
-// at 0bd06f2). Until phase 37 the reference controller
-// ran a second node for it (BD-chip-ControllerCLI-OwnNode); now the
-// controller holds the key sets it writes to the members in its own
-// database and sends as RootNodeID through its own socket.
+// at 0bd06f2). Earlier the reference controller ran a second node for it
+// (BD-chip-ControllerCLI-OwnNode); now the controller holds the key sets it
+// writes to the members in its own database and sends as RootNodeID through
+// its own socket.
 
 // openGroups composes the manager and gives it the controller's socket,
 // or [Config.GroupTransport].
@@ -78,7 +78,7 @@ func (c *Controller) ensureFabricRow(ctx context.Context, st *store.Store) error
 		// (handshake.StoreResumption), and a resumption with one of them
 		// would hand the peer a session it takes for that node. They go
 		// with the take-over, as a node deletes a fabric's records when its
-		// identity on the fabric changes (review II, Fable P-4).
+		// identity on the fabric changes.
 		if err := st.RemoveResumptionsByFabric(ctx, idx); err != nil {
 			return err
 		}
@@ -110,16 +110,16 @@ func (c *Controller) SetGroupKey(ctx context.Context, keySet GroupKeySet, groupI
 	// Reload runs the groupcast observers synchronously, outside the
 	// closed gate: an observer that closes the controller, or calls a
 	// gated accessor while a Close waits for the gate, would otherwise
-	// wait for the read lock this call holds (review II, R2-P6-conc-2301).
-	// Close never closes the manager — it detaches its transport and lets
-	// it go — so reloading the one taken under the gate is harmless.
+	// wait for the read lock this call holds. Close never closes the
+	// manager — it detaches its transport and lets it go — so reloading the
+	// one taken under the gate is harmless.
 	return mgr.Reload(ctx, fabricIndex)
 }
 
 // writeGroupKey writes the key set and its mapping under the closed gate
 // and returns the group manager they are for. Close takes closeMu before
-// it lets the group manager go, so no write lands on a closed controller
-// (review II, R2-P1-ctl-06).
+// it lets the group manager go, so no write lands on a closed
+// controller.
 func (c *Controller) writeGroupKey(ctx context.Context, keySet GroupKeySet, groupID datatype.GroupID) (*Groups, datatype.FabricIndex, error) {
 	c.closeMu.RLock()
 	defer c.closeMu.RUnlock()

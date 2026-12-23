@@ -25,7 +25,7 @@ import (
 // A NOC command that finds a row an earlier rollback could not land
 // settles it at its entry; the fabric-removed hook of that settle runs
 // after nocMu is released, as the rule at nocMu says, so a host hook that
-// calls back into the server does not block (review II, R2-P6-conc-1003).
+// calls back into the server does not block.
 func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -76,8 +76,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 
 // A fail-safe that ends between AddTrustedRootCertificate's fail-safe
 // check and its store of the root waits for the command (nocMu) and then
-// clears the root: no root outlives the window that admitted it (review
-// II, R2-P6-conc-1005).
+// clears the root: no root outlives the window that admitted it.
 func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -120,10 +119,10 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 
 // UpdateFabricLabel without an accessing fabric answers UnsupportedAccess
 // on a direct call after an AddNOC: the fabric the last AddNOC installed
-// never stands in for the request's (review II, R2-P6-sec-1006). UpdateNOC
-// lost the same fallback; its own guards refuse a request without a fabric
-// before it (the CSR for an update needs one, and a session fabric 0 does
-// not match a fabric's fail-safe).
+// never stands in for the request's. UpdateNOC lost the same fallback; its
+// own guards refuse a request without a fabric before it (the CSR for an
+// update needs one, and a session fabric 0 does not match a fabric's
+// fail-safe).
 func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
@@ -183,8 +182,7 @@ func (s *removeFabricFailStore) RemoveFabric(ctx context.Context, fabricIndex da
 }
 
 // RemoveFabric answers InvalidFabricIndex only for a fabric the store does
-// not hold; a store failure on a fabric it holds is the command's FAILURE
-// (review II, R2-P6-err-1027).
+// not hold; a store failure on a fabric it holds is the command's FAILURE.
 func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -207,7 +205,7 @@ func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 }
 
 // A CSRRequest whose CSR build fails leaves no key pair behind it: the
-// pair it drew goes with the failure (review II, N4-coresec-2).
+// pair it drew goes with the failure.
 func TestCSRBuildFailureDropsTheDrawnKeyPair(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -226,7 +224,7 @@ func TestCSRBuildFailureDropsTheDrawnKeyPair(t *testing.T) {
 
 // The fail-safe's rollback removes a pending AddNOC row whatever fabric the
 // expiry names — 0 included, as for an AddNOC the expiry overtook before
-// it re-stamped the fail-safe (review II, R2-P6-fsm-1024).
+// it re-stamped the fail-safe.
 func TestFailSafeExpiryRollsBackThePendingRowWhateverFabricItNames(t *testing.T) {
 	t.Parallel()
 	for _, named := range []uint8{0, 1, 7} {

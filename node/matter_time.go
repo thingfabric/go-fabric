@@ -160,7 +160,7 @@ func (n *Node) watchMatterTime() {
 // unwatchMatterTime ends the watch: an adoption after it returned — a late
 // NTP answer after [Node.Stop] began — reaches no participant. An adoption
 // whose callback already runs is not waited for; it may reach the
-// participants once more while Stop goes on (review II, R2-P6-conc-2420).
+// participants once more while Stop goes on.
 func (n *Node) unwatchMatterTime() {
 	n.matterTime.mu.Lock()
 	unwatch := n.matterTime.unwatch

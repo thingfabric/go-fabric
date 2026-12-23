@@ -11,10 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
-// TestReusedRecordTakesTheNewScope is brief BV-1 §4's store fact: a source
-// that moves from scope A to scope B keeps its endpoint number, and its
-// record moves to B, so an owner that lists (or erases) B's numbers finds
-// it; absent from both scopes, it keeps its record (nothing is collected).
+// TestReusedRecordTakesTheNewScope: a source that moves from scope A to
+// scope B keeps its endpoint number, and its record moves to B, so an
+// owner that lists (or erases) B's numbers finds it; absent from both
+// scopes, it keeps its record (nothing is collected).
 func TestReusedRecordTakesTheNewScope(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

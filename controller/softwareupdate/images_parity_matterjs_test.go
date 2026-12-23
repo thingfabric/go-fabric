@@ -216,11 +216,11 @@ func TestImagesFindDeleteParity(t *testing.T) {
 	})
 }
 
-// TestImagesStoreValidatesFileParity (W4-ctlint-03): Store verifies the
-// whole file before it keeps it — a truncated image, or one whose payload
-// does not match the header's digest, is refused with ErrOTA and not
-// listed. Mirrors matter.js DclOtaUpdateService.ts:594-595 (#verifyUpdate
-// after the write, :409-445) with OtaImageReader.ts:65-110, :246-278.
+// TestImagesStoreValidatesFileParity: Store verifies the whole file
+// before it keeps it — a truncated image, or one whose payload does not
+// match the header's digest, is refused with ErrOTA and not listed.
+// Mirrors matter.js DclOtaUpdateService.ts:594-595 (#verifyUpdate after
+// the write, :409-445) with OtaImageReader.ts:65-110, :246-278.
 func TestImagesStoreValidatesFileParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -242,8 +242,8 @@ func TestImagesStoreValidatesFileParity(t *testing.T) {
 	}
 }
 
-// TestImagesFilenameCaseParity (W4-ctlint-08): a designator in upper case
-// is valid — matter.js's OTA_FILENAME_REGEX carries the `i` flag
+// TestImagesFilenameCaseParity: a designator in upper case is valid —
+// matter.js's OTA_FILENAME_REGEX carries the `i` flag
 // (DclOtaUpdateService.ts:61) — and its mode reads as the lower-case Mode.
 func TestImagesFilenameCaseParity(t *testing.T) {
 	t.Parallel()

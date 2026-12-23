@@ -32,10 +32,10 @@ func (s *icdListHoldA2) ListICDRegistrations(ctx context.Context) ([]store.ICDRe
 	return regs, err
 }
 
-// TestICDStartDoesNotUndoARegistration (review II, R4-conc-4056): a
-// RegisterClient served while Start loads the registrations is not
-// overwritten by Start's older list — Start loads and swaps under the
-// command lock, so the registration waits for it and then lands.
+// TestICDStartDoesNotUndoARegistration: a RegisterClient served while
+// Start loads the registrations is not overwritten by Start's older
+// list — Start loads and swaps under the command lock, so the
+// registration waits for it and then lands.
 func TestICDStartDoesNotUndoARegistration(t *testing.T) {
 	t.Parallel()
 	hs := &icdListHoldA2{Store: icdStore(t), held: make(chan struct{}), release: make(chan struct{})}

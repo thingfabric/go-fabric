@@ -8,7 +8,7 @@ import "context"
 // WithHostValues returns the context module work continues under after it
 // handed module to a host hook that may add values to it and hands back
 // host — a tracer's StartSpan, whose returned context carries the host's
-// span (concept v16 rule T2; contract.Tracer).
+// span (contract.Tracer).
 //
 // Of host only the values count. The cancellation and the deadline stay
 // module's (invariant I: cancellation flows from the module to the host
@@ -34,7 +34,7 @@ func WithHostValues(module, host context.Context) context.Context {
 	// The host's context is detached: its cancel state does not answer
 	// the standard library's own lookup (context.Cause reads the nearest
 	// cancelCtx through Value), so a host can no more replace the
-	// module's cancellation cause than its cancellation (review Fable F1).
+	// module's cancellation cause than its cancellation.
 	return hostValues{Context: module, host: context.WithoutCancel(host)}
 }
 

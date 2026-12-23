@@ -181,8 +181,7 @@ func (h *levelRecorder) requirements(msg string, level slog.Level, ep int64) []s
 // none of them as a warning — matter.js DeviceTypeConformanceService.ts:
 // 433-442 at effbe2151.
 // lightSource is an OnOffLight source serving no cluster of its own: the
-// assembler refuses a Spec with no Source, Measurement or PowerSource
-// (R2-C2-err-0453, decision 528).
+// assembler refuses a Spec with no Source, Measurement or PowerSource.
 type lightSource struct{}
 
 func (lightSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0100 }

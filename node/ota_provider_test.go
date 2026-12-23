@@ -300,9 +300,9 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	}
 }
 
-// TestOTAProviderStatusWithAHostManager (C-28): the node's status
-// listeners learn the statuses of a provider whose update attempts a
-// host's OTAUpdateManager owns — the provider observes what it reports
+// TestOTAProviderStatusWithAHostManager: the node's status listeners
+// learn the statuses of a provider whose update attempts a host's
+// OTAUpdateManager owns — the provider observes what it reports
 // (mattercore.OTAProviderConfig.OnAttemptStatus), whichever manager runs.
 func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	t.Parallel()

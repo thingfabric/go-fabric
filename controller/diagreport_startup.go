@@ -15,9 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// The controller's startup report (concept v14 §H row `startup`,
-// notes/reads/2026-12-14-fact-startup-report.md): one per New — its store,
-// its socket and the rest of its wiring — and one per self-test
+// The controller's startup report: one per New — its store, its socket and
+// the rest of its wiring — and one per self-test
 // ([Controller.DiagnoseStartup]). The database file is the host's
 // ([OpenDB]): a second process on it is refused there, before New, with
 // a [store.LockError].

@@ -35,6 +35,5 @@
 // node — is released each time the last entry naming the node goes: the
 // entries' Connect calls end, then its connection process stops; the peer
 // stays in the set, never closed, for another holder may use it, and a
-// later entry for the node is released the same way (ahead of matter.js;
-// review II, R2-P6-bound-2104, owner decision 221).
+// later entry for the node is released the same way (ahead of matter.js).
 package binding

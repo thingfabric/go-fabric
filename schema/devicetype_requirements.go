@@ -63,7 +63,7 @@ const (
 // handle, which the snapshot at the pin carries for no device type.
 // script/generate_matter_schema.go and
 // script/devicegen state every value of the snapshot as one of these
-// constants and fail on a value they do not know (#125).
+// constants and fail on a value they do not know.
 type DeviceClass string
 
 // Device classes.
@@ -82,7 +82,7 @@ const (
 // parity/schema.json carries it: "application", "endpoint" (an endpoint
 // utility) or "node" (a node utility). The generator states every value
 // of the snapshot as one of these constants and fails on a value it does
-// not know (#125).
+// not know.
 type ClusterClass string
 
 // Cluster classes.
@@ -189,8 +189,8 @@ type DeviceTypeDefinition struct {
 
 // DeviceTypeDefinitionOf returns the snapshot's definition of a device
 // type, or (nil, false) when the snapshot has none. The definition is the
-// caller's own deep copy: a change to it does not reach the module's table
-// (review II, R2-P6-api-1316).
+// caller's own deep copy: a change to it does not reach the module's
+// table.
 //
 // Mirrors matter.js ModelLookups.deviceTypeOf (packages/model/src/logic/
 // device-types/ModelLookups.ts).

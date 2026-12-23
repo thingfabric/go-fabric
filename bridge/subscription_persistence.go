@@ -84,9 +84,9 @@ type resumptionState struct {
 	// least recently saved first, while rowsKnown: from a run that began
 	// on an emptied store every row is one this bridge saved, so the
 	// per-save bound and the re-establishment's order check read these
-	// keys instead of loading and decoding every row (review II,
-	// R2-C2-bound-0501). A store write that fails, or another store, makes
-	// them unknown until the next run; the load-based path serves then.
+	// keys instead of loading and decoding every row. A store write that
+	// fails, or another store, makes them unknown until the next run; the
+	// load-based path serves then.
 	rows      []persistedRow
 	rowsKnown bool
 
@@ -354,19 +354,17 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 }
 
 // boundPersistedSubscriptionsLocked keeps the persisted rows of rec's
-// fabric bounded once rec was saved (review II, R2-P6-bound-0502; owner
-// decision 134). A row outlives its subscription when the subscription
-// closes with its session, so without a bound each subscribe and
-// session loss would add one, and the next start loads and dials them all. Two rules, ahead of matter.js, whose
-// SubscriptionsServer keeps such an entry as long (verify A of review II):
+// fabric bounded once rec was saved. A row outlives its subscription when the subscription closes with its
+// session, so without a bound each subscribe and session loss would add one, and the next start loads and dials
+// them all. Two rules, ahead of matter.js, whose SubscriptionsServer keeps such an entry as long:
 //
 //   - a peer that subscribes with KeepSubscriptions=false gives up its
 //     former subscriptions: its rows whose subscription is not live go;
-//   - a fabric keeps at most quota rows, the manager's subscription quota
-//     (owner decision 175): beyond it the oldest whose
-//     subscription is not live go first, in the store's order, the least
-//     recently saved first (store.ServerSubscriptions). A live
-//     subscription's row is never dropped.
+//   - a fabric keeps at most quota rows, the manager's subscription
+//     quota: beyond it the oldest whose subscription is not live go
+//     first, in the store's order, the least recently saved first
+//     (store.ServerSubscriptions). A live subscription's row is never
+//     dropped.
 //
 // Runs under resumption.storeMu, as the save before it.
 func (b *Bridge) boundPersistedSubscriptionsLocked(ctx context.Context, m *subscription.Manager, rec subscription.PeerSubscription, keepSubscriptions bool, quota int) {
@@ -449,8 +447,7 @@ func (b *Bridge) persistedRowsLocked(ctx context.Context, st SubscriptionStore) 
 // would reverse a peer's subscriptions and the next one's newest-first
 // walk would try the oldest first. Nothing is written when the order
 // already holds. Mirrors matter.js SubscriptionsServer.#restoreCreationOrder
-// (SubscriptionsServer.ts:193-204, called at :371, at effbe2151); review
-// II, R2-P2-sess-01.
+// (SubscriptionsServer.ts:193-204, called at :371, at effbe2151);
 //
 // ctx is the caller's; the store calls outlive its cancellation, as
 // persistSubscription's do, bounded by subscriptionStoreTimeout. It runs
@@ -485,7 +482,7 @@ func (b *Bridge) restoreCreationOrder(ctx context.Context, former []subscription
 	defer cancel()
 	if b.resumption.rowsKnown {
 		// The order check needs only the keys; the payloads are loaded
-		// when the order does not hold (review II, R2-C2-bound-0501).
+		// when the order does not hold.
 		known := b.resumption.rows
 		sorted := slices.IsSortedFunc(known, func(x, y persistedRow) int {
 			return cmp.Compare(orderOf(x.subscriptionID), orderOf(y.subscriptionID))

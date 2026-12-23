@@ -74,7 +74,7 @@ func jsRound(v float64) int { return floorInt(v + 0.5) }
 // (§11.2.8.13.2): the target cut down to the shape and size of the source,
 // since a camera scales down but not up. A target with a width only leaves the
 // height to the shape. No side comes out as 0; for a source that states a side
-// of 0 it is 1, which the camera refuses (review II, R2-P6-doc-2252).
+// of 0 it is 1, which the camera refuses.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:55-71
 // at 0bd06f2.

@@ -25,8 +25,7 @@ import (
 // row the responder wrote (no session parameters) is the client's record
 // too — matter.js keeps one record per peer for both roles
 // (SessionManager.ts:263, :988-1000; CaseClient.ts:128, :379;
-// CaseServer.ts:117, :226, :367 at effbe2151; review II, R2-P5-port-06,
-// F-db021da0-19).
+// CaseServer.ts:117, :226, :367 at effbe2151).
 func TestStoreResumptionOneRecordForBothRoles(t *testing.T) {
 	t.Parallel()
 	st := memstore.New()
@@ -58,7 +57,7 @@ func TestStoreResumptionOneRecordForBothRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The responder reads the client's record by id; the store holds its
-	// role, which keeps it out of the per-fabric cap (R2-P7-sec-01).
+	// role, which keeps it out of the per-fabric cap.
 	row, err := st.GetResumptionByID(context.Background(), written.ResumptionID)
 	if err != nil || row.FabricIndex != fi || row.PeerNodeID != 0xABCD || row.SessionParameters != params || !slices.Equal(row.CASEAuthTags, written.CaseAuthenticatedTags) || !row.Initiator {
 		t.Fatalf("store row %+v, %v", row, err)
@@ -133,8 +132,8 @@ func (*unopenedResumption) GetResumptionByID(context.Context, []byte) (store.Res
 }
 
 // TestStoreResumptionLookupReportsAStoreError: a lookup the store cannot
-// answer returns the store's error, not "no record" (review wave B, #7);
-// a missing record is found false with no error.
+// answer returns the store's error, not "no record"; a missing record is
+// found false with no error.
 func TestStoreResumptionLookupReportsAStoreError(t *testing.T) {
 	t.Parallel()
 	peer := exchange.PeerAddress{FabricIndex: 1, NodeID: 0xABCD}

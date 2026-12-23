@@ -23,9 +23,9 @@ import (
 // (<cluster>def.<Command>Request) every server takes as its one form —
 // one decoder, from one source (ADR 0026 principle 3), the cluster/core
 // servers of the commissioning, security, group and scene clusters
-// included (O6; ScenesManagement's AddScene too since the review of PR A,
-// R4). The fields of a command no definition decodes reach the server as a map
-// by context tag ([wire.DecodeGenericTagMap]).
+// included (ScenesManagement's AddScene too). The fields of a command no
+// definition decodes reach the server as a map by context tag
+// ([wire.DecodeGenericTagMap]).
 //
 // Decode failures wrap with the cluster / command identifier so operator
 // triage stays specific.

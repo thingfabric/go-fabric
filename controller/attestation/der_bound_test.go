@@ -21,13 +21,12 @@ func nestedSequences(depth int) []byte {
 	return b
 }
 
-// TestDERIsBounded holds review C #87 on the attestation path: the package
-// decodes through internal/der's bounded decoder, so a Certification
-// Declaration or a certificate nested one level deeper than
-// der.DefaultMaxDepth is refused before the walk reads it — the
-// encoding/asn1 reading before recursed without a bound — and so is a body
-// that names more nodes than the budget. A nesting within the bound still
-// decodes.
+// TestDERIsBounded, on the attestation path: the package decodes through
+// internal/der's bounded decoder, so a Certification Declaration or a
+// certificate nested one level deeper than der.DefaultMaxDepth is refused
+// before the walk reads it — the encoding/asn1 reading before recursed
+// without a bound — and so is a body that names more nodes than the
+// budget. A nesting within the bound still decodes.
 func TestDERIsBounded(t *testing.T) {
 	t.Parallel()
 	if _, err := decodeDER(nestedSequences(der.DefaultMaxDepth)); err != nil {

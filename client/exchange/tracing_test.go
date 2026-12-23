@@ -30,10 +30,10 @@ func oneMRPSpan(t *testing.T, rec *tracetest.Recorder) tracetest.Record {
 	return spans[0]
 }
 
-// TestMRPSendSpanRetransmitThenAck (concept v16 §E, B10): a reliable send
-// retransmitted once and then acknowledged is one matter.mrp.send span,
-// a child of the caller's, with one retransmit event, one retransmission,
-// the message counter and the exchange's ids, and no failure.
+// TestMRPSendSpanRetransmitThenAck: a reliable send retransmitted once
+// and then acknowledged is one matter.mrp.send span, a child of the
+// caller's, with one retransmit event, one retransmission, the message
+// counter and the exchange's ids, and no failure.
 func TestMRPSendSpanRetransmitThenAck(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)
@@ -80,8 +80,8 @@ func TestMRPSendSpanRetransmitThenAck(t *testing.T) {
 	}
 }
 
-// TestMRPSendSpanGiveUp (concept v16 §E): a reliable send the peer never
-// acknowledges within the MRP budget fails its span with the send's
+// TestMRPSendSpanGiveUp: a reliable send the peer never acknowledges
+// within the MRP budget fails its span with the send's
 // PeerUnresponsiveError, a retransmit event per retransmission.
 func TestMRPSendSpanGiveUp(t *testing.T) {
 	t.Parallel()
@@ -118,9 +118,9 @@ func TestMRPSendSpanGiveUp(t *testing.T) {
 	})
 }
 
-// TestMRPSendSpanOnlyReliable (concept v16 B10): a send without an
-// acknowledgement — SuppressAck or DisableMRP — begins no span; a send
-// on a closed exchange begins one and fails it with the send's error.
+// TestMRPSendSpanOnlyReliable: a send without an acknowledgement —
+// SuppressAck or DisableMRP — begins no span; a send on a closed
+// exchange begins one and fails it with the send's error.
 func TestMRPSendSpanOnlyReliable(t *testing.T) {
 	t.Parallel()
 	rec := tracetest.New(t)

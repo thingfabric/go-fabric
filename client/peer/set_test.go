@@ -280,12 +280,11 @@ func TestCloseDeleteAndDisconnect(t *testing.T) {
 	})
 }
 
-// TestInitiateConnectionWithLiveSession (W4-ctlnet-04): a connection
-// requested while the peer already holds a live session — one a process
-// adopted after the caller looked — completes at once and starts no
-// second process (no second CASE handshake). Mirrors matter.js
-// Peer.ts:429-453, which checks newestSession() and starts the process in
-// one turn of the event loop.
+// TestInitiateConnectionWithLiveSession: a connection requested while the
+// peer already holds a live session — one a process adopted after the
+// caller looked — completes at once and starts no second process (no
+// second CASE handshake). Mirrors matter.js Peer.ts:429-453, which checks
+// newestSession() and starts the process in one turn of the event loop.
 func TestInitiateConnectionWithLiveSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -303,10 +302,10 @@ func TestInitiateConnectionWithLiveSession(t *testing.T) {
 	})
 }
 
-// TestCloseSweepsSessionsAfterWorkers (W4-ctlnet-05): a CASE session an
-// attempt registers while Close runs — after Close's first sweep, before
-// the workers are done — is closed too, not left owned by nobody. Mirrors
-// the close order of matter.js Peer.close (Peer.ts:537-556).
+// TestCloseSweepsSessionsAfterWorkers: a CASE session an attempt
+// registers while Close runs — after Close's first sweep, before the
+// workers are done — is closed too, not left owned by nobody. Mirrors the
+// close order of matter.js Peer.close (Peer.ts:537-556).
 func TestCloseSweepsSessionsAfterWorkers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

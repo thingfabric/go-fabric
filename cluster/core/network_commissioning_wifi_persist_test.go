@@ -180,10 +180,10 @@ func TestWiFiNetworkCommissioningStoredValueRules(t *testing.T) {
 	}
 }
 
-// TestWiFiPrepareCommitAheadOfTheCommit pins review II R2-P2-store-01:
-// PrepareCommit writes the staged list before the fabric's commit and
-// leaves the list in force alone; its restore, for a fabric commit that
-// failed, writes the committed list back; after a commit that landed,
+// TestWiFiPrepareCommitAheadOfTheCommit: PrepareCommit writes the
+// staged list before the fabric's commit and leaves the list in force
+// alone; its restore, for a fabric commit that failed, writes the
+// committed list back; after a commit that landed,
 // OnCommissioningComplete commits the stored list in memory.
 func TestWiFiPrepareCommitAheadOfTheCommit(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

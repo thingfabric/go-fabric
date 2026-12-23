@@ -197,14 +197,14 @@ type Driver struct {
 	// next join and at Close while wpa_supplicant still lists them; joined
 	// (mu) is the network of the last join that ended in Success, the one
 	// a later Success leaves behind even when its CurrentNetwork read
-	// fails (review II, R2-P6-store-2021).
+	// fails.
 	owed   map[dbus.ObjectPath]struct{}
 	joined dbus.ObjectPath
 	// unsettled (mu), when not nil, is the Networks listed before an
 	// AddNetwork that ended without wpa_supplicant's answer and whose
-	// settling read failed (review II, R4-err-4351): sweep diffs Networks
-	// against it before the next join and at Close; a path AddNetwork
-	// hands the driver meanwhile is added to it.
+	// settling read failed: sweep diffs Networks against it before the next
+	// join and at Close; a path AddNetwork hands the driver meanwhile is
+	// added to it.
 	unsettled []dbus.ObjectPath
 
 	closed    chan struct{}
@@ -229,9 +229,8 @@ type scanWaiter struct {
 // loop appends to states and never waits on the join: a join in a bus call
 // of its own (a property read, a re-select) does not hold the loop, so the
 // loop keeps reading the bus — its signal channel stays short, which the
-// hand-over's drain by length relies on ([Driver.run]; core2 item 4,
-// R2-P1-drv-06). The queue lives as long as one join, which its timeout
-// bounds.
+// hand-over's drain by length relies on ([Driver.run]). The queue lives as
+// long as one join, which its timeout bounds.
 type attempt struct {
 	mu     sync.Mutex
 	states []string
@@ -706,8 +705,7 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // and a join that does not removes the network it added
 // ([Driver.removeAdded]) and selects the kept
 // one again ([Driver.restore]), so a failed join leaves wpa_supplicant on
-// the network it was on (review II, R2-P3-net-01). The network's
-// arguments are [networkArgs]'s. The committed network is not saved into
+// the network it was on. The network's arguments are [networkArgs]'s. The committed network is not saved into
 // wpa_supplicant's configuration (no SaveConfig): the node's store keeps
 // it and the cluster rejoins it.
 func (d *Driver) ConnectNetwork(ctx context.Context, ssid, credentials []byte) (status uint8, debugText string, errorValue int32) {
@@ -932,15 +930,14 @@ func (d *Driver) removePrevious(ctx context.Context, prev dbus.ObjectPath) {
 // ConnectNetwork before the State walk. prev is the interface's
 // CurrentNetwork, kept until the join has ended ("" when none); when
 // that read fails, the network the driver joined last while wpa_supplicant
-// still lists it, so a failed join selects it again (review II,
-// R4-fsm-4354). A
-// non-empty debugText is the failure; then the driver holds no network of
-// this join: an AddNetwork that ended without wpa_supplicant's answer is
-// settled by [Driver.settleUnanswered], and one whose settlement could
-// not tell its network apart — the read of the interface's Networks before
-// it stalled or failed — is not sent. A wpa_supplicant that answers it
-// serves no Networks property (errUnknownProperty) gets the AddNetwork
-// all the same, unsettled when it goes unanswered (decision 637).
+// still lists it, so a failed join selects it again. A non-empty debugText
+// is the failure; then the driver holds no network of this join: an
+// AddNetwork that ended without wpa_supplicant's answer is settled by
+// [Driver.settleUnanswered], and one whose settlement could not tell its
+// network apart — the read of the interface's Networks before it stalled
+// or failed — is not sent. A wpa_supplicant that answers it serves no
+// Networks property (errUnknownProperty) gets the AddNetwork all the same,
+// unsettled when it goes unanswered.
 func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidAttr slog.Attr) (network, prev dbus.ObjectPath, debugText string) {
 	args, refusal := networkArgs(ssid, credentials)
 	if refusal != "" {
@@ -962,10 +959,10 @@ func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidA
 	// The networks listed before the call, to tell the one an unanswered
 	// AddNetwork may have added. When the read stalls or fails such a
 	// network could not be told apart, so the join fails here and the
-	// credential is not sent (review II, R4-err-4351, decision 625). A
-	// wpa_supplicant that answers it has no such property — chip's mock —
-	// is joined without the list, as before decision 625: before stays nil
-	// and an unanswered AddNetwork cannot be settled (decision 637).
+	// credential is not sent. A wpa_supplicant that answers it has no such
+	// property — chip's mock — is joined without the list, as if the list
+	// were not asked: before stays nil and an unanswered AddNetwork cannot
+	// be settled.
 	var before []dbus.ObjectPath
 	v, err := d.property(ctx, "Networks")
 	switch {
@@ -1006,7 +1003,7 @@ func (d *Driver) addNetwork(ctx context.Context, ssid, credentials []byte, ssidA
 	}
 	// A path wpa_supplicant hands out now is this join's network, not one
 	// owed from before: a removal that failed by its answer may have been
-	// carried out, and the path numbered anew (review II, R2-P6-store-2021).
+	// carried out, and the path numbered anew.
 	d.mu.Lock()
 	delete(d.owed, network)
 	if d.unsettled != nil {
@@ -1045,7 +1042,7 @@ const errNoReply = "org.freedesktop.DBus.Error.NoReply"
 // (matter/testing/linux/wifi.py at connectedhomeip 6170af84, on
 // python-sdbus 0.14.3 in the CHIP harness image) answers a Get of the
 // interface's Networks with — it declares no such property —, measured
-// over dbus-send in that image (decision 637).
+// over dbus-send in that image.
 const errUnknownProperty = "org.freedesktop.DBus.Error.UnknownProperty"
 
 // unknownProperty reports whether err is the service's answer that it
@@ -1064,18 +1061,18 @@ func unknownProperty(err error) bool {
 }
 
 // settleUnanswered handles an AddNetwork that ended without
-// wpa_supplicant's answer (review II, R4-err-4351): wpa_supplicant may
-// have carried it out, and the network it added — with the credential —
-// has a path the driver was never handed. Every path the interface's
-// Networks lists now and did not list in before is owed and swept at once
-// (and, while its removal fails, before the next join and at Close), so
-// the credential stays in the node's store only. The read runs on a
-// context of its own bounded by removeTimeout, as the join's may have
-// ended. When it fails (wpa_supplicant stalled), before is kept as
-// unsettled and sweep diffs against it before the next join and at Close
-// — an earlier unsettled list is kept, being the older. before is nil
-// only when wpa_supplicant serves no Networks property (decision 637):
-// then nothing can be told apart and nothing is owed, which is logged.
+// wpa_supplicant's answer: wpa_supplicant may have carried it out, and
+// the network it added — with the credential — has a path the driver was
+// never handed. Every path the interface's Networks lists now and did not
+// list in before is owed and swept at once (and, while its removal fails,
+// before the next join and at Close), so the credential stays in the
+// node's store only. The read runs on a context of its own bounded by
+// removeTimeout, as the join's may have ended. When it fails
+// (wpa_supplicant stalled), before is kept as unsettled and sweep diffs
+// against it before the next join and at Close — an earlier unsettled
+// list is kept, being the older. before is nil only when wpa_supplicant
+// serves no Networks property: then nothing can be told apart and nothing
+// is owed, which is logged.
 func (d *Driver) settleUnanswered(ctx context.Context, before []dbus.ObjectPath) {
 	if before == nil {
 		d.log.Warn("wpasupplicant: cannot tell whether the unanswered network was added", slog.String("reason", "wpa_supplicant serves no Networks property"))
@@ -1129,8 +1126,7 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 			case <-d.closed:
 				return statusUnknown, "the driver is closed", 0
 			case <-d.loopDone:
-				// The bus connection is gone: no State change will come
-				// (review II, R2-P6-fsm-2019).
+				// The bus connection is gone: no State change will come.
 				return statusUnknown, debugBusGone, 0
 			case <-a.more:
 			}

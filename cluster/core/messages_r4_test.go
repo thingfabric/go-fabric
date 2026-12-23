@@ -76,8 +76,7 @@ func isQueued(m *Messages, id []byte) bool {
 // TestMessagesRepresentWaitsForAVisibleCancel: a fabric's cancel of its
 // queued id is at the presenter (the display is down) when the same fabric
 // presents the id again: the present waits for the cancel, so it is shown
-// and queued after it, and the queue and the display agree (review II,
-// R4-conc-4101).
+// and queued after it, and the queue and the display agree.
 func TestMessagesRepresentWaitsForAVisibleCancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newR4DisplayPresenter()
@@ -120,8 +119,8 @@ func TestMessagesRepresentWaitsForAVisibleCancel(t *testing.T) {
 
 // TestMessagesRemoveFabricTakesItsMessagesDown: a removed fabric's queued
 // messages, presented or not, are taken down at the presenter, each once;
-// another fabric's stays (review II, R4-fsm-4103, decision 598). The
-// take-down runs after the drop (decision 624): the bubble waits for it.
+// another fabric's stays. The take-down runs after the drop: the bubble
+// waits for it.
 func TestMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 	synctest.Test(t, testMessagesRemoveFabricTakesItsMessagesDown)
 }
@@ -170,7 +169,7 @@ func testMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 // TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned: while the
 // removal's cancel of an id is at the presenter, another fabric's present
 // of that id is refused, so the cancel never takes that fabric's display
-// down (as takeDown, R2-P6-sec-1201 rounds 2, 4).
+// down (as takeDown).
 func TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newR4DisplayPresenter()
@@ -194,7 +193,7 @@ func TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned(t *testing.T) {
 		if err := <-dropDone; err != nil {
 			t.Fatalf("drop: %v", err)
 		}
-		synctest.Wait() // the take-down runs after the drop (decision 624)
+		synctest.Wait() // the take-down runs after the drop
 		if err == nil {
 			t.Error("another fabric's present of the id answered SUCCESS while the removal's cancel ran")
 		}
@@ -209,8 +208,7 @@ func TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned(t *testing.T) {
 // CancelMessage blocks delays neither RemoveFabric nor MatterDropFabric,
 // so the fabric's teardown and the NOCResponse do not wait for the host's
 // display; the id stays held against another fabric until the cancel
-// returned, and the cancel still runs once (review II, R4-fsm-4103,
-// fable-diff-h2.md N1, decision 624).
+// returned, and the cancel still runs once.
 func TestMessagesRemoveFabricDoesNotWaitForThePresenter(t *testing.T) {
 	for _, via := range []string{"MatterDropFabric", "RemoveFabric"} {
 		t.Run(via, func(t *testing.T) {

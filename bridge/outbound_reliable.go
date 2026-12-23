@@ -89,9 +89,8 @@ type outboundKey struct {
 type outboundMessage struct {
 	// exchange is the exchange the message went out on. Exchange ids are the
 	// initiator's, so one this node opened and one the peer opened that share
-	// an id are two exchanges (review II, phase 7, R2-P7-req-03). On the
-	// unsecured session, id 0, the initiator's node id takes the place of the
-	// role ([HandshakeKey]).
+	// an id are two exchanges. On the unsecured session, id 0, the
+	// initiator's node id takes the place of the role ([HandshakeKey]).
 	exchange  mrp.ExchangeKey
 	initiator datatype.NodeID
 	counter   datatype.MessageCounter
@@ -352,9 +351,9 @@ func (t *outboundReliableTracker) dropLocked(p *outboundEntry) {
 // earlier one does, track refuses m with [errExchangeAwaitsAck], tracking
 // nothing, and the caller does not send it. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:715-719 at effbe2151
-// (a send while #sentMessageToAck is set throws; review II, hs 4b). A handshake
-// message is never refused. At its session's bound the message tracked first
-// loses its place ([secureExchangeLimit], [unsecuredEntryLimit]).
+// (a send while #sentMessageToAck is set throws). A handshake message is never
+// refused. At its session's bound the message tracked first loses its place
+// ([secureExchangeLimit], [unsecuredEntryLimit]).
 func (t *outboundReliableTracker) track(m outboundMessage, now time.Time) error {
 	m.datagram = slices.Clone(m.datagram)
 	sid := m.exchange.SessionID
@@ -510,11 +509,10 @@ func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) 
 // packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151; chip
 // src/protocols/secure_channel/PairingSession.cpp:175-189 at 043d5633).
 //
-// The rule is this module's own (review II, owner decision 23): a message
-// on the unsecured session is always sent and always tracked, and when the
-// table is full the entry tracked first loses its place. That entry's
-// datagram went out when it was tracked; it loses its retransmissions and
-// nothing else.
+// The rule is this module's own: a message on the unsecured session is
+// always sent and always tracked, and when the table is full the entry
+// tracked first loses its place. That entry's datagram went out when it
+// was tracked; it loses its retransmissions and nothing else.
 //
 // What a flood then costs: retransmissions. A peer that sends
 // unsecuredEntryLimit handshake messages between a legitimate handshake's
@@ -546,8 +544,7 @@ func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) 
 // (src/lib/support/Pool.h:609-616,
 // src/platform/Linux/SystemPlatformConfig.h:41). Refusing the newest
 // message is what this module did first and gave up: any node on the link
-// could then stop every handshake with sixteen Sigma1 a minute (review II,
-// R2-P0-rv-A01).
+// could then stop every handshake with sixteen Sigma1 a minute.
 const unsecuredEntryLimit = 16
 
 // unsecuredEntryLifetime is how long a message on the unsecured session may
@@ -562,10 +559,9 @@ const unsecuredEntryLimit = 16
 // [handshakePeerTimingOf]); a CASE reply the table evicted, whose
 // handshake's record then ends at a deadline counted from this lifetime
 // ([Bridge.sigma1BeganHandshake], [Bridge.sigma3Handled]); and a reply a
-// failing message left unacknowledged (owner decision 173). The value is [pasePairingTimeout]'s — matter.js's
-// PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:35
-// at effbe2151) — applied to every message of the unsecured session; the
-// rule itself is this module's own.
+// failing message left unacknowledged. The value is [pasePairingTimeout]'s — matter.js's PASE_PAIRING_TIMEOUT
+// (packages/protocol/src/session/pase/PaseServer.ts:35 at effbe2151) — applied to every message of the
+// unsecured session; the rule itself is this module's own.
 const unsecuredEntryLifetime = 60 * time.Second
 
 // secureExchangeLimit bounds the exchanges of one secure session that have
@@ -577,7 +573,7 @@ const unsecuredEntryLifetime = 60 * time.Second
 // ([unsecuredEntryLimit]). Without it a peer that holds a session and
 // never acknowledges adds an entry per request, each paced by the
 // intervals it stated (up to a uint32 of milliseconds), for as long as the
-// session lives, in memory of the whole node (review II, R2-P6-bound-0303).
+// session lives, in memory of the whole node.
 //
 // The number is matter.js's: at most 30 non-closed exchanges per secure
 // session, the least recently active closed beyond it
@@ -754,10 +750,9 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // and :241-246 at 043d5633, `Abort` → `DoClose(true)` →
 // `ClearRetransTable(this)`). A handshake that fails on a message does not
 // call it: what it sent goes on being retransmitted
-// ([Bridge.sendHandshakeFailureReport], owner decision 173). At a
-// timeout the references differ. matter.js's PASE pairing timer closes the
-// exchange with a TimeoutError, and a close with a cause stops the
-// retransmission timer at once
+// ([Bridge.sendHandshakeFailureReport]). At a timeout the references differ.
+// matter.js's PASE pairing timer closes the exchange with a TimeoutError, and a
+// close with a cause stops the retransmission timer at once
 // (packages/protocol/src/session/pase/PaseServer.ts:129-138;
 // packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1229 at
 // effbe2151); a pairing that fails on a message is closed without a cause
@@ -815,8 +810,7 @@ func (t *outboundReliableTracker) tracksUnsecuredBy(hk HandshakeKey, end time.Ti
 // belong to handshakes, which end on their own clock. matter.js stops
 // retransmitting when the send fails with SessionClosedError
 // (MessageExchange.ts:1030-1036 at effbe2151, the lines
-// [outboundReliableTracker.Tick] cites); review II,
-// R2-P2-sess-06.
+// [outboundReliableTracker.Tick] cites);
 func (t *outboundReliableTracker) DropSession(sessionID datatype.SessionID) int {
 	if t == nil || sessionID == 0 {
 		return 0
@@ -842,8 +836,7 @@ func (t *outboundReliableTracker) DropSession(sessionID datatype.SessionID) int 
 // answer to a retransmission — nothing at all. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:534-555 at effbe2151:
 // the acknowledgement is evaluated inside the exchange only, against the
-// one message it sent that still awaits its acknowledgement (review II,
-// phase 7, decision 278).
+// one message it sent that still awaits its acknowledgement.
 func (t *outboundReliableTracker) AckOnExchange(exchange mrp.ExchangeKey, acked datatype.MessageCounter) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -34,10 +34,9 @@ import (
 
 // The kit's servers that run on a host port the cluster's declaration
 // carries: without the port the cluster keeps the generated server, as
-// before; with it the module's server is the default (brief BU, the ports
-// brief BX1 listed). Their configuration attributes (a fan's
-// FanModeSequence, a mode cluster's SupportedModes) come from the
-// declaration's Initial.
+// before; with it the module's server is the default. Their configuration
+// attributes (a fan's FanModeSequence, a mode cluster's SupportedModes)
+// come from the declaration's Initial.
 
 // errNoPort: the declaration carries no port for a server that needs one.
 var errNoPort = errors.New("device: the declaration carries no host port for the cluster's server")
@@ -136,7 +135,7 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 	}
 	// A selection the server refuses fails as the held server's does
 	// (newLevelControlServer): with [ErrSelectionNotServed], the identity
-	// the kit documents for it (review PR 2, C-5).
+	// the kit documents for it.
 	srv, err := levelcontrol.New(cfg)
 	if errors.Is(err, levelcontrol.ErrFeatures) {
 		return nil, notServed(err)
@@ -191,7 +190,7 @@ func nativeSource(b defaultBuild, ramp lvldef.NativeRamp) *levelcontrol.NativeSo
 }
 
 // modePort is a ModeBase derivation's declared ModeChanger, answering
-// with the derivation's own generated ModeChangeStatus S (#47).
+// with the derivation's own generated ModeChangeStatus S.
 type modePort[S ~uint8] interface {
 	ChangeToMode(ctx context.Context, newMode uint8) (status S, text string, err error)
 }
@@ -286,7 +285,7 @@ func consume(initial map[datatype.AttributeID]any, attrID datatype.AttributeID) 
 // consumeMax is [consume] for a value at most limit. A value it does not
 // take — another kind, a negative one, one above limit — stays in initial,
 // so the definition's check (applyInitial, spec SetAttributes) refuses it
-// rather than the device dropping it unseen (R2-P6-err-2506).
+// rather than the device dropping it unseen.
 func consumeMax(initial map[datatype.AttributeID]any, attrID datatype.AttributeID, limit uint64) (uint64, bool) {
 	v, ok := initial[attrID]
 	if !ok {

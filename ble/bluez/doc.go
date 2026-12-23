@@ -58,7 +58,7 @@ import (
 
 // The adapter, the sentinels and the error type are declared here, without
 // a build tag, so code that names them builds on every platform; only the
-// constructors' bodies are Linux's (review #158).
+// constructors' bodies are Linux's.
 
 // DefaultAdapter is the adapter NewCentral and NewPeripheral use for an
 // empty name.

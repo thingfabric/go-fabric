@@ -7,10 +7,10 @@
 // files — the DER certificates, the SOURCE manifest and the vendor list —
 // in the form controller/dcl/snapshot loads.
 //
-// It is module-internal (review finding #175): refreshing the committed
-// snapshot is the maintainer's review step, not an embedder's operation;
-// an embedder reads the snapshot through controller/dcl/snapshot and asks
-// the ledger through package dcl.
+// It is module-internal: refreshing the committed snapshot is the
+// maintainer's review step, not an embedder's operation; an embedder
+// reads the snapshot through controller/dcl/snapshot and asks the ledger
+// through package dcl.
 package dclfetch
 
 import (

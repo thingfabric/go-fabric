@@ -21,7 +21,7 @@ type TimeFormatLocalizationConfig struct {
 	// HourFormat is the hour format the node starts with: the host's
 	// detected one, or the one it persisted. Required: nil is refused
 	// with [ErrLocalizationConfig] — matter.js takes its detected hour
-	// format there, and detection is the host's (decision 358).
+	// format there, and detection is the host's.
 	HourFormat *tfldef.HourFormatEnum
 	// ActiveCalendarType is the calendar the node starts with: the
 	// host's detected one, or the one it persisted. nil is unset: the
@@ -60,8 +60,7 @@ type TimeFormatLocalizationConfig struct {
 // detected values are the host's here — matter.js's detectedHourFormat /
 // detectedCalendarType getters are override points (:44-96) — and arrive
 // as HourFormat and ActiveCalendarType. These rules depart, on the
-// principle of LocalizationConfiguration's (decisions 289, 296, 358, 359;
-// notes/parity/by_design.md
+// principle of LocalizationConfiguration's (notes/parity/by_design.md
 // BD-Matter-Localization-ConfiguredStartValueRefused): matter.js prefers
 // its detected calendar for an unset one when the list holds it (:34-35),
 // where the list's first is taken here; matter.js replaces a

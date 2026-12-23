@@ -165,7 +165,7 @@ func f(a, b int, err error) int {
 }
 
 // TestRunRefusesBadInput: a missing file, a bad -p and a -wide entry that
-// is empty or a go test flag (P10-sup-6902) are usage errors.
+// is empty or a go test flag are usage errors.
 func TestRunRefusesBadInput(t *testing.T) {
 	var stderr bytes.Buffer
 	if code := run([]string{"-root", t.TempDir(), "-o", filepath.Join(t.TempDir(), "x.tsv"), "missing.go"}, &stderr); code != 2 {

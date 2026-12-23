@@ -15,11 +15,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestNewRefusesCredentialsTheLoadedKeyDoesNotOpen (R3-store-3254,
-// decision 569): when the AuthStore holds credentials that do not decrypt
-// under the credential key it holds — the key and the records live in two
-// areas that can drift — New refuses with ErrConfig instead of starting a
-// server that would refuse every such PIN later.
+// TestNewRefusesCredentialsTheLoadedKeyDoesNotOpen: when the AuthStore
+// holds credentials that do not decrypt under the credential key it holds
+// — the key and the records live in two areas that can drift — New
+// refuses with ErrConfig instead of starting a server that would refuse
+// every such PIN later.
 func TestNewRefusesCredentialsTheLoadedKeyDoesNotOpen(t *testing.T) {
 	t.Parallel()
 	st, _ := openStore(t)

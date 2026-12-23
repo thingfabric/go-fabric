@@ -3,9 +3,9 @@
 
 package im
 
-// Path and header integers are type- and range-checked, never masked
-// (review 2026-11 W2-wire-03). An out-of-range value is a ConstraintError
-// as matter.js packages/types/src/tlv/TlvNumber.ts:145-155 throws it
+// Path and header integers are type- and range-checked, never masked. An
+// out-of-range value is a ConstraintError as matter.js
+// packages/types/src/tlv/TlvNumber.ts:145-155 throws it
 // (ValidationOutOfBoundsError, ValidationError.ts:16-29); a value of
 // another TLV type, a signed integer included, is a Failure, as matter.js
 // throws UnexpectedDataError for it (TlvNumber.ts:124-131), which carries
@@ -85,8 +85,7 @@ func TestDecodeRangeParity(t *testing.T) {
 		t.Parallel()
 		// List { anonymous uint8 7, endpoint 1, cluster 6 }: a tagged
 		// list refuses a non-context member (TlvObject.ts:205-214 at
-		// effbe2151; review II, R2-P6-wire-0504, Fable's read of sub
-		// round 1, H-5).
+		// effbe2151).
 		raw := []byte{0x17, 0x04, 0x07, 0x24, 0x02, 0x01, 0x24, 0x03, 0x06, 0x18}
 		if p, err := UnmarshalAttributePathTLV(tlv.NewDecoder(raw)); err == nil {
 			t.Fatalf("UnmarshalAttributePathTLV = %+v; want the path refused", p)

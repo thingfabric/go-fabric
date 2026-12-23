@@ -37,8 +37,7 @@ func (d *dataVersionDispatcher) Read(_ context.Context, subject contract.Subject
 		Value:       d.readVal,
 		Status:      d.readStat,
 		DataVersion: d.dataVersion,
-		// The cluster has a version (every cluster instance does,
-		// review II decision 46).
+		// The cluster has a version (every cluster instance does).
 		HasDataVersion: true,
 	}}
 }

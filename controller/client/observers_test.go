@@ -17,7 +17,7 @@ import (
 // the node's — beside the registry's own reaction to the same report (the
 // fabric-label reconciliation the alive latches); an observer that
 // panics is contained and the next still runs; a stopped one hears
-// nothing more (E20, review #168).
+// nothing more.
 func TestEveryObserverGetsEveryEvent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -56,7 +56,7 @@ func TestEveryObserverGetsEveryEvent(t *testing.T) {
 
 // TestNodeObserversOfTheLifecycle: a node's own lifecycle registrations
 // return their stop — a stopped observer hears nothing — and the deleted
-// observer runs once when the registry forgets the node (E20, #168).
+// observer runs once when the registry forgets the node.
 func TestNodeObserversOfTheLifecycle(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

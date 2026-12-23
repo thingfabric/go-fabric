@@ -248,8 +248,8 @@ func TestObserverOnWindowTransition(t *testing.T) {
 }
 
 // ObserveAsync queues every hook on the node's callback goroutine, in
-// event order (W5-api-04, ADR 0025 principle 8): a hook that blocks holds
-// up neither the window transition nor the next event's dispatch.
+// event order (ADR 0025 principle 8): a hook that blocks holds up neither
+// the window transition nor the next event's dispatch.
 func TestObserveAsyncQueuesInOrder(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "n.db"))))
@@ -284,12 +284,12 @@ func TestObserveAsyncQueuesInOrder(t *testing.T) {
 	}
 }
 
-// TestObserversContext: every observer gets a context first (concept v15
-// §D). The hooks of a controller's request (AddNOC, CommissioningComplete)
-// get the request's context without its cancellation, the hooks no request
-// caused (a session the table opened, a window transition) the node's run
-// values — both carry the HandlerContext hook's values — and a hook queued
-// by ObserveAsync gets the event's context entered, the host's values kept.
+// TestObserversContext: every observer gets a context first. The hooks of a
+// controller's request (AddNOC, CommissioningComplete) get the request's
+// context without its cancellation, the hooks no request caused (a session
+// the table opened, a window transition) the node's run values — both carry
+// the HandlerContext hook's values — and a hook queued by ObserveAsync gets
+// the event's context entered, the host's values kept.
 func TestObserversContext(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))

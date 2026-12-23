@@ -172,8 +172,7 @@ func TestBrowse_Refusals(t *testing.T) {
 // TestBrowse_TracksOnlyAdvertisedInstances: a browse follows an instance
 // while the type's PTR names it; once the PTR goes — evicted from the
 // cache by a flood of others — the instance and its SRV targets are
-// dropped, so a browse holds no more than the cache does (review II,
-// R2-P6-bound-2151).
+// dropped, so a browse holds no more than the cache does.
 func TestBrowse_TracksOnlyAdvertisedInstances(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)

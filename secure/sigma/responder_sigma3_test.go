@@ -43,7 +43,7 @@ func (v nocSubjectVerifier) Verify(noc, icac []byte) (PeerIdentity, error) {
 // fabric-id check reads fabricID back from it, so a forged Sigma3 built
 // around it reaches the transcript signature check. Without the subject
 // the fabric-id check refuses the forgery first and a test that expects
-// the signature to reject it holds nothing (R2-P5-tmut-04).
+// the signature to reject it holds nothing.
 func newTestNOC(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID) []byte {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

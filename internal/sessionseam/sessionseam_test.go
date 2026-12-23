@@ -20,10 +20,10 @@ const seamPath = "thingfabric.dev/go-fabric/internal/sessionseam"
 // installs the hook.
 const installer = "secure/operational"
 
-// TestOpenAtIsNamedByTestsOnly (review II, decision 160) holds "the install
-// under a chosen id is test support": no non-test Go file of the tree —
-// nested modules included — names sessionseam.OpenAt, except the package
-// that installs it. A production install takes a Stake.
+// TestOpenAtIsNamedByTestsOnly holds "the install under a chosen id is test
+// support": no non-test Go file of the tree — nested modules included —
+// names sessionseam.OpenAt, except the package that installs it. A
+// production install takes a Stake.
 func TestOpenAtIsNamedByTestsOnly(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..")
@@ -66,15 +66,14 @@ func TestOpenAtIsNamedByTestsOnly(t *testing.T) {
 		t.Fatalf("only %d non-test Go files under the module root; the walk is broken", files)
 	}
 	for _, o := range offenders {
-		t.Errorf("%s names sessionseam.OpenAt outside a test: the install under a chosen id is test support; a production install takes a Stake (decision 160)", o)
+		t.Errorf("%s names sessionseam.OpenAt outside a test: the install under a chosen id is test support; a production install takes a Stake", o)
 	}
 }
 
 // openAtNames returns where f names the seam's OpenAt: a selector on the
 // name f imports the seam under, and — under a dot import, which names
 // OpenAt bare — every identifier OpenAt that names no field (a
-// selector's, a struct type's or a composite literal key's; review II,
-// R2-P6-test-2417).
+// selector's, a struct type's or a composite literal key's).
 func openAtNames(fset *token.FileSet, f *ast.File) []string {
 	local := ""
 	for _, imp := range f.Imports {
@@ -115,9 +114,9 @@ func openAtNames(fset *token.FileSet, f *ast.File) []string {
 	return out
 }
 
-// TestOpenAtNamesFindsEveryForm (review II, R2-P6-test-2417): the guard
-// finds OpenAt named through the import's name, an alias and a dot
-// import, and not a field of another value named OpenAt.
+// TestOpenAtNamesFindsEveryForm: the guard finds OpenAt named through
+// the import's name, an alias and a dot import, and not a field of
+// another value named OpenAt.
 func TestOpenAtNamesFindsEveryForm(t *testing.T) {
 	t.Parallel()
 	for src, want := range map[string]int{

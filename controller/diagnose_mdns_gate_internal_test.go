@@ -32,12 +32,12 @@ func (q *queueConn) Send([]byte) error                    { return nil }
 func (q *queueConn) Responses() <-chan mdns.QueryResponse { return q.out }
 func (q *queueConn) Close() error                         { return nil }
 
-// TestDiagnoseMDNSHoldsNoGateAcrossTheCache (review II, R2-P2-dr-ctl-01):
-// DiagnoseMDNS holds the closed gate across no wait. An observer of a
-// discovery event is busy, on the goroutine that delivers the DNS-SD
-// cache's callbacks, and then reads DiagnosticEvents, as OnDiagnosticEvent
-// allows. DiagnoseMDNS returns meanwhile, and a Close that waits for the
-// observer leaves the gate open to it, so all three return.
+// TestDiagnoseMDNSHoldsNoGateAcrossTheCache: DiagnoseMDNS holds the closed
+// gate across no wait. An observer of a discovery event is busy, on the
+// goroutine that delivers the DNS-SD cache's callbacks, and then reads
+// DiagnosticEvents, as OnDiagnosticEvent allows. DiagnoseMDNS returns
+// meanwhile, and a Close that waits for the observer leaves the gate open
+// to it, so all three return.
 func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

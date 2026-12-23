@@ -18,10 +18,10 @@ import (
 var portTypeExceptions = map[string]string{}
 
 // portTypeOutOfReach are the table methods that carry an enum or bitmap
-// value as a bare integer on purpose (plan decision G1-5), outside the
-// guard's reach because no command or attribute of the cluster is named
-// as them. Key "<Cluster>.<Interface>.<Method>"; the test fails when one
-// is gone, so the list stays true.
+// value as a bare integer on purpose, outside the guard's reach because
+// no command or attribute of the cluster is named as them. Key
+// "<Cluster>.<Interface>.<Method>"; the test fails when one is gone, so
+// the list stays true.
 var portTypeOutOfReach = map[string]string{
 	"DishwasherAlarm.Host.ResetLatchedAlarms":    "alarmbase.Server implements one Host for three AlarmBase derivations, each with its own AlarmBitmap",
 	"RefrigeratorAlarm.Host.ResetLatchedAlarms":  "as DishwasherAlarm",
@@ -222,13 +222,13 @@ func portTypeViolations(snap *snapshot, methods []portMethod) (violations []stri
 	return violations, checked
 }
 
-// TestPortParametersTakeTheFieldTypes (#41, plan decision G1-11): a port
-// or host method named as a command of its cluster, or as Set plus an
-// attribute, takes each enum or bitmap field as the generated type of that
-// field — never a bare integer, never another named type. A command's
-// fields pair with the parameters by position when the counts agree and
-// no parameter is a whole payload, else by name; an attribute's value is
-// the setter's one parameter. The type comes from the snapshot's field.
+// TestPortParametersTakeTheFieldTypes: a port or host method named as a
+// command of its cluster, or as Set plus an attribute, takes each enum or
+// bitmap field as the generated type of that field — never a bare integer,
+// never another named type. A command's fields pair with the parameters by
+// position when the counts agree and no parameter is a whole payload, else
+// by name; an attribute's value is the setter's one parameter. The type
+// comes from the snapshot's field.
 func TestPortParametersTakeTheFieldTypes(t *testing.T) {
 	t.Parallel()
 	snap := testSnapshot(t)

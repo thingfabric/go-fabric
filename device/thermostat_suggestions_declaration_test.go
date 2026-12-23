@@ -18,9 +18,8 @@ import (
 // TestThermostatDeclaresSuggestions: ThermostatSuggestions is served
 // without a register row — matter.js serves the feature
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2245-2277 at
-// effbe2151, #setupSuggestions), so it is no longer ahead of it (owner
-// decision 336); the declaration's Initial gives MaxThermostatSuggestions,
-// and the server
+// effbe2151, #setupSuggestions), so it is no longer ahead of it; the
+// declaration's Initial gives MaxThermostatSuggestions, and the server
 // reads the device's clock (the node's, the system clock outside one),
 // trusted from 2025 on as matter.js's hasSynchronizedTime does
 // (ThermostatServer.ts:689-691 at effbe2151): a suggestion is taken and

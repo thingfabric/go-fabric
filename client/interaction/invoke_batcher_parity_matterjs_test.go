@@ -264,10 +264,10 @@ func TestInvokeBatcherParity(t *testing.T) {
 	t.Run("infers a timed invoke from the model and keeps it out of the batch", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
-			// W4-ctlim-02: DoorLock LockDoor (endpoint 1) is timed in the
-			// model; with zero options it goes alone after a TimedRequest, as
-			// matter.js Invoke.ts:140-143 infers and ClientInteraction.ts:219
-			// keeps it out of the batch.
+			// DoorLock LockDoor (endpoint 1) is timed in the model; with zero
+			// options it goes alone after a TimedRequest, as matter.js
+			// Invoke.ts:140-143 infers and ClientInteraction.ts:219 keeps it out of
+			// the batch.
 			s, c := batchingPair(t, 10)
 			lock := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0101, Command: 0x00}
 			done := ciInvoke(context.Background(), c, lock, batched())

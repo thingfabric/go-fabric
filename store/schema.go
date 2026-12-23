@@ -350,7 +350,7 @@ func vidSettingKey(fabricIndex int, field string) string {
 // moveVIDSettings moves every VID setting into its fabric's column and
 // deletes the key, in one transaction. The value is decoded as
 // cluster/core's vidVerification decodes it
-// (cluster/core/vid_verification.go:73-78): hex, a decoding error ignored
+// (cluster/core/vid_verification.go:74-78): hex, a decoding error ignored
 // with what decoded before it kept, an empty value meaning none; the column
 // takes NULL for none. A key present wins over the column, since only a
 // release before v8 writes the key and so it is the later write. A key

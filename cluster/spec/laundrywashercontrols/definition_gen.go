@@ -97,7 +97,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Relaxed:     "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 043d5633 (owner decision 69)",
+			Relaxed:     "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 043d5633",
 		},
 		{
 			ID: AttrSupportedRinses, Name: "SupportedRinses",

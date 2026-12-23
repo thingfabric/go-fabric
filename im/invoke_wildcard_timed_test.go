@@ -62,8 +62,8 @@ func (d *plainWildcardDispatcher) CommandTargets(p WildcardCommandPath, authoriz
 // and the dispatch-endpoint set is empty. Inside a timed interaction it
 // runs on every endpoint. Without the check a wildcard path would run a
 // timed-only command (AdministratorCommissioning, DoorLock) untimed on
-// every endpoint (R2-P5-tmut-02). The group path has its own authorizer
-// and is covered in group_parity_matterjs_test.go.
+// every endpoint. The group path has its own authorizer and is covered in
+// group_parity_matterjs_test.go.
 func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 	t.Parallel()
 	const (

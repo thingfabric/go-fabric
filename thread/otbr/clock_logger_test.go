@@ -17,9 +17,9 @@ import (
 )
 
 // Probe stamps ProbedAt on Config.Clock, and a BorderRouter logs a
-// skipped diagnostics field on BorderRouterConfig.Logger (W4-ctlint-14):
-// the clock and the logger are the option structs' fields, the zero
-// values the system clock and slog.Default.
+// skipped diagnostics field on BorderRouterConfig.Logger: the clock and
+// the logger are the option structs' fields, the zero values the system
+// clock and slog.Default.
 func TestProbeClockAndTranslateLogger(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)

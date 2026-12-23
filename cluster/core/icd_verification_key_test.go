@@ -6,10 +6,10 @@ package core
 import "testing"
 
 // TestICDVerificationKeyComparedInConstantTime pins the comparison of
-// assertMayModify (review 2026-11 W2-sec-04): the same accept/refuse
-// outcome as matter.js IcdManagementServer.ts:761 (Bytes.areEqual), taken
-// by a length check and crypto/subtle.ConstantTimeCompare
-// (notes/parity/by_design.md BD-Matter-ICDVerificationKeyConstantTime).
+// assertMayModify: the same accept/refuse outcome as matter.js
+// IcdManagementServer.ts:761 (Bytes.areEqual), taken by a length check
+// and crypto/subtle.ConstantTimeCompare (notes/parity/by_design.md
+// BD-Matter-ICDVerificationKeyConstantTime).
 func TestICDVerificationKeyComparedInConstantTime(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef")

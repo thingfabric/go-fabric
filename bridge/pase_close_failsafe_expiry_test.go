@@ -128,7 +128,7 @@ func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 // (rollback, step 2 of the cleanup in Core §11.10.7.2, numbered 1 there: an
 // open PASE session ends → closePaseSession, :191-196). Before, the close
 // was the host's call from its own hook, and a host that did not make it kept the commissioning channel's implicit
-// Administer open (review II, R2-P0-sec-A03, owner decision 9).
+// Administer open.
 func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	t.Run("the timer", func(t *testing.T) {

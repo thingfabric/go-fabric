@@ -18,8 +18,8 @@ import (
 
 // TestRevisionIsWhatTheServerAnswers: the exported Revision is the
 // ClusterRevision the server answers. That the answer is matter.js's is
-// node's TestServedClusterRevisionAndFeatureMap (W6-test-10), which reads
-// it off every constructed server.
+// node's TestServedClusterRevisionAndFeatureMap, which reads it off every
+// constructed server.
 func TestRevisionIsWhatTheServerAnswers(t *testing.T) {
 	t.Parallel()
 	srv, err := onoff.New(onoff.Config{})

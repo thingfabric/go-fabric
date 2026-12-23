@@ -41,7 +41,7 @@ func (c *countingScenes) count() int {
 // ExecuteIfOff gate, and takes the invalidation over from the endpoint
 // layer — matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:664,
-// :792, :839, :1110, :1175 at effbe2151 (W3-club1-03).
+// :792, :839, :1110, :1175 at effbe2151.
 func TestParityMatterJS_ColorControlInvalidatesScenes(t *testing.T) {
 	t.Parallel()
 	invalidating := map[datatype.CommandID]any{

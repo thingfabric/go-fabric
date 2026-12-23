@@ -11,8 +11,8 @@ import (
 )
 
 // TestOTAHandoffsCloseWaitsForNodeDeleted: Close waits for every NodeDeleted under
-// way, within its ctx, also when another one returned meanwhile (review II,
-// R2-C2-conc-2301), and none is begun after it.
+// way, within its ctx, also when another one returned meanwhile, and none is begun
+// after it.
 func TestOTAHandoffsCloseWaitsForNodeDeleted(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

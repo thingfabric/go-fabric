@@ -31,11 +31,11 @@ type OneCommitSetter interface {
 	OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func())
 }
 
-// SetIsOneCommit is the guard behind F-db91886c-10: one host set is one
-// commit. It sets values — one attribute or more — on srv in one
-// SetAttributes and fails tb unless srv is of type name (as %T prints it),
-// the set is accepted, every attribute of values reads differently after
-// it than before (the premise: the set changes each of them), and
+// SetIsOneCommit is a guard: one host set is one commit. It sets values —
+// one attribute or more — on srv in one SetAttributes and fails tb unless
+// srv is of type name (as %T prints it), the set is accepted, every
+// attribute of values reads differently after it than before (the premise:
+// the set changes each of them), and
 //
 //   - the change listeners heard exactly one [contract.Change], naming
 //     every attribute of values — the bridge advances a cluster's

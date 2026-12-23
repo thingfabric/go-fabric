@@ -15,13 +15,12 @@ func derSequenceOf(content []byte) []byte {
 	return append([]byte{0x30, 0x84, byte(n >> 24), byte(n >> 16), byte(n >> 8), byte(n)}, content...)
 }
 
-// TestDERNodeBudgetBoundsTheWalk holds R2-C2-bound-1901: a body of
-// maxCRLSize made of two-byte elements (one derNode per two bytes, the
-// densest DER there is) is refused as malformed, and refusing it does not
-// allocate in proportion to the nodes it names — the walk counts a
-// constructed node's elements before it allocates them. A CRL of real
-// entries (serial, revocation date, a reason-code extension) filling
-// maxCRLSize still decodes.
+// TestDERNodeBudgetBoundsTheWalk: a body of maxCRLSize made of two-byte
+// elements (one derNode per two bytes, the densest DER there is) is
+// refused as malformed, and refusing it does not allocate in proportion
+// to the nodes it names — the walk counts a constructed node's elements
+// before it allocates them. A CRL of real entries (serial, revocation
+// date, a reason-code extension) filling maxCRLSize still decodes.
 func TestDERNodeBudgetBoundsTheWalk(t *testing.T) {
 	hostile := derSequenceOf(bytes.Repeat([]byte{0x05, 0x00}, (maxCRLSize-6)/2))
 	var before, after runtime.MemStats

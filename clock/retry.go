@@ -27,9 +27,9 @@ import (
 // backoff below 1 (or NaN) as 1, a maximum interval below 0 as none and a
 // jitter factor outside [0, 1] (or NaN) as the bound it passed (0 for NaN).
 // A negative maximum or jitter therefore says "none" where a default would
-// fill a zero. matter.js takes the fields as given; this module's hardening
-// (review II, R3-api-3580): a schedule that shrinks without an end would
-// repeat without a pause.
+// fill a zero. matter.js takes the fields as given; this module's
+// hardening: a schedule that shrinks without an end would repeat without a
+// pause.
 type RetrySchedule struct {
 	// Timeout bounds the schedule's total time.
 	Timeout time.Duration

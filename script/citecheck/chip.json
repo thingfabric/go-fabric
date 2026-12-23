@@ -43,31 +43,31 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 353,
+      "line": 352,
       "citation": "test_env.yaml",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 645,
+      "line": 644,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 536,
+      "line": 534,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 796,
+      "line": 792,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 872,
+      "line": 866,
       "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
     },
@@ -132,7 +132,7 @@
     {
       "file": "ble/bluez/peripheral_linux.go",
       "tree": "connectedhomeip",
-      "line": 468,
+      "line": 464,
       "citation": "BluezAdvertisement.cpp:259-265",
       "resolved": "src/platform/Linux/bluez/BluezAdvertisement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -154,7 +154,7 @@
     {
       "file": "bridge/decode_error_reply_test.go",
       "tree": "connectedhomeip",
-      "line": 88,
+      "line": 87,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -165,7 +165,7 @@
     {
       "file": "bridge/subscribe_filtered_events_keepalive_test.go",
       "tree": "connectedhomeip",
-      "line": 26,
+      "line": 24,
       "citation": "src/app/reporting/Engine.cpp:818-853",
       "resolved": "src/app/reporting/Engine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -198,7 +198,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 646,
+      "line": 645,
       "citation": "CameraAVStreamManagementCluster.cpp:1946-1950",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -253,7 +253,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 451,
+      "line": 450,
       "citation": "PushAVStreamTransportLogic.cpp:647-780",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -264,7 +264,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 511,
+      "line": 510,
       "citation": "PushAVStreamTransportLogic.cpp:788-844",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -275,7 +275,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 583,
+      "line": 582,
       "citation": "PushAVStreamTransportLogic.cpp:871-966",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -319,7 +319,7 @@
     {
       "file": "cluster/closure/closurecontrol_features_chip_test.go",
       "tree": "connectedhomeip",
-      "line": 372,
+      "line": 371,
       "citation": "ClosureControlCluster.cpp:347-365",
       "resolved": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -374,7 +374,7 @@
     {
       "file": "cluster/core/general_commissioning.go",
       "tree": "connectedhomeip",
-      "line": 318,
+      "line": 317,
       "citation": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:545",
       "resolved": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -396,7 +396,7 @@
     {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 904,
+      "line": 897,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -407,7 +407,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 838,
+      "line": 833,
       "citation": "FabricTable.cpp:988",
       "resolved": "src/credentials/FabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -418,7 +418,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 851,
+      "line": 845,
       "citation": "FabricTable.cpp:1996",
       "resolved": "src/credentials/FabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -429,7 +429,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 2629,
+      "line": 2615,
       "citation": "OperationalCredentialsCluster.cpp:640",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -440,7 +440,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 2847,
+      "line": 2829,
       "citation": "OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -451,7 +451,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3010,
+      "line": 2990,
       "citation": "OperationalCredentialsCluster.cpp:760",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -616,7 +616,7 @@
     {
       "file": "cluster/fan/fancontrol_server.go",
       "tree": "connectedhomeip",
-      "line": 411,
+      "line": 410,
       "citation": "src/app/clusters/fan-control-server/FanControlCluster.cpp:401-411",
       "resolved": "src/app/clusters/fan-control-server/FanControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -737,7 +737,7 @@
     {
       "file": "cluster/threadbr/diagnostics.go",
       "tree": "connectedhomeip",
-      "line": 156,
+      "line": 155,
       "citation": "DirectThreadNetworkDiagnosticsProvider.cpp:735-738",
       "resolved": "src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -781,7 +781,7 @@
     {
       "file": "cluster/valve/valve_server.go",
       "tree": "connectedhomeip",
-      "line": 543,
+      "line": 539,
       "citation": "ValveConfigurationAndControlCluster.cpp:46-50",
       "resolved": "src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -825,7 +825,7 @@
     {
       "file": "controller/commissioner/flow_test.go",
       "tree": "connectedhomeip",
-      "line": 508,
+      "line": 507,
       "citation": "src/controller/CHIPDeviceController.cpp:2302-2330",
       "resolved": "src/controller/CHIPDeviceController.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -913,7 +913,7 @@
     {
       "file": "im/eventlog.go",
       "tree": "connectedhomeip",
-      "line": 483,
+      "line": 482,
       "citation": "src/app/EventManagement.cpp:433-439",
       "resolved": "src/app/EventManagement.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -924,7 +924,7 @@
     {
       "file": "im/invoke.go",
       "tree": "connectedhomeip",
-      "line": 555,
+      "line": 553,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -946,7 +946,7 @@
     {
       "file": "im/read.go",
       "tree": "connectedhomeip",
-      "line": 281,
+      "line": 279,
       "citation": "src/app/MessageDef/AttributePathIB.cpp:220-275",
       "resolved": "src/app/MessageDef/AttributePathIB.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -957,7 +957,7 @@
     {
       "file": "im/read.go",
       "tree": "connectedhomeip",
-      "line": 521,
+      "line": 518,
       "citation": "src/app/reporting/Engine.cpp:449-450",
       "resolved": "src/app/reporting/Engine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -968,7 +968,7 @@
     {
       "file": "im/subscription/manager.go",
       "tree": "connectedhomeip",
-      "line": 474,
+      "line": 472,
       "citation": "src/app/InteractionModelEngine.cpp:1358-1367",
       "resolved": "src/app/InteractionModelEngine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -990,7 +990,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 261,
+      "line": 259,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1001,7 +1001,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 371,
+      "line": 369,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1012,7 +1012,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 756,
+      "line": 752,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1023,7 +1023,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 819,
+      "line": 813,
       "citation": "TC_SU_2_5.py:512-539",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1034,7 +1034,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1023,
+      "line": 1017,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1045,7 +1045,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1398,
+      "line": 1390,
       "citation": "TC_WEBRTCP_2_22.py:143",
       "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1056,7 +1056,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1398,
+      "line": 1390,
       "citation": "webrtc-provider-manager.cpp:605-609",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1067,7 +1067,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1457,
+      "line": 1449,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1078,7 +1078,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1469,
+      "line": 1461,
       "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1089,7 +1089,7 @@
     {
       "file": "internal/chiptool/gocert_camera_test.go",
       "tree": "connectedhomeip",
-      "line": 58,
+      "line": 57,
       "citation": "webrtc-provider-manager.cpp:238",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1122,7 +1122,7 @@
     {
       "file": "internal/reportchunk/reportchunk.go",
       "tree": "connectedhomeip",
-      "line": 33,
+      "line": 32,
       "citation": "src/app/reporting/Engine.cpp:449-450",
       "resolved": "src/app/reporting/Engine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1133,7 +1133,7 @@
     {
       "file": "internal/reportchunk/reportchunk.go",
       "tree": "connectedhomeip",
-      "line": 35,
+      "line": 34,
       "citation": "src/app/reporting/Engine.cpp:697-703",
       "resolved": "src/app/reporting/Engine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

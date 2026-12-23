@@ -9,11 +9,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestServiceOutlivingItsControllerDoesNotPanic (review II, rework of
-// R2-P2-stop): once the controller's Close has begun its Registry is nil.
-// A camera service that outlives the controller — a late report hook, an
-// attach racing Close, a command — finds no node instead of
-// dereferencing it.
+// TestServiceOutlivingItsControllerDoesNotPanic: once the controller's
+// Close has begun its Registry is nil. A camera service that outlives the
+// controller — a late report hook, an attach racing Close, a command —
+// finds no node instead of dereferencing it.
 func TestServiceOutlivingItsControllerDoesNotPanic(t *testing.T) {
 	d := newDevSite(t)
 	d.startService()

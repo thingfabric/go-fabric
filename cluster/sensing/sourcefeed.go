@@ -82,8 +82,7 @@ func (f *sourceFeed) subscribe(n contract.ChangeNotifier, gen uint64) {
 	}()
 	// The notification is a host call: its ctx is entered, so neither the
 	// host's cancellation nor a request value it carries reaches the store
-	// (concept v15 invariant I) — the coalesced store may run after the
-	// host's call has returned.
+	// — the coalesced store may run after the host's call has returned.
 	unsub := n.OnMatterValueChanged(func(ctx context.Context) { f.refresh(hostcall.Enter(ctx), gen) })
 	registered = true
 	f.mu.Lock()

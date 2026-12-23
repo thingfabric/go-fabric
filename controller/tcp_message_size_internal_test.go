@@ -17,10 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 )
 
-// TestTCPMaxMessageSizeResolves (review II, R2-P6-par-3209): the TCP
-// message bound resolves as matter.js resolveTcpConfig does — the default
-// for zero or without a TCP role, the configured value otherwise — and is
-// what the session parameters state.
+// TestTCPMaxMessageSizeResolves: the TCP message bound resolves as
+// matter.js resolveTcpConfig does — the default for zero or without a TCP
+// role, the configured value otherwise — and is what the session
+// parameters state.
 func TestTCPMaxMessageSizeResolves(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -45,10 +45,10 @@ func TestTCPMaxMessageSizeResolves(t *testing.T) {
 	}
 }
 
-// TestTCPMaxMessageSizeRefusals (review II, R2-P6-par-3209): with a TCP
-// role, a bound below the UDP message size or above the uint32 maximum is
-// ErrConfiguration, as matter.js's assertMaxTcpMessageSize throws; without
-// one the field is not used.
+// TestTCPMaxMessageSizeRefusals: with a TCP role, a bound below the UDP
+// message size or above the uint32 maximum is ErrConfiguration, as
+// matter.js's assertMaxTcpMessageSize throws; without one the field is not
+// used.
 func TestTCPMaxMessageSizeRefusals(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -74,9 +74,9 @@ func TestTCPMaxMessageSizeRefusals(t *testing.T) {
 	}
 }
 
-// TestTCPListenerHoldsToMaxMessageSize (review II, R2-P6-par-3209): the
-// controller's TCP listener closes a connection whose message is longer
-// than the configured bound; under the default the same length is taken.
+// TestTCPListenerHoldsToMaxMessageSize: the controller's TCP listener
+// closes a connection whose message is longer than the configured bound;
+// under the default the same length is taken.
 func TestTCPListenerHoldsToMaxMessageSize(t *testing.T) {
 	t.Parallel()
 	const length = 3000

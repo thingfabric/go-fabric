@@ -119,7 +119,7 @@ func (r *closeOnlyRegistry) CloseAllGraceful(time.Time) int { return 0 }
 
 // TestPeerLossCapabilityOrder: an exchange takes the registration count of
 // a registry that gives one; the loss then cuts by it. A registry without
-// it closes the session alone (coordinator decision C-2).
+// it closes the session alone.
 func TestPeerLossCapabilityOrder(t *testing.T) {
 	t.Parallel()
 	const sid = datatype.SessionID(0x0E10)
@@ -166,12 +166,11 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 // initiatedSecureExchange.Receive: a receive whose deadline passed reports
 // the peer lost only while the peer sent nothing on the exchange. The
 // suppressing-session cases (:151-170) are not ported: no session of the
-// device side suppresses peer loss (coordinator decision C-4). An expired
-// own timer is matter.js's `timeout: Millis(0)` — a deadline whose cause is
+// device side suppresses peer loss. An expired own timer is matter.js's
+// `timeout: Millis(0)` — a deadline whose cause is
 // bdx.ErrPeerMessageMissing; the cases below the two add what the bridge
 // distinguishes: a deadline inherited from further up and a cancellation
-// are no own timeout (review #113), and an exchange the peer opened never
-// reports.
+// are no own timeout, and an exchange the peer opened never reports.
 func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 	t.Parallel()
 	const sid = datatype.SessionID(0x0E20)
@@ -247,9 +246,9 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 		t.Parallel()
 		// The caller's context carries a deadline shorter than the
 		// receive's own response timer, and it passes first: the receive
-		// times out, and the peer is not lost — no session closes (review
-		// #113; matter.js reports only an abort whose cause is a peer
-		// error, MessageExchange.ts:886-887 at effbe2151).
+		// times out, and the peer is not lost — no session closes (matter.js
+		// reports only an abort whose cause is a peer error,
+		// MessageExchange.ts:886-887 at effbe2151).
 		reg, ex := open(t)
 		fake := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		parent, cancelParent := clock.WithTimeout(context.Background(), fake, time.Second)

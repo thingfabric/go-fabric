@@ -26,9 +26,9 @@ func (r *removingSelector) SelectAreas(context.Context, []uint32) (status sa.Sel
 	return sa.SelectAreasStatusSuccess, "", nil
 }
 
-// TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile (R2-P6-conc-1510): a
-// selection naming an area the host removed while the device took it is
-// answered UnsupportedArea and not stored.
+// TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile: a selection naming
+// an area the host removed while the device took it is answered
+// UnsupportedArea and not stored.
 func TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile(t *testing.T) {
 	t.Parallel()
 	sel := &removingSelector{}
@@ -48,9 +48,9 @@ func TestSelectAreasDoesNotStoreAnAreaRemovedMeanwhile(t *testing.T) {
 	}
 }
 
-// TestProgressIsCopiedDeep (decision 142): a Progress list handed in or
-// read out shares no field with the one the server holds — through every
-// host path that takes one: SetProgress and SetAttributes (R2-C2-api-1552).
+// TestProgressIsCopiedDeep: a Progress list handed in or read out shares no
+// field with the one the server holds — through every host path that takes
+// one: SetProgress and SetAttributes.
 func TestProgressIsCopiedDeep(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -67,9 +67,8 @@ func withField(fields []sigmaField, tag uint8, f *sigmaField) []sigmaField {
 // TestUnmarshalSigma1_MandatoryFieldsMissing (tags 1-3) and
 // TestUnmarshalSigma1_MissingEphPub (tag 4) in sigma_marshal_test.go and
 // TestUnmarshalSigma1_ResumptionTagsAllOrNothing (tags 6 and 7) in
-// sigma_test.go (R2-P6-test-3114). Without a check the decoders copy a short random into a zero-padded array or
-// keep a key of the wrong size, and the failure surfaces — if at all — as
-// a MIC or destination mismatch much later (R2-P5-tmut-16).
+// sigma_test.go. Without a check the decoders copy a short random into a zero-padded array or keep a key of the
+// wrong size, and the failure surfaces — if at all — as a MIC or destination mismatch much later.
 func TestSigmaDecodersRefuseWrongFieldLengths(t *testing.T) {
 	t.Parallel()
 	b := func(n int) []byte { return bytes.Repeat([]byte{0x5A}, n) }

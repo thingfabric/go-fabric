@@ -16,14 +16,14 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed (review II,
-// phase 7, V3): a message on an exchange where this node's previous
-// reliable message still waits for its acknowledgement, and which carries
-// no acknowledgement itself, is refused on receive — never processed — as
-// matter.js refuses it (packages/protocol/src/protocol/MessageExchange.ts:534-538
-// at effbe2151, "Previous message ack is missing", thrown before the message
-// reaches the exchange's queue). Before, the Write took effect and only its
-// WriteResponse was refused at the send (TrackOnExchange).
+// TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed: a message on an
+// exchange where this node's previous reliable message still waits for its
+// acknowledgement, and which carries no acknowledgement itself, is refused on
+// receive — never processed — as matter.js refuses it
+// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at effbe2151,
+// "Previous message ack is missing", thrown before the message reaches the
+// exchange's queue). Before, the Write took effect and only its WriteResponse was
+// refused at the send (TrackOnExchange).
 func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

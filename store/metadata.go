@@ -47,7 +47,7 @@ var errFabricCounterRange = errors.New("store: next_fabric_index out of range")
 // A failing update is skipped: the fabric insert stands, and the next
 // AddFabric skips occupied slots from whatever the counter holds. (The
 // table itself cannot be absent here: AddFabric's first statement writes
-// it, review II, R2-P7-sec-03.)
+// it)
 func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, added datatype.FabricIndex, occupied []datatype.FabricIndex) error {
 	// Build lookup set of occupied indices.
 	occupiedSet := make(map[datatype.FabricIndex]struct{}, len(occupied))

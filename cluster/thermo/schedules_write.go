@@ -70,8 +70,8 @@ type scheduleRules struct {
 	// host marks the host's authoritative replace (SetSchedules, the
 	// configured list): the content rules apply, matter.js's lifecycle
 	// rules of a Matter write do not — a handle the device never issued, a
-	// new built-in schedule, a changed BuiltIn (owner decision O-8,
-	// BD-Thermostat-HostSchedules).
+	// new built-in schedule, a changed BuiltIn
+	// (BD-Thermostat-HostSchedules).
 	host bool
 }
 
@@ -231,8 +231,8 @@ func checkScheduleSizes(sc tdef.ScheduleStruct) error {
 // is CONSTRAINT_ERROR; for a Matter write a handle the stored schedules
 // lack is NOT_FOUND, and a new schedule claiming to be built in and a
 // BuiltIn that differs from the stored schedule's are CONSTRAINT_ERROR —
-// lifecycle rules the host's replace is not held to (r.host, decision
-// O-8); a null BuiltIn takes the stored schedule's, false without one.
+// lifecycle rules the host's replace is not held to (r.host); a null
+// BuiltIn takes the stored schedule's, false without one.
 func (r scheduleRules) resolveBuiltIn(stored, pending []tdef.ScheduleStruct, sc tdef.ScheduleStruct) (spec.Nullable[bool], error) {
 	constraint := func(format string, args ...any) error {
 		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule: "+format, args...)
@@ -275,12 +275,12 @@ func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 // validateTransitions is matter.js #validateScheduleTransitions
 // (ThermostatServer.ts:2798-2975 at effbe2151), every refusal
 // CONSTRAINT_ERROR. Where two rules hit one transition the order is
-// ours (decision C-7, D11: no wire difference, every one answers
-// CONSTRAINT_ERROR). The feature a transition's SystemMode needs is
-// matter.js's SystemModeEnum value conformance (:2892-2896), here a rule
-// of its own with the same status; the empty list and a TransitionTime
-// beyond 1439 are the schema's (thermostat-cluster.element.ts:626-632,
-// :640), held here as well for the host's SetSchedules.
+// ours (no wire difference, every one answers CONSTRAINT_ERROR). The
+// feature a transition's SystemMode needs is matter.js's SystemModeEnum
+// value conformance (:2892-2896), here a rule of its own with the same
+// status; the empty list and a TransitionTime beyond 1439 are the
+// schema's (thermostat-cluster.element.ts:626-632, :640), held here as
+// well for the host's SetSchedules.
 func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.ScheduleTypeFeaturesBitmap) error { //nolint:gocognit,gocyclo,cyclop,funlen // one rule per matter.js check
 	constraint := func(i int, format string, args ...any) error {
 		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule transition %d: "+format, append([]any{i}, args...)...)
@@ -410,9 +410,8 @@ func (r scheduleRules) validateTransitionsPerDay(sc tdef.ScheduleStruct) error {
 // INVALID_IN_STATE — only if the active handle names a stored schedule
 // (:3046-3058, the clause :3050-3053). A handle that names no stored
 // schedule is not kept here — the stores clear one their list drops
-// ([ThermostatServer.commitSchedules], [ThermostatServer.SetSchedules],
-// R4-fsm-4253) —, so the clause only keeps such a handle from blocking a
-// commit.
+// ([ThermostatServer.commitSchedules], [ThermostatServer.SetSchedules]) —,
+// so the clause only keeps such a handle from blocking a commit.
 func validateScheduleCommit(stored, next []tdef.ScheduleStruct, active []byte) error {
 	for _, sc := range stored {
 		if sc.BuiltIn.Null || !sc.BuiltIn.Value || sc.ScheduleHandle.Null {
@@ -526,8 +525,8 @@ func listTLVEqual[T spec.Encodable](a, b []T) bool {
 // active handle the stored list no longer holds is cleared at the store,
 // as [ThermostatServer.SetSchedules] clears one: the commit's check ran
 // before the port, and a host's [ThermostatServer.SetActiveScheduleHandle]
-// takes no s.op, so it may name a schedule the commit drops
-// (R4-fsm-4253). The caller holds s.op.
+// takes no s.op, so it may name a schedule the commit drops. The caller holds
+// s.op.
 func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.ScheduleStruct) error {
 	list := deepcopy.Each(staged)
 	if err := issueScheduleHandles(list); err != nil {

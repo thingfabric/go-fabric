@@ -49,8 +49,8 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // Idempotent — calling with the same values overwrites the prior
 // publish. A publish the advertiser refuses is returned, as
 // [Bridge.AnnounceCommissioning] returns it, and the instance is not
-// recorded; the caller decides whether to log or retry (review #2).
-// Without an advertiser nothing is published and the result is nil.
+// recorded; the caller decides whether to log or retry. Without an
+// advertiser nothing is published and the result is nil.
 func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
 	if b.advertiser == nil {
 		return nil
@@ -114,10 +114,9 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // is the fabric the identity belonged to: the bridge forgets the
 // instance it recorded for it, so no broadcast event reaches it again,
 // whether or not the advertiser's withdraw succeeds; a withdraw the
-// advertiser refuses is returned (review #2). An instance the advertiser
-// does not hold ([mdns.ErrServiceNotFound]) is withdrawn already and is
-// no error. Without an advertiser nothing is withdrawn and the result is
-// nil.
+// advertiser refuses is returned. An instance the advertiser does not hold
+// ([mdns.ErrServiceNotFound]) is withdrawn already and is no error. Without an
+// advertiser nothing is withdrawn and the result is nil.
 func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
 	if b.advertiser == nil {
 		return nil

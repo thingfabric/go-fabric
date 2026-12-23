@@ -38,7 +38,7 @@ type ResumptionRecord struct {
 	// did. Each sets it on its save, whatever role a resumed record came
 	// from. [StoreResumption] stores it as [store.ResumptionRecord]'s
 	// Initiator, which keeps the client's records out of the store's
-	// per-fabric cap (review II, R2-P7-sec-01, owner decision 270).
+	// per-fabric cap.
 	Initiator bool
 }
 
@@ -52,7 +52,7 @@ type ResumptionRecord struct {
 // error) from a store that could not answer (a non-nil error): the CASE
 // client and responder log the latter and go on with a full CASE, which
 // a missing record leads to as well — unless ctx is done, which ends the
-// handshake (review wave B, #7).
+// handshake.
 type ResumptionStore interface {
 	// FindResumptionRecord returns the record of peer; found is false
 	// when the store holds none.
@@ -133,9 +133,9 @@ func (r ResumptionRecord) clone() ResumptionRecord {
 // and returns the record, or nil for a full CASE. A store that could not
 // answer is logged at Warn under event and read as no record: the
 // handshake goes on as a full CASE, the stronger check, as it does
-// without a record (review wave B, WB-7). matter.js knows no failing
-// lookup — its records are in-memory maps — so this is no mirror. A done
-// ctx ends the handshake with ctx's error instead.
+// without a record. matter.js knows no failing lookup — its records are
+// in-memory maps — so this is no mirror. A done ctx ends the handshake
+// with ctx's error instead.
 func lookupResumption(ctx context.Context, log *slog.Logger, event string, find func() (ResumptionRecord, bool, error)) (*ResumptionRecord, error) {
 	rec, ok, err := find()
 	if err != nil {

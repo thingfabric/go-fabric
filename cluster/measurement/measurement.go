@@ -106,7 +106,7 @@ const (
 
 // batReplaceability is the BatReplaceability a host's
 // [contract.BatteryReplaceability] serves; the zero value, the default, is
-// user-replaceable (R2-P6-doc-1465, decision 141).
+// user-replaceable.
 func batReplaceability(r contract.BatteryReplaceability) uint8 {
 	switch r {
 	case contract.BatteryNotReplaceable:
@@ -152,7 +152,7 @@ const (
 // elPwrFeatureAltC and elPwrFeatureDirC are the ElectricalPower
 // FeatureMaps: ALTC (Alternating-Current) for a meter that states no kind
 // of current or alternating current, DIRC (Direct-Current) for one that
-// states direct current ([contract.ElectricalCurrentSource], decision 163).
+// states direct current ([contract.ElectricalCurrentSource]).
 const (
 	elPwrFeatureAltC = uint32(epmdef.FeatureAlternatingCurrent)
 	elPwrFeatureDirC = uint32(epmdef.FeatureDirectCurrent)
@@ -520,12 +520,12 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 const maxEnergyMilliWattHours = 1 << 62
 
 // whToMilliWattHours converts a reading in Wh to the attribute's mWh,
-// held to the Energy field's constraint "0 to 2^62" (R2-C2-wire-1454): a
-// negative reading serves 0, one above the bound the bound, so the
-// attribute and the bridge's CumulativeEnergyMeasured event (which reads
-// the attribute) never carry a value outside it. The bounds are exact in
-// float64, so nothing beyond int64 is converted (R2-P6-wire-1417). A NaN
-// reading is the caller's: it reads null.
+// held to the Energy field's constraint "0 to 2^62": a negative reading
+// serves 0, one above the bound the bound, so the attribute and the
+// bridge's CumulativeEnergyMeasured event (which reads the attribute)
+// never carry a value outside it. The bounds are exact in float64, so
+// nothing beyond int64 is converted. A NaN reading is the caller's: it
+// reads null.
 func whToMilliWattHours(wh float64) int64 {
 	return boundedInt64(wh*1000, 0, maxEnergyMilliWattHours)
 }
@@ -696,7 +696,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 	case attrConcMeasuredValue:
 		// Held to the advertised [MinMeasuredValue, MaxMeasuredValue]:
 		// MeasuredValue is "minMeasuredValue to maxMeasuredValue"
-		// (concentration-measurement.element.ts at effbe2151; W3-club1-08).
+		// (concentration-measurement.element.ts at effbe2151).
 		return concentrationValue(s.src.MatterFloatValue(ctx)), true
 	case attrConcMinMeasuredValue:
 		return float32(concMinMeasured), true
@@ -849,8 +849,8 @@ type PowerSourceConfig struct {
 	// [BatteryPercentRemaining] or [WiredSupply].
 	Supply PowerSupply
 	// Replaceability is the battery's BatReplaceability; the zero value is
-	// user-replaceable (R2-P6-doc-1465, decision 141). A [WiredSupply]
-	// serves no battery attribute and ignores it.
+	// user-replaceable. A [WiredSupply] serves no battery attribute and
+	// ignores it.
 	Replaceability contract.BatteryReplaceability
 }
 

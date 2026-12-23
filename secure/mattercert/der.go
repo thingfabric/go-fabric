@@ -123,7 +123,7 @@ func DecodeDER(der []byte) (*Certificate, error) {
 // derVersion checks the TBSCertificate's version [0]: its first element an
 // INTEGER with content; the value itself is not refused. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/Certificate.ts:698-706 and
-// derUnsignedInteger (:399-406) at effbe2151 (review II, R2-P6-par-3208).
+// derUnsignedInteger (:399-406) at effbe2151.
 func derVersion(field asn1.RawValue) error {
 	version, err := derChildren(field.Bytes)
 	if err != nil || len(version) == 0 || version[0].Class != asn1.ClassUniversal || version[0].Tag != asn1.TagInteger || version[0].IsCompound {

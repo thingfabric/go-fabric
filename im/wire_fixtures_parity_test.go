@@ -331,7 +331,7 @@ func TestIMWireFixtures_MarshalParity(t *testing.T) {
 				// client encoder, as in TestParityClientRequestFixtures and
 				// TestInvokeClientRequestParityMatterJS. A fixture type no
 				// encoder knows fails: a skip here would drop a regenerated
-				// fixture unseen (review II, R2-P5-tassert-11).
+				// fixture unseen.
 				var ok bool
 				if got, ok = encodeClientRequest(t, rec); !ok {
 					t.Fatalf("fixture type %q has no encoder", rec.Type)

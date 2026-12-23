@@ -68,7 +68,7 @@ func TestBuiltinMaterializersAreInstalled(t *testing.T) {
 				t.Errorf("built-in materializer of %s installed = %v, want %v", tc.name, ok, tc.installed)
 			}
 			// The built-ins are this package's: contract, which names no
-			// server type, reports none for them (W5-api-12).
+			// server type, reports none for them.
 			if _, ok := contract.MeasurementMaterializerFor(tc.class); ok {
 				t.Errorf("contract.MeasurementMaterializerFor(%s) answers a built-in", tc.name)
 			}
@@ -135,8 +135,8 @@ func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
 
 // TestEveryMeasurementDeviceTypeHasASchemaName: every device type a
 // built-in measurement class advertises is named by schema.DeviceTypeName,
-// the module's one device-type name (W5-api-15) — the guard
-// contract.DeviceTypeName's test held for issue #57 (SoilSensor, 0x0045).
+// the module's one device-type name — the guard contract.DeviceTypeName's
+// test held for issue #57 (SoilSensor, 0x0045).
 func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 	t.Parallel()
 	for class := contract.MeasurementNone + 1; class <= contract.MeasurementSoilMoisture; class++ {
@@ -153,9 +153,9 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 	}
 }
 
-// TestAirQualityServersOrder holds R2-P6-doc-1464: an air quality class
-// materialises the AirQuality server first, then its concentration
-// server — the order the ServerList keeps and the comment states.
+// TestAirQualityServersOrder: an air quality class materialises the
+// AirQuality server first, then its concentration server — the order
+// the ServerList keeps and the comment states.
 func TestAirQualityServersOrder(t *testing.T) {
 	t.Parallel()
 	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{})

@@ -75,9 +75,9 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripCommand(t, Definition, CmdStepColorTemperature, spec.Request, StepColorTemperatureRequest{StepMode: StepModeEnum(1), StepSize: uint16(1), TransitionTime: uint16(1), ColorTemperatureMinimumMireds: uint16(1), ColorTemperatureMaximumMireds: uint16(1), OptionsMask: OptionsBitmap(1 << 0), OptionsOverride: OptionsBitmap(1 << 0)})
 }
 
-// TestCloneIsDeep holds every generated Clone to a deep copy
-// (decision 142): spectest.CheckClone fills a value to every depth,
-// clones it and overwrites the clone through its lists and pointers.
+// TestCloneIsDeep holds every generated Clone to a deep copy:
+// spectest.CheckClone fills a value to every depth, clones it and
+// overwrites the clone through its lists and pointers.
 func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){

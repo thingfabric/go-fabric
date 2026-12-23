@@ -216,7 +216,7 @@ func (c *completedCase) expectNoReply(t *testing.T, pendingBefore int, what stri
 // the ones that waited before it. matter.js throws for such a message
 // before it registers its acknowledgement or delivers it
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547, :566-575 at
-// effbe2151); review II, phase 7, decisions 276, 277.
+// effbe2151).
 func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefore int, what string) {
 	t.Helper()
 	if !errors.Is(err, want) {
@@ -262,10 +262,9 @@ func (c *completedCase) successReportPending() bool {
 // the session that handshake established as it was: its route, the
 // diagnostic that records its establishment, its installation. While the
 // success report waits for its acknowledgement such a Sigma3 does not
-// acknowledge it and is refused on receive: not acknowledged, not answered
-// (review II, phase 7, decision 277). That holds through a
-// PerExchangeCaseProvider (review II, R2-P3-rr-dev-01, R2-P4-nw-01); the
-// same Sigma1 again once the record is gone is
+// acknowledge it and is refused on receive: not acknowledged, not
+// answered. That holds through a PerExchangeCaseProvider; the same Sigma1
+// again once the record is gone is
 // TestSigma1AgainAfterCompletionBeginsAfresh's.
 func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 	t.Parallel()
@@ -302,20 +301,18 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // another address, and the initiator's retransmission of the completing
 // Sigma3 over its route — is acknowledged and not answered once the
 // acknowledgement ended the handshake's record and adapter, and installs no
-// second session; it
-// was answered with the success report again until review II, phase 7,
-// decision 284 (R2-P3-dr-dev-02, R2-P3-rr-dev-01, R2-P4-nv-03). While the
-// report waits for its acknowledgement the retransmission, which
-// acknowledges the Sigma2 and not the report, is refused on receive, and
-// the report's own retransmission serves the initiator (decision 277).
-// Neither reference answers it: in matter.js it is a duplicate on the
-// handshake's live exchange, an error that is only logged, or an opening
-// message SecureChannel does not take (packages/protocol/src/protocol/
-// MessageExchange.ts:514-524 and :535-547, ExchangeManager.ts:429-431 and
-// :485-488, packages/protocol/src/securechannel/
-// SecureChannelProtocol.ts:138-139 at effbe2151); connectedhomeip takes only
-// Sigma1 unsolicited (src/protocols/secure_channel/CASEServer.cpp:54-55 at
-// 043d5633) and acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
+// second session; earlier it was answered with the success report again.
+// While the report waits for its acknowledgement the retransmission, which
+// acknowledges the Sigma2 and not the report, is refused on receive, and the
+// report's own retransmission serves the initiator. Neither reference answers
+// it: in matter.js it is a duplicate on the handshake's live exchange, an
+// error that is only logged, or an opening message SecureChannel does not
+// take (packages/protocol/src/protocol/MessageExchange.ts:514-524 and
+// :535-547, ExchangeManager.ts:429-431 and :485-488,
+// packages/protocol/src/securechannel/SecureChannelProtocol.ts:138-139 at
+// effbe2151); connectedhomeip takes only Sigma1 unsolicited
+// (src/protocols/secure_channel/CASEServer.cpp:54-55 at 043d5633) and
+// acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
 func TestSigma3OfACompletedHandshakeIsAcknowledgedOnly(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -357,7 +354,7 @@ func TestSigma3OfACompletedHandshakeIsAcknowledgedOnly(t *testing.T) {
 // a completed handshake do not keep its adapter or its record alive: both
 // end at the success report's acknowledgement, and a retransmission after
 // it reaches no handler and brings neither back, nor does the provider's
-// reaper find anything left (review II, R2-P3-rr-dev-01; #692).
+// reaper find anything left (#692).
 func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -366,8 +363,7 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 		const ttl = 30 * time.Second
 		clk.Advance(ttl - time.Second)
 		// While the report waits for its acknowledgement a retransmission is
-		// refused on receive (decision 277); after, it is acknowledged only
-		// (decision 284).
+		// refused on receive; after, it is acknowledged only.
 		c.acknowledgeReport(t)
 		pending := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange))
 		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
@@ -412,11 +408,9 @@ func pendingDestsOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) 
 // not that acknowledgement — other bytes, or the completing bytes from
 // another address — and through any Sigma2_Resume on the handshake's key,
 // which is acknowledged and not answered as such a Sigma3 is, through a
-// PerExchangeCaseProvider (review II, R2-P4-nw-01, R2-P4-nw-02,
-// R2-P4-rr-sec-03). Each such message —
-// the initiator's own retransmission of the completing Sigma3 included,
-// which acknowledges the Sigma2 — is refused on receive, not acknowledged
-// (review II, phase 7, decision 277). In matter.js a new
+// PerExchangeCaseProvider. Each such message — the initiator's own
+// retransmission of the completing Sigma3 included, which acknowledges the
+// Sigma2 — is refused on receive, not acknowledged. In matter.js a new
 // message on the exchange while the report is unacknowledged throws before
 // the retransmission timer is touched; only the matching acknowledgement
 // stops it (packages/protocol/src/protocol/MessageExchange.ts:534-551 at
@@ -465,18 +459,16 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 // completed, a Sigma1 under its initiator node id and exchange that begins
 // no handshake — other bytes, from another address — and does not
 // acknowledge the success report is refused on receive, not acknowledged
-// and not answered (review II, phase 7, decision 277), and leaves the
-// completed handshake as it was: its record stands, and the success report
-// waiting for the initiator's acknowledgement stays in retransmission;
-// once that is acknowledged the record ends (#692), and the retransmission
-// of the completing Sigma3 over its route is acknowledged and not answered
-// (decision 284). Through a PerExchangeCaseProvider
-// (review II, R2-P4-rr-sec-04; l1 item 3). In matter.js a message on the
-// handshake's live exchange that does not acknowledge the pending report
-// fails before the retransmission timer is touched
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151),
-// and nothing is sent for it: the exchange manager catches the error and
-// logs it (ExchangeManager.ts:429-432, :547-558).
+// and not answered, and leaves the completed handshake as it was: its record
+// stands, and the success report waiting for the initiator's acknowledgement
+// stays in retransmission; once that is acknowledged the record ends (#692),
+// and the retransmission of the completing Sigma3 over its route is
+// acknowledged and not answered. Through a PerExchangeCaseProvider (l1 item
+// 3). In matter.js a message on the handshake's live exchange that does not
+// acknowledge the pending report fails before the retransmission timer is
+// touched (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
+// effbe2151), and nothing is sent for it: the exchange manager catches the
+// error and logs it (ExchangeManager.ts:429-432, :547-558).
 func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -553,9 +545,8 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // it with a failure report, which ends the handshake. The established
 // session stays as it was, and once the failure report is acknowledged the
 // bridge holds no record, window, reply or (over TCP) connection hold of
-// the handshake (review II, R2-P4-fr-sec-01). matter.js never sends the
-// first Sigma2 again: on the handshake's live exchange the message is a
-// duplicate or a flow error
+// the handshake. matter.js never sends the first Sigma2 again: on the
+// handshake's live exchange the message is a duplicate or a flow error
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524, :534-547 at
 // effbe2151); once the exchange is gone (CaseServer.ts:97-100) the CASE server
 // begins afresh with a new random and key pair (CaseServer.ts:62-65, :104-143,

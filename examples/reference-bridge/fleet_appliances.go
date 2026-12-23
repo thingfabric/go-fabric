@@ -92,11 +92,11 @@ type demoWasher struct {
 	// stop channel of the goroutine counting it down while the cycle runs.
 	remaining uint32
 	ticking   chan struct{}
-	// countMu orders the countdown's writes (R2-P6-conc-2651): a tick
-	// checks that its goroutine is still the counting one and writes
-	// CountdownTime under it, and stopCountdown closes the goroutine under
-	// it, so no tick writes after stopCountdown returns — a Stop's null
-	// stays. Taken before mu.
+	// countMu orders the countdown's writes: a tick checks that its
+	// goroutine is still the counting one and writes CountdownTime under
+	// it, and stopCountdown closes the goroutine under it, so no tick
+	// writes after stopCountdown returns — a Stop's null stays. Taken
+	// before mu.
 	countMu sync.Mutex
 }
 

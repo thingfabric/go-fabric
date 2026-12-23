@@ -319,7 +319,7 @@ next:
 func cloneTags(tags []descdef.Semtag) []descdef.Semtag {
 	out := make([]descdef.Semtag, len(tags))
 	for i, t := range tags {
-		out[i] = t.Clone() // the generated deep copy (decision 142)
+		out[i] = t.Clone() // the generated deep copy
 	}
 	return out
 }

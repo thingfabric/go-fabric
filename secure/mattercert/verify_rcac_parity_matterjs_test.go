@@ -110,7 +110,7 @@ func TestNewVerifierFromRCACRefusesANonRoot(t *testing.T) {
 // src/credentials/CHIPCert.cpp:1137 at 043d5633,
 // `VerifyOrReturnError(certData.mCertFlags.Has(CertFlags::kIsCA), CHIP_ERROR_CERT_USAGE_NOT_ALLOWED);`,
 // and matter.js packages/protocol/src/certificate/kinds/Rcac.ts:38-40 at
-// effbe2151 ("Root certificate must be a CA."). R2-C2-par-0150.
+// effbe2151 ("Root certificate must be a CA.").
 func TestValidateRCACRefusesARootThatIsNotACAParityMatterJS(t *testing.T) {
 	t.Parallel()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -154,7 +154,6 @@ func TestValidateRCACRefusesARootThatIsNotACAParityMatterJS(t *testing.T) {
 // 043d5633; matter.js packages/protocol/src/certificate/kinds/Rcac.ts:69-71,
 // :74-76, :84-86 at effbe2151). A firmware-signing-id stays admitted, as
 // matter.js admits it, and so does a fabric id other than 0.
-// R2-C2-par-0150, decision 516.
 func TestValidateRCACRefusesARootSubjectOfAnotherKindParityMatterJS(t *testing.T) {
 	t.Parallel()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -203,8 +202,7 @@ func TestValidateRCACRefusesARootSubjectOfAnotherKindParityMatterJS(t *testing.T
 // src/lib/core/TLVReader.h:481, src/credentials/CHIPCert.h:50 at 043d5633).
 // The TLV decoder refuses another length already; the DER decoder does
 // not, so the root here comes through DecodeDER, signed over its rebuilt
-// TBS so that only the key-id rule can refuse it. R2-C2-par-0150,
-// decision 523.
+// TBS so that only the key-id rule can refuse it.
 func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testing.T) {
 	t.Parallel()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -269,9 +267,8 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 // at effbe2151 (Core §6.5.12;
 // `if (extensions.extendedKeyUsage !== undefined)` throws). connectedhomeip's
 // ValidateChipRCAC (src/credentials/CHIPCert.cpp:1118-1146 at 043d5633)
-// reads no extendedKeyUsage; matter.js decides (decision 539). The root
-// is re-signed over its rebuilt TBS, so that only the extendedKeyUsage
-// rule can refuse it.
+// reads no extendedKeyUsage; matter.js decides. The root is re-signed over its rebuilt TBS,
+// so that only the extendedKeyUsage rule can refuse it.
 func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 	t.Parallel()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

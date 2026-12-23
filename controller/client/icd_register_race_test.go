@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// TestICDRegisterJoinsARegistrationStartedDuringItsChecks (review II,
-// R2-P6-fsm-2355): a Register whose node checks run while another call
-// with the same options starts its registration joins that registration,
-// as the doc says: both return nil and the peer gets one RegisterClient.
-// Before, the second call started its operation without admitting again
-// and was refused ("cannot start registering while registering is in
-// progress").
+// TestICDRegisterJoinsARegistrationStartedDuringItsChecks: a Register
+// whose node checks run while another call with the same options starts
+// its registration joins that registration, as the doc says: both return
+// nil and the peer gets one RegisterClient. Before, the second call
+// started its operation without admitting again and was refused ("cannot
+// start registering while registering is in progress").
 func TestICDRegisterJoinsARegistrationStartedDuringItsChecks(t *testing.T) {
 	t.Parallel()
 	p := newICDPair(t, icdPairOptions{})

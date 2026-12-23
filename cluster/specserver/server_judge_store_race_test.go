@@ -24,7 +24,7 @@ import (
 // MinMeasuredValue 0, and before it stores, Set(MinMeasuredValue 50)
 // completes; MaxMeasuredValue's bound "min minMeasuredValue + 1" refuses 40
 // in the state it would enter. Before, both were stored, a state the
-// server's own constraint refuses (review II, R2-C2-conc-1302).
+// server's own constraint refuses.
 func TestSetJudgedAgainstTheStateItEnters(t *testing.T) {
 	t.Parallel()
 	s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
@@ -62,7 +62,7 @@ func TestSetJudgedAgainstTheStateItEnters(t *testing.T) {
 // CurrentSensitivityLevel 4 passes against SupportedSensitivityLevels 10;
 // while the veto runs, the host sets SupportedSensitivityLevels 3, and the
 // bound "max supportedSensitivityLevels - 1" refuses 4 in the state the
-// write would enter. Before, 4 was stored (review II, R2-C2-conc-1302).
+// write would enter. Before, 4 was stored.
 func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})

@@ -262,9 +262,8 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		// subscription's own filter; the sustained subscription raises it
 		// past the event it delivered on the wire (first+1), as matter.js
 		// applies #requestNewEvents after refreshRequest
-		// (SustainedSubscription.ts:126, :379-384; W4-ctlim-05). The
-		// delivery below shows the wire minimum: event first is not
-		// delivered again.
+		// (SustainedSubscription.ts:126, :379-384). The delivery below shows
+		// the wire minimum: event first is not delivered again.
 		mu.Lock()
 		min0 := mins[0]
 		mu.Unlock()

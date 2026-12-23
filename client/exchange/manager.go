@@ -114,11 +114,10 @@ type Config struct {
 	// SessionManager.localFixedMrpBackoff (SessionManager.ts:276-280), an
 	// ICD sender's fast-polling grace; 0 for a controller.
 	LocalFixedMrpBackoff time.Duration
-	// Tracer receives the spans of the client stack the manager carries
-	// (concept v16): every reliable send's matter.mrp.send, and — reached
-	// through the manager — the handshakes' and the interactions' spans
-	// that run on it. It is the stack's one wiring point; nil traces
-	// nothing.
+	// Tracer receives the spans of the client stack the manager carries:
+	// every reliable send's matter.mrp.send, and — reached through the
+	// manager — the handshakes' and the interactions' spans that run on it.
+	// It is the stack's one wiring point; nil traces nothing.
 	Tracer contract.Tracer
 	// Table is the node's session table the manager takes its local
 	// session ids from and tells of its secure sessions ([SessionTable]).
@@ -407,7 +406,7 @@ func (m *Manager) handler(protocol uint16) ProtocolHandler {
 // matter.js SessionManager.ts:515-555 (createUnsecuredSession) and
 // UnsecuredSession.ts:26-40 at effbe2151. The peer's intervals are clamped to
 // [sessionparams.MaxUnauthenticatedInterval]: nothing has authenticated
-// them (review II, owner decision 45).
+// them.
 func (m *Manager) NewUnsecuredSession(r route.Route, peer *sessionparams.Parameters) (*Session, error) {
 	ch, err := m.bind(r)
 	if err != nil {
@@ -973,7 +972,7 @@ func (m *Manager) Initiate(s *Session, protocol uint16, opts Options) (*Exchange
 	m.mu.Unlock()
 	// In the table first, then on the session: a close between the two
 	// either aborts x (it is on the session, abort removes it from the
-	// table) or refuses it here (R2-P6-conc-1809).
+	// table) or refuses it here.
 	if !s.addExchange(x) {
 		m.unregister(x)
 		return nil, ErrSessionClosed
@@ -1237,10 +1236,9 @@ func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Sessi
 // The bounds on what peers that have not authenticated can make the
 // controller hold — the sessions their initiating messages open, the
 // messages sent on those that wait for an acknowledgement, and how long
-// such a session lives. This module's own rule (review II,
-// R2-P2-alloc-02, owner decision 45: the controller takes the device
-// side's policy). Of the references, connectedhomeip bounds the sessions:
-// a pool of 4 unauthenticated sessions
+// such a session lives. This module's own rule (the controller takes the
+// device side's policy). Of the references, connectedhomeip bounds the
+// sessions: a pool of 4 unauthenticated sessions
 // (CHIP_CONFIG_UNAUTHENTICATED_CONNECTION_POOL_SIZE,
 // src/lib/core/CHIPConfig.h:768-777 at 043d5633) whose least recently
 // used entry makes room for a new one where its pools are static
@@ -1253,7 +1251,7 @@ const (
 	// maxInboundUnsecuredSessions is how many inbound unsecured sessions
 	// are held; the next one closes the oldest. The number is the device
 	// side's bound on per-source state of unauthenticated traffic
-	// (bridge/securechannel.go:760, maxUnsecuredWindows). A flood that
+	// (bridge/securechannel.go:756, maxUnsecuredWindows). A flood that
 	// fills it within one handshake's round trips closes that handshake;
 	// one that fills it more slowly costs a legitimate peer nothing.
 	maxInboundUnsecuredSessions = 256
@@ -1262,29 +1260,28 @@ const (
 	// the oldest wait — the message went out, it loses its retransmissions
 	// and nothing else, and its send returns as if acknowledged. The
 	// number and the rule are the device side's unsecured retransmit
-	// table (bridge/outbound_reliable.go:550, unsecuredEntryLimit). A
+	// table (bridge/outbound_reliable.go:548, unsecuredEntryLimit). A
 	// flood that ends a legitimate handshake's wait costs it a lost
 	// datagram's retransmission only.
 	inboundUnsecuredAckWaitLimit = 16
 	// inboundUnsecuredLifetime is how long an inbound unsecured session
 	// lives, whatever its handshake waits for: the device side's lifetime
-	// of a message on the unsecured session (bridge/outbound_reliable.go:568,
+	// of a message on the unsecured session (bridge/outbound_reliable.go:565,
 	// unsecuredEntryLifetime, matter.js's PASE_PAIRING_TIMEOUT at
 	// PaseServer.ts:35 as cited there).
 	inboundUnsecuredLifetime = 60 * time.Second
 	// maxInboundUnsecuredHandshakes is how many exchanges a Sigma1 opened
 	// an inbound unsecured session holds at once; a further Sigma1 on a
 	// new exchange starts no handler while they are open — it is answered
-	// Busy ([Manager.answerBusy]; review II, R2-P6-par-2902) — so the
-	// session bound bounds the CASE handlers too (review II,
-	// R2-P2-dr-ctl-04). One, because a session carries one handshake: the
-	// CASE responder closes the session when its handshake ends
-	// (client/handshake/server.go:275, CaseServer.ts:97-101). An ICD
+	// Busy ([Manager.answerBusy]) — so the session bound bounds the CASE
+	// handlers too. One, because a session carries one handshake: the CASE
+	// responder closes the session when its handshake ends
+	// (client/handshake/server.go:274, CaseServer.ts:97-101). An ICD
 	// Check-In's exchange, which ends with its message, and
 	// a refused PBKDFParamRequest's, whose answer's wait
 	// inboundUnsecuredAckWaitLimit bounds, are not counted. The rule is
 	// the device side's for a second PASE handshake while one is in
-	// progress (bridge/securechannel.go:706-713, matter.js
+	// progress (bridge/securechannel.go:702-709, matter.js
 	// PaseServer.ts:82-92 as cited there): the running attempt is kept. A
 	// device whose Sigma1 opens a second exchange on its source's session,
 	// while its earlier handshake still runs, is answered Busy with the
@@ -1450,8 +1447,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 // a handshake this node runs is acknowledged and dropped — no legitimate
 // peer opens an exchange there, and such a session is outside every
 // bound of the inbound sessions. The module's own rule, ahead of
-// matter.js, which looks the session up by the node id alone (review II,
-// R2-P6-sec-1801, R2-P6-bound-1802, owner decision 189).
+// matter.js, which looks the session up by the node id alone.
 func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 	if msg.of(mrp.SecureChannelProtocolID) {
 		if s.secure != nil || !s.inbound {
@@ -1844,9 +1840,9 @@ func (m *Manager) handlePeerLoss(peer PeerAddress, cause error, registeredBefore
 // MessageExchange.fromInitialMessage and #addExchange
 // (ExchangeManager.ts:472-483, :560-575 at effbe2151). A Sigma1 on an inbound
 // unsecured session that holds [maxInboundUnsecuredHandshakes] handshakes
-// already registers none and returns nil, as does a closed session
-// (R2-P6-conc-1809): the exchange enters the table first and the session
-// second, so a close in between either aborts it or refuses it.
+// already registers none and returns nil, as does a closed session: the
+// exchange enters the table first and the session second, so a close in
+// between either aborts it or refuses it.
 func (m *Manager) accept(s *Session, msg *Message) *Exchange { return m.acceptAs(s, msg, true) }
 
 // acceptAs is [Manager.accept]; a Sigma1 takes a handshake place only when

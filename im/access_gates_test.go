@@ -30,9 +30,9 @@ import (
 //     fabric);
 //   - over CASE on fabric 1 a fabric-scoped command runs, after the ACL.
 //
-// Mutation pairs (R2-P5 fxcode 3): `g.hasACL && !g.pase` → `||` fails the
-// first case (the ACL is consulted on fabric 0 and refuses); the fabric
-// check's `&&` → `||` fails the first and the third.
+// Mutation pairs: `g.hasACL && !g.pase` → `||` fails the first case (the
+// ACL is consulted on fabric 0 and refuses); the fabric check's `&&` →
+// `||` fails the first and the third.
 func TestWildcardInvokeTargetGates(t *testing.T) {
 	t.Parallel()
 	const (
@@ -85,10 +85,10 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 // write whose subject is no group's is answered SUCCESS without judging or
 // writing anything — there is no group to map the path to and no gate to
 // hold. The unsuppressed and timed checks before it still apply (controls
-// in group_parity_matterjs_test.go). Mutation (R2-P5 fxcode 3): the guard
-// turned off judges the concrete path (InvalidAction). A dispatcher that
-// cannot authorize a write per endpoint is no [GroupDispatcher]; handing
-// it to the handler does not compile (TestGroupHandlersNeedAGroupDispatcher).
+// in group_parity_matterjs_test.go). Mutation: the guard turned off judges
+// the concrete path (InvalidAction). A dispatcher that cannot authorize a
+// write per endpoint is no [GroupDispatcher]; handing it to the handler does
+// not compile (TestGroupHandlersNeedAGroupDispatcher).
 func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 	t.Parallel()
 	group := ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}
@@ -111,8 +111,8 @@ func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 }
 
 // TestGroupHandlersNeedAGroupDispatcher pins that a group message to a
-// dispatcher that cannot run one is a compile error (B7, #68): every group
-// handler takes a [GroupDispatcher], and a plain [Dispatcher] is not one.
+// dispatcher that cannot run one is a compile error: every group handler
+// takes a [GroupDispatcher], and a plain [Dispatcher] is not one.
 func TestGroupHandlersNeedAGroupDispatcher(t *testing.T) {
 	t.Parallel()
 	group := reflect.TypeFor[GroupDispatcher]()

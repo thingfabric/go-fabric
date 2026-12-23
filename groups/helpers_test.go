@@ -232,8 +232,8 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID,
 
 // imPayload is a group message's plaintext: an Interaction Model protocol
 // header (initiator, InvokeRequest) followed by body. Decode fails a
-// candidate whose payload header does not parse (F-db021da0-35), so a
-// message a test means to be accepted carries one.
+// candidate whose payload header does not parse, so a message a test
+// means to be accepted carries one.
 func imPayload(body []byte) []byte {
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x08, ExchangeID: 1, ProtocolID: 0x0001}
 	return append(headerBytes(ph), body...)

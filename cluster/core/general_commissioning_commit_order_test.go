@@ -15,11 +15,10 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// failedUpdateThenAdd is the state of review II R2-P1-rw-06 and
-// R2-P2-comm-12 = R2-P2-store-05, on the fabric row (owner decision 36): a
-// committed fabric whose UpdateNOC failed in the armed fail-safe, and an
-// AddNOC that fail-safe then admitted. It returns the rig, the updated
-// fabric with its credentials before the update, and the added fabric.
+// failedUpdateThenAdd is a state of the fabric row: a committed fabric
+// whose UpdateNOC failed in the armed fail-safe, and an AddNOC that
+// fail-safe then admitted. It returns the rig, the updated fabric with its
+// credentials before the update, and the added fabric.
 func failedUpdateThenAdd(ctx context.Context, t *testing.T, st *rowStore) (r *rowRig, first datatype.FabricIndex, oldNOC []byte, oldNode datatype.NodeID, added datatype.FabricIndex) {
 	t.Helper()
 	r = newRowRig(t, st, nil)
@@ -50,11 +49,11 @@ func agreesWithAnswer(ctx context.Context, t *testing.T, st *rowStore, ok bool, 
 	}
 }
 
-// TestGencomm_CommissioningCompleteCommitsTheRowOrNothing pins review II
-// R2-P1-rw-06 on the row: CommissioningComplete's commit is one store
-// write. A fault at it answers FAILURE, and a restart then rolls the
-// added fabric back; without one it answers success and a restart keeps
-// it. The failed UpdateNOC wrote nothing either way.
+// TestGencomm_CommissioningCompleteCommitsTheRowOrNothing, on the row:
+// CommissioningComplete's commit is one store write. A fault at it
+// answers FAILURE, and a restart then rolls the added fabric back;
+// without one it answers success and a restart keeps it. The failed
+// UpdateNOC wrote nothing either way.
 func TestGencomm_CommissioningCompleteCommitsTheRowOrNothing(t *testing.T) {
 	t.Parallel()
 	for _, fault := range []bool{false, true} {
@@ -78,9 +77,9 @@ func TestGencomm_CommissioningCompleteCommitsTheRowOrNothing(t *testing.T) {
 
 // TestGencomm_CommissioningCompleteCrashPoints walks the node going down
 // after each of CommissioningComplete's store writes, before or after it
-// answers (R2-P2-comm-12 = R2-P2-store-05): whatever the point, the
-// restart agrees with the answer the commissioner got — there is no state
-// between the commit's writes, since the commit is one.
+// answers: whatever the point, the restart agrees with the answer the
+// commissioner got — there is no state between the commit's writes, since
+// the commit is one.
 func TestGencomm_CommissioningCompleteCrashPoints(t *testing.T) {
 	t.Parallel()
 	for landed := range 3 {

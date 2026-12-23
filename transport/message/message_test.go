@@ -588,8 +588,8 @@ func TestProtocolHeaderWithSecuredExt(t *testing.T) {
 // TestSessionOrderKey: the order key is the session id of a unicast secure
 // message and, for an unsecured message, the node id of the handshake's
 // initiator — its destination node id when it carries one, else its source
-// node id (review II, N3-coord-1); group messages, an unsecured message
-// without a node id and a datagram too short for its header have none.
+// node id; group messages, an unsecured message without a node id and a
+// datagram too short for its header have none.
 func TestSessionOrderKey(t *testing.T) {
 	t.Parallel()
 	unsecured := func(src, dst *uint64) []byte {
@@ -642,13 +642,12 @@ func TestSessionOrderKey(t *testing.T) {
 	}
 }
 
-// TestUnmarshalHeaderEdges holds the decoder at the edges of its bounds
-// (R2-P5-tmut-18 rest): a zero-length message extension decodes to a nil
-// block, as a header built without one; a header built in memory with a
-// three-byte Raw takes its nonce byte from the typed fields; and a
-// truncated protocol header names the field it cut — the vendor id of a
-// V-flagged header two bytes short of it, the protocol id of a four-byte
-// header.
+// TestUnmarshalHeaderEdges holds the decoder at the edges of its bounds:
+// a zero-length message extension decodes to a nil block, as a header
+// built without one; a header built in memory with a three-byte Raw
+// takes its nonce byte from the typed fields; and a truncated protocol
+// header names the field it cut — the vendor id of a V-flagged header
+// two bytes short of it, the protocol id of a four-byte header.
 func TestUnmarshalHeaderEdges(t *testing.T) {
 	t.Parallel()
 	// flags, session id 1, security flags with the extension bit, counter 1,

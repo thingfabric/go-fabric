@@ -32,10 +32,10 @@ import (
 )
 
 // The queue, consent and offer rules of matter.js's SoftwareUpdateManager
-// at b25ed960 (decision 292, wave P5-A) — OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151), ported by
-// meaning on the manager rig, whose node seam is OtaTest's device
-// (initSiteWithoutTestImages: the test product at version 0).
+// at b25ed960 — OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at
+// effbe2151), ported by meaning on the manager rig, whose node seam is
+// OtaTest's device (initSiteWithoutTestImages: the test product at
+// version 0).
 
 // storeImage stores an image of the test product at version in mode, as
 // OtaTest's storeImage (OtaTest.ts:3659-3673 at effbe2151).
@@ -399,10 +399,10 @@ func TestManagerQueueEndsParity(t *testing.T) {
 	})
 }
 
-// TestManagerScriptedDiscontinueParity is F-b25ed960-C3: a scripted
-// Discontinue removes the consent of the version the token applies
-// (appliedVersionOf) only when there is one, and the provider answers by
-// its apply table (InProcessControllerAdapter.ts:763-776 at effbe2151).
+// TestManagerScriptedDiscontinueParity: a scripted Discontinue removes
+// the consent of the version the token applies (appliedVersionOf) only
+// when there is one, and the provider answers by its apply table
+// (InProcessControllerAdapter.ts:763-776 at effbe2151).
 func TestManagerScriptedDiscontinueParity(t *testing.T) {
 	t.Parallel()
 	t.Run("proceeds with a scripted Discontinue under an unknown token for a version above 0", func(t *testing.T) {
@@ -1346,7 +1346,7 @@ func TestManagerConsentRequiredOverrideParity(t *testing.T) {
 
 // staleOnce has the next presence read answer from a snapshot taken before
 // during runs — another change made while the manager's lock is released
-// for that read, as the registry read leaves it (review-a M1).
+// for that read, as the registry read leaves it.
 func (r *managerRig) staleOnce(during func()) {
 	var used atomic.Bool
 	r.m.seams().presenceOf = func() func(exchange.PeerAddress) bool {
@@ -1360,9 +1360,9 @@ func (r *managerRig) staleOnce(during func()) {
 	}
 }
 
-// TestManagerPresenceAsOfTheRun (review-a M1; C-23): the queue run and the
-// check's cleanup judge a peer gone only for what was there when they read
-// the registry — matter.js reads #peerOf inside the change
+// TestManagerPresenceAsOfTheRun: the queue run and the check's cleanup
+// judge a peer gone only for what was there when they read the registry —
+// matter.js reads #peerOf inside the change
 // (SoftwareUpdateManager.ts:1346-1353 at effbe2151) — so an update queued
 // while the manager's lock was released for that read stays.
 func TestManagerPresenceAsOfTheRun(t *testing.T) {
@@ -1392,8 +1392,8 @@ func TestManagerPresenceAsOfTheRun(t *testing.T) {
 	}
 }
 
-// TestManagerChangeEmitsItsOwnEvents (review-a L1; C-23): the events of a
-// change run when that change ends, on its caller — #mutate
+// TestManagerChangeEmitsItsOwnEvents: the events of a change run when
+// that change ends, on its caller — #mutate
 // (SoftwareUpdateManager.ts:539-561 at effbe2151) — not in another change
 // that took the lock while it read the registry.
 func TestManagerChangeEmitsItsOwnEvents(t *testing.T) {
@@ -1425,10 +1425,10 @@ func TestManagerChangeEmitsItsOwnEvents(t *testing.T) {
 }
 
 // TestManagerProductCheckQueuesParity ports #checkProductForUpdates
-// (SoftwareUpdateManager.ts:876-938 at effbe2151; C-22): a node removed
-// during the check is skipped; a consent for the product queues its
-// version, and updateAvailable is asked when there is none or it is below
-// the version found.
+// (SoftwareUpdateManager.ts:876-938 at effbe2151): a node removed during
+// the check is skipped; a consent for the product queues its version, and
+// updateAvailable is asked when there is none or it is below the version
+// found.
 func TestManagerProductCheckQueuesParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -1487,11 +1487,11 @@ func TestManagerProductCheckQueuesParity(t *testing.T) {
 	}
 }
 
-// TestManagerForceRunsTheQueueFirstParity (F2; C-23): forceUpdate's
-// #storeConsent runs the queue (#queueUpdate,
-// SoftwareUpdateManager.ts:1266-1293 at effbe2151) before the forced
-// announcement (SoftwareUpdateManager.ts:1521 at effbe2151), so a waiting
-// update of another node is announced too.
+// TestManagerForceRunsTheQueueFirstParity: forceUpdate's #storeConsent
+// runs the queue (#queueUpdate, SoftwareUpdateManager.ts:1266-1293 at
+// effbe2151) before the forced announcement
+// (SoftwareUpdateManager.ts:1521 at effbe2151), so a waiting update of
+// another node is announced too.
 func TestManagerForceRunsTheQueueFirstParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -1512,7 +1512,7 @@ func TestManagerForceRunsTheQueueFirstParity(t *testing.T) {
 	}
 }
 
-// TestManagerErrNoNodeIsNotApplicable (F3; C-24): matter.js throws one
+// TestManagerErrNoNodeIsNotApplicable: matter.js throws one
 // OtaUpdateError for an address no node has and for a node not applicable
 // (SoftwareUpdateManager.ts:1486-1489, :1574-1578 at effbe2151).
 func TestManagerErrNoNodeIsNotApplicable(t *testing.T) {
@@ -1525,10 +1525,9 @@ func TestManagerErrNoNodeIsNotApplicable(t *testing.T) {
 	}
 }
 
-// TestManagerGoneNodeConsentReported (F4): the check's cleanup reports the
-// consent of a gone node removed, as NodeDeleted does (Go-only
-// UpdateConsentChanged; #forgetPeer deletes it, SoftwareUpdateManager.ts:312-342
-// at effbe2151).
+// TestManagerGoneNodeConsentReported: the check's cleanup reports the consent of
+// a gone node removed, as NodeDeleted does (Go-only UpdateConsentChanged;
+// #forgetPeer deletes it, SoftwareUpdateManager.ts:312-342 at effbe2151).
 func TestManagerGoneNodeConsentReported(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

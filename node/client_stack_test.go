@@ -3,12 +3,9 @@
 
 package node_test
 
-// The node's client stack (review II wave B): it states the node's own
-// session parameters (R2-P5-peer-02), dials TCP when the node takes the TCP
-// client role (R2-P5-peer-01, by meaning matter.js
-// packages/node/test/node/ClientNodeTcpTest.ts against a node's client
-// stack), and resumes with a peer across a restart from the store's one
-// resumption record per peer (R2-P5-port-06, F-db021da0-19).
+// The node's client stack: it states the node's own session parameters,
+// dials TCP when the node takes the TCP client role, and resumes with a
+// peer across a restart from the store's one resumption record per peer.
 
 import (
 	"bytes"
@@ -141,8 +138,8 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 		}
 	}
 	// b's responder keeps a's parameters in its resumption record, the one
-	// record per peer a CASE client resumes from too (review II, Fable P-5;
-	// matter.js CaseServer.ts:362 at effbe2151).
+	// record per peer a CASE client resumes from too (matter.js
+	// CaseServer.ts:362 at effbe2151).
 	cp.awaitResponderRecord(t)
 	rec, err := cp.b.Node().Store().GetResumptionByPeer(parityCtx(t), cp.bFabric.FabricIndex, cp.aFabric.NodeID)
 	if err != nil {
@@ -206,9 +203,8 @@ func TestClientStackResumesAcrossARestart(t *testing.T) {
 
 // TestResumedSessionKeepsTheRecordsParameters: a resumed session renews the
 // record's id and keeps its session parameters — those of the full
-// handshake — whatever the resuming Sigma1 states (review II, Fable P-5a;
-// matter.js re-saves the old record with the new id, CaseServer.ts:223,
-// :226 at effbe2151).
+// handshake — whatever the resuming Sigma1 states (matter.js re-saves the
+// old record with the new id, CaseServer.ts:223, :226 at effbe2151).
 func TestResumedSessionKeepsTheRecordsParameters(t *testing.T) {
 	site := quietSite(t)
 	idle := 900 * time.Millisecond

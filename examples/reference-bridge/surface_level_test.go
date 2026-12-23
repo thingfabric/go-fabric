@@ -90,12 +90,11 @@ func servedElements(ep surface.Endpoint) []elementKey {
 	return out
 }
 
-// TestDaemonAtEveryLevel composes the daemon's topology at each level
-// (brief S3 part 5.1): no element the level does not know is served
-// unless a level decision keeps it with one of the level's reasons, and
-// every withheld device is out of the effective surface. Negative
-// control: at the pin the surface is the one without the flag, and no
-// level decision exists.
+// TestDaemonAtEveryLevel composes the daemon's topology at each level:
+// no element the level does not know is served unless a level decision
+// keeps it with one of the level's reasons, and every withheld device
+// is out of the effective surface. Negative control: at the pin the
+// surface is the one without the flag, and no level decision exists.
 func TestDaemonAtEveryLevel(t *testing.T) {
 	plain := levelDump(t, "")
 	for _, l := range schema.Levels() {
@@ -193,10 +192,10 @@ func TestSpecLevelFlag(t *testing.T) {
 	}
 }
 
-// TestNilEndpointSeesATypedNil holds R2-P6-err-2617: a constructor's nil
-// device, passed on as a node.Endpoint with surface.ErrWithheld, is a
-// typed nil that "!= nil" takes for a device; the fleet's add asks
-// nilEndpoint, which sees it, and keeps a real device.
+// TestNilEndpointSeesATypedNil: a constructor's nil device, passed on as
+// a node.Endpoint with surface.ErrWithheld, is a typed nil that "!= nil"
+// takes for a device; the fleet's add asks nilEndpoint, which sees it,
+// and keeps a real device.
 func TestNilEndpointSeesATypedNil(t *testing.T) {
 	t.Parallel()
 	typedNil := func() (node.Endpoint, error) {

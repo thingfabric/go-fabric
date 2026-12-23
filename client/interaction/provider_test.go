@@ -158,8 +158,8 @@ func TestPeerProvider(t *testing.T) {
 	}
 }
 
-// TestMaximumPeerResponseTimeCarriesLocalPad (W4-ctlim-07): with a local
-// MRP margin configured, the interaction's MaximumPeerResponseTime — the
+// TestMaximumPeerResponseTimeCarriesLocalPad: with a local MRP margin
+// configured, the interaction's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
 // (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).

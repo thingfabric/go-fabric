@@ -80,9 +80,9 @@ type NativeSource struct {
 // pendingOff is a switch-off owed by one ramp: armed until the level
 // reaches the minimum or a later command replaces the ramp.
 type pendingOff struct {
-	ctx context.Context // the ramp's call's, entered (hostcall.Enter, concept v15 A15)
-	// deadline pays the switch-off when the ramp is due to end, for a
-	// device that does not notify or report the level it reached.
+	ctx context.Context // the ramp's call's, entered (hostcall.Enter) deadline pays the
+	// switch-off when the ramp is due to end, for a device that does not
+	// notify or report the level it reached.
 	deadline clock.Timer
 }
 
@@ -145,8 +145,7 @@ func (n *NativeSource) subscribe() {
 // ([contract.Lifecycle]): an owed switch-off is dropped with its
 // deadline, and the subscription to the device's notifier is released,
 // so neither outlives the server and a rebuilt source does not add to
-// the device's subscriptions (R2-P6-fsm-1406). A later ramp subscribes
-// again.
+// the device's subscriptions. A later ramp subscribes again.
 func (n *NativeSource) quiesce() {
 	n.cancelOff()
 	n.subMu.Lock()
@@ -590,7 +589,7 @@ func (n *NativeSource) switchOff(ctx context.Context) error {
 // It runs on the device's notification and at a ramp's deadline, where an
 // error has no caller to reach. ctx is the notification's, its
 // cancellation stripped: a host's ended ctx does not turn the level read
-// into "unknown" and leave the switch-off owed (concept v15 invariant I).
+// into "unknown" and leave the switch-off owed.
 //
 //nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (n *NativeSource) settleOff(ctx context.Context) {

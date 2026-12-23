@@ -19,10 +19,9 @@ import (
 	"time"
 )
 
-// The BLE cases leg (milestone 7): connectedhomeip's Python certification
-// cases whose TH commissions the DUT over Bluetooth LE onto Wi-Fi inside
-// the case (--commissioning-method ble-wifi), run against
-// examples/ble-wifi-light under chip's BlueZ and wpa_supplicant mocks in a
+// The BLE cases leg: connectedhomeip's Python certification cases whose TH commissions
+// the DUT over Bluetooth LE onto Wi-Fi inside the case (--commissioning-method ble-wifi),
+// run against examples/ble-wifi-light under chip's BlueZ and wpa_supplicant mocks in a
 // privileged container of the harness image, case by case, each in a
 // fresh environment (testdata/blecases_driver.py). The TH is the image's
 // BLE-capable Python controller, /opt/matter-ble: the image's own Python

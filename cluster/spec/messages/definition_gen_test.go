@@ -56,9 +56,9 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripAttribute(t, Definition, AttrMessages, spec.List[MessageStruct]([]MessageStruct{MessageStruct{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
-// TestCloneIsDeep holds every generated Clone to a deep copy
-// (decision 142): spectest.CheckClone fills a value to every depth,
-// clones it and overwrites the clone through its lists and pointers.
+// TestCloneIsDeep holds every generated Clone to a deep copy:
+// spectest.CheckClone fills a value to every depth, clones it and
+// overwrites the clone through its lists and pointers.
 func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){

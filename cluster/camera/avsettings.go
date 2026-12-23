@@ -510,9 +510,8 @@ func (a *avSettingsState) skipTakenPresetID() {
 // is taken whatever MovementState is, and the target stays after it — a
 // second completion moves MPTZPosition back to it — and nothing times a
 // movement out: a host that never reports the completion leaves the MPTZ
-// commands BUSY (review II, R2-P6-fsm-1614, kept as chip's). The error is
-// the store's.
-// ctx is the host's, entered as [AvSettings.SetPosition] enters it.
+// commands BUSY (kept as chip's). The error is the store's. ctx is the
+// host's, entered as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) PhysicalMovementComplete(ctx context.Context, err error) error {
 	ctx = hostcall.Enter(ctx)
 	return a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
@@ -927,10 +926,10 @@ func (a *AvSettings) MatterInvoke(ctx context.Context, cmdID datatype.CommandID,
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] AvSettings wraps, whose lifecycle a type assertion on AvSettings
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (a *AvSettings) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] AvSettings wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (a *AvSettings) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

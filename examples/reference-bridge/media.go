@@ -387,8 +387,7 @@ func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.Rewind
 // SkipForward is HandleSkipForward (MediaPlaybackManager.cpp:264-276): up to the duration. Unlike
 // that handler, whose uint64 add wraps (MediaPlaybackManager.cpp:268-269), the add saturates: a
 // delta that would overflow moves the position to the duration — or,
-// without one, to the largest position — never backward
-// (R2-P6-wire-2654).
+// without one, to the largest position — never backward.
 func (playerTransport) SkipForward(_ context.Context, st *mpdef.State, req mpdef.SkipForwardRequest) (mpdef.PlaybackResponse, error) { //nolint:unparam // the mediaplayback port signature
 	next := saturatingAdd(positionOf(st), req.DeltaPositionMilliseconds)
 	if st.Duration != nil {

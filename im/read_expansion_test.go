@@ -74,11 +74,10 @@ func (p nonExpandingDispatcher) Invoke(ctx context.Context, subject contract.Sub
 	return p.d.Invoke(ctx, subject, path, f)
 }
 
-// TestAttributeExpansionHoldsOneEndpoint pins the cursor of decision 44
-// (review II): a wildcard path is expanded one endpoint at a time — no
-// more than one endpoint's results are produced ahead of the consumer —
-// paths in request order, and the read response is the same with and
-// without the per-endpoint expansion.
+// TestAttributeExpansionHoldsOneEndpoint: a wildcard path is expanded
+// one endpoint at a time — no more than one endpoint's results are
+// produced ahead of the consumer — paths in request order, and the read
+// response is the same with and without the per-endpoint expansion.
 func TestAttributeExpansionHoldsOneEndpoint(t *testing.T) {
 	t.Parallel()
 	paths := []ConcreteAttributePath{{}, {Endpoint: 1, HasEndpoint: true}, {Cluster: 6, HasCluster: true}}
@@ -142,12 +141,11 @@ func (d *retainedDispatcher) Read(context.Context, contract.Subject, ConcreteAtt
 	return d.results
 }
 
-// TestAttributeExpansionLeavesTheDispatchersSlice (review II,
-// R2-P2-dr-req-04): the expansion reads the slice [Dispatcher.Read]
-// returns and writes nothing into it — neither clears the entries it hands
-// out nor sorts it in place under Ascending — so a dispatcher that keeps
-// and returns the same slice answers every read alike. The Dispatcher
-// contract does not hand the slice over.
+// TestAttributeExpansionLeavesTheDispatchersSlice: the expansion reads the
+// slice [Dispatcher.Read] returns and writes nothing into it — neither
+// clears the entries it hands out nor sorts it in place under Ascending —
+// so a dispatcher that keeps and returns the same slice answers every read
+// alike. The Dispatcher contract does not hand the slice over.
 func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 	t.Parallel()
 	for _, ascending := range []bool{false, true} {
@@ -187,16 +185,15 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 	}
 }
 
-// TestAttributeExpansionStatusOnlyForConcretePath (review II,
-// R2-P4-imread-02, -03): whatever a dispatcher answers, the expansion hands
-// out a status only for a fully concrete request path; a path with a
-// wildcard yields its successful results alone. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeReadResponse.ts at effbe2151:
-// addStatus (:490) is reached from addConcrete and #authorize only, a
-// wildcard path (:88-94) skips what does not exist (:190-191, :342,
-// :387-388). A listed attribute whose read fails (FAILURE, decision A34) is
-// left out of every wildcard path too, a named endpoint's included — matter.js
-// at effbe2151 treats a path missing an endpoint, cluster or attribute as a
+// TestAttributeExpansionStatusOnlyForConcretePath: whatever a dispatcher
+// answers, the expansion hands out a status only for a fully concrete request
+// path; a path with a wildcard yields its successful results alone. Mirrors
+// matter.js packages/protocol/src/action/server/AttributeReadResponse.ts at
+// effbe2151: addStatus (:490) is reached from addConcrete and #authorize only,
+// a wildcard path (:88-94) skips what does not exist (:190-191, :342,
+// :387-388). A listed attribute whose read fails (FAILURE) is left out of
+// every wildcard path too, a named endpoint's included — matter.js at
+// effbe2151 treats a path missing an endpoint, cluster or attribute as a
 // wildcard (AttributeReadResponse.ts:89-90, :192-198) and skips an attribute
 // without a value there (:420-425); B6 Nachlese N3.
 func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
@@ -270,10 +267,9 @@ func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subjec
 	return contract.StatusSuccess
 }
 
-// TestReadReportsStatusesFirst (review II, R2-P4-imread-06): the statuses
-// of a read's concrete paths — an existence status and an access denial —
-// precede every value, in request order; the values follow in the
-// request's path order. Mirrors matter.js
+// TestReadReportsStatusesFirst: the statuses of a read's concrete paths — an
+// existence status and an access denial — precede every value, in request
+// order; the values follow in the request's path order. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts at effbe2151:
 // process registers every path first (:88-94), addConcrete adds a failing
 // path's status to the chunk at once (:202-274, addStatus :490-502) while a
@@ -342,14 +338,14 @@ func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, sub
 	return contract.StatusSuccess
 }
 
-// TestReadReportsStatusesFirstReadsEachPathOnce (review II,
-// R2-P5-write-06): with a dispatcher that decides a concrete path's status
-// without a read (AttributePathChecker) the report's order is the one
-// TestReadReportsStatusesFirst holds, and no concrete path is read more
-// than once — a path whose status the checker or the access gate decides
-// is not read at all. matter.js decides a concrete path's status from the
-// model and access (AttributeReadResponse.ts:250, :255-270, :272 at
-// effbe2151) and reads its value once, in the producer (:283-309).
+// TestReadReportsStatusesFirstReadsEachPathOnce: with a dispatcher that
+// decides a concrete path's status without a read (AttributePathChecker)
+// the report's order is the one TestReadReportsStatusesFirst holds, and no
+// concrete path is read more than once — a path whose status the checker
+// or the access gate decides is not read at all. matter.js decides a
+// concrete path's status from the model and access
+// (AttributeReadResponse.ts:250, :255-270, :272 at effbe2151) and reads
+// its value once, in the producer (:283-309).
 func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	at := func(cluster datatype.ClusterID, attr datatype.AttributeID) ConcreteAttributePath {

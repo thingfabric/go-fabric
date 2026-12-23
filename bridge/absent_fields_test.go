@@ -12,14 +12,14 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestAbsentCommandFieldsDecodeAsEmpty (decision 334): an InvokeRequest
-// whose CommandDataIB carries no CommandFields decodes through the
-// bridge's reader exactly as one carrying an empty structure: a command
-// with a mandatory field answers INVALID_COMMAND (a definition-decoded and
-// a hand-read cluster), one with optional fields only gets its
-// decoded empty request, and a command without fields — by definition or
-// by hand reader — hands no payload on (matter.js TlvNoArguments decodes to
-// nothing, packages/types/src/tlv/TlvVoid.ts:20-22 at effbe2151).
+// TestAbsentCommandFieldsDecodeAsEmpty: an InvokeRequest whose
+// CommandDataIB carries no CommandFields decodes through the bridge's
+// reader exactly as one carrying an empty structure: a command with a
+// mandatory field answers INVALID_COMMAND (a definition-decoded and a
+// hand-read cluster), one with optional fields only gets its decoded empty
+// request, and a command without fields — by definition or by hand reader —
+// hands no payload on (matter.js TlvNoArguments decodes to nothing,
+// packages/types/src/tlv/TlvVoid.ts:20-22 at effbe2151).
 func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

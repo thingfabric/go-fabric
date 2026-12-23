@@ -290,7 +290,7 @@ func (s *siblingMovingOnOff) MatterDescribe() contract.ClusterDescription {
 // when its value differs and hands the list on
 // (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700 and
 // :1527 at effbe2151), and advances the version once for a commit that
-// changed something (:1672-1673) (review II, R2-P5-write-02).
+// changed something (:1672-1673).
 func TestWriteReportsTheAttributesItsCommitNames(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -339,9 +339,9 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 // attribute from inside a controller's write, and reports it with its own
 // origin through the server's change notifier, is held with the write: the
 // cluster's DataVersion advances once — the write's commit — and the
-// written attribute and the sibling are each reported once (review II,
-// R2-P5-write-03, F-db021da0-45). matter.js advances a datasource's
-// version once per commit (Datasource.ts:1672-1673 at effbe2151).
+// written attribute and the sibling are each reported once. matter.js
+// advances a datasource's version once per commit (Datasource.ts:1672-1673
+// at effbe2151).
 func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -428,7 +428,7 @@ func (*rootNotifyingServer) MatterInvoke(context.Context, datatype.CommandID, an
 // TestRootNotifierInsideAWriteAdvancesOnce: a host's root server whose
 // change notifier fires from inside a controller's write is held with the
 // write: the cluster's DataVersion advances once and each attribute is
-// reported once (review II, R2-P5-write-03, F-db021da0-45).
+// reported once.
 func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -475,10 +475,9 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 // Sink that moves a sibling inside a controller's write is part of the
 // write's commit: the server names both attributes in the write's result,
 // its version advances once per write, and each attribute is reported
-// once (review II, Fable read 5b-write F1). matter.js advances a
-// datasource's version once per transaction for every field it noted and
-// hands the list on (Datasource.ts:1672-1673, :1692-1700, :1527 at
-// effbe2151).
+// once. matter.js advances a datasource's version once per transaction
+// for every field it noted and hands the list on
+// (Datasource.ts:1672-1673, :1692-1700, :1527 at effbe2151).
 func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -505,8 +504,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 		w := watchCluster(t, h, 0, hepadef.ClusterID)
 		// A report built while the write runs — after the Sink moved
 		// Condition, before the write's commit advanced the version — carries
-		// nothing: the sibling's mark waits for the write's end (Fable read
-		// 5b-write R3).
+		// nothing: the sibling's mark waits for the write's end.
 		var inside int
 		sink.after = func() {
 			w.now = w.now.Add(time.Minute)
@@ -548,12 +546,12 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	})
 }
 
-// TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances (Fable read
-// 5b-write R3, the remaining window): on a bridged endpoint the
-// dispatcher advances the cluster's version after the server returned; a
-// report built while the server tells its own write's change — here from
-// the host hook, which runs right after the mark — carries nothing, and
-// the written attribute is reported once, after the advance.
+// TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances: on a bridged
+// endpoint the dispatcher advances the cluster's version after the
+// server returned; a report built while the server tells its own write's
+// change — here from the host hook, which runs right after the mark —
+// carries nothing, and the written attribute is reported once, after the
+// advance.
 func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -605,12 +603,11 @@ type noReportViewServer struct {
 // view.
 func (noReportViewServer) OnAttributeReport() {}
 
-// TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance
-// (F-db021da0-59): the sibling of
-// TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances for a server
-// wired on its change view alone. The write's own change is not marked
-// while the server tells it — before the dispatcher advanced the version —
-// but after the advance, once.
+// TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance: the
+// sibling of TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances for a
+// server wired on its change view alone. The write's own change is not
+// marked while the server tells it — before the dispatcher advanced the
+// version — but after the advance, once.
 func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

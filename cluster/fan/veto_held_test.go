@@ -15,9 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestVetoHearsAChangeOnly (R2-P5-apispec-02): a write of every writable
-// attribute's held value reaches no veto; a change of each reaches it and
-// is refused by it.
+// TestVetoHearsAChangeOnly: a write of every writable attribute's held
+// value reaches no veto; a change of each reaches it and is refused by
+// it.
 func TestVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

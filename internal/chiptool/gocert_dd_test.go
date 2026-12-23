@@ -32,7 +32,7 @@ import (
 // QR code, it goes back into commissioning mode once its last fabric is
 // removed, and it serves the endpoints the case reaches. The DD cases
 // whose substance is the controller's alone (parsing and refusing
-// onboarding payloads) are phase 29b's.
+// onboarding payloads) are in gocert_dddut_test.go.
 
 func init() {
 	for _, c := range []func() goCertCase{caseDD318, caseDD320, caseDD321} {

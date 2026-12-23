@@ -114,7 +114,7 @@ type Identify struct {
 	// it never waits for the host — not behind a request whose handler is
 	// in flight ([Identify.tick] leaves when the server closes), and not
 	// in the stop it reports, which runs on a goroutine of its own that
-	// takes the slot with it (review II, R2-P0-rv-B04).
+	// takes the slot with it.
 	op atomic.Pointer[chan struct{}]
 	// awaitsStop is whether a start (an IdentifyTime above 0) was told
 	// and no stop (0) since — told to the host's handler, or to none when
@@ -151,10 +151,9 @@ type identifyRun struct {
 	exited chan struct{}
 	// ctx is the context the countdown's stop reaches the host under: the
 	// host values of the call that started it, none of its request's
-	// (hostcall.Enter, concept v15 A15) —
-	// the host's handler context among them (node.Config.HandlerContext,
-	// issue 810), so a stop a controller's Identify started does not reach
-	// the host context-less.
+	// (hostcall.Enter) — the host's handler context among them
+	// (node.Config.HandlerContext, issue 810), so a stop a controller's
+	// Identify started does not reach the host context-less.
 	ctx context.Context
 }
 
@@ -269,8 +268,8 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // destroyed and emits stopIdentifying iff a startIdentifying was emitted
 // without a stop (awaitsStop, IdentifyServer.ts:187-191, read without the lock
 // an unfinished transaction may hold), without touching identifyTime
-// (F-db021da0-9; IdentifyServerTest.ts "stops identifying at close when
-// the start has not finished its commit").
+// (IdentifyServerTest.ts "stops identifying at close when the start has not
+// finished its commit").
 func (i *Identify) Close() {
 	if !i.endRun() {
 		return
@@ -330,9 +329,8 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 	// tick's decrement checks its run under ([Identify.tick]): a request
 	// stores before it — its value was this countdown's, which ends here —
 	// or after it, and then stands and starts a countdown of its own. The
-	// zero never overwrites a request's value (#654, fact-identify-review
-	// item 1: zeroed after the run's goroutine returned, a request that
-	// landed in between was lost).
+	// zero never overwrites a request's value (#654: zeroed after the run's
+	// goroutine returned, a request that landed in between was lost).
 	i.timerMu.Lock()
 	r := i.run
 	if r == nil {
@@ -358,8 +356,8 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 	// Not waited for: MatterClose does not wait for the host. A request
 	// that took the queue first and set a new IdentifyTime has told the
 	// host that time, and it stands. The call carries ctx's host values,
-	// entered (hostcall.Enter, concept v15 A15), not its end: it runs after
-	// MatterClose returned.
+	// entered (hostcall.Enter), not its end: it runs after MatterClose
+	// returned.
 	hctx := hostcall.Enter(ctx)
 	go func() {
 		op <- struct{}{}
@@ -415,9 +413,9 @@ var (
 // unless they reach 0 or start from 0, and every other change of
 // IdentifyTime reports at once (IdentifyServer.ts:46-57 at effbe2151). A
 // controller's write and the Identify and TriggerEffect commands are
-// reported by the bridge's write and invoke paths (W3-clucore-05): the
-// write by the attribute [Identify.MatterWrite] names, a command by the
-// bridge's comparison of the cluster's values before and after it
+// reported by the bridge's write and invoke paths: the write by the
+// attribute [Identify.MatterWrite] names, a command by the bridge's
+// comparison of the cluster's values before and after it
 // (bridge/receive_dispatch.go reportInvokeChanges).
 //
 // cb gets the context of the change, without its cancellation.
@@ -509,7 +507,7 @@ func (i *Identify) MatterWrite(ctx context.Context, attrID datatype.AttributeID,
 // after it and never the handler's call without its store. changed is
 // whether the stored value moved. A request waits for the queue only as
 // long as its context lets it: a host handler that does not return holds
-// the queue, not every later request (review II, R2-P6-err-1213).
+// the queue, not every later request.
 func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool, err error) {
 	op := i.opQueue()
 	select {
@@ -537,7 +535,7 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 		// either the decoded struct or a raw value depending on the
 		// commissioner's encoding; coerceUint16 handles both and refuses
 		// what the attribute write refuses, with the same status — an
-		// absent payload (nil) is IdentifyTime 0 (review II, R2-P1-core-08).
+		// absent payload (nil) is IdentifyTime 0.
 		t, err := coerceUint16(fields)
 		if err != nil {
 			return nil, err
@@ -548,7 +546,7 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 		}
 		i.maybeStartCountdown(ctx)
 		// DataVersion advances when IdentifyTime moved — one rule with
-		// the attribute write (review II, R2-P6-err-1213).
+		// the attribute write.
 		if changed {
 			i.dataVersion.Bump()
 		}
@@ -677,8 +675,8 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		return false, false
 	}
 	// The countdown reached zero: the edge advances the DataVersion and
-	// is reported by the caller (W3-clucore-05), and the host is told to
-	// stop, as matter.js's tick drives the reactor to #stopIdentifying
+	// is reported by the caller, and the host is told to stop, as
+	// matter.js's tick drives the reactor to #stopIdentifying
 	// (IdentifyServer.ts:111-116, :125-132, :140-143 at effbe2151); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
@@ -875,8 +873,7 @@ func coerceUint16(v any) (uint16, error) {
 // boundUint16 refuses a value above the uint16 range with ConstraintError
 // instead of masking it into a different, valid IdentifyTime. Mirrors
 // matter.js packages/types/src/tlv/TlvNumber.ts:151-155 at effbe2151
-// (ValidationOutOfBoundsError, a ValidationError = ConstraintError;
-// W3-clucore-04).
+// (ValidationOutOfBoundsError, a ValidationError = ConstraintError).
 func boundUint16(x uint64) (uint16, error) {
 	if x > math.MaxUint16 {
 		return 0, spec.Errorf(contract.StatusConstraintError, "core: IdentifyTime %d exceeds 65535", x)

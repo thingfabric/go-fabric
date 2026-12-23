@@ -29,8 +29,8 @@ const (
 	disconnectTimeout = 5 * time.Second
 )
 
-// The bounds of what a proxy makes a connection hold, this module's own
-// (R2-P6-bound-2002, R2-P6-bound-2004).
+// The bounds of what a proxy makes a connection hold, this module's
+// own.
 const (
 	// maxGATTAttributes bounds the services, characteristics and
 	// descriptors one services read collects. A commissionee's database
@@ -91,8 +91,7 @@ type connection struct {
 	clk     clock.Clock
 
 	// Set once by connect, read-only after; c2 is read under mu by the
-	// API reader as well, which is live before connect returns
-	// (R2-P6-conc-2007).
+	// API reader as well, which is live before connect returns.
 	mtu                int
 	c1, c2, cccd, c3   uint32
 	c2Props            uint32
@@ -227,8 +226,8 @@ func (k *connection) do(ctx context.Context, o *op, m wire.Message, d time.Durat
 		// The request is in flight and the API carries no request id: its
 		// late reply would be taken for the next operation's on the same
 		// (type, handle). A cancelled operation therefore ends the
-		// connection as an overrun does (W4-ctlint-05); aioesphomeapi
-		// matches replies by address and handle alone (client.py:1215-1244).
+		// connection as an overrun does; aioesphomeapi matches replies by
+		// address and handle alone (client.py:1215-1244).
 		unpend()
 		k.log.Info("ble.esphome.gatt_cancelled", slog.String("proxy", k.p.name), slog.String("address", k.address), slog.String("op", o.name))
 		k.endLocally()
@@ -456,9 +455,8 @@ func (k *connection) onNotify(handle uint32, data []byte) {
 	if !k.delivering {
 		k.delivering = true
 		// Counted in the central's run loops, so Close waits for a
-		// handler in flight (R2-P6-conc-2011). onNotify runs on the
-		// reader of a connection a run loop holds, so the count is not
-		// zero here.
+		// handler in flight. onNotify runs on the reader of a connection a run
+		// loop holds, so the count is not zero here.
 		k.p.c.wg.Go(k.deliver)
 	}
 	k.mu.Unlock()

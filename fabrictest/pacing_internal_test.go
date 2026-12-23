@@ -160,7 +160,7 @@ func TestDrainHoldsTheClock(t *testing.T) {
 // TestBuildHoldsTheClockPastTheBudget: a node.build holds Settle until it
 // ends, past holdBudget, and is not abandoned — a node's construction
 // waits on no clock and under -race on a loaded machine outlasts the
-// budget (the TestLiveSustainedSurvivesRestart failure, brief CG).
+// budget (the TestLiveSustainedSurvivesRestart failure).
 func TestBuildHoldsTheClockPastTheBudget(t *testing.T) {
 	t.Parallel()
 	rec := &recordingTB{TB: t}

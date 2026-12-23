@@ -12,11 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestDatastoreDeclaresItsReadAccess (decision 152, R2-P6-sec-1103 read
-// half): the Datastore is a contract.ClusterDescription that admits a
-// request's read of a cluster attribute only from the anchor fabric —
-// none while no anchor is recorded — and the universal globals to every
-// request; a read without a request (the host) is admitted.
+// TestDatastoreDeclaresItsReadAccess: the Datastore is a
+// contract.ClusterDescription that admits a request's read of a cluster
+// attribute only from the anchor fabric — none while no anchor is
+// recorded — and the universal globals to every request; a read without
+// a request (the host) is admitted.
 func TestDatastoreDeclaresItsReadAccess(t *testing.T) {
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := newStore(t, nil)

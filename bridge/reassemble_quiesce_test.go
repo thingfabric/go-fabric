@@ -134,12 +134,12 @@ func await(ctx context.Context, t *testing.T, ch <-chan struct{}, what string) {
 	}
 }
 
-// TestReassembleOverlappingStopLeavesNoTimerArmed (review II,
-// R2-P1-rw-04): the host removes an EVSE-shaped server (the reassembly
-// quiesces it) and adds it back; that Reassemble passed its started check
-// before a Stop ran. Its SetEndpoint re-arms the server — then it finds
-// the run over and returns ErrNotStarted. The server must not be left
-// running on the stopped bridge.
+// TestReassembleOverlappingStopLeavesNoTimerArmed: the host removes an
+// EVSE-shaped server (the reassembly quiesces it) and adds it back; that
+// Reassemble passed its started check before a Stop ran. Its SetEndpoint
+// re-arms the server — then it finds the run over and returns
+// ErrNotStarted. The server must not be left running on the stopped
+// bridge.
 func TestReassembleOverlappingStopLeavesNoTimerArmed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -173,14 +173,13 @@ func TestReassembleOverlappingStopLeavesNoTimerArmed(t *testing.T) {
 	})
 }
 
-// TestConcurrentReassemblesLeaveTheLiveServerRunning (review II,
-// R2-P1-rw-04, the variant; R2-P6-conc-0603): two Reassembles overlap —
-// R2 keeps the server and holds in its SetEndpoint, R1 removes it. R1
-// waits for R2's assembly (the assemblies run one at a time from the
-// snapshot to the swap) and takes its snapshot after it, so R1's topology
-// is installed last, and the server it no longer carries is quiesced.
-// Before R2-P6-conc-0603, R1 swapped in first and R2's older snapshot
-// replaced it; the server the live topology serves still had to run.
+// TestConcurrentReassemblesLeaveTheLiveServerRunning: two Reassembles
+// overlap — R2 keeps the server and holds in its SetEndpoint, R1 removes
+// it. R1 waits for R2's assembly (the assemblies run one at a time from
+// the snapshot to the swap) and takes its snapshot after it, so R1's
+// topology is installed last, and the server it no longer carries is
+// quiesced. Earlier R1 swapped in first and R2's older snapshot replaced
+// it; the server the live topology serves still had to run.
 func TestConcurrentReassemblesLeaveTheLiveServerRunning(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

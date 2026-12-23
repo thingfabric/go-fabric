@@ -9,8 +9,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 )
 
-// TestServerForwardsTheLifecycle (decision A35): the server starts and
-// closes the specserver.Server it wraps.
+// TestServerForwardsTheLifecycle: the server starts and closes the
+// specserver.Server it wraps.
 func TestServerForwardsTheLifecycle(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{})

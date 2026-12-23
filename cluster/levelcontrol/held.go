@@ -109,7 +109,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 		// Mirrors matter.js
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:209-246
 		// at effbe2151 (initializeLighting): not after a software update,
-		// not under an Aggregator (W3-clua2-02).
+		// not under an Aggregator.
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
 			s.startUpRule = true
 			s.applyStartUpLevel()

@@ -45,9 +45,9 @@ import (
 // what that leaves out.
 
 // jfKeySetting is the settings key the administrator key is kept under: a
-// secret, so with --seal-key the sealed store seals it (R2-P6-store-2603,
-// #50); store.AdoptSecretSetting adopts, once, one a release before kept
-// in clear.
+// secret, so with --seal-key the sealed store seals it;
+// store.AdoptSecretSetting adopts, once, one a release before kept in
+// clear.
 const jfKeySetting store.SecretSetting = "jointfabricsim.key"
 
 // demoJointFabric is the --jointfabric-sim endpoint and its simulations.
@@ -110,7 +110,7 @@ func (j *demoJointFabric) IcacCsr(ctx context.Context) ([]byte, error) {
 	defer j.mu.Unlock()
 	if j.key == nil {
 		// A kept key that cannot be read is not replaced: the
-		// administrator's ICAC was issued for it (R2-C2-store-2605).
+		// administrator's ICAC was issued for it.
 		if err := j.loadKeyLocked(ctx); err != nil {
 			return nil, err
 		}

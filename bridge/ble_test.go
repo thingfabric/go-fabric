@@ -596,8 +596,8 @@ func TestStopBLEWithIndicationPending(t *testing.T) {
 // connection — one that never completed PASE — so it does not hold the
 // bridge's one BLE slot into the next window. connectedhomeip closes
 // every BLE connection when the window closes while it still listens for
-// PASE (src/app/server/CommissioningWindowManager.cpp:475-481 at 043d5633)
-// (review II, R2-P3-ble-05).
+// PASE (src/app/server/CommissioningWindowManager.cpp:475-481 at
+// 043d5633).
 func TestWithdrawBLEDisconnectsCentralWithoutSecureSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -637,8 +637,7 @@ func TestWithdrawBLEDisconnectsCentralWithoutSecureSession(t *testing.T) {
 // completed the BTP handshake — whether or not a window is open — and has
 // neither a secure session nor a PASE handshake in flight on its
 // connection btp.ConnRspTimeout later is disconnected, so it does not hold
-// the one BLE place; one whose connection carries a secure session stays
-// (review II, R2-P3-dr-net-03).
+// the one BLE place; one whose connection carries a secure session stays.
 func TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -704,8 +703,7 @@ func advanceBy(clk *clocktest.Fake, d time.Duration) {
 
 // TestBLECentralKeepsItsPlaceWhilePASERuns: a PASE handshake in flight on
 // the central's connection keeps it connected past the bound; once the
-// handshake is gone without a secure session, the next bound drops it
-// (review II, R2-P3-dr-net-03).
+// handshake is gone without a secure session, the next bound drops it.
 func TestBLECentralKeepsItsPlaceWhilePASERuns(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -746,7 +744,7 @@ func TestBLECentralKeepsItsPlaceWhilePASERuns(t *testing.T) {
 // TestBLECentralWithAnAbandonedPASEGivesUpItsPlace: a PASE hold older than
 // pasePairingTimeout — the handshake begun and never continued — is no
 // handshake in flight: the central gives up the BLE place at the first
-// bound after it (review II, R2-P3-rr-dev-02).
+// bound after it.
 func TestBLECentralWithAnAbandonedPASEGivesUpItsPlace(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

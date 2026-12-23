@@ -41,7 +41,7 @@
 //
 // The citations of examples/reference-bridge files and lines in this
 // package name the daemon as it stood before it moved onto the facade
-// (commit b4ea1f96^; brief R): the code they cite is the facade's now.
+// (commit b4ea1f96^): the code they cite is the facade's now.
 //
 // A host that assembles its own topology — its own endpoint.Assembler
 // over its own device model — hands the bridge its Snapshotter through

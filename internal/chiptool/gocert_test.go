@@ -73,12 +73,12 @@ import (
 // regenerated with -update-chip-cases like the families' counts.
 //
 // A case of role roleDUT runs in matter.js's own direction instead: the
-// module's controller is the DUT, the reference daemon the TH device
-// (phase 29b). Its PICS are the controller's own declarations
-// (goTHPICS), evaluated as stated; a step's evidence is named at the
-// step — the DUT controller's return value or error, a state read on the
-// daemon, or a daemon log line — because matter.js proves its DUT by the
-// TH device's log, which a Go TH does not print.
+// module's controller is the DUT, the reference daemon the TH device.
+// Its PICS are the controller's own declarations (goTHPICS), evaluated
+// as stated; a step's evidence is named at the step — the DUT
+// controller's return value or error, a state read on the daemon, or a
+// daemon log line — because matter.js proves its DUT by the TH device's
+// log, which a Go TH does not print.
 
 // goCertReadAt is the matter.js commit the ports mirror and their TS line
 // citations were read at: the snapshot's pin, whose case list
@@ -288,8 +288,8 @@ func TestGoCertificationCases(t *testing.T) {
 	}
 	sort.Strings(ids)
 	// The selection is judged before anything starts: an entry that names
-	// nothing would otherwise run zero cases and pass (R2-P5-sup-10), and
-	// CI splits the leg by this variable.
+	// nothing would otherwise run zero cases and pass, and CI splits the
+	// leg by this variable.
 	if v := os.Getenv(goCertEnv); v != "" {
 		selected, unmatched := selectGoCert(ids, v)
 		if len(unmatched) > 0 {

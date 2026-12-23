@@ -15,8 +15,8 @@ import (
 // RELEASE_NOTES_MAX becomes the short form — the intro with its relative
 // links pointing at the tag's tree, the link to the section at the tag,
 // and each subsection with the number of its entries — and a section
-// within the limit is the section itself (owner decision 267; v0.23.0's
-// release job failed with HTTP 422 "body is too long").
+// within the limit is the section itself (v0.23.0's release job failed
+// with HTTP 422 "body is too long").
 func TestReleaseNotesShortFormAboveTheLimit(t *testing.T) {
 	bash := lookBash(t)
 	root, err := filepath.Abs(repoRoot)

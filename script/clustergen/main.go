@@ -81,7 +81,7 @@ func run(args []string, stdout io.Writer) error {
 // emit generates the named clusters and writes their packages into dir.
 // Every cluster is generated before the first file is written, as
 // devicegen does: a cluster that fails leaves the tree as it was, not the
-// clusters before it regenerated and the rest stale (R2-P6-err-2709).
+// clusters before it regenerated and the rest stale.
 func emit(stdout io.Writer, dir string, snap *snapshot, names []string) error {
 	outs := make([]*output, 0, len(names))
 	for _, name := range names {
@@ -126,8 +126,8 @@ func write(dir string, o *output) (changed bool, err error) {
 
 // writeAtomic replaces path with content through a temporary file beside
 // it and a rename, so an interrupted write leaves the old file or the new
-// one, never a truncated one (R2-P6-err-2709). The file keeps the mode of
-// the one it replaces, 0o644 for a new one.
+// one, never a truncated one. The file keeps the mode of the one it
+// replaces, 0o644 for a new one.
 func writeAtomic(path string, content []byte) error {
 	mode := os.FileMode(0o644)
 	if fi, err := os.Stat(path); err == nil {

@@ -18,8 +18,7 @@ import (
 // failure is counted, as for a report abandoned after the store. matter.js
 // awaits the report's delivery inside the update and requeues on failure
 // (packages/node/src/node/server/ServerSubscription.ts:558-610 at
-// effbe2151), so the order of the two steps is no question there (review
-// II, R2-P4-nv-07).
+// effbe2151), so the order of the two steps is no question there.
 func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -57,7 +56,7 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 			t.Fatalf("failed updates = %v (counted %v), want 1: a report abandoned before its record is a failed update", failures, counted)
 		}
 		// What it carried is owed again, and the next update carries it — a
-		// change starts it (F-db021da0-3).
+		// change starts it.
 		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		r.pending(t)
 		r.sessionsKept(t, "after the failed update")
@@ -67,7 +66,7 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 // TestOutboundReliableRemembersAnAbandonedMessage: the tracker tells an
 // abandoned message of a secure session from an acknowledged one after it
 // left the pending set, for as long again as it was pending, and forgets
-// it when its session is dropped (review II, R2-P4-nv-07).
+// it when its session is dropped.
 func TestOutboundReliableRemembersAnAbandonedMessage(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, nil)

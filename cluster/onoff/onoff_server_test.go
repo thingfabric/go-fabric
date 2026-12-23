@@ -508,8 +508,8 @@ type statusSink struct{ err error }
 func (s statusSink) SetOnOff(context.Context, bool) error { return s.err }
 
 // TestSinkStatusPassesThrough: a sink's contract.StatusError answers its
-// own status, not FAILURE (docs/guides/device.md, ports.md; review
-// W6-doc-01, as v0.15.6 did for the other kit servers).
+// own status, not FAILURE (docs/guides/device.md, ports.md; as v0.15.6
+// did for the other kit servers).
 func TestSinkStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	srv, err := onoff.New(onoff.Config{Sink: statusSink{err: contract.StatusError{Status: contract.StatusBusy, Message: "relay cooling down"}}, TimeSource: newFakeClock()})

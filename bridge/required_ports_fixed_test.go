@@ -25,10 +25,10 @@ func (*missLookup) DescriptorFor(datatype.SessionID) (SessionDescriptor, bool) {
 	return SessionDescriptor{}, false
 }
 
-// TestRequiredPortsAreFixedOnceStarted pins owner decision C-O9 for the
-// bridge's required ports: once Start has begun, each Attach of a required
-// port — a replacement and a removal (nil) alike — returns
-// ErrRequiredPortFixed and leaves the port Start checked in place.
+// TestRequiredPortsAreFixedOnceStarted, the bridge's required ports: once
+// Start has begun, each Attach of a required port — a replacement and a
+// removal (nil) alike — returns ErrRequiredPortFixed and leaves the port
+// Start checked in place.
 func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 	t.Parallel()
 	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0"}, nil)

@@ -110,9 +110,9 @@ type fakeICDModes struct{ idle, active int }
 func (m *fakeICDModes) EnterIdleMode()     { m.idle++ }
 func (m *fakeICDModes) RequestActiveMode() { m.active++ }
 
-// TestICDStaleWindowDoesNothing holds R2-C2-conc-2603 (a): a window's end
-// that fired before a newer window re-armed the timer, or before stop,
-// neither moves the mode machine nor re-arms; the newest window's end does.
+// TestICDStaleWindowDoesNothing: a window's end that fired before a newer
+// window re-armed the timer, or before stop, neither moves the mode machine
+// nor re-arms; the newest window's end does.
 func TestICDStaleWindowDoesNothing(t *testing.T) {
 	var held heldTimers
 	modes := &fakeICDModes{}

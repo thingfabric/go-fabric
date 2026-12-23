@@ -60,8 +60,7 @@ func (r *nodeReports) detach(s *Service) {
 	}
 }
 
-// forget drops a node that left the registry from known (review II,
-// R2-P6-bound-2209).
+// forget drops a node that left the registry from known.
 func (r *nodeReports) forget(id string) {
 	r.mu.Lock()
 	delete(r.known, id)
@@ -155,8 +154,8 @@ func (r *nodeReports) decommissioned(id string) {
 // deleted is node id leaving the registry. A node that leaves without a
 // decommission (Forget, Erase, the cull) is deleted only; it is forgotten
 // all the same. After a decommission this runs a second time and finds
-// nothing left (review II, R2-P2-fabric-08). The node's operational id
-// goes with it: the node is gone from the registry (R2-P6-bound-2209).
+// nothing left. The node's operational id goes with it: the node is gone
+// from the registry.
 func (r *nodeReports) deleted(id string) {
 	r.with(id, func(s *Service, nodeID datatype.NodeID) { s.nodeRemoved(nodeID) })
 	r.forget(id)

@@ -109,12 +109,12 @@ type panickyConn struct{ fakeConn }
 
 func (*panickyConn) String() string { panic("test: a handler panic over BLE") }
 
-// TestConnReceiverRecoversAHandlerPanic (review II, R2-P1-dr-req-08): a
-// handler of a message delivered over BLE that panics is recovered, logged
-// and counted, as the UDP listener's safeDispatch and the TCP connection's
-// safeHandle do — it does not end the process — and the receiver goes on:
-// its turn and its place in flight are given back, so the next message is
-// handled and wait returns.
+// TestConnReceiverRecoversAHandlerPanic: a handler of a message delivered
+// over BLE that panics is recovered, logged and counted, as the UDP
+// listener's safeDispatch and the TCP connection's safeHandle do — it does
+// not end the process — and the receiver goes on: its turn and its place
+// in flight are given back, so the next message is handled and wait
+// returns.
 func TestConnReceiverRecoversAHandlerPanic(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

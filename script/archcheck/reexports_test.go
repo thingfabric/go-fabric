@@ -19,16 +19,16 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// reexportRule is the value half of the one-name rule (#722, the C7-10
-// follow-up of wave v0.36.0): an exported constant or variable whose value
-// is another repository package's exported name — "Name = pkg.Name", a
-// second name for one value — is declared only in the packages Allowed
-// lists, the facade packages of a role, where ADR 0025 principle 7 wants a
-// sentinel a host compares with errors.Is without importing a lower
-// package. Except names the re-exports outside them that stay, each exact
-// ("pkg.Name") and with its reason. A value of a package outside the
-// repository — the standard library's time.Second or math.MaxUint16 — is
-// a value, not a second name, and is not judged.
+// reexportRule is the value half of the one-name rule (#722): an exported
+// constant or variable whose value is another repository package's
+// exported name — "Name = pkg.Name", a second name for one value — is
+// declared only in the packages Allowed lists, the facade packages of a
+// role, where ADR 0025 principle 7 wants a sentinel a host compares with
+// errors.Is without importing a lower package. Except names the re-exports
+// outside them that stay, each exact ("pkg.Name") and with its reason. A
+// value of a package outside the repository — the standard library's
+// time.Second or math.MaxUint16 — is a value, not a second name, and is
+// not judged.
 type reexportRule struct {
 	Allowed []string         `json:"allowed"`
 	Except  []reexportExcept `json:"except"`

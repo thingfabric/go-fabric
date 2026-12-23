@@ -13,17 +13,16 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestBatchRefusesAPartAddedDuringFnThatAnotherEndpointServes (decision
-// 585: no path may wedge; fable-diff-g5g N1, probe Q6): a device the
-// batch added or replaced at the call, without a collision, that gains
-// during fn a part whose key another endpoint serves is refused at the
-// batch's end with [node.ErrDuplicateKey] and changes nothing: the
-// endpoint serving the key keeps it at its number, a replaced endpoint
-// stays served, and a later unrelated Add reassembles. Before, the batch
-// assembled two Specs under one key, and that assembly and every later
-// one failed until the device went (decision 580). The part comes through
-// a host Endpoint whose Spec is live: a device.Device's AddPart of such a
-// part is refused at its call since decision 599 (R4-err-4704).
+// TestBatchRefusesAPartAddedDuringFnThatAnotherEndpointServes (no path
+// may wedge): a device the batch added or replaced at the call, without a
+// collision, that gains during fn a part whose key another endpoint
+// serves is refused at the batch's end with [node.ErrDuplicateKey] and
+// changes nothing: the endpoint serving the key keeps it at its number, a
+// replaced endpoint stays served, and a later unrelated Add reassembles.
+// Before, the batch assembled two Specs under one key, and that assembly
+// and every later one failed until the device went. The part comes
+// through a host Endpoint whose Spec is live: a device.Device's AddPart
+// of such a part is refused at its call.
 func TestBatchRefusesAPartAddedDuringFnThatAnotherEndpointServes(t *testing.T) {
 	t.Parallel()
 	const served = "other/light"
@@ -84,13 +83,13 @@ func TestBatchRefusesAPartAddedDuringFnThatAnotherEndpointServes(t *testing.T) {
 	}
 }
 
-// TestBatchRefusedReplaceIsPutBackWithoutACollision (decision 585;
-// fable-read-close B1): the endpoint a refused Replace puts back serves
-// its parts again, so a take the batch applied while it was out — here
-// an Add of its former part key — is judged against it once more and
-// refused too. Before, the take was judged only while the replaced
-// endpoint was out, and the endpoint put back made the reassembly, and
-// every later one, assemble two Specs under one key.
+// TestBatchRefusedReplaceIsPutBackWithoutACollision: the endpoint a
+// refused Replace puts back serves its parts again, so a take the batch
+// applied while it was out — here an Add of its former part key — is
+// judged against it once more and refused too. Before, the take was
+// judged only while the replaced endpoint was out, and the endpoint put
+// back made the reassembly, and every later one, assemble two Specs
+// under one key.
 func TestBatchRefusedReplaceIsPutBackWithoutACollision(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

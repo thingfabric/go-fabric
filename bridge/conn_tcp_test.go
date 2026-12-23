@@ -548,7 +548,7 @@ func TestRouteHelpers(t *testing.T) {
 // TestReboundSessionMovesItsConnectionCount: a session id a new session
 // reuses binds afresh, and the binding moves from the connection the old
 // session's entry named to the new one — the new connection counts the
-// session, the old one no longer does (R2-P6-test-0819).
+// session, the old one no longer does.
 func TestReboundSessionMovesItsConnectionCount(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
@@ -588,8 +588,7 @@ func TestReboundSessionMovesItsConnectionCount(t *testing.T) {
 }
 
 // TestHandshakeHoldNeedsAConnection: a route without a connection, or a
-// nil route, takes no handshake hold — nothing is held open on it
-// (R2-P6-test-0819).
+// nil route, takes no handshake hold — nothing is held open on it.
 func TestHandshakeHoldNeedsAConnection(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

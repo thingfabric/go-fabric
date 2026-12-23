@@ -19,7 +19,7 @@ import (
 // matter.js keeps each initiator's exchanges, and their acknowledgements, in
 // that initiator's own unsecured session
 // (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and :400 at
-// effbe2151); review II, R2-P3-lan-dev-07.
+// effbe2151);
 func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 	t.Parallel()
 	for _, other := range []bool{false, true} {

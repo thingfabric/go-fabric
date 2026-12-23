@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestTypedNilDeclarationIsRefused (R2-P6-err-2507): a typed nil
-// *<cluster>def.Declare is a declaration of nothing, refused with
-// ErrConfiguration — never a panic of New.
+// TestTypedNilDeclarationIsRefused: a typed nil *<cluster>def.Declare
+// is a declaration of nothing, refused with ErrConfiguration — never a
+// panic of New.
 func TestTypedNilDeclarationIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, decl := range map[string]Declaration{
@@ -40,10 +40,10 @@ func TestTypedNilDeclarationIsRefused(t *testing.T) {
 	}
 }
 
-// TestTypedHostServerOfAnotherClusterIsRefused (R2-P6-err-2505): a typed
-// Declare's HostServer serves the declared cluster — one of another
-// cluster would be mounted under the declared ID and leave the declared,
-// mandatory cluster unserved.
+// TestTypedHostServerOfAnotherClusterIsRefused: a typed Declare's
+// HostServer serves the declared cluster — one of another cluster would
+// be mounted under the declared ID and leave the declared, mandatory
+// cluster unserved.
 func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 	t.Parallel()
 	_, err := NewOnOffLight(context.Background(), testOptions("other"), onoffdef.Declare{HostServer: mustNew(core.NewBinding(core.BindingConfig{}))})
@@ -52,9 +52,9 @@ func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 	}
 }
 
-// TestTypedHostServerWithAnIllegalIDIsRefused (R2-P6-err-2505): the ID
-// check a HostServer of a cluster without a generated package gets runs on
-// a typed Declare's HostServer too.
+// TestTypedHostServerWithAnIllegalIDIsRefused: the ID check a HostServer
+// of a cluster without a generated package gets runs on a typed Declare's
+// HostServer too.
 func TestTypedHostServerWithAnIllegalIDIsRefused(t *testing.T) {
 	t.Parallel()
 	srv := &attrListingServer{hostServer: hostServer{id: uint32(onoffdef.ClusterID)}, attrs: []datatype.AttributeID{0x0000, 0xFFFF_FFFF}}
@@ -63,9 +63,9 @@ func TestTypedHostServerWithAnIllegalIDIsRefused(t *testing.T) {
 	}
 }
 
-// TestSecondUndeclaredHostServerIsRefused (R2-P6-err-2508): a cluster
-// without a generated package is declared once — a second HostServer for
-// it is refused, not mounted over the first.
+// TestSecondUndeclaredHostServerIsRefused: a cluster without a generated
+// package is declared once — a second HostServer for it is refused, not
+// mounted over the first.
 func TestSecondUndeclaredHostServerIsRefused(t *testing.T) {
 	t.Parallel()
 	a, b := &hostServer{id: 0xFFF1_FC01}, &hostServer{id: 0xFFF1_FC01}

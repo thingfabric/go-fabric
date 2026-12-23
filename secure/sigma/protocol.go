@@ -137,13 +137,12 @@ type ResumptionStore interface {
 	GetByID(resumptionID []byte) (*ResumptionRecord, error)
 	// ClaimResumptionID claims resumptionID for the resume about to be
 	// accepted, false when another resume holds it, which then takes the
-	// full handshake: a record goes to one resume at a time (review II,
-	// R2-P6-sec-3320, owner decision 231). The responder asks only for a
-	// Sigma1 whose resume MIC it verified, and reads the record again under
-	// the claim. release gives the id back when this resume does not take
-	// place; a claim that is not released ends with the record the resume
-	// replaces, which the store's owner drops. A store that wraps another
-	// passes the claim on.
+	// full handshake: a record goes to one resume at a time. The responder
+	// asks only for a Sigma1 whose resume MIC it verified, and reads the
+	// record again under the claim. release gives the id back when this
+	// resume does not take place; a claim that is not released ends with
+	// the record the resume replaces, which the store's owner drops. A
+	// store that wraps another passes the claim on.
 	ClaimResumptionID(resumptionID []byte) (release func(), ok bool)
 }
 
@@ -163,10 +162,9 @@ type Sigma1ProcessResult struct {
 	// the resume — it re-announces a session the caller holds already —
 	// releases it ([ResumeClaim.Release]), so the record may resume again;
 	// a caller that installs one leaves the claim to the store's owner,
-	// who ends it with the record the resume replaces (review II,
-	// R2-P6-sec-3320, decision 243). When the caller's install fails
-	// (bridge's established-callback returns an error), the bridge
-	// releases nothing: the callback that failed releases the claim
+	// who ends it with the record the resume replaces. When the caller's
+	// install fails (bridge's established-callback returns an error), the
+	// bridge releases nothing: the callback that failed releases the claim
 	// itself, as node's does, or the id stays claimed. nil on a full
 	// handshake.
 	Claim *ResumeClaim
@@ -185,8 +183,7 @@ type Sigma1ProcessResult struct {
 // no accessors for it, because a later Sigma1 on the same responder —
 // a resume is accepted on a responder that finished its handshake —
 // replaces what they would return, and the session would be installed
-// with one handshake's keys under another's identity (review II,
-// R5-sec-5101).
+// with one handshake's keys under another's identity.
 type Established struct {
 	// Keys are the session keys.
 	Keys SessionKeys
@@ -577,17 +574,16 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	if err != nil || rec == nil {
 		// Unknown id — or a store lookup that failed — both fall
 		// through to Full Sigma; the store logs a failed lookup (node's
-		// resumptionLookup, WB-7d). A lookup failure is deliberately not
-		// distinguished from a miss here: the fall-through is always safe
-		// (the peer completes a Full Sigma handshake), while
-		// propagating would turn a transient store error into a failed
-		// CASE establishment.
+		// resumptionLookup). A lookup failure is deliberately not distinguished
+		// from a miss here: the fall-through is always safe (the peer completes
+		// a Full Sigma handshake), while propagating would turn a transient
+		// store error into a failed CASE establishment.
 		return Sigma1ProcessResult{}, false, nil //nolint:nilerr // miss is non-fatal; caller retries with full Sigma
 	}
 	// A record of another shape is no record: with an empty or short
 	// secret the resume MICs are computable from the public random and
 	// resumption id. The module's store checks the shape on write and
-	// read; a [ResumptionStore] of another kind may not (R2-P6-sec-0113).
+	// read; a [ResumptionStore] of another kind may not.
 	if !rec.wellFormed() {
 		return Sigma1ProcessResult{}, false, nil
 	}
@@ -630,10 +626,9 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 		}
 	} else if rec.FabricIndex != 0 && (identity == nil || identity.FabricIndex != rec.FabricIndex) {
 		// Without a resolver the responder's own identity takes only a record
-		// of its own fabric, or it would resume another fabric's peer under it
-		// (R2-C2-sec-0101). One without a fabric index proves none, and is a
-		// miss for a record that names a fabric; only a record that names
-		// none is not compared (decision 517).
+		// of its own fabric, or it would resume another fabric's peer under it.
+		// One without a fabric index proves none, and is a miss for a record
+		// that names a fabric; only a record that names none is not compared.
 		return Sigma1ProcessResult{}, false, nil
 	}
 
@@ -682,7 +677,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// The record goes to one resume: its id is claimed now, and a Sigma1
 	// whose id another resume holds falls through to Full Sigma, as a miss
-	// does (review II, R2-P6-sec-3320).
+	// does.
 	release, claimed := r.cfg.Resumption.ClaimResumptionID(sigma1.ResumptionID)
 	if !claimed {
 		return Sigma1ProcessResult{}, false, nil
@@ -810,10 +805,9 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 // and the responder's state is committed only once nothing can refuse
 // it any more: a Sigma1 that is refused, or whose step fails, leaves
 // the responder exactly as it was, the state, the cached Sigma2 and the
-// keys of a handshake in progress or finished included (review II,
-// R2-P4-fr-sec-03). In matter.js such a message changes nothing about a
-// handshake whose Sigma2 is unacknowledged: it never reaches the CASE
-// server on the handshake's live exchange
+// keys of a handshake in progress or finished included. In matter.js such a
+// message changes nothing about a handshake whose Sigma2 is unacknowledged:
+// it never reaches the CASE server on the handshake's live exchange
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
 // effbe2151), and a Sigma1 that opens an exchange runs a CASE server of
 // its own (packages/protocol/src/session/case/CaseServer.ts:62-64).
@@ -844,11 +838,10 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// finished or failed — is taken as a new handshake on this slot. A
 	// finished handshake's Sigma1 again is taken as any other: its
 	// Sigma2 is not sent again, since its Sigma3 can complete nothing
-	// any more (review II, R2-P4-fr-sec-01). matter.js never sends the
-	// first Sigma2 again: on the handshake's live exchange the message
-	// is a duplicate or a flow error (MessageExchange.ts:514-524,
-	// :534-547 at effbe2151), and once that exchange is gone
-	// (CaseServer.ts:97-100) the CASE server begins afresh with a new
+	// any more. matter.js never sends the first Sigma2 again: on the handshake's
+	// live exchange the message is a duplicate or a flow error
+	// (MessageExchange.ts:514-524, :534-547 at effbe2151), and once that exchange
+	// is gone (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
 	// :104-143, :243, :249). Apple Home was seen to open a new CASE session on
 	// an ExchangeID it had already used (OpenCCU-Loom's CHANGELOG, 0.59.1).
@@ -1066,7 +1059,7 @@ func (r *Responder) establishedLocked() *Established {
 // Once the handshake finished, only the bytes of the Sigma3 that finished
 // it are accepted again; any other Sigma3 — and every Sigma3 after a
 // resumption, which had none — is refused with [ErrSessionState] and
-// changes nothing (review II, phase 4 fr-sec).
+// changes nothing.
 //
 // The call that finishes the handshake returns the session it
 // established ([Established]), built under the responder's lock in this

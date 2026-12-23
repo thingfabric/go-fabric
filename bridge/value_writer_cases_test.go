@@ -175,12 +175,11 @@ func aclSamples() (acldef.AccessControlEntryStruct, acldef.AccessControlExtensio
 }
 
 // passThroughSamples are values no case of the writer takes, which go to
-// cluster/wire: the former cases the writer handed over (#26) — the
-// scalars, the AccessControl and GroupKeyMap lists, the Accuracy list, the
-// list of octet strings, the empty []any, the Binding list, the lists of
-// IDs and endpoint numbers and the DeviceTypeList — and a sample of generated
-// values: structs, a spec.List, an event, an enum, a bitmap and lists of
-// them.
+// cluster/wire: the former cases the writer handed over — the scalars, the
+// AccessControl and GroupKeyMap lists, the Accuracy list, the list of octet
+// strings, the empty []any, the Binding list, the lists of IDs and endpoint
+// numbers and the DeviceTypeList — and a sample of generated values: structs,
+// a spec.List, an event, an enum, a bitmap and lists of them.
 func passThroughSamples() []any {
 	entry, ext := aclSamples()
 	return []any{
@@ -233,13 +232,12 @@ func wireVerdict(t *testing.T, v any) (verdict string, bridgeOut, wireOut []byte
 	return "equal", bridgeOut, wireOut
 }
 
-// TestValueWriterCaseSamples is review finding #26's guard on the writer's own
-// cases, read from reply.go: they are the report chunker's resolved elements and
-// nothing else, so a value of a cluster has one encoder, its generated type's,
-// and every pass-through sample encodes with the bytes
-// cluster/wire.AttributeValueWriter gives it. TestValueWriterCasesOfTheFleet
-// (examples/reference-bridge) measures which case the reference daemon's
-// attributes take.
+// TestValueWriterCaseSamples guards the writer's own cases, read from reply.go:
+// they are the report chunker's resolved elements and nothing else, so a value
+// of a cluster has one encoder, its generated type's, and every pass-through
+// sample encodes with the bytes cluster/wire.AttributeValueWriter gives it.
+// TestValueWriterCasesOfTheFleet (examples/reference-bridge) measures which case
+// the reference daemon's attributes take.
 func TestValueWriterCaseSamples(t *testing.T) {
 	chunker := map[string]bool{}
 	for _, v := range []any{reportchunk.List{}, reportchunk.Member{}, reportchunk.Encoded{}} {
@@ -287,13 +285,12 @@ func TestGeneratedTypesKeepTheHandEncodersBytes(t *testing.T) {
 // TestResidualIntegersAtTheSmallestWidth: the hand-written encoders that
 // wrote a fixed width without a recorded controller finding write the
 // smallest width that holds the value, as cluster/wire's generated codecs
-// do (review finding #26, plan decision WC-E3-K2): Fabrics' VendorID,
-// LockOperation's UserIndex and the AdminPasscodeID of the two
-// AccessControl change events, each [2] and 1 here; and the cases with a
-// recorded controller finding that went to the smallest width after them
-// (the lists of IDs and of endpoint numbers, Descriptor DeviceTypeList and
-// GeneralCommissioning BasicCommissioningInfo), every integer of each
-// below 256 here.
+// do: Fabrics' VendorID, LockOperation's UserIndex and the AdminPasscodeID
+// of the two AccessControl change events, each [2] and 1 here; and the
+// cases with a recorded controller finding that went to the smallest width
+// after them (the lists of IDs and of endpoint numbers, Descriptor
+// DeviceTypeList and GeneralCommissioning BasicCommissioningInfo), every
+// integer of each below 256 here.
 func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	entry, ext := aclSamples()
 	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes

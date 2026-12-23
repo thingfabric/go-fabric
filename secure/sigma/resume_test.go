@@ -285,8 +285,8 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 // fresh resumption id Sigma2_Resume issued — as copies. Mutating them
 // leaves the responder's state, the Sigma2_Resume reply and the record the
 // step resumed from unchanged: a host that persists or zeroes the value
-// cannot reach into the responder (R5-sec-5101). The full handshake's
-// value is held to the same property by TestProcessSigma3EstablishedReturnsTheStepsSession.
+// cannot reach into the responder. The full handshake's value is held to the same property
+// by TestProcessSigma3EstablishedReturnsTheStepsSession.
 func TestSigma_Resume_EstablishedValueIsNotAliased(t *testing.T) {
 	t.Parallel()
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
@@ -573,7 +573,7 @@ func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 		initiatorRandom[i] = byte(0x10 + i)
 	}
 
-	// Derive using the same algorithm as tryResume (protocol.go:540-550):
+	// Derive using the same algorithm as tryResume (protocol.go:537-547):
 	// salt = initiatorRandom ‖ peerResumptionID (the PEER's, not local).
 	keySalt := make([]byte, 0, RandomSize+ResumptionIDSize)
 	keySalt = append(keySalt, initiatorRandom[:]...)
@@ -610,7 +610,7 @@ func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 	}
 
 	// Pin I2R/R2I/AttestationChallenge splits: first 16 bytes, next 16, last 16.
-	// Ensure the split boundaries are correct (matching protocol.go:547-550).
+	// Ensure the split boundaries are correct (matching protocol.go:544-547).
 	var keys SessionKeys
 	copy(keys.I2RKey[:], finalMat[0:SessionKeySize])
 	copy(keys.R2IKey[:], finalMat[SessionKeySize:2*SessionKeySize])

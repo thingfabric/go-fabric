@@ -52,11 +52,10 @@ func (n *Node) attachCameraPeers() {
 }
 
 // cameraPeerGone is the node's queue of requestors proven lost whose
-// WebRTC sessions the cameras end (#590 item 2, owner decisions 611, 612):
-// the pairs wait here, off the session table's goroutine, and one keeper
-// goroutine ([Node.goKeeper]) works them off in order. A pair already
-// waiting is not queued twice, so the queue holds at most one entry per
-// lost peer.
+// WebRTC sessions the cameras end (#590 item 2): the pairs wait here, off
+// the session table's goroutine, and one keeper goroutine
+// ([Node.goKeeper]) works them off in order. A pair already waiting is not
+// queued twice, so the queue holds at most one entry per lost peer.
 type cameraPeerGone struct {
 	mu      sync.Mutex
 	pending []exchange.PeerAddress
@@ -69,7 +68,7 @@ type cameraPeerGone struct {
 	// sessions on, cancelled whether a live session stopped it.
 	testDone func(addr exchange.PeerAddress, ended int, cancelled bool)
 	// testBetweenReads, set by tests only, runs inside the gone predicate
-	// between its first read and the next (R5-conc-5301).
+	// between its first read and the next.
 	testBetweenReads func(addr exchange.PeerAddress)
 }
 
@@ -158,11 +157,10 @@ func (n *Node) drainCameraPeerGone() {
 // with UnknownReason — while the node holds no session with the peer in
 // either stack. The check is EndLostPeer's gone predicate, so it runs again
 // for each provider under that provider's command serialisation, after a
-// command in flight and before any port call (owner decision 632): a
-// session the peer opened since the loss — a new CASE session, also one
-// opened while EndLostPeer waited for the command — cancels the end for that
-// provider and every later one; a provider already called keeps its
-// result, its end is final.
+// command in flight and before any port call: a session the peer opened since the
+// loss — a new CASE session, also one opened while EndLostPeer waited for the
+// command — cancels the end for that provider and every later one; a provider
+// already called keeps its result, its end is final.
 func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 	q := &n.sec.peerGone
 	ended, cancelled, sessions := 0, false, 0
@@ -176,13 +174,12 @@ func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 		return
 	}
 	// "No session left" is evidence only when Stop's own closing is not
-	// its cause: Stop closes every session before the node's life ends
-	// (R5-conc-5301). The session table is read first and the stop flag
-	// after it: Stop sets the flag before it closes a session and never
-	// clears it, so a flag still clear means the absence read before it
-	// was not Stop's doing (fable-diff-h4-r2 §2). stopBegan is lock-free,
-	// so the predicate takes no lock under the provider's command
-	// serialisation (decision 650).
+	// its cause: Stop closes every session before the node's life ends. The
+	// session table is read first and the stop flag after it: Stop sets the
+	// flag before it closes a session and never clears it, so a flag still
+	// clear means the absence read before it was not Stop's doing.
+	// stopBegan is lock-free, so the predicate takes no lock under the
+	// provider's command serialisation.
 	gone := func() bool {
 		if n.holdsPeerSession(addr) {
 			return false
@@ -222,7 +219,7 @@ func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 		}
 	}
 	// Reported only when a session ended: a lost pair that held none on
-	// any camera ends nothing (review II, R5-doc-5304).
+	// any camera ends nothing.
 	if sessions > 0 {
 		n.logger.Info("matter.camera.peer_gone",
 			slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)), slog.Int("sessions", sessions),

@@ -56,7 +56,7 @@ type resolution struct {
 }
 
 // pixels is the frame's area, in int64: two uint16 sides overflow a
-// 32-bit int (review II, R2-P6-bound-2251).
+// 32-bit int.
 func (r resolution) pixels() int64 { return int64(r.width) * int64(r.height) }
 
 // String is the "1920x1080" spelling an error-102 bound states. Mirrors
@@ -218,8 +218,8 @@ const (
 	// shutdown.
 	endReleased sessionEndCause = "released"
 	// endSignalOverflow: this controller ended it because its host let the
-	// session's signals pile up past the mailbox's bounds (review II,
-	// R2-P1-cam-b-06); the module's own, matterjs-server has no such end.
+	// session's signals pile up past the mailbox's bounds; the module's
+	// own, matterjs-server has no such end.
 	endSignalOverflow sessionEndCause = "signal_overflow"
 )
 

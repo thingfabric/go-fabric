@@ -54,9 +54,9 @@ const pumpStopGrace = 500 * time.Millisecond
 // acknowledgement the message carries stops the exchange's
 // retransmission (packages/protocol/src/protocol/MessageExchange.ts:549-555
 // at effbe2151), and a message that requires one is acknowledged in any
-// case (:566-573). Wired as the AckHandler port before (removed, review
-// #58), a failure StatusReport that ended a handshake and acknowledged the
-// node's last reply was never acknowledged (review II, phase 3).
+// case (:566-573). Wired as the AckHandler port before (removed), a failure
+// StatusReport that ended a handshake and acknowledged the node's last
+// reply was never acknowledged.
 //
 // [Bridge.Start] requires a tracker ([ErrAckTrackerMissing]) and fixes
 // it: from Start on the call returns [ErrRequiredPortFixed] and changes
@@ -231,7 +231,7 @@ func (b *Bridge) owedInboundAck(rx inbound) {
 				// that obligation. Its own acknowledgement goes to it at
 				// once. matter.js keeps each initiator's exchanges in its
 				// own unsecured session (ExchangeManager.ts:307-311 and
-				// :400 at effbe2151); review II, R2-P3-lan-dev-07.
+				// :400 at effbe2151);
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
 					AckCounter: rx.hdr.MessageCounter,
@@ -321,7 +321,7 @@ func (b *Bridge) refreshAckCounter(requestHdr *message.Header, key mrp.ExchangeK
 //
 // Before, only [Bridge.dischargeOwedAck] and the pump released the
 // route: every path that took the ack here left it behind until its
-// session was evicted (review II, W1-conc-08).
+// session was evicted.
 func (b *Bridge) takeOwedAck(key mrp.ExchangeKey) (datatype.MessageCounter, bool) {
 	tracker := b.acknowledgements()
 	if tracker == nil {
@@ -484,8 +484,8 @@ func (b *Bridge) signalStatusResponseRX(key mrp.ExchangeKey, status contract.Sta
 
 // signalUndecodableStatusResponseRX is [Bridge.signalStatusResponseRX] for
 // a StatusResponse whose Status could not be decoded: the waiter learns
-// that the peer answered, but not with a status it can act on (review
-// II, R2-P6-wire-0503, owner decision 176; [errChunkAnswerUndecodable]).
+// that the peer answered, but not with a status it can act on
+// ([errChunkAnswerUndecodable]).
 func (b *Bridge) signalUndecodableStatusResponseRX(key mrp.ExchangeKey) (waited bool) {
 	return b.signalStatusAnswer(key, statusAnswer{status: contract.StatusFailure, undecodable: true})
 }
@@ -534,9 +534,9 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 		// The pump rests until the first acknowledgement, retransmission or
 		// sweep is due, and stops while there is none: an idle node does not
 		// wake every ackPumpInterval, and a fake clock moves to its next real
-		// deadline rather than in ackPumpInterval steps (brief FP2 §2).
-		// matter.js arms a timer per exchange instead of polling — the ack
-		// receipt timer and the retransmission timer
+		// deadline rather than in ackPumpInterval steps. matter.js arms a timer
+		// per exchange instead of polling — the ack receipt timer and the
+		// retransmission timer
 		// (packages/protocol/src/protocol/MessageExchange.ts:274, :810 at
 		// effbe2151) — so its idle exchange layer holds no timer.
 		seen := ticker.Wakes()
@@ -673,8 +673,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 			gaveUpOn = append(gaveUpOn, r.exchange.SessionID)
 			b.noteReportUndelivered(r.exchange.SessionID, r.exchange.ExchangeID, r.counter)
 			// Exchange ids are the initiator's: a message given up ends
-			// the exchange of its role only (review II, phase 7,
-			// R2-P7-req-04).
+			// the exchange of its role only.
 			switch {
 			case r.exchange.SessionID == 0:
 			case r.exchange.Initiator:
@@ -725,8 +724,7 @@ func (b *Bridge) retransmissionBroadcast(fabrics []datatype.FabricIndex) {
 // calls it to send an ack that is due now — a duplicate's, a flush before
 // a reply goes out — without waiting for the next pass of
 // [Bridge.runAckPump]; it is the first of the pump tick's three steps, and
-// bridgetest.AckPumpTick is the tests' entry to the whole tick
-// (review #57).
+// bridgetest.AckPumpTick is the tests' entry to the whole tick.
 func (b *Bridge) runAckPumpOnce(now time.Time) int {
 	tracker := b.acknowledgements()
 	if tracker == nil {

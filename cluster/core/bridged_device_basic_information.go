@@ -42,7 +42,7 @@ import (
 // ReachableChanged from the server itself (:37, :100-102) — and is
 // reported to the [contract.AttributeChangeNotifier] listeners, which the
 // bridge subscribes to advance the cluster's DataVersion and mark the
-// attribute for the subscriptions (review E17, finding 133).
+// attribute for the subscriptions.
 //
 // Compared to BasicInformation:
 //
@@ -63,9 +63,8 @@ type BridgedDeviceBasicInformation struct {
 	configVersion uint32
 	// flips are the changes of Reachable whose ReachableChanged is not
 	// emitted yet, in the order they were made; emitMu emits them in it, so
-	// the last event carries the value Reachable holds (review II,
-	// R4-conc-4156). Taken before mu, by [BridgedDeviceBasicInformation.emitFlips]
-	// only.
+	// the last event carries the value Reachable holds. Taken before mu, by
+	// [BridgedDeviceBasicInformation.emitFlips] only.
 	emitMu sync.Mutex
 	flips  []reachableFlip
 
@@ -77,8 +76,7 @@ type BridgedDeviceBasicInformation struct {
 	saveNodeLabel func(context.Context, string) error
 	// writeMu serialises the NodeLabel's writes — a controller's and the
 	// host's — from the comparison through the store and the set, so the
-	// label served is the label stored last (R2-P5-apidev-16, decision
-	// 226, F-db021da0-43). Taken before mu.
+	// label served is the label stored last. Taken before mu.
 	writeMu sync.Mutex
 
 	// described are the attributes served as the host stated them
@@ -172,8 +170,7 @@ type BridgedConfig struct {
 	// no name ([BridgedDeviceBasicInformation.SetHostName]); empty is
 	// Stated's. The attribute is served when that label is not empty or
 	// Stated has one, an empty one included; otherwise it is not listed,
-	// not read, and a write answers UNSUPPORTED_ATTRIBUTE (review II,
-	// F-db021da0-28, decision 143).
+	// not read, and a write answers UNSUPPORTED_ATTRIBUTE (F-db021da0-28).
 	NodeLabel string
 	// Reachable is the first value of the attribute.
 	Reachable bool
@@ -417,7 +414,7 @@ var ErrBridgedIdentity = errors.New("core: BridgedDeviceBasicInformation identit
 // CheckBridgedVendorID refuses a stated VendorID of 0 or above 0xFFF4.
 // Mirrors matter.js basic-information-validators.ts:32-36 at effbe2151
 // (validateBasicInfoAttributes throws ImplementationError when vendorId is
-// set and 0 or above 0xfff4, for the bridged server as for the root, W2-D5c).
+// set and 0 or above 0xfff4, for the bridged server as for the root).
 func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
 	if stated && (id == 0 || id > 0xFFF4) {
 		return fmt.Errorf("%w: VendorID 0x%04X is outside 0x0001-0xFFF4", ErrBridgedIdentity, uint16(id))
@@ -426,7 +423,7 @@ func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
 }
 
 // CheckBridgedProductID refuses a stated ProductID of 0. Mirrors matter.js
-// basic-information-validators.ts:38-40 at effbe2151 (W2-D5c).
+// basic-information-validators.ts:38-40 at effbe2151.
 func CheckBridgedProductID(id uint16, stated bool) error {
 	if stated && id == 0 {
 		return fmt.Errorf("%w: ProductID 0", ErrBridgedIdentity)
@@ -522,9 +519,9 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 // ([BridgedConfig.SaveNodeLabel]) and then served as the written NodeLabel,
 // which a later [BridgedDeviceBasicInformation.SetHostName] does not
 // replace — as a controller's write of it is, in one locked step with
-// those writes (R2-P5-apidev-16, decision 226). A refused store serves
-// nothing and is returned. changed reports whether the label served
-// changed; the change is reported to the listeners.
+// those writes. A refused store serves nothing and is returned. changed
+// reports whether the label served changed; the change is reported to the
+// listeners.
 //
 // ctx is the host's, entered as every host call that changes module state
 // is (internal/hostcall.Enter): not abortable, no module request value;

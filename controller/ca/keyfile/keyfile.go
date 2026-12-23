@@ -237,7 +237,7 @@ func create(path string, passphrase []byte, key *ecdsa.PrivateKey, iterations in
 	// The file and the directory entry that names it reach stable storage
 	// before Create returns: the documented move rewrites the CA record
 	// without the private key next, and a power loss in between must not
-	// leave the root key nowhere (review II, R2-P6-store-1856).
+	// leave the root key nowhere.
 	if err := syncFile(out); err != nil {
 		_ = out.Close()
 		_ = os.Remove(path)

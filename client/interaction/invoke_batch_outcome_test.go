@@ -13,8 +13,7 @@ import (
 
 // TestInvokeBatchResultCarriesItsOutcome: every command of a failed batch
 // has the batch's error as its Result's Err, so no Result of a failed
-// batch reads as a Success; a suppressed batch returns no Results
-// (review #144).
+// batch reads as a Success; a suppressed batch returns no Results.
 func TestInvokeBatchResultCarriesItsOutcome(t *testing.T) {
 	t.Parallel()
 	toggle := spec.CustomRequest{Cluster: 6, Command: 2}
@@ -39,7 +38,7 @@ func TestInvokeBatchResultCarriesItsOutcome(t *testing.T) {
 
 // TestInvokeWithoutRequest: an invoke names its command through its
 // request, so a nil request — single or in a batch — is ErrNoCommands and
-// nothing is sent (review #48).
+// nothing is sent.
 func TestInvokeWithoutRequest(t *testing.T) {
 	t.Parallel()
 	c := Bind(&recordingProvider{}, Config{})

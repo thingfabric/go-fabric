@@ -77,9 +77,9 @@ type verdictCase struct {
 	value any
 }
 
-// verdictCases are the hand-written writable kit servers (review II,
-// R2-P4-fr-ver-02), and specserver.Server, whose verdict every generated server
-// and every server that delegates to one takes.
+// verdictCases are the hand-written writable kit servers, and
+// specserver.Server, whose verdict every generated server and every server that
+// delegates to one takes.
 func verdictCases() []verdictCase {
 	must := func(t *testing.T, srv contract.ClusterServer, err error) contract.ClusterServer {
 		t.Helper()
@@ -148,7 +148,7 @@ func verdictCases() []verdictCase {
 			spec.List[bindingdef.TargetStruct]{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}},
 		},
 		// boolcfg.Server re-publishes the field after an accepted
-		// CurrentSensitivityLevel write (R3-conc-3203): its own verdict.
+		// CurrentSensitivityLevel write: its own verdict.
 		{"boolcfg.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
@@ -297,8 +297,7 @@ const (
 	exemptDelegates = "delegates to its generated specserver.Server"
 	// exemptRefuses: every return of the body names no changed attribute
 	// (`return nil, …`) — the server stores no write (it refuses every
-	// attribute, or accepts only the value it holds; review II fr-ver
-	// coverage (e)).
+	// attribute, or accepts only the value it holds).
 	exemptRefuses = "stores no write"
 )
 

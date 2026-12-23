@@ -292,8 +292,8 @@ type CommissionerReach interface {
 // joint commissioning: the root of vendorID whose subject key id is
 // subjectKeyID. ctx is the verification's; an error, or no port, fails
 // the verification closed and the joint commissioning answers
-// VendorIDVerificationFailed (jointfabric.AdministratorConfig.TrustAnchors,
-// owner decisions 190 and 235). jcm.SelfAnchored, the commissioner's
+// VendorIDVerificationFailed (jointfabric.AdministratorConfig.TrustAnchors).
+// jcm.SelfAnchored, the commissioner's
 // own RCAC, verifies nothing about the vendor: a host that opts into
 // it, for tests or a self-minted fabric, implements this port by
 // calling it with the ctx it is given.

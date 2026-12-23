@@ -140,8 +140,8 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = rec.take()
-	// SystemMode Heat sets ThermostatRunningMode Heat (W3-clua1-01, the
-	// rule followSystemModeLocked cites), so RunningModeChange follows.
+	// SystemMode Heat sets ThermostatRunningMode Heat (the rule
+	// followSystemModeLocked cites), so RunningModeChange follows.
 	wantIDs(t, got, uint32(tdef.EventSystemModeChange), uint32(tdef.EventLocalTemperatureChange), uint32(tdef.EventRunningModeChange))
 	if got[0].endpoint != 3 {
 		t.Errorf("host event on endpoint %d, want the stamped 3", got[0].endpoint)

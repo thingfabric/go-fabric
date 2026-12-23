@@ -35,9 +35,8 @@ var (
 // matter.js does (MessageCodec.ts:252-255, hasPrivacyEnhancements off a
 // group session is an UnexpectedDataError). A frame without the P bit, or
 // too short to carry the Security Flags, passes: the header decode reports
-// the latter more clearly. Review II, R2-P6-err-0312: the unmask of a
-// group frame this function held could not be reached from the receive
-// path, and went.
+// the latter more clearly. the unmask of a group frame this function held
+// could not be reached from the receive path, and went.
 func refuseUnicastPrivacy(buf []byte) error {
 	if len(buf) < 4 || buf[3]&secFlagPrivacyBit == 0 {
 		return nil

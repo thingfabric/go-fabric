@@ -270,7 +270,7 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 // Before [Manager.Start] the peer is only marked, so that Start leaves its
 // stored consent out ([Config].Consents); after [Manager.Close] the call does
 // nothing. A deletion that was not reported here is caught by the next full
-// check (review II, R2-P6-bound-1914).
+// check.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:312-342
 // at effbe2151 (#forgetPeer).
@@ -400,10 +400,10 @@ func (m *Manager) postApplyingLocked(p exchange.PeerAddress, t softwareupdate.Ta
 }
 
 // dropUndeliverableUpdate fails the update of a node whose QueryImage was
-// answered with no image ([Manager.UpdateExistsFor] offered none, C-5), so
-// that the queue does not wait for it. An entry in another phase than
-// phaseAnnouncing or phaseAnnounced stays as it is, and so does one whose node
-// reported the target, a version above it, or one that is not the cached one.
+// answered with no image ([Manager.UpdateExistsFor] offered none), so that the
+// queue does not wait for it. An entry in another phase than phaseAnnouncing
+// or phaseAnnounced stays as it is, and so does one whose node reported the
+// target, a version above it, or one that is not the cached one.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2107-2141
 // at effbe2151 (dropUndeliverableUpdate).

@@ -115,8 +115,7 @@ type Status uint8
 // ModeTag values: the common ModeBase tags and each derivation's own, from
 // the generated ModeTag enums. They stay as uint16 second names: one
 // server serves every derivation, whose generated ModeTag types are
-// distinct, and a ModeOptionStruct's tag is the uint16 they share (review
-// #103).
+// distinct, and a ModeOptionStruct's tag is the uint16 they share.
 const (
 	TagAuto      = uint16(rvcrunmode.ModeTagAuto)
 	TagQuick     = uint16(rvcrunmode.ModeTagQuick)
@@ -564,7 +563,7 @@ func checkDeviceEnergyManagement(modes []ModeOption) error {
 // carries the typed server's command path: a ChangeToMode is admitted
 // against the definition with the state's values as peers, a host's
 // handler or the server's own logic runs, and the response is checked
-// ([specserver.InvokeHeld], decision 154).
+// ([specserver.InvokeHeld]).
 type Server struct {
 	cluster.AttributeChanges
 	specserver.SelfHeld
@@ -576,7 +575,7 @@ type Server struct {
 	modes   []ModeOption
 
 	// cmd serialises ChangeToMode: the read of CurrentMode, its checks,
-	// the host's change and the store are one step (R2-P6-conc-1414).
+	// the host's change and the store are one step.
 	cmd sync.Mutex
 	// mu guards current.
 	mu      sync.Mutex
@@ -1008,10 +1007,10 @@ func (s *Server) setCurrent(ctx context.Context, origin contract.Origin, mode ui
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] Server wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

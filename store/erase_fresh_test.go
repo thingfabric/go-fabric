@@ -65,10 +65,10 @@ func tableRows(t *testing.T, db *sql.DB) map[string][]string {
 	return out
 }
 
-// TestEraseLeavesWhatAFreshSchemaHolds (R2-P6-store-0610): after Erase
-// every matter_* table holds what a freshly applied schema holds, row for
-// row — the seeded rows (the next fabric index, the diagnostics singleton)
-// included, the time columns aside.
+// TestEraseLeavesWhatAFreshSchemaHolds: after Erase every matter_* table
+// holds what a freshly applied schema holds, row for row — the seeded rows
+// (the next fabric index, the diagnostics singleton) included, the time
+// columns aside.
 func TestEraseLeavesWhatAFreshSchemaHolds(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

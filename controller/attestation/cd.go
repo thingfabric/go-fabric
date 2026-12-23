@@ -71,10 +71,10 @@ type derNode = der.Node
 const attestationDERMaxNodes = maxPQCDERCertificateSize / 2
 
 // attestationDecoder is the one bounded DER decoder of the package
-// (internal/der, review C #87): DER as encoding/asn1 reads it (der.Strict,
-// the rules this package read with before), no deeper than
-// der.DefaultMaxDepth levels — a certificate or a Certification
-// Declaration nests far less — and at most attestationDERMaxNodes nodes.
+// (internal/der): DER as encoding/asn1 reads it (der.Strict, the rules
+// this package read with before), no deeper than der.DefaultMaxDepth
+// levels — a certificate or a Certification Declaration nests far less —
+// and at most attestationDERMaxNodes nodes.
 var attestationDecoder = der.Decoder{Rules: der.Strict, MaxDepth: der.DefaultMaxDepth, MaxNodes: attestationDERMaxNodes}
 
 // decodeDER decodes one DER element and, for a constructed one, its

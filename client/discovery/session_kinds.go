@@ -103,9 +103,9 @@ func (k *continuousKind) onStop(*Session[[]Candidate]) {}
 // each next one a slot after the one before while that one still runs.
 // matter.js counts the slot from every attempt found before, ended or not
 // (ParallelPaseDiscovery.ts:111-112 at effbe2151); here an attempt that has
-// ended holds no slot, and with none running the next starts at once
-// (review II, R2-P3-ble-01, R2-P3-ctl-lan-06). A start waits at most
-// raceStaggerCeiling, and at most maxRaceAttempts hold a place at once.
+// ended holds no slot, and with none running the next starts at once. A
+// start waits at most raceStaggerCeiling, and at most maxRaceAttempts hold
+// a place at once.
 const CrossDeviceStagger = time.Second
 
 // maxRaceAttempts is how many of a race's attempts hold a place at the
@@ -118,12 +118,11 @@ const CrossDeviceStagger = time.Second
 // most maxRaceUnwinding ended attempts still run while they unwind. The
 // count is the module's bound on the
 // handshakes of honest peers awaiting an acknowledgement at one moment:
-// the device side's unsecuredEntryLimit (bridge/outbound_reliable.go:550)
+// the device side's unsecuredEntryLimit (bridge/outbound_reliable.go:548)
 // and the controller's inboundUnsecuredAckWaitLimit
-// (client/exchange/manager.go:1268). matter.js starts every candidate's
+// (client/exchange/manager.go:1266). matter.js starts every candidate's
 // attempt after its stagger and bounds neither the attempts running nor
-// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at effbe2151;
-// review II, owner decision 55, R2-P3-ctl-lan-06, R2-P3-ble-01).
+// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at effbe2151).
 const maxRaceAttempts = 16
 
 // maxRaceWaiting is how many of a race's candidates wait, found and not
@@ -141,18 +140,16 @@ const maxRaceAttempts = 16
 // and a goroutine until the race is decided, so a sender announcing
 // ever-new matching instances would otherwise grow both for the race's
 // length; the queue holds at most maxRaceWaiting + maxRaceAttempts. This
-// module's own bound (review II, R2-C2-bound-2153, R3-bound-3501, owner
-// decision 552), at the number of places.
+// module's own bound, at the number of places.
 const maxRaceWaiting = maxRaceAttempts
 
 // maxRaceUnwinding is how many attempts ended for a later candidate may
 // still run, having given their places up at their cancel: the running
 // attempts exceed maxRaceAttempts by at most this many, and only for as
 // long as the ended ones take to return. Past it an ended attempt keeps its
-// place until it returns, as before owner decision 559, so an attempt that
-// ignores its cancel cannot grow the race's goroutines: at most
-// maxRaceAttempts + maxRaceUnwinding attempts run. This module's own bound
-// (review II, R3-bound-3501, owner decision 559), at the number of places.
+// place until it returns, so an attempt that ignores its cancel cannot grow
+// the race's goroutines: at most maxRaceAttempts + maxRaceUnwinding attempts
+// run. This module's own bound, at the number of places.
 const maxRaceUnwinding = maxRaceAttempts
 
 // raceStaggerCeiling is the longest a candidate's start waits after it
@@ -621,7 +618,7 @@ func (k *raceKind[W]) onStop(*Session[W]) {
 // ParallelPaseDiscovery.ts:102).
 //
 // Once the winner's attempt has returned, a cancel is taken without effect and
-// logged at DEBUG only (P10-api-6702).
+// logged at DEBUG only.
 func (k *raceKind[W]) onCancel(s *Session[W], reason error) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()

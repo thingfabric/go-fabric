@@ -417,10 +417,10 @@ func TestReferenceController(t *testing.T) {
 	if out := tl.run("bind", nid, strconv.Itoa(int(h.swEP)), "--to", fmt.Sprintf("%s/%d/OnOff", nid, h.plugEP)); !strings.Contains(out, "bound node 17185") {
 		t.Fatalf("bind:\n%s", out)
 	}
-	// R2-P6-store-2603: the group record keeps no copy of the epoch key —
-	// the controller's key set is the one copy. A record of the earlier
-	// shape (with "epochKey") is rewritten without it by the bind, which
-	// reads the key from the key set.
+	// The group record keeps no copy of the epoch key — the controller's
+	// key set is the one copy. A record of the earlier shape (with
+	// "epochKey") is rewritten without it by the bind, which reads the key
+	// from the key set.
 	groupRecordOf := func() string {
 		t.Helper()
 		db, err := store.OpenSQLite(tl.db)

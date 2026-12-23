@@ -16,7 +16,7 @@ import (
 
 // A save that fails after a successful commissioning is returned, not only
 // logged: the node is commissioned and started, and the caller learns that
-// a restart would lose it (review #1).
+// a restart would lose it.
 func TestCommissionReturnsTheFailedSave(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

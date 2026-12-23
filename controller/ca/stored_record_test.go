@@ -23,9 +23,8 @@ import (
 // a new root over a record that still holds a key. Before, an incomplete
 // root was treated as nothing stored and replaced, and the other cases
 // loaded and issued certificates that verified nowhere or repeated a
-// serial (review II, R2-P6-store-1851, R2-P6-store-1852,
-// R2-P6-store-1853 (a)(b), owner decision 191; ahead of matter.js, whose
-// constructor replaces an invalid stored root).
+// serial (ahead of matter.js, whose constructor replaces an invalid stored
+// root).
 func TestNewNeverReplacesAStoredRecord(t *testing.T) {
 	t.Parallel()
 	otherKey := func(t *testing.T) []byte {
@@ -94,7 +93,7 @@ func TestNewNeverReplacesAStoredRecord(t *testing.T) {
 // TestSettingStoreKeepsAPartialICAC: a settings record with some but not
 // all ICAC fields is not read as a CA without an ICAC — whose next save
 // would drop the fields still there — but as an incomplete record,
-// ErrConfig (review II, R2-P6-store-1851, second leg).
+// ErrConfig.
 func TestSettingStoreKeepsAPartialICAC(t *testing.T) {
 	t.Parallel()
 	settings := &mapSettings{}
@@ -123,7 +122,7 @@ func TestSettingStoreKeepsAPartialICAC(t *testing.T) {
 // TestUnparseableStoredRecordIsErrConfig: a stored record that does not
 // parse — its JSON, the root key, the root certificate, the ICAC key or
 // certificate — is refused as ErrConfig, like an incomplete one, and the
-// record stays (review II, decision 191, Fable read F4).
+// record stays.
 func TestUnparseableStoredRecordIsErrConfig(t *testing.T) {
 	t.Parallel()
 	t.Run("JSON", func(t *testing.T) {

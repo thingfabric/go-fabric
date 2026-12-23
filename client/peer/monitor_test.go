@@ -261,9 +261,9 @@ func TestMonitorScheduledByAServiceChange(t *testing.T) {
 	})
 }
 
-// TestSessionMoveCarriesOperationalAddress (W4-ctlnet-02): a session the
-// exchange manager moves to a new address — here through SetAddr, the
-// path a node-opened exchange from another address takes — carries the
+// TestSessionMoveCarriesOperationalAddress: a session the exchange
+// manager moves to a new address — here through SetAddr, the path a
+// node-opened exchange from another address takes — carries the
 // descriptor's operational address with it (Peer.ts:161-163).
 func TestSessionMoveCarriesOperationalAddress(t *testing.T) {
 	t.Parallel()
@@ -283,7 +283,7 @@ func TestSessionMoveCarriesOperationalAddress(t *testing.T) {
 // (nothing discovered, or within the cooldown). matter.js hands every
 // caller the run in flight whatever its reason
 // (PeerAddressMonitor.ts:111-112, :122 at effbe2151); the rule is this
-// module's (review II, R2-P6-conc-2111).
+// module's.
 func TestMonitorSuspectCheckDoesNotTakeAnAddressChangeResult(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

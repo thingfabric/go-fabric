@@ -77,8 +77,7 @@ func (k keptZones) LastZoneID() (uint16, bool) { return k.last, true }
 // through the device facade, restarted with its zones 0 and 1 and a port
 // that reports 2 as the last ID it was handed (zone 2 was removed), gives
 // the next zone 3 — ZoneManagementServerTest.ts:272-292 at effbe2151, on ids
-// after a restart; before owner decision O-7 the facade passed no last ID and
-// the zone got 2.
+// after a restart; earlier the facade passed no last ID and the zone got 2.
 func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 	square := func(offset uint16) zmdef.TwoDCartesianZoneStruct {
 		return zmdef.TwoDCartesianZoneStruct{Name: "zone", Use: zmdef.ZoneUsePrivacy, Vertices: []zmdef.TwoDCartesianVertexStruct{
@@ -113,7 +112,7 @@ func TestZonesThroughTheFacadeContinueAfterThePortsLastID(t *testing.T) {
 // cameraCases are the camera servers of TestSelfHeldDefaults
 // (defaults_camera.go): the requestor without a port, Chime and
 // CameraAvSettingsUserLevelManagement on theirs; CameraAvStreamManagement
-// and ZoneManagement on theirs (brief 26-A2).
+// and ZoneManagement on theirs.
 type fakeProvider struct{}
 
 func (fakeProvider) SolicitOffer(context.Context, wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, bool, error) {
@@ -219,8 +218,8 @@ func (boundProvider) ProvideOffer(_ context.Context, a wpdef.OfferArgs) (wpdef.W
 	}, nil
 }
 
-// TestProviderSessionBoundsThroughTheFacade (issue #590, decision 619):
-// wpdef.Declare's MaxSessions and MaxSessionsPerFabric reach the kit's
+// TestProviderSessionBoundsThroughTheFacade (issue #590): wpdef.Declare's
+// MaxSessions and MaxSessionsPerFabric reach the kit's
 // WebRtcTransportProvider — a device declared with a bound of one refuses
 // the second ProvideOffer with RESOURCE_EXHAUSTED — and a negative bound
 // is refused when the device is built. Before the fields, the facade
@@ -279,11 +278,10 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 			t.Fatalf("%+v: %v, want ErrNegativeMaxSessions", decl, err)
 		}
 	}
-	// Issue #634 (decisions 702, 711, 712): EvictIdle and
-	// EvictAcrossFabrics reach the kit, and the kit reads the device's
-	// clock — with a bound of one, the second ProvideOffer is refused
-	// until the first session has been idle EvictIdle on that clock, and
-	// then evicts it.
+	// Issue #634: EvictIdle and EvictAcrossFabrics reach the kit, and the
+	// kit reads the device's clock — with a bound of one, the second
+	// ProvideOffer is refused until the first session has been idle
+	// EvictIdle on that clock, and then evicts it.
 	d, err := newWith(CameraType(), testOptions("evicting"), streams(), wpdef.Declare{
 		ProviderPort: boundProvider{}, MaxSessions: 1, EvictIdle: time.Minute, EvictAcrossFabrics: true,
 	})

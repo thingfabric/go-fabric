@@ -239,7 +239,7 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	// The clock is read before the fabric's read lock, and the counter
 	// is created with no lock of the manager held but its own: a store
 	// call under senderMu would hold up a second Sender, which held mu
-	// while it waited (review II, R2-C2-conc-0304).
+	// while it waited.
 	nowMs := m.sendClock().UnixMilli()
 	var (
 		keySetID uint16

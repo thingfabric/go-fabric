@@ -20,14 +20,14 @@ var registerPath = regexp.MustCompile("`((?:[\\w.-]+/)+[\\w.-]+\\.(?:go|md|json|
 
 // registerPathsLeft is the number of paths, per parity register, that
 // start with a top-level directory of this repository and name no file in
-// it, measured on 2026-11-13 at 95e03096 (review II, W6-reg-10 and
-// W6-reg-12): entries that prove a fix with a file since renamed or
-// removed (`mdns/zeroconf.go`), and entries that name a host's file as if
-// it were this module's (`internal/model/custom/light/matter.go`). Exact
-// in both directions; the goal is no entry. A register's text is its
-// owner's: an entry is corrected there — the path that holds the code
-// today, or the sentence reworded so that it no longer points into the
-// tree — and the number lowered in the same commit.
+// it, measured on 2026-11-13 at 95e03096: entries that prove a fix with a
+// file since renamed or removed (`mdns/zeroconf.go`), and entries that
+// name a host's file as if it were this module's
+// (`internal/model/custom/light/matter.go`). Exact in both directions;
+// the goal is no entry. A register's text is its owner's: an entry is
+// corrected there — the path that holds the code today, or the sentence
+// reworded so that it no longer points into the tree — and the number
+// lowered in the same commit.
 var registerPathsLeft = map[string]int{
 	"notes/parity/by_design.md":                        19,
 	"notes/parity/matter_behaviour_findings_closed.md": 10,

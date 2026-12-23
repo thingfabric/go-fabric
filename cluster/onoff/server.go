@@ -72,7 +72,7 @@ type Sink interface {
 // and ColorControl servers that share the port. The endpoint layer hands
 // it the endpoint's one when it mounts ScenesManagement; a wrapper of such
 // a server forwards it, or its commands silently leave the current scene
-// valid (review decision E21).
+// valid.
 type ScenesSetter interface {
 	SetScenes(sc Scenes)
 }
@@ -754,15 +754,14 @@ func (s *Server) runningIn(ctx context.Context) *inCommand {
 }
 
 // timerContext is the context a timer armed under ctx runs its sink calls
-// under: ctx entered (internal/hostcall.Enter, concept v15 A15) — the
-// host's values, the handler context among them
-// (node.Config.HandlerContext, issue 810), so an action a controller's
-// command started does not reach the sink context-less because a timer
-// finished it; without ctx's cancellation and deadline, since the run
-// comes after the request returned; and without any module request value
-// — the subject, the write transaction, the after-response hook, the
-// in-command mark, whose state the command has committed by then. A timer
-// holds nothing of the request.
+// under: ctx entered (internal/hostcall.Enter) — the host's values, the
+// handler context among them (node.Config.HandlerContext, issue 810), so
+// an action a controller's command started does not reach the sink
+// context-less because a timer finished it; without ctx's cancellation
+// and deadline, since the run comes after the request returned; and
+// without any module request value — the subject, the write transaction,
+// the after-response hook, the in-command mark, whose state the command
+// has committed by then. A timer holds nothing of the request.
 func timerContext(ctx context.Context) context.Context {
 	return hostcall.Enter(ctx)
 }

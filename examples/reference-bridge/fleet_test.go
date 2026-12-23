@@ -348,10 +348,10 @@ func (s *reporterSpy) reported() [][]im.ConcreteAttributePath {
 	return append([][]im.ConcreteAttributePath(nil), s.calls...)
 }
 
-// TestBridgedDevicesServeNoVendorNameOfTheNode (review E17, finding 128,
-// W2-D5a): the demo devices state no manufacturer of their own, so no
-// bridged endpoint serves a VendorName — the node's own is the root's
-// BasicInformation and is not handed down.
+// TestBridgedDevicesServeNoVendorNameOfTheNode: the demo devices state
+// no manufacturer of their own, so no bridged endpoint serves a
+// VendorName — the node's own is the root's BasicInformation and is not
+// handed down.
 func TestBridgedDevicesServeNoVendorNameOfTheNode(t *testing.T) {
 	_, br := startFleetBridge(t)
 	topo := br.Topology()

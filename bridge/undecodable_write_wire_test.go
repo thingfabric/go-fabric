@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestUndecodableWriteEndsTheInteractionWithFailure (owner decision 161,
-// R2-P6-wire-0442): a WriteRequest whose second attribute data writes a
-// structure to LevelControl.OnLevel is answered with a StatusResponse
-// FAILURE in place of the WriteResponse; the first attribute data was
-// written, the structure wrote nothing — OnLevel is not null.
+// TestUndecodableWriteEndsTheInteractionWithFailure: a WriteRequest
+// whose second attribute data writes a structure to LevelControl.OnLevel
+// is answered with a StatusResponse FAILURE in place of the
+// WriteResponse; the first attribute data was written, the structure
+// wrote nothing — OnLevel is not null.
 func TestUndecodableWriteEndsTheInteractionWithFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

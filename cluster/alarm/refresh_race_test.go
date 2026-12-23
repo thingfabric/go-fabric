@@ -61,11 +61,11 @@ func (p *orderedEvents) seen() []uint32 {
 	return slices.Clone(p.ids)
 }
 
-// TestOverlappingRefreshesKeepTheNewestBaseline (R2-P6-conc-1503): a
-// Refresh that read Warning and a later one that read Normal overlap; the
-// later one runs after the first, so the events follow the device —
-// SmokeAlarm, then AllClear — and the baseline ends at Normal, where the
-// next Refresh finds nothing to report.
+// TestOverlappingRefreshesKeepTheNewestBaseline: a Refresh that read
+// Warning and a later one that read Normal overlap; the later one runs
+// after the first, so the events follow the device — SmokeAlarm, then
+// AllClear — and the baseline ends at Normal, where the next Refresh
+// finds nothing to report.
 func TestOverlappingRefreshesKeepTheNewestBaseline(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Package camera contains the servers of the camera surface (milestone 6,
-// concept v10 §C waves 26-A1 to 26-A3): the signalling side of a WebRTC
-// stream, the chime, the camera's pan, tilt and zoom, its streams, its
-// zones and its transports.
+// Package camera contains the servers of the camera surface: the
+// signalling side of a WebRTC stream, the chime, the camera's pan, tilt
+// and zoom, its streams, its zones and its transports.
 //
 //   - [Requestor] serves WebRtcTransportRequestor (0x0554) after matter.js's
 //     WebRtcTransportRequestorServer
@@ -54,7 +53,7 @@
 // 0013) and the generated server ([specserver.Server]); its port is the
 // generated one (<cluster>def.Declare), aliased here. The module holds the
 // state and the rules and no media stack: the host plays the sound, moves
-// the camera and runs the WebRTC peer connection (concept v10 §D).
+// the camera and runs the WebRTC peer connection.
 //
 // Persistence: chip persists SelectedChime and Enabled
 // (ChimeCluster.cpp:83-104, :221-223, :233-235) and the camera's position,

@@ -141,7 +141,7 @@ var (
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1365-1373 and
 // DoorLockServer.ts:734-757 at effbe2151), and in connectedhomeip's set
 // handler (src/app/clusters/door-lock-server/CodegenIntegration.cpp:1059-1143
-// at 043d5633; R2-P6-acl-1566).
+// at 043d5633).
 func (k *scheduleKind[R]) setLocked(ctx context.Context, s *DoorLockServer, r R, ordered bool) error {
 	slot := k.slot(r)
 	if !k.hasIndexLocked(s, slot.index) {

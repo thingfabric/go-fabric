@@ -71,7 +71,7 @@ func createNode(t *testing.T, cfg servicearea.Config) error {
 		sadef.Declare{HostServer: srv},
 		// createNode's run mode and operational state
 		// (ServiceAreaServerTest.ts:27-49 at effbe2151), which device.New
-		// requires (decision 17).
+		// requires.
 		rvcrundef.Declare{Initial: rvcrundef.Patch{SupportedModes: &[]rvcrundef.ModeOptionStruct{
 			{Label: "Idle", Mode: 0, ModeTags: []rvcrundef.ModeTagStruct{{Value: rvcrundef.ModeTagIdle}}},
 			{Label: "Cleaning", Mode: 1, ModeTags: []rvcrundef.ModeTagStruct{{Value: rvcrundef.ModeTagCleaning}}},
@@ -134,9 +134,8 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		// map membership (ServiceAreaServer.ts:94-147). This module
 		// follows connectedhomeip there and refuses it: a MapID outside
 		// SupportedMaps is refused (Application Cluster §1.17.5.4.2;
-		// ServiceAreaCluster.cpp:506-512 at 043d5633; R2-P6-fsm-1593, a
-		// divergence): the case runs with area 2 on map 1, and the
-		// map-3 form is refused.
+		// ServiceAreaCluster.cpp:506-512 at 043d5633; a divergence): the case
+		// runs with area 2 on map 1, and the map-3 form is refused.
 		areas := func(kitchenMap uint32) []sadef.AreaStruct {
 			return []sadef.AreaStruct{
 				locatedArea(1, 1, "Living", 0, tagLivingRoom),
@@ -157,7 +156,7 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 	t.Run("rejects with invalid supportedAreas", func(t *testing.T) {
 		// Areas 3 and 4 share map 2 and an equal AreaInfo. (matter.js's
 		// case has area 2 on map 3; on map 1 here, so the refusal is the
-		// equal AreaInfo's, not R2-P6-fsm-1593's map membership.)
+		// equal AreaInfo's, not the map membership.)
 		err := createNode(t, servicearea.Config{
 			Features:      mapsAndSelectWhileRunning,
 			SupportedMaps: twoFloors,

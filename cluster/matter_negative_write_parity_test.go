@@ -298,8 +298,8 @@ func TestNegativeWriteParity(t *testing.T) {
 			// Mirrors matter.js packages/model/src/aspects/Constraint.ts:969-1096
 			// (evaluate) at effbe2151: "max supportedSensitivityLevels - 1"
 			// is computed against the served SupportedSensitivityLevels (3)
-			// by the generated checks (W3-clugen-01), as chip's
-			// BooleanStateConfiguration .cpp:324 refuses it.
+			// by the generated checks, as chip's BooleanStateConfiguration .cpp:324
+			// refuses it.
 			name: "BooleanStateConfiguration/CurrentSensitivityLevel at SupportedSensitivityLevels → ConstraintError",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)

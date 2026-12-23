@@ -380,7 +380,7 @@ type wrappedVerifier struct{ PeerVerifier }
 // Verify keeps the whole peer identity on both sides of the handshake —
 // the initiator binds the responder's node and fabric, and the responder
 // keeps the initiator's node id and CATs. Under the former optional
-// extractor interfaces such a wrapper silently dropped them (E21).
+// extractor interfaces such a wrapper silently dropped them.
 func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
@@ -456,7 +456,7 @@ func (s *countingSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts
 // TestHandshake_SignsThroughOpaqueSigners: both identities sign through
 // a signer without a readable scalar; Sigma2 is signed by the responder's
 // signer once and Sigma3 by the initiator's once, and each side verifies
-// the other's against the NOC (E13).
+// the other's against the NOC.
 func TestHandshake_SignsThroughOpaqueSigners(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
@@ -502,7 +502,7 @@ func (s shapeSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) 
 // TestSignTranscript_ChecksSignerAndSignature: a signer whose key is not
 // P-256 is refused before it signs, and a signature that is not ASN.1 or
 // whose components fall outside (0, n) is refused instead of being
-// packed into a Sigma2 / Sigma3 the peer would reject (E13).
+// packed into a Sigma2 / Sigma3 the peer would reject.
 func TestSignTranscript_ChecksSignerAndSignature(t *testing.T) {
 	t.Parallel()
 	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
@@ -551,7 +551,7 @@ func (nilPublicSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error
 // TestCheckSigner_TypedNilAndNilPublicAreErrors: a crypto.Signer that
 // holds a nil *ecdsa.PrivateKey is not a nil interface, and its Public
 // dereferences the nil key; it, and a signer whose Public is nil or a nil
-// *ecdsa.PublicKey, is refused with an error instead of a panic (L1).
+// *ecdsa.PublicKey, is refused with an error instead of a panic.
 func TestCheckSigner_TypedNilAndNilPublicAreErrors(t *testing.T) {
 	t.Parallel()
 	var typedNil *ecdsa.PrivateKey

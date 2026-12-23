@@ -52,8 +52,8 @@ func (s *upsertIdentityFailStore) UpsertIdentity(_ context.Context, _ mstore.Ide
 //
 // The rollback removes the fabric, and the removal takes the fabric's
 // group-key rows with it in every store — the cascade the store.Fabrics
-// port requires (review finding #143) — so no orphaned key material stays
-// tied to a fabric that never completed commissioning.
+// port requires — so no orphaned key material stays tied to a fabric that
+// never completed commissioning.
 func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	t.Parallel()
 
@@ -378,8 +378,7 @@ func (s *upsertGroupKeySetFailStore) UpsertGroupKeySet(context.Context, mstore.G
 }
 
 // AddNOC whose write of the IPK key set fails is not OK and leaves no
-// fabric row, as connectedhomeip fails AddNOC there and reverts (review
-// II, R2-P6-err-1004).
+// fabric row, as connectedhomeip fails AddNOC there and reverts.
 func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

@@ -596,19 +596,19 @@ func loadDeviceType(root *xmlNode, filename string) (*DeviceType, error) {
 		case "revisionHistory", "classification", "clusters", "conditions", "conditionRequirements", "composedDeviceTypes":
 		default:
 			// An element this loader does not read would be neither
-			// compared nor counted (R2-P6-test-2850).
+			// compared nor counted.
 			return nil, fmt.Errorf("%s: <deviceType> child <%s> is not read", filename, c.tag())
 		}
 	}
 	return dt, nil
 }
 
-// loadComposition reads <composedDeviceTypes> (R2-P6-test-2850): each
-// <deviceType deviceTypeId deviceTypeName> is a requirement of side
-// "deviceType" whose Clusters are its <clusterRequirements>; CHIP states no
-// conformance or constraint of the contained type itself. A <cluster>
-// directly below <composedDeviceTypes> restates one of the device type's own
-// <clusters> requirements and must equal it; anything else fails the load.
+// loadComposition reads <composedDeviceTypes>: each <deviceType deviceTypeId
+// deviceTypeName> is a requirement of side "deviceType" whose Clusters are
+// its <clusterRequirements>; CHIP states no conformance or constraint of the
+// contained type itself. A <cluster> directly below <composedDeviceTypes>
+// restates one of the device type's own <clusters> requirements and must
+// equal it; anything else fails the load.
 func loadComposition(dt *DeviceType, root *xmlNode) error {
 	own := dt.Requirements
 	for _, block := range root.children("composedDeviceTypes") {
@@ -752,9 +752,9 @@ func loadClusterRequirement(n *xmlNode) (*Requirement, error) {
 		return nil, fmt.Errorf("cluster requirement %s has no id", name)
 	}
 	// A cluster requirement of <clusters> states its side; any value but
-	// server or client is an error, not a server (R2-P6-test-2852). One
-	// that states none is read as server here; loadContainedDeviceType
-	// takes that back for a contained type's rows, which state none.
+	// server or client is an error, not a server. One that states none is
+	// read as server here; loadContainedDeviceType takes that back for a
+	// contained type's rows, which state none.
 	side := n.str("side")
 	switch side {
 	case "", "server":
@@ -1101,7 +1101,7 @@ func translateConstraint(n *xmlNode) (string, error) {
 	defs := n.children("constraint")
 	var entryDefs []*xmlNode
 	if entry := n.child("entry"); entry != nil {
-		entryDefs = entry.children("constraint") // every one, as the element's own (R2-P6-test-2852)
+		entryDefs = entry.children("constraint") // every one, as the element's own
 	}
 	if len(defs) == 0 && len(entryDefs) == 0 {
 		return "", nil
@@ -1348,7 +1348,7 @@ func translateAccess(n *xmlNode) (*Access, error) {
 	}
 	for _, a := range def.Attrs {
 		if a.Name.Space == "" && !slices.Contains(accessAttrs, a.Name.Local) {
-			return nil, fmt.Errorf("unsupported access %q", a.Name.Local) // R2-P6-test-2852
+			return nil, fmt.Errorf("unsupported access %q", a.Name.Local)
 		}
 	}
 	read, err := def.boolean("read")
@@ -1444,7 +1444,7 @@ func translateQuality(n *xmlNode) ([]string, error) {
 		return nil, nil
 	}
 	// An attribute outside the table would read as "not stated" on both
-	// sides once the snapshot lacks it too (R2-P6-test-2852).
+	// sides once the snapshot lacks it too.
 	for _, a := range def.Attrs {
 		if a.Name.Space == "" && a.Name.Local != "persistence" && a.Name.Local != qualityNotTranslated &&
 			!slices.ContainsFunc(qualities, func(q struct{ attr, flag string }) bool { return q.attr == a.Name.Local }) {

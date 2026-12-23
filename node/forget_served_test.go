@@ -89,12 +89,11 @@ func hasEndpointRecord(t *testing.T, eps *epmem.Store, key string) bool {
 	return false
 }
 
-// TestForgetSparesEveryServedEndpoint (review II, R3-store-3702, decision
-// 560): a Forget's erasure never takes what an endpoint serves, whichever
-// way the endpoint came to serve a key of the forgotten tree — a
-// Batch.Replace in the same batch, an Add of an earlier call or an
-// endpoint of another partition. (A part key forgotten by name while an
-// endpoint serves it is refused instead: decisions 567 and 575,
+// TestForgetSparesEveryServedEndpoint: a Forget's erasure never takes
+// what an endpoint serves, whichever way the endpoint came to serve a key
+// of the forgotten tree — a Batch.Replace in the same batch, an Add of an
+// earlier call or an endpoint of another partition. (A part key forgotten
+// by name while an endpoint serves it is refused instead:
 // forget_refused_test.go.) The served
 // endpoint is held out of the reassembly before the erasure and served
 // again after it at the number it had before the Forget (an installed
@@ -227,10 +226,10 @@ func TestForgetSparesEveryServedEndpoint(t *testing.T) {
 	}
 }
 
-// TestForgetBatchKeepsRetiredPartitionRetired (review II, R3-store-3701):
-// a partition retired inside a batch that forgets its last endpoint stays
-// retired after the batch, started or not; before Start, Start's assembly
-// then erases what the retired scope stored.
+// TestForgetBatchKeepsRetiredPartitionRetired: a partition retired inside
+// a batch that forgets its last endpoint stays retired after the batch,
+// started or not; before Start, Start's assembly then erases what the
+// retired scope stored.
 func TestForgetBatchKeepsRetiredPartitionRetired(t *testing.T) {
 	t.Parallel()
 	for _, started := range []bool{false, true} {
@@ -262,9 +261,9 @@ func TestForgetBatchKeepsRetiredPartitionRetired(t *testing.T) {
 	}
 }
 
-// TestForgetBatchBeforeStartKeepsTheRetirement (review II, R3-store-3701):
-// on a node not yet started, a retirement inside a Forget batch still
-// reaches Start's assembly, which erases the numbers the scope stored.
+// TestForgetBatchBeforeStartKeepsTheRetirement: on a node not yet started,
+// a retirement inside a Forget batch still reaches Start's assembly, which
+// erases the numbers the scope stored.
 func TestForgetBatchBeforeStartKeepsTheRetirement(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

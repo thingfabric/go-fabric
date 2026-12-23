@@ -502,7 +502,7 @@ func TestIMTracingOffAllocatesNothing(t *testing.T) {
 // TestIMTraceSurvivesDetach: a request begun with a tracer keeps noting
 // its outcome when the tracer is detached meanwhile — its status is the
 // one answered, not a Success its finish would otherwise default to — as
-// AttachTracer promises (review #812 M1).
+// AttachTracer promises.
 func TestIMTraceSurvivesDetach(t *testing.T) {
 	rec := tracetest.New(t)
 	b := &Bridge{}
@@ -529,7 +529,7 @@ func TestIMTraceSurvivesDetach(t *testing.T) {
 // note nothing into the request's imTrace, with the tracer still attached
 // (each report its own span) and detached meanwhile (no span, the key
 // shadowed); under the race detector two subscriptions would race on it
-// otherwise (review #812 M2).
+// otherwise.
 func TestIMFlushUnderRequestNotesNothingIntoIt(t *testing.T) {
 	for _, detach := range []bool{false, true} {
 		name := "attached"
@@ -624,7 +624,7 @@ func TestIMGroupSpans(t *testing.T) {
 }
 
 // TestIMReportSpanFailsUnacknowledged: a pushed report the peer never
-// answers fails its span (concept v16 §E, client rule).
+// answers fails its span.
 func TestIMReportSpanFailsUnacknowledged(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -17,15 +17,15 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// TestFabricLeavingFlushesTheInvokingSession (review II, R2-P1-req2-04):
-// the flush of a fabric that is leaving reaches the subscriptions of the
-// session that carries RemoveFabric too — the controller removing its own
-// fabric hears the Leave event — and the command's turn on that session is
-// handed on before, so the answer to the flushed report is not queued
-// behind the command. matter.js's leave closes every session's
-// subscriptions with a flush, the invoking one included (Fabric.ts:456-466
-// at effbe2151: one session after another, :459-463, each one's shutdown
-// logic awaited at Session.ts:313).
+// TestFabricLeavingFlushesTheInvokingSession: the flush of a fabric that
+// is leaving reaches the subscriptions of the session that carries
+// RemoveFabric too — the controller removing its own fabric hears the
+// Leave event — and the command's turn on that session is handed on
+// before, so the answer to the flushed report is not queued behind the
+// command. matter.js's leave closes every session's subscriptions with a
+// flush, the invoking one included (Fabric.ts:456-466 at effbe2151: one
+// session after another, :459-463, each one's shutdown logic awaited at
+// Session.ts:313).
 func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	const invoking, other uint16 = 41, 42
@@ -82,7 +82,7 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 // TestFabricLeavingKeepsTheTurnWithoutSubscriptions: the leaving flush
 // hands the invoking session's turn on only when that session has a
 // subscription to flush; a session without one, or a removal outside a
-// command, keeps it (R2-P6-test-0819).
+// command, keeps it.
 func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 	t.Parallel()
 	const invoking, other uint16 = 41, 42

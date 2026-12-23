@@ -24,8 +24,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestReadServedAttributes (G-N1, issue #388): the facade reads the values
-// a bridged device serves through the node's own read path, with the
+// TestReadServedAttributes (issue #388): the facade reads the values a
+// bridged device serves through the node's own read path, with the
 // cluster's DataVersion, and renders them by name exactly as the
 // controller renders the same attributes read over the wire.
 func TestReadServedAttributes(t *testing.T) {
@@ -143,9 +143,9 @@ func TestReadServedBeforeStart(t *testing.T) {
 	}
 }
 
-// TestServedEvents (G-N3, issue #388): the facade queries the node's event
-// log and OnEvent reports each new event with its record — the Leave event
-// a host's RemoveFabric emits among them.
+// TestServedEvents (issue #388): the facade queries the node's event log
+// and OnEvent reports each new event with its record — the Leave event a
+// host's RemoveFabric emits among them.
 func TestServedEvents(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -218,10 +218,9 @@ func (l *listedServer) MatterDescribe() contract.ClusterDescription {
 // TestReadClusterReportsFailedAttributes (issue #396): ReadCluster returns
 // every attribute the wildcard read reports, in its order, and a failed
 // one with its status and no value — FAILURE for a listed attribute the
-// server has no value for (decision A34) — while ReadAttribute keeps
-// returning the failure as its error. A controller's wildcard read of the same
-// cluster reports the same values and no status: a status answers a fully
-// concrete path only (review II, R2-P4-imread-03; matter.js
+// server has no value for — while ReadAttribute keeps returning the failure as
+// its error. A controller's wildcard read of the same cluster reports the same
+// values and no status: a status answers a fully concrete path only (matter.js
 // AttributeReadResponse.ts:420-425 at effbe2151 skips an attribute without
 // a value).
 func TestReadClusterReportsFailedAttributes(t *testing.T) {

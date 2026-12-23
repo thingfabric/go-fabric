@@ -275,7 +275,7 @@ func TestDecommissionParity(t *testing.T) {
 		// rejected with it — the first failed attempt does not block the
 		// second — and the node kept. The patch, not a dropped datagram,
 		// fails both, so the second attempt meets the session the first
-		// left, as matter.js's does (review N-rw2-1).
+		// left, as matter.js's does.
 		cp := newClientPair(t, clientPairOptions{})
 		calls := 0
 		restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(datatype.FabricIndex, func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {

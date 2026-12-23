@@ -17,11 +17,11 @@ import (
 // lockOrderRoundsW2B6 bounds each goroutine of the lock-order tests.
 const lockOrderRoundsW2B6 = 200
 
-// TestProviderKeepUnderServerLockW2B6 (N1, decision 689): the table's keep
-// runs under the spec server's lock and takes the provider's mu. Every
-// holder of mu — Sessions, MatterHeldFabrics, AttachPeerConnector, the
-// signals' target lookup (End) — runs beside changes of the table, reads
-// of CurrentSessions through the spec server and a listener that reads
+// TestProviderKeepUnderServerLockW2B6: the table's keep runs under the
+// spec server's lock and takes the provider's mu. Every holder of mu —
+// Sessions, MatterHeldFabrics, AttachPeerConnector, the signals' target
+// lookup (End) — runs beside changes of the table, reads of
+// CurrentSessions through the spec server and a listener that reads
 // Sessions; none waits on the server under mu, so the run ends. A
 // lock-order inversion hangs it until the test binary's timeout.
 func TestProviderKeepUnderServerLockW2B6(t *testing.T) {

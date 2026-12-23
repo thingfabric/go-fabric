@@ -3,10 +3,10 @@
 
 package main
 
-// The host ports of the appliance, closure, energy and pump servers (brief
-// BU-b): each is the port its server in cluster/<package> runs on, in the
-// generated types, and the server package names it by alias — one form.
-// The method lines carry their docs as comments.
+// The host ports of the appliance, closure, energy and pump servers: each
+// is the port its server in cluster/<package> runs on, in the generated
+// types, and the server package names it by alias — one form. The method
+// lines carry their docs as comments.
 var devicePorts = map[string]portSet{
 	"PumpConfigurationAndControl": {
 		ports: []portDecl{{

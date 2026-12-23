@@ -9,16 +9,16 @@ import (
 )
 
 // latestTimer is a device's one pending timer whose callback acts only
-// while it is still the latest arming (R2-P6-conc-2607, -2651). Stopping
-// a time.Timer does not recall a callback that has already fired and
-// waits for the device's lock; without a check that callback would act on
-// the state a newer arming set up — complete the new travel at once, end
-// the new boost, drop the new timer. Every arming and every stop advance
-// the generation under the device's lock; the callback receives its
-// arming's generation and, holding the same lock, asks takeLocked first —
-// and acts in that critical section: an act after releasing it undoes an
-// arming made in between (R2-C2-conc-2602).
-// fakeReadings' gen (fleet_energy_market.go) is the same pattern.
+// while it is still the latest arming. Stopping a time.Timer does not
+// recall a callback that has already fired and waits for the device's
+// lock; without a check that callback would act on the state a newer
+// arming set up — complete the new travel at once, end the new boost,
+// drop the new timer. Every arming and every stop advance the generation
+// under the device's lock; the callback receives its arming's generation
+// and, holding the same lock, asks takeLocked first — and acts in that
+// critical section: an act after releasing it undoes an arming made in
+// between. fakeReadings' gen (fleet_energy_market.go) is the same
+// pattern.
 //
 // The zero value is ready; after arms through time.AfterFunc when nil (a
 // test or the camera's clock sets it).
@@ -72,10 +72,10 @@ func (t *latestTimer) takeLocked(gen uint64) bool {
 }
 
 // orderedQueue runs posted functions one at a time, in the order they
-// were posted, on a goroutine of its own (R2-P6-conc-2608): a caller that
-// holds its device's lock posts the event of a transition without calling
-// into a server under that lock, and two transitions' events cannot
-// overtake each other as two goroutines' could. The zero value is ready.
+// were posted, on a goroutine of its own: a caller that holds its
+// device's lock posts the event of a transition without calling into a
+// server under that lock, and two transitions' events cannot overtake
+// each other as two goroutines' could. The zero value is ready.
 type orderedQueue struct {
 	mu      sync.Mutex
 	pending []func()
@@ -112,12 +112,11 @@ func (q *orderedQueue) drain() {
 }
 
 // deviceMutex is a device's lock: a sync.Mutex, unless a test routes it
-// through seam before the device runs. The window tests of R2-C2-conc-2602
-// install a first-in-first-out lock there, which hands the lock to the
-// waiter at the front on every Unlock and so puts an arming between a
-// timer callback's take and an act after releasing the lock without a
-// wall-clock wait (timers_window_test.go handOff). The daemon leaves seam
-// nil.
+// through seam before the device runs. The window tests install a
+// first-in-first-out lock there, which hands the lock to the waiter at the
+// front on every Unlock and so puts an arming between a timer callback's
+// take and an act after releasing the lock without a wall-clock wait
+// (timers_window_test.go handOff). The daemon leaves seam nil.
 type deviceMutex struct {
 	mu   sync.Mutex
 	seam sync.Locker

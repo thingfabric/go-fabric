@@ -273,12 +273,12 @@ func nullListOr[T spec.Encodable](p *[]T) any {
 	return spec.List[T](*p)
 }
 
-// The state clones are deep (R2-P6-err-1460, decision 142): a port that
-// changes the copy it is handed — through a list, a pointer or a field
-// nested in either — touches no committed value, and neither does a host
-// that changes the copy [stateful.State] returns. A generated state is
-// copied by its generated State.Clone, [AppBasicState] — the one state of
-// this package's own — by its clone.
+// The state clones are deep: a port that changes the copy it is handed —
+// through a list, a pointer or a field nested in either — touches no
+// committed value, and neither does a host that changes the copy
+// [stateful.State] returns. A generated state is copied by its generated
+// State.Clone, [AppBasicState] — the one state of this package's own — by
+// its clone.
 
 // nullOr is *p, or nil (null) when p is nil.
 func nullOr[T any](p *T) any {
@@ -294,7 +294,7 @@ func nullOr[T any](p *T) any {
 // store holds ([stateful.State]), so every store path of the embedded
 // server — SetAttributes, Set, SetAttributesFrom, SetAttributesKept, a
 // [specserver.Tx] — is the state the next command is handed, and none
-// passes a copy of it by (review #91, issue #768).
+// passes a copy of it by (issue #768).
 type stateful[S any] struct {
 	srv *specserver.Server
 	// values maps a state to the attribute values it reports.

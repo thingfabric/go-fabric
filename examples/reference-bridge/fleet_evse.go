@@ -135,9 +135,9 @@ type evseTriggerSave struct {
 
 // demoEvse is the charger. Its EnergyEvse is the module's state machine
 // with the app as its host (energy.EvseHost), mounted as the declaration's
-// HostServer: the cluster's delegate model is not in the declarations yet
-// (concept v6, gate 2). The mode cluster, the DeviceEnergyManagement part,
-// the PowerSource and the ElectricalSensor are declared.
+// HostServer: the cluster's delegate model is not in the declarations yet.
+// The mode cluster, the DeviceEnergyManagement part, the PowerSource and
+// the ElectricalSensor are declared.
 type demoEvse struct {
 	name string
 	now  func() time.Time
@@ -194,7 +194,7 @@ func (c nowClock) Now() time.Time { return c.now() }
 // app's four EnergyEvseMode modes; the zap file sets no CurrentMode, the
 // first is taken.
 func (e *demoEvse) device(ctx context.Context, opts device.Options) (*device.EnergyEvse, error) {
-	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request (concept v15 §D)
+	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request
 	mode := func(label string, m uint8, tags ...evsemdef.ModeTag) evsemdef.ModeOptionStruct {
 		o := evsemdef.ModeOptionStruct{Label: label, Mode: m}
 		for _, t := range tags {
@@ -371,7 +371,7 @@ func (e *demoEvse) startTime(target, now uint32, required int64) *uint32 {
 // (EnergyEvseEventTriggers.cpp:196-275; DEMTestEventTriggers.cpp:366-463);
 // false for a trigger that is not one of them.
 func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
-	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request (concept v15 §D)
+	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request
 	e.triggers.Lock()
 	defer e.triggers.Unlock()
 	trigger &= smokeTriggerMask
@@ -629,8 +629,8 @@ func ptr[T any](v T) *T { return &v }
 
 // conform is a copy of a trigger's forecast held to the fields'
 // conformance under the device's features, which the server holds every
-// stored value to (review II, R2-P6-par-1304): chip's trigger file asks for
-// PFR before the power fields and for SFR before the manufacturer state
+// stored value to: chip's trigger file asks for PFR before the power fields
+// and for SFR before the manufacturer state
 // (DEMTestEventTriggers.cpp:90-102, :117-129) and fills the others whatever
 // the features. EarliestStartTime and LatestEndTime are
 // "STA" — a cleared one is null and the EndTime under STA, absent
@@ -701,7 +701,7 @@ func (d *demoDem) current(ctx context.Context) *dem.ForecastStruct {
 // setCapability is SetTestEventTrigger_PowerAdjustment and _ClearForecast
 // (DEMTestEventTriggers.cpp:137-177). A device without the PowerAdjustment
 // feature serves no PowerAdjustmentCapability and keeps none, as conform
-// holds the forecast to the features (R2-P6-err-2655).
+// holds the forecast to the features.
 func (d *demoDem) setCapability(ctx context.Context, minPower, maxPower int64, minDuration, maxDuration uint32) {
 	if d.features&dem.FeaturePowerAdjustment == 0 {
 		return

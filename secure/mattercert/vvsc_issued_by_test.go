@@ -14,10 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
-// TestVerifyVVSCIssuedBy holds R2-P6-test-0117: VerifyVVSCIssuedBy accepts
-// the VVSC its issuer's key signed, and refuses it under another key, with
-// a changed field after signing, and for a malformed issuer key. Before,
-// no test named it.
+// TestVerifyVVSCIssuedBy: VerifyVVSCIssuedBy accepts the VVSC its issuer's
+// key signed, and refuses it under another key, with a changed field after
+// signing, and for a malformed issuer key. Before, no test named it.
 func TestVerifyVVSCIssuedBy(t *testing.T) {
 	t.Parallel()
 	issuer, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

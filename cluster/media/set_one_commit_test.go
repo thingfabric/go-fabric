@@ -22,7 +22,7 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of two attributes of every
-// media server is one commit, one change told (F-db91886c-10).
+// media server is one commit, one change told.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	t.Run("*media.AppBasicServer", func(t *testing.T) {

@@ -83,7 +83,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 			reported <- paths
 		}, nil)
 		attachSpied(b, mgr)
-		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
+		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants
 
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
@@ -151,11 +151,11 @@ func (*panickingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (
 	return nil, nil
 }
 
-// TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription (review II,
-// R2-P1-dr-req-07): a Subscribe whose handler ends in a panic between the
-// admission and the SubscribeResponse — a cluster server's read in the
-// priming report, recovered by the transport above the handler — leaves
-// no subscription behind. A priming subscription is skipped by the
+// TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription: a
+// Subscribe whose handler ends in a panic between the admission and the
+// SubscribeResponse — a cluster server's read in the priming report,
+// recovered by the transport above the handler — leaves no subscription
+// behind. A priming subscription is skipped by the
 // KeepSubscriptions=false teardown and by the session replacement, so one
 // left there sent nothing and held its place in the fabric's quota until
 // its session closed.

@@ -52,24 +52,22 @@ type Migration struct {
 //     key ([Upgrade]'s step).
 //   - v4 — v0.3.0: matter_ota_default_providers.
 //   - v5 — v0.8.3: matter_thermostat_presets.
-//   - v6 — brief BM (milestone 3, phase 17d): matter_doorlock_users,
-//     matter_doorlock_credentials, matter_doorlock_schedules.
-//   - v7 — brief CH (milestone 5, phases 23 and 24):
-//     matter_icd_registrations.
-//   - v8 — review II (decision 36): matter_fabrics' pending mark, VID
-//     verification data and prior values; matter_node_identities' prior
-//     credentials. Its Down rolls every pending fabric back first.
-//   - v9 — review II (decisions 107 and 109): matter_resumption's session
-//     parameters, matter_owed_fabric_events.
-//   - v10 — review II (decision 108, R2-P5-port-08): the seal mark of every
-//     table that holds a secret ([NewSealed]) and the DoorLock records'
-//     source. Its Down refuses a database that holds a sealed row.
-//   - v11 — review II (decisions 148 and 134): matter_group_key_map's
-//     position, the order the GroupKeyMap was written in; matter_resumption's
-//     write_seq, the order the per-fabric cap evicts in.
-//   - v12 — review II (R2-P7-sec-01, decision 270): matter_resumption's
-//     initiator, the role that wrote the record; the per-fabric cap counts
-//     the responder's records only.
+//   - v6: matter_doorlock_users, matter_doorlock_credentials,
+//     matter_doorlock_schedules.
+//   - v7: matter_icd_registrations.
+//   - v8: matter_fabrics' pending mark, VID verification data and prior
+//     values; matter_node_identities' prior credentials. Its Down rolls
+//     every pending fabric back first.
+//   - v9: matter_resumption's session parameters,
+//     matter_owed_fabric_events.
+//   - v10: the seal mark of every table that holds a secret ([NewSealed])
+//     and the DoorLock records' source. Its Down refuses a database that
+//     holds a sealed row.
+//   - v11: matter_group_key_map's position, the order the GroupKeyMap was
+//     written in; matter_resumption's write_seq, the order the per-fabric cap
+//     evicts in.
+//   - v12: matter_resumption's initiator, the role that wrote the record;
+//     the per-fabric cap counts the responder's records only.
 //   - v13 — CHIP harness lift 043d5633 (TC-SC-5.1): matter_group_table's
 //     group_name_absent, an entry without a GroupName.
 var migrationVersions = []string{"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13"}

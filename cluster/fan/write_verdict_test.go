@@ -89,11 +89,11 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	}
 }
 
-// TestFanWriteCommitNamesTheSiblings (F-db021da0-57): a write names the
-// attributes it changed — the written one, and each sibling the coupling
-// rules hand the host whose value differs from the held one — and advances
-// the version once; the held value names nothing. Mirrors matter.js: a
-// commit names a property only when its value differs and advances once
+// TestFanWriteCommitNamesTheSiblings: a write names the attributes it
+// changed — the written one, and each sibling the coupling rules hand the
+// host whose value differs from the held one — and advances the version
+// once; the held value names nothing. Mirrors matter.js: a commit names a
+// property only when its value differs and advances once
 // (Datasource.ts:1692-1697, :1672-1673, :1527 at effbe2151).
 func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	t.Parallel()

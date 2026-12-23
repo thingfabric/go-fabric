@@ -38,12 +38,12 @@ func (u *unsealedSettings) SetSetting(ctx context.Context, key store.SettingKey,
 	return u.Store.SetSetting(ctx, key, value)
 }
 
-// TestUnreadableStoredNetworksAreNeverOverwritten (review II, seal F5): a
-// stored network list the store cannot read — a sealed value that does not
-// open — is not taken as "no networks": a commissioning's PrepareCommit
-// fails with the store's error (CommissioningComplete then answers
-// FAILURE, nothing committed), and nothing writes the setting. Before, the
-// unreadable list read as empty and the next commit overwrote it.
+// TestUnreadableStoredNetworksAreNeverOverwritten: a stored network list
+// the store cannot read — a sealed value that does not open — is not taken
+// as "no networks": a commissioning's PrepareCommit fails with the store's
+// error (CommissioningComplete then answers FAILURE, nothing committed),
+// and nothing writes the setting. Before, the unreadable list read as
+// empty and the next commit overwrote it.
 func TestUnreadableStoredNetworksAreNeverOverwritten(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

@@ -44,8 +44,8 @@ func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *secure
 // TestEstablishingSessionHoldsUntilActivated: a session registered before
 // its handshake finished decrypts what the peer sends but serves nothing
 // and is not listed until it is activated; then it delivers what it held,
-// at most maxHeldWhileEstablishing messages (owner decision 269,
-// BD-Matter-CASEClient-SessionBeforeSigma3).
+// at most maxHeldWhileEstablishing messages
+// (BD-Matter-CASEClient-SessionBeforeSigma3).
 func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

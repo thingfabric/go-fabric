@@ -22,9 +22,9 @@ import (
 // report carrying it reaches the controller and runs its Changed hook
 // whether the default subscription stood before the change or primes
 // after it. SoftwareVersion, which these tests changed before, was not
-// reported to a standing subscription until N-flake-1 (its setter
-// advanced the DataVersion and notified no subscription), so it reached
-// the controller only in a priming report; on a loaded machine the
+// reported to a standing subscription earlier (its setter advanced the
+// DataVersion and notified no subscription), so it reached the
+// controller only in a priming report; on a loaded machine the
 // subscription stood first and the hook never ran. The tests keep the
 // rename, which never depended on that.
 func renameDevice(t *testing.T, dev *fabrictest.Device) {
@@ -36,12 +36,12 @@ func renameDevice(t *testing.T, dev *fabrictest.Device) {
 	}
 }
 
-// TestEraseWaitsForTheNodesStop (review II, R2-P1-ctl-02): an Erase whose
-// context ends while a host hook holds a node's report queue erases
-// nothing and says so; once the hook returned, Erase waits for the node's
-// stop and erases, and no row of the node comes back afterwards. Before,
-// Erase deleted the rows right after the Close that returned early, and
-// the queue's final flush wrote them again when the hook returned.
+// TestEraseWaitsForTheNodesStop: an Erase whose context ends while a host
+// hook holds a node's report queue erases nothing and says so; once the
+// hook returned, Erase waits for the node's stop and erases, and no row
+// of the node comes back afterwards. Before, Erase deleted the rows right
+// after the Close that returned early, and the queue's final flush wrote
+// them again when the hook returned.
 func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool
@@ -112,12 +112,12 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	}
 }
 
-// TestConcurrentErasesOfAStoppingNode (review II, rework of R2-P1-ctl-02):
-// two Erase calls that run at once after a Close left a node stopping run
-// one after the other — the registry Close left is read and cleared under
-// a lock — and both return nil; the node's rows are gone. Before, both
-// read and cleared it unguarded (a data race under -race) and their store
-// erases ran at once (one scrub blocked by the other's reader).
+// TestConcurrentErasesOfAStoppingNode: two Erase calls that run at once
+// after a Close left a node stopping run one after the other — the
+// registry Close left is read and cleared under a lock — and both return
+// nil; the node's rows are gone. Before, both read and cleared it
+// unguarded (a data race under -race) and their store erases ran at once
+// (one scrub blocked by the other's reader).
 func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool
@@ -182,10 +182,10 @@ func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 	}
 }
 
-// TestEraseDuringAnotherClose (review II, rework2): an Erase whose own
-// Close is a second one that returns on its ended context while the first
-// Close still waits for a node's stop erases nothing and says so; once the
-// first Close returned, Erase erases, and no row comes back.
+// TestEraseDuringAnotherClose: an Erase whose own Close is a second one
+// that returns on its ended context while the first Close still waits for
+// a node's stop erases nothing and says so; once the first Close returned,
+// Erase erases, and no row comes back.
 func TestEraseDuringAnotherClose(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool
@@ -258,10 +258,10 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	}
 }
 
-// TestSecondCloseWaitsForTheNodesStop (R2-P5-apinode-14): a Close after one
-// that returned with a node still stopping waits for that stop within its
-// own ctx — ctx's error while the node's hook holds its queue, nil once it
-// returned. Before, every later Close returned nil at once.
+// TestSecondCloseWaitsForTheNodesStop: a Close after one that returned with
+// a node still stopping waits for that stop within its own ctx — ctx's
+// error while the node's hook holds its queue, nil once it returned.
+// Before, every later Close returned nil at once.
 func TestSecondCloseWaitsForTheNodesStop(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool

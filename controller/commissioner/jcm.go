@@ -52,7 +52,7 @@ type JointFabricOptions struct {
 	// no longer (the device's cumulative limit, a re-arm that failed), with
 	// that as the cause. The stage fails at once either way: a Consent that
 	// does not return runs on by itself, and its answer is dropped and
-	// logged (review II, R2-P6-fsm-1860, owner decision 215).
+	// logged.
 	Consent func(ctx context.Context, info jcm.Info) (bool, error)
 	// TrustAnchors finds the globally trusted root of the administrator's
 	// vendor (the DCL's Operational Trust Anchors). nil fails the Vendor ID
@@ -62,8 +62,7 @@ type JointFabricOptions struct {
 	// [jcm.SelfAnchored] is that vouching as an explicit opt-in — the
 	// administrator's own RCAC, connectedhomeip's example placeholder
 	// (examples/jf-control-app/commands/pairing/PairingCommand.cpp:1346-1357
-	// at 043d5633) — for tests and the example controller (review II,
-	// R2-P6-sec-1850, owner decision 190).
+	// at 043d5633) — for tests and the example controller.
 	TrustAnchors jcm.TrustAnchorLookup
 	// Progress hears each stage of the trust verification as it ends, with
 	// its result: StageIdle at the start, the stages up to the one that
@@ -156,8 +155,8 @@ func (t *jcmTrust) logger() *slog.Logger {
 // its index, then that fabric's credentials, then its root
 // (DeviceCommissioner.cpp:330-365 at 043d5633, ParseExtraCommissioningInfo).
 // A value of another shape than its attribute's counts as absent
-// (reportedValue, F-db021da0-15), and one the trust cannot do without is then
-// refused by name.
+// (reportedValue), and one the trust cannot do without is then refused by
+// name.
 func (t *jcmTrust) parse(r *interaction.Report) error {
 	if err := t.parseAdminFabricIndexAndEndpointID(r); err != nil {
 		return err
@@ -330,7 +329,7 @@ func (t *jcmTrust) verifyAdministratorInformation(context.Context) (jcm.Result, 
 // performVendorIDVerification verifies the administrator fabric's vendor id
 // (DeviceCommissioner.cpp:416-428 at 043d5633,
 // PerformVendorIDVerificationProcedure). Without a trust anchor lookup it
-// fails closed, before the device is asked to sign (R2-P6-sec-1850).
+// fails closed, before the device is asked to sign.
 func (t *jcmTrust) performVendorIDVerification(ctx context.Context) (jcm.Result, error) {
 	if t.opts.TrustAnchors == nil {
 		return jcm.VendorIDVerificationFailed, jcm.ErrNoTrustAnchor
@@ -430,7 +429,7 @@ func (s flowSigner) SignVIDVerification(ctx context.Context, fabricIndex datatyp
 // runs already and stays after the wait; on IP stop ends it and awaits a
 // re-arm in flight. lapsed says why the timer ended on its own. A flow
 // that holds no fail-safe (none armed yet — the flow arms at 7.1, before
-// this step) keeps nothing (review II, R2-P6-fsm-1860, Fable read F5, F6).
+// this step) keeps nothing.
 func (f *flow) keepFailsafeArmed(ctx context.Context) (stop func(), lapsed <-chan error, err error) {
 	if end, _ := f.failsafeTimes(); end.IsZero() {
 		return func() {}, nil, nil

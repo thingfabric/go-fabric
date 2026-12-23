@@ -49,16 +49,14 @@ const (
 	// src/lib/dnssd/Types.h:94 (kMaxIPAddresses =
 	// CHIP_DEVICE_CONFIG_MAX_DISCOVERED_IP_ADDRESSES) and
 	// src/platform/BUILD.gn:90 (chip_max_discovered_ip_addresses = 5) at
-	// 043d5633. matter.js bounds only the staged hosts (review II,
-	// R2-P3-ctl-lan-01).
+	// 043d5633. matter.js bounds only the staged hosts.
 	maxStagedAddressesPerHost = 5
 	// maxCachedAddressesPerHost is how many A/AAAA records one host in the
 	// cache holds; past it the address installed or refreshed longest ago
 	// goes, as the staging drops its oldest. Every cached address becomes
 	// a peer's connection target, so a sender that announces many for a
 	// host it can see named in an SRV would otherwise set the number of a
-	// peer's attempts. This module's own bound (owner decision 45; review
-	// II, R2-P6-bound-2101), at the staging's number.
+	// peer's attempts. This module's own bound, at the staging's number.
 	maxCachedAddressesPerHost = maxStagedAddressesPerHost
 	// maxServiceTargets is how many SRV targets one Service tracks; past
 	// it the target discovered or refreshed longest ago goes, as a host's
@@ -66,18 +64,18 @@ const (
 	// the service's, and each becomes a peer's connection target, so a
 	// sender that answers an instance with many SRV targets would
 	// otherwise set the number of a peer's attempts. This module's own
-	// bound (owner decision 45; review II, R2-C2-bound-2152): twice the
-	// host discoveries one resolution runs at once (maxHostDiscoveries),
-	// so targets beyond those still wait their turn; a service holds at
-	// most maxServiceTargets × maxCachedAddressesPerHost addresses.
+	// bound: twice the host discoveries one resolution runs at once
+	// (maxHostDiscoveries), so targets beyond those still wait their turn;
+	// a service holds at most maxServiceTargets × maxCachedAddressesPerHost
+	// addresses.
 	maxServiceTargets = 2 * maxHostDiscoveries
 )
 
 // Bounds on what unauthenticated senders on the link make the cache hold
-// (review II, R2-P2-alloc-03; owner decision 45: the controller takes the
-// device side's policy against unauthenticated input). matter.js bounds
-// only the staged addresses (packages/general/src/net/dns-sd/DnssdNames.ts:21
-// at effbe2151, STAGED_IP_RECORDS_MAX_HOSTS); these are this module's own.
+// (the controller takes the device side's policy against unauthenticated
+// input). matter.js bounds only the staged addresses
+// (packages/general/src/net/dns-sd/DnssdNames.ts:21 at effbe2151,
+// STAGED_IP_RECORDS_MAX_HOSTS); these are this module's own.
 const (
 	// maxRecordTTL is the longest a record is cached, whatever TTL its
 	// sender states: RFC 6762 §10's recommended TTL for records other than
@@ -544,9 +542,8 @@ func (n *Names) boundedTTL(rec *Record) *Record {
 // first, those of the host touched longest ago, then the records installed
 // or refreshed longest ago — those of names no resolution observes before
 // those of names one does, so the records a peer being connected uses go
-// last (U3-ctl-lan-1, owner decision 240). A staged address is
-// unconfirmed — no SRV has named its host — so it never displaces a cached
-// record (review II, R2-P3-ctl-lan-01).
+// last. A staged address is unconfirmed — no SRV has named its host — so
+// it never displaces a cached record.
 func (n *Names) evictOverflow() {
 	unstaged := 0
 	for n.stagedCount > 0 && n.ages.len()+n.stagedCount > maxCachedRecords {
@@ -755,7 +752,7 @@ func (n *Names) registerForExpiration(rec *Record) {
 
 // reclassify has nm's cached records evicted with the others of names a
 // resolution observes, or of names none does, when a resolution starts or stops
-// observing it (U3-ctl-lan-1).
+// observing it.
 func (n *Names) reclassify(nm *Name) {
 	resolved := nm.isResolved()
 	for _, rec := range nm.records.values() {

@@ -14,10 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// TestAsyncDiagnosticCallbackPanicIsContained (review II, R2-P6-err-2410):
-// a panicking OnDiagnosticEventAsync callback runs through queued, which
-// logs the panic: the callback goroutine lives on, the next callback
-// runs, and Stop returns.
+// TestAsyncDiagnosticCallbackPanicIsContained: a panicking
+// OnDiagnosticEventAsync callback runs through queued, which logs the
+// panic: the callback goroutine lives on, the next callback runs, and Stop
+// returns.
 func TestAsyncDiagnosticCallbackPanicIsContained(t *testing.T) {
 	t.Parallel()
 	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
@@ -38,10 +38,10 @@ func TestAsyncDiagnosticCallbackPanicIsContained(t *testing.T) {
 	}
 }
 
-// TestEveryQueuedHostCallbackIsContained (review II, R2-P6-err-2410): the
-// node hands a host callback to its callback queue only through queued
-// (listeners.go), which contains a panic; a bare Enqueue elsewhere in the
-// package would let a host's panic end the process.
+// TestEveryQueuedHostCallbackIsContained: the node hands a host callback
+// to its callback queue only through queued (listeners.go), which
+// contains a panic; a bare Enqueue elsewhere in the package would let a
+// host's panic end the process.
 func TestEveryQueuedHostCallbackIsContained(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {

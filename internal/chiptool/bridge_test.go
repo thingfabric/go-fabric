@@ -200,14 +200,13 @@ type bridgeOptions struct {
 	thermostatSchedules bool
 	// unitTesting serves CHIP's UnitTesting cluster on the Aggregator
 	// (--unit-testing, examples/reference-bridge/unit_testing.go): the Go-TH
-	// leg's DUT only (gocert_test.go newGoTH; owner decisions 337, 354).
-	// TC-IDM-3.1 and 4.1 have an attribute of each data type there,
-	// TC-IDM-2.1 step 21 its manufacturer-specific cluster. Every other
-	// daemon leaves it off: chip's TC-IDM-13.1 fails a device that serves
-	// UnitTesting, and the suite's data-model leg holds every served
-	// cluster to the matter.js schema. The PICS slices are generated from
-	// a daemon without it, and the cluster has no PICS code, so the
-	// fixtures do not move for it.
+	// leg's DUT only (gocert_test.go newGoTH). TC-IDM-3.1 and 4.1 have an
+	// attribute of each data type there, TC-IDM-2.1 step 21 its
+	// manufacturer-specific cluster. Every other daemon leaves it off:
+	// chip's TC-IDM-13.1 fails a device that serves UnitTesting, and the
+	// suite's data-model leg holds every served cluster to the matter.js
+	// schema. The PICS slices are generated from a daemon without it, and
+	// the cluster has no PICS code, so the fixtures do not move for it.
 	unitTesting bool
 	// extraArgs are further daemon flags (a second device's
 	// --discriminator, for the Go-TH leg's TC-SC-4.8).

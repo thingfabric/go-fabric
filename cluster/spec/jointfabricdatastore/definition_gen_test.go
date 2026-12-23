@@ -88,9 +88,9 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripAttribute(t, Definition, AttrNodeEndpointList, spec.List[DatastoreEndpointEntryStruct]([]DatastoreEndpointEntryStruct{DatastoreEndpointEntryStruct{EndpointId: datatype.EndpointNumber(1), NodeId: datatype.NodeID(1), FriendlyName: "x"}}))
 }
 
-// TestCloneIsDeep holds every generated Clone to a deep copy
-// (decision 142): spectest.CheckClone fills a value to every depth,
-// clones it and overwrites the clone through its lists and pointers.
+// TestCloneIsDeep holds every generated Clone to a deep copy:
+// spectest.CheckClone fills a value to every depth, clones it and
+// overwrites the clone through its lists and pointers.
 func TestCloneIsDeep(t *testing.T) {
 	t.Parallel()
 	for _, check := range []func(testing.TB){

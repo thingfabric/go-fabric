@@ -14,8 +14,7 @@ import (
 
 // TestUnparsableHeadersWarnOncePerInterval: datagrams of an
 // unauthenticated sender whose message header does not parse write one
-// Warn line per interval, not one per datagram (review II,
-// R2-C2-bound-0303).
+// Warn line per interval, not one per datagram.
 func TestUnparsableHeadersWarnOncePerInterval(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer

@@ -16,10 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// TestALabelForAStandardStateIsRefused (R2-P6-par-1567): a label belongs
-// to a manufacturer-specific state; one given for a standard state is
-// refused rather than dropped, and an empty label of a manufacturer state
-// is admitted.
+// TestALabelForAStandardStateIsRefused: a label belongs to a
+// manufacturer-specific state; one given for a standard state is refused
+// rather than dropped, and an empty label of a manufacturer state is
+// admitted.
 func TestALabelForAStandardStateIsRefused(t *testing.T) {
 	t.Parallel()
 	_, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped, Label: "idle"}, {ID: opstate.StateError}}})
@@ -31,10 +31,10 @@ func TestALabelForAStandardStateIsRefused(t *testing.T) {
 	}
 }
 
-// TestAnErrorBesideAnotherStateIsRefused (R2-P6-fsm-1568): SetAttributes
-// with an OperationalError other than NoError and an OperationalState
-// other than Error is refused before anything is applied, so no
-// OperationalError event announces an error the state then clears.
+// TestAnErrorBesideAnotherStateIsRefused: SetAttributes with an
+// OperationalError other than NoError and an OperationalState other than
+// Error is refused before anything is applied, so no OperationalError
+// event announces an error the state then clears.
 func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	t.Parallel()
 	srv, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}}, State: opstate.StateRunning})

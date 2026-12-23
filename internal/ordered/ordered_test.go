@@ -146,14 +146,13 @@ func TestFirstAndClear(t *testing.T) {
 	}
 }
 
-// TestDeleteCostsTheSameWhateverTheSize (N3-disc-2): deleting every key costs about as much a
-// key whatever the map's size. The time of the larger map is compared with
-// the smaller one's, the best of several runs; a cost a key that grows with
-// the size multiplies the ratio by the size factor. The test runs alone (no
-// t.Parallel) and the smaller map is large enough (4096 keys) that its time
-// is not lost in timer and scheduler noise: at 1024 keys a coverage run on a
-// shared CI runner measured 47µs and tipped the ratio over the bound without
-// any change to the map.
+// TestDeleteCostsTheSameWhateverTheSize: deleting every key costs about as much a key
+// whatever the map's size. The time of the larger map is compared with the smaller one's, the
+// best of several runs; a cost a key that grows with the size multiplies the ratio by the
+// size factor. The test runs alone (no t.Parallel) and the smaller map is large enough (4096
+// keys) that its time is not lost in timer and scheduler noise: at 1024 keys a coverage run
+// on a shared CI runner measured 47µs and tipped the ratio over the bound without any change
+// to the map.
 //
 // The two sizes are measured in alternating rounds, not one after the
 // other: on a CI runner whose cores the other packages' test binaries share,

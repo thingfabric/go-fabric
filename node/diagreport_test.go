@@ -22,9 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// The commissionee side's pairing report (concept v14 §D.2, device side):
-// one report per attempt, classified by the matrix of
-// notes/reads/2026-12-14-fact-pairing-report-node.md §4.
+// The commissionee side's pairing report: one report per attempt,
+// classified by the matrix of diagreport.
 
 // awaitDeviceReport waits, moving the site's clock, for a device-side
 // pairing report of dev that want accepts, and returns it.
@@ -103,8 +102,8 @@ func TestNodeDiagnosticReportCommissioned(t *testing.T) {
 }
 
 // TestNodeDiagnosticReportWrongPasscode: a controller with a wrong setup
-// code answers our Pake2 with InvalidParam (fact note §1.3): the report
-// says passcode-attempts.
+// code answers our Pake2 with InvalidParam: the report says
+// passcode-attempts.
 func TestNodeDiagnosticReportWrongPasscode(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
 	c := site.AddController(fabrictest.ControllerOptions{})
@@ -194,7 +193,7 @@ func TestNodeDiagnosticReportControllerStops(t *testing.T) {
 		want      diagreport.Code
 	}{
 		// The commissioner disarms the fail-safe when its flow fails after
-		// AddNOC: a deliberate stop, not "never operational" (fact note §4).
+		// AddNOC: a deliberate stop, not "never operational".
 		{"Reconnect", false, diagreport.CodeControllerStoppedEarly},
 		{"GeneralCommissioning.Complete", true, diagreport.CodeCommissioningCompleteMissing},
 	} {

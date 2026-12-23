@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// TestNullableStructAttributeGetsNoStructDefaultP10 (P10-doc-6905): a
-// struct-typed attribute without a stated default gets the struct default
-// its fields state, a nullable one does not — structDefault's comment
-// states the rule, the generator holds it for every snapshot, not only
-// the current one.
+// TestNullableStructAttributeGetsNoStructDefaultP10: a struct-typed
+// attribute without a stated default gets the struct default its fields
+// state, a nullable one does not — structDefault's comment states the
+// rule, the generator holds it for every snapshot, not only the current
+// one.
 func TestNullableStructAttributeGetsNoStructDefaultP10(t *testing.T) {
 	t.Parallel()
 	m := `"conformance":{"text":"M","ast":{"type":"M"}}`

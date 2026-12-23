@@ -71,12 +71,11 @@ func fabricRowsLeft(t *testing.T, db *sql.DB, f uint8) map[string]int {
 	return left
 }
 
-// TestFabricRemovalWithoutForeignKeys (R2-P6-sec-0601): RemoveFabric and
-// the rollback of a pending AddNOC delete every fabric-owned row
-// themselves, so a handle without PRAGMA foreign_keys(1) — on which the
-// schema's cascade does nothing — keeps none of a removed fabric's key
-// material; the other fabric's rows stay. Apply and Upgrade refuse such a
-// handle.
+// TestFabricRemovalWithoutForeignKeys: RemoveFabric and the rollback of a
+// pending AddNOC delete every fabric-owned row themselves, so a handle
+// without PRAGMA foreign_keys(1) — on which the schema's cascade does
+// nothing — keeps none of a removed fabric's key material; the other
+// fabric's rows stay. Apply and Upgrade refuse such a handle.
 func TestFabricRemovalWithoutForeignKeys(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -135,11 +134,10 @@ func TestFabricRemovalWithoutForeignKeys(t *testing.T) {
 	}
 }
 
-// TestFabricOwnedTablesAreTheForeignKeys holds the class of R2-P6-sec-0601:
-// the tables RemoveFabric and RollbackFabric delete from are exactly the
-// tables whose foreign key names matter_fabrics, so a table a later schema
-// step hangs off the fabric is removed with it whether or not the handle
-// has foreign keys on.
+// TestFabricOwnedTablesAreTheForeignKeys: the tables RemoveFabric and
+// RollbackFabric delete from are exactly the tables whose foreign key names
+// matter_fabrics, so a table a later schema step hangs off the fabric is
+// removed with it whether or not the handle has foreign keys on.
 func TestFabricOwnedTablesAreTheForeignKeys(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

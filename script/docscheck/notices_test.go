@@ -29,9 +29,9 @@ var noticesRow = regexp.MustCompile("^\\| `([^`]+)` \\|")
 // darwin, freebsd and windows files import github.com/mattn/go-isatty and
 // github.com/ncruces/go-strftime, which a linux build does not link, and a
 // windows build does not link github.com/google/uuid. The list is the
-// review's (DR5a-ci-01): the linux targets CI builds and tests (amd64, the
-// armv7 cross-compile and linux/386 of ci.yml's "build (32-bit)" and
-// "test (linux/386)" jobs, arm64), darwin and windows.
+// review's: the linux targets CI builds and tests (amd64, the armv7
+// cross-compile and linux/386 of ci.yml's "build (32-bit)" and "test
+// (linux/386)" jobs, arm64), darwin and windows.
 var noticesPlatforms = []struct{ goos, goarch string }{
 	{"linux", "amd64"},
 	{"linux", "arm64"},
@@ -50,8 +50,7 @@ var noticesPlatforms = []struct{ goos, goarch string }{
 // GOOS and GOARCH set for its go command, so the verdict is the same on every
 // machine). The table called modernc.org/sqlite and its eight dependencies
 // test-only while package store linked the
-// driver (review II, R2-P5-sup-06); measured on darwin alone it was red on
-// every linux runner (DR5a-ci-01).
+// driver; measured on darwin alone it was red on every linux runner.
 //
 // The measurement needs the modules of every platform, those of darwin
 // and windows a linux build never fetches among them. CI runs with the
@@ -59,8 +58,7 @@ var noticesPlatforms = []struct{ goos, goarch string }{
 // fetches what is missing through GOPROXY. Offline (GOPROXY=off), a cache
 // primed by a build is not enough and the test fails naming the module;
 // `go mod download` fetches every platform's modules, and the test passes
-// offline from a cache it primed (RR5a-03, measured on a fresh cache each
-// way).
+// offline from a cache it primed.
 func TestNoticesListEveryLinkedModule(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go list over the module")

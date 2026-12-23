@@ -73,7 +73,7 @@ func resumingSigma1(t *testing.T, secret, rid []byte) []byte {
 // another message type in waitForSuccess (SecureChannelMessenger.ts:146-152,
 // rejected at :94-98) and force-closes (CaseServer.ts:213-219 at effbe2151); a
 // copy is a duplicate there and never read (ExchangeManager.ts:353-359,
-// MessageExchange.ts:514-524). Fable re-read N1.
+// MessageExchange.ts:514-524).
 func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 	t.Parallel()
 	for name, provided := range map[string]bool{"shared handler": false, "provider": true} {

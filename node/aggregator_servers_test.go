@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestAggregatorServersRefuseADuplicateCluster (review II,
-// R2-P6-api-2408): Config.AggregatorServers is held to the rule
-// Config.RootServers is — a cluster the Aggregator serves already (its
-// Identify, Descriptor, FixedLabel, UserLabel) or one named twice fails
-// New, so endpoint 1 never mounts two servers of one cluster.
+// TestAggregatorServersRefuseADuplicateCluster:
+// Config.AggregatorServers is held to the rule Config.RootServers is —
+// a cluster the Aggregator serves already (its Identify, Descriptor,
+// FixedLabel, UserLabel) or one named twice fails New, so endpoint 1
+// never mounts two servers of one cluster.
 func TestAggregatorServersRefuseADuplicateCluster(t *testing.T) {
 	t.Parallel()
 	for name, servers := range map[string][]contract.ClusterServer{

@@ -77,7 +77,7 @@ func (q *jobQueue) add(job func()) int {
 // queue idle it marks the queue running and returns true, and the caller
 // runs job with [jobQueue.runClaimed] — so a job added meanwhile waits
 // for it; with a job pending it adds job as the last and returns false.
-// It never waits, so a job may reach it (review II, R2-P2-dr-ctl-02).
+// It never waits, so a job may reach it.
 func (q *jobQueue) claim(job func()) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()

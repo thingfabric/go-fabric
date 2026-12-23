@@ -47,7 +47,7 @@ func (r *recordingIdentify) seen() []uint16 {
 // identifyTime$Changed from the attribute and the command alike and its
 // tick drives the same reactor to stopIdentifying
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:65-66,
-// :111-143 at effbe2151; W3-clucore-02).
+// :111-143 at effbe2151).
 func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -159,8 +159,7 @@ func (h *tickingIdentify) MatterIdentify(ctx context.Context, t uint16) error {
 // (IdentifyServer.ts:62, :66, :125-132, :140-143 at effbe2151), so the
 // host is told to stop either before the new time arrives or not at all.
 // Here the tick fires while the host handles the write of 10: the host's
-// last instruction must not be "stop" while IdentifyTime counts from 10
-// (review II, R2-P0-conc-B07).
+// last instruction must not be "stop" while IdentifyTime counts from 10.
 func TestIdentifyCountdownStopDoesNotOvertakeAWrite(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

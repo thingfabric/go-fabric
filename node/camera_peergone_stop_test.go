@@ -3,11 +3,11 @@
 
 package node
 
-// R5-conc-5301: the peer-gone keeper is a goroutine Stop waits for. Its
-// wait for a camera provider's command serialisation ends with the node,
-// and once Stop began no lost requestor's session ends any more — not a
-// pair already dequeued, not one whose wait a port call held, not one
-// whose last session Stop itself closed before the node's life ended.
+// The peer-gone keeper is a goroutine Stop waits for. Its wait for a
+// camera provider's command serialisation ends with the node, and once
+// Stop began no lost requestor's session ends any more — not a pair
+// already dequeued, not one whose wait a port call held, not one whose
+// last session Stop itself closed before the node's life ended.
 
 import (
 	"context"
@@ -135,9 +135,9 @@ func TestCameraPeerLossAfterStopBeganEndsNothing(t *testing.T) {
 	}
 }
 
-// TestCameraPeerLossInStopsWindowEndsNothing (fable-diff-h4): between the
-// moment Stop closed every session (br.Stop) and the end of the node's
-// life (n.cancel) the node holds no session with any peer, so "no session
+// TestCameraPeerLossInStopsWindowEndsNothing: between the moment Stop
+// closed every session (br.Stop) and the end of the node's life
+// (n.cancel) the node holds no session with any peer, so "no session
 // left" is no evidence. A lost requestor whose new session Stop closed in
 // that window keeps its WebRTC sessions: the keeper parked in PeerGone,
 // released while Stop waits for the node's callbacks, ends nothing.
@@ -206,11 +206,11 @@ func TestCameraPeerLossInStopsWindowEndsNothing(t *testing.T) {
 	}
 }
 
-// TestCameraPeerLossStopBetweenTheReadsEndsNothing (fable-diff-h4-r2 §2,
-// decision 650): Stop begins between the gone predicate's reads and closes
-// the session A opened since its loss. "No session" read after Stop began
-// is Stop's doing; the predicate reads the session table first, so A,
-// live again when the predicate began, keeps its WebRTC sessions.
+// TestCameraPeerLossStopBetweenTheReadsEndsNothing: Stop begins between
+// the gone predicate's reads and closes the session A opened since its
+// loss. "No session" read after Stop began is Stop's doing; the predicate
+// reads the session table first, so A, live again when the predicate
+// began, keeps its WebRTC sessions.
 func TestCameraPeerLossStopBetweenTheReadsEndsNothing(t *testing.T) {
 	t.Parallel()
 	g := newPGNode(t)
@@ -285,10 +285,10 @@ func TestCameraPeerLossStopBetweenTheReadsEndsNothing(t *testing.T) {
 	}
 }
 
-// TestCameraPeerGoneTakesNoKeeperLock (decision 650): the gone predicate
-// runs under a camera provider's command serialisation, and a reopen holds
-// keeperMu across the host's synchronous window hooks. The predicate and
-// the stop flag it reads take no keeperMu: a lost requestor's end runs to
+// TestCameraPeerGoneTakesNoKeeperLock: the gone predicate runs under a
+// camera provider's command serialisation, and a reopen holds keeperMu
+// across the host's synchronous window hooks. The predicate and the stop
+// flag it reads take no keeperMu: a lost requestor's end runs to
 // completion while keeperMu is held.
 func TestCameraPeerGoneTakesNoKeeperLock(t *testing.T) {
 	t.Parallel()

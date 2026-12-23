@@ -52,7 +52,7 @@ func (b *blockingPeersA3) Invoke(context.Context, datatype.EndpointNumber, datat
 // does not wait on the requestor's response — the session is gone while
 // the End is in flight, whether the send is still reaching the requestor
 // or already waiting for its answer — and the send's error is still
-// returned (issue #596 A, decisions 654 and 663).
+// returned (issue #596 A).
 func TestProviderEndRemovesBeforeTheSendA3(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -95,7 +95,7 @@ func TestProviderEndRemovesBeforeTheSendA3(t *testing.T) {
 // and to ProviderConfig.Logger, the step to the requestor and the invoke —
 // begun and ended, with session, fabric, node, duration and error — in
 // that order; a failed invoke's line carries its error (issue #596 B
-// step 1, decision 676).
+// step 1).
 func TestProviderSignalLogsThroughTheConfigLoggerA3(t *testing.T) {
 	var logs bytes.Buffer
 	p, _ := newProvider(t, nil, func(cfg *camera.ProviderConfig) {

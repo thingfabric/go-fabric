@@ -14,8 +14,8 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of two attributes is one
-// commit (F-db91886c-10), for ClosureControl (MainState and
-// CurrentErrorList) and ClosureDimension (UnitRange and LimitRange).
+// commit, for ClosureControl (MainState and CurrentErrorList) and
+// ClosureDimension (UnitRange and LimitRange).
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	ctl, err := closure.NewControl(closure.ControlConfig{Features: closure.PositioningVentilationFeatures})

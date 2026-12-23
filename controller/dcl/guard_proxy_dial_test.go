@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
-// TestHeld5bDclF6 (review II, 5b-dcl F6).
+// TestHeld5bDclF6.
 func TestHeld5bDclF6(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -51,7 +51,7 @@ func TestHeld5bDclF6(t *testing.T) {
 	}
 }
 
-// TestHeld5bDclR8 (review II, 5b-dcl R8, decision 218).
+// TestHeld5bDclR8.
 func TestHeld5bDclR8(t *testing.T) {
 	t.Parallel()
 	var asked atomic.Int32

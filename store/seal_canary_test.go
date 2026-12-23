@@ -28,13 +28,13 @@ func canaryRow(t *testing.T, db *sql.DB) (present bool, value string, sealed boo
 	return true, value, sealed
 }
 
-// TestSealCanaryMarksTheDatabase (decision 130, 5b-seal R2-2, sec §2b):
-// the first NewSealed writes the seal canary — a value sealed under the
-// sealer, a reserved settings row — even on a database with nothing to
-// seal; a sealer under another key then fails NewSealed with ErrUnseal
-// although the database holds no other sealed value; a clear secret row in
-// a marked database is refused, not adopted, and stays as it was; a
-// NewSealed under the key keeps opening it.
+// TestSealCanaryMarksTheDatabase: the first NewSealed writes the seal
+// canary — a value sealed under the sealer, a reserved settings row — even
+// on a database with nothing to seal; a sealer under another key then
+// fails NewSealed with ErrUnseal although the database holds no other
+// sealed value; a clear secret row in a marked database is refused, not
+// adopted, and stays as it was; a NewSealed under the key keeps opening
+// it.
 func TestSealCanaryMarksTheDatabase(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -70,11 +70,11 @@ func TestSealCanaryMarksTheDatabase(t *testing.T) {
 	}
 }
 
-// TestNewOnASealedDatabaseWritesNoSecret (decision 130): a Store without
-// the sealer on a database that carries the seal canary refuses every write
-// of a secret with ErrNoSealer — a new identity, a key set, a resumption
-// record, door-lock credential data, an ICD registration, a secret setting
-// alone or among others — and still writes what is not a secret.
+// TestNewOnASealedDatabaseWritesNoSecret: a Store without the sealer on a
+// database that carries the seal canary refuses every write of a secret
+// with ErrNoSealer — a new identity, a key set, a resumption record,
+// door-lock credential data, an ICD registration, a secret setting alone or
+// among others — and still writes what is not a secret.
 func TestNewOnASealedDatabaseWritesNoSecret(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -130,9 +130,9 @@ func TestNewOnASealedDatabaseWritesNoSecret(t *testing.T) {
 	}
 }
 
-// TestEraseDropsTheSealMark (decision 130, step 2 consequence): Erase is
-// the way back — after it the database carries no mark, a Store without a
-// sealer writes secrets again and a sealer under another key opens it.
+// TestEraseDropsTheSealMark: Erase is the way back — after it the
+// database carries no mark, a Store without a sealer writes secrets again
+// and a sealer under another key opens it.
 func TestEraseDropsTheSealMark(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -155,11 +155,10 @@ func TestEraseDropsTheSealMark(t *testing.T) {
 	}
 }
 
-// TestNewSealedWithAnOwedScrub (R2-P6-err-0108, decision 132): when the
-// scrub after the sealing cannot finish — a reader holds the -wal —
-// NewSealed returns the sealed, strict Store and no error; ScrubOwed says
-// the scrub is owed; the next NewSealed, once the reader is gone, scrubs
-// and ScrubOwed says so.
+// TestNewSealedWithAnOwedScrub: when the scrub after the sealing cannot
+// finish — a reader holds the -wal — NewSealed returns the sealed, strict
+// Store and no error; ScrubOwed says the scrub is owed; the next
+// NewSealed, once the reader is gone, scrubs and ScrubOwed says so.
 func TestNewSealedWithAnOwedScrub(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -218,12 +217,12 @@ func TestNewSealedWithAnOwedScrub(t *testing.T) {
 	}
 }
 
-// TestReseal (decision 131, N5b-seal-1): Reseal moves every sealed value
-// and the seal canary from the old sealer to the new one in one transaction
-// and scrubs: the new key opens the database and reads every secret, the
-// old one no longer does, and none of the values sealed under the old key
-// is left in the files. A wrong old key, a clear secret row and a nil
-// sealer are refused and change nothing.
+// TestReseal: Reseal moves every sealed value and the seal canary from the
+// old sealer to the new one in one transaction and scrubs: the new key
+// opens the database and reads every secret, the old one no longer does,
+// and none of the values sealed under the old key is left in the files. A
+// wrong old key, a clear secret row and a nil sealer are refused and change
+// nothing.
 func TestReseal(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -394,10 +393,10 @@ func TestSealCanaryAndResealRefusals(t *testing.T) {
 	}
 }
 
-// TestResealOwedMarkStaysTruthful (Fable read R3): when the owed mark cannot
-// be deleted after Reseal's commit and scrub, Reseal says
-// ErrScrubIncomplete — the values are under the new key, ScrubOwed still
-// reports the scrub, and the new key opens the database.
+// TestResealOwedMarkStaysTruthful: when the owed mark cannot be deleted
+// after Reseal's commit and scrub, Reseal says ErrScrubIncomplete — the
+// values are under the new key, ScrubOwed still reports the scrub, and the
+// new key opens the database.
 func TestResealOwedMarkStaysTruthful(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

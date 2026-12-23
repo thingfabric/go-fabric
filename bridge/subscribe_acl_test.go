@@ -150,8 +150,8 @@ func TestReadAuthorizedResults_AuthorizedAttributeKept(t *testing.T) {
 // TestReadAuthorizedResults_PASEBypassesACL verifies that a PASE session
 // returns the read result unchanged even when the ACL lister would deny
 // every fabric-1 subject — ACL enforcement does not apply before AddNOC —
-// and that fabric 0 without the PASE auth mode reads nothing (review
-// 2026-11 W2-sec-03; matter.js FabricAccessControl.ts:189-191).
+// and that fabric 0 without the PASE auth mode reads nothing (matter.js
+// FabricAccessControl.ts:189-191).
 func TestReadAuthorizedResults_PASEBypassesACL(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -206,8 +206,7 @@ var _ im.Dispatcher = (*fakeReadOnlyDispatcher)(nil)
 // TestReadAuthorizedResults_NoACLChecker_Denies verifies that a
 // dispatcher without an im.ACLChecker grants a CASE subject's subscription
 // nothing — no attribute result, no server read under the stamp, no event —
-// as such a dispatcher denies a Read (review II, R2-P6-sec-0560, owner
-// decision 136; Fable's read of sub round 1, B-1). PASE keeps its grant.
+// as such a dispatcher denies a Read. PASE keeps its grant.
 func TestReadAuthorizedResults_NoACLChecker_Denies(t *testing.T) {
 	t.Parallel()
 	path := accessControlACLPath()
@@ -257,8 +256,7 @@ var _ im.ACLChecker = (*grantingDispatcher)(nil)
 // gate of im does ([im.HasAccessingFabric]) — before the access-control
 // source is asked, so the answer does not rest on that source refusing the
 // index. Before, the filter tested index 0 only and handed 255 to the
-// checker (review II, R2-P0-rv-A08; the module's own checker refuses it,
-// another may not).
+// checker (the module's own checker refuses it, another may not).
 func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.T) {
 	t.Parallel()
 	path := accessControlACLPath()

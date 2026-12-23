@@ -46,8 +46,8 @@ type Config struct {
 	// connection — that follows no redirect: a 3xx
 	// answer is a status error, so neither a GET nor the dataset PUT —
 	// the network key in its body — is sent where the border router's
-	// answer points (review II, R2-P6-sec-2028). A host that needs
-	// redirects followed passes its own client, which is used as given.
+	// answer points. A host that needs redirects followed passes its own
+	// client, which is used as given.
 	HTTPClient *http.Client
 	// Clock measures Timeout and stamps a [Probe]'s Capability.ProbedAt;
 	// the system clock when nil.
@@ -163,8 +163,8 @@ func (c *Client) do(ctx context.Context, method, path, accept, contentType strin
 		return response{}, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	// A misbehaving border router costs bounded memory (W4-ctlint-10);
-	// matter.js reads the whole answer (OtbrRestClient.ts:757-788).
+	// A misbehaving border router costs bounded memory; matter.js reads the
+	// whole answer (OtbrRestClient.ts:757-788).
 	text, err := io.ReadAll(http.MaxBytesReader(nil, resp.Body, maxResponseBody))
 	if err != nil {
 		return response{}, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
@@ -173,8 +173,7 @@ func (c *Client) do(ctx context.Context, method, path, accept, contentType strin
 }
 
 // maxResponseBody bounds a border router's answer; the REST API's largest,
-// the dataset and the diagnostics, are a few KiB (review II,
-// R2-P6-bound-2023).
+// the dataset and the diagnostics, are a few KiB.
 const maxResponseBody = 1 << 20
 
 // statusError is a non-2xx answer (OtbrRestClient.ts:762-766).
@@ -308,7 +307,7 @@ func fetchRecord[W any](ctx context.Context, c *Client, path string) (W, error) 
 
 // routers is the node's router count under the name its build gives it
 // (OtbrRestClient.ts:200), -1 without one: an integer within a byte, as
-// Rloc16 is checked for its range (review II, R2-P6-wire-2024).
+// Rloc16 is checked for its range.
 func (w wireNode) routers() (int, error) {
 	count, name := w.NumOfRouter, "numOfRouter"
 	if _, ok := asNumber(count); !ok {
@@ -417,7 +416,7 @@ func (c *Client) Rloc16(ctx context.Context) (uint16, error) {
 }
 
 // NumOfRouter fetches /node/num-of-router (OtbrRestClient.ts:305-310): an
-// integer within a byte, else [CodeProtocol] (review II, R2-P6-wire-2024).
+// integer within a byte, else [CodeProtocol].
 func (c *Client) NumOfRouter(ctx context.Context) (int, error) {
 	n, err := c.jsonUint(ctx, "/node/num-of-router", maxNumOfRouter)
 	return int(n), err //nolint:gosec // G115: bounded by jsonUint
@@ -432,9 +431,8 @@ func (c *Client) jsonUint(ctx context.Context, path string, maxValue uint64) (ui
 // maxNumOfRouter bounds a router count the border router reports. The
 // bound is the module's own: a count of a Thread network's routers that is
 // not an integer within a byte is a border router's error, as an
-// out-of-range RLOC16 is. matter.js takes any finite number (review II,
-// R2-P6-wire-2024; notes/parity/by_design.md
-// BD-Matter-OTBR-RouterCountRangeChecked).
+// out-of-range RLOC16 is. matter.js takes any finite number
+// (notes/parity/by_design.md BD-Matter-OTBR-RouterCountRangeChecked).
 const maxNumOfRouter = math.MaxUint8
 
 // hexEndpoint is a JSON string of n hex bytes at path.

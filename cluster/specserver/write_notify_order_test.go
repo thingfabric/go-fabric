@@ -32,14 +32,13 @@ func (k *windowSetSink) MatterWriteAttribute(context.Context, datatype.Attribute
 	return errors.New("refused")
 }
 
-// TestSetInAWriteWindowIsToldAfterTheAdvance (review II, phase 5b): a host
-// Set that stored its change while a controller's write held the commit
-// window, and reaches its notification only after the write left the
-// window, is told after the version advance the write makes for it — a
-// listener reading the data version on the notification sees the new
-// one. Before, the Set decided whether to queue its notification after
-// its store, found the window closed, and told the change before the
-// write's advance.
+// TestSetInAWriteWindowIsToldAfterTheAdvance: a host Set that stored its
+// change while a controller's write held the commit window, and reaches
+// its notification only after the write left the window, is told after the
+// version advance the write makes for it — a listener reading the data
+// version on the notification sees the new one. Before, the Set decided
+// whether to queue its notification after its store, found the window
+// closed, and told the change before the write's advance.
 func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 	t.Parallel()
 	sk := &windowSetSink{stored: make(chan struct{}), setDone: make(chan error, 1)}

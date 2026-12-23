@@ -28,8 +28,7 @@ import (
 // at effbe2151 (UNIT_TESTING_ENDPOINT 1, LONG_OCTET_STRING_ENTRY,
 // UnitTestingServer and its State), served unconditionally on the
 // all-clusters endpoint 1 there (src/AllClustersTestInstance.ts:1198);
-// here behind the flag, the daemon serving no test cluster by default
-// (owner decisions 337, 354).
+// here behind the flag, the daemon serving no test cluster by default.
 const (
 	unitTestingClusterID datatype.ClusterID = 0xFFF1FC05
 

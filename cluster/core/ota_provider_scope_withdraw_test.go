@@ -13,12 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt (R3-conc-3103): a
-// requestor's answered attempt that ended for a reason other than the
-// fabric's drop — here evicted by the per-fabric share, when sixteen other
-// requestors of the fabric query — has left the attempt set; the fabric's
-// drop still withdraws the BDX scope its query enabled, so a later fabric
-// on the index with the same node id fetches nothing (owner decision 167).
+// TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt: a requestor's
+// answered attempt that ended for a reason other than the fabric's drop —
+// here evicted by the per-fabric share, when sixteen other requestors of
+// the fabric query — has left the attempt set; the fabric's drop still
+// withdraws the BDX scope its query enabled, so a later fabric on the
+// index with the same node id fetches nothing.
 func TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)

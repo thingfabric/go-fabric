@@ -19,9 +19,9 @@ var imageDigest = regexp.MustCompile(`^\S+@sha256:[0-9a-f]{64}$`)
 // makefileImagePin reads `<name> ?= <image>` out of the Makefile and
 // refuses a value that is not pinned by digest. The Makefile's rule over
 // CHIP_BASE_IMAGE and CHIP_TEST_IMAGE ("Both pinned by digest, never a
-// floating tag") was a comment the readers did not hold (review II,
-// R2-P5-sup-11): a tag there would have reached the suite, the control
-// leg and every family run unchecked.
+// floating tag") was a comment the readers did not hold: a tag there
+// would have reached the suite, the control leg and every family run
+// unchecked.
 func makefileImagePin(makefile []byte, name string) (string, error) {
 	m := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(name) + `\s*\?=\s*(\S+)`).FindSubmatch(makefile)
 	if m == nil {

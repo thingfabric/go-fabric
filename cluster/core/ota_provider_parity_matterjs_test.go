@@ -207,8 +207,8 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 		}
 	})
 
-	// The C-24 regression of F-b25ed960-57: the removal of the consent of
-	// an applying update no longer stops it (OtaTest.ts:5227-5251).
+	// A regression: the removal of the consent of an applying update no
+	// longer stops it (OtaTest.ts:5227-5251).
 	t.Run("lets an applying update apply again once its consent is removed, which hasConsent() no longer reports", func(t *testing.T) {
 		t.Parallel()
 		f := newOTAFixture(t, nil)

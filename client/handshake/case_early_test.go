@@ -29,7 +29,7 @@ import (
 // holds what arrives on it until the Success activated it: the message is
 // served then, not before, and not lost. Registered after the Success, it
 // was dropped as one of an unknown session — for good over TCP or, as
-// here, without an acknowledgement asked (review II, owner decision 269).
+// here, without an acknowledgement asked.
 //
 // The responder's message is put on the wire before its Success, so the
 // order does not depend on scheduling.
@@ -133,7 +133,7 @@ func TestCASEInitiatorReceivesTheResponderMessageBeforeSuccess(t *testing.T) {
 // TestCASEInitiatorClosesTheEstablishingSessionWithoutSuccess: the
 // session registered before Sigma3 is closed when the responder's Success
 // does not arrive — here its Success cannot be sent — and the caller gets
-// none (owner decision 269).
+// none.
 func TestCASEInitiatorClosesTheEstablishingSessionWithoutSuccess(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)

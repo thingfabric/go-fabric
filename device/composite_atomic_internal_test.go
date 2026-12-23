@@ -11,12 +11,12 @@ import (
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
 
-// TestRefusedCompositeMovesNoComponent (R2-C2-fsm-2506): a generated
-// composite constructor takes its components all or none. Camera is a
-// bridged device a node holds, so NewFloodlightCamera is refused with
-// ErrAddedElsewhere — and OnOffLight, the component before it, stays where
-// it was: no owner, and a node may still add it. Before, OnOffLight had
-// moved to the discarded device and a node refused it as a part.
+// TestRefusedCompositeMovesNoComponent: a generated composite constructor
+// takes its components all or none. Camera is a bridged device a node
+// holds, so NewFloodlightCamera is refused with ErrAddedElsewhere — and
+// OnOffLight, the component before it, stays where it was: no owner, and a
+// node may still add it. Before, OnOffLight had moved to the discarded
+// device and a node refused it as a part.
 func TestRefusedCompositeMovesNoComponent(t *testing.T) {
 	t.Parallel()
 	light, err := NewOnOffLight(context.Background(), testOptions("fc/light"), testWith(t, "OnOffLight")...)

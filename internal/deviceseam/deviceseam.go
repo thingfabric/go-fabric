@@ -53,8 +53,7 @@ type Host interface {
 	// endpoint of the node serves, itself or as a part, with the node's
 	// error for it (node.ErrDuplicateKey), and is nil for any other key: a
 	// part under such a key would make the node assemble two Specs under
-	// one key (decision 599, review II R4-err-4704). move may not call the
-	// host or wait for a device's queue.
+	// one key. move may not call the host or wait for a device's queue.
 	AdmitParts(move func(check func(key endpoint.SourceKey) error) error) error
 	// StructureMoved tells the node that a part moved into or out of a
 	// device bound to it (device.Device.AddPart), after the move: a node
@@ -91,6 +90,5 @@ var OwnSpec func(ep any) bool
 
 // AheadRows returns the "Ahead of matter.js" register IDs the device
 // layer's server declarations name, sorted; node.AheadRows unions them
-// with the root servers' rows, the one answer a host reads (review
-// 2026-11 W5-api-14).
+// with the root servers' rows, the one answer a host reads.
 var AheadRows func() []string

@@ -357,7 +357,7 @@ func (s *otaSite) eventually(t *testing.T, what string, cond func() bool) {
 
 // advance moves the site's clock by d, deadline by deadline. The site is
 // quiet before the clock moves: a provider the test just released answers
-// before time passes (the TestOtaParityMatterJS flake, brief CG §3).
+// before time passes (the TestOtaParityMatterJS flake).
 func (s *otaSite) advance(t *testing.T, d time.Duration) {
 	t.Helper()
 	var passed atomic.Bool

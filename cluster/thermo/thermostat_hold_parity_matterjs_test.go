@@ -3,13 +3,13 @@
 
 // TemperatureSetpointHold, TemperatureSetpointHoldDuration and
 // ThermostatRunningState, the optional attributes a week-program
-// thermostat serves (issue #273, brief CO PR 1). matter.js at effbe2151
-// serves them as plain state: #setupThermostatLogic initialises
-// temperatureSetpointHoldDuration to null when temperatureSetpointHold is
-// present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855),
-// leaves setpointHoldExpiryTimestamp unset (:858-865) and does not react to
-// a hold change (:867, the reactor commented out). connectedhomeip hands a
-// write of the hold or its duration to a hold delegate
+// thermostat serves (issue #273). matter.js at effbe2151 serves them as plain
+// state: #setupThermostatLogic initialises temperatureSetpointHoldDuration to
+// null when temperatureSetpointHold is present
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855), leaves
+// setpointHoldExpiryTimestamp unset (:858-865) and does not react to a hold
+// change (:867, the reactor commented out). connectedhomeip hands a write of
+// the hold or its duration to a hold delegate
 // (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:71-114 at
 // 043d5633) and takes ThermostatRunningState from its delegate
 // (ThermostatClusterBase.cpp:276-288). The hold write reaching the host

@@ -26,16 +26,16 @@
 //
 // The case of an administrator's basic window (openBasicCommissioningWindow,
 // CommissioningWindowLifetimeTest.ts:157-175) is in
-// commissioning_window_basic_parity_matterjs_test.go (phase 36:
-// the Basic feature is node.Commissioning.BasicCommissioning).
-// Missing (register): "refuses a window the node opens while an
-// administrator's window is still opening" and "opens no window once the
-// commissioner closes during the open" — js-runtime-only: DeviceCommissioner
-// opens asynchronously (#open awaits the previous window's close), where the
-// Go window opens and closes atomically under its lock, so there is no
-// window still opening; "ignores a close after the commissioner closed" —
-// js-runtime-only: DeviceCommissioner.close ends the commissioner for good,
-// the Go window has no terminal close (it ends with the node, Node.Stop).
+// commissioning_window_basic_parity_matterjs_test.go (the Basic feature is
+// node.Commissioning.BasicCommissioning). Missing (register): "refuses a
+// window the node opens while an administrator's window is still opening"
+// and "opens no window once the commissioner closes during the open" —
+// js-runtime-only: DeviceCommissioner opens asynchronously (#open awaits the
+// previous window's close), where the Go window opens and closes atomically
+// under its lock, so there is no window still opening; "ignores a close
+// after the commissioner closed" — js-runtime-only: DeviceCommissioner.close
+// ends the commissioner for good, the Go window has no terminal close (it
+// ends with the node, Node.Stop).
 package node_test
 
 import (

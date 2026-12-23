@@ -37,7 +37,7 @@ type fakeStore struct {
 	groupKeys map[[2]uint64]mstore.GroupKeySet     // key: [fabric, gks-id]
 	groupMaps map[[2]uint64]mstore.GroupKeyMapping // key: [fabric, group-id]
 	// gmSeq orders the mappings as they were written (the written order a
-	// store keeps, decision 148); gmNext is the next sequence number.
+	// store keeps); gmNext is the next sequence number.
 	gmSeq    map[[2]uint64]uint64
 	gmNext   uint64
 	acls     map[uint8][]mstore.ACLEntry          // key: fabric
@@ -810,9 +810,9 @@ func sessionChallengeCtx(ctx context.Context) context.Context {
 // overPASE is ctx as a commissioner's PASE session sends it: a ctx whose
 // subject is not a peer gets a PASE subject (no fabric yet), a peer's
 // subject stays. The fail-safe commands count only a PASE subject as the
-// session without a fabric (core.FailSafeArmedFor, Fable W7 C6 A60-R); a
-// test that commissions from context.Background() or the node's own
-// subject states the session here.
+// session without a fabric (core.FailSafeArmedFor); a test that
+// commissions from context.Background() or the node's own subject states
+// the session here.
 func overPASE(ctx context.Context) context.Context {
 	if contract.SubjectOf(ctx).IsPeer() {
 		return ctx

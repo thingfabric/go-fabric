@@ -136,8 +136,8 @@ var (
 // a Sigma1 to the port the record names on this host, a handshake that
 // fails at any service that is not a Matter node, and a controller and a
 // device on one
-// host — the examples, fabrictest — reach each other only over it (review
-// II, R2-P6-bound-2107: deliberate, accepted).
+// host — the examples, fabrictest — reach each other only over it
+// (deliberate, accepted).
 //
 // matter.js has no such filter to mirror: it takes no hinted address, and
 // a discovered A or AAAA record's value becomes an address as it stands

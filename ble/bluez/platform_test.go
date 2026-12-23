@@ -15,7 +15,7 @@ import (
 )
 
 // The radios are concrete types on every platform, each a radio and a
-// Closer without an assertion (review #44).
+// Closer without an assertion.
 var (
 	_ ble.Central             = (*bluez.Central)(nil)
 	_ io.Closer               = (*bluez.Central)(nil)
@@ -25,7 +25,7 @@ var (
 
 // TestExportedOnEveryPlatform is a caller that names the package's
 // adapter, sentinels and radios without a build tag: it compiles on every
-// GOOS (review #158, #44). Off Linux the constructors are ErrUnsupported.
+// GOOS. Off Linux the constructors are ErrUnsupported.
 func TestExportedOnEveryPlatform(t *testing.T) {
 	if bluez.DefaultAdapter != "hci0" {
 		t.Fatalf("DefaultAdapter %q", bluez.DefaultAdapter)
@@ -50,7 +50,7 @@ func TestExportedOnEveryPlatform(t *testing.T) {
 }
 
 // TestCloseNilSafe: Close on a nil or zero radio returns nil on every
-// GOOS, so a deferred Close after a failed constructor is safe (review #44).
+// GOOS, so a deferred Close after a failed constructor is safe.
 func TestCloseNilSafe(t *testing.T) {
 	var c *bluez.Central
 	var p *bluez.Peripheral

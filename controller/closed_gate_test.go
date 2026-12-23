@@ -17,10 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
-// TestMethodsAfterClose (review II, R2-P2-stop-01): every method that
-// reaches what Close tears down answers a closed controller with the
-// closed error or its zero result. Before, Nodes and Inventory
-// dereferenced the registry Close had cleared and panicked.
+// TestMethodsAfterClose: every method that reaches what Close tears
+// down answers a closed controller with the closed error or its zero
+// result. Before, Nodes and Inventory dereferenced the registry Close
+// had cleared and panicked.
 func TestMethodsAfterClose(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) { cfg.DCL.Offline = true })
@@ -92,10 +92,10 @@ func TestMethodsAfterClose(t *testing.T) {
 	c.OnCameraSignal(func(context.Context, controller.CameraSignal) {})()
 }
 
-// TestMethodsDuringClose (review II, R2-P2-stop-01): the methods that
-// reach what Close tears down run concurrently with Close without a race
-// or a panic — one goroutine per class, each calling at least once and
-// until Close has returned. Run under -race.
+// TestMethodsDuringClose: the methods that reach what Close tears down
+// run concurrently with Close without a race or a panic — one goroutine
+// per class, each calling at least once and until Close has returned.
+// Run under -race.
 func TestMethodsDuringClose(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) { cfg.DCL.Offline = true })
@@ -148,9 +148,8 @@ func TestMethodsDuringClose(t *testing.T) {
 	}
 }
 
-// TestCloseDuringClose (review II, R2-P2-stop-01): a Close called while
-// another runs waits for it and returns nil; the two do not tear the stack
-// down twice. Run under -race.
+// TestCloseDuringClose: a Close called while another runs waits for it and
+// returns nil; the two do not tear the stack down twice. Run under -race.
 func TestCloseDuringClose(t *testing.T) {
 	t.Parallel()
 	site, _, c := siteController(t, fabrictest.Topology{}, nil)

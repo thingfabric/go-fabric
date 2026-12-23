@@ -77,8 +77,7 @@ func (s *liveContact) set(v bool) {
 // instance"). The replaced one is closed — it follows its source no
 // longer and emits nothing — and the new one is started: it follows the
 // new source, and its change emits StateChange. The superseded topology,
-// which the reassembly still reads, does not take the kept slot back
-// (review C-M, Opus 1).
+// which the reassembly still reads, does not take the kept slot back.
 func TestKeptServerOfAReplacedSourceIsClosed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -151,7 +150,7 @@ func TestKeptServerOfAReplacedSourceIsClosed(t *testing.T) {
 // TestSourcedServerSubscriptionUnderReassembleAndStop: the subscription a
 // materialised BooleanState server holds on its source survives
 // reassemblies that run while the source notifies — one server's, one
-// bridge's — and Stop ends both. Run under -race (review C-M, Opus 6).
+// bridge's — and Stop ends both. Run under -race.
 func TestSourcedServerSubscriptionUnderReassembleAndStop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

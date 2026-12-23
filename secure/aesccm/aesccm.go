@@ -156,7 +156,7 @@ func (c *CCM) cbcMAC(nonce, plaintext, aad []byte) []byte {
 		// AAD prefix: 2-byte big-endian length. RFC 3610 §2.2 switches
 		// to a 6-byte extended encoding at 0xFF00 and up, which this
 		// package does not implement: Seal and Open refuse an AAD
-		// above [maxAADLen] before reaching here (R2-P6-bound-0112).
+		// above [maxAADLen] before reaching here.
 		aadBlock := make([]byte, 0, len(aad)+2)
 		aadBlock = binary.BigEndian.AppendUint16(aadBlock, uint16(len(aad))) //nolint:gosec // G115: Seal and Open refuse len(aad) > maxAADLen (< 0xFF00) before calling cbcMAC.
 		aadBlock = append(aadBlock, aad...)

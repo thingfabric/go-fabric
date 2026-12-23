@@ -13,10 +13,10 @@ import (
 	msgdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 )
 
-// TestCancelledMessageIsNotCompleted holds R2-C2-conc-2603 (b): a
-// presentation that fired before CancelMessage stopped it, or that the
-// cancel overtakes while it waits for the server, schedules no completion,
-// and a completion that fired before the cancel completes nothing.
+// TestCancelledMessageIsNotCompleted: a presentation that fired before
+// CancelMessage stopped it, or that the cancel overtakes while it waits
+// for the server, schedules no completion, and a completion that fired
+// before the cancel completes nothing.
 func TestCancelledMessageIsNotCompleted(t *testing.T) {
 	var held heldTimers
 	var mu sync.Mutex

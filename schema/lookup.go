@@ -12,7 +12,7 @@ import (
 )
 
 // The generated tables of clusters.go and devicetypes.go are unexported:
-// a table of the pin is no API a caller may change (#19). Callers read them
+// a table of the pin is no API a caller may change. Callers read them
 // through the accessors below; the slices those return are copies.
 
 // Clusters yields every cluster of the snapshot, its id and its canonical

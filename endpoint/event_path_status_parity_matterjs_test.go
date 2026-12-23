@@ -32,8 +32,7 @@ func (s *eventListingServer) MatterDescribe() contract.ClusterDescription {
 // cluster without events registers nothing and counts as no existent path
 // (:104-110). A server without an event lister lists no event
 // ([contract.ClusterDescription]): neither shape of path exists on it, as a
-// concrete event the cluster type lacks is UnsupportedEvent (:216-218;
-// review II, R2-P4-nw-05).
+// concrete event the cluster type lacks is UnsupportedEvent (:216-218).
 func TestEventPathStatusWithoutEvent(t *testing.T) {
 	t.Parallel()
 	withEvents := &eventListingServer{gateServer: gateServer{id: 0x0028}, events: []datatype.EventID{0x01}} // an event other than 0, the id a path without one carries

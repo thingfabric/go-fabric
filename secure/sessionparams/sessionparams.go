@@ -66,12 +66,11 @@ type Parameters struct {
 // the intervals it advertises (mdns/service.go:726, maxAdvertisedInterval).
 // The active threshold needs no bound: its field is 16 bits wide.
 //
-// This module's own rule (review II, owner decision 45): a stated
-// 0xFFFFFFFF ms would otherwise pace a handshake's retransmissions — and
-// the wait for their acknowledgement — over weeks. Both references take
-// the intervals of a PASE or CASE message as stated (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:52-53 at effbe2151,
-// "accepted unbounded"; connectedhomeip
+// This module's own rule: a stated 0xFFFFFFFF ms would otherwise pace a
+// handshake's retransmissions — and the wait for their acknowledgement — over
+// weeks. Both references take the intervals of a PASE or CASE message as stated
+// (matter.js packages/protocol/src/session/SessionIntervals.ts:52-53 at
+// effbe2151, "accepted unbounded"; connectedhomeip
 // src/protocols/secure_channel/PairingSession.cpp:175-189 at 043d5633).
 // A DNS-SD interval above one hour connectedhomeip reads as not stated
 // (src/lib/dnssd/TxtFields.cpp:210-218 GetRetryInterval, kMaxRetryInterval
@@ -141,12 +140,11 @@ func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 // ServerNetworkRuntime sets it whatever the role
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210),
 // and its encoder writes {tcpClient: false, tcpServer: false} as 0
-// (secure/sessionparams/testdata/session-params-fixtures.json, review II,
-// R2-P6-par-2905). A reader here cannot tell an absent bitmap from 0
-// ([DecodeFields]). matter.js itself encodes the minimal width and
-// its decoder checks only the element type (TlvNumber.ts:118-143 at
-// effbe2151), so either width is accepted on the wire; the fixed width
-// keeps the fixtures stable.
+// (secure/sessionparams/testdata/session-params-fixtures.json). A reader here
+// cannot tell an absent bitmap from 0 ([DecodeFields]). matter.js itself
+// encodes the minimal width and its decoder checks only the element type
+// (TlvNumber.ts:118-143 at effbe2151), so either width is accepted on the
+// wire; the fixed width keeps the fixtures stable.
 func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 	enc.StartStruct(outer)
 	if p.SessionIdleInterval != 0 {

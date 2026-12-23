@@ -67,10 +67,10 @@ func ackFor(xid datatype.ExchangeID, counter datatype.MessageCounter) message.Pr
 	return message.ProtocolHeader{HasAck: true, AckCounter: counter, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: xid, ProtocolID: mrp.SecureChannelProtocolID}
 }
 
-// TestCancelledSendEndsRetransmission (W4-ctlnet-03): a Send whose ctx
-// ends while it waits for the ack ends the message's ack wait, so a
-// retransmission already past its unlock — modelled by calling retransmit
-// after the cancel — neither sends nor re-arms. Mirrors matter.js
+// TestCancelledSendEndsRetransmission: a Send whose ctx ends while it
+// waits for the ack ends the message's ack wait, so a retransmission
+// already past its unlock — modelled by calling retransmit after the
+// cancel — neither sends nor re-arms. Mirrors matter.js
 // MessageExchange.ts:853-859 at effbe2151 (#endAckWait on abort).
 func TestCancelledSendEndsRetransmission(t *testing.T) {
 	t.Parallel()
@@ -99,10 +99,10 @@ func TestCancelledSendEndsRetransmission(t *testing.T) {
 	}
 }
 
-// TestClosingResponderKeepsRetransmitting (W4-ctlnet-06): a closing
-// responder exchange (one the peer opened) still retransmits its pending
-// message; a closing initiator exchange stops. Mirrors matter.js
-// MessageExchange.ts:965 at effbe2151 with considerClosed (:419-421).
+// TestClosingResponderKeepsRetransmitting: a closing responder exchange
+// (one the peer opened) still retransmits its pending message; a closing
+// initiator exchange stops. Mirrors matter.js MessageExchange.ts:965 at
+// effbe2151 with considerClosed (:419-421).
 func TestClosingResponderKeepsRetransmitting(t *testing.T) {
 	t.Parallel()
 	for _, initiator := range []bool{false, true} {

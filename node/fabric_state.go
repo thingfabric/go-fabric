@@ -67,9 +67,8 @@ func (n *Node) fabricStateServers(ts ...*endpoint.Topology) []contract.FabricSco
 //
 // It walks the topology the node observed last and the one the bridge
 // serves: they differ while a snapshot the bridge goes on to refuse has
-// been observed, and the bridge then keeps serving the topology it had
-// (review II, R2-P2-dr-node-03). The binding manager reads the observed
-// one only.
+// been observed, and the bridge then keeps serving the topology it had.
+// The binding manager reads the observed one only.
 func (n *Node) dropFabricState(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	var served *endpoint.Topology
 	if n.br != nil {

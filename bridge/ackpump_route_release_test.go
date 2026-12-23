@@ -23,11 +23,10 @@ import (
 // The reply route of an exchange (routing.exchangeSrcs) exists for the
 // ack pump: it is where the standalone ack of an owed obligation goes.
 // dischargeOwedAck and the pump release it with the obligation. The
-// paths that piggyback the owed ack through Discharge did not
-// (review II, W1-conc-08): a route they left behind stayed until its
-// session was evicted — one per Subscribe exchange, whose
-// SubscribeResponse is the last reliable message and is answered by a
-// standalone ack that stores nothing.
+// paths that piggyback the owed ack through Discharge did not: a route
+// they left behind stayed until its session was evicted — one per
+// Subscribe exchange, whose SubscribeResponse is the last reliable
+// message and is answered by a standalone ack that stores nothing.
 
 // routesOfExchange counts the reply routes held for (session, exchange),
 // either role.
@@ -191,12 +190,12 @@ func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeI
 	return 0, false
 }
 
-// TestSubscribeResponseWaitsForThePrimingReportsAck (review II, hs 4b;
-// phase 7, V3): a peer whose StatusResponse does not acknowledge the
-// priming report gets no SubscribeResponse and the subscription is not
-// established. A message that does not acknowledge the exchange's
-// outstanding reliable message is refused on receive, never processed
-// (matter.js packages/protocol/src/protocol/MessageExchange.ts:534-538 at
+// TestSubscribeResponseWaitsForThePrimingReportsAck: a peer whose
+// StatusResponse does not acknowledge the priming report gets no
+// SubscribeResponse and the subscription is not established. A message
+// that does not acknowledge the exchange's outstanding reliable message
+// is refused on receive, never processed (matter.js
+// packages/protocol/src/protocol/MessageExchange.ts:534-538 at
 // effbe2151). The peer's answer here is such a message, so the priming
 // report's chunk wait runs out; were it processed, the reply would be
 // refused at the send (:715-719).

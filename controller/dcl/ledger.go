@@ -13,12 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
-// The ledger client lives in package dcl (review II, R3-api-3780, decision
-// 553). What the commissioner's machinery here needs of its internals comes
-// through internal/dclseam (decision 577) — the destination guard stays in
-// dcl, once — from the plain values of internal/dclguard (the bound on an
-// answer, the guard's refusal), or is a copy of a helper with no state of
-// its own.
+// The ledger client lives in package dcl. What the commissioner's machinery
+// here needs of its internals comes through internal/dclseam — the
+// destination guard stays in dcl, once — from the plain values of
+// internal/dclguard (the bound on an answer, the guard's refusal), or is a
+// copy of a helper with no state of its own.
 
 // ledgerURLClient is the client of the download of a URL a ledger record
 // names, for the ledger client c: dcl's guarded download client

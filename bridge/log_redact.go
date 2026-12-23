@@ -34,7 +34,7 @@ const redactedValue = "(redacted)"
 // [encodeValueIsolated]) or a form that does not read back is
 // logged as "(redacted)", never raw, and a secret-bearing list or struct
 // whose wire form is another type than its model is redacted whole
-// ([spec.Redact]; review II, R2-C2-sec-1303). A null stays null.
+// ([spec.Redact]). A null stays null.
 type loggedAttributeValue struct {
 	cluster   datatype.ClusterID
 	attribute datatype.AttributeID

@@ -111,7 +111,7 @@ func TestDiscover(t *testing.T) {
 	}
 	log := &capture{}
 	keys := esphome.Keys{"Named-Proxy": testKey, "aa-bb-cc-dd-ee-03": testKey}
-	// The skipped devices go to Options.Logger (W4-ctlint-14).
+	// The skipped devices go to Options.Logger.
 	discover := func(keys esphome.Keys) ([]esphome.Proxy, error) {
 		return esphome.Discover(t.Context(), esphome.Options{
 			Logger:   slog.New(log),
@@ -283,12 +283,11 @@ func (d *dialLog) dialled(addr string) bool {
 	return slices.Contains(d.addrs, addr)
 }
 
-// TestDiscoveredPlaintextNeedsOptIn (R2-P6-sec-2001, decision 196): a
-// discovered device without a key in Keys is not dialled — whoever
-// announces _esphomelib._tcp on the LAN would otherwise become a proxy the
-// central connects through — unless DiscoverOptions.AllowPlaintext admits
-// it, and then each plaintext proxy is a warning. Discover and a central's
-// discovery alike.
+// TestDiscoveredPlaintextNeedsOptIn: a discovered device without a key in
+// Keys is not dialled — whoever announces _esphomelib._tcp on the LAN
+// would otherwise become a proxy the central connects through — unless
+// DiscoverOptions.AllowPlaintext admits it, and then each plaintext proxy
+// is a warning. Discover and a central's discovery alike.
 func TestDiscoveredPlaintextNeedsOptIn(t *testing.T) {
 	n := esphometest.NewNetwork()
 	plain := fake(t, esphometest.Options{Name: "plain-proxy", MAC: "AABBCCDDEE21"})

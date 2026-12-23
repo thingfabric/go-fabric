@@ -200,7 +200,7 @@ func (t *imTrace) noteSubscription(id uint32, minInterval, maxInterval uint16) {
 
 // statusFailsServer reports whether status says the node could not serve
 // the request — FAILURE, BUSY or RESOURCE_EXHAUSTED — rather than refused
-// it for a reason of the requester's (concept v16 §E, the server rule).
+// it for a reason of the requester's.
 func statusFailsServer(s contract.Status) bool {
 	return s == contract.StatusFailure || s == contract.StatusBusy || s == contract.StatusResourceExhausted
 }
@@ -215,9 +215,9 @@ var errIMPanic = errors.New("bridge: interaction panicked")
 // returned that is not the requester's (a send that failed, a chunk the
 // peer never answered), or a status of [statusFailsServer]; a status
 // meant for the requester is matter.status alone, as is every status of a
-// request that did not decode (concept v16 §E: a decode error is the
-// requester's). A served request that
-// returned no error and noted no status answered Success.
+// request that did not decode (a decode error is the requester's). A
+// served request that returned no error and noted no status answered
+// Success.
 func (t *imTrace) finish(err error) {
 	if t == nil || t.finished {
 		return
@@ -320,10 +320,10 @@ func imServerSpanName(opcode uint8) (string, bool) {
 }
 
 // serveIMTraced is [Bridge.serveIMRequest] under the server span of its
-// opcode (concept v16 §E): begun before the decode, ended when the arm
-// returns — a chunked read or invoke response holds the handler until its
-// last chunk is answered, so the span covers every chunk — and on a panic,
-// which goes on.
+// opcode: begun before the decode, ended when the arm returns — a chunked
+// read or invoke response holds the handler until its last chunk is
+// answered, so the span covers every chunk — and on a panic, which goes
+// on.
 func (b *Bridge) serveIMTraced(ctx context.Context, name string, rx inbound, payload []byte, dispatcher im.Dispatcher) error {
 	ctx, t := b.beginIMTrace(ctx, name, contract.SpanServer)
 	if t == nil { // detached meanwhile
@@ -350,10 +350,10 @@ func (b *Bridge) serveIMTraced(ctx context.Context, name string, rx inbound, pay
 func (t *imTrace) recording() bool { return t != nil && t.span.Recording() }
 
 // sendSubscriptionReportTraced is [Bridge.sendSubscriptionReport] under a
-// [contract.SpanIMReport] span (concept v16 §E): a client span — the node
-// pushes the report — begun on the subscription's run context and linked
-// to the changes that marked its paths dirty (r.Links), ended when the
-// report is settled, and on a panic, which goes on.
+// [contract.SpanIMReport] span: a client span — the node pushes the
+// report — begun on the subscription's run context and linked to the
+// changes that marked its paths dirty (r.Links), ended when the report is
+// settled, and on a panic, which goes on.
 func (b *Bridge) sendSubscriptionReportTraced(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
 	ctx, t := b.beginIMTrace(ctx, contract.SpanIMReport, contract.SpanClient, r.Links...)
 	if t == nil { // detached meanwhile

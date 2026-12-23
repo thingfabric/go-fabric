@@ -34,8 +34,8 @@ func shaped(id uint32, values map[datatype.AttributeID]spec.Node) *Cluster {
 	return c
 }
 
-// TestClusterNames: known, named and unknown clusters (D3;
-// PeerBehavior.ts:399-401, :426-427).
+// TestClusterNames: known, named and unknown clusters
+// (PeerBehavior.ts:399-401, :426-427).
 func TestClusterNames(t *testing.T) {
 	t.Parallel()
 	for id, want := range map[uint32]string{0x0006: "OnOff", 0x0035: "ThreadNetworkDiagnostics", 0xFFF1FC01: "Cluster$fff1fc01"} {
@@ -142,9 +142,8 @@ func TestClusterDecoded(t *testing.T) {
 	if _, err := c.Decoded(onoff.AttrOnTime); !errors.Is(err, ErrNoValue) {
 		t.Fatalf("absent %v", err)
 	}
-	// ThreadNetworkDiagnostics, untyped before brief CL gave it a
-	// generated definition: its Channel decodes by the definition, an
-	// extra attribute stays untyped.
+	// ThreadNetworkDiagnostics has a generated definition: its Channel
+	// decodes by the definition, an extra attribute stays untyped.
 	u := shaped(0x0035, map[datatype.AttributeID]spec.Node{0: uintNode(15), 0x7001: uintNode(1), spec.AttrClusterRevision: uintNode(3)})
 	if v, err := u.Decoded(0); err != nil || v == nil {
 		t.Fatalf("ThreadNetworkDiagnostics.Channel %v %v", v, err)
@@ -158,7 +157,7 @@ func TestClusterDecoded(t *testing.T) {
 }
 
 // TestEveryGeneratedClusterIsKnown: known.go links every generated
-// definition, so spec.Lookup knows each cluster the generator emits (D3).
+// definition, so spec.Lookup knows each cluster the generator emits.
 func TestEveryGeneratedClusterIsKnown(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("../../cluster/spec/*/definition_gen.go")

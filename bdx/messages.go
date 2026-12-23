@@ -162,13 +162,11 @@ func decodeRangeControl(b byte) rangeControl {
 // as WideRange, and a value above 2³²−1 takes the 64-bit form whatever
 // WideRange says — chosen by value, as connectedhomeip chooses it
 // (src/protocols/bdx/BdxMessages.cpp:47-48, BdxMessages.cpp:53 at 043d5633), so nothing is
-// truncated (review II, R2-P6-wire-1909; an Ahead-of-matter.js row: matter.js
-// takes the wide form by type — BdxInitMessagesSchema.ts:116 for the Init,
-// BdxAcceptMessagesSchema.ts:112 for the ReceiveAccept, at effbe2151 — and
-// writes a number above 2³²−1 through DataView.setUint32,
-// DataWriter.ts:33-35, which wraps it modulo 2³²). A
-// MaxLength of 0 means an indefinite length, as in matter.js, and is not
-// put on the wire.
+// truncated (an Ahead-of-matter.js row: matter.js takes the wide form by type —
+// BdxInitMessagesSchema.ts:116 for the Init, BdxAcceptMessagesSchema.ts:112 for the
+// ReceiveAccept, at effbe2151 — and writes a number above 2³²−1 through
+// DataView.setUint32, DataWriter.ts:33-35, which wraps it modulo 2³²). A MaxLength of 0
+// means an indefinite length, as in matter.js, and is not put on the wire.
 type Init struct {
 	TransferControl TransferControl
 	MaxBlockSize    uint16
@@ -329,8 +327,7 @@ type ReceiveAccept struct {
 	Length *uint64
 	// WideRange writes Length as a 64-bit value; Encode sets it for a
 	// Length above 2³²−1, as connectedhomeip does
-	// (src/protocols/bdx/BdxMessages.cpp:302, BdxMessages.cpp:306 at 043d5633; review II,
-	// R2-P6-wire-1909).
+	// (src/protocols/bdx/BdxMessages.cpp:302, BdxMessages.cpp:306 at 043d5633).
 	WideRange bool
 	MetaData  []byte
 }
@@ -443,7 +440,7 @@ func DecodeBlockQueryWithSkip(b []byte) (BlockQueryWithSkip, error) {
 // [Messenger.Next] return: an [Init], [SendAccept], [ReceiveAccept],
 // [Block], [CounterOnly] or [BlockQueryWithSkip]. It is sealed — no type
 // outside this package implements it — so a type switch over the six is
-// complete (review #35). The message it came in is a [Message].
+// complete. The message it came in is a [Message].
 type Body interface{ bdxBody() }
 
 func (Init) bdxBody()               {}

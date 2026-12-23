@@ -20,24 +20,22 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The kit's camera servers (cluster/camera, brief 26-A1): the
-// WebRtcTransportRequestor is the default of every device that mounts the
-// cluster — matter.js's CameraControllerDevice with
-// WebRtcTransportRequestorServer — and takes its RequestorPort when the
-// declaration carries one; Chime and CameraAvSettingsUserLevelManagement
-// run on the ports their declarations carry and keep the generated server
-// without them. Each takes the values the host persisted from the
-// declaration's Initial ([take], configfill_gen.go). CameraAvStreamManagement and
-// ZoneManagement (brief 26-A2) run on the ports their declarations carry
-// — a stream port per feature, the ZonePort — and keep the generated
-// server without them. WebRtcTransportProvider and PushAvStreamTransport
-// (brief 26-A3) run on the ProviderPort and PushTransportPort their
-// declarations carry, against the device's CameraAvStreamManagement and
-// ZoneManagement servers (PushAvStreamTransport is built after them,
-// coupledLast) and the TLS lookups its declaration names; the two TLS
-// servers run where the device type lists them (RootNode), the
-// certificate server on its CertificatePort, the client server over the
-// device's certificate server.
+// The kit's camera servers (cluster/camera): the WebRtcTransportRequestor is the
+// default of every device that mounts the cluster — matter.js's
+// CameraControllerDevice with WebRtcTransportRequestorServer — and takes its
+// RequestorPort when the declaration carries one; Chime and
+// CameraAvSettingsUserLevelManagement run on the ports their declarations carry
+// and keep the generated server without them. Each takes the values the host
+// persisted from the declaration's Initial ([take], configfill_gen.go).
+// CameraAvStreamManagement and ZoneManagement run on the ports their declarations
+// carry — a stream port per feature, the ZonePort — and keep the generated server
+// without them. WebRtcTransportProvider and PushAvStreamTransport run on the
+// ProviderPort and PushTransportPort their declarations carry, against the
+// device's CameraAvStreamManagement and ZoneManagement servers
+// (PushAvStreamTransport is built after them, coupledLast) and the TLS lookups
+// its declaration names; the two TLS servers run where the device type lists them
+// (RootNode), the certificate server on its CertificatePort, the client server
+// over the device's certificate server.
 
 // cameraDefaults are the camera servers ([selfHeldDefaults]).
 var cameraDefaults = map[datatype.ClusterID]serverFactory{
@@ -137,11 +135,11 @@ func newZonesServer(b defaultBuild) (contract.ClusterServer, error) {
 // newProviderServer is the module's WebRtcTransportProvider server
 // ([camera.NewProvider]) on the declared ProviderPort, against the
 // device's CameraAvStreamManagement server, with the declared session
-// bounds (issue #590, decision 619) and the eviction at them (issue #634,
-// decisions 702 and 711); a negative bound is the server's
-// [camera.ErrNegativeMaxSessions], a negative EvictIdle its
-// [camera.ErrNegativeEvictIdle], and either fails the build — judged
-// before the port, so it is refused without one too (issue #600).
+// bounds (issue #590) and the eviction at them (issue #634); a negative
+// bound is the server's [camera.ErrNegativeMaxSessions], a negative
+// EvictIdle its [camera.ErrNegativeEvictIdle], and either fails the build
+// — judged before the port, so it is refused without one too (issue
+// #600).
 func newProviderServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(wpdef.Declare)
 	if d.MaxSessions < 0 || d.MaxSessionsPerFabric < 0 {
@@ -184,8 +182,7 @@ func newPushTransportServer(b defaultBuild) (contract.ClusterServer, error) {
 	if z, ok := b.sibling(zmdef.ClusterID).(*camera.Zones); ok {
 		cfg.Zones = z
 	}
-	// A value of another shape stays for the definition's check to refuse
-	// (R2-P6-err-2506).
+	// A value of another shape stays for the definition's check to refuse.
 	if v, ok := b.initial[padef.AttrCurrentConnections]; ok && spec.Assign(&cfg.Connections, v) {
 		delete(b.initial, padef.AttrCurrentConnections)
 	}

@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// Wire constants the classifier reads. Their sources are the fact note of
-// concept v14 (notes/reads/2026-12-14-fact-pairing-report.md §2).
+// Wire constants the classifier reads. Each names its source.
 const (
 	// Secure Channel protocol status codes (chip
 	// src/protocols/secure_channel/Constants.h:80-83 at 043d5633).

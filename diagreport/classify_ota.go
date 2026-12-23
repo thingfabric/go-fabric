@@ -15,7 +15,7 @@ const (
 	otaBusy            = 1
 	otaNotAvailable    = 2
 	// The BDX status codes whose meaning depends on the stack that sent
-	// them (fact note §A.3, §D.1, §D.2).
+	// them.
 	bdxBadMessageContent     = 0x16
 	bdxTransferFailedUnknown = 0x1F
 	// otaBusyRetries is how often a requestor retries a Busy provider
@@ -28,10 +28,10 @@ const (
 	otaBusyRetries = 3
 	// otaRestartGrace is the time after an apply's delay in which a
 	// restarted node is expected back (matter.js RebootResubscribeArmer,
-	// applyDelay + 3 min, fact note §A.6).
+	// applyDelay + 3 min).
 	otaRestartGrace = 3 * time.Minute
 	// otaAnnounceAnswer is the time an announcement gets for a query
-	// (SoftwareUpdateManager.ts:1390, 15 min, fact note §A.4).
+	// (SoftwareUpdateManager.ts:1390, 15 min).
 	otaAnnounceAnswer = 15 * time.Minute
 	// The UpdateState names the classifier reads.
 	otaStateDownloading = "downloading"
@@ -39,10 +39,10 @@ const (
 	otaStateIdle        = "idle"
 )
 
-// otaClassifier reads [KindOTA] reports (fact note §A.10, §D.5): the
-// apply and its verification first — they end an update — then the
-// transfers, the queries with the deciding side's reason, the lookups,
-// and what keeps a device from querying.
+// otaClassifier reads [KindOTA] reports: the apply and its verification
+// first — they end an update — then the transfers, the queries with the
+// deciding side's reason, the lookups, and what keeps a device from
+// querying.
 type otaClassifier struct{}
 
 func (otaClassifier) Kind() Kind { return KindOTA }
@@ -80,8 +80,8 @@ func (otaClassifier) Classify(r *Report) Diagnosis {
 }
 
 // otaImageRejectedLikely is the summary of an image refusal read from the
-// device's BDX status alone (fact note §A.10): what 0x16 stands for is
-// the device stack's choice.
+// device's BDX status alone: what 0x16 stands for is the device stack's
+// choice.
 const otaImageRejectedLikely = "Likely: the device refused the image as invalid."
 
 // otaImageRejectInferred reports whether b's image refusal rests on the
@@ -112,7 +112,7 @@ func otaCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 	return ""
 }
 
-// otaApplyCode reads the apply and what followed it (fact note §A.6).
+// otaApplyCode reads the apply and what followed it.
 func otaApplyCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 	for i := len(b.Events) - 1; i >= 0; i-- {
 		e := &b.Events[i]
@@ -172,7 +172,7 @@ func otaEnded(b *OTARecord) bool {
 }
 
 // otaTransferCode reads the last transfer and the requestor's download
-// events (fact note §A.3, §A.4, §A.5, §D.1, §D.2).
+// events.
 func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 	for i := len(b.Events) - 1; i >= 0; i-- {
 		e := &b.Events[i]
@@ -210,8 +210,8 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 			}
 			if code == bdxBadMessageContent {
 				// matter.js: an empty Block, InboundFlow.ts:87-89 at effbe2151, or
-				// one above the negotiated size, :90-95 (fact note
-				// §D.1); the verdict is inferred, [otaImageRejectInferred].
+				// one above the negotiated size, :90-95; the verdict is inferred,
+				// [otaImageRejectInferred].
 				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse or the image is longer than its header states; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block or one above the negotiated size, not for a refused image.")
 				return CodeOTAImageRejected
 			}
@@ -243,8 +243,7 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 	return ""
 }
 
-// otaQueryCode reads the queries with the deciding side's reason (fact
-// note §A.1, §A.2).
+// otaQueryCode reads the queries with the deciding side's reason.
 func otaQueryCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 	n := len(b.Queries)
 	if n == 0 {
@@ -306,8 +305,8 @@ func otaQueryCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 	}
 }
 
-// otaLookupCode reads the product's lookups (fact note §A.9) behind a
-// query answered NotAvailable or an update the check found nothing for.
+// otaLookupCode reads the product's lookups behind a query answered
+// NotAvailable or an update the check found nothing for.
 func otaLookupCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 	var q *OTAQuery
 	if n := len(b.Queries); n > 0 {
@@ -337,9 +336,9 @@ func otaLookupCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 	return ""
 }
 
-// otaQuietCode reads a device that did not query (fact note §A.8): an
-// announcement without an answer, or no subscription. Neither tree
-// treats an ICD specially, so "asleep" is an inference.
+// otaQuietCode reads a device that did not query: an announcement
+// without an answer, or no subscription. Neither tree treats an ICD
+// specially, so "asleep" is an inference.
 func otaQuietCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 	if b.Side != OTASideProvider {
 		return ""

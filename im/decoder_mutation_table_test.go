@@ -19,9 +19,9 @@ import (
 )
 
 // The Interaction Model message decoders, request and response side, held
-// by generated negative tables (R2-P5-tmut-13): one well-formed message per
-// decoder is parsed into a TLV tree and varied element by element, and
-// each variant is held to a property every decoder of this package keeps.
+// by generated negative tables: one well-formed message per decoder is
+// parsed into a TLV tree and varied element by element, and each variant is
+// held to a property every decoder of this package keeps.
 //
 //   - truncated: every strict prefix of the message is refused, and the
 //     error keeps the TLV decoder's cause;
@@ -263,8 +263,7 @@ type decoderCase struct {
 }
 
 // refusesForeign names the decoders that refuse a member under a profile
-// tag — the request side (R2-P6-wire-0504, H-5); the response side skips
-// one.
+// tag — the request side; the response side skips one.
 var refusesForeign = map[string]bool{
 	"ReadRequest": true, "SubscribeRequest": true, "WriteRequest": true, "InvokeRequest": true, "TimedRequest": true,
 	"AttributePath": true, "CommandPath": true, "StatusIB": true, "StatusResponse": true,
@@ -712,10 +711,10 @@ func retype(n *tnode, ct tlv.ElementType) {
 }
 
 // laxContainers are the containers a decoder reads whatever their container
-// type, measured at HEAD and reported (round 2 notes of the tests unit):
-// the response side reads a CommandDataIB or CommandStatusIB sent as a list
-// (readInvokeResponseIB checks only that the member is a container), where
-// the request side refuses one that is not a structure (readCommandData).
+// type, measured at HEAD: the response side reads a CommandDataIB or
+// CommandStatusIB sent as a list (readInvokeResponseIB checks only that the
+// member is a container), where the request side refuses one that is not a
+// structure (readCommandData).
 var laxContainers = map[string]map[string]bool{
 	"InvokeResponse": {"/1/[0]/0": true, "/1/[1]/1": true},
 }
@@ -727,9 +726,9 @@ func foreignRefused(c, path string) bool {
 }
 
 // skippingHolders are the containers of a request that skip a member
-// under a profile tag, measured at HEAD and reported (round 2 notes of the
-// tests unit): DelayReportData (readDelayReportData skips every member but
-// context tags 0 and 1), where the rest of the request side refuses one.
+// under a profile tag, measured at HEAD: DelayReportData
+// (readDelayReportData skips every member but context tags 0 and 1), where
+// the rest of the request side refuses one.
 var skippingHolders = map[string]map[string]bool{
 	"InvokeRequest": {"/3": true},
 }

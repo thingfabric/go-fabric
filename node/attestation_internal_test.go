@@ -49,7 +49,7 @@ func writeChainFiles(t *testing.T) (files AttestationFiles, chain *attestation.C
 // AttestationFromFiles loads the chain and the CD into an
 // AttestationMaterial; files that name nothing keep the test chain; a
 // chain that does not load is an error, or with BlockCommissioningOnError
-// the error to block with. A pointer to a variant is refused (#126).
+// the error to block with. A pointer to a variant is refused.
 func TestAttestationFilesLoad(t *testing.T) {
 	files, chain, cd := writeChainFiles(t)
 	c := Config{Attestation: AttestationFromFiles{Files: files}}

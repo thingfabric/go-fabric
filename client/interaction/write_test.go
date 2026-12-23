@@ -216,15 +216,15 @@ func TestWriteMalformed(t *testing.T) {
 		"wildcard with version": {{Path: im.ConcreteAttributePath{Cluster: 6, Attribute: 0, HasCluster: true, HasAttribute: true}, Value: value, DataVersion: &v}},
 		"no attribute":          {{Path: im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true}, Value: value}},
 		"no value":              {{Path: attrPath(1, 6, 0)}},
-		// The zero spec.Value is no value (#89): nil, never a null.
+		// The zero spec.Value is no value: nil, never a null.
 		"zero spec.Value": {{Path: attrPath(1, 6, 0), Value: zeroValue}},
 	} {
 		if _, err := c.Write(context.Background(), writes, interaction.WriteOptions{}); !errors.Is(err, interaction.ErrMalformedRequest) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	// A value whose EncodeTLV writes no element (C-G2 M1): refused as
-	// unencodable, never sent as an AttributeDataIB without Data.
+	// A value whose EncodeTLV writes no element: refused as unencodable,
+	// never sent as an AttributeDataIB without Data.
 	noElement := []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: spec.ValueOf(map[string]int{"a": 1})}}
 	if _, err := c.Write(context.Background(), noElement, interaction.WriteOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
 		t.Errorf("a value of no element: %v, want ErrUnencodableValue", err)
@@ -281,11 +281,11 @@ type newestTCP struct {
 
 func (p newestTCP) Session() *exchange.Session { return p.tcp }
 
-// TestWriteChunksForTheExchangeSession (W4-ctlim-08): a write's chunks are
-// sized for the session its exchange goes on, not for the provider's
-// newest session: with a TCP session newest and the exchange on UDP, a
-// write larger than one UDP message is split. Mirrors matter.js
-// InteractionMessenger.ts:1444 (`const { maxPayloadSize } = this.exchange`).
+// TestWriteChunksForTheExchangeSession: a write's chunks are sized for the
+// session its exchange goes on, not for the provider's newest session: with
+// a TCP session newest and the exchange on UDP, a write larger than one UDP
+// message is split. Mirrors matter.js InteractionMessenger.ts:1444 (`const {
+// maxPayloadSize } = this.exchange`).
 func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
@@ -331,7 +331,7 @@ func TestWriteChunksForTheExchangeSession(t *testing.T) {
 
 // TestNegativeTimedTimeoutIsRefused: a timed write or invoke with a
 // negative TimedTimeout is ErrMalformedRequest before anything is sent,
-// not a TimedRequest of a wrapped timeout (review II, R2-P6-err-2154).
+// not a TimedRequest of a wrapped timeout.
 func TestNegativeTimedTimeoutIsRefused(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

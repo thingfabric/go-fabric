@@ -116,8 +116,7 @@ func (p *pipelinePeer) recv(want mrp.SCOpcode, what string) (payload []byte, cou
 // the bridge's listener and its header names session 0. Anything else — a
 // secured datagram of another test's bridge that reached a reused port
 // under load — is not the bridge's reply and is skipped; decoded as one,
-// its ciphertext failed the protocol header with ErrExtensionLength
-// (review II, R2-P6-test-0310, N5b-guard-3).
+// its ciphertext failed the protocol header with ErrExtensionLength.
 func unsecuredFromBridge(b *Bridge, from *net.UDPAddr, datagram []byte) bool {
 	listen, err := net.ResolveUDPAddr("udp", b.LocalAddr())
 	if err != nil || from == nil || from.Port != listen.Port || !from.IP.Equal(listen.IP) {
@@ -142,16 +141,15 @@ func pendingOnUnsecuredExchange(b *Bridge, exchangeID datatype.ExchangeID) int {
 	return n
 }
 
-// TestSigma1FloodDoesNotStopLegitimateHandshakes is owner decision 23 of
-// review II (R2-P0-rv-A01, -A02) at the receive pipeline: a node on the
-// link without any credential sends 500 well-formed Sigma1, each from a
-// source node id and on an exchange of its own, each for a fabric this node
-// does not hold and each stating the largest session intervals the field
-// holds — and never acknowledges the StatusReport it gets. A commissioner's
-// PASE and a controller's CASE handshake run through the middle of it and
-// complete: every reply of theirs is sent although the unsecured session's
-// retransmit table is full, because a full table costs its oldest entry
-// the retransmissions, never a new reply its transmission.
+// TestSigma1FloodDoesNotStopLegitimateHandshakes, at the receive pipeline:
+// a node on the link without any credential sends 500 well-formed Sigma1,
+// each from a source node id and on an exchange of its own, each for a
+// fabric this node does not hold and each stating the largest session
+// intervals the field holds — and never acknowledges the StatusReport it
+// gets. A commissioner's PASE and a controller's CASE handshake run through
+// the middle of it and complete: every reply of theirs is sent although the
+// unsecured session's retransmit table is full, because a full table costs
+// its oldest entry the retransmissions, never a new reply its transmission.
 //
 // Nothing is lost on this link. What loss would change: a handshake reply
 // whose entry the flood has evicted is not retransmitted, and the peer's
@@ -398,8 +396,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 
 // TestPipelinePeerSkipsAStrayDatagram: a secured datagram another sender
 // puts on a test peer's socket ahead of the bridge's reply is skipped, and
-// the peer reads the bridge's reply (review II, R2-P6-test-0310,
-// N5b-guard-3).
+// the peer reads the bridge's reply.
 func TestPipelinePeerSkipsAStrayDatagram(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

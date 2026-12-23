@@ -345,7 +345,7 @@ func (d *Datastore) groupSyncOf(node datatype.NodeID, endpoint datatype.Endpoint
 // bindingSync brings a binding to its node: the endpoint's list is read,
 // the entry added or its target removed, and the list written when that
 // changed it. The merge is the datastore's, so every host writes a list and
-// the port has no write of one entry (owner decision 2026-11-06).
+// the port has no write of one entry.
 func (d *Datastore) bindingSync(node datatype.NodeID, endpoint datatype.EndpointNumber, listID uint16) nodeSync {
 	return syncOf(d, entrySync[bindingEntry, *bindingEntry]{
 		list: &d.t.Bindings, attr: dsdef.AttrEndpointBindingList, at: bindingAt(node, endpoint, listID),

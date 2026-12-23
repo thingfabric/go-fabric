@@ -80,10 +80,10 @@ func liveSubscription(t *testing.T, b *Bridge, m *subscription.Manager, peer uin
 	return sub.ID
 }
 
-// TestKeepSubscriptionsFalseForgetsThePeersFormerRows (review II,
-// R2-P6-bound-0502, decision 134): a peer that subscribes with
-// KeepSubscriptions=false gives up the rows of its subscriptions that are
-// no longer live; another peer's rows and a live subscription's stay.
+// TestKeepSubscriptionsFalseForgetsThePeersFormerRows: a peer that
+// subscribes with KeepSubscriptions=false gives up the rows of its
+// subscriptions that are no longer live; another peer's rows and a live
+// subscription's stay.
 func TestKeepSubscriptionsFalseForgetsThePeersFormerRows(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -107,10 +107,9 @@ func TestKeepSubscriptionsFalseForgetsThePeersFormerRows(t *testing.T) {
 	})
 }
 
-// TestPersistedRowsAreCappedPerFabric (review II, R2-P6-bound-0502,
-// decision 134): beyond the quota a fabric's oldest rows whose
-// subscription is not live go first; a live subscription's row and
-// another fabric's rows stay.
+// TestPersistedRowsAreCappedPerFabric: beyond the quota a fabric's
+// oldest rows whose subscription is not live go first; a live
+// subscription's row and another fabric's rows stay.
 func TestPersistedRowsAreCappedPerFabric(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -134,11 +133,10 @@ func TestPersistedRowsAreCappedPerFabric(t *testing.T) {
 	})
 }
 
-// TestPersistSubscriptionSkipsUnattributableTargets (review II,
-// R2-P6-store-0806): a subscription that cannot be re-established as the
-// peer's — a PASE session's, one without a fabric or with an index the
-// bridge could not resolve, one without a subject — is not persisted; a
-// CASE subscription is.
+// TestPersistSubscriptionSkipsUnattributableTargets: a subscription that
+// cannot be re-established as the peer's — a PASE session's, one without
+// a fabric or with an index the bridge could not resolve, one without a
+// subject — is not persisted; a CASE subscription is.
 func TestPersistSubscriptionSkipsUnattributableTargets(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -171,11 +169,10 @@ func TestPersistSubscriptionSkipsUnattributableTargets(t *testing.T) {
 	})
 }
 
-// TestPersistedRowsAreCappedAtTheManagersQuota (review II,
-// R2-P6-bound-0502, decision 175): a Subscribe persists its row and the
-// fabric's rows are capped at the quota the manager is configured with
-// ([subscription.Manager.MaxSubscriptionsPerFabric]) — end to end, not
-// only the function that caps.
+// TestPersistedRowsAreCappedAtTheManagersQuota: a Subscribe persists
+// its row and the fabric's rows are capped at the quota the manager is
+// configured with ([subscription.Manager.MaxSubscriptionsPerFabric]) —
+// end to end, not only the function that caps.
 func TestPersistedRowsAreCappedAtTheManagersQuota(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

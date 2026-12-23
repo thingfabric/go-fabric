@@ -510,8 +510,8 @@ func TestPairingReportNamesTheTransportOfTheRoute(t *testing.T) {
 // TestPayloadSummaryKeepsNoDiagnosticSecret: the values on the module's
 // own list — an OTA update token, an SDP, an ICE server's username —
 // are redacted from a payload summary like matter.js's isSecret ones,
-// for the commands that carry them in either direction (wave E review
-// M3); a field off the list stays.
+// for the commands that carry them in either direction; a field off the
+// list stays.
 func TestPayloadSummaryKeepsNoDiagnosticSecret(t *testing.T) {
 	t.Parallel()
 	token := bytes.Repeat([]byte{0xA7, 0x3C}, 16)

@@ -23,7 +23,7 @@ import (
 )
 
 // The edges of the OperationalCredentials server that no other test
-// reaches (R2-P5-tmut-18 rest).
+// reaches.
 
 // listRefusingStore is the fake store whose ListFabrics fails once down is
 // set.

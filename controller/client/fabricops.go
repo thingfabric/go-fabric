@@ -215,10 +215,9 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// CommissioningClient.commission, which sets peerAddress and
 	// commissionedAt (packages/node/src/behavior/system/commissioning/
 	// CommissioningClient.ts:338-340 at effbe2151) before PeerSet.for
-	// (:344) (review II, R2-P6-err-2318).
-	// A save that fails does not stop the flow: the device is ours, the
-	// node is bound and started, and [ErrNotPersisted] is returned at the
-	// end so the caller knows a restart would lose the node.
+	// (:344). A save that fails does not stop the flow: the device is ours,
+	// the node is bound and started, and [ErrNotPersisted] is returned at
+	// the end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
 	perr := n.updateRecord(ctx, func(rec *Record) {
 		a := res.Address

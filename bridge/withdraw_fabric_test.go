@@ -124,8 +124,8 @@ func (*failingAdvertiser) Publish(context.Context, mdns.Service) error { return 
 
 func (*failingAdvertiser) Withdraw(context.Context, string, string) error { return errAdvertiser }
 
-// TestAnnounceAndWithdrawFabricReturnThePublisherError (review #2): a
-// publish or withdraw the advertiser refuses reaches the caller of
+// TestAnnounceAndWithdrawFabricReturnThePublisherError: a publish or
+// withdraw the advertiser refuses reaches the caller of
 // [bridge.Bridge.AnnounceFabric] and [bridge.Bridge.WithdrawFabric], as
 // [bridge.Bridge.AnnounceCommissioning]'s does; it is no longer a debug
 // line inside the bridge.

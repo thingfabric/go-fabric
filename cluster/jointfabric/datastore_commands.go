@@ -35,11 +35,10 @@ func handler[T any](name string, run func(ctx context.Context, req T) error) spe
 
 // anchorOnly answers a request of a fabric other than the recorded anchor
 // fabric, or of any fabric while none is recorded, UNSUPPORTED_ACCESS
-// before the command runs (owner decision 129, R2-P6-sec-1103; ahead of
-// connectedhomeip, whose joint-fabric-datastore-server.cpp asks no
-// accessing fabric). The node's own call — the host's, under
-// [contract.InternalSubject] — is not fenced; a call whose subject was
-// never stated is.
+// before the command runs (ahead of connectedhomeip, whose
+// joint-fabric-datastore-server.cpp asks no accessing fabric). The node's
+// own call — the host's, under [contract.InternalSubject] — is not
+// fenced; a call whose subject was never stated is.
 func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		s := contract.SubjectOf(ctx)

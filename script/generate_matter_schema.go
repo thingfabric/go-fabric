@@ -625,7 +625,7 @@ func writeProvenanceFile(sha256hex string) error {
 
 // staged holds the files a run generated, written only once every table
 // generated (commitStaged): a failure at a later table must not leave the
-// earlier ones regenerated beside stale ones (R2-P6-err-2709).
+// earlier ones regenerated beside stale ones.
 var staged []stagedFile
 
 type stagedFile struct {
@@ -641,8 +641,8 @@ type stagedFile struct {
 // would leave the tree failing the formatter gate on an otherwise unchanged
 // regeneration.
 func writeIfChanged(path string, content []byte) error {
-	// A table keyed by a Matter identifier names package datatype (wave
-	// v0.35.0, A1); the header cannot know which file does.
+	// A table keyed by a Matter identifier names package datatype; the
+	// header cannot know which file does.
 	if bytes.Contains(content, []byte("datatype.")) {
 		content = bytes.Replace(content, []byte("\npackage schema\n"), []byte("\npackage schema\n\nimport \"thingfabric.dev/go-fabric/datatype\"\n"), 1)
 	}
@@ -887,7 +887,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 		for _, a := range c.Attributes {
 			// The effective quality, as every other table here reads the
 			// effective layer: an inherited attribute carries no quality
-			// string of its own (R2-P6-par-2702).
+			// string of its own.
 			if a.Effective == nil {
 				return fmt.Errorf("%s.%s: attribute without an effective block: no quality to generate from", c.Name, a.Name)
 			}
@@ -1303,9 +1303,7 @@ func writeLargeMessageFile(clusters []snapshotCluster) error {
 //     (5 Administer); "O" is the Operate default and stays out.
 //
 // A fabric quality other than "F", or a writePriv this table does not know,
-// is an error: the generator states no access the snapshot does not carry
-// (review II, R2-P6-acl-1301, -1302: the tables were hand-written and
-// missed 28 fabric-scoped and 83 elevated commands).
+// is an error: the generator states no access the snapshot does not carry.
 func writeInvokeAccessFile(clusters []snapshotCluster) error {
 	type row struct {
 		id   uint32
@@ -1460,7 +1458,7 @@ func writeRequirementsFile(snap snapshot) error {
 		for _, f := range c.Features {
 			// A feature the 32-bit FeatureMap cannot carry is refused, not
 			// left out: a missing row would read as a feature the cluster
-			// does not define (R2-P6-par-2714).
+			// does not define.
 			if f.Bit == nil {
 				return fmt.Errorf("%s.%s: feature without a bit", c.Name, f.Name)
 			}
@@ -1574,9 +1572,9 @@ var locationConst = map[string]string{"Root": "LocationRoot", "Self": "LocationS
 // deviceClassConst, clusterClassConst and conformanceOpConst name the
 // schema constant of every value the snapshot may carry, read from the
 // constants themselves in this module's schema/devicetype_requirements.go
-// and schema/conformance.go ([loadSchemaConsts]): a value missing there fails the generation (#125),
-// so a new value of the snapshot is a decision, not a string that slips
-// through, and no second table restates the constants (wave C, N1/N2).
+// and schema/conformance.go ([loadSchemaConsts]): a value missing there fails the generation, so a
+// new value of the snapshot is a decision, not a string that slips through, and no second table
+// restates the constants.
 var deviceClassConst, clusterClassConst, conformanceOpConst map[string]string
 
 // The hand-written schema files that declare them.
@@ -1606,7 +1604,7 @@ func loadSchemaConsts(modRoot string) error {
 
 // schemaDeclared are the top-level identifiers of package schema outside
 // the file the condition constants go to: a condition constant must not
-// take one of them (wave C, N3).
+// take one of them.
 var schemaDeclared map[string]bool
 
 // conditionConst is the schema constant of a declared condition.
@@ -1846,7 +1844,7 @@ func schemaConformance(raw json.RawMessage) (string, error) {
 // layer is an error, not skipped: matter.js reads it as a request
 // (CommandModel.ts:23-25 at effbe2151, isRequest is "not a response"), so
 // a writer that skipped it would leave a timed, Large Message or elevated
-// request out of its table (R2-P6-sec-2701; Fable fable-read-6b-gen R1).
+// request out of its table.
 func isRequest(c snapshotCluster, m snapshotCommand) (bool, error) {
 	switch dir := commandDirection(m); dir {
 	case "request":
@@ -1860,7 +1858,7 @@ func isRequest(c snapshotCluster, m snapshotCommand) (bool, error) {
 
 // errNoEffective refuses a request command without an effective block:
 // the timed, Large Message and invoke tables would leave it out (fail
-// open), so the generation stops instead (R2-P6-sec-2701).
+// open), so the generation stops instead.
 func errNoEffective(c snapshotCluster, m snapshotCommand) error {
 	return fmt.Errorf("%s.%s: request command without an effective block: no access to generate from", c.Name, m.Name)
 }
@@ -1869,7 +1867,7 @@ func errNoEffective(c snapshotCluster, m snapshotCommand) error {
 // effective layer states none. Every table that selects request commands
 // reads it: a derived cluster's override of a base command states no
 // direction of its own (RvcOperationalState's Pause), so the raw direction
-// would leave the override out (R2-P6-sec-2701).
+// would leave the override out.
 func commandDirection(m snapshotCommand) string {
 	if m.Effective != nil && m.Effective.Direction != "" {
 		return m.Effective.Direction

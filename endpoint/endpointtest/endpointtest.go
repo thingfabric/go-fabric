@@ -95,8 +95,7 @@ func AssemblerConfig() endpoint.Config {
 
 // EveryFabric is a fabric source that lists every fabric index, 1 to 254:
 // a test's Binding servers take a request's write from any fabric, as a
-// node's would from the fabrics it holds ([endpoint.Config.Fabrics];
-// review II, R2-P6-store-1010, decision 158).
+// node's would from the fabrics it holds ([endpoint.Config.Fabrics]).
 var EveryFabric mattercore.FabricSource = everyFabric{}
 
 type everyFabric struct{}

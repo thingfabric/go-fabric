@@ -78,7 +78,7 @@ func New(opts Options) (*Camera, error) {
 		VideoStreamId: AllocatedVideoStream, StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,
 		MinFrameRate: 15, MaxFrameRate: 30,
 		MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxResolution: csdef.VideoResolutionStruct{Width: 1280, Height: 720},
-		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000, // no WatermarkEnabled, OSDEnabled: the camera has neither WMARK nor OSD (R2-P6-par-1304)
+		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000, // no WatermarkEnabled, OSDEnabled: the camera has neither WMARK nor OSD
 	}}
 	points := []csdef.RateDistortionTradeOffPointsStruct{{Codec: csdef.VideoCodecH264, Resolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MinBitRate: 100_000}}
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30}
@@ -94,9 +94,9 @@ func New(opts Options) (*Camera, error) {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				RateDistortionTradeOffPoints: &points, VideoSensorParams: &sensor, MinViewportResolution: &minView, SnapshotCapabilities: &snapshots,
 				MaxConcurrentEncoders: &encoders, MaxEncodedPixelRate: &pixelRate, MaxNetworkBandwidth: &bandwidth,
-				// The microphone and the viewport device.New requires
-				// (decision 17), matter.js's corpus values
-				// (StandardDeviceTypeCorpusTest.ts:132-137, :166 at effbe2151).
+				// The microphone and the viewport device.New requires, matter.js's
+				// corpus values (StandardDeviceTypeCorpusTest.ts:132-137, :166 at
+				// effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -324,9 +324,9 @@ func (p *Port) session(args wpdef.OfferArgs) wpdef.WebRTCSessionStruct {
 // entry and sets the peer, the usage, the fabric and the deprecated
 // stream ids (null without one); the session's stream lists stay, since a
 // re-offer's OfferArgs carry only the deprecated ids. As the reference
-// daemon's port (examples/reference-bridge/camera.go, ProvideOffer; review
-// II, R2-P6-test-2205). The provider calls the port outside its table's
-// lock, so the read does not wait on the command that asks.
+// daemon's port (examples/reference-bridge/camera.go, ProvideOffer). The
+// provider calls the port outside its table's lock, so the read does not
+// wait on the command that asks.
 func (p *Port) reOffered(args wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, bool) {
 	p.mu.Lock()
 	current := p.current

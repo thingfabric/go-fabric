@@ -34,7 +34,7 @@ func (s opaqueDACSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts
 // TestOpcredsDACSigner_OpaqueSignerAttests: a DAC signer without a
 // readable scalar signs the AttestationResponse and the CSRResponse, and
 // both signatures verify over elements || the session's challenge under
-// the DAC public key (E13).
+// the DAC public key.
 func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -77,7 +77,7 @@ func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 
 // TestOpcredsDACSigner_RefusesANonP256Signer: a DAC signer whose public
 // key is not P-256 fails construction, and one an attestation provider
-// returns fails the request instead of signing (E13).
+// returns fails the request instead of signing.
 func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 	t.Parallel()
 	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)

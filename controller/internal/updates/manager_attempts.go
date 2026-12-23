@@ -90,7 +90,7 @@ func (m *Manager) statusRecordedLocked(a *mattercore.OTAUpdateAttempt, previous,
 		})
 	case mattercore.OTAUpdateApplying:
 		// Armed under m.mu with the entry still queued, so a NodeDeleted
-		// that removes it disarms after (review II, R2-P6-bound-1914).
+		// that removes it disarms after.
 		if m.cfg.Armer != nil {
 			m.cfg.Armer.Arm(p, a.ApplyDelay())
 		}

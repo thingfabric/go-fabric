@@ -6,7 +6,7 @@
 // and its node registry's (controller/client/sqlstore) — where one
 // operation must span both: the factory reset drops the registry's seal
 // mark once the registry is empty, and controller.Reseal moves both
-// stores to a new sealer in one transaction (decisions 194 and 195).
+// stores to a new sealer in one transaction.
 //
 // Direction of the edge: packages store and controller/client/sqlstore
 // install the hooks from their init; package controller calls them. The

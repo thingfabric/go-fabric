@@ -33,8 +33,7 @@ var (
 	// acknowledgement in the store, once whatever hooks handed on has run.
 	// Without the slot the server runs hooks, then ack. The node's fn
 	// queues ack behind the ObserveAsync hooks hooks queued, as it does
-	// for the events it delivers at start (review II, R4-err-4751b,
-	// decisions 600, 615, 616, 622). A nil fn empties the slot.
+	// for the events it delivers at start. A nil fn empties the slot.
 	SetOwedFabricEvent any
 	// OwnFabricState is func(*bridge.Bridge): it tells the bridge that the
 	// node drops the state of a removed fabric from every server itself

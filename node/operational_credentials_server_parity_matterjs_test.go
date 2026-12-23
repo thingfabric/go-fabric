@@ -21,14 +21,13 @@
 // group ACL of the fabric" asserts besides the group state that the
 // socket's multicast memberships do not change across the update
 // (recordMembershipChanges, multicast-helpers.ts); fabrictest's network
-// has no multicast, so that leg waits for its multicast model (wave 18c) —
-// the group state legs run here. "treats UpdateFabricLabel as a final
-// fabric change" and "treats SetVIDVerificationStatement as a final fabric
-// change" assert the node's fabricsChanged event "1 updated"
-// (CommissioningServer.ts:118-142 via OperationalCredentialsServer.ts:580-583,
-// at effbe2151), which matter.js raises on every persist of a fabric
-// (FabricManager.ts:265-275, persistCallback); the Go node's is Observers.OnFabricUpdated
-// (TestOperationalCredentialsFinalFabricChange).
+// has no multicast, so that leg waits for its multicast model — the group state legs run
+// here. "treats UpdateFabricLabel as a final fabric change" and "treats
+// SetVIDVerificationStatement as a final fabric change" assert the node's fabricsChanged
+// event "1 updated" (CommissioningServer.ts:118-142 via
+// OperationalCredentialsServer.ts:580-583, at effbe2151), which matter.js raises on every
+// persist of a fabric (FabricManager.ts:265-275, persistCallback); the Go node's is
+// Observers.OnFabricUpdated (TestOperationalCredentialsFinalFabricChange).
 package node_test
 
 import (

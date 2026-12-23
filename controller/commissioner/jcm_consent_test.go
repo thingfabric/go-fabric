@@ -75,9 +75,8 @@ func answerConsent(t *testing.T, answer chan<- bool, ok bool, result <-chan stag
 
 // TestConsentOutlivesTheFailSafe: a consent that takes longer than the
 // fail-safe still completes — the flow re-arms the fail-safe while the
-// host decides, and stops re-arming once it has (review II,
-// R2-P6-fsm-1860, owner decision 215). Before, the fail-safe ran out under
-// a slow consent and the flow failed later at the CSR.
+// host decides, and stops re-arming once it has. Before, the fail-safe ran
+// out under a slow consent and the flow failed later at the CSR.
 func TestConsentOutlivesTheFailSafe(t *testing.T) {
 	t.Parallel()
 	answer := make(chan bool)
@@ -110,7 +109,7 @@ func TestConsentOutlivesTheFailSafe(t *testing.T) {
 
 // TestConsentEndsWithTheContext: Commission's context ending while the
 // host decides fails the stage with the context's error, even for a Consent
-// that ignores its ctx; the re-arm stops (R2-P6-fsm-1860).
+// that ignores its ctx; the re-arm stops.
 func TestConsentEndsWithTheContext(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
@@ -145,8 +144,7 @@ func TestConsentErrorFailsTheStage(t *testing.T) {
 
 // TestConsentKeepsAShortFailSafe: with a FailSafeExpiryLengthSeconds of
 // 10 s the re-arm comes every 5 s — half the fail-safe, not the 25 s BLE
-// period — so the fail-safe does not lapse between two re-arms (Fable
-// read F5).
+// period — so the fail-safe does not lapse between two re-arms.
 func TestConsentKeepsAShortFailSafe(t *testing.T) {
 	t.Parallel()
 	answer := make(chan bool)
@@ -169,7 +167,7 @@ func TestConsentKeepsAShortFailSafe(t *testing.T) {
 
 // TestConsentEndsWhenTheFailSafeCannotBeKept: at the cumulative limit, and
 // after a re-arm the device refuses, the consent wait ends at once and the
-// stage fails with that cause — not a later step (Fable read F5).
+// stage fails with that cause — not a later step.
 func TestConsentEndsWhenTheFailSafeCannotBeKept(t *testing.T) {
 	t.Parallel()
 	t.Run("the cumulative limit", func(t *testing.T) {
@@ -208,7 +206,7 @@ func TestConsentEndsWhenTheFailSafeCannotBeKept(t *testing.T) {
 
 // TestConsentAwaitsAReArmInFlight: when the stage ends while a periodic
 // re-arm waits for the device, the re-arm is cancelled, so the stage need not
-// wait for the device's answer (Fable read F6).
+// wait for the device's answer.
 func TestConsentAwaitsAReArmInFlight(t *testing.T) {
 	t.Parallel()
 	hold := make(chan struct{})
@@ -248,7 +246,7 @@ func TestConsentAwaitsAReArmInFlight(t *testing.T) {
 }
 
 // TestConsentEndsAfterTheReArm: the stage does not return before a re-arm in
-// flight has (Fable read F6).
+// flight has.
 func TestConsentEndsAfterTheReArm(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -275,7 +273,7 @@ func TestConsentEndsAfterTheReArm(t *testing.T) {
 
 // TestConsentOnBLE: on BLE the re-arm timer runs already; the consent wait
 // rides on it, the fail-safe outlives a slow consent, and the timer keeps
-// running after the stage, as BLE needs (Fable read F7).
+// running after the stage, as BLE needs.
 func TestConsentOnBLE(t *testing.T) {
 	t.Parallel()
 	answer := make(chan bool)

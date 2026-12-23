@@ -79,9 +79,8 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 // Every value is checked against the definition and the rules of its
 // setter before any is applied, so a value either check refuses changes
 // nothing; the setters then run in attribute-id order, and a value the
-// store still refuses stops there with the earlier ones applied (review
-// II, R2-P6-err-1612). The setters are
-// [CommodityPriceServer.SetTariffUnit], [CommodityPriceServer.SetCurrency],
+// store still refuses stops there with the earlier ones applied. The setters
+// are [CommodityPriceServer.SetTariffUnit], [CommodityPriceServer.SetCurrency],
 // [CommodityPriceServer.SetCurrentPrice] (which emits PriceChange) and
 // [CommodityPriceServer.SetForecast].
 //
@@ -141,8 +140,8 @@ func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserv
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10); the events they raised are emitted
-	// after it, an emit error the set's ([eventQueue]).
+	// set closes it; the events they raised are emitted after it, an emit
+	// error the set's ([eventQueue]).
 	tx := s.srv.Begin(ctx)
 	defer func() {
 		tx.Commit()
@@ -159,9 +158,8 @@ func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserv
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change.
 // Every value is checked against the definition and its setter's rules
 // before any is applied; the setters then run in attribute-id order, and a
-// value the store still refuses stops there with the earlier ones applied
-// (review II, R2-P6-err-1612). The setters are
-// [GridConditionsServer.SetLocalGenerationAvailable],
+// value the store still refuses stops there with the earlier ones applied. The
+// setters are [GridConditionsServer.SetLocalGenerationAvailable],
 // [GridConditionsServer.SetCurrentConditions] (which emits
 // CurrentConditionsChanged) and [GridConditionsServer.SetForecastConditions].
 //
@@ -204,8 +202,8 @@ func (s *GridConditionsServer) SetAttributes(ctx context.Context, patch specserv
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10); the events they raised are emitted
-	// after it, an emit error the set's ([eventQueue]).
+	// set closes it; the events they raised are emitted after it, an emit
+	// error the set's ([eventQueue]).
 	tx := s.srv.Begin(ctx)
 	defer func() {
 		tx.Commit()

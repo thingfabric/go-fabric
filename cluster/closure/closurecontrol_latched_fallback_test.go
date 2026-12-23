@@ -19,7 +19,7 @@ import (
 // latched closure without the unlatch chip's latched rule demands of a
 // Position change (ClosureControlCluster.cpp:612-625 at 043d5633). The
 // command answers SUCCESS and changes nothing, as it does without an
-// outstanding target (review II, R2-P1-clu-06).
+// outstanding target.
 func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	t.Parallel()
 	m := &reportingMover{}

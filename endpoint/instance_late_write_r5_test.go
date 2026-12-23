@@ -14,12 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// R5-conc-5107 (fix-regression of #589, decision 640): a controller's write
-// of key-held state (NodeLabel) that completes through the dispatcher of
-// the topology a same-key change of instance superseded — a write in
-// flight at the swap — lands in the key's state, which the new instance
-// serves; the new instance's DataVersion advances with it, or a
-// DataVersionFilter at the served version hides the new label.
+// A regression of #589: a controller's write of key-held state (NodeLabel)
+// that completes through the dispatcher of the topology a same-key change
+// of instance superseded — a write in flight at the swap — lands in the
+// key's state, which the new instance serves; the new instance's
+// DataVersion advances with it, or a DataVersionFilter at the served
+// version hides the new label.
 func TestLateWriteOnSupersededInstanceAdvancesServedVersion(t *testing.T) {
 	t.Parallel()
 	type inst struct{ n int }

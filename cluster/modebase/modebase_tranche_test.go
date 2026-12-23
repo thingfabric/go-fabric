@@ -205,8 +205,8 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 
 // TestMicrowaveOvenModeAcceptsAModeWithoutTags: MicrowaveOvenMode's
 // ModeTags constraint has no lower bound, where every other derivation's
-// has one; the bound is read from each derivation's generated definition
-// (#176), so a mode without tags is accepted here and refused by
+// has one; the bound is read from each derivation's generated
+// definition, so a mode without tags is accepted here and refused by
 // OvenMode.
 func TestMicrowaveOvenModeAcceptsAModeWithoutTags(t *testing.T) {
 	t.Parallel()

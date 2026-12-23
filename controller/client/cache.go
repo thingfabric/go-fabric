@@ -255,11 +255,10 @@ func (p *persister) write(jobs []saveJob) {
 // the other fabric filter between a subscription report's apply and its
 // queued write — stores its values without the version: the version is the
 // old filter's, which the store must not hold under the new one, and
-// memory holds none either (review II, R2-P1-ctl-04). matter.js decides
-// the version when its deferred job runs, not when the report arrived: the
-// job sets it UNKNOWN when the epoch changed since the interaction began
-// (ClientStructure.ts:690-696 at effbe2151) and applies values and version
-// through the cache's externalSet (:717).
+// memory holds none either. matter.js decides the version when its deferred job
+// runs, not when the report arrived: the job sets it UNKNOWN when the epoch changed
+// since the interaction began (ClientStructure.ts:690-696 at effbe2151) and applies
+// values and version through the cache's externalSet (:717).
 func (p *persister) addLocked(jobs []saveJob) {
 	for _, j := range jobs {
 		if j.c.erased {
@@ -379,8 +378,7 @@ func (p *persister) flush() {
 // effbe2151): a cache whose write fails keeps its dirty keys for the next
 // one (ClientCacheBuffer.ts:129-137). The writes take their place
 // under the node's lock, so an older flush lands before a newer one, and
-// the erase of a cluster behind the flush that still wrote it (review II,
-// R2-P6-store-2307, W4-ctlim-06).
+// the erase of a cluster behind the flush that still wrote it.
 func (p *persister) addFlush() {
 	p.image.Lock()
 	defer p.image.Unlock()

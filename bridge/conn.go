@@ -131,7 +131,7 @@ type sessionTrafficNoter interface {
 // authenticated message with a new counter binds its session's route
 // ([Bridge.bindSessionRoute]), and so does a session's establishment. The
 // TCP listener then keeps the connection's place at its bound by these
-// messages, not by any frame a peer sends (review II, N3-finnet-4).
+// messages, not by any frame a peer sends.
 func noteSessionTraffic(dst peerRoute) {
 	r := connectionOf(dst)
 	if r == nil {
@@ -236,7 +236,7 @@ type connCloser interface {
 // effbe2151), so a BLE connection stays when its PASE session goes — it
 // ends with the central or with the node leaving the radio.
 //
-//nolint:contextcheck // tcp.Conn.Close waits for nothing and ignores its ctx (transport/tcp/conn.go:293); a caller's ctx threaded through the session-teardown paths would bound nothing
+//nolint:contextcheck // tcp.Conn.Close waits for nothing and ignores its ctx (transport/tcp/conn.go:292); a caller's ctx threaded through the session-teardown paths would bound nothing
 func (b *Bridge) closeConnRoute(r *connRoute) {
 	if r == nil || !r.overTCP() {
 		return
@@ -291,20 +291,18 @@ func (b *Bridge) SessionClosed(sessionID datatype.SessionID) {
 // [Bridge.SessionClosed], which the registry's close hook reaches for
 // every close, and [Bridge.evictSession], which runs before it — so no
 // table keeps an entry of a closed session until its own sweep. It is
-// idempotent. Review II, R2-P2-sess-06 and R2-P2-sess-10 (S-21).
+// idempotent.
 func (b *Bridge) purgeSessionState(sessionID datatype.SessionID) {
 	// A handler waiting for the session's answer to a chunk stops now,
-	// not at its timer (review II, R2-P1-req2-01).
+	// not at its timer.
 	b.endSessionChunkWaits(sessionID)
-	// Its open chunked writes end and release their holds (review II,
-	// R2-P1-dr-req-02).
+	// Its open chunked writes end and release their holds.
 	b.routing.dropSessionWriteTxs(sessionID)
 	// Its exchanges die with it, so no timed deadline it registered can
 	// be consumed.
 	b.routing.dropSessionTimedDeadlines(sessionID)
 	// The exchanges a peer opened for BDX and the ones this node opened
-	// end with it; a later session given its id inherits none (review II,
-	// R2-P6-sec-0302).
+	// end with it; a later session given its id inherits none.
 	b.endSessionExchanges(sessionID)
 	b.mu.RLock()
 	outbound, tracker := b.outboundReliable, b.ackTracker
@@ -376,11 +374,9 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 // (TcpChannel.ts:196-198 at effbe2151), but such a handler binds its
 // session to the dead connection after the first eviction. So the
 // connection's handlers are waited for and the eviction runs once more
-// (review II, R2-P6-conc-0306, the TCP half; the BLE receiver's wait is
-// the same fence, ble.go connReceiver.wait). The callback runs on the
-// listener's own goroutine for the connection, not the reader's, and
-// Listener.Close already waits for these handlers, so the wait adds no
-// wait to Stop.
+// (the BLE receiver's wait is the same fence, ble.go connReceiver.wait). The callback runs
+// on the listener's own goroutine for the connection, not the reader's, and Listener.Close
+// already waits for these handlers, so the wait adds no wait to Stop.
 func (b *Bridge) handleTCPClose(c *tcp.Conn) {
 	b.evictConn(c)
 	_ = c.Wait(context.Background())
@@ -430,7 +426,7 @@ func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	// dead connection is released now rather than at its timeout, and
 	// the per-exchange reply routes, ack obligations, timed deadlines and
 	// reliable entries go with the session (purgeSessionState; the reply
-	// routes under ackRouteMu, review II, R2-P2-sess-10).
+	// routes under ackRouteMu).
 	b.purgeSessionState(sid)
 	b.routes.forget(sid)
 

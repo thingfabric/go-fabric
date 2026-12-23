@@ -34,8 +34,7 @@ var (
 // skipped). An absent value the flow cannot do without is then its "no …"
 // refusal, where both references fail too (matter.js
 // ControllerCommissioningFlow.ts:894-905 at effbe2151; connectedhomeip
-// src/controller/CHIPDeviceController.cpp:2858-2867 at 043d5633). Review
-// II, F-db021da0-15.
+// src/controller/CHIPDeviceController.cpp:2858-2867 at 043d5633).
 func reportedValue(log *slog.Logger, what string, t spec.Type, n spec.Node) (any, bool) {
 	v, err := spec.DecodeValue(t, n)
 	if err != nil {

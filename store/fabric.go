@@ -167,8 +167,7 @@ func (p FabricPending) String() string {
 // counter
 // cannot be read. The matter_metadata table itself is required: the
 // transaction's first statement writes it to take the write lock, so a
-// database without it ([Apply] creates it) fails the call (review II,
-// R2-P7-sec-03).
+// database without it ([Apply] creates it) fails the call.
 func (s *Store) AddFabric(ctx context.Context, rec FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	if err := insertablePending(rec.Pending); err != nil {
 		return 0, err

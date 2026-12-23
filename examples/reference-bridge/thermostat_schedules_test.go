@@ -18,11 +18,10 @@ import (
 
 // TestDemoThermostatSchedulesAreGated: the demo thermostat serves
 // MatterScheduleConfiguration only with --thermostat-schedules — the host's
-// flag, off by default (issue #273; owner decision 732), the thermostat's
-// own switch since matter.js released the feature — and with it the
-// built-in week program
-// is stored and active, and SetActiveScheduleRequest switches to it
-// through the thermostat's SchedulePort.
+// flag, off by default (issue #273), the thermostat's own switch since
+// matter.js released the feature — and with it the built-in week program is
+// stored and active, and SetActiveScheduleRequest switches to it through
+// the thermostat's SchedulePort.
 func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 	t.Parallel()
 	opts := device.Options{StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}

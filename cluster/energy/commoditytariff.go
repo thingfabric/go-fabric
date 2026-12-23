@@ -1182,7 +1182,7 @@ func (s *CommodityTariffServer) getTariffComponent(_ context.Context, fields any
 			// A byte count, as chip's memcpy
 			// (commodity-tariff-server.cpp:1151-1157): a label cut inside a
 			// multi-byte character answers a string that is not valid UTF-8
-			// (review II, R2-P6-wire-1624, kept as chip's).
+			// (kept as chip's).
 			n := min(len(p.Label.Value), tariffDefaultStringValuesMaxBuf-len(label))
 			label = append(label, p.Label.Value[:n]...)
 			first = false
@@ -1263,7 +1263,7 @@ func (s *CommodityTariffServer) MatterInvoke(ctx context.Context, cmdID datatype
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ ct.Host = (*CommodityTariffServer)(nil)
 
 // set stores v for attrID as the host's, as a part of the host set tx

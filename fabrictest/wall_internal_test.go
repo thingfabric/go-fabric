@@ -25,9 +25,9 @@ func (w *countingWall) Now() time.Time {
 	return w.System.Now()
 }
 
-// TestSettleMeasuresOnTheInjectedWallClock pins G1-13 (ADR 0026 P4): the
-// quiet check reads the wall clock the site was given (Options.Wall), not
-// one it builds itself.
+// TestSettleMeasuresOnTheInjectedWallClock (ADR 0026 P4): the quiet check
+// reads the wall clock the site was given (Options.Wall), not one it
+// builds itself.
 func TestSettleMeasuresOnTheInjectedWallClock(t *testing.T) {
 	t.Parallel()
 	wall := &countingWall{}
@@ -52,9 +52,9 @@ func (w *racingWall) Now() time.Time {
 	return w.System.Now().Add(time.Duration(w.ahead.Add(1)) * time.Second)
 }
 
-// TestEventuallyWithoutDeadlineEnds pins G2-11: Eventually on a context
-// without a deadline gives up once the site's wait (DefaultWait on the
-// wall clock) has passed, with ErrWaited, instead of hanging the test.
+// TestEventuallyWithoutDeadlineEnds: Eventually on a context without a
+// deadline gives up once the site's wait (DefaultWait on the wall
+// clock) has passed, with ErrWaited, instead of hanging the test.
 func TestEventuallyWithoutDeadlineEnds(t *testing.T) {
 	t.Parallel()
 	wall := &racingWall{}

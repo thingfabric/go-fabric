@@ -14,7 +14,7 @@ import (
 // leave their reference in the queue of placeholders, and the queue is
 // compacted once the references outnumber the table twice over, so a host
 // whose handshakes keep failing does not grow it without bound
-// ([Manager.compactPlaceholdersLocked]; review II, R2-P3-lan-dev-02).
+// ([Manager.compactPlaceholdersLocked]).
 func TestPlaceholderQueueStaysWithinAFactorOfTheTable(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

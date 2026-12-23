@@ -3,10 +3,10 @@
 
 package node_test
 
-// The proof of brief BA item 4: the module's commissioner commissions the
-// module's node with the simulated Wi-Fi interface — over the in-memory
-// BTP pair and over IP — including the network steps (AddOrUpdateWiFiNetwork,
-// ConnectNetwork), and the node is then reachable over CASE.
+// The proof: the module's commissioner commissions the module's node with the
+// simulated Wi-Fi interface — over the in-memory BTP pair and over IP —
+// including the network steps (AddOrUpdateWiFiNetwork, ConnectNetwork), and
+// the node is then reachable over CASE.
 
 import (
 	"bytes"

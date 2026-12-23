@@ -73,11 +73,10 @@ const modulePath = "thingfabric.dev/go-fabric"
 // staleFloorSlack is how far a measurement may sit above its floor. Beyond
 // it the floor has stopped detecting anything — a regression of that many
 // points passes — so the check fails and names the floor to raise it to
-// (review 2026-11 W6-test-05: fourteen floors trailed by 5 to 13 points
-// under the advice-only rule this replaced). Three points leave room for
-// the run-to-run spread of a package whose coverage depends on goroutine
-// scheduling, which a floor at the whole percent below its lowest
-// measurement absorbs.
+// (fourteen floors trailed by 5 to 13 points under the advice-only rule
+// this replaced). Three points leave room for the run-to-run spread of a
+// package whose coverage depends on goroutine scheduling, which a floor at
+// the whole percent below its lowest measurement absorbs.
 const staleFloorSlack = 3.0
 
 // coverageRe matches the percentage in a `go test -cover` summary line.
@@ -275,8 +274,8 @@ func check(measurements []measurement, table []packageFloor) result {
 			// A zero floor is held without slack: a package entered at 0 for
 			// having only a main, or code its own tests do not run, that
 			// measures anything has gained tested code and needs a real
-			// floor (review II, R2-P1-misc-05: under the slack a zero floor
-			// let up to three points of coverage come and go unseen).
+			// floor (under the slack a zero floor let up to three points of
+			// coverage come and go unseen).
 			slack := staleFloorSlack + f.spread
 			if f.min == 0 {
 				slack = 0

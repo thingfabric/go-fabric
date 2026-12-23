@@ -144,10 +144,9 @@ func TestWithTimeoutSystem(t *testing.T) {
 	}
 }
 
-// TestWithTimeoutCause (review #113): the own timer sets its cause as
-// context.Cause, Err stays DeadlineExceeded; a deadline inherited from the
-// parent keeps the parent's cause; on the system clock it is
-// context.WithTimeoutCause.
+// TestWithTimeoutCause: the own timer sets its cause as context.Cause, Err
+// stays DeadlineExceeded; a deadline inherited from the parent keeps the
+// parent's cause; on the system clock it is context.WithTimeoutCause.
 func TestWithTimeoutCause(t *testing.T) {
 	t.Parallel()
 	own := errors.New("own timer")

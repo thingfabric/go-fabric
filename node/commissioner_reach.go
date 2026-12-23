@@ -147,8 +147,7 @@ func (r commissionerReach) ReadNOCs(ctx context.Context, p jfadef.Peer) ([]opcre
 // it went over (VendorIdVerificationClient.cpp:127-187). The invoke is
 // bound to one session, the peer's newest when it starts, and the
 // challenge is that session's: the peer's newest after the invoke may be
-// another one, whose challenge the commissioner did not sign (review II,
-// R2-P6-conc-2451).
+// another one, whose challenge the commissioner did not sign.
 func (r commissionerReach) SignVIDVerification(ctx context.Context, p jfadef.Peer, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	pr, err := r.n.connectedPeer(ctx, p.FabricIndex, p.NodeID)
 	if err != nil {

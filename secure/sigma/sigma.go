@@ -222,8 +222,8 @@ type IdentityResolver interface {
 	// CommitResolution says that the Sigma1 the last resolution served was
 	// accepted: from here on the handshake answers under that resolution. A
 	// resolution for a Sigma1 the responder then refuses — a bad ephemeral
-	// key, no session id — is never committed (review II, decision 244). A
-	// resolver that keeps nothing between the two does nothing here.
+	// key, no session id — is never committed. A resolver that keeps
+	// nothing between the two does nothing here.
 	CommitResolution()
 }
 
@@ -394,8 +394,8 @@ func marshalTBE2(p TBE2Plaintext) []byte {
 }
 
 // unmarshalTBE2 is the inverse of [marshalTBE2]. What it refuses it refuses
-// before the initiator keeps a resumption id its store would refuse later
-// (R2-P6-wire-0102). The members are matter.js's
+// before the initiator keeps a resumption id its store would refuse later. The
+// members are matter.js's
 // (packages/protocol/src/session/case/CaseMessages.ts:78-83 at effbe2151),
 // decoded with validation (packages/protocol/src/session/case/CaseClient.ts:273).
 func unmarshalTBE2(b []byte) (TBE2Plaintext, error) {
@@ -463,9 +463,9 @@ func marshalTBE3(p TBE3Plaintext) []byte {
 	})
 }
 
-// unmarshalTBE3 is the inverse of [marshalTBE3] (R2-P6-wire-0102). The members
-// are matter.js's (packages/protocol/src/session/case/CaseMessages.ts:87-91 at
-// effbe2151), decoded with validation
+// unmarshalTBE3 is the inverse of [marshalTBE3]. The members are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:87-91 at effbe2151),
+// decoded with validation
 // (packages/protocol/src/session/case/CaseServer.ts:298).
 func unmarshalTBE3(b []byte) (TBE3Plaintext, error) {
 	var p TBE3Plaintext

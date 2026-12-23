@@ -16,7 +16,7 @@ import (
 
 // The tracer ports of client/exchange (internal/exchangeseam, form V),
 // asserted once here: the interactions trace on the tracer of the manager
-// their exchanges run on, the stack's one wiring point (concept v16 §D).
+// their exchanges run on, the stack's one wiring point.
 //
 //nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
 var (
@@ -30,7 +30,7 @@ func (c *Interaction) trace() tracing.Port { return managerTracer(c.provider.Man
 // traceExchange sets the attributes of the exchange x a span's request
 // runs on: the session, the exchange and, once known, the peer's fabric
 // and node — the attributes that join a controller's span to the
-// device's (concept v16 T7).
+// device's.
 func traceExchange(sp tracing.Span, x *exchange.Exchange) {
 	if !sp.Recording() || x == nil {
 		return
@@ -85,8 +85,7 @@ func traceReport(sp tracing.Span, r *Report, chunks int) {
 }
 
 // endClient ends a client span: every error the caller gets fails it,
-// and a status the peer answered with is its matter.status (concept v16
-// §E, the client rule).
+// and a status the peer answered with is its matter.status.
 func endClient(sp tracing.Span, err error) {
 	if err != nil {
 		if se := (*StatusError)(nil); sp.Recording() && errors.As(err, &se) {
@@ -99,8 +98,7 @@ func endClient(sp tracing.Span, err error) {
 
 // failsServer reports whether status is one by which a node could not
 // serve — Failure, Busy, ResourceExhausted — and so fails a server span;
-// any other is meant for the requester and is only its matter.status
-// (concept v16 §E, the server rule).
+// any other is meant for the requester and is only its matter.status.
 func failsServer(status contract.Status) bool {
 	return status == contract.StatusFailure || status == contract.StatusBusy || status == contract.StatusResourceExhausted
 }

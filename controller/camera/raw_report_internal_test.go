@@ -12,8 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestReportDropsListedRawSession (review II, R2-P6-store-2203, decision
-// 207, fable-6b-w2 G1 module rule): a raw-route session the camera stops
+// TestReportDropsListedRawSession: a raw-route session the camera stops
 // listing in CurrentSessions without an End leaves the requestor once an
 // earlier report listed it — the rule the registry applies to its own
 // sessions; a report that never listed it (one built before the offer)
@@ -76,11 +75,10 @@ func TestReportDropsListedRawSession(t *testing.T) {
 	}
 }
 
-// TestReportKeepsSessionAnsweredDuringItsDrop (review II, R2-C2-conc-2202):
-// a new raw session the camera answers under a listed id between the
-// report's read of the mark and the drop is not removed for the older
-// session's absence: the drop decides under recordMu, where learn records
-// the new session unlisted.
+// TestReportKeepsSessionAnsweredDuringItsDrop: a new raw session the camera
+// answers under a listed id between the report's read of the mark and the
+// drop is not removed for the older session's absence: the drop decides
+// under recordMu, where learn records the new session unlisted.
 func TestReportKeepsSessionAnsweredDuringItsDrop(t *testing.T) {
 	t.Parallel()
 	f := newPSFixture()

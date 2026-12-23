@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package sensing contains the server of the AmbientContextSensing cluster
-// (0x0431, milestone 6, concept v10 §C wave 26-C): a sensor that reports
-// detected human activity, identified objects and sounds, an object count
-// against a threshold, and predicted activity.
+// (0x0431): a sensor that reports detected human activity, identified
+// objects and sounds, an object count against a threshold, and predicted
+// activity.
 //
 // [AmbientContext] is built on the generated definition
 // (cluster/spec/ambientcontextsensing, ADR 0013) and the generated server

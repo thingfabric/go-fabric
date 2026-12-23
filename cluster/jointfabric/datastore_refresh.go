@@ -58,12 +58,11 @@ type refresh struct {
 // way or waiting answers BUSY (JointFabricDatastore.cpp:546-1711).
 //
 // A store that refuses a step's save ends the refresh with its error
-// (ErrStore, R2-P6-err-1120); a wipe of the datastore while the refresh
-// runs ends it before its next step commits (R2-P6-conc-1107); a node
-// that lists more entries in one list than a command lets that list hold
-// ends it with ErrNoMemory before anything of the list is changed
-// (R2-P6-bound-1113), as does one that lists more than maxEndpointsPerNode
-// endpoints (R2-C2-bound-1102).
+// (ErrStore); a wipe of the datastore while the refresh runs ends it
+// before its next step commits; a node that lists more entries in one list
+// than a command lets that list hold ends it with ErrNoMemory before
+// anything of the list is changed, as does one that lists more than
+// maxEndpointsPerNode endpoints.
 func (d *Datastore) RefreshNode(ctx context.Context, nodeID datatype.NodeID) error {
 	rf, rctx, err := d.beginRefresh(ctx, nodeID)
 	if err != nil {
@@ -284,8 +283,7 @@ func (d *Datastore) owedKeySetLocked(e *groupEntry) *uint16 {
 // memberships (JointFabricDatastore.cpp:681-744). A fetched list longer than MaxGroups, the most
 // one list holds through AddGroupIDToEndpointForNode, is ErrNoMemory before
 // anything changes; the table's total is not bounded, as connectedhomeip's
-// merge appends without one (R2-P6-bound-1113, the module's per-list
-// bound).
+// merge appends without one (the module's per-list bound).
 func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, groups []dsdef.DatastoreGroupInformationEntryStruct) error {
 	if len(groups) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d groups", ErrNoMemory, nodeID, ep, len(groups))
@@ -387,7 +385,7 @@ func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints 
 // AddBindingToEndpointForNode, is ErrNoMemory before anything changes — the
 // refresh then writes no truncated list to the node; the table's total is
 // not bounded, as connectedhomeip's merge appends without one
-// (R2-P6-bound-1113, the module's per-list bound).
+// (the module's per-list bound).
 func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, bindings []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	if len(bindings) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d bindings", ErrNoMemory, nodeID, ep, len(bindings))
@@ -489,9 +487,9 @@ func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 		// replaced by what the node reports (a KeySetRead answers its keys
 		// null), a key set the datastore does not hold is not adopted, and
 		// the node's say-so enrols it as no recipient of a key set
-		// (NodeKeySetList is written by the commands alone). Owner decision
-		// 129, R2-P6-sec-1106; connectedhomeip updates the held entry with
-		// the node's and appends an unknown one (JointFabricDatastore.cpp:1138-1155).
+		// (NodeKeySetList is written by the commands alone). connectedhomeip updates
+		// the held entry with the node's and appends an unknown one
+		// (JointFabricDatastore.cpp:1138-1155).
 		if _, err := d.sync.FetchGroupKeySet(ctx, rf.node, id); err != nil {
 			return fmt.Errorf("%w: FetchGroupKeySet %d: %w", ErrSync, id, err)
 		}
@@ -658,7 +656,7 @@ func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 // NodeACLList would be lost with it: the refresh ends with
 // RESOURCE_EXHAUSTED before the write. A tombstoned value that does not fit
 // is meant to go, and the write takes it. A fetched list longer than
-// MaxACLs is ErrNoMemory before anything changes (R2-P6-bound-1113).
+// MaxACLs is ErrNoMemory before anything changes.
 func (d *Datastore) mergeACLsLocked(node datatype.NodeID, acls []dsdef.DatastoreACLEntryStruct) error {
 	if len(acls) > MaxACLs {
 		return fmt.Errorf("%w: node %d lists %d ACL entries", ErrNoMemory, node, len(acls))

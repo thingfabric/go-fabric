@@ -140,7 +140,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 		t.Fatalf("MaxNetworks written: %v, want UNSUPPORTED_WRITE", err)
 	}
 	// A refusal the definition does not judge is still the server's
-	// "read-only" (G2-10): UNSUPPORTED_WRITE, never FAILURE.
+	// "read-only": UNSUPPORTED_WRITE, never FAILURE.
 	if got := specserver.StatusOf(refusedWrite(errors.New("core: read-only"), nil)); got != contract.StatusUnsupportedWrite {
 		t.Fatalf("an unjudged refusal answers %v, want UNSUPPORTED_WRITE", got)
 	}

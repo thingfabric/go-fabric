@@ -51,8 +51,7 @@ func (s *memScenesStore) fabricsIn(t *testing.T, key SourceKey) []datatype.Fabri
 // two ways in: a scene table persisted but not yet loaded by any dispatch,
 // and a table loaded in memory with no store attached any more. In both
 // the removed fabric's scenes go and the other fabric's stay, so a later
-// fabric that is given the same index does not inherit them
-// (R2-P5-tmut-18).
+// fabric that is given the same index does not inherit them.
 func TestForgetFabricScenesReachesEveryTable(t *testing.T) {
 	t.Parallel()
 	seeded := func(t *testing.T) (*memScenesStore, SourceKey) {

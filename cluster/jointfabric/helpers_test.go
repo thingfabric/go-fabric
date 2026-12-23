@@ -265,7 +265,7 @@ func adminFixtureOf(t *testing.T, cfg AdministratorConfig, anchored bool) *admin
 	}
 	if cfg.TrustAnchors == nil && anchored {
 		// The fixture's fabric is self-minted: its vendor id is anchored
-		// at its own root, an explicit opt-in (owner decision 190).
+		// at its own root, an explicit opt-in.
 		cfg.TrustAnchors = jcm.SelfAnchored
 	}
 	a, err := NewAdministrator(cfg)

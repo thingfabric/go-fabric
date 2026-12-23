@@ -295,10 +295,10 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 			t.Errorf("ServerList[%d]=0x%04X, want 0x%04X", i, id, want[i])
 		}
 	}
-	// Bug-K guard: the static 0xDEAD entry must not leak through when
-	// a provider is set. Re-derivation per read is the matter.js
-	// contract — drift between mounted set and advertised list is
-	// rejected by Apple's HAP mapper as schematic inconsistency.
+	// Guard: the static 0xDEAD entry must not leak through when a provider
+	// is set. Re-derivation per read is the matter.js contract — drift
+	// between mounted set and advertised list is rejected by Apple's HAP
+	// mapper as schematic inconsistency.
 	for _, id := range got {
 		if id == 0xDEAD {
 			t.Error("static ServerList leaked through provider — Bug K regression")
@@ -506,12 +506,12 @@ func TestDescriptorDataVersionAdvancesOncePerChange(t *testing.T) {
 }
 
 // TestDescriptorDataVersionFollowsTagList pins the TagList half of the
-// content-derived DataVersion (review II, W3-clucore-12): stable across
-// reads of an unchanged TagList, advancing when the feature is selected,
-// when a tag is added and when a listed tag's label is replaced — and not
-// when AddTags changes nothing. Every list the server serves is reportable;
-// TagList only with the feature, since an attribute the server does not
-// answer counts as changed on every notification.
+// content-derived DataVersion: stable across reads of an unchanged TagList,
+// advancing when the feature is selected, when a tag is added and when a
+// listed tag's label is replaced — and not when AddTags changes nothing.
+// Every list the server serves is reportable; TagList only with the
+// feature, since an attribute the server does not answer counts as changed
+// on every notification.
 func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)

@@ -119,7 +119,7 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 // the context every callback of the registry's subscriptions gets
 // ([SubscribeRequest].Updated and its siblings, ReportStarted), and the
 // one a role hands its observers of incoming traffic and of its own
-// lifecycle (concept v15 §D, decision A6).
+// lifecycle.
 func (r *Subscriptions) BaseContext() context.Context {
 	if r == nil || r.values == nil {
 		return context.Background()
@@ -198,7 +198,7 @@ func (r *Subscriptions) addActive(s *Subscription) {
 // where neither a report nor a timeout reaches it; connectedhomeip arms a
 // liveness timer per subscription, so one that loses its id to a newer one
 // still ends (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at
-// once rather than at its own timeout (review II, R2-P6-fsm-2105).
+// once rather than at its own timeout.
 func (r *Subscriptions) addPeer(s *Subscription) {
 	id := s.ID()
 	r.mu.Lock()
@@ -491,7 +491,7 @@ func (s *Subscription) isClosedNow() bool {
 // subscription's loop ended. The peer is told nothing: it learns from the
 // InvalidSubscription its next report gets. It is idempotent.
 //
-//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.isClosed {

@@ -66,13 +66,13 @@ func TestSecureSessionClosedWhenItsCounterNearsExhaustion(t *testing.T) {
 	}
 }
 
-// TestRolloverCloseFlushesTheSessionsSubscriptions (review II,
-// R2-P2-dr-req-07): the close of a session whose counter nears exhaustion
-// first reports what the session's subscriptions owe, as matter.js's
-// #scheduleRolloverClose runs `closeSubscriptions(true)` — a flush through
-// the session — before the session closes
-// (packages/protocol/src/session/NodeSession.ts:476-482, :383-395 at
-// effbe2151). A subscription of another session is not flushed.
+// TestRolloverCloseFlushesTheSessionsSubscriptions: the close of a session
+// whose counter nears exhaustion first reports what the session's
+// subscriptions owe, as matter.js's #scheduleRolloverClose runs
+// `closeSubscriptions(true)` — a flush through the session — before the
+// session closes (packages/protocol/src/session/NodeSession.ts:476-482,
+// :383-395 at effbe2151). A subscription of another session is not
+// flushed.
 func TestRolloverCloseFlushesTheSessionsSubscriptions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 
 // TestWriteFormLeavesOutEveryFabricIndex: the write form of an entry has
 // no field 254 in any structure, nested ones included; a list element and
-// every other field stay (review #105).
+// every other field stay.
 func TestWriteFormLeavesOutEveryFabricIndex(t *testing.T) {
 	t.Parallel()
 	entry := encodeFunc(func(enc *tlv.Encoder, tag tlv.Tag) {

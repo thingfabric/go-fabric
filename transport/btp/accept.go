@@ -51,28 +51,26 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 //     started the session — when it ends is disconnected, a silent one
 //     included. Ahead of matter.js, whose accept handler starts no timer
 //     (BlenoBleServer.ts:202-206; its timer starts at the handshake request, :271), so a central that never writes holds the
-//     connection; review II, R2-P1-req-07, owner decision 31.
+//     connection;
 //   - A C1 write of a handshake request (a 9-byte value starting 0x65 0x6C)
 //     is kept (:269-277); the central must subscribe C2 before the timer
 //     the accept started ends, or the connection is dropped (:160-162,
 //     :433-436; BleConsts.ts:59). A request does not start the timer
 //     again, so a central that repeats it does not extend the bound, and
 //     one written on an open session, which matter.js keeps (its TODO at
-//     BlenoBleServer.ts:277), changes nothing (review II, R2-P6-fsm-0205,
-//     R2-P6-fsm-0206). Any other C1 write feeds the session; one without a
-//     session is refused (:278-288).
+//     BlenoBleServer.ts:277), changes nothing. Any other C1 write feeds the
+//     session; one without a session is refused (:278-288).
 //   - The C2 subscription starts the session from the kept request, its
 //     segment size bounded by the ATT_MTU less the 3-byte ATT header
 //     (:301-347) — refused before a handshake request and while a
 //     session runs (:302-309). The session's handshake response and
 //     every later packet go out as indications, each complete once the
 //     central confirmed it (:318-324, :349-356). The accept timer also
-//     drops a central that never confirms the handshake response (review
-//     II, R2-P6-fsm-0204); a C1 write that arrives while the response
-//     waits, waits for the session.
-//     A kept request that states a window of 0 starts no session and
-//     drops the connection — connectedhomeip's rule, not matter.js's
-//     ([NewPeripheral]).
+//     drops a central that never confirms the handshake response; a C1
+//     write that arrives while the response waits, waits for the
+//     session. A kept request that states a window of 0 starts no
+//     session and drops the connection — connectedhomeip's rule, not
+//     matter.js's ([NewPeripheral]).
 //   - open receives the connection once the session is established, before
 //     any of its messages, and returns the receiver of every reassembled
 //     Matter message, in order (:330-336); nil drops them. The central's
@@ -330,7 +328,7 @@ func (s *gattServer) end(reason CloseReason, last gattPhase) bool {
 		}
 	}
 	// After a Disconnect that failed the link is still up, and nothing else
-	// would end an indication's wait (R2-C2-fsm-0205).
+	// would end an indication's wait.
 	s.cancel()
 	if session != nil {
 		_ = session.Close()

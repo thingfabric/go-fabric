@@ -71,13 +71,13 @@ func behindNode(t *testing.T, keys ...string) (*node.Node, *failingLabelReads, *
 	return n, labels, eps, lights
 }
 
-// TestFailedReassemblyKeepsRemovedDevicesBound (decision 722): a batch
-// whose reassembly fails leaves the topology before on the wire, so a
-// device it removed is still served — and must still be bound to the node
-// and keep what is stored for it until a reassembly takes its endpoint
-// off the wire. Measured at b89d1b774 before the fix: the removed device
-// was unbound (EndpointNumber false) while still served, and a forgotten
-// key's endpoint record was erased while still served.
+// TestFailedReassemblyKeepsRemovedDevicesBound: a batch whose reassembly
+// fails leaves the topology before on the wire, so a device it removed is
+// still served — and must still be bound to the node and keep what is
+// stored for it until a reassembly takes its endpoint off the wire.
+// Measured at b89d1b774 before the fix: the removed device was unbound
+// (EndpointNumber false) while still served, and a forgotten key's
+// endpoint record was erased while still served.
 func TestFailedReassemblyKeepsRemovedDevicesBound(t *testing.T) {
 	ctx := t.Context()
 	n, labels, eps, lights := behindNode(t, "a", "b", "c")
@@ -138,11 +138,11 @@ func reassemblyErr(t *testing.T, err error) *node.BatchError {
 	return be
 }
 
-// TestFailedReassemblyIsRedoneByTheNextBatch (issue #633, decision 718): a
-// store that fails one reassembly's read fails the batch with its error
-// and leaves the topology before on the wire; the next batch, an empty
-// one, reassembles and serves the set. A failure repeated is returned by
-// that empty batch too, and the one after it heals.
+// TestFailedReassemblyIsRedoneByTheNextBatch (issue #633): a store that
+// fails one reassembly's read fails the batch with its error and leaves
+// the topology before on the wire; the next batch, an empty one,
+// reassembles and serves the set. A failure repeated is returned by that
+// empty batch too, and the one after it heals.
 func TestFailedReassemblyIsRedoneByTheNextBatch(t *testing.T) {
 	for _, repeats := range []int32{1, 2} {
 		t.Run(map[int32]string{1: "once", 2: "twice"}[repeats], func(t *testing.T) {
@@ -186,9 +186,9 @@ func TestFailedReassemblyIsRedoneByTheNextBatch(t *testing.T) {
 	}
 }
 
-// TestConcurrentEmptyBatchesReassembleOnce (decision 718): two empty
-// batches that both find the topology behind reassemble once — the second
-// judges again under the reassembly's lock and finds it healed.
+// TestConcurrentEmptyBatchesReassembleOnce: two empty batches that both
+// find the topology behind reassemble once — the second judges again
+// under the reassembly's lock and finds it healed.
 func TestConcurrentEmptyBatchesReassembleOnce(t *testing.T) {
 	ctx := t.Context()
 	n, labels, _, _ := behindNode(t, "a")
@@ -223,9 +223,9 @@ func TestConcurrentEmptyBatchesReassembleOnce(t *testing.T) {
 	}
 }
 
-// TestRetirePartitionRedoesAFailedReassembly (decision 718, 722):
-// RetirePartition's reassembly heals a failed one and runs the unbinding
-// the failed batch left.
+// TestRetirePartitionRedoesAFailedReassembly: RetirePartition's
+// reassembly heals a failed one and runs the unbinding the failed batch
+// left.
 func TestRetirePartitionRedoesAFailedReassembly(t *testing.T) {
 	ctx := t.Context()
 	n, labels, _, lights := behindNode(t, "a", "b")
@@ -260,9 +260,8 @@ func TestRetirePartitionRedoesAFailedReassembly(t *testing.T) {
 	}
 }
 
-// TestStopUnbindsWhatAFailedBatchLeft (decision 722): a device a batch
-// whose reassembly failed removed is unbound at Stop, as every held one
-// is.
+// TestStopUnbindsWhatAFailedBatchLeft: a device a batch whose
+// reassembly failed removed is unbound at Stop, as every held one is.
 func TestStopUnbindsWhatAFailedBatchLeft(t *testing.T) {
 	ctx := t.Context()
 	// b stays, so the snapshot reads a label and fails.

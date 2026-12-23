@@ -40,7 +40,7 @@ type colorControlFixture struct {
 
 // canonicalColorRequest is what commandFieldsReader hands the server: every
 // ColorControl request decodes through the generated definition into its
-// generated request struct (gate 1, G1-2).
+// generated request struct.
 func canonicalColorRequest(t *testing.T, got any) spec.Encodable {
 	t.Helper()
 	if v, ok := got.(spec.Encodable); ok {

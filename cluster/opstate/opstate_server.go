@@ -170,7 +170,7 @@ const (
 // [specserver.ErrInvalidValue] — the OperationalStateLabel conformance
 // "OperationalStateID >= 128 & OperationalStateID <= 191" (matter.js
 // operational-state.element.ts:94-97 at effbe2151), where it was dropped
-// silently (R2-P6-par-1567).
+// silently.
 type StateEntry struct {
 	ID    State
 	Label string
@@ -421,8 +421,8 @@ func rvcdefErrorState(e ErrorState) rvcdef.ErrorStateStruct {
 
 // ovenGenerated builds the OvenCavityOperationalState values from its generated definition
 // (cluster/spec/ovencavityoperationalstate): the state list and the error
-// state are OperationalState's types, which the derivation does not change
-// (#103); the response and the events are its own.
+// state are OperationalState's types, which the derivation does not change; the response
+// and the events are its own.
 var ovenGenerated = generated{
 	errorState: opGenerated.errorState,
 	stateList:  opGenerated.stateList,
@@ -550,7 +550,7 @@ var (
 // MatterClose implements [contract.Lifecycle]: it disarms the
 // CountdownTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
-// the server go (R2-P6-conc-1506).
+// the server go.
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.quiet.Stop()
 	return nil
@@ -949,8 +949,7 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // while the server is not in the topology (no endpoint or no emitter) is
 // [specserver.ErrNotMounted]. It is the one emit path:
 // [Server.EmitOperationCompletion] and [Server.SetOperationalError] go
-// through it (review finding #149), the setter dropping the event it
-// cannot emit yet.
+// through it, the setter dropping the event it cannot emit yet.
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) and the
 // event emitter gets the entered context. The call is not abortable.

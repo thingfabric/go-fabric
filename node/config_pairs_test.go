@@ -15,11 +15,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestConfigRefusesPairsOneOfWhichWouldBeDropped (R2-P5-apinode-17,
-// R2-P5-apispec-12): Validate refuses a host Advertiser beside a Network.MDNS
-// that only the node's own advertiser reads, a deprecated Config limit that
-// differs from its Limits field, and an advertised device name over 32
-// bytes (decision 26).
+// TestConfigRefusesPairsOneOfWhichWouldBeDropped: Validate refuses a host
+// Advertiser beside a Network.MDNS that only the node's own advertiser reads,
+// a deprecated Config limit that differs from its Limits field, and an
+// advertised device name over 32 bytes.
 func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 	t.Parallel()
 	base := func() node.Config {
@@ -41,8 +40,7 @@ func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 		{"ProductDescription.Name of 32 bytes", func(c *node.Config) { c.ProductDescription.Name = strings.Repeat("n", 32) }, false},
 		{"ProductDescription.Name of 33 bytes", func(c *node.Config) { c.ProductDescription.Name = strings.Repeat("n", 33) }, true},
 		{"NodeLabel standing in, 33 bytes", func(c *node.Config) { c.BasicInformation.NodeLabel = strings.Repeat("l", 33) }, true},
-		// The NodeLabel's own constraint refuses it behind a Name too
-		// (review II, R2-P6-api-2407).
+		// The NodeLabel's own constraint refuses it behind a Name too.
 		{"a long NodeLabel behind a Name", func(c *node.Config) {
 			c.ProductDescription.Name = "short"
 			c.BasicInformation.NodeLabel = strings.Repeat("l", 33)

@@ -3,13 +3,13 @@
 
 package main
 
-// The host ports of the Joint Fabric servers (brief 26-D): the
-// Datastore's sync to the member nodes and its persistence, the
-// Administrator's ICAC CSR and its reach back to the commissioner that
-// announces itself. cluster/jointfabric names each by alias. The module
-// holds the tables, the refresh, the commands' rules and the trust
-// verification; the host's admin application reaches the nodes and holds
-// the administrator key.
+// The host ports of the Joint Fabric servers: the Datastore's sync to
+// the member nodes and its persistence, the Administrator's ICAC CSR and
+// its reach back to the commissioner that announces itself.
+// cluster/jointfabric names each by alias. The module holds the tables,
+// the refresh, the commands' rules and the trust verification; the
+// host's admin application reaches the nodes and holds the administrator
+// key.
 var jointFabricPorts = map[string]portSet{
 	"JointFabricDatastore": {ports: []portDecl{{
 		name: "DatastoreSync",
@@ -117,8 +117,8 @@ var jointFabricPorts = map[string]portSet{
 			"joint commissioning: the root of vendorID whose subject key id is",
 			"subjectKeyID. ctx is the verification's; an error, or no port, fails",
 			"the verification closed and the joint commissioning answers",
-			"VendorIDVerificationFailed (jointfabric.AdministratorConfig.TrustAnchors,",
-			"owner decisions 190 and 235). jcm.SelfAnchored, the commissioner's",
+			"VendorIDVerificationFailed (jointfabric.AdministratorConfig.TrustAnchors).",
+			"jcm.SelfAnchored, the commissioner's",
 			"own RCAC, verifies nothing about the vendor: a host that opts into",
 			"it, for tests or a self-minted fabric, implements this port by",
 			"calling it with the ctx it is given.",

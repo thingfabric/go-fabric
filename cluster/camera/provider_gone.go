@@ -21,8 +21,8 @@ import (
 // port's. ended is the number of the pair's sessions it ended and removed
 // — a session the host removed meanwhile is neither ended nor counted; 0
 // when ran is false or the pair held none, and a caller that reports the
-// end, as the node's log does, reports it only for ended > 0 (review II,
-// R5-doc-5304). No End command is sent: the peer is not reachable. It is
+// end, as the node's log does, reports it only for ended > 0. No End
+// command is sent: the peer is not reachable. It is
 // [Provider.MatterDropFabric] narrowed to the pair, and like it runs under
 // the provider's command serialisation, so it waits for a command in
 // flight and its port call — unless ctx ends first: then, as when ctx
@@ -34,18 +34,17 @@ import (
 // ends nothing and EndLostPeer reports ran false. A loss proven before the
 // wait may be over by the time a command in flight lets EndLostPeer run —
 // the peer establishes a new session meanwhile — and only a check under
-// the serialisation sees that (#590 item 2, owner decision 632). A nil
-// gone ends unconditionally: the call itself is the evidence. gone runs
-// with the serialisation held; it must not call back into the provider.
+// the serialisation sees that (#590 item 2). A nil gone ends
+// unconditionally: the call itself is the evidence. gone runs with the
+// serialisation held; it must not call back into the provider.
 //
 // A node calls it when it has proven the requestor lost — an exchange the
 // node opened went unanswered — with gone reporting that it holds no
-// session with the peer in either of its stacks (#590 item 2, owner
-// decisions 611, 612, 632); a host that runs the server outside a node may
-// call it on its own evidence. It is not the media plane's verdict: a
-// viewer idle on Matter keeps its sessions, and the host ends a session
-// whose peer connection failed with [Provider.RemoveSession] or
-// [Provider.End].
+// session with the peer in either of its stacks (#590 item 2); a host that
+// runs the server outside a node may call it on its own evidence. It is
+// not the media plane's verdict: a viewer idle on Matter keeps its
+// sessions, and the host ends a session whose peer connection failed with
+// [Provider.RemoveSession] or [Provider.End].
 func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, reason wpdef.WebRTCEndReasonEnum, gone func() bool) (ended int, ran bool, err error) {
 	ctx, tell := holdOp(ctx)
 	defer tell() // after op's release: see holdOp
@@ -68,8 +67,7 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricI
 	for _, id := range ids {
 		// The host's RemoveSession takes no op: an id it removed since the
 		// snapshot — or removed and registered again for another
-		// requestor — is neither ended again nor counted (P10-err-6603,
-		// P10S-err-7404).
+		// requestor — is neither ended again nor counted.
 		p.mu.Lock()
 		held := slices.ContainsFunc(p.sessions, func(s wpdef.WebRTCSessionStruct) bool {
 			return s.Id == id && s.FabricIndex == fabricIndex && s.PeerNodeId == peerNodeID
@@ -85,7 +83,7 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricI
 		if err != nil {
 			errs = append(errs, err)
 		}
-		if removed && err == nil { // a refused table kept the session (P10S-err-7404)
+		if removed && err == nil { // a refused table kept the session
 			ended++
 		}
 	}

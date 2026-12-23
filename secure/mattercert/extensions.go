@@ -230,10 +230,10 @@ func (e Extensions) missing() error {
 // --- TLV ---
 
 // decodeExtensions reads the members of the extensions list d has just entered,
-// each at its own type and, but for a future one, at most once
-// (R2-P6-wire-0103); a member with another tag is passed over. Mirrors
-// matter.js's list, which keeps the order and refuses a member given twice
-// (packages/types/src/tlv/TlvObject.ts:230-232 at effbe2151).
+// each at its own type and, but for a future one, at most once; a member with
+// another tag is passed over. Mirrors matter.js's list, which keeps the order
+// and refuses a member given twice (packages/types/src/tlv/TlvObject.ts:230-232
+// at effbe2151).
 func decodeExtensions(d *tlv.Decoder) (Extensions, error) {
 	var ext Extensions
 	for {

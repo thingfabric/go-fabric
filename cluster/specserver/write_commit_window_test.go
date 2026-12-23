@@ -31,11 +31,10 @@ func (k *gateSink) MatterWriteAttribute(_ context.Context, _ datatype.AttributeI
 	return nil
 }
 
-// TestOverlappingWritesLeaveNoCommitOpen (review II, Fable read 5b-write
-// R1): two controller writes of one server that start together, whichever
-// is released first, each advance the version once, and the server's
-// commit window is closed after them: three host Sets advance it three
-// times.
+// TestOverlappingWritesLeaveNoCommitOpen: two controller writes of one
+// server that start together, whichever is released first, each advance
+// the version once, and the server's commit window is closed after them:
+// three host Sets advance it three times.
 func TestOverlappingWritesLeaveNoCommitOpen(t *testing.T) {
 	t.Parallel()
 	for _, order := range [][2]uint64{{1000, 2000}, {2000, 1000}} {
@@ -173,9 +172,9 @@ func within(t *testing.T, name string, fn func()) {
 	}
 }
 
-// TestListenerWritingTheServerCompletes (Fable read 5b-write S1): a change
-// listener that writes the server again, with no ctx of the write it heard,
-// completes — the listeners are told after the window is released.
+// TestListenerWritingTheServerCompletes: a change listener that writes the
+// server again, with no ctx of the write it heard, completes — the
+// listeners are told after the window is released.
 func TestListenerWritingTheServerCompletes(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
@@ -202,9 +201,9 @@ func TestListenerWritingTheServerCompletes(t *testing.T) {
 	}
 }
 
-// TestCrossServerWritesJoin (Fable read 5b-write S2): A's Sink writes B and
-// B's Sink writes A, each with the ctx it was handed — the write of A
-// inside B's Sink joins A's open commit, and every write completes.
+// TestCrossServerWritesJoin: A's Sink writes B and B's Sink writes A, each
+// with the ctx it was handed — the write of A inside B's Sink joins A's
+// open commit, and every write completes.
 func TestCrossServerWritesJoin(t *testing.T) {
 	t.Parallel()
 	ka, kb := &funcSink{}, &funcSink{}
@@ -237,10 +236,10 @@ func TestCrossServerWritesJoin(t *testing.T) {
 	}
 }
 
-// TestCrossServerWritesDoNotDeadlock (Fable read 5b-write S2): two
-// servers whose Sinks write each other, written at once from two
-// goroutines, each Sink waiting for the other's to start: the second wait
-// that would close the cycle is refused, and both writes return.
+// TestCrossServerWritesDoNotDeadlock: two servers whose Sinks write each
+// other, written at once from two goroutines, each Sink waiting for the
+// other's to start: the second wait that would close the cycle is
+// refused, and both writes return.
 func TestCrossServerWritesDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	ka, kb := &funcSink{}, &funcSink{}
@@ -279,11 +278,11 @@ func TestCrossServerWritesDoNotDeadlock(t *testing.T) {
 	}
 }
 
-// TestWindowWaitRules (Fable read 5b-write S3, S4, S5): inside a synctest
-// bubble, with a first write held in its Sink — a write whose ctx was kept
-// from an earlier, finished write waits for the window instead of joining;
-// a second write of the value the first stores announces nothing once it
-// enters; and a waiting write ends with its ctx.
+// TestWindowWaitRules: inside a synctest bubble, with a first write held
+// in its Sink — a write whose ctx was kept from an earlier, finished write
+// waits for the window instead of joining; a second write of the value the
+// first stores announces nothing once it enters; and a waiting write ends
+// with its ctx.
 func TestWindowWaitRules(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -350,11 +349,11 @@ func TestWindowWaitRules(t *testing.T) {
 	})
 }
 
-// TestSecondWriteOfTheSameValueAnnouncesNothing (Fable read 5b-write S4):
-// a write of the value another write is storing waits for the window and
-// then finds the value held: its Sink is not called, it names nothing and
-// advances nothing (matter.js notes no field whose value is equal,
-// Datasource.ts:1692-1697 at effbe2151).
+// TestSecondWriteOfTheSameValueAnnouncesNothing: a write of the value
+// another write is storing waits for the window and then finds the value
+// held: its Sink is not called, it names nothing and advances nothing
+// (matter.js notes no field whose value is equal, Datasource.ts:1692-1697
+// at effbe2151).
 func TestSecondWriteOfTheSameValueAnnouncesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

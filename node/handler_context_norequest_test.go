@@ -23,8 +23,7 @@ import (
 // TestNodeHandlerContextReachesNoRequestAttributeChange: a change no
 // request caused — the scene invalidation an OnOff command's change makes
 // through the scenes port, a module seam without a context — reaches the
-// host's OnAttributeChanged with the HandlerContext values, the run's
-// (concept v15 §D row 2; review #811 MEDIUM-1).
+// host's OnAttributeChanged with the HandlerContext values, the run's.
 func TestNodeHandlerContextReachesNoRequestAttributeChange(t *testing.T) {
 	_, p, _, _, ep := hookedLamp(t, stamped)
 	ctx := parityCtx(t)
@@ -70,8 +69,7 @@ func TestNodeHandlerContextReachesNoRequestAttributeChange(t *testing.T) {
 
 // TestNodeHandlerContextReachesNoRequestEvent: the AccessControlEntryChanged
 // event AddNOC's admin entry raises through a module seam without a
-// context reaches the host's OnEvent with the HandlerContext values
-// (concept v15 §D row 2; review #811 MEDIUM-1).
+// context reaches the host's OnEvent with the HandlerContext values.
 func TestNodeHandlerContextReachesNoRequestEvent(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

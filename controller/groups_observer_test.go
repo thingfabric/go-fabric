@@ -14,12 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestSetGroupKeyObserverClosesTheController (review II, R2-P6-conc-2301,
-// N-rw3ctl-1): a groupcast observer the host registered on Groups() runs
-// inside SetGroupKey's Reload. When it closes the controller and then calls
-// a gated accessor, Close and the accessor return, and so does SetGroupKey.
-// Before, SetGroupKey held the closed gate's read lock across Reload, so
-// Close waited for the write lock behind the observer that waited for it.
+// TestSetGroupKeyObserverClosesTheController: a groupcast observer the host
+// registered on Groups() runs inside SetGroupKey's Reload. When it closes
+// the controller and then calls a gated accessor, Close and the accessor
+// return, and so does SetGroupKey. Before, SetGroupKey held the closed
+// gate's read lock across Reload, so Close waited for the write lock behind
+// the observer that waited for it.
 func TestSetGroupKeyObserverClosesTheController(t *testing.T) {
 	t.Parallel()
 	_, _, c := siteController(t, fabrictest.Topology{}, nil)

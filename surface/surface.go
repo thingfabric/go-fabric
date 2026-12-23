@@ -402,8 +402,7 @@ func diffEndpoint(out []Change, a, b Endpoint) []Change {
 	// The DeviceTypeList is an ordered list a controller reads as it is
 	// served ([Endpoint.Digest] sees its order): an id whose entries'
 	// revisions differ is a revision change, one whose entries only moved
-	// a position change, so a list that differs always names a Change
-	// (review II, R2-P6-api-1362).
+	// a position change, so a list that differs always names a Change.
 	dtA := deviceTypesByID(a.DeviceTypes)
 	dtB := deviceTypesByID(b.DeviceTypes)
 	for _, id := range unionKeys(dtA, dtB) {

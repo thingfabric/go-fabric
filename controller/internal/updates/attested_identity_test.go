@@ -15,8 +15,8 @@ import (
 )
 
 // TestNoteAttestedIdentity: a query whose ids are not the node's attested
-// ones is one Warn line with both pairs (review II decision 105); matching
-// or unknown attested ids log nothing.
+// ones is one Warn line with both pairs; matching or unknown attested ids
+// log nothing.
 func TestNoteAttestedIdentity(t *testing.T) {
 	t.Parallel()
 	u16 := func(v uint16) *uint16 { return &v }

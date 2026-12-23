@@ -30,10 +30,10 @@ func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex datatype.F
 	return s.restartStore.GetIdentity(ctx, fabricIndex)
 }
 
-// TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt is R2-P2-dr-noc-02:
-// a vendor id written while an UpdateNOC runs — after it read the fabric
-// row, before its write — is the fabric's once the update commits. The
-// update writes what it changes only, not the vendor id it read.
+// TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt: a vendor id
+// written while an UpdateNOC runs — after it read the fabric row, before
+// its write — is the fabric's once the update commits. The update writes
+// what it changes only, not the vendor id it read.
 func TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {

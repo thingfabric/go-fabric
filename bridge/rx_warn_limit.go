@@ -21,8 +21,8 @@ const rxWarnInterval = time.Minute
 // datagram before any authentication — a header that does not parse, a
 // PASE message during the lockout — so a sender on the link cannot turn
 // its datagram rate into the host's log rate, as [sessionMissBurst] does
-// for the session-id misses (review II, R2-C2-bound-0303). Its keys are
-// the events' constant names, so the table holds a handful of entries.
+// for the session-id misses. Its keys are the events' constant names, so
+// the table holds a handful of entries.
 type rxWarnLimiter struct {
 	mu    sync.Mutex
 	slots map[string]*rxWarnSlot

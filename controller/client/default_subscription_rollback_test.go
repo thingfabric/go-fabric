@@ -12,12 +12,12 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 )
 
-// TestSetDefaultSubscriptionFailedInitialReadReplacesNothing
-// (R2-P5-apinode-15): on a started, newly commissioned node the change runs
-// the initial read first; when that read fails the call returns its error
-// and the request is not replaced — the settings, the stored ones and the
-// cache's filter keep the previous request. Before, the new request stayed
-// set and stored with the cache still on the old filter.
+// TestSetDefaultSubscriptionFailedInitialReadReplacesNothing: on a started,
+// newly commissioned node the change runs the initial read first; when that
+// read fails the call returns its error and the request is not replaced —
+// the settings, the stored ones and the cache's filter keep the previous
+// request. Before, the new request stayed set and stored with the cache
+// still on the old filter.
 func TestSetDefaultSubscriptionFailedInitialReadReplacesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

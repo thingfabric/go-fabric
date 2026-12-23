@@ -173,13 +173,13 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 	}
 }
 
-// TestRetainedForgetAfterAddsKeepsParentNumber (#668, review M1): a host
-// that applies its declaration's Adds first and then forgets what Retained
-// lists keeps the number of a parent it re-added with fewer parts. The
-// Add of X releases the reservation of X's whole tree — no
-// endpoint_number_reserved row remains for any of its keys — so the
-// Forget of the dropped part X/p2 erases p2 alone. A part key served by
-// another partition's endpoint is not listed.
+// TestRetainedForgetAfterAddsKeepsParentNumber (#668): a host that applies
+// its declaration's Adds first and then forgets what Retained lists keeps
+// the number of a parent it re-added with fewer parts. The Add of X
+// releases the reservation of X's whole tree — no endpoint_number_reserved
+// row remains for any of its keys — so the Forget of the dropped part X/p2
+// erases p2 alone. A part key served by another partition's endpoint is
+// not listed.
 func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
 	ctx := t.Context()
 	eps := epmem.New()

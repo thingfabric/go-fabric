@@ -81,11 +81,10 @@ func p10DataVersion(t *testing.T, n *Node, key string) datatype.DataVersion {
 	return 0
 }
 
-// TestRefusedReassemblyKeepsTheServedInstance (review II, P10F-fsm-6405,
-// decision 765): a reassembly the bridge refuses after the node's
-// snapshot was assembled changes no node state. Snapshot 2 drops key k
-// and is refused; snapshot 3 serves k again, and k — served throughout —
-// keeps its instance and so its DataVersion.
+// TestRefusedReassemblyKeepsTheServedInstance: a reassembly the bridge
+// refuses after the node's snapshot was assembled changes no node state.
+// Snapshot 2 drops key k and is refused; snapshot 3 serves k again, and
+// k — served throughout — keeps its instance and so its DataVersion.
 func TestRefusedReassemblyKeepsTheServedInstance(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -134,7 +133,7 @@ func TestRefusedReassemblyKeepsTheServedInstance(t *testing.T) {
 // TestApplyStagedLeavesAMismatchUnlessSettled: after a reassembly
 // returned, a stage for another topology is left for the snapshotter's
 // hook — a concurrent Bridge().Reassemble may have staged it — and only
-// the settled hook drops it (P10F-fsm-6405, the hook after Reassemble).
+// the settled hook drops it.
 func TestApplyStagedLeavesAMismatchUnlessSettled(t *testing.T) {
 	served, other := &endpoint.Topology{}, &endpoint.Topology{}
 	inst := map[string]*servedInstance{"k": {}}

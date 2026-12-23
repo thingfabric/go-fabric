@@ -114,8 +114,7 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 		// endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
 		// applicationDeviceTypeIdsOf returns a Set, tallied at :699-703, at
-		// effbe2151), and in what the endpoint is judged against (review II,
-		// R2-P6-par-0660).
+		// effbe2151), and in what the endpoint is judged against.
 		if dt, ok := p.l.m.deviceTypes[id]; ok && !listed[id] {
 			listed[id] = true
 			r.deviceTypes = append(r.deviceTypes, dt)
@@ -407,10 +406,9 @@ type dtScopeConditions struct {
 	nodeConditions map[string]bool
 	// unknownNodeConditions are the network-interface conditions the scope
 	// cannot answer yet: a NetworkCommissioning server's FeatureMap has not
-	// arrived, and no other server establishes them (review II,
-	// R2-P6-err-0661). A conformance naming one is left conditional, as a
-	// requirement nested in a cluster whose FeatureMap is unknown is
-	// ([ClusterShape]).
+	// arrived, and no other server establishes them. A conformance naming
+	// one is left conditional, as a requirement nested in a cluster whose
+	// FeatureMap is unknown is ([ClusterShape]).
 	unknownNodeConditions map[string]bool
 	underived             map[datatype.EndpointNumber]map[string]bool
 	assertions            map[datatype.EndpointNumber][]dtAssertion

@@ -272,7 +272,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		}
 	}
 	// The limits are given at construction and judged there: one outside
-	// its range fails New (review II, R4-api-4157).
+	// its range fails New.
 	r.AccessControl, err = mattercore.NewAccessControl(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl(), Logger: d.logger})
 	if err != nil {
 		return nil, fmt.Errorf("access control: %w", err)
@@ -554,9 +554,8 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 	}
 	// A store that fails the read fails the build, and New with it: an
 	// empty list served in the stored one's place would be stored over
-	// it by a controller's read-modify-write (review II,
-	// R2-P6-store-2403). A value that does not decode is logged and
-	// served as none.
+	// it by a controller's read-modify-write. A value that does not decode
+	// is logged and served as none.
 	var labels []userlabeldef.LabelStruct
 	v, ok, err := st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
@@ -606,7 +605,7 @@ func buildAggregatorClusters(ctx context.Context, st Settings, logger *slog.Logg
 	}
 	// The host's servers, and the CommissionerControl the node mounts,
 	// under the root's rule: a cluster the Aggregator serves already is
-	// refused (review II, R2-P6-api-2408).
+	// refused.
 	servers, err := withHostServers([]contract.ClusterServer{identify, descriptor, fixedLabel, userLabel}, extra, "Aggregator", "Config.AggregatorServers")
 	if err != nil {
 		return nil, err
@@ -657,8 +656,7 @@ func clusterIDsOf(servers []contract.ClusterServer) func(context.Context) []data
 // heapSampleAge is how long one reading of the Go heap answers the
 // SoftwareDiagnostics heap attributes: runtime.ReadMemStats stops the
 // world, and a peer that may read the root would otherwise stop it once
-// per attribute it reads, at its own request rate (review II,
-// R2-P6-bound-2453).
+// per attribute it reads, at its own request rate.
 const heapSampleAge = time.Second
 
 // runtimeHeap reports the Go heap (root_optional.go:115-136 at b4ea1f96^),
@@ -879,13 +877,11 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole
 // construction (wiring.go:182-196 at b4ea1f96^): a fresh fail-safe context
 // starts with OperationalCredentials' rollback of what an earlier one left
 // pending, before its arm is recorded, so an arm from a fabric whose
-// earlier rollback it lands arms nothing (review II, R2-P2-dr-noc-04).
-// CommissioningComplete commits the fabric row the fail-safe's NOC command
-// wrote, as its last store write (owner decision 36), after what a
-// participant must store before it. The expiry rolls OperationalCredentials
-// back, then the participants (failsafe.go).
-// The Go method set is this module's own; the name follows matter.js's
-// ServerNodeFailsafeContext, the node's subclass of FailsafeContext
+// earlier rollback it lands arms nothing. CommissioningComplete commits the fabric row
+// the fail-safe's NOC command wrote, as its last store write, after what a participant
+// must store before it. The expiry rolls OperationalCredentials back, then the
+// participants (failsafe.go). The Go method set is this module's own; the name follows
+// matter.js's ServerNodeFailsafeContext, the node's subclass of FailsafeContext
 // (packages/node/src/behaviors/general-commissioning/ServerNodeFailsafeContext.ts:16).
 type failSafeRole struct {
 	// ctl is the fail-safe's control, bound by NewGeneralCommissioning.
@@ -953,7 +949,7 @@ func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSaf
 // every row the store lists as pending, and the participants revert their
 // own state. So an AddNOC the expiry overtook before it re-stamped the
 // fail-safe — reported as the armed fabric, its row pending — is rolled
-// back all the same (review II, R2-P6-fsm-1024).
+// back all the same.
 func expiredFabric(e mattercore.FailSafeExpiry) datatype.FabricIndex {
 	if e.AddedFabric != 0 {
 		return e.AddedFabric

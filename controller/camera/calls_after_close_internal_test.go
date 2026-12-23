@@ -13,16 +13,15 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestCallsAfterCloseAreRefused (review II, R2-P1-cam-b-04,
-// R2-P6-api-2207): after Close every call that would act on the camera
-// through the detached service — Provider.ProvideOffer, Provider.EndSession,
-// Snapshot, StopSession, Capabilities, ReleaseStream, StopByKey and a
-// Session's Stop, ProvideAnswer and ProvideICECandidates — is refused with
-// ErrClosed and sends nothing. Before, a raw ProvideOffer opened a session
-// and registered it with the requestor after Close, one nothing would end,
-// StopSession sent an EndSession and announced its end to the observer of
-// the closed service, and the six later ones still reached the camera.
-// Release stays a no-op once Close ended its owner's sessions.
+// TestCallsAfterCloseAreRefused: after Close every call that would act on
+// the camera through the detached service — Provider.ProvideOffer,
+// Provider.EndSession, Snapshot, StopSession, Capabilities, ReleaseStream,
+// StopByKey and a Session's Stop, ProvideAnswer and ProvideICECandidates —
+// is refused with ErrClosed and sends nothing. Before, a raw ProvideOffer
+// opened a session and registered it with the requestor after Close, one
+// nothing would end, StopSession sent an EndSession and announced its end to
+// the observer of the closed service, and the six later ones still reached
+// the camera. Release stays a no-op once Close ended its owner's sessions.
 func TestCallsAfterCloseAreRefused(t *testing.T) {
 	t.Parallel()
 	x := newReuseFixture(t, 42, 43)

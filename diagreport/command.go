@@ -8,8 +8,7 @@ import "time"
 // CommandRecord is the body of a [KindCommand] report, recorded on the device
 // side: the Invokes and Writes one endpoint received, each with its
 // status and the layer that created it, the handler's run, the payload's
-// summary and whether the target attribute took the implied value
-// (notes/reads/2026-12-14-fact-composition-command-report.md §B, §E.4).
+// summary and whether the target attribute took the implied value.
 type CommandRecord struct {
 	// Trigger is why the report was cut: [TriggerOnDemand] or
 	// [TriggerHostFailure].
@@ -43,9 +42,9 @@ const (
 	TriggerHostFailure = "host-failure"
 )
 
-// The status origins of [CommandEntry] (fact note §B.1): the layer that
-// created the status. Matter refused = acl, path, timed, validation,
-// message; the device's own logic = server; the host = host.
+// The status origins of [CommandEntry]: the layer that created the
+// status. Matter refused = acl, path, timed, validation, message; the
+// device's own logic = server; the host = host.
 const (
 	OriginACL        = "acl"
 	OriginPath       = "path"
@@ -56,7 +55,7 @@ const (
 	OriginHost       = "host"
 )
 
-// The verdicts of [CommandEntry].Applied (fact note §E.4).
+// The verdicts of [CommandEntry].Applied.
 const (
 	// AppliedYes: the target attribute took the implied value within the
 	// window.

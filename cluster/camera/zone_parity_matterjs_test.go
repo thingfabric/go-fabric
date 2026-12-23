@@ -10,10 +10,9 @@
 // same limits; endpoint.act(...).createTwoDCartesianZone and its siblings
 // (:127-145) run through MatterInvoke; the state matter.js reads with
 // stateOf is ZoneList and TriggerList. The server's nonvolatile lastZoneId
-// is the host's ZonesConfig.LastZoneID (O-1): a restart of the node
-// (:272-292) is a new server on the zones and the last ID the port saw.
-// "through the interaction layer" (:751-778) runs over the wire on
-// fabrictest.
+// is the host's ZonesConfig.LastZoneID: a restart of the node (:272-292)
+// is a new server on the zones and the last ID the port saw. "through the
+// interaction layer" (:751-778) runs over the wire on fabrictest.
 package camera_test
 
 import (
@@ -669,10 +668,10 @@ type keepingZones struct {
 func (k keepingZones) LastZoneID() (uint16, bool) { return k.last, k.known }
 
 // TestZonesLastZoneIDFromThePort: a server whose ZonesConfig carries no
-// LastZoneID takes the port's (owner decision O-7) and continues after it, as
-// matter.js after a restart (ZoneManagementServerTest.ts:272-292 at
-// effbe2151); an explicit LastZoneID wins over the port's; a port that knows
-// none continues after the highest ID in use.
+// LastZoneID takes the port's and continues after it, as matter.js after a
+// restart (ZoneManagementServerTest.ts:272-292 at effbe2151); an explicit
+// LastZoneID wins over the port's; a port that knows none continues after the
+// highest ID in use.
 func TestZonesLastZoneIDFromThePort(t *testing.T) {
 	zones := []zmdef.ZoneInformationStruct{userZone(0, shiftedZone(0)), userZone(1, shiftedZone(1))}
 	build := func(t *testing.T, port zmdef.ZonePort, last *uint16) *camera.Zones {

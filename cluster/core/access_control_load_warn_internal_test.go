@@ -49,8 +49,7 @@ func (h *countingHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *countingHandler) WithGroup(string) slog.Handler      { return h }
 
 // A settings store that fails at construction logs one warning, not one per
-// probed fabric index; every fabric keeps its own load-error record (review
-// II, R2-P7-acl-05).
+// probed fabric index; every fabric keeps its own load-error record.
 func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 	t.Parallel()
 	st := &failingSettings{ACLStoreFacade: &dropACLStore{}}

@@ -24,7 +24,7 @@ type Confidence uint8
 const (
 	// Reproduced: observed against a real controller during this
 	// project's own bring-up, with the evidence named in the row. Only a
-	// Reproduced rule removes an element (concept v11 E.5).
+	// Reproduced rule removes an element.
 	Reproduced Confidence = iota + 1
 	// Inherited: taken from matter.js, not independently reproduced here.
 	Inherited
@@ -108,12 +108,12 @@ type ProfileRule struct {
 	Source, Reason string
 }
 
-// Profile is a named controller ecosystem's tolerances (concept v11 §C.6,
-// ADR 0030 decision 8): rules that remove or warn about elements, and
-// optionally the level the profile implies. It is the device-side twin of
-// the client side's eligibility.Compat. [Profiles] are generated from the
-// evidence register notes/parity/controller_profiles.md
-// (script/profilegen); a host selects them by name in [Policies].Profiles.
+// Profile is a named controller ecosystem's tolerances (ADR 0030 decision
+// 8): rules that remove or warn about elements, and optionally the level
+// the profile implies. It is the device-side twin of the client side's
+// eligibility.Compat. [Profiles] are generated from the evidence register
+// notes/parity/controller_profiles.md (script/profilegen); a host selects
+// them by name in [Policies].Profiles.
 type Profile struct {
 	Name string
 	// Level is the level a register row sets for the profile; "" when no
@@ -262,8 +262,8 @@ func levelOriginWire(o LevelOrigin) *wireLevelOrigin {
 }
 
 // UnmarshalJSON reads the object and rejects the text form a report held
-// before review #127 and a kind its profiles contradict: "pin" or
-// "explicit" with profiles, "profile" without; an unknown kind fails its
+// earlier and a kind its profiles contradict: "pin" or "explicit" with
+// profiles, "profile" without; an unknown kind fails its
 // [LevelOriginKind.UnmarshalText].
 func (w *wireLevelOrigin) UnmarshalJSON(b []byte) error {
 	if err := structured(b, "level_origin"); err != nil {

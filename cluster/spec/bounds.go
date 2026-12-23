@@ -45,7 +45,7 @@ func IntRange(bits int, nullable bool) (lo, hi int64) {
 // length of TextEncoder's output, a lone surrogate counted as its U+FFFD),
 // which the string constraint (packages/node/src/behavior/state/validation/constraint.ts:203-206)
 // and TlvString (packages/types/src/tlv/TlvString.ts:29-31) bound a string
-// by since #4995; it counted UTF-16 code units before (owner decision 294).
+// by since #4995; it counted UTF-16 code units before.
 func StringLength(s string) int {
 	if utf8.ValidString(s) {
 		return len(s)

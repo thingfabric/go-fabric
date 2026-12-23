@@ -361,9 +361,9 @@ func TestImageQuotaBoundsMemoryAndRows(t *testing.T) { //nolint:paralleltest // 
 
 // TestImageKeepsAnEndpointThatDescribesItself: under a wildcard the image
 // keeps an endpoint no PartsList names once the report carries its
-// Descriptor DeviceTypeList or PartsList, or the image already holds one
-// (owner decision 342, narrowing decision 54); an endpoint without that
-// evidence is still dropped, and the quota still bounds the image.
+// Descriptor DeviceTypeList or PartsList, or the image already holds one;
+// an endpoint without that evidence is still dropped, and the quota still
+// bounds the image.
 func TestImageKeepsAnEndpointThatDescribesItself(t *testing.T) {
 	t.Parallel()
 	t.Run("described endpoints are kept, a stray one is dropped", func(t *testing.T) {

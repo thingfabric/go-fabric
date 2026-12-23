@@ -50,11 +50,11 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	}
 }
 
-// TestSetSoftwareVersionReportsWhatChanged (N-flake-1): a host's
-// SetSoftwareVersion reports SoftwareVersion and SoftwareVersionString to
-// the change listeners with the host's origin, each only when it differs,
-// and advances the version once; the values held report nothing and leave
-// the version. Mirrors matter.js ServerBehaviorBacking.ts:167-172 and
+// TestSetSoftwareVersionReportsWhatChanged: a host's SetSoftwareVersion
+// reports SoftwareVersion and SoftwareVersionString to the change
+// listeners with the host's origin, each only when it differs, and
+// advances the version once; the values held report nothing and leave the
+// version. Mirrors matter.js ServerBehaviorBacking.ts:167-172 and
 // Datasource.ts:1672-1673, :1692-1697 at effbe2151.
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()

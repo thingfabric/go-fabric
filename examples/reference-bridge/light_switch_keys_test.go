@@ -78,7 +78,7 @@ func TestLightSwitchSendRefusals(t *testing.T) {
 	if !ok {
 		t.Fatal("the switch serves no Binding")
 	}
-	b.SetFabricSource(endpointtest.EveryFabric) // the node hands the store's list (decision 158)
+	b.SetFabricSource(endpointtest.EveryFabric) // the node hands the store's list
 	fabricCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x99)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
 	if _, err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []bindingdef.TargetStruct{entry}); err != nil {

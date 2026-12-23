@@ -8,7 +8,6 @@ package endpoint
 // (packages/node/src/storage/server/ServerEndpointStores.ts:109-130) and
 // keys behaviour on its type
 // (packages/node/src/behaviors/descriptor/DescriptorServer.ts:227-254).
-// Review 2026-11 W2-api-03.
 
 import (
 	"context"

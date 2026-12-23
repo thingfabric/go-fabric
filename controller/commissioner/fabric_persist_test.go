@@ -91,7 +91,7 @@ func TestNewFabricLoadsOrMints(t *testing.T) {
 // in a sqlite database (store.Store settings) commissions the node, is
 // closed, is opened again from the same database, and reads from the node
 // over CASE without commissioning it again — the node still trusts the
-// same root and root node id. Not parallel (brief AT §2).
+// same root and root node id. Not parallel.
 func TestFabricPersistsAcrossRestart(t *testing.T) {
 	_, addr := startNode(t, nil, "127.0.0.1:0")
 	path := filepath.Join(t.TempDir(), "controller.db")

@@ -89,11 +89,11 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	}
 }
 
-// TestALevelSelectionWithFrequencyIsNotServed (review PR 2, C-5): a
-// declared LevelControl with FQ fails the device with
-// ErrSelectionNotServed, wrapping levelcontrol.ErrFeatures, whether the
-// kit builds the held server or the one over a declared LevelSource — one
-// selection, one error identity (ErrSelectionNotServed's doc).
+// TestALevelSelectionWithFrequencyIsNotServed: a declared LevelControl
+// with FQ fails the device with ErrSelectionNotServed, wrapping
+// levelcontrol.ErrFeatures, whether the kit builds the held server or the
+// one over a declared LevelSource — one selection, one error identity
+// (ErrSelectionNotServed's doc).
 func TestALevelSelectionWithFrequencyIsNotServed(t *testing.T) {
 	t.Parallel()
 	fq := lvldef.FeatureOnOff | lvldef.FeatureLighting | lvldef.FeatureFrequency

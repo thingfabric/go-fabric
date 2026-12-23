@@ -11,12 +11,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestFlushDoesNotWriteAnErasedClusterBack (review II, R2-P6-store-2307):
-// a cluster the structure erases while a flush writes its snapshot — the
-// write runs without the node's lock — is not left in the store: the
-// flush erases it again once its writes are done. Before, the flush's
-// write put the erased cluster's values and version back, and the next
-// load found a cluster the peer no longer has.
+// TestFlushDoesNotWriteAnErasedClusterBack: a cluster the structure
+// erases while a flush writes its snapshot — the write runs without the
+// node's lock — is not left in the store: the flush erases it again once
+// its writes are done. Before, the flush's write put the erased cluster's
+// values and version back, and the next load found a cluster the peer no
+// longer has.
 func TestFlushDoesNotWriteAnErasedClusterBack(t *testing.T) {
 	t.Parallel()
 	st := &blockingStore{entered: make(chan struct{}), release: make(chan struct{})}

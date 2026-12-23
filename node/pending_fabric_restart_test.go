@@ -18,13 +18,12 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestRestartRollsBackAnUncommittedFabricWithItsRemoval pins review II
-// R2-P2-comm-03: a node goes down after AddNOC and before
-// CommissioningComplete committed the fabric — here CommissioningComplete
-// fails because the store refuses its commit, and the node is never
-// stopped, as a power cut leaves it. The node that comes back on the same
-// database rolls the fabric back and runs its removal consequences before
-// it serves: the host's OnFabricRemoved fires once, with the fabric's
+// TestRestartRollsBackAnUncommittedFabricWithItsRemoval: a node goes down after
+// AddNOC and before CommissioningComplete committed the fabric — here
+// CommissioningComplete fails because the store refuses its commit, and the
+// node is never stopped, as a power cut leaves it. The node that comes back on
+// the same database rolls the fabric back and runs its removal consequences
+// before it serves: the host's OnFabricRemoved fires once, with the fabric's
 // identity, as connectedhomeip's Server::Init schedules the fail-safe
 // cleanup for the fabric FabricTable::Init deleted
 // (src/app/server/Server.cpp:672-695, src/credentials/FabricTable.cpp:1129-1140
@@ -90,13 +89,13 @@ func TestRestartRollsBackAnUncommittedFabricWithItsRemoval(t *testing.T) {
 	}
 }
 
-// TestRestartRollsBackAnUncommittedUpdateWithItsConsequences pins review
-// II R2-P2-dr-noc-05: a node goes down after UpdateNOC and before
-// CommissioningComplete committed it, with a resumption record made under
-// the uncommitted identity. The node that comes back on the same database
-// rolls the update back and runs what the run-time rollback of an update
-// runs before it serves: the fabric's resumption records go, and the
-// host's OnFabricUpdated fires once, with the fabric as it stands again.
+// TestRestartRollsBackAnUncommittedUpdateWithItsConsequences: a node goes
+// down after UpdateNOC and before CommissioningComplete committed it,
+// with a resumption record made under the uncommitted identity. The node
+// that comes back on the same database rolls the update back and runs
+// what the run-time rollback of an update runs before it serves: the
+// fabric's resumption records go, and the host's OnFabricUpdated fires
+// once, with the fabric as it stands again.
 func TestRestartRollsBackAnUncommittedUpdateWithItsConsequences(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -142,14 +141,14 @@ func TestRestartRollsBackAnUncommittedUpdateWithItsConsequences(t *testing.T) {
 	}
 }
 
-// TestRestartBetweenNewAndStartKeepsTheUpdatesStoreConsequence pins review
-// II R2-P2-rr-dev-09: the node built on a database with an uncommitted
-// UpdateNOC rolls the update back in New; a process that ends before
-// Start — the host's own start-up failed — has committed the row back, so
-// the next process finds nothing to roll back. The store-side consequence
-// of the rollback, the removal of the resumption records made under the
-// uncommitted identity, has run in New already, in the rollback's own
-// write (store.Fabrics.RollbackFabric): no later process could run it.
+// TestRestartBetweenNewAndStartKeepsTheUpdatesStoreConsequence: the node
+// built on a database with an uncommitted UpdateNOC rolls the update back
+// in New; a process that ends before Start — the host's own start-up
+// failed — has committed the row back, so the next process finds nothing
+// to roll back. The store-side consequence of the rollback, the removal of
+// the resumption records made under the uncommitted identity, has run in
+// New already, in the rollback's own write (store.Fabrics.RollbackFabric):
+// no later process could run it.
 func TestRestartBetweenNewAndStartKeepsTheUpdatesStoreConsequence(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -183,12 +182,11 @@ func TestRestartBetweenNewAndStartKeepsTheUpdatesStoreConsequence(t *testing.T) 
 	}
 }
 
-// TestWiFiNetworkListIsStoredBeforeTheFabricCommit pins review II
-// R2-P2-store-01: a Wi-Fi node stores its network list before
-// CommissioningComplete commits the fabric, and a store that refuses the
-// list fails CommissioningComplete with nothing committed — a restart
-// finds no fabric — instead of a fabric committed on a node whose network
-// is gone after its next restart.
+// TestWiFiNetworkListIsStoredBeforeTheFabricCommit: a Wi-Fi node stores
+// its network list before CommissioningComplete commits the fabric, and a
+// store that refuses the list fails CommissioningComplete with nothing
+// committed — a restart finds no fabric — instead of a fabric committed
+// on a node whose network is gone after its next restart.
 func TestWiFiNetworkListIsStoredBeforeTheFabricCommit(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")
@@ -278,13 +276,12 @@ func startObserved(t *testing.T, cfg node.Config) []node.FabricInfo {
 	return rec.take()
 }
 
-// TestOwedFabricRemovalOutlivesAProcessThatNeverStarted pins review II
-// R2-P5-port-18 (decision 109): the node built on a database with an
-// uncommitted AddNOC rolls the fabric back in New, and the removal it owes
-// is kept in the store with the rollback. A process that ends before
-// Start — the host's own start-up failed — loses nothing: the next
-// process's Start runs OnFabricRemoved once, with the fabric's identity,
-// and acknowledges it, so a third start runs nothing.
+// TestOwedFabricRemovalOutlivesAProcessThatNeverStarted: the node built on
+// a database with an uncommitted AddNOC rolls the fabric back in New, and
+// the removal it owes is kept in the store with the rollback. A process
+// that ends before Start — the host's own start-up failed — loses nothing:
+// the next process's Start runs OnFabricRemoved once, with the fabric's
+// identity, and acknowledges it, so a third start runs nothing.
 func TestOwedFabricRemovalOutlivesAProcessThatNeverStarted(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")
@@ -313,10 +310,10 @@ func (ackRefusingStore) AckOwedFabricEvent(context.Context, uint64) error {
 	return errors.New("test: power lost before the acknowledgement")
 }
 
-// TestOwedFabricRemovalReplaysAfterACrashBehindTheHook pins the at-least-
-// once delivery of decision 109: a start runs OnFabricRemoved and goes
-// down before its acknowledgement landed; the next start runs it again,
-// and acknowledges it.
+// TestOwedFabricRemovalReplaysAfterACrashBehindTheHook pins the
+// at-least-once delivery: a start runs OnFabricRemoved and goes down
+// before its acknowledgement landed; the next start runs it again, and
+// acknowledges it.
 func TestOwedFabricRemovalReplaysAfterACrashBehindTheHook(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "node.db")

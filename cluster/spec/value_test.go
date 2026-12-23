@@ -166,12 +166,12 @@ func TestStateFrom(t *testing.T) {
 // octets is a named octet string a host may hold.
 type octets []byte
 
-// TestNullableEncodesEveryValueItHolds (review C-G2 M1): a non-null
-// spec.Nullable writes what a generated struct's nullable field holds —
-// a list of scalars, of structs, of nullables (a nil pointer element as
-// null), a named octet string, a pointer — as one element each; a value
-// no rule covers writes nothing, and spec.EncodeElement refuses it, as it
-// refuses a value of more than one element.
+// TestNullableEncodesEveryValueItHolds: a non-null spec.Nullable writes
+// what a generated struct's nullable field holds — a list of scalars, of
+// structs, of nullables (a nil pointer element as null), a named octet
+// string, a pointer — as one element each; a value no rule covers writes
+// nothing, and spec.EncodeElement refuses it, as it refuses a value of
+// more than one element.
 func TestNullableEncodesEveryValueItHolds(t *testing.T) {
 	t.Parallel()
 	a := tlv.AnonymousTag()

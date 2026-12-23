@@ -47,13 +47,13 @@ func (p *revertRefusingPorts) CommitSchedules(context.Context, []tdef.ScheduleSt
 	return errors.New("the device refuses")
 }
 
-// TestRevertedPresetsReachTheStoreAfterAFailedRestore (R3-store-3253
-// class, decision 570): a refused Schedules commit reverts the committed
-// Presets; when the PresetStore refuses that restore, memory reads the
-// previous presets while the store keeps the committed ones. The pair is
-// marked behind, so the next save of it — here a direct setpoint change
-// that ends nothing — brings the store back to memory. Before the fix the
-// store kept the presets the controller was told were discarded.
+// TestRevertedPresetsReachTheStoreAfterAFailedRestore: a refused
+// Schedules commit reverts the committed Presets; when the PresetStore
+// refuses that restore, memory reads the previous presets while the store
+// keeps the committed ones. The pair is marked behind, so the next save
+// of it — here a direct setpoint change that ends nothing — brings the
+// store back to memory. Before the fix the store kept the presets the
+// controller was told were discarded.
 func TestRevertedPresetsReachTheStoreAfterAFailedRestore(t *testing.T) {
 	ports := &revertRefusingPorts{}
 	s := presetsAndSchedulesServer(t, func(c *ThermostatConfig) { c.PresetStore, c.SchedulePort = ports, ports })

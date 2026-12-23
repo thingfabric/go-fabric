@@ -273,8 +273,8 @@ func TestServiceOnTheFabric(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		// Review C #161: a release names its owner; another owner's
-		// release leaves the session alone.
+		// A release names its owner; another owner's release leaves the session
+		// alone.
 		if err := svc.Release(ctx, camera.OwnerOf("stranger")); err != nil {
 			return err
 		}
@@ -297,8 +297,8 @@ func TestServiceOnTheFabric(t *testing.T) {
 		if _, ended := port.Ended(raw.ID); ended {
 			return errors.New("the release of no owner ended an ownerless session")
 		}
-		// Nor is it a key's scope (WC-161d): StopByKey of the zero Owner
-		// finds nothing, and a start with a Key but no Owner is refused.
+		// Nor is it a key's scope: StopByKey of the zero Owner finds nothing,
+		// and a start with a Key but no Owner is refused.
 		if ended, err := svc.StopByKey(ctx, n, ep, camera.SessionRef{Key: "keyed"}); err != nil || ended {
 			return fmt.Errorf("StopByKey of the zero Owner = %v, %w; want false, nil", ended, err)
 		}

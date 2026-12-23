@@ -17,8 +17,8 @@ type hostSurfaceKey struct{}
 
 // TestTimerHoldsNothingOfTheRequest: the OnWithTimedOff expiry calls the
 // sink under the arming command's host values, without the request's
-// module values — the accessing subject among them (concept v15 A15:
-// deferred work is entered; review #811 Fable L3).
+// module values — the accessing subject among them (deferred work is
+// entered).
 func TestTimerHoldsNothingOfTheRequest(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()

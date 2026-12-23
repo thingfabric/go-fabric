@@ -251,7 +251,7 @@ func NewDigest(digestType uint8) hash.Hash {
 // kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53 at 043d5633, checked
 // at OTAImageHeader.cpp:128 "Safety check against malicious headers"). matter.js has no cap
 // (OtaImageReader.ts:157-191 at effbe2151); an ahead-of-matter.js row in
-// notes/parity/by_design.md (W4-ctlint-07).
+// notes/parity/by_design.md.
 const MaxHeaderSize = 1024
 
 // Prefix is the fixed prefix of an image.

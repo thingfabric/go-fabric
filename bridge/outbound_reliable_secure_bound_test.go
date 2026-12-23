@@ -23,7 +23,7 @@ func statedForever(datatype.SessionID) time.Duration {
 // waiting for their acknowledgement belong to at most secureExchangeLimit
 // exchanges; the exchange tracked least recently loses its message's
 // retransmissions to a newer one, the hook hears of
-// it, and another session's entries stay (review II, R2-P6-bound-0303).
+// it, and another session's entries stay.
 func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
@@ -64,8 +64,7 @@ func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 
 // TestSecureRetransmitTableHoldsOneMessagePerExchange: an exchange whose
 // message waits for its acknowledgement takes no other, so messages on one
-// exchange that are never acknowledged do not grow the table either (review II,
-// R2-P6-bound-0303).
+// exchange that are never acknowledged do not grow the table either.
 func TestSecureRetransmitTableHoldsOneMessagePerExchange(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)

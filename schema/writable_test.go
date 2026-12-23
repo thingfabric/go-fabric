@@ -84,10 +84,9 @@ func globalAttribute(id uint32) bool { return id >= 0xFFF8 && id <= 0xFFFD }
 // writable, the global range excepted — and returns one line per
 // difference: a table cluster the snapshot does not have, a read-only
 // attribute the table lacks (a whole cluster's included), a table entry the
-// snapshot marks writable or does not list. The effective access is each attribute's own (review II,
-// W3-clugen-05): an attribute a derived cluster inherits states no access
-// string, and a comparison by that string skipped it, so a read-only
-// inherited attribute could be missing from the table unnoticed.
+// snapshot marks writable or does not list. The effective access is each attribute's own: an
+// attribute a derived cluster inherits states no access string, and a comparison by that string
+// skipped it, so a read-only inherited attribute could be missing from the table unnoticed.
 func readOnlyDrift(clusters []snapshotCluster, table map[datatype.ClusterID]map[datatype.AttributeID]struct{}) []string {
 	byID := make(map[uint32]snapshotCluster, len(clusters))
 	for _, c := range clusters {
@@ -261,9 +260,8 @@ func TestAttributeWritable(t *testing.T) {
 		{"OperationalState/OperationalState read-only", 0x0060, 0x0004, false, true},
 		// RvcOperationalState.CountdownTime (0x0002, inherited "R V") — read-only.
 		{"RvcOperationalState/CountdownTime read-only", 0x0061, 0x0002, false, true},
-		// Clusters the hand-written table did not know (review II,
-		// W3-clugen-05): AirQuality.AirQuality (0x0000, "R V"),
-		// HepaFilterMonitoring.Condition (0x0000, "R V") and
+		// Clusters the hand-written table did not know: AirQuality.AirQuality
+		// (0x0000, "R V"), HepaFilterMonitoring.Condition (0x0000, "R V") and
 		// LastChangedTime (0x0004, "RW VO"), Chime.InstalledChimeSounds.
 		{"AirQuality/AirQuality read-only", 0x005B, 0x0000, false, true},
 		{"HepaFilterMonitoring/Condition read-only", 0x0071, 0x0000, false, true},
@@ -325,13 +323,13 @@ func TestAttributeWritePrivilege(t *testing.T) {
 
 // TestAttributeWritePrivilegeParity holds the generated
 // attributeWritePrivileges to the snapshot's effective access, attribute by
-// attribute and in both directions (review II, W3-clugen-04): a writable
-// attribute (rw other than "R", matter.js Access.writable) whose effective
-// write privilege is Manage or Administer has exactly that entry, and the
-// table has no other. The effective layer is each attribute's own — an
-// attribute a derived cluster inherits without an access string included —
-// so a table built from another cluster's string for the same (id, name)
-// fails here the moment the two disagree.
+// attribute and in both directions: a writable attribute (rw other than
+// "R", matter.js Access.writable) whose effective write privilege is Manage
+// or Administer has exactly that entry, and the table has no other. The
+// effective layer is each attribute's own — an attribute a derived cluster
+// inherits without an access string included — so a table built from
+// another cluster's string for the same (id, name) fails here the moment
+// the two disagree.
 func TestAttributeWritePrivilegeParity(t *testing.T) {
 	t.Parallel()
 	level := map[string]datatype.Privilege{"O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}
@@ -386,7 +384,7 @@ func TestAttributeWritePrivilegeParity(t *testing.T) {
 // attribute and in both directions: an attribute whose effective read
 // privilege is Operate, Manage or Administer has exactly that entry, the
 // table has no other, and AttributeReadPrivilege answers View for every
-// attribute without one (review II, R2-P3-admin-02).
+// attribute without one.
 func TestAttributeReadPrivilegeParity(t *testing.T) {
 	t.Parallel()
 	level := map[string]datatype.Privilege{"V": datatype.PrivilegeView, "O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}

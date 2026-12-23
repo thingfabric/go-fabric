@@ -53,7 +53,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 	p.op.Lock()
 	defer p.op.Unlock()
 	p.mu.Lock()
-	delete(p.spent, fabricIndex) // a spent claim goes with its fabric (decision 713)
+	delete(p.spent, fabricIndex) // a spent claim goes with its fabric
 	var ids []uint16
 	for _, s := range p.sessions {
 		if s.FabricIndex == fabricIndex {
@@ -61,7 +61,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 		}
 	}
 	p.mu.Unlock()
-	p.ends.dropFabric(fabricIndex) // the fabric's queued Ends go with it (P10S-bound-7405 (e))
+	p.ends.dropFabric(fabricIndex) // the fabric's queued Ends go with it
 	var errs []error
 	for _, id := range ids {
 		// UnknownReason: no other value of the enum names the fabric's
@@ -92,14 +92,14 @@ func (p *Provider) MatterHeldFabrics() []datatype.FabricIndex {
 // so the host tears the stream down. A fabric that holds neither a
 // session nor a [Requestor.HoldUnknownSignals] hold has nothing to strip
 // and returns at once, without waiting for the signals at the port — the
-// node calls it at every fabric's addition too (P10S-conc-7401).
+// node calls it at every fabric's addition too.
 func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if !r.holdsFabric(fabricIndex) {
 		return nil
 	}
 	var gone []wrdef.WebRTCSessionStruct
 	ctx, tell := holdOp(ctx) // the removal is told after deliver's release
-	r.deliver.Lock()         // after the fabric's signals at the port, as End (P10-conc-6601)
+	r.deliver.Lock()         // after the fabric's signals at the port, as End
 	err := r.change(ctx, contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		kept := slices.DeleteFunc(slices.Clone(sessions), func(s wrdef.WebRTCSessionStruct) bool {
 			if s.FabricIndex == fabricIndex {

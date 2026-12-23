@@ -18,10 +18,9 @@ import (
 // timer expiries and fabric removals that act through its port, run one
 // at a time from their checks through the port call to their commit — as
 // chip's handlers do on its single-threaded stack — so no two of them
-// pass a bound or a state check that only one of them may (review II,
-// R2-P6-conc-1609). The host's methods never take op: a port may call
-// them while a command waits on it. The command's changes are told once
-// op is released ([holdOp]).
+// pass a bound or a state check that only one of them may. The host's
+// methods never take op: a port may call them while a command waits on
+// it. The command's changes are told once op is released ([holdOp]).
 func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		ctx, tell := holdOp(ctx)
@@ -131,8 +130,7 @@ type kept[S any] struct {
 // published on srv under ctx as origin's, and in the store's own hold the copy
 // becomes the state, so nobody reads one without the other. A nil map changes
 // nothing, an empty one the state alone; values the store refuses change nothing and are the
-// error (review II, R2-P6-err-1611). The change is told after pub's release,
-// or op's ([begin]).
+// error. The change is told after pub's release, or op's ([begin]).
 func (k kept[S]) change(ctx context.Context, srv *specserver.Server, origin contract.Origin, edit func(next *S) map[datatype.AttributeID]any) error {
 	tx, tell := begin(ctx, srv)
 	defer tell()
@@ -184,8 +182,7 @@ func published(inst *specserver.Elements, values map[datatype.AttributeID]any, i
 // context ([opLock.LockContext]): a wait that the caller's end must end —
 // a node's peer-gone keeper, which Stop waits for — gives up when the
 // context ends instead of outliving it behind a port call that does not
-// return (R5-conc-5301). Lock and Unlock are a mutex's; the zero value is
-// unlocked.
+// return. Lock and Unlock are a mutex's; the zero value is unlocked.
 type opLock struct {
 	once sync.Once
 	slot chan struct{}

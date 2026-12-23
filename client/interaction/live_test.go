@@ -76,8 +76,8 @@ func newLive(t *testing.T) *live {
 // the whole test process is quiet (fabrictest Site.Run, Site.Eventually),
 // so busy sites in parallel starve each other's clocks — under the race
 // detector past the wall-clock budgets of the waits below
-// (TestLiveSustainedSurvivesRestart, a named flake of gate 1). One at a
-// time, every site reaches its quiet points at once.
+// (TestLiveSustainedSurvivesRestart, a named flake). One at a time, every
+// site reaches its quiet points at once.
 var siteSlots = make(chan struct{}, 1)
 
 // holdSite takes the package's site slot until the test ends.

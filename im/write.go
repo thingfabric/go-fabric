@@ -194,9 +194,9 @@ func readAttributeWrites(dec *tlv.Decoder, valueReader AttributeValueReader) ([]
 // members are taken by tag in any order, and the Data is decoded once the
 // structure has ended, against the final path: the bridge's value reader
 // picks its decoder by the path, so a Data member ahead of its Path used
-// to be decoded against the zero path (review II, R2-P6-wire-0505).
-// matter.js takes the fields by id and keeps the Data as raw TLV, decoded
-// later with the path (packages/types/src/tlv/TlvObject.ts:215-233,
+// to be decoded against the zero path. matter.js takes the fields by id and keeps the
+// Data as raw TLV, decoded later with the path
+// (packages/types/src/tlv/TlvObject.ts:215-233,
 // packages/types/src/protocol/types/TlvAttributeData.ts:19 TlvAny,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:436 at effbe2151). The
 // Data member is replayed from a copy of the decoder taken before it —
@@ -248,7 +248,7 @@ func readAttributeData(dec *tlv.Decoder, valueReader AttributeValueReader) (Attr
 		}
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagAttributeDataDataVersion:
-			// TlvUInt32, never masked (review 2026-11 W2-wire-03).
+			// TlvUInt32, never masked.
 			v, err := idField[datatype.DataVersion](el)
 			if err != nil {
 				if err := later.keep(fmt.Errorf("%w: DataVersion: %w", ErrInvalidWriteRequest, err)); err != nil {
@@ -546,7 +546,7 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292,
 	// :318-319 at effbe2151); this
 	// side answers the path alone and goes on — an open finding
-	// (notes/parity/matter_behaviour_findings.md, brief BI).
+	// (notes/parity/matter_behaviour_findings.md).
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
 		return h.answer(w.Path, contract.StatusInvalidAction, pairsignal.OriginMessage)
 	}
@@ -613,9 +613,8 @@ func (h *writeHandler) accessGate(w AttributeWrite) elementStep {
 	// applied: a path the ACL or the accessing-fabric gate refuses
 	// holds nothing. matter.js takes the hold before the batch that
 	// checks access (InteractionServer.ts:541-548, :553 at effbe2151);
-	// this order departs from it (review II, owner decision 52;
-	// BD-chip-ChunkedWritesBounded). Another interaction that took the
-	// hold since busyBefore makes the path BUSY.
+	// this order departs from it (BD-chip-ChunkedWritesBounded). Another
+	// interaction that took the hold since busyBefore makes the path BUSY.
 	if !h.tx.hold(w.Path, h.fabricIndex, h.req.MoreChunkedMessages) {
 		return h.answer(w.Path, contract.StatusBusy, pairsignal.OriginMessage)
 	}
@@ -856,8 +855,8 @@ func NewWriteTransaction(holds *WriteHolds) *WriteTransaction {
 // InteractionServer.ts:86-88 writePathKey) and, for an attribute whose
 // write is fabric-scoped, the accessing fabric: each fabric writes its own
 // entries of such an attribute, so one fabric's chunked write of it leaves
-// another fabric's write free (review II, owner decision 52; matter.js's
-// key carries no fabric, BD-chip-ChunkedWritesBounded).
+// another fabric's write free (matter.js's key carries no fabric,
+// BD-chip-ChunkedWritesBounded).
 type writeHoldKey struct {
 	fabric    datatype.FabricIndex
 	endpoint  datatype.EndpointNumber
@@ -962,7 +961,7 @@ func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.F
 	defer tx.holds.mu.Unlock()
 	// Another interaction's hold is checked first, for a write that takes
 	// none as well: one that took the hold since busyBefore makes the path
-	// BUSY however this write is chunked (R2-C2-conc-0554).
+	// BUSY however this write is chunked.
 	k := holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 	if holder, ok := tx.holds.held[k]; ok && holder != tx {
 		return false

@@ -18,12 +18,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestReferenceControllerSealKey holds R2-P6-sec-2604 and the sealed half
-// of R2-P6-store-2603: --seal-key file: creates the key file (0600) on
-// first use, seals the CA a clear database held, and the tool pairs, reads
-// and creates a group with it; the group's epoch key is nowhere in the
-// database file in clear; without the flag, or under another key, the
-// database does not open. Not parallel.
+// TestReferenceControllerSealKey: --seal-key file: creates the key file
+// (0600) on first use, seals the CA a clear database held, and the tool
+// pairs, reads and creates a group with it; the group's epoch key is
+// nowhere in the database file in clear; without the flag, or under
+// another key, the database does not open. Not parallel.
 func TestReferenceControllerSealKey(t *testing.T) {
 	h := startHarness(t, nil)
 	tl := newTool(t, h)

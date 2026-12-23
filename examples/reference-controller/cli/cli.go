@@ -71,8 +71,7 @@ type ProxyFlags struct {
 	// AllowPlaintext is --bluetooth-proxy-allow-plaintext: a discovered
 	// proxy without a key in Keys is dialled over the plaintext API
 	// (esphome.DiscoverOptions.AllowPlaintext). Off by default: such a
-	// proxy is skipped, since the plaintext API authenticates neither side
-	// (decision 196).
+	// proxy is skipped, since the plaintext API authenticates neither side.
 	AllowPlaintext bool
 }
 
@@ -131,8 +130,8 @@ func (o *globalOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.attestation, "attestation", o.attestation, "on an attestation finding: accept, reject or ask (default ask on a terminal, reject otherwise)")
 	fs.StringVar(&o.logLevel, "log-level", o.logLevel, "log level: debug, info, warn or error")
 	fs.StringVar(&o.listen, "listen", o.listen, "the controller's UDP address")
-	// Read nowhere since the second node was retired (phase 37, #416);
-	// kept until the flag's removal so a script that passes it still runs.
+	// Read nowhere since the second node was retired (#416); kept until the
+	// flag's removal so a script that passes it still runs.
 	fs.StringVar(&o.nodeListen, "node-listen", o.nodeListen, "deprecated: no effect since v0.18.0, which retired the controller's second node (the group sender and the OTA provider use --listen); will be removed")
 	fs.Var(&o.timeout, "timeout", "how long a command waits for the network (default 60s)")
 	fs.StringVar(&o.caKey, "ca-key", o.caKey, "the CA root key outside the database: file:<path> (passphrase from "+passphraseEnv+")")

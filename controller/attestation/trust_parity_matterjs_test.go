@@ -15,7 +15,7 @@ import (
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
-// TestTrustParityUnsetTrustsNoTestRoots (K10): matter.js's
+// TestTrustParityUnsetTrustsNoTestRoots: matter.js's
 // acceptsTestCertificates is `acceptTestCertificates ??
 // fetchTestCertificates ?? false`
 // (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
@@ -48,10 +48,10 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 	}
 }
 
-// TestTrustParityNoneIsTheValidatorWithoutDCL (K10): the store of None
-// is matter.js's validator without a DclCertificateService — the PAA,
-// chain and revocation checks are skipped with the DclServiceUnavailable
-// warning (packages/protocol/src/certificate/DeviceAttestationValidator.ts
+// TestTrustParityNoneIsTheValidatorWithoutDCL: the store of None is
+// matter.js's validator without a DclCertificateService — the PAA, chain
+// and revocation checks are skipped with the DclServiceUnavailable warning
+// (packages/protocol/src/certificate/DeviceAttestationValidator.ts
 // :359-366 at effbe2151), and the reference node's chain then carries that
 // warning before the test CD's finding.
 func TestTrustParityNoneIsTheValidatorWithoutDCL(t *testing.T) {

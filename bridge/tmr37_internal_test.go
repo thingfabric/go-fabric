@@ -36,7 +36,7 @@ func (c *chunkWaitClaims) heldTotal() int {
 	return c.total
 }
 
-// TestTMR37Claims (review II, TM R3.7, decision 245).
+// TestTMR37Claims.
 func TestTMR37Claims(t *testing.T) {
 	t.Parallel()
 	var c chunkWaitClaims
@@ -61,9 +61,9 @@ func TestTMR37Claims(t *testing.T) {
 	}
 }
 
-// TestTMR37 (review II, TM R3.7, decision 245). Every read is answered
-// once, at once: a read that took a claim with its first chunk, one
-// refused with Busy. The test waits for every answer, not for a time.
+// TestTMR37. Every read is answered once, at once: a read that took a
+// claim with its first chunk, one refused with Busy. The test waits for
+// every answer, not for a time.
 func TestTMR37(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

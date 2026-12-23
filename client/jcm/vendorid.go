@@ -69,10 +69,9 @@ type TrustAnchorLookup func(ctx context.Context, vendorID datatype.VendorID, sub
 // named itself — so step 12b checks the NOC chain against that root a
 // second time and the device vouches for its own vendor id. It verifies
 // nothing about the vendor: an explicit opt-in for tests and the example
-// controller, never a default (review II, R2-P6-sec-1850, owner decision
-// 190). It works inside [VerifyVendorID] and [Verify], which carry the
-// administrator's RCAC to it in their context; anywhere else it finds no
-// anchor ([ErrNoTrustAnchor]).
+// controller, never a default. It works inside [VerifyVendorID] and
+// [Verify], which carry the administrator's RCAC to it in their context;
+// anywhere else it finds no anchor ([ErrNoTrustAnchor]).
 func SelfAnchored(ctx context.Context, _ datatype.VendorID, _ []byte) ([]byte, error) {
 	if rcac, ok := ctx.Value(adminRCACKey{}).([]byte); ok && len(rcac) > 0 {
 		return rcac, nil

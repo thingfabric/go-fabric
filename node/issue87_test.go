@@ -321,7 +321,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	// while one exists and is not closing). Its CloseSession and the
 	// commissioner's next request travel on separate handler goroutines
 	// here, where matter.js handles them in order on one thread; the test
-	// waits for the close to land before it connects again (brief CG §3).
+	// waits for the close to land before it connects again.
 	waitNoPASE(t, n)
 	s, err := c.Commission(ctx)
 	if err != nil {
@@ -416,8 +416,8 @@ func TestHostGroups(t *testing.T) {
 // matter.js #resetWhenIdle waits for it (CommissioningServer.ts:184-189),
 // since a commissioning under it may still add a fabric. The fail-safe is
 // a commissioner's armed over PASE: one the removed fabric armed itself
-// expires with the fabric (review II, R2-P3-admin-06), and its own window
-// then reopens at once (TestFailSafeOfTheLastFabricEndsWithIt).
+// expires with the fabric, and its own window then reopens at once
+// (TestFailSafeOfTheLastFabricEndsWithIt).
 func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
@@ -429,8 +429,7 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 	}
 	// The pending reopen's checks: two that found no session and the
 	// fail-safe armed are two decisions the fail-safe alone kept the
-	// window closed by (before review II, phase 5 a fixed 1 s sleep stood
-	// here, R2-P5-tassert-12).
+	// window closed by.
 	held := make(chan struct{}, 64)
 	node.OnReopenCheck(n, func(armed bool, sessions int) {
 		if armed && sessions == 0 {
@@ -463,8 +462,8 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 }
 
 // TestFailSafeOfTheLastFabricEndsWithIt: a fail-safe the last fabric armed
-// over CASE expires with the fabric (review II, R2-P3-admin-06), so the own
-// window reopens without waiting for it.
+// over CASE expires with the fabric, so the own window reopens without
+// waiting for it.
 func TestFailSafeOfTheLastFabricEndsWithIt(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()

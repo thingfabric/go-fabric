@@ -20,19 +20,17 @@ import (
 )
 
 // TestGencomm_ReArmKeepsOneExpiryWatcher pins the fail-safe's expiry
-// watcher (review II, W2-conc-15): one per armed window, replaced on a
-// re-arm and stopped on a disarm. Before, every arm and re-arm started a
-// goroutine with a timer of its own that slept to its own deadline — a
-// commissioner that re-arms every few seconds left one parked per
-// re-arm. The fake clock counts the armed timers; the expiry fires once,
-// at the last deadline.
+// watcher: one per armed window, replaced on a re-arm and stopped on a
+// disarm. Before, every arm and re-arm started a goroutine with a timer
+// of its own that slept to its own deadline — a commissioner that
+// re-arms every few seconds left one parked per re-arm. The fake clock
+// counts the armed timers; the expiry fires once, at the last deadline.
 //
 // It runs in a synctest bubble: "fired once" and "not fired" are
 // statements about what the watcher goroutines have done and will not do,
 // and synctest.Wait returns only when every one of them has ended or
 // waits for its timer — where a fixed number of yields gave them a span
-// of wall time and asserted whatever had happened by then (review II,
-// R2-P0-rv-B06).
+// of wall time and asserted whatever had happened by then.
 func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

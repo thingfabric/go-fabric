@@ -31,11 +31,11 @@ func (c *blockingChanger) ChangeToMode(context.Context, uint8) (modebase.Status,
 	return modebase.Status(rvcrunmode.ModeChangeStatusSuccess), "", nil
 }
 
-// TestConcurrentChangeToModeIsOneAtATime holds R2-P6-conc-1414: a
-// ChangeToMode reads CurrentMode, checks it, calls the host and stores as
-// one step. Two concurrent changes from Idle to two non-idle RvcRunMode
-// modes cannot both pass the "only from idle" rule: the second sees the
-// first's mode and answers InvalidInMode without reaching the host.
+// TestConcurrentChangeToModeIsOneAtATime: a ChangeToMode reads
+// CurrentMode, checks it, calls the host and stores as one step. Two
+// concurrent changes from Idle to two non-idle RvcRunMode modes cannot
+// both pass the "only from idle" rule: the second sees the first's mode
+// and answers InvalidInMode without reaching the host.
 func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 	c := &blockingChanger{entered: make(chan struct{}), release: make(chan struct{})}
 	srv, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: runModes})

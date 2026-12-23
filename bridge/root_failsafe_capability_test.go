@@ -37,8 +37,8 @@ func (bareGeneralCommissioning) MatterInvoke(context.Context, datatype.CommandID
 }
 
 // failSafeOnlyGeneralCommissioning has the fail-safe's two setters but not
-// the window's or the completion's: the shape of the capability before the
-// review of PR A (R2), which the bridge refuses now.
+// the window's or the completion's: an earlier shape of the capability,
+// which the bridge refuses now.
 type failSafeOnlyGeneralCommissioning struct {
 	bareGeneralCommissioning
 	closer  func(ctx context.Context) []datatype.SessionID
@@ -111,13 +111,13 @@ func (r reporterlessAccessControl) MatterDescribe() contract.ClusterDescription 
 	return d
 }
 
-// TestRootGeneralCommissioningNeedsTheCapability (#131, review of PR A R2):
-// the bridge wires the root's GeneralCommissioning through
-// contract.GeneralCommissioningServer, a host's own server alike, and fails
-// closed — a server of the cluster without the whole capability could not
-// close the PASE sessions when a commissioning ends, so AttachRootClusters
-// refuses it and attaches nothing. One with it gets both closers and the
-// attempt tracker at once, and the window's hooks with a window attached.
+// TestRootGeneralCommissioningNeedsTheCapability: the bridge wires the
+// root's GeneralCommissioning through contract.GeneralCommissioningServer,
+// a host's own server alike, and fails closed — a server of the cluster
+// without the whole capability could not close the PASE sessions when a
+// commissioning ends, so AttachRootClusters refuses it and attaches
+// nothing. One with it gets both closers and the attempt tracker at once,
+// and the window's hooks with a window attached.
 func TestRootGeneralCommissioningNeedsTheCapability(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
@@ -152,13 +152,13 @@ func TestRootGeneralCommissioningNeedsTheCapability(t *testing.T) {
 	}
 }
 
-// TestRefusedRootAttachWiresNothing (review of PR A, L1): every check of
-// AttachRootClusters runs before the first server is touched — a refused
-// attach leaves a GeneralCommissioning server that passed its own check
-// unwired, so the same server attached elsewhere is not bound to this
-// bridge's sessions; with both OperationalCredentials and AccessControl
-// served, either one lacking its capability refuses the attach, and with
-// one of them absent there is nothing to connect.
+// TestRefusedRootAttachWiresNothing: every check of AttachRootClusters
+// runs before the first server is touched — a refused attach leaves a
+// GeneralCommissioning server that passed its own check unwired, so the
+// same server attached elsewhere is not bound to this bridge's sessions;
+// with both OperationalCredentials and AccessControl served, either one
+// lacking its capability refuses the attach, and with one of them absent
+// there is nothing to connect.
 func TestRefusedRootAttachWiresNothing(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)

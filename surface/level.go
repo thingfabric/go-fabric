@@ -28,8 +28,7 @@ var ErrLevelAbovePin = errors.New("surface: specification level above the pin")
 // ErrWithheld is wrapped by the [*WithheldError] a composition returns
 // when the specification level does not know the device's type or a
 // cluster the type mandates: the device is not composed, its report is
-// (concept v11 §C.3 — an operator's setting withholds, it never fails the
-// node).
+// (an operator's setting withholds, it never fails the node).
 var ErrWithheld = errors.New("surface: device withheld by the specification level")
 
 // WithheldError names the endpoint a level withheld and the elements the
@@ -238,8 +237,7 @@ func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters ma
 	if !ok {
 		// No cluster candidate came with the features: the withheld
 		// element is made up, with the provenance of the first feature
-		// that states one, so the report that names it marshals
-		// (review II, R2-P6-err-1361).
+		// that states one, so the report that names it marshals.
 		el = Element{Endpoint: k.endpoint, Cluster: k.cluster, Kind: KindCluster, ID: uint32(k.cluster), Provenance: ProvenanceKitDefault}
 		for _, f := range feats {
 			if f.Provenance != 0 {
@@ -280,13 +278,11 @@ func (p *levelPolicy) Judge(el Element) (v Verdict, reason Reason) {
 // endpoint assembler chose itself ([ReasonServerInternal]) — and on
 // BridgedDeviceBasicInformation's ConfigurationVersion, which the
 // assembler mounts on every bridged endpoint, the rule that keeps it at
-// every level ([ReasonSurfaceChangeSignal], concept v11 §D.9). It returns
-// none at the pin's level. A
-// feature is its one-bit mask. A command id's levels are those of the
-// directions the endpoint serves it in: a request's where the id is
-// accepted, a response's where it is generated, both where it is both —
-// the level table keys a command id by its direction (review II
-// R2-P6-par-2713, owner decision 227).
+// every level ([ReasonSurfaceChangeSignal]). It returns none at the pin's
+// level. A feature is its one-bit mask. A command id's levels are those
+// of the directions the endpoint serves it in: a request's where the id
+// is accepted, a response's where it is generated, both where it is both
+// — the level table keys a command id by its direction.
 func (p Policies) ServerInternal(ep Endpoint, decided []Element) []Decision {
 	level := p.EffectiveLevel()
 	if level == PinLevel() {

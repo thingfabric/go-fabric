@@ -29,13 +29,12 @@ func (r *refusingGATT) Advertise(ctx context.Context, adv contract.BLEAdvertisem
 	return r.Radio.Advertise(ctx, adv)
 }
 
-// TestStartBLERegistersBeforeItAdvertises (R2-P5-apidev-05, decision 114):
-// with a contract.GATTPeripheral, StartBLE registers the Matter GATT
-// service first — a refusal is StartBLE's error and nothing is advertised —
-// and a service the platform accepts is served and advertised. Before, the
-// registration ran inside Serve on a goroutine of its own: StartBLE
-// returned nil, the refusal was a log line, and the advertisement started
-// regardless.
+// TestStartBLERegistersBeforeItAdvertises: with a contract.GATTPeripheral,
+// StartBLE registers the Matter GATT service first — a refusal is
+// StartBLE's error and nothing is advertised — and a service the platform
+// accepts is served and advertised. Before, the registration ran inside
+// Serve on a goroutine of its own: StartBLE returned nil, the refusal was a
+// log line, and the advertisement started regardless.
 func TestStartBLERegistersBeforeItAdvertises(t *testing.T) {
 	t.Parallel()
 	t.Run("refused", func(t *testing.T) {

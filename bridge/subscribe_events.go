@@ -77,7 +77,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	}
 	// One report is one request: the subject check, the events' and the
 	// attributes' access verdicts and their data come from one
-	// materialisation per endpoint (review E17, finding 138).
+	// materialisation per endpoint.
 	dispatcher := b.requestDispatcher()
 	if dispatcher != nil && b.endIfSubjectReadsNothing(ctx, dispatcher, target, sub) {
 		return
@@ -93,8 +93,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// Without this an ACE-less subject would stream every fired event.
 	// A PASE subscriber passes the ACL gate (the auth mode, not fabric
 	// index 0, which alone is refused); a dispatcher without an
-	// ACLChecker grants any other subscriber nothing (decision 136). The
-	// fabric-sensitive drop applies to every subscriber.
+	// ACLChecker grants any other subscriber nothing. The fabric-sensitive
+	// drop applies to every subscriber.
 	report := im.ReportData{
 		HasSubscription: true,
 		SubscriptionID:  sub.ID,
@@ -107,9 +107,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// A pass whose data is all filtered for this subscriber — the access
 	// check, a fabric-sensitive event of another fabric — sends the
 	// ReportData empty and counts as the subscription's report, as the
-	// attribute path does: one rule, both references' (owner decision 169,
-	// which replaced decision 145; review II, F-db021da0-8). matter.js
-	// sends the DataReport empty here
+	// attribute path does: one rule, both references'. matter.js sends the
+	// DataReport empty here
 	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
 	// effbe2151, `suppressEmptyReport: onlyWithData`, false for the pass a
 	// change or the send interval starts, :197-199; the messenger omits it
@@ -119,8 +118,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,
 	// src/app/reporting/ReportScheduler.h:141-147 at 043d5633).
 
-	// The engine's stop ends the wait for a chunk's answer (W2-conc-06),
-	// and so does the subscription's close (R2-P6-fsm-0513).
+	// The engine's stop ends the wait for a chunk's answer, and so does the
+	// subscription's close.
 	abort, endAbort := st.abort(ctx)
 	defer endAbort()
 	send := reportSend{subTarget: target, abort: abort}
@@ -317,12 +316,10 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
 		// anything to (matter.js FabricAccessControl.ts:190 at effbe2151
 		// keys the implicit grant on the PASE auth mode only —
-		// isCommissioning is set only in its PASE branch, :320-323; review 2026-11
-		// W2-sec-03). An index the bridge could not resolve
-		// (endpoint.FabricIndexUnresolvable) is no accessing fabric
-		// either, as at every gate of im: the filter does not rest on the
-		// access-control source knowing that index (review II,
-		// R2-P0-rv-A08).
+		// isCommissioning is set only in its PASE branch, :320-323). An index the bridge
+		// could not resolve (endpoint.FabricIndexUnresolvable) is no accessing fabric
+		// either, as at every gate of im: the filter does not rest on the access-control
+		// source knowing that index.
 		return func(im.ReadResult) bool { return false }
 	}
 	return func(rr im.ReadResult) bool {
@@ -337,12 +334,10 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 // results, so the dispatcher authorises a location before it reads the
 // server there ([im.LookupAuthority]): a subscriber without the grant
 // drives no server read in its priming report or its reports, as a
-// Read's subject drives none since R2-P6-bound-0405 (decision 162;
-// review II, wave 3, the gate's hand-over). The per-result filter stays
-// the gate of what is reported. The subject is the one ctx carries
-// ([contract.SubjectOf]). A PASE session gets no stamp — nothing is
-// checked for it; a subject that is no peer and a session without an
-// accessing fabric get one that refuses every location, as the filter refuses every result.
+// Read's subject drives none. The per-result filter stays the gate of what is reported. The
+// subject is the one ctx carries ([contract.SubjectOf]). A PASE session gets no stamp —
+// nothing is checked for it; a subject that is no peer and a session without an accessing
+// fabric get one that refuses every location, as the filter refuses every result.
 func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Context {
 	subject := contract.SubjectOf(ctx)
 	if subject.IsPASE() {
@@ -370,8 +365,7 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 // (src/app/clusters/electrical-energy-measurement-server/
 // ElectricalEnergyMeasurementCluster.cpp:442-469 at 043d5633). The
 // projected server does not outlive a request and keeps no reading, so
-// the change is observed here, where the host's notification arrives
-// (review II, R2-P4-nv-05a).
+// the change is observed here, where the host's notification arrives.
 type electricalEnergyEvents struct {
 	b  *Bridge
 	ep *endpointpkg.Endpoint

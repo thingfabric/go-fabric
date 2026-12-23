@@ -12,8 +12,7 @@ import (
 
 // TestPASEKeyMaterialIsOverwritten: the bytes a PASE session's keys and its
 // attestation challenge are cut from are overwritten once the entry has copies
-// of its own, which still work; the caller's shared secret stays as it is
-// (review II, R2-P0-rv-B03).
+// of its own, which still work; the caller's shared secret stays as it is.
 func TestPASEKeyMaterialIsOverwritten(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

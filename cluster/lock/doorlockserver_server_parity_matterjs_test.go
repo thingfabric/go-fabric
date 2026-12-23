@@ -300,7 +300,7 @@ func TestDoorLockServerParity(t *testing.T) {
 			t.Error("credential 1 stored")
 		}
 		// A peer's request is refused by the command's constraint ahead of
-		// the server (decision 339, endpoint.TopologyDispatcher, as matter.js
+		// the server (endpoint.TopologyDispatcher, as matter.js
 		// ProtocolService.ts:340-343 at effbe2151): INVALID_COMMAND, the
 		// command's stated refusal.
 		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {

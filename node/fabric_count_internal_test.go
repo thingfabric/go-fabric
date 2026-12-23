@@ -24,10 +24,10 @@ func (s *listCountingStore) ListFabrics(ctx context.Context) ([]store.FabricReco
 	return s.Port.ListFabrics(ctx)
 }
 
-// TestFabricCountIsCachedUntilAFabricChanges (review II, R2-P7-req-05,
-// owner decisions 275, 280): the counter the node shares with the bridge,
-// the window and AdministratorCommissioning lists the store once for many
-// calls, and again after a fabric is installed and after one is removed.
+// TestFabricCountIsCachedUntilAFabricChanges: the counter the node shares
+// with the bridge, the window and AdministratorCommissioning lists the
+// store once for many calls, and again after a fabric is installed and
+// after one is removed.
 func TestFabricCountIsCachedUntilAFabricChanges(t *testing.T) {
 	ctx := context.Background()
 	st := &listCountingStore{Port: memstore.New()}

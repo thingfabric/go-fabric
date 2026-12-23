@@ -4,8 +4,7 @@
 package bridge
 
 // The device's bound on inbound TCP connections: TCPConfig's
-// MaxInboundConnections, tcp.MaxInboundConnections by default (review II,
-// owner decision 56).
+// MaxInboundConnections, tcp.MaxInboundConnections by default.
 
 import (
 	"testing"
@@ -31,7 +30,7 @@ func TestTCPInboundBoundDefaultsToTheDeviceBound(t *testing.T) {
 // listener is bounded at one connection gives a second connection the
 // place of the first, which has delivered no message and is past the age
 // that spares a fresh connection (a fraction of
-// tcp.NewConnectionIdleTimeout, review II R2-P6-bound-0203).
+// tcp.NewConnectionIdleTimeout).
 func TestTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))

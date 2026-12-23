@@ -22,13 +22,12 @@ func pumpEnded(b *mailbox) bool {
 	}
 }
 
-// TestEndedMailboxDiscardsUnreadSignals (review II, R2-P6-bound-2206): an
-// ended session's box hands what it holds to a reader for
-// endedSignalsGrace, then discards what is unread and its pump ends —
-// also when the pump was already offering a signal when the session
-// ended. A reader within the grace gets every signal, then the close.
-// Before, the pump of an unread box waited for a reader until the
-// service's life ended, holding its signals.
+// TestEndedMailboxDiscardsUnreadSignals: an ended session's box hands
+// what it holds to a reader for endedSignalsGrace, then discards what is
+// unread and its pump ends — also when the pump was already offering a
+// signal when the session ended. A reader within the grace gets every
+// signal, then the close. Before, the pump of an unread box waited for a
+// reader until the service's life ended, holding its signals.
 func TestEndedMailboxDiscardsUnreadSignals(t *testing.T) {
 	t.Parallel()
 	t.Run("unread signals go once the grace passed", func(t *testing.T) {

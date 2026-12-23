@@ -397,8 +397,8 @@ func (m *manager) stopAll(ctx context.Context) error {
 // shutdown is the Service's Close: every start that registers from now on
 // is refused with ErrClosed — one that passed StartStream's closed check
 // just before Close would otherwise open a session nothing ends — and
-// stopAll ends the rest (review II, R2-P1-cam-b-04). stopAll itself keeps
-// the manager usable, as a ported case starts again after it
+// stopAll ends the rest. stopAll itself keeps the manager usable, as a
+// ported case starts again after it
 // (manager_slice_d_parity_matterjsserver_test.go). untracked, when not
 // nil, runs alongside stopAll: it ends the sessions the registry does not
 // hold. The ends that failed, of both, are returned.
@@ -435,8 +435,7 @@ func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope
 // release ends sessions concurrently and within one cleanup budget, each
 // through the registry's stop, so the end is announced as a release, and
 // then waits for the starts, which end their own. The ends that failed,
-// and the budget's end when it cut the wait short, are returned (review
-// #151).
+// and the budget's end when it cut the wait short, are returned.
 func (m *manager) release(ctx context.Context, sessions []sessionKey, starting []<-chan struct{}) error {
 	if len(sessions) == 0 && len(starting) == 0 {
 		return nil

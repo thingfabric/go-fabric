@@ -457,12 +457,12 @@ func TestMigrationV11KeepsKeyMapRows(t *testing.T) {
 	}
 }
 
-// TestMigrationV12KeepsResumptionRowsAsResponders (R2-P7-sec-01, decision
-// 270): the resumption records a v11 database holds carry no role, and
-// after Apply they read back as the responder's (Initiator false), the
-// safe default — they stay under the per-fabric cap, as every record was
-// before v12; the next responder write evicts the oldest beyond it. v12's
-// Down keeps the records and drops their role.
+// TestMigrationV12KeepsResumptionRowsAsResponders: the resumption records
+// a v11 database holds carry no role, and after Apply they read back as
+// the responder's (Initiator false), the safe default — they stay under
+// the per-fabric cap, as every record was before v12; the next responder
+// write evicts the oldest beyond it. v12's Down keeps the records and
+// drops their role.
 func TestMigrationV12KeepsResumptionRowsAsResponders(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

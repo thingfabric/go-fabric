@@ -23,8 +23,8 @@ import (
 // whose TCP listener is bounded at one connection gives a second
 // connection the place of the first, which has delivered no message and
 // is past the age that spares a fresh connection (a fraction of
-// tcp.NewConnectionIdleTimeout, review II R2-P6-bound-0203); a connection
-// that arrives while the first is younger is refused.
+// tcp.NewConnectionIdleTimeout); a connection that arrives while the
+// first is younger is refused.
 func TestControllerTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC))
@@ -109,13 +109,13 @@ func (p *takenTCPPorts) attempts() []string {
 	return append([]string(nil), p.asked...)
 }
 
-// TestControllerRetriesAnAutoAssignedPortTakenForTCP (review II,
-// R2-P5-tassert-02): with TCP incoming, an auto-assigned port that is
-// taken for TCP is given up and the UDP and TCP pair bound again, as
-// matter.js's ServerNetworkRuntime.ts:212-231 does (effbe2151); a port
-// the host chose — here a socket it gave — is tried once, and an
-// auto-assigned one at most ten times. Not parallel: the TCP constructor
-// it replaces is the package's.
+// TestControllerRetriesAnAutoAssignedPortTakenForTCP: with TCP incoming,
+// an auto-assigned port that is taken for TCP is given up and the UDP
+// and TCP pair bound again, as matter.js's
+// ServerNetworkRuntime.ts:212-231 does (effbe2151); a port the host
+// chose — here a socket it gave — is tried once, and an auto-assigned
+// one at most ten times. Not parallel: the TCP constructor it replaces
+// is the package's.
 func TestControllerRetriesAnAutoAssignedPortTakenForTCP(t *testing.T) {
 	t.Run("taken once", func(t *testing.T) {
 		ports := &takenTCPPorts{taken: 1}
@@ -171,9 +171,9 @@ func TestControllerRetriesAnAutoAssignedPortTakenForTCP(t *testing.T) {
 			t.Fatalf("TCP binds %q on a given socket, want one", got)
 		}
 		// A New that fails closes the socket it was given
-		// (controller.go Config.Listener, New's deferred Close; R2-P5
-		// DR5a-code-02): its address binds again. A socket still open
-		// holds it, and the bind fails with EADDRINUSE.
+		// (controller.go Config.Listener, New's deferred Close): its address
+		// binds again. A socket still open holds it, and the bind fails with
+		// EADDRINUSE.
 		again, err := net.ListenUDP("udp", l.LocalAddr())
 		if err != nil {
 			_ = l.Close()

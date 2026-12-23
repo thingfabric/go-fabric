@@ -492,10 +492,9 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		if reused.provenance == ProvenanceAllocated {
 			t.Fatal("provenance = allocated, want a reuse")
 		}
-		// Divergence (review II, R2-P6-conc-2210, decision 207): the
-		// give-back was cut at the budget, not abandoned, so its late answer
-		// reaches no one and the lease stays while the camera still
-		// reports the stream; the camera's report that the stream is gone
+		// Divergence: the give-back was cut at the budget, not abandoned, so
+		// its late answer reaches no one and the lease stays while the camera
+		// still reports the stream; the camera's report that the stream is gone
 		// drops it (reconcileLeases: the camera named it, then stopped
 		// naming it).
 		answer.open()

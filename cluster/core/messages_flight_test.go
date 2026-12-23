@@ -108,10 +108,10 @@ func queuedIDs(m *Messages) [][]byte {
 	return ids
 }
 
-// TestMessagesCancelDuringRepresentWins (R2-C2-conc-1201): a cancel of the
-// id that lands while its re-present is at the presenter wins — the
-// cancelled message is not queued again, the presenter is told to take it
-// down after the present returned, and the queue never exceeds its eight.
+// TestMessagesCancelDuringRepresentWins: a cancel of the id that lands
+// while its re-present is at the presenter wins — the cancelled message is
+// not queued again, the presenter is told to take it down after the
+// present returned, and the queue never exceeds its eight.
 func TestMessagesCancelDuringRepresentWins(t *testing.T) {
 	t.Parallel()
 	m, p, done := fullQueueWithBlockedRepresent(t)
@@ -138,13 +138,12 @@ func TestMessagesCancelDuringRepresentWins(t *testing.T) {
 	}
 }
 
-// TestMessagesRepresentRechecksTheBound (R2-C2-conc-1201): a re-present
-// whose message left the queue while the presenter had it and whose slot
-// another present took answers RESOURCE_EXHAUSTED and takes its message
-// down, rather than queue a ninth. The host's Complete no longer takes the
-// queued message out during its re-present — it is the re-present's
-// (review finding #17) — so the queue drops it directly here, the guard
-// staying defensive.
+// TestMessagesRepresentRechecksTheBound: a re-present whose message left
+// the queue while the presenter had it and whose slot another present took
+// answers RESOURCE_EXHAUSTED and takes its message down, rather than queue
+// a ninth. The host's Complete no longer takes the queued message out
+// during its re-present — it is the re-present's — so the queue drops it
+// directly here, the guard staying defensive.
 func TestMessagesRepresentRechecksTheBound(t *testing.T) {
 	t.Parallel()
 	m, p, done := fullQueueWithBlockedRepresent(t)

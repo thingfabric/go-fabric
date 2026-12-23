@@ -254,7 +254,6 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 // Frequency are all of
 // the quieter quality (packages/model/src/standard/elements/
 // electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95).
-// Review II, phase 4.
 func TestElectricalPowerReportsItsServedReadings(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(NewElectricalPower(ElectricalPowerConfig{Source: specReadings{}, Readings: specReadings{}}))

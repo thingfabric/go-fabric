@@ -485,8 +485,8 @@ func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
 
 // TestRemoveEntries is matter.js removeSupportedAreasEntry and
 // removeSupportedMapsEntry: an area leaves SelectedAreas, Progress and
-// CurrentArea with it; a map takes the areas on it along (every one,
-// R2-P6-fsm-1593 — here one is left).
+// CurrentArea with it; a map takes the areas on it along (every one —
+// here one is left).
 func TestRemoveEntries(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})
@@ -539,14 +539,13 @@ func TestRemoveEntries(t *testing.T) {
 	}
 }
 
-// TestAreasNameASupportedMap (R2-P6-fsm-1593): with SupportedMaps non-empty
-// every area's MapID names one of them, as connectedhomeip requires
-// (ServiceAreaCluster.cpp:506-512 at 043d5633): SetSupportedAreas refuses
-// an area on another map, and SetSupportedMaps and RemoveSupportedMapsEntry
-// take every area on a map that goes along, as chip's ClearSupportedMaps
-// and RemoveSupportedMap (:944-947, :964-998). matter.js judges
-// null or not null only and removes the first area (ServiceAreaServer.ts:137-143,
-// :276-289 at effbe2151).
+// TestAreasNameASupportedMap: with SupportedMaps non-empty every area's MapID
+// names one of them, as connectedhomeip requires (ServiceAreaCluster.cpp:506-512
+// at 043d5633): SetSupportedAreas refuses an area on another map, and
+// SetSupportedMaps and RemoveSupportedMapsEntry take every area on a map that
+// goes along, as chip's ClearSupportedMaps and RemoveSupportedMap (:944-947,
+// :964-998). matter.js judges null or not null only and removes the first area
+// (ServiceAreaServer.ts:137-143, :276-289 at effbe2151).
 func TestAreasNameASupportedMap(t *testing.T) {
 	t.Parallel()
 	cfg := vacuum(&device{})
@@ -561,7 +560,7 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	}
 
 	// A new maps list without map 1 takes area 10 along, as chip's
-	// RemoveSupportedMap (Fable D2).
+	// RemoveSupportedMap.
 	if err := srv.SetSupportedMaps(context.Background(), []sa.MapStruct{{MapId: 0, Name: "Ground"}}); err != nil {
 		t.Fatalf("SetSupportedMaps dropping map 1: %v", err)
 	}
@@ -595,7 +594,7 @@ func TestAreasNameASupportedMap(t *testing.T) {
 
 	// An empty maps list set on an empty one keeps the areas — valid with
 	// no maps — and the selection: chip clears the areas only when the
-	// maps were not already empty (Fable round 2, D2).
+	// maps were not already empty.
 	cfg = vacuum(&device{})
 	cfg.SupportedMaps = nil
 	cfg.SupportedAreas = []sa.AreaStruct{area(7, nil, "Kitchen"), area(9, nil, "Hall")}

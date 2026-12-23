@@ -496,7 +496,7 @@ func standInCSA(signer testCert) cdSignerCheck {
 
 // guardedClient is a ledger client whose ledger-named downloads go through
 // a destination guard built from cfg (dclseam.Client.SetTestGuard): the guard is
-// dcl's, reached through the seam (review II, decision 577).
+// dcl's, reached through the seam.
 func guardedClient(t *testing.T, cfg dclguard.GuardConfig) *dcl.Client {
 	t.Helper()
 	c := &dcl.Client{}

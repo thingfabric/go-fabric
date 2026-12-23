@@ -57,12 +57,11 @@ type auxFabric struct {
 	applied []store.ACLEntry
 	// deferred is the change a request of the fabric made while a batch is
 	// open: the fabric's event names the node behind its own change, never
-	// the node of the command that closes the batch (review II,
-	// R2-P6-conc-1007).
+	// the node of the command that closes the batch.
 	deferred *auxChange
 	// owed is the change a synchronisation was for whose read of the source
 	// failed: the event of the one that makes up for it names the node
-	// behind it (review II, R4-err-4055).
+	// behind it.
 	owed *auxChange
 	// batchEpoch is the fabric's drop epoch (aclDropEpoch) at the begin of
 	// the first open batch a request of the fabric opened, nil for none: a
@@ -130,12 +129,10 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 		batched := a.auxBatch > 0
 		// Only a change a request made names a node: a change without one
 		// — GroupKeyManagement's retry of a stale group state, a forget —
-		// neither records one nor displaces the one a request recorded
-		// (review II, R2-P6-err-1701 R3-1). Nor does a request of
-		// another fabric: GroupKeyManagement reloads every stale fabric
-		// under the context of the command that runs the reload, and that
-		// command's node is no administrator of the changed fabric (review
-		// II, R2-P7-acl-01).
+		// neither records one nor displaces the one a request recorded. Nor
+		// does a request of another fabric: GroupKeyManagement reloads every
+		// stale fabric under the context of the command that runs the reload,
+		// and that command's node is no administrator of the changed fabric.
 		var change auxChanges
 		if own, ok := made[fabric]; ok {
 			change = auxChanges{fabric: own}
@@ -188,12 +185,11 @@ func (a *AccessControl) endAuxiliaryBatch(ctx context.Context) {
 }
 
 // settleOwedAuxiliary runs the synchronisation a failed read of the source
-// owes, before a read of the cluster serves its attributes
-// (review II, R4-err-4055). The dispatcher takes a read's DataVersion
-// before its value, so the read that settles reports the version from
-// before the run with the value after it; the next read reports the
-// version the run moved to. The reader made no change, so none of the run's
-// events names it.
+// owes, before a read of the cluster serves its attributes. The dispatcher
+// takes a read's DataVersion before its value, so the read that settles
+// reports the version from before the run with the value after it; the next
+// read reports the version the run moved to. The reader made no change, so
+// none of the run's events names it.
 func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 	a.mu.RLock()
 	owed := a.auxOwed
@@ -208,8 +204,7 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 // fires AuxiliaryAccessUpdated. A fabric that no longer exists gets no
 // event. It mirrors matter.js AccessControlServer #syncAuxAcl but for the
 // node an event names: the one behind that fabric's own change, or none — a
-// fabric's event never names a node of another fabric's request (review II,
-// R2-P6-conc-1007).
+// fabric's event never names a node of another fabric's request.
 //
 // Of several changes of a fabric it names the latest: changes are the new
 // ones, a later one in the place of an earlier, and they count before those
@@ -223,9 +218,8 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 //
 // A read of the source that fails applies nothing and owes the whole
 // synchronisation (auxOwed), but for the changes of fabrics dropped
-// meanwhile (review II, R4-err-4055). The failure is logged at Warn when
-// nothing was owed before the run and at Debug when the run failed to settle
-// a debt already owed (#621).
+// meanwhile. The failure is logged at Warn when nothing was owed before the
+// run and at Debug when the run failed to settle a debt already owed (#621).
 func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, request auxChanges) {
 	src := a.auxiliarySource()
 	if src == nil {
@@ -306,11 +300,10 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 			// synchronisation failed): a fabric without a known
 			// change is taken as the registration's state — a change
 			// without a request in this window is indistinguishable from
-			// it — and emits no event (P10-err-6102). A fabric with one
-			// emits its event even here, also when the change moved nothing
-			// for it (the closer of a batch stands for its own fabric):
-			// against no baseline it is one event whose entries are as
-			// they were (P10S-err-7301, kept).
+			// it — and emits no event. A fabric with one emits its event even here,
+			// also when the change moved nothing for it (the closer of a batch
+			// stands for its own fabric): against no baseline it is one event whose
+			// entries are as they were.
 			continue
 		}
 		emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, acldef.EventAuxiliaryAccessUpdated,

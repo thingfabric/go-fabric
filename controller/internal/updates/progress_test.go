@@ -187,7 +187,7 @@ func TestTransferProgressOrder(t *testing.T) {
 // TestTransferProgressRetry: a retry's new session reports from its own
 // counter, below the value last reported, without a second
 // transfer_started; a late report of the cancelled session is dropped,
-// before the retry's Downloading and after it (review B-4).
+// before the retry's Downloading and after it.
 func TestTransferProgressRetry(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -370,10 +370,9 @@ func download(t *testing.T, responder *bdx.Responder, sessionID datatype.Session
 
 // TestTransferProgressNewUpdateAfterFail: a consent given after the update
 // failed begins a new update, which reports queued, transfer_started and
-// its progress again — to a new version (review B-1, #retarget) and to the
-// failed version itself (review B-2: the consent carries no failedAt,
-// SoftwareUpdateManager.ts:1604-1611 at effbe2151, so its failure is
-// reported again).
+// its progress again — to a new version (#retarget) and to the failed version
+// itself (the consent carries no failedAt, SoftwareUpdateManager.ts:1604-1611 at
+// effbe2151, so its failure is reported again).
 func TestTransferProgressNewUpdateAfterFail(t *testing.T) {
 	t.Parallel()
 	for name, version := range map[string]uint32{"new version": 3, "same version": 2} {
@@ -420,7 +419,7 @@ func TestTransferProgressNewUpdateAfterFail(t *testing.T) {
 // version that comes while the node retries the update on its own
 // (phaseProgress) reports no queued — the update is not waiting — and the
 // running transfer stays silent; the node's next transfer reports
-// transfer_started and its progress (decision F3-2).
+// transfer_started and its progress.
 func TestTransferProgressConsentWhileTheNodeRetries(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -462,8 +461,8 @@ func (s imageStorage) Open(context.Context, string) (bdx.Blob, error) {
 
 // TestTransferProgressFollowerLetsGo: Close and a SetBDX with another
 // responder take the manager's listener off the responder it followed, so
-// a later session there is not followed (review B-3). The listener is a
-// counting one in the follower's place, the one SetBDX installs.
+// a later session there is not followed. The listener is a counting one
+// in the follower's place, the one SetBDX installs.
 func TestTransferProgressFollowerLetsGo(t *testing.T) {
 	t.Parallel()
 	for name, leave := range map[string]func(*Manager){
@@ -496,10 +495,10 @@ func TestTransferProgressFollowerLetsGo(t *testing.T) {
 
 // TestTransferProgressQueuedUnderTheLock: the progress is queued for the
 // observers under m.mu, so a failure that runs while it is queued comes
-// after it (review B-5). The hook runs inside emit: it finds m.mu held and
-// starts the failure, which waits for the lock; were the progress emitted
-// after m.mu is released, the failure would run inside the hook's wait and
-// report failed before the progress.
+// after it. The hook runs inside emit: it finds m.mu held and starts the
+// failure, which waits for the lock; were the progress emitted after m.mu
+// is released, the failure would run inside the hook's wait and report
+// failed before the progress.
 func TestTransferProgressQueuedUnderTheLock(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

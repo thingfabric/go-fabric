@@ -12,11 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestRetiredOwnNodeLeavesNoClearBytes (review II, R2-P6-store-2316): the
-// own node's record of an earlier release — its passcode and salt in clear
-// — is retired on a sealed controller's start, and its bytes do not stay
-// in the database file. Before, the delete ran after the sealing's scrub
-// and left them in free pages.
+// TestRetiredOwnNodeLeavesNoClearBytes: the own node's record of an
+// earlier release — its passcode and salt in clear — is retired on a
+// sealed controller's start, and its bytes do not stay in the database
+// file. Before, the delete ran after the sealing's scrub and left them in
+// free pages.
 func TestRetiredOwnNodeLeavesNoClearBytes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

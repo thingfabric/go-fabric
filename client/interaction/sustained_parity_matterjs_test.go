@@ -49,9 +49,9 @@ func ssNewRig(t *testing.T) *ssRig {
 
 // ssEarlyLossWait advances past the retry schedule's first interval: a
 // subscription lost before it lasted that interval is replaced after it,
-// where matter.js replaces it at once (review II, R2-P6-fsm-2110).
-// It polls for the armed timer rather than settling a synctest bubble, so
-// it serves the cases that run outside one as well.
+// where matter.js replaces it at once. It polls for the armed timer
+// rather than settling a synctest bubble, so it serves the cases that run
+// outside one as well.
 func ssEarlyLossWait(t *testing.T, r *ssRig) {
 	t.Helper()
 	const step = 15 * time.Second

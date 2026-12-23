@@ -36,10 +36,10 @@ var (
 // (applied after OperationalError, so leaving Error clears it; an
 // OperationalError other than NoError beside an OperationalState other than
 // Error is refused with [specserver.ErrInvalidValue], since the state would
-// clear the error the event just announced — R2-P6-fsm-1568), PhaseList and
-// CurrentPhase [Server.SetPhaseList] and [Server.SetCurrentPhase],
-// CountdownTime [Server.SetCountdownTime]. OperationalStateList is the
-// configuration's ([specserver.ErrNotHeld]).
+// clear the error the event just announced), PhaseList and CurrentPhase
+// [Server.SetPhaseList] and [Server.SetCurrentPhase], CountdownTime
+// [Server.SetCountdownTime]. OperationalStateList is the configuration's
+// ([specserver.ErrNotHeld]).
 //
 // ctx is the host's, entered as [Server.SetOperationalState] enters it.
 func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {

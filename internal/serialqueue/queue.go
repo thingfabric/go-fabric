@@ -97,8 +97,7 @@ func (q *Queue) Enqueue(fn func()) { q.enqueue(fn, false) }
 // ObserveAsync hooks and their acknowledgements with it at start and at a
 // run-time rollback — at most one call per owed event and async fabric
 // hook plus one acknowledgement per owed event, the few rollbacks the
-// store owes, and the fabric hooks queued while those run (review II,
-// R4-err-4751, decisions 615, 622).
+// store owes, and the fabric hooks queued while those run.
 func (q *Queue) EnqueueExempt(fn func()) { q.enqueue(fn, true) }
 
 func (q *Queue) enqueue(fn func(), exempt bool) {
@@ -238,7 +237,7 @@ func (q *Queue) run(done chan struct{}) {
 		q.mu.Unlock()
 		if ended {
 			// What the episode cost, once it is over: the warning at its
-			// start cannot say (review II, R2-P6-bound-0209).
+			// start cannot say.
 			log.Warn("matter.callbacks.overflow_ended",
 				slog.Uint64("dropped", episode),
 				slog.Uint64("total", total))

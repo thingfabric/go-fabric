@@ -13,13 +13,13 @@ import (
 // generated struct, and stops a type that holds itself.
 const cloneDepth = 12
 
-// CheckClone holds the generated Clone of T to a deep copy (decision 142):
-// a value filled to every depth from none to [cloneDepth] — every list two
-// entries long, every optional field and pointer set, and at the cut each
-// list nil, then again empty — clones to a value deeply equal to it, nil
-// lists and pointers nil and empty lists empty, and overwriting every
-// value reachable through the clone's lists and pointers leaves the
-// original unchanged. A field of type any or a map is left nil.
+// CheckClone holds the generated Clone of T to a deep copy: a value filled
+// to every depth from none to [cloneDepth] — every list two entries long,
+// every optional field and pointer set, and at the cut each list nil, then
+// again empty — clones to a value deeply equal to it, nil lists and
+// pointers nil and empty lists empty, and overwriting every value
+// reachable through the clone's lists and pointers leaves the original
+// unchanged. A field of type any or a map is left nil.
 func CheckClone[T interface{ Clone() T }](tb testing.TB) {
 	tb.Helper()
 	for cut := range cloneDepth + 1 {

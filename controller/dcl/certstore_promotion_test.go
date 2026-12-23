@@ -14,12 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/dcl"
 )
 
-// TestCertificateStorePromotionTakesTheProductionBytes (review II,
-// R2-P6-sec-1902): a test certificate stored under a key identifier the
-// production ledger later lists is promoted with the production ledger's
-// certificate, not with its own bytes; a forced update from the test
-// ledger leaves the production entry's bytes; and when the production
-// record cannot be fetched the entry stays a test certificate.
+// TestCertificateStorePromotionTakesTheProductionBytes: a test
+// certificate stored under a key identifier the production ledger later
+// lists is promoted with the production ledger's certificate, not with
+// its own bytes; a forced update from the test ledger leaves the
+// production entry's bytes; and when the production record cannot be
+// fetched the entry stays a test certificate.
 func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 	t.Parallel()
 	genuine := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
@@ -75,10 +75,10 @@ func TestCertificateStorePromotionTakesTheProductionBytes(t *testing.T) {
 	})
 }
 
-// TestStoreCertificateKeepsAProductionEntry (review II, R2-P6-sec-1902) is
-// the standing guard of the one writer every source stores through: a
-// non-production certificate (the test ledger, GitHub, AddCertificate)
-// under the key identifier of a production entry changes nothing.
+// TestStoreCertificateKeepsAProductionEntry is the standing guard of the
+// one writer every source stores through: a non-production certificate
+// (the test ledger, GitHub, AddCertificate) under the key identifier of a
+// production entry changes nothing.
 func TestStoreCertificateKeepsAProductionEntry(t *testing.T) {
 	t.Parallel()
 	genuine := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
@@ -95,11 +95,10 @@ func TestStoreCertificateKeepsAProductionEntry(t *testing.T) {
 	}
 }
 
-// TestCertificateStoreHealsAnOldPromotion (review II, R2-P6-sec-1902): a
-// store written before the rule may hold a production entry over a test
-// source's bytes, unmarked as the production ledger's; the next update
-// that sees the root listed fetches the production record and stores its
-// bytes.
+// TestCertificateStoreHealsAnOldPromotion: a store written before the
+// rule may hold a production entry over a test source's bytes, unmarked
+// as the production ledger's; the next update that sees the root listed
+// fetches the production record and stores its bytes.
 func TestCertificateStoreHealsAnOldPromotion(t *testing.T) {
 	t.Parallel()
 	genuine := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)

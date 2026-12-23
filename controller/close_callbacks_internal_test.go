@@ -13,12 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 )
 
-// TestBackgroundCallbacksOutliveClose (review II, R2-P6-conc-2305): the
-// reboot armer's callbacks run on timer goroutines Close does not wait
-// for. Run while Close tears the stack down, and after it, they do
-// nothing instead of reading the fields Close clears — before, the armer's
-// PeerLost dereferenced the cleared exchange manager (a nil-pointer panic)
-// and every callback raced Close's writes (-race).
+// TestBackgroundCallbacksOutliveClose: the reboot armer's callbacks run on
+// timer goroutines Close does not wait for. Run while Close tears the
+// stack down, and after it, they do nothing instead of reading the fields
+// Close clears — before, the armer's PeerLost dereferenced the cleared
+// exchange manager (a nil-pointer panic) and every callback raced Close's
+// writes (-race).
 func TestBackgroundCallbacksOutliveClose(t *testing.T) {
 	t.Parallel()
 	db := openSealerDB(t, filepath.Join(t.TempDir(), "controller.db"))

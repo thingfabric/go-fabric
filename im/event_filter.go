@@ -40,7 +40,7 @@ func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.Endpo
 // ReadHandler returns CHIP_ERROR_INVALID_TLV_TAG for a tagged one
 // (src/app/ReadHandler.cpp:543-545, ReadHandler.cpp:597-599 at 043d5633) and fails a
 // non-structure in the filter's parser (ReadHandler.cpp:549, ReadHandler.cpp:601;
-// src/app/MessageDef/StructParser.cpp:21-24). Review II, F-db021da0-48.
+// src/app/MessageDef/StructParser.cpp:21-24).
 var errFilterElement = errors.New("im: malformed filter element")
 
 // readDataVersionFilterArray parses an Array of DataVersionFilter structs.
@@ -99,7 +99,7 @@ func readDataVersionFilterFields(dec *tlv.Decoder) (DataVersionFilter, error) {
 			// Path and DataVersion are mandatory, and so are the path's
 			// endpoint and cluster: matter.js
 			// packages/types/src/protocol/types/TlvDataVersionFilter.ts:16-17,
-			// TlvClusterPath.ts:16-17 (TlvField). Review 2026-11 W2-wire-04.
+			// TlvClusterPath.ts:16-17 (TlvField).
 			switch {
 			case !hasPath:
 				return DataVersionFilter{}, missingField(0, "DataVersionFilterIB.Path")
@@ -139,9 +139,9 @@ func readDataVersionFilterFields(dec *tlv.Decoder) (DataVersionFilter, error) {
 // readClusterPathFields parses a ClusterPathIB after its list opener has
 // been consumed: endpoint (tag 1) and cluster (tag 2) are mandatory and
 // type- and range-checked (matter.js
-// packages/types/src/protocol/types/TlvClusterPath.ts:16-17; review
-// 2026-11 W2-wire-03, W2-wire-04); the optional node (tag 0) is returned
-// with hasNode. Other fields are skipped.
+// packages/types/src/protocol/types/TlvClusterPath.ts:16-17); the
+// optional node (tag 0) is returned with hasNode. Other fields are
+// skipped.
 func readClusterPathFields(dec *tlv.Decoder) (node datatype.NodeID, hasNode bool, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, err error) {
 	var hasEndpoint, hasCluster bool
 	var later laterErrors
@@ -250,8 +250,7 @@ func readEventFilterFields(dec *tlv.Decoder) (EventMinimumNumber, error) {
 			}
 			// EventMin is mandatory: matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:17
-			// (TlvField); chip src/app/ReadHandler.cpp:603. Review
-			// 2026-11 W2-wire-04.
+			// (TlvField); chip src/app/ReadHandler.cpp:603.
 			if !hasEventMin {
 				return EventMinimumNumber{}, missingField(tagEventFilterEventMin, "EventFilterIB.EventMin")
 			}

@@ -10,13 +10,12 @@ import (
 	"strings"
 )
 
-// The declaration (concept v6 A.3 step 2, brief BU): server_gen.go ends
-// with Declare, the one form in which a host states a cluster of a device —
-// its initial state, its feature selection, the controller-write veto, the
-// typed command handlers, and the host ports the kit's own server for the
-// cluster runs on. device.New<Type> and device.FromSpec take it as a
-// device.Declaration; the kit reads it through ClusterDeclaration
-// (cluster/specserver/declaration.go).
+// The declaration: server_gen.go ends with Declare, the one form in which a
+// host states a cluster of a device — its initial state, its feature
+// selection, the controller-write veto, the typed command handlers, and the
+// host ports the kit's own server for the cluster runs on. device.New<Type>
+// and device.FromSpec take it as a device.Declaration; the kit reads it
+// through ClusterDeclaration (cluster/specserver/declaration.go).
 //
 // The elements a declaration serves follow matter.js's rule: an optional
 // attribute with a value is supported, an optional command with an
@@ -61,9 +60,9 @@ type portDecl struct {
 	// optional marks an optional interface of another port, found on it by
 	// type assertion: it gets no Declare field.
 	optional bool
-	// commands, when set, adds one method per command after methods
-	// (#47): a port that performs commands takes each as its own method,
-	// never a command id to dispatch on.
+	// commands, when set, adds one method per command after methods: a port
+	// that performs commands takes each as its own method, never a command
+	// id to dispatch on.
 	commands *commandMethods
 }
 
@@ -159,9 +158,9 @@ var modeChanger = portSet{ports: []portDecl{{
 }}}
 
 // ports are the host ports of the clusters whose kit server needs one to
-// run (the ones brief BX1 listed as "needs a host port"); a declaration
-// that carries the port makes that server the device's default. Hand-
-// written: what a port is, is the server's decision, not the schema's.
+// run; a declaration that carries the port makes that server the
+// device's default. Hand- written: what a port is, is the server's
+// decision, not the schema's.
 var ports = map[string]portSet{
 	"OnOff": {ports: []portDecl{{
 		name: "Sink",
@@ -339,9 +338,8 @@ var ports = map[string]portSet{
 	}}},
 	"DoorLock": {ports: []portDecl{{
 		name: "StateSource",
-		// The one declaration of the port: cluster/lock aliases it
-		// (R2-P6-api-2751, owner decision 224), so this doc carries the
-		// whole contract.
+		// The one declaration of the port: cluster/lock aliases it, so this doc
+		// carries the whole contract.
 		doc: []string{
 			"StateSource is the lock's actuator: it reports whether the bolt is",
 			"jammed and locked, and LockDoor, UnlockDoor and UnboltDoor run a",
@@ -707,7 +705,7 @@ func kitOnly(ps portSet) string {
 // elementSets renders Commands and Events, the optional commands and
 // events a Declare selects: one field per request command and per event
 // of the definition, so an id of another cluster, or none at all, is not
-// representable (review finding #46).
+// representable.
 func (g *generator) elementSets(w *writer, cmds []hullCommand) {
 	c := g.c
 	if len(cmds) > 0 {
@@ -758,8 +756,7 @@ func (g *generator) elementSets(w *writer, cmds []hullCommand) {
 
 // mergePorts adds the port sets of table (declared in file) into dst; a
 // cluster dst already holds is a panic at start — two tables naming one
-// cluster would otherwise leave the later file's entry silently
-// (R2-P6-err-2716).
+// cluster would otherwise leave the later file's entry silently.
 func mergePorts(dst, table map[string]portSet, file string) {
 	for name, ps := range table {
 		if _, dup := dst[name]; dup {
@@ -787,8 +784,8 @@ func mergeHosts(dst, table map[string]hostDecl, file string) {
 }
 
 // qualify names, in a hand-written port or host line, each datatype the
-// base package declares for the cluster (#103) by its package: a line
-// stating ErrorStateStruct reads operationalstate.ErrorStateStruct in
+// base package declares for the cluster by its package: a line stating
+// ErrorStateStruct reads operationalstate.ErrorStateStruct in
 // OvenCavityOperationalState's package.
 func (g *generator) qualify(line string) string {
 	for _, di := range g.dataList {

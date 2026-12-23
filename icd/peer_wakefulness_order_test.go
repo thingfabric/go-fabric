@@ -16,9 +16,9 @@ import (
 	"thingfabric.dev/go-fabric/icd"
 )
 
-// TestPeerWakefulnessDeliversInChangeOrder holds R2-P6-conc-0208: when a
-// timer's expiry (available → false) and a NoteActive (→ true) change the
-// state concurrently, the observers get the two in the order the changes
+// TestPeerWakefulnessDeliversInChangeOrder: when a timer's expiry
+// (available → false) and a NoteActive (→ true) change the state
+// concurrently, the observers get the two in the order the changes
 // happened, so the value an observer saw last is the state's. The
 // observer of the expiry is held inside its callback while NoteActive
 // runs on another goroutine; before the fix NoteActive delivered at once
@@ -77,12 +77,12 @@ func TestPeerWakefulnessDeliversInChangeOrder(t *testing.T) {
 	}
 }
 
-// TestPeerWakefulnessSetOperatingModeIsOneStep holds F-b25ed960-C6: a live
-// SIT→LIT flip with activity is one step, as matter.js's IcdClient sets
-// requiresAwait and notes the peer active with no await between. A
-// goroutine parked on ModeSignal — a sustained subscription's recreate —
-// reads Awake when it wakes and must find the peer awake; observers still
-// get matter.js's order (awake false, mode, awake true).
+// TestPeerWakefulnessSetOperatingModeIsOneStep: a live SIT→LIT flip with
+// activity is one step, as matter.js's IcdClient sets requiresAwait and
+// notes the peer active with no await between. A goroutine parked on
+// ModeSignal — a sustained subscription's recreate — reads Awake when it
+// wakes and must find the peer awake; observers still get matter.js's
+// order (awake false, mode, awake true).
 func TestPeerWakefulnessSetOperatingModeIsOneStep(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

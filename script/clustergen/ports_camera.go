@@ -3,12 +3,12 @@
 
 package main
 
-// The host ports of the camera servers (brief 26-A1, concept v10 §D): each
-// is the port its server in cluster/camera runs on, in the generated
-// types, and cluster/camera names it by alias — one form. The module holds
-// the state and the rules; the host's media stack moves the camera, plays
-// the chime and carries the WebRTC session. The method sets of
-// the ports of CameraAvSettingsUserLevelManagement, CameraAvStreamManagement,
+// The host ports of the camera servers: each is the port its server in
+// cluster/camera runs on, in the generated types, and cluster/camera names it
+// by alias — one form. The module holds the state and the rules; the host's
+// media stack moves the camera, plays the chime and carries the WebRTC
+// session. The method sets of the ports of
+// CameraAvSettingsUserLevelManagement, CameraAvStreamManagement,
 // PushAvStreamTransport and WebRtcTransportProvider are those of
 // connectedhomeip's delegates; each port's doc names the file.
 var cameraPorts = map[string]portSet{
@@ -240,7 +240,7 @@ var cameraPorts = map[string]portSet{
 			"RemoveTrigger(ctx context.Context, zoneID uint16) error",
 		},
 	}}},
-	// Brief 26-A3: the camera's two transports.
+	// The camera's two transports.
 	"WebRtcTransportProvider": {
 		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
@@ -283,8 +283,8 @@ var cameraPorts = map[string]portSet{
 				"EndSession(ctx context.Context, sessionID uint16, reason WebRTCEndReasonEnum) error",
 			},
 		}},
-		// Issue #590, decision 619: the bounds of the kit's server
-		// (cluster/camera ProviderConfig), carried by the declaration.
+		// Issue #590: the bounds of the kit's server (cluster/camera
+		// ProviderConfig), carried by the declaration.
 		options: []kitOption{
 			{
 				name: "MaxSessions", typ: "int",
@@ -320,7 +320,7 @@ var cameraPorts = map[string]portSet{
 					"kit's server.",
 				},
 			},
-			// Issue #634, decisions 702 and 711: the eviction at the bounds.
+			// Issue #634: the eviction at the bounds.
 			{
 				name: "EvictIdle", typ: "time.Duration",
 				doc: []string{

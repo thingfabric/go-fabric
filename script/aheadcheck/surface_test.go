@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// The surface column of the register (concept v11 C.4, ADR 0030): which
-// rows change what a controller sees, measured by building each declared
-// cluster with and without the row's elements, and held against the
-// servers' declarations in both directions.
+// The surface column of the register (ADR 0030): which rows change what
+// a controller sees, measured by building each declared cluster with and
+// without the row's elements, and held against the servers' declarations
+// in both directions.
 package main
 
 import (

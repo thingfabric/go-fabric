@@ -13,12 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestNewAccessControlJudgesTheLimitsA1 (R4-api-4157, decision 669):
-// the config constructor takes the capacity limits with the store and
-// refuses, at construction, a limit outside its range — EntriesPerFabric
-// and SubjectsPerEntry 4 to 65534, TargetsPerEntry 3 to 65534 — so a node
-// never advertises a capacity its own constraint forbids; a zero field is
-// its default, and a store is required.
+// TestNewAccessControlJudgesTheLimitsA1: the config constructor takes the
+// capacity limits with the store and refuses, at construction, a limit
+// outside its range — EntriesPerFabric and SubjectsPerEntry 4 to 65534,
+// TargetsPerEntry 3 to 65534 — so a node never advertises a capacity its
+// own constraint forbids; a zero field is its default, and a store is
+// required.
 func TestNewAccessControlJudgesTheLimitsA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

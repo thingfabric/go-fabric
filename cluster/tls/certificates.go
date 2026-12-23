@@ -127,11 +127,11 @@ type CertificateManagement struct {
 	removingRoots   map[certRef]int
 	removingClients map[certRef]int
 	// pub serialises publish: its snapshot under mu and its store are one
-	// step, so a later list is never overwritten by an earlier one (review
-	// finding #12; the form of camera.Provider.change). Lock order: pub
-	// before mu. The store goes through a [specserver.Tx] committed after
-	// pub is released (reentry), so a change listener may call the server
-	// back — a command or a host method that publishes takes pub again.
+	// step, so a later list is never overwritten by an earlier one (the
+	// form of camera.Provider.change). Lock order: pub before mu. The store
+	// goes through a [specserver.Tx] committed after pub is released
+	// (reentry), so a change listener may call the server back — a command
+	// or a host method that publishes takes pub again.
 	pub sync.Mutex
 }
 
@@ -142,7 +142,7 @@ type certRef struct {
 }
 
 // locked runs f with mu held; the deferred unlock frees the lock however
-// f ends, a panic included (R2-P6-conc-1101).
+// f ends, a panic included.
 func (c *CertificateManagement) locked(f func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -381,7 +381,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 	c.locked(func() {
 		// The checks again: a removal of the CAID, or a provision that
 		// took the last slot or the same certificate, may have landed in
-		// the port's window (R2-P6-conc-1101, -1109).
+		// the port's window.
 		if err = c.checkRootLocked(fabric, req); err != nil {
 			return
 		}
@@ -639,7 +639,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 		err = c.commitLocked(ctx, prev)
 	})
 	if err != nil {
-		// No entry names the key the port made (R2-P6-err-1110).
+		// No entry names the key the port made.
 		c.port.RemoveClientKey(ctx, fabric, ccdid)
 		return nil, err
 	}
@@ -649,7 +649,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 
 // release gives back the CCDID a failed fresh ClientCSR reserved; the
 // allocator steps back only when no CSR took an id after it, so an id
-// another CSR in flight holds is never handed out again (R2-P6-conc-1109).
+// another CSR in flight holds is never handed out again.
 func (c *CertificateManagement) release(ccdid, prevNext uint16) {
 	c.locked(func() {
 		delete(c.pending, ccdid)
@@ -701,7 +701,7 @@ func (c *CertificateManagement) provisionClient(ctx context.Context, fields any)
 	}
 	c.locked(func() {
 		// The checks again, for a command of the fabric in the port's
-		// window (R2-P6-conc-1109).
+		// window.
 		if err = c.checkClientLocked(fabric, req); err != nil {
 			return
 		}
@@ -1025,10 +1025,10 @@ func portError(what string, err error) error {
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] CertificateManagement wraps, whose lifecycle a type assertion on CertificateManagement
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (c *CertificateManagement) MatterStart(ctx context.Context) error { return c.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] CertificateManagement wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (c *CertificateManagement) MatterClose(ctx context.Context) error { return c.srv.MatterClose(ctx) }

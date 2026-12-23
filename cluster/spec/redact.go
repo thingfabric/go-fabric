@@ -42,7 +42,7 @@ const redactedText = "(redacted)"
 // value is not a plain object (matter.js
 // packages/model/src/logic/SecretRedaction.ts:107-108, :114-115 at
 // effbe2151): a value whose shape the model cannot walk may hold the
-// secret anywhere (review II, R2-C2-sec-1303, owner decision 525).
+// secret anywhere.
 //
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at effbe2151
 // (redact), without the Logger.redactSecrets switch.

@@ -19,7 +19,7 @@ import (
 // A fail-safe that expires during a ConnectNetwork's join cancels that
 // join; the command keeps the driver until it returned, and the rejoin of
 // the committed network starts after it: two joins never run on the
-// driver at once (review II, R2-P6-conc-1021, N3-finnet-2).
+// driver at once.
 func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -76,8 +76,7 @@ func (slowScanDriver) ScanNetworks(ctx context.Context, _ []byte) (status uint8,
 
 // The driver's scan and join are bounded by the ScanMaxTimeSeconds and
 // ConnectMaxTimeSeconds the server advertises: a driver that waits on its
-// ctx returns, and the next command is not Busy (review II,
-// R2-P6-bound-1012).
+// ctx returns, and the next command is not Busy.
 func TestWiFiDriverCallsAreBoundedByTheAdvertisedTimes(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

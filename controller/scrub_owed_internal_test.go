@@ -45,10 +45,10 @@ func (w *warnings) count(msg string) int {
 	return n
 }
 
-// TestOpenStoresSaysAnOwedScrubOnce (review II, fx-csql F2, decision 132):
-// a sealing whose scrub a reader blocks opens both stores and logs the
-// owed scrub once; the next open, the reader gone, scrubs and says
-// nothing. Before, the controller logged nothing of it.
+// TestOpenStoresSaysAnOwedScrubOnce: a sealing whose scrub a reader blocks
+// opens both stores and logs the owed scrub once; the next open, the
+// reader gone, scrubs and says nothing. Before, the controller logged
+// nothing of it.
 func TestOpenStoresSaysAnOwedScrubOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

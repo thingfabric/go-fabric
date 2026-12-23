@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-// TestStartAndFactoryResetBoundedByContext (R2-P5-apinode-04, N-life-5):
-// while a Stop holds the lifecycle slot, Start and FactoryReset wait for it
-// only until their ctx ends and then return its error — before, both took
-// the slot with a bare send and blocked whatever ctx said.
+// TestStartAndFactoryResetBoundedByContext: while a Stop holds the
+// lifecycle slot, Start and FactoryReset wait for it only until their ctx
+// ends and then return its error — before, both took the slot with a bare
+// send and blocked whatever ctx said.
 func TestStartAndFactoryResetBoundedByContext(t *testing.T) {
 	t.Parallel()
 	n := newMDNSTestNode(t, mdnsTestConfig(t))

@@ -71,7 +71,7 @@ func (p *pipelinePeer) none(d time.Duration, what string) {
 // TestPaseClaimRunsFromItsFirstRequest: the single-active-PASE claim runs
 // pasePairingTimeout from the PBKDFParamRequest that took it, and the claim
 // that ran out counts one PASE failure when another commissioner takes the
-// slot (review II, R2-P6-sec-0304).
+// slot.
 func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r, clk := newPaseClaimRig(t)
@@ -106,13 +106,13 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 // exchange: it counts one PASE failure, and the pairing ends — the slot is
 // free for the next commissioner at once, and a Pake1 of the ended
 // handshake begins nothing. It is answered with a StatusReport
-// InvalidParameter (review II, R2-P6-sec-0304, rounds 2 and 4). While the
-// PBKDFParamResponse still waits for its acknowledgement, a repeated
-// request that does not acknowledge it is refused on receive — not
-// acknowledged, not processed — and the pairing goes on: matter.js throws
-// "Previous message ack is missing" before the message reaches the PASE
-// server (packages/protocol/src/protocol/MessageExchange.ts:534-538 at
-// effbe2151; review II, phase 7, decision 277).
+// InvalidParameter. While the PBKDFParamResponse still waits for its
+// acknowledgement, a repeated request that does not acknowledge it is
+// refused on receive — not acknowledged, not processed — and the pairing
+// goes on: matter.js throws "Previous message ack is missing" before the
+// message reaches the PASE server
+// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at
+// effbe2151).
 func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 	for _, acked := range []bool{true, false} {
 		t.Run(map[bool]string{true: "the response acknowledged", false: "the response unacknowledged"}[acked], func(t *testing.T) {
@@ -166,7 +166,7 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 
 // TestTwentyAbandonedPaseClaimsLockPASEOut: each claim abandoned until it ran
 // out counts as one failed pairing, so twenty of them engage the lockout
-// that twenty failed passcode attempts engage (review II, R2-P6-sec-0304).
+// that twenty failed passcode attempts engage.
 func TestTwentyAbandonedPaseClaimsLockPASEOut(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r, clk := newPaseClaimRig(t)
@@ -189,8 +189,7 @@ func TestTwentyAbandonedPaseClaimsLockPASEOut(t *testing.T) {
 // TestFailureReportOfAnotherInitiatorKeepsTheHold: an unsecured failure
 // report releases a connection's handshake hold only when it is of the
 // hold's own handshake — its initiator and exchange — so a report sent
-// under another source node id on the same exchange id ends nothing
-// (review II, R2-P6-sec-0304, N3-fixrrdev-2).
+// under another source node id on the same exchange id ends nothing.
 func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -231,10 +230,10 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 }
 
 // TestPaseClaimIsReadUnderTheLock: a claim racing the release of the slot
-// reads the slot's holder under the bridge's lock — run under -race
-// (review II, R2-P6-sec-0304, round 2). Each claimer released its own
-// claim before it claims again, so a claim finds the slot free or the
-// other's, never its own; once both are done the slot is free.
+// reads the slot's holder under the bridge's lock — run under -race. Each
+// claimer released its own claim before it claims again, so a claim finds
+// the slot free or the other's, never its own; once both are done the
+// slot is free.
 func TestPaseClaimIsReadUnderTheLock(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
@@ -264,8 +263,7 @@ func TestPaseClaimIsReadUnderTheLock(t *testing.T) {
 
 // TestPASEClaimHeldUntilItsTimeoutPasses: the single PASE slot is held at
 // exactly pasePairingTimeout after the claim — another handshake is busy,
-// the claiming one still continues — and free only past it
-// (R2-P6-bound-0813).
+// the claiming one still continues — and free only past it.
 func TestPASEClaimHeldUntilItsTimeoutPasses(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))

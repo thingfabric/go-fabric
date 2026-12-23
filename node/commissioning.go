@@ -138,7 +138,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	h.fabricCount = fabrics
 
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
-	// registry by itself, each by id once it is idle (F-b25ed960-56).
+	// registry by itself, each by id once it is idle.
 	if err := window.SetPaseAcceptorSource(h); err != nil {
 		return fmt.Errorf("node: commissioning window: %w", err)
 	}
@@ -188,7 +188,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 // ctx is the window's lifetime (Node.windowLife), which Stop cancels first.
 // Once it is done the record and the radio are Stop's — br.Stop withdraws
 // every record and stops the BLE advertisement — so no announce, withdraw or
-// BLE step runs under the cancelled lifetime (review II, R2-P2-stop-04).
+// BLE step runs under the cancelled lifetime.
 func (h *commissioningHost) settleRecord(ctx context.Context, window *bridge.CommissioningWindow) {
 	h.recordMu.Lock()
 	defer h.recordMu.Unlock()
@@ -588,7 +588,7 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 	}
 	// The bridge reads a timeout <= 0 as the default; a negative one is
 	// the host's error, refused as [Node.OpenBasicWindow] refuses one, and
-	// opens nothing (review II, R4-api-4752).
+	// opens nothing.
 	if timeout < 0 {
 		return fmt.Errorf("node: OpenOwnWindow: timeout %s is negative", timeout)
 	}

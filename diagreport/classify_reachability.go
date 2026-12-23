@@ -9,13 +9,12 @@ import (
 )
 
 // reachabilityClassifier reads [KindReachability] reports, both roles,
-// into the codes of notes/reads/2026-12-14-fact-reachability-report.md
-// §3 with the names of §7.7. A report whose peer is reachable has no
-// diagnosis unless its record explains an incident the peer recovered
-// from (a restart, a moved address, a lost session); a verdict that rests
-// on a correlation is [Diagnosis].Likely, and where the signal cannot
-// tell causes apart the evidence says so — the five ambiguities of §3.2
-// are written into it, never guessed away.
+// into the codes of code_reachability.go. A report whose peer is
+// reachable has no diagnosis unless its record explains an incident the
+// peer recovered from (a restart, a moved address, a lost session); a
+// verdict that rests on a correlation is [Diagnosis].Likely, and where
+// the signal cannot tell causes apart the evidence says so — the five
+// ambiguities of §3.2 are written into it, never guessed away.
 type reachabilityClassifier struct{}
 
 func (reachabilityClassifier) Kind() Kind { return KindReachability }
@@ -48,7 +47,7 @@ func (reachabilityClassifier) Classify(r *Report) Diagnosis {
 }
 
 // The ambiguities a reachability report states rather than resolves
-// (fact note §3.2, "Cannot be told apart").
+// ("Cannot be told apart").
 const (
 	ambiguityControllerSilent = "From this device, a controller that is off, one that waits out its own backoff (an hour or more) and one that cannot reach this device without even resolving it look the same."
 	ambiguitySessionLost      = "From the controller, a device that dropped the session and one that restarted without its StartUp event reaching the controller look the same."
@@ -127,7 +126,7 @@ func hostNoIPv6(r *Report) bool {
 	return r.Environment.Error == "" && len(r.Environment.Interfaces) > 0 && !r.Environment.IPv6
 }
 
-// The probe names the recorders run (fact note §4).
+// The probe names the recorders run.
 const (
 	// ProbeAddressChange is the reason of an address monitor run started
 	// because the session's address left DNS-SD (client/peer

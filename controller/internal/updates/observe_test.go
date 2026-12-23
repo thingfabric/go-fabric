@@ -294,9 +294,8 @@ func TestUpdateEventKindNames(t *testing.T) {
 // controller's (its trace observes first) gets every event the first gets,
 // in the same order — the statuses the provider reports included, as
 // UpdateStatus with the status and the attempt's version, which the
-// manager's OnStatus hook delivered before (E16, review #86). A panicking
-// observer is logged and the others still run; a stopped one hears
-// nothing more.
+// manager's OnStatus hook delivered before. A panicking observer is logged
+// and the others still run; a stopped one hears nothing more.
 func TestObserveEveryObserverGetsEveryEvent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -69,8 +69,8 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 // moved anything. The read, the two checks that need it and the write are one
 // step under nocMu: of two requests of one fabric at once the second keeps
 // the field only the first one set, and no UpdateNOC replaces the ICAC in
-// between (review II, R3-conc-3056). Vendor id and data are one write, on
-// the row a pending UpdateNOC would roll back (TC-OPCREDS-3.8 step 24).
+// between. Vendor id and data are one write, on the row a pending UpdateNOC
+// would roll back (TC-OPCREDS-3.8 step 24).
 func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabric datatype.FabricIndex, req *opcredsdef.SetVidVerificationStatementRequest) (moved bool, err error) {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
@@ -136,10 +136,9 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 		// Any other store error — the read failed, the fabric may exist —
 		// is the command's FAILURE, as chip reports every other failure
 		// (OperationalCredentialsCluster.cpp:927-931 at 043d5633) and as
-		// UpdateNOC and UpdateFabricLabel answer it (opcredsFabricReadFailure;
-		// R3-err-3053). FAILURE whatever the store's error carries:
-		// storeFailure keeps a host status in it from the wire (review II,
-		// R2-P6-err-1027).
+		// UpdateNOC and UpdateFabricLabel answer it (opcredsFabricReadFailure).
+		// FAILURE whatever the store's error carries: storeFailure keeps a host
+		// status in it from the wire.
 		return nil, spec.Errorf(contract.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %w", req.FabricIndex, storeFailure(err))
 	}
 	binding := attestation.VendorBinding{RootPublicKey: fabric.RootPublicKey, FabricID: fabric.FabricID, VendorID: fabric.VendorID}

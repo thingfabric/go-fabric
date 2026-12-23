@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestClosureControlEventsAndHandlerAfterTheHooks (decision 154): with
-// spec.Hooks gone from its path, ControlServer's own EmitEvent reaches the
-// endpoint's emitter, and a host handler takes a command.
+// TestClosureControlEventsAndHandlerAfterTheHooks: with spec.Hooks gone
+// from its path, ControlServer's own EmitEvent reaches the endpoint's
+// emitter, and a host handler takes a command.
 func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, closuredef.FeaturePositioning)
@@ -42,11 +42,11 @@ func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	}
 }
 
-// TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler
-// (R2-P6-fsm-1581, decision 150): a Resolution that does not divide 10000
-// rounds a Position near the top above it; the handler runs, the target
-// is refused and the command answers FAILURE with TargetState unchanged,
-// as connectedhomeip's server does.
+// TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler: a
+// Resolution that does not divide 10000 rounds a Position near the top
+// above it; the handler runs, the target is refused and the command
+// answers FAILURE with TargetState unchanged, as connectedhomeip's server
+// does.
 func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) {
 	t.Parallel()
 	p := &panel{}

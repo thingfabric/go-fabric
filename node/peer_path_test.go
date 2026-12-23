@@ -3,11 +3,11 @@
 
 package node_test
 
-// The node's peer path (docs/adr/0032, review II wave B): a camera's
-// signals — Large Message commands — reach the requestor over a TCP
-// session, the requestor's own (reused, whoever opened it) or one the
-// camera's client stack establishes; without TCP they are refused before
-// anything is sent. On a loopback site: TCP runs over kernel sockets.
+// The node's peer path (docs/adr/0032): a camera's signals — Large
+// Message commands — reach the requestor over a TCP session, the
+// requestor's own (reused, whoever opened it) or one the camera's client
+// stack establishes; without TCP they are refused before anything is
+// sent. On a loopback site: TCP runs over kernel sockets.
 
 import (
 	"context"
@@ -84,7 +84,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 	}
 	if err := cp.prov.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: cp.ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: cp.camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 	camEp, _ := pair.Device.EndpointOf("cam:1")
 	if err := req.UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: cp.camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: cp.ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 // transport t from its own client stack, and waits until the camera lists
 // it: the camera completes its side of CASE after the Success that ends
 // the requestor's Connect, and its peer path picks no session still
-// establishing (review II P3b-R, candidate 1).
+// establishing.
 func (cp *cameraPeers) requestorOpens(ctx context.Context, t *testing.T, tr route.Transport) {
 	t.Helper()
 	err := cp.site.Run(ctx, func(ctx context.Context) error {
@@ -165,7 +165,7 @@ func TestPeerPathEstablishesTCPBesideAUDPSession(t *testing.T) {
 // TestPeerPathWithoutTCPRefusesTheSignal: the camera dials no TCP; a
 // signal is refused with camera.ErrNoLargeMessageTransport before a client
 // stack is built — no connection process waits out its timeout — and
-// nothing reaches the requestor (case c; docs/adr/0032, decision 5).
+// nothing reaches the requestor (case c; docs/adr/0032).
 func TestPeerPathWithoutTCPRefusesTheSignal(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, nil, bothTCPRoles)
@@ -184,8 +184,7 @@ func TestPeerPathWithoutTCPRefusesTheSignal(t *testing.T) {
 
 // TestPeerPathConcurrentSignalsShareOneHandshake: two signals at once to a
 // requestor the camera holds no session with establish one session — the
-// client stack's connection process is per peer (review II,
-// R2-P5-peer-04).
+// client stack's connection process is per peer.
 func TestPeerPathConcurrentSignalsShareOneHandshake(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)
@@ -219,8 +218,8 @@ func TestPeerPathConcurrentSignalsShareOneHandshake(t *testing.T) {
 // serves it there, under its ACL — the requestor's Operate entry for its
 // WebRtcTransportRequestor admits the signal, and a command the entry does
 // not cover (GeneralCommissioning.ArmFailSafe, Administer) is refused
-// UnsupportedAccess on that session as on the server stack (review II,
-// Fable P-9; matter.js serves every session of the node whoever opened it,
+// UnsupportedAccess on that session as on the server stack (matter.js
+// serves every session of the node whoever opened it,
 // ExchangeManager.ts:330, :440, :457-461 at effbe2151).
 func TestPeerPathServedOnTheRequestorsOwnSession(t *testing.T) {
 	ctx := parityCtx(t)

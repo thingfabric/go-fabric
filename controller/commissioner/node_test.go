@@ -492,10 +492,10 @@ type addressedChannel struct {
 
 func (c *addressedChannel) PeripheralAddress() string { return c.address }
 
-// TestForgetCommissionedByPeripheralAddress (review decision E21): the
-// scanners forget a device reached over a channel by the address the
-// channel names — a method of [Channel], not a probe a wrapper loses — and
-// a channel that names none adds no address.
+// TestForgetCommissionedByPeripheralAddress: the scanners forget a device
+// reached over a channel by the address the channel names — a method of
+// [Channel], not a probe a wrapper loses — and a channel that names none
+// adds no address.
 func TestForgetCommissionedByPeripheralAddress(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

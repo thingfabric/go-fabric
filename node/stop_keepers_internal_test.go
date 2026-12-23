@@ -175,13 +175,12 @@ func (a *publishUntilDoneAdvertiser) Publish(ctx context.Context, svc mdns.Servi
 	return a.Noop.Publish(ctx, svc)
 }
 
-// TestStopEndsAReopenWaitingOnTheLifetime (review II, R2-P1-dr-req-04): a
-// reopen after the last fabric's removal that waits inside the window's
-// transition on something only the node's lifetime ends — here the
-// announce's publish — does not hold Stop: Stop ends the reopen's wait
-// before it waits for the reopen, so it neither opens the window after the
-// bridge stopped nor blocks on the keeper lock until a lifetime only Stop
-// itself ends.
+// TestStopEndsAReopenWaitingOnTheLifetime: a reopen after the last
+// fabric's removal that waits inside the window's transition on something
+// only the node's lifetime ends — here the announce's publish — does not
+// hold Stop: Stop ends the reopen's wait before it waits for the reopen,
+// so it neither opens the window after the bridge stopped nor blocks on
+// the keeper lock until a lifetime only Stop itself ends.
 func TestStopEndsAReopenWaitingOnTheLifetime(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

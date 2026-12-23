@@ -90,7 +90,7 @@ func (f encodable) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { f(enc, tag) }
 // multicast destination it was asked for and delivers the datagram to the
 // receiver's unicast address — the bridge takes a group message on any
 // datagram (bridge/receive.go:91-97, isGroupDatagram in
-// bridge/group_messaging.go:237-239 tests only the Security Flags), so the
+// bridge/group_messaging.go:236-238 tests only the Security Flags), so the
 // frame reaches the receive path without the host's multicast routing and
 // without the receiver on port 5540.
 type unicastRedirect struct {

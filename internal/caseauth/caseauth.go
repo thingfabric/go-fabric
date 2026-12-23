@@ -4,9 +4,8 @@
 // Package caseauth tells a request that arrived over a CASE session apart,
 // for the cluster servers that answer a command over CASE only (the
 // connectedhomeip servers' `authMode == Access::AuthMode::kCase`). One
-// rule for every caller, so a copy cannot drift (review II,
-// R2-P6-sec-1111: a copy that took "a fabric and not PASE" for CASE let a
-// group message through).
+// rule for every caller, so a copy cannot drift (a copy that took "a
+// fabric and not PASE" for CASE let a group message through).
 package caseauth
 
 import (

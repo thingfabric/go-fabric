@@ -12,9 +12,9 @@ import (
 )
 
 // The facade opens and closes the node's window without the bridge's
-// window type (W5-api-01): a commissioned node opens its own window,
-// CloseWindow ends it whoever opened it, and OpenOwnWindow reopens it —
-// matter.js DeviceCommissioner.allowBasicCommissioning / endCommissioning
+// window type: a commissioned node opens its own window, CloseWindow ends
+// it whoever opened it, and OpenOwnWindow reopens it — matter.js
+// DeviceCommissioner.allowBasicCommissioning / endCommissioning
 // (DeviceCommissioner.ts:129-136, :354-359).
 func TestNodeOpenCloseReopenOwnWindow(t *testing.T) {
 	t.Parallel()

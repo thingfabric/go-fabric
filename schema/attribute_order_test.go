@@ -12,12 +12,12 @@ import (
 )
 
 // TestAttributeOrderMatchesSnapshot holds the generated order table
-// against the snapshot it is generated from (review II,
-// R2-P4-imread-12): every attribute of a cluster's attributeOrder has its
-// index there as its place, every attribute of the cluster's attributes
-// array is placed, a cluster the snapshot does not define places the
-// global attributes by globalAttributeOrder, and an attribute no order
-// lists has no place. A stale attribute_order_gen.go fails here.
+// against the snapshot it is generated from: every attribute of a
+// cluster's attributeOrder has its index there as its place, every
+// attribute of the cluster's attributes array is placed, a cluster the
+// snapshot does not define places the global attributes by
+// globalAttributeOrder, and an attribute no order lists has no place. A
+// stale attribute_order_gen.go fails here.
 func TestAttributeOrderMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	var snap struct {

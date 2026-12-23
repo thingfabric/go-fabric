@@ -103,8 +103,7 @@ func TestIsPrimaryV4_AllSystemInterfaces(t *testing.T) {
 	}
 	for i := range ifaces {
 		ifi := &ifaces[i]
-		// A loopback or point-to-point link is never primary (review II,
-		// R2-P5-tassert-05).
+		// A loopback or point-to-point link is never primary.
 		if isPrimaryV4(ifi) && ifi.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
 			t.Errorf("isPrimaryV4(%s) = true on a %v link", ifi.Name, ifi.Flags)
 		}

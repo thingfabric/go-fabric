@@ -45,8 +45,7 @@ func (g *gatedBorderRouter) SetActiveDataset(ctx context.Context, ds []byte) err
 // A ConnectNetwork whose attach outlives the fail-safe that admitted it:
 // the expiry reverts the border router, then the held attach lands. The
 // border router ends on the reverted dataset, no Breadcrumb is written
-// after the expiry and the late result moves no attribute (review II,
-// R2-P6-fsm-1001; the probe of phase 6).
+// after the expiry and the late result moves no attribute.
 func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	t.Parallel()
 	old := otherDataset()
@@ -81,7 +80,7 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	crumbsAtExpiry := len(crumbs)
 	close(br.release)
 	<-done
-	// Answered with nothing, as chip (R2-P6-fsm-1001, F-db021da0-10).
+	// Answered with nothing, as chip.
 	if _, ok := resp.(im.NoResponse); !ok || respErr != nil {
 		t.Errorf("the abandoned ConnectNetwork answered %#v, %v; want im.NoResponse", resp, respErr)
 	}
@@ -108,7 +107,7 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 }
 
 // The Breadcrumb is written without the server's lock: a listener that
-// reads the server from the write returns (review II, R2-P6-conc-1011).
+// reads the server from the write returns.
 func TestThreadBreadcrumbListenerMayReadTheServer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -134,7 +133,7 @@ func TestThreadBreadcrumbListenerMayReadTheServer(t *testing.T) {
 }
 
 // Two ConnectNetworks at once: the second is Busy, as the check and the
-// claim of the command's turn are one step (review II, R2-P6-conc-1026).
+// claim of the command's turn are one step.
 func TestThreadSecondConnectIsBusy(t *testing.T) {
 	t.Parallel()
 	sim := &simBorderRouter{}

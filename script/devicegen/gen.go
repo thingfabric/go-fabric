@@ -377,15 +377,13 @@ func (g *generator) ingestElement(dt *deviceType, cr *clusterReq, n *requirement
 	if c := n.Constraint; c != nil {
 		// Mirrors matter.js ClusterRequirements.ingestElement
 		// (support/codegen/src/endpoints/ClusterRequirements.ts:169-187 at
-		// effbe2151; Fable, verify-6b-B R2-P6-par-2708): only a numeric
-		// value is taken, and min / max are tried when the value gives
-		// none — MeterReferencePoint's TariffUnit "kWh | kVAh" is such a
-		// non-numeric value at the pin. Other forms are refused here
-		// (requirementBound) where matter.js reads them: a boolean
-		// numericValue takes as 1 / 0 (FieldValue.ts:219-221), and a
-		// string, null or a unit without a scaled type it reads as
-		// nothing and then tries min / max (Fable fable-read-6b-gen);
-		// none occurs at the pin.
+		// effbe2151): only a numeric value is taken, and min / max are tried
+		// when the value gives none — MeterReferencePoint's TariffUnit "kWh |
+		// kVAh" is such a non-numeric value at the pin. Other forms are refused
+		// here (requirementBound) where matter.js reads them: a boolean
+		// numericValue takes as 1 / 0 (FieldValue.ts:219-221), and a string,
+		// null or a unit without a scaled type it reads as nothing and then
+		// tries min / max; none occurs at the pin.
 		where := fmt.Sprintf("%s %s.%s: constraint %q", dt.Name, cr.def.Name, n.Name, c.Text)
 		v, ok, err := requirementBound(c.Value)
 		if err != nil {
@@ -415,8 +413,7 @@ func (g *generator) ingestElement(dt *deviceType, cr *clusterReq, n *requirement
 // requirementBound reads one value of a requirement's constraint: a number
 // is taken (ok), an absent value and a reference state none, and any
 // other form — a unit, an expression, a string — fails rather than
-// stating nothing: the generator does not render it (wizard-6b §2 gen Q1,
-// R2-P6-par-2708).
+// stating nothing: the generator does not render it.
 func requirementBound(raw json.RawMessage) (v float64, ok bool, err error) {
 	if len(raw) == 0 {
 		return 0, false, nil
@@ -498,8 +495,7 @@ func matterjsPath(dt *deviceType) string {
 }
 
 // noConstructor are the device types generated without a New<Type>: the
-// root endpoint is the node's ([node.Node.Root]), not a device (review
-// II, R2-P5-apidev-16).
+// root endpoint is the node's ([node.Node.Root]), not a device.
 var noConstructor = map[string]bool{"RootNode": true}
 
 func (g *generator) body(m *typeModel, imports map[string]string) ([]byte, error) {
@@ -549,8 +545,7 @@ func (g *generator) body(m *typeModel, imports map[string]string) ([]byte, error
 	fmt.Fprintf(&w, "// %s is an endpoint of the %s device type.\n", n, dt.Name)
 	fmt.Fprintf(&w, "type %s struct{ *Device }\n\n", n)
 	// The root endpoint is the node's ([node.Node.Root]), not a device:
-	// RootNode has no constructor (review II, R2-P5-apidev-16); its type
-	// stays for [Lookup].
+	// RootNode has no constructor; its type stays for [Lookup].
 	if !noConstructor[dt.Name] {
 		fmt.Fprintf(&w, "// New%s returns a %s device: its mandatory server clusters and the\n", n, dt.Name)
 		w.WriteString("// optional ones declared, each with its default server or the host's —\n")
@@ -623,8 +618,7 @@ func writeComposite(w *bytes.Buffer, n, name string, components []string, import
 	fmt.Fprintf(w, "\tif %s {\n", strings.Join(conds, " || "))
 	fmt.Fprintf(w, "\t\treturn nil, fmt.Errorf(\"%%w: %s needs its components %s\", ErrComposition)\n\t}\n", name, strings.Join(components, " and "))
 	fmt.Fprintf(w, "\td, err := newOfSpec(ctx, Spec{Type: %sID, Options: opts, Declarations: decls})\n\tif d == nil {\n\t\treturn nil, err\n\t}\n\tif err != nil {\n\t\t// Withheld by the specification level ([New]): no parts.\n\t\treturn &%s{Device: d}, err\n\t}\n", n, n)
-	// All or none: a refused component leaves every component where it was
-	// (R2-C2-fsm-2506).
+	// All or none: a refused component leaves every component where it was.
 	fmt.Fprintf(w, "\tif err := d.addParts(%s); err != nil {\n\t\treturn nil, err\n\t}\n", strings.Join(parts, ", "))
 	fmt.Fprintf(w, "\treturn &%s{Device: d, %s}, nil\n}\n", n, strings.Join(kv, ", "))
 	for i, c := range components {
@@ -675,7 +669,7 @@ func lowerFirst(s string) string {
 // the generated type gets one: not for a cluster the assembler mounts, and
 // only for a cluster with a committed definition, whose typed server
 // (<pkg>def.Server) wraps any server of the cluster — the generated one or
-// a self-held one (brief BT, addendum).
+// a self-held one.
 func (g *generator) accessor(cr *clusterReq) (serverType, bool) {
 	if assemblerMounted[cr.def.Name] {
 		return serverType{}, false
@@ -748,7 +742,7 @@ func quoteList(ss []string) string {
 }
 
 // writeTypeFacts writes a Type literal's classification, composition, base
-// and declared conditions, each as its schema constant (#125).
+// and declared conditions, each as its schema constant.
 func writeTypeFacts(w *bytes.Buffer, dt *deviceType) error {
 	consts, err := schemaConsts()
 	if err != nil {
@@ -780,8 +774,8 @@ func writeTypeFacts(w *bytes.Buffer, dt *deviceType) error {
 // snapshot value: the DeviceClass constants (schema/devicetype_requirements.go)
 // and the Condition constants script/generate_matter_schema.go states
 // (schema/devicetype_requirements_gen.go). They are read from those files,
-// so this generator keeps no table of its own (wave C, N2) and a value
-// without a constant fails the generation (#125).
+// so this generator keeps no table of its own and a value without a constant
+// fails the generation.
 type schemaTables struct {
 	deviceClass, condition map[string]string
 }

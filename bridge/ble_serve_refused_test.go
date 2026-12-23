@@ -27,10 +27,9 @@ func (refusedService) Serve(context.Context, func(contract.BLEConnection)) error
 	return errors.New("bletest: service withdrawn")
 }
 
-// TestStartBLEServiceRefusedStopsAdvertising (review II, R2-P1-req-06): a
-// GATT service the platform withdraws ends the advertisement StartBLE began,
-// so the node does not announce itself as commissionable over BLE with no
-// service behind it.
+// TestStartBLEServiceRefusedStopsAdvertising: a GATT service the platform
+// withdraws ends the advertisement StartBLE began, so the node does not
+// announce itself as commissionable over BLE with no service behind it.
 func TestStartBLEServiceRefusedStopsAdvertising(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

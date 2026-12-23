@@ -18,7 +18,7 @@ import (
 // least recently active session is closed and its id reused, as matter.js
 // does (packages/protocol/src/session/SessionManager.ts:637-644,
 // findOldestInactiveSession :610-618, #leastRecentlyUsedSession :599-608
-// at effbe2151); review II, R2-P3-admin-05.
+// at effbe2151);
 func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
 	m := NewManager()
@@ -65,14 +65,14 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 	}
 }
 
-// TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost holds
-// R2-P6-bound-0107: when live sessions hold every id, the session closed
-// for the new handshake is taken from the fabric that holds the most
-// sessions — the least recently active of that fabric — so one fabric's
-// administrator who fills the id space with busy sessions evicts its own,
-// not another fabric's idle ones. Fabric 2 holds a few sessions, one of
-// them the least recently active of the whole table; fabric 1 holds the
-// rest. The id comes from fabric 1, and fabric 2 loses nothing.
+// TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost: when
+// live sessions hold every id, the session closed for the new handshake
+// is taken from the fabric that holds the most sessions — the least
+// recently active of that fabric — so one fabric's administrator who
+// fills the id space with busy sessions evicts its own, not another
+// fabric's idle ones. Fabric 2 holds a few sessions, one of them the
+// least recently active of the whole table; fabric 1 holds the rest. The
+// id comes from fabric 1, and fabric 2 loses nothing.
 func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

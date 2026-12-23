@@ -28,7 +28,7 @@ import (
 // im.AttributeReadPrivilegeProvider every read and subscription report
 // asks) to the attribute's read privilege in parity/schema.json, matter.js
 // at the pin: no attribute is readable below it, whatever its server
-// forwards (review II, R2-P3-admin-02).
+// forwards.
 func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	t.Parallel()
 	level := map[string]datatype.Privilege{"V": datatype.PrivilegeView, "O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}

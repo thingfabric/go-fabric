@@ -38,9 +38,9 @@ import (
 // holds the key of every certificate its tables (the node's store) list.
 
 // tlsKeysSetting is the settings key the client keys are kept under: a
-// secret, so with --seal-key the sealed store seals them (R2-P6-store-2603,
-// #50). A release before declared it a plain setting;
-// store.AdoptSecretSetting is its upgrade step, once.
+// secret, so with --seal-key the sealed store seals them. A release
+// before declared it a plain setting; store.AdoptSecretSetting is its
+// upgrade step, once.
 const tlsKeysSetting store.SecretSetting = "tlssim.keys"
 
 // tlsKeys is the CertificatePort of --tls-sim.
@@ -52,8 +52,7 @@ type tlsKeys struct {
 	now    func() time.Time
 	// keptUnread is why the kept key set could not be read whole
 	// (attach); while it stands nothing is persisted over it, as the
-	// camera keeps a state it cannot read (R2-P6-store-2652,
-	// R2-C2-store-2605).
+	// camera keeps a state it cannot read.
 	keptUnread error
 }
 

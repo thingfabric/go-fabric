@@ -143,7 +143,7 @@ var arrivalOf = map[ccldef.TargetPositionEnum]ccldef.CurrentPositionEnum{
 // may have reported Stopped while the server had this command, and the
 // server keeps a report the drive made then over its own Moving
 // (cluster/closure ControlServer.recordMove) — the later report must be
-// this one (R2-C2-conc-2602).
+// this one.
 func (g *demoGarage) MoveTo(ctx context.Context, target ccldef.TargetPositionEnum) error {
 	arrival := arrivalOf[target]
 	g.mu.Lock()
@@ -213,10 +213,10 @@ func (g *demoGarage) reportStateLocked(ctx context.Context, state ccldef.MainSta
 // action left it with, and Stopped. A stale action (one a newer MoveTo or
 // a Stop replaced) reports nothing; finish then returns false. It reports
 // in the critical section that took gen, so a MoveTo after the take waits
-// for the report and the server's Moving then stands (R2-C2-conc-2602):
-// the server takes a report from another goroutine while a MoveTo is with
-// the drive (cluster/closure's report-during-call test), so g.mu held over
-// the Set orders the two without a lock cycle.
+// for the report and the server's Moving then stands: the server takes a
+// report from another goroutine while a MoveTo is with the drive
+// (cluster/closure's report-during-call test), so g.mu held over the Set
+// orders the two without a lock cycle.
 func (g *demoGarage) finish(ctx context.Context, gen uint64, arrival *ccldef.CurrentPositionEnum) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -308,7 +308,7 @@ const (
 func (g *demoGarage) testEventTrigger(ctx context.Context, trigger uint64) (handled bool) {
 	if g.server() == nil {
 		// Not built — withheld by --spec-level: no such device, so not
-		// handled, as demoDem answers unbuilt (R2-P6-err-2650).
+		// handled, as demoDem answers unbuilt.
 		return false
 	}
 	var patch ccldef.Patch

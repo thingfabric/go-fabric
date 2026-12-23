@@ -39,7 +39,7 @@ func (b *Bridge) SetOnReassembled(fn func(ctx context.Context, endpointCount int
 // on the goroutine of the change; nil detaches. fn gets the change's
 // context without its cancellation and deadline: a controller request's
 // for a change a write or a command made, the host's for one it set,
-// the run's values for one a timer made (concept v15 §D).
+// the run's values for one a timer made.
 func (b *Bridge) SetOnAttributeChange(fn func(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)) {
 	if fn == nil {
 		b.onAttributeChange.Store(nil)
@@ -130,7 +130,7 @@ func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 	b.aclLister = l
 	// The live dispatcher too (nil before the first assembly): before, a
 	// lister replaced on a running bridge waited for a Reassemble that a
-	// node with a fixed set of devices never runs (review II, W2-api-10).
+	// node with a fixed set of devices never runs.
 	b.dispatcher.SetACLLister(pinnableACL(l))
 	b.mu.Unlock()
 	return nil
@@ -191,9 +191,8 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 // [ErrRequiredPortFixed] and changes nothing. So no caller that reaches
 // the bridge replaces or detaches the window GeneralCommissioning's
 // CASE-steal guard, the end of the window after CommissioningComplete,
-// the attempt count and AdministratorCommissioning read (Fable W6 H2,
-// W7 C6 H2'), and a refused call never takes the session owner from the
-// window attached already (Fable W7 C6 N1).
+// the attempt count and AdministratorCommissioning read, and a refused call never takes the session
+// owner from the window attached already.
 func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	b.mu.RLock()
 	fixed := b.requiredPortFixedLocked()

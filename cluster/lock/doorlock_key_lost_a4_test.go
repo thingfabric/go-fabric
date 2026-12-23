@@ -14,11 +14,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestRefusedStartStoresNoCredentialKey (R4-store-4201): with the
-// credential key setting lost and the records kept, New refuses with
-// ErrConfig (decision 569) and leaves no credential key in the store — a
-// key stored by a refused start would be the key the next start loads,
-// under which the kept credentials never decrypt.
+// TestRefusedStartStoresNoCredentialKey: with the credential key setting
+// lost and the records kept, New refuses with ErrConfig and leaves no
+// credential key in the store — a key stored by a refused start would be
+// the key the next start loads, under which the kept credentials never
+// decrypt.
 func TestRefusedStartStoresNoCredentialKey(t *testing.T) {
 	t.Parallel()
 	st, _ := openStore(t)
@@ -60,10 +60,9 @@ func (f keyWriteFailingStoreA4) CreateSetting(ctx context.Context, key store.Set
 	return f.AuthStore.CreateSetting(ctx, key, value)
 }
 
-// TestStartFailsClosedWhenTheKeyCannotBeStored (R4-store-4201): a
-// generated key the AuthStore refuses to store fails New with the store's
-// error — no server runs on a key no restart loads — and the store holds
-// no key afterwards.
+// TestStartFailsClosedWhenTheKeyCannotBeStored: a generated key the
+// AuthStore refuses to store fails New with the store's error — no server
+// runs on a key no restart loads — and the store holds no key afterwards.
 func TestStartFailsClosedWhenTheKeyCannotBeStored(t *testing.T) {
 	t.Parallel()
 	st, _ := openStore(t)

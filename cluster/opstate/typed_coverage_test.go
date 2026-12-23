@@ -226,7 +226,7 @@ func TestStateChangeAdvancesTheDataVersion(t *testing.T) {
 // definition's types, not OperationalState's. The state list is the
 // derivation's OperationalStateStruct: RvcOperationalState's own,
 // OvenCavityOperationalState's OperationalState's, which it does not
-// change (#103).
+// change.
 func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

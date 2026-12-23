@@ -85,9 +85,9 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 	}
 }
 
-// TestColorQuiesceDropsQuieterReports holds R2-P6-fsm-1403: a report the
-// quieters hold back when the server is quiesced is dropped with its
-// timer, as LevelControl's MatterClose drops its own.
+// TestColorQuiesceDropsQuieterReports: a report the quieters hold back
+// when the server is quiesced is dropped with its timer, as
+// LevelControl's MatterClose drops its own.
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
@@ -146,10 +146,10 @@ func TestAHeldBackColorReportNamesItsOwnChange(t *testing.T) {
 	}
 }
 
-// TestHueTransitionRateFromTheEngineRead holds R2-P6-conc-1407's rate
-// half: MoveToHue's rate follows the hue the engine reads when it starts
-// the transition (RateFrom), not a value the command read before, which a
-// step of a running transition may have moved since.
+// TestHueTransitionRateFromTheEngineRead: MoveToHue's rate follows the
+// hue the engine reads when it starts the transition (RateFrom), not a
+// value the command read before, which a step of a running transition may
+// have moved since.
 func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	hs := ColorModeHueSaturation
 	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
@@ -165,11 +165,10 @@ func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	}
 }
 
-// TestRefusedSceneApplyRollsBack holds review finding #146 at the
-// ColorControl server: a scene recall whose step the device refuses
-// returns the refusal and leaves every attribute as it was, the mode
-// switch included, as a failed command does
-// (BD-Matter-ColorControl-SceneRecallRollback).
+// TestRefusedSceneApplyRollsBack, at the ColorControl server: a scene
+// recall whose step the device refuses returns the refusal and leaves
+// every attribute as it was, the mode switch included, as a failed
+// command does (BD-Matter-ColorControl-SceneRecallRollback).
 func TestRefusedSceneApplyRollsBack(t *testing.T) {
 	attrs := []datatype.AttributeID{
 		ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode, ccdef.AttrCurrentHue, ccdef.AttrEnhancedCurrentHue,

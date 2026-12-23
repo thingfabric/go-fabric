@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package examples_test holds the guard of the three small examples: they
-// teach the facade, so they import nothing below it (W5-ex-02).
+// teach the facade, so they import nothing below it.
 package examples_test
 
 import (
@@ -23,8 +23,7 @@ const module = "thingfabric.dev/go-fabric/"
 // facade (node, device, contract), the controller role and its client
 // view, the generated cluster definitions (cluster/spec/<name>), and
 // cluster/spec itself for the one nullable form of their Patch and
-// struct fields (spec.Nullable, spec.ValueOf, spec.NullOf; review
-// finding #46).
+// struct fields (spec.Nullable, spec.ValueOf, spec.NullOf).
 var allowed = map[string][]string{
 	"quickstart-device":     {"node", "device", "contract", "cluster/spec", "cluster/spec/*"},
 	"host-view":             {"node", "device", "contract", "cluster/spec", "cluster/spec/*"},
@@ -72,15 +71,15 @@ func TestSmallExamplesImportTheFacadeOnly(t *testing.T) {
 	}
 }
 
-// TestExamplesReachServersWithoutAssertions (review findings #45, #102):
-// the examples reach a server's behaviour through its device's typed
-// accessor — Set, Get, the handlers and Host — never by asserting a type
-// on what Underlying() or a Server(id) call returns: an assertion
-// compiles against one server and breaks when the device mounts another.
-// The check reads the syntax tree, so an assertion is found however the
-// call is spelled or wrapped across lines; one made in two steps, through
-// a variable that holds the server, it does not see — it has no type
-// information — and review holds that form.
+// TestExamplesReachServersWithoutAssertions: the examples reach a
+// server's behaviour through its device's typed accessor — Set, Get, the
+// handlers and Host — never by asserting a type on what Underlying() or a
+// Server(id) call returns: an assertion compiles against one server and
+// breaks when the device mounts another. The check reads the syntax tree,
+// so an assertion is found however the call is spelled or wrapped across
+// lines; one made in two steps, through a variable that holds the server,
+// it does not see — it has no type information — and review holds that
+// form.
 func TestExamplesReachServersWithoutAssertions(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob(filepath.Join("*", "*.go"))

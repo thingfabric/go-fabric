@@ -97,7 +97,7 @@ func TestAttributeChangesOmitted(t *testing.T) {
 // to the effective quality of parity/schema.json: AttributeChangesOmitted
 // answers true for exactly the attributes whose effective quality states
 // changesOmitted, an inherited attribute without a quality string of its
-// own included (R2-P6-par-2702).
+// own included.
 func TestAttributeChangesOmittedMatchesSnapshot(t *testing.T) {
 	t.Parallel()
 	var snap struct {

@@ -1599,9 +1599,8 @@ func TestNewVerifier_AcceptsAnUncompressedP256Key(t *testing.T) {
 	}
 }
 
-// TestNewVerifier_NilOrEmptyRootKey holds review finding #3: a nil or empty
-// root key is ErrMalformed, not an index out of range while the error is
-// built.
+// TestNewVerifier_NilOrEmptyRootKey: a nil or empty root key is
+// ErrMalformed, not an index out of range while the error is built.
 func TestNewVerifier_NilOrEmptyRootKey(t *testing.T) {
 	t.Parallel()
 	for _, key := range [][]byte{nil, {}} {

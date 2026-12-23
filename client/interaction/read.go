@@ -64,7 +64,7 @@ var ErrRequestTooLarge = errors.New("interaction: request does not fit one messa
 // in the next chunk is reassembled, a malformed entry skipped. Errors of
 // the exchange layer pass through unchanged.
 //
-// With a tracer the read is a matter.im.read client span (concept v16 §E).
+// With a tracer the read is a matter.im.read client span.
 func (c *Interaction) Read(ctx context.Context, r ReadRequest) (rep *Report, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMRead, contract.SpanClient)
 	defer func() { endClient(sp, err) }()
@@ -87,7 +87,7 @@ func (c *Interaction) Read(ctx context.Context, r ReadRequest) (rep *Report, err
 	defer m.close()
 	traceExchange(sp, m.x)
 	// Fitted to the exchange's session, after the exchange chose it
-	// (InteractionMessenger.ts:1205-1223, W4-ctlim-11).
+	// (InteractionMessenger.ts:1205-1223).
 	req, err := encodeFitting(readRequest(im.ReadRequest{
 		AttributeRequests: r.Attributes, EventRequests: r.Events, EventFilters: r.EventFilters,
 		FabricFiltered: !r.NoFabricFilter, DataVersionFilters: r.DataVersionFilters,
@@ -142,10 +142,9 @@ const emptyArraySize = 3
 // encodeFitting is #encodeReadingRequest and #shortenDataVersionFilters
 // (InteractionMessenger.ts:1203-1256): the request as it is when it fits
 // maxPayload — the exchange's session's, this.exchange.maxPayloadSize
-// (:1205-1223), larger on TCP (W4-ctlim-11); otherwise without filters,
-// an error when even that does not fit; otherwise with as many filters,
-// in order, as fit the space left, the first that does not fit ending the
-// list.
+// (:1205-1223), larger on TCP; otherwise without filters, an error when
+// even that does not fit; otherwise with as many filters, in order, as
+// fit the space left, the first that does not fit ending the list.
 func encodeFitting(r readingRequest, maxPayload int) ([]byte, error) {
 	b, _, err := encodeFittingAll(r, maxPayload)
 	return b, err

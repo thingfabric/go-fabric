@@ -113,13 +113,13 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 // write and restart cases of the describe "TimeFormatLocalizationServer"
 // (TimeFormatLocalizationServerTest.ts:99-316 at effbe2151) where they have
 // a Go subject. An unset ActiveCalendarType (nil) starts at the list's
-// first (decision 358), which is matter.js's start where its detected
-// calendar is not listed (:117-123, :160-168). Left: the replacement of a
-// configured calendar the list lacks (:146-158) — one the list lacks is
-// refused (BD-Matter-Localization-ConfiguredStartValueRefused); the
-// stored-calendar cases (:241-260 on node, :262-279 without a node
-// subject); the count of detections (:125-137) and the type-level
-// override (:281-293), TypeScript mechanisms.
+// first, which is matter.js's start where its detected calendar is not
+// listed (:117-123, :160-168). Left: the replacement of a configured
+// calendar the list lacks (:146-158) — one the list lacks is refused
+// (BD-Matter-Localization-ConfiguredStartValueRefused); the stored-calendar
+// cases (:241-260 on node, :262-279 without a node subject); the count of
+// detections (:125-137) and the type-level override (:281-293), TypeScript
+// mechanisms.
 func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -316,7 +316,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 
 	// Go's own: an empty, non-nil list is no configuration, as matter.js's
 	// `!supportedCalendarTypes?.length` (TimeFormatLocalizationServer.ts:24
-	// at effbe2151). Refused with ErrLocalizationConfig before (decision 296).
+	// at effbe2151). Refused with ErrLocalizationConfig before.
 	t.Run("seeds an empty SupportedCalendarTypes with the ActiveCalendarType", func(t *testing.T) {
 		t.Parallel()
 		cfg := detecting()
@@ -328,8 +328,8 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		checkSupported(t, srv, tfldef.CalendarTypeGregorian)
 	})
 
-	// Go's own (decision 358, BD-Matter-Localization-ConfiguredStartValueRefused):
-	// matter.js takes its detected hour format for an unset one
+	// Go's own (BD-Matter-Localization-ConfiguredStartValueRefused): matter.js
+	// takes its detected hour format for an unset one
 	// (TimeFormatLocalizationServer.ts:18-20 at effbe2151) and its detected
 	// calendar for an unset one with an empty list (:24-28); detection is
 	// the host's, so both are refused.
@@ -350,9 +350,9 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// Go's own (decision 359): without the feature matter.js does not look
-	// at calendar state (TimeFormatLocalizationServerTest.ts:21-23); a calendar configured beside NoFeatures is
-	// refused, and HourFormat stays required.
+	// Go's own: without the feature matter.js does not look at calendar state
+	// (TimeFormatLocalizationServerTest.ts:21-23); a calendar configured beside NoFeatures is refused, and
+	// HourFormat stays required.
 	t.Run("refuses a calendar configured beside NoFeatures", func(t *testing.T) {
 		t.Parallel()
 		for name, cfg := range map[string]core.TimeFormatLocalizationConfig{

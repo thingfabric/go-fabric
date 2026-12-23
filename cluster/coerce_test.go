@@ -45,7 +45,7 @@ func TestAsUintMaxChecksRangeInsteadOfWrapping(t *testing.T) {
 // width they narrow to: a value outside it, a uint64 beyond int64 and a
 // float outside it or with a fraction are refused, not wrapped. Before,
 // AsInt16(int64(65541)) was 5 and passed the thermostat's int8 check, and
-// AsUint8(258) was 2 (review II, R2-P6-api-1310).
+// AsUint8(258) was 2.
 func TestNarrowingCoercionsRefuseOutOfRange(t *testing.T) {
 	t.Parallel()
 	for _, v := range []any{int64(256), int(258), int64(-1), uint64(1 << 63), uint64(1<<64 - 1), float64(256), float64(1.5), float64(-0.5)} {

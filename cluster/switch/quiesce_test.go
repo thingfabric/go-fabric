@@ -16,7 +16,7 @@ import (
 // TestMatterCloseStopsTheTimers: MatterClose, which the bridge calls
 // when the server leaves the topology or stops, leaves none of the three
 // timers armed and none of them runs afterwards — matter.js
-// SwitchServer.ts:379-384 at effbe2151 ([Symbol.asyncDispose]; W3-club2-02).
+// SwitchServer.ts:379-384 at effbe2151 ([Symbol.asyncDispose]).
 func TestMatterCloseStopsTheTimers(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(0, 0))

@@ -112,7 +112,7 @@ func (f feedTransport) FindContinuously(ctx context.Context, _ discovery.Identif
 // as a race attempt marks the attempt answered once the device's
 // PBKDFParamResponse has arrived — over a commissioning channel and over
 // the device's addresses — so candidates found later, however many, never
-// end it for their place (review II, owner decision 55).
+// end it for their place.
 func TestCommissionTellsTheRaceItsDeviceAnswered(t *testing.T) {
 	t.Parallel()
 	for _, overChannel := range []bool{true, false} {

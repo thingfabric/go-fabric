@@ -91,10 +91,9 @@ func (b replaceableBattery) MatterPowerSourceSelection() contract.PowerSourceSel
 	return contract.PowerSourceSelection{BatteryReplaceability: b.r}
 }
 
-// TestPowerSourceBatteryReplaceability holds R2-P6-doc-1465 (decision
-// 141): BatReplaceability is the host's statement on its selection, user
-// replaceable when it states none — the value every battery was served
-// with before.
+// TestPowerSourceBatteryReplaceability: BatReplaceability is the host's
+// statement on its selection, user replaceable when it states none — the
+// value every battery was served with before.
 func TestPowerSourceBatteryReplaceability(t *testing.T) {
 	t.Parallel()
 	mc := contract.MeasurementContext{EndpointID: 7}
@@ -118,10 +117,10 @@ func TestPowerSourceBatteryReplaceability(t *testing.T) {
 	}
 }
 
-// TestNewPowerSourceReplaceability holds review finding #170: the public
-// constructor takes the battery's replaceability, so a host building the
-// server itself serves what the materializer would; a wired supply has no
-// battery attribute to serve it on.
+// TestNewPowerSourceReplaceability: the public constructor takes the
+// battery's replaceability, so a host building the server itself serves
+// what the materializer would; a wired supply has no battery attribute to
+// serve it on.
 func TestNewPowerSourceReplaceability(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

@@ -62,10 +62,9 @@ func rootCluster(r surface.Report, id datatype.ClusterID) surface.Cluster {
 
 // TestNodeAheadRows: node.AheadRows is the one answer — the root
 // servers' rows and the device layer's (the Thermostat's), sorted, each
-// once (W5-api-14) — and the open rows only: BD-chip-Thermostat-Schedules,
-// whose row closed when matter.js released MatterScheduleConfiguration
-// (#5044), is not listed, so a host validating against it rejects the ID
-// as unknown.
+// once — and the open rows only: BD-chip-Thermostat-Schedules, whose row
+// closed when matter.js released MatterScheduleConfiguration (#5044), is
+// not listed, so a host validating against it rejects the ID as unknown.
 func TestNodeAheadRows(t *testing.T) {
 	want := append([]string{threadRow, timeSyncRow, termsRow}, thermo.Ahead.IDs()...)
 	want = append(want, closure.Ahead.IDs()...)

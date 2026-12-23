@@ -22,10 +22,10 @@ import (
 
 // TestControllerConnectsAgainAfterItsIdleTCPConnectionWasReplaced: a
 // device at its bound of inbound TCP connections gives the place of a
-// connection idle past the secure session's idle timeout to a new one
-// (review II, R2-P3-dr-net-02). The controller whose connection it was
-// loses the session on it and, for its next interaction over TCP, opens a
-// new connection and a new session.
+// connection idle past the secure session's idle timeout to a new one.
+// The controller whose connection it was loses the session on it and, for
+// its next interaction over TCP, opens a new connection and a new
+// session.
 func TestControllerConnectsAgainAfterItsIdleTCPConnectionWasReplaced(t *testing.T) {
 	t.Parallel()
 	tp := newTCPPairWith(t, fabrictest.ControllerOptions{TCP: controller.TCPConfig{Outgoing: true}},
@@ -92,8 +92,8 @@ func TestControllerConnectsAgainAfterItsIdleTCPConnectionWasReplaced(t *testing.
 	}
 	defer func() { _ = other.Close() }()
 	// The silent connection now holds the one place; past the age that
-	// spares a fresh connection (a fraction of tcp.NewConnectionIdleTimeout,
-	// review II R2-P6-bound-0203) the controller's next connection takes it.
+	// spares a fresh connection (a fraction of tcp.NewConnectionIdleTimeout)
+	// the controller's next connection takes it.
 	fake.Set(fake.Now().Add(tcp.NewConnectionIdleTimeout / 2))
 
 	readLarge()

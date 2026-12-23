@@ -13,7 +13,7 @@ import (
 )
 
 // TestSetAttributesIsOneCommit: one host set of the lift's current and
-// target position is one commit (F-db91886c-10).
+// target position is one commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})

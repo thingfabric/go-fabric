@@ -3,11 +3,11 @@
 
 package main
 
-// The Host interfaces of the Joint Fabric servers (brief 26-D): the
-// datastore's operations and setters, connectedhomeip's
-// JointFabricDatastore methods the administrator application calls, and
-// the administrator's state the host reads. What Get reads (the
-// attributes) and the node's wiring stay out.
+// The Host interfaces of the Joint Fabric servers: the datastore's
+// operations and setters, connectedhomeip's JointFabricDatastore
+// methods the administrator application calls, and the administrator's
+// state the host reads. What Get reads (the attributes) and the node's
+// wiring stay out.
 var jointFabricHosts = map[string]hostDecl{
 	"JointFabricDatastore": {
 		server: "cluster/jointfabric Datastore",

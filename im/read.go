@@ -144,8 +144,7 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			}
 			// IsFabricFiltered is mandatory: matter.js
 			// packages/types/src/protocol/messages/TlvReadRequest.ts:30
-			// (TlvField); chip src/app/ReadHandler.cpp:498. Review
-			// 2026-11 W2-wire-04.
+			// (TlvField); chip src/app/ReadHandler.cpp:498.
 			if !hasFabricFiltered {
 				return ReadRequest{}, fmt.Errorf("%w: %w", ErrInvalidReadRequest, missingField(tagReadReqFabricFiltered, "IsFabricFiltered"))
 			}
@@ -274,17 +273,15 @@ func readAttributePathFields(dec *tlv.Decoder) (ConcreteAttributePath, error) {
 
 // readAttributePathField decodes one field of an AttributePathIB into p.
 // Every integer is type- and range-checked, never masked: an endpoint of
-// 65536 or -1 would otherwise read as endpoint 0 (review 2026-11
-// W2-wire-03). Mirrors matter.js
+// 65536 or -1 would otherwise read as endpoint 0. Mirrors matter.js
 // packages/types/src/protocol/types/TlvAttributePath.ts:19-26 (bounded
-// TlvEndpointNumber / TlvClusterId / TlvAttributeId, nullable TlvUInt16
-// listIndex) and chip src/app/MessageDef/AttributePathIB.cpp:220-275 at 043d5633. A
-// member with a context tag the switch does not know is skipped whole, a
-// member of any other tag refuses the path ([contextMember]): the path is
-// a TlvTaggedList (TlvAttributePath.ts:19), the same ObjectSchema as
-// TlvObject (packages/types/src/tlv/TlvObject.ts:381-382), whose decoder
-// refuses a profile and an anonymous tag (:205-214 at effbe2151; review
-// II, R2-P6-wire-0504, Fable's read of sub round 1, H-5).
+// TlvEndpointNumber / TlvClusterId / TlvAttributeId, nullable TlvUInt16 listIndex)
+// and chip src/app/MessageDef/AttributePathIB.cpp:220-275 at 043d5633. A member
+// with a context tag the switch does not know is skipped whole, a member of any
+// other tag refuses the path ([contextMember]): the path is a TlvTaggedList
+// (TlvAttributePath.ts:19), the same ObjectSchema as TlvObject
+// (packages/types/src/tlv/TlvObject.ts:381-382), whose decoder refuses a profile
+// and an anonymous tag (:205-214 at effbe2151).
 func readAttributePathField(dec *tlv.Decoder, el tlv.Element, p *ConcreteAttributePath) error {
 	if err := contextMember(el); err != nil {
 		return err
@@ -496,8 +493,8 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 		// Matter §8.9.2.8. chip-tool's ClusterStateCache expects to find
 		// it at context tag 0 — without it the controller surfaces
 		// CHIP_ERROR_KEY_NOT_FOUND on every read. Every cluster
-		// instance has a version (endpoint.TopologyDispatcher, review
-		// II decision 46), and it goes out as it is, 0 included.
+		// instance has a version (endpoint.TopologyDispatcher), and it goes out
+		// as it is, 0 included.
 		dataVersion := rep.DataVersion
 		// DataVersion is `TlvUInt32` per Matter §10.6.4.1. It keeps the 4-byte
 		// form of notes/parity/by_design.md L5-Apple-Width: with the
@@ -589,7 +586,7 @@ func (rep AttributeReport) failure() AttributeReport {
 func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req ReadRequest) ReportData {
 	// The gates run per result in [ReadReports]; this is its drained
 	// form. A responder that sends the reports chunk by chunk pulls them
-	// from [NewReadReports] instead (review II, decision 44).
+	// from [NewReadReports] instead.
 	var rd ReportData
 	reports := NewReadReports(ctx, d, subject, req)
 	for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
@@ -635,8 +632,7 @@ func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID datatype.Nod
 // packages/protocol/src/action/server/EventReadResponse.ts:68-77 (the
 // first matching filter sets #eventMinVersion, then break; nodeId is
 // UNSPECIFIED_NODE_ID without a fabric), a value that alone bounds the query
-// (packages/protocol/src/events/OccurrenceManager.ts:250-254). Review 2026-11
-// W2-wire-05.
+// (packages/protocol/src/events/OccurrenceManager.ts:250-254).
 func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datatype.EventNumber {
 	for _, f := range filters {
 		if !f.HasNodeID || f.NodeID == localNodeID {
@@ -654,8 +650,8 @@ func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datat
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts
 // (EventReadResponse.process → #readAllowedEvents) and the event
 // retrieval in matter.js packages/protocol/src/events/OccurrenceManager.ts:250-285
-// at effbe2151 (get; review II, R2-P6-doc-0703). Wildcard-expand-then-filter semantics and sort-by-Number
-// ascending output order match the matter.js reference implementation.
+// at effbe2151 (get). Wildcard-expand-then-filter semantics and sort-by-Number ascending output order
+// match the matter.js reference implementation.
 //
 // Each [ConcreteEventPath] is evaluated independently; results are
 // de-duplicated by [EventRecord].Number before returning so a wildcard
@@ -676,9 +672,8 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.
 	var out []EventReport
 	for _, path := range paths {
 		// The path's wildcards are its absent fields: a concrete
-		// 0xFFFF / 0xFFFFFFFF names that id and selects no other
-		// (R2-C2-wire-0553), where [EventLog.Query]'s sentinels would
-		// read it as "any".
+		// 0xFFFF / 0xFFFFFFFF names that id and selects no other, where
+		// [EventLog.Query]'s sentinels would read it as "any".
 		records := log.queryPath(path, floor)
 		for _, rec := range records {
 			if _, dup := seen[rec.Number]; dup {
@@ -713,8 +708,7 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.
 // packages/protocol/src/action/server/EventReadResponse.ts:138-140 and
 // :159-162 at effbe2151 (#addWildcard / #addConcrete: a path naming
 // another node registers nothing), the node id per DataResponse.ts:57-62;
-// the attribute paths' twin is [AttributeExpansion] (review II,
-// R2-P4-imread-07).
+// the attribute paths' twin is [AttributeExpansion].
 func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) []ConcreteEventPath {
 	if !slices.ContainsFunc(paths, func(p ConcreteEventPath) bool { return p.HasNode }) {
 		return paths
@@ -767,9 +761,9 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // (#readAllowedEvents :335-367 over
 // packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
 // where this function queries the log per path, sorts, and judges each
-// record (review II, R2-P6-doc-0703). One difference in result, without
-// effect at this pin: the fabric-filtered rule for a fabric-scoped event
-// that is not fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
+// record. One difference in result, without effect at this pin: the
+// fabric-filtered rule for a fabric-scoped event that is not
+// fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)
@@ -789,10 +783,8 @@ func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLo
 // only in the PASE branch of #getIsdFromMessage, :320-323, so the auth mode
 // is the whole condition), never on the fabric: a zero Fabric without PASE is no grant and is refused,
 // as is the zero subject (checkSubjectACL). A nil Checker denies every event
-// to a subject that is not PASE (review II, R2-P6-sec-0560, owner decision
-// 136). PASE
-// does not lift the fabric-sensitive drop of [AuthorizeEventReports], which
-// compares a record's fabric with Subject.Fabric for every session.
+// to a subject that is not PASE. PASE does not lift the fabric-sensitive drop of
+// [AuthorizeEventReports], which compares a record's fabric with Subject.Fabric for every session.
 type EventReadAuthorizer struct {
 	Checker ACLChecker
 	Subject contract.Subject
@@ -830,9 +822,9 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 	// PASE is the only implicit grant: matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
 	// effbe2151 keys it on `authMode === Pase && isCommissioning`, never on
-	// a missing fabric (review 2026-11 W2-sec-03); isCommissioning is set
-	// only in the PASE branch of #getIsdFromMessage, :320-323, so the auth
-	// mode is the whole condition.
+	// a missing fabric; isCommissioning is set only in the PASE branch of
+	// #getIsdFromMessage, :320-323, so the auth mode is the whole
+	// condition.
 	if a.Subject.IsPASE() {
 		return true
 	}
@@ -874,7 +866,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
 	aclBypass := auth.Subject.IsPASE()
 	if !aclBypass && auth.Checker == nil {
-		return []EventReport{} // no access check: nothing is granted (decision 136)
+		return []EventReport{} // no access check: nothing is granted
 	}
 	out := make([]EventReport, 0, len(events))
 	for _, ev := range events {

@@ -229,10 +229,9 @@ func (n *Node) buildLevelledRoot(ctx context.Context, d rootDeps) error {
 	return n.levelRootClusters()
 }
 
-// levelRootClusters judges the root's clusters once they are built (owner
-// decision E.3, concept v11 §D.11): one KindCluster candidate per mounted
-// root server — mandatory when the RootNode device type may mandate it at
-// the pin ([rootMandatory]),
+// levelRootClusters judges the root's clusters once they are built: one
+// KindCluster candidate per mounted root server — mandatory when the
+// RootNode device type may mandate it at the pin ([rootMandatory]),
 // host-declared for the servers the configuration adds
 // ([RootClusters.configured]), a kit default otherwise. A cluster a policy
 // removes is not mounted: the level removes an optional root cluster it
@@ -306,7 +305,7 @@ func surfaceEntries(ep Endpoint) []surfaceEntry {
 }
 
 // duplicateKey returns the first key entries — an endpoint and its parts
-// — hold twice (R4-api-4790).
+// — hold twice.
 func duplicateKey(entries []surfaceEntry) (string, bool) {
 	seen := make(map[string]bool, len(entries))
 	for i := range entries {
@@ -327,23 +326,19 @@ func (n *Node) uniqueIDOf(entries []surfaceEntry) string {
 // checkSurface refuses ep when it, or one of its parts, has a reserved
 // key ([ErrReservedKey]): [AggregatorSurfaceKey], or the stable key of the
 // node's own OTA provider endpoint, which the default snapshot would hold
-// twice (review II, R2-P6-api-2415); or when it reports a surface
-// composed under policies other than the node's ([ErrPolicyMismatch]). An
-// endpoint without a reporter — a host's own Spec type — passes the
-// second check. A tree that holds one key twice — ep and a part, or two
-// parts — is refused with [ErrDuplicateKey]: its assembly, and every
-// later one, would fail on two Specs under one key, as matter.js refuses
-// an inserted tree whose endpoints claim one number
-// (packages/node/src/endpoint/properties/Parts.ts:195-203 at effbe2151,
-// #validateInsertion; on a ready owner, :54-57) (review II,
-// R4-api-4790, decision 617). An entry whose key renders empty — a nil
-// part key, or a key whose String is "" — is refused first with
-// [ErrNoStableKey]: the assembly refuses a Spec without a StableKey, so
-// such a tree would fail the node's start or every later reassembly
-// (review II, R5-err-5203). A stated UniqueID that is the OTA provider
-// endpoint's is refused with [endpoint.ErrUniqueIDShared], whether the node
-// serves the provider or not, as its key is. It returns ep's surface entries, which the
-// caller hands [Node.recordWithheld] once its set accepted ep's key.
+// twice; or when it reports a surface composed under policies other than the node's
+// ([ErrPolicyMismatch]). An endpoint without a reporter — a host's own Spec type —
+// passes the second check. A tree that holds one key twice — ep and a part, or two
+// parts — is refused with [ErrDuplicateKey]: its assembly, and every later one, would
+// fail on two Specs under one key, as matter.js refuses an inserted tree whose
+// endpoints claim one number (packages/node/src/endpoint/properties/Parts.ts:195-203 at
+// effbe2151, #validateInsertion; on a ready owner, :54-57). An entry whose key renders
+// empty — a nil part key, or a key whose String is "" — is refused first with
+// [ErrNoStableKey]: the assembly refuses a Spec without a StableKey, so such a tree
+// would fail the node's start or every later reassembly. A stated UniqueID that is the
+// OTA provider endpoint's is refused with [endpoint.ErrUniqueIDShared], whether the
+// node serves the provider or not, as its key is. It returns ep's surface entries,
+// which the caller hands [Node.recordWithheld] once its set accepted ep's key.
 func (n *Node) checkSurface(ep Endpoint) ([]surfaceEntry, error) {
 	entries := surfaceEntries(ep)
 	for i := range entries {
@@ -387,9 +382,8 @@ func (n *Node) checkSurface(ep Endpoint) ([]surfaceEntry, error) {
 // key. An entry whose key held reports as one the set serves — a refused
 // duplicate Add, a refused Replace — is neither recorded nor has its
 // surface dropped: the refused call leaves the served endpoint's record
-// as it was, and its error is still returned (review II, R2-P6-store-2414).
-// The caller holds the Aggregator's lock, so the set does not change in
-// between.
+// as it was, and its error is still returned. The caller holds the
+// Aggregator's lock, so the set does not change in between.
 func (n *Node) recordWithheld(ctx context.Context, entries []surfaceEntry, held func(key string) bool) error {
 	n.withheldMu.Lock()
 	defer n.withheldMu.Unlock()

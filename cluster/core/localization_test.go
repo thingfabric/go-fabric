@@ -119,7 +119,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 		t.Errorf("HourFormat 12Hr: %v", err)
 	}
 	// 24Hr after 12Hr: 12Hr is the enum's zero, so only a non-zero value
-	// shows the sink reads the stored form (review II, R4-test-4158).
+	// shows the sink reads the stored form.
 	if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV24Hr)); err != nil {
 		t.Errorf("HourFormat 24Hr: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 		t.Errorf("Fahrenheit: %v", err)
 	}
 	// Celsius after Fahrenheit: Celsius is the enum's zero, written over a
-	// non-zero value (review II, R4-test-4158).
+	// non-zero value.
 	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitCelsius)); err != nil {
 		t.Errorf("Celsius: %v", err)
 	}

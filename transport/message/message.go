@@ -297,13 +297,13 @@ func (h Header) AAD() []byte {
 // (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151,
 // `packet.header.destNodeId ?? packet.header.sourceNodeId`), so the
 // unsecured counter window of one initiator ([mrp.Window], keyed by the
-// same peer) sees its counters in arrival order, as in both references
-// (review II, N3-coord-1). The two key spaces do not meet: a session id is
-// below 1<<16, an unsecured key at or above it; two initiators whose ids
-// fold to one key share a queue, which orders more than needed and loses
-// nothing. Group messages, an unsecured message that names no node id and a
-// datagram too short for its header have no key and are handled
-// concurrently. A node and a controller both key their receive path by it.
+// same peer) sees its counters in arrival order, as in both references. The
+// two key spaces do not meet: a session id is below 1<<16, an unsecured key
+// at or above it; two initiators whose ids fold to one key share a queue,
+// which orders more than needed and loses nothing. Group messages, an
+// unsecured message that names no node id and a datagram too short for its
+// header have no key and are handled concurrently. A node and a controller
+// both key their receive path by it.
 func SessionOrderKey(datagram []byte) (uint32, bool) {
 	if len(datagram) < 4 {
 		return 0, false
@@ -364,7 +364,7 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 // matter.js refuses there (:252-255), is refused by the callers — the
 // device's receive path before the header is read
 // (bridge/receive.go:180-187, refuseUnicastPrivacy), the client's after it
-// (client/exchange/manager.go:1044-1049).
+// (client/exchange/manager.go:1043-1048).
 func CheckFixedHeader(buf []byte) error {
 	const fixed = 1 + 2 + 1 // flags + session + secflags
 	if len(buf) < fixed {

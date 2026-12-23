@@ -9,10 +9,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestAttributeDataIsDecodedWithTheFinalPath (review II, R2-P6-wire-0505):
-// an AttributeDataIB whose Data precedes its Path hands the value reader
-// the final path — on a server's write and in a client's report — as one
-// in wire order does.
+// TestAttributeDataIsDecodedWithTheFinalPath: an AttributeDataIB whose
+// Data precedes its Path hands the value reader the final path — on a
+// server's write and in a client's report — as one in wire order does.
 func TestAttributeDataIsDecodedWithTheFinalPath(t *testing.T) {
 	t.Parallel()
 	want := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: 0x4003, HasAttribute: true}
@@ -79,10 +78,10 @@ func TestAttributeDataIsDecodedWithTheFinalPath(t *testing.T) {
 	}
 }
 
-// TestClientEventReportIBNeedsExactlyOneMember (review II,
-// R2-P6-wire-0516): the client refuses an EventReportIB with neither or
-// both of EventStatusIB and EventDataIB, and an EventStatusIB without its
-// path or its status, as it refuses the attribute side's.
+// TestClientEventReportIBNeedsExactlyOneMember: the client refuses an
+// EventReportIB with neither or both of EventStatusIB and EventDataIB,
+// and an EventStatusIB without its path or its status, as it refuses the
+// attribute side's.
 func TestClientEventReportIBNeedsExactlyOneMember(t *testing.T) {
 	t.Parallel()
 	status := func(enc *tlv.Encoder, withPath, withStatus bool) {

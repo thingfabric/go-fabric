@@ -16,7 +16,7 @@ import (
 )
 
 // The controller facade's sealing and scrub errors are the store's values
-// (decisions 551, 571, #584), for errors.Is.
+// (#584), for errors.Is.
 func TestFacadeSealErrorsAreTheStores(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -33,9 +33,9 @@ func TestFacadeSealErrorsAreTheStores(t *testing.T) {
 	}
 }
 
-// controller.NewAESGCMSealer is the store's sealer (decisions 551, 561,
-// #584): what it seals the store's own sealer opens, and a key of the
-// wrong size is refused.
+// controller.NewAESGCMSealer is the store's sealer (#584): what it
+// seals the store's own sealer opens, and a key of the wrong size is
+// refused.
 func TestFacadeAESGCMSealerIsTheStores(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{7}, 32)

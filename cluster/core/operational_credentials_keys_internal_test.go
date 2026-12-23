@@ -11,7 +11,7 @@ import (
 // TestComputeCompressedFabricIDRefusesAMalformedRootKey: only a 65-byte
 // uncompressed point (leading 0x04) is a root public key; a key of the
 // right length with another leading byte, and one of another length, are
-// refused (R2-P5-tmut-18 rest).
+// refused.
 func TestComputeCompressedFabricIDRefusesAMalformedRootKey(t *testing.T) {
 	t.Parallel()
 	good := append([]byte{0x04}, bytes.Repeat([]byte{0x11}, 64)...)

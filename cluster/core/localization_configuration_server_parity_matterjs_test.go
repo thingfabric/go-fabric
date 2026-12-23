@@ -104,7 +104,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	// LocalizationConfigurationServerTest.ts:120-127. The detected locale "en-US" is not listed, so matter.js
 	// starts at the first; a Go host that knows no locale but the list
 	// leaves ActiveLocale empty. Refused with ErrLocalizationConfig before
-	// the hybrid start (decision 296).
+	// the hybrid start.
 	t.Run("starts with a supported locale when the detected locale is not in the configured SupportedLocales", func(t *testing.T) {
 		t.Parallel()
 		check(t, build(t, core.LocalizationConfigurationConfig{SupportedLocales: []string{"de-DE", "fr-FR"}}), "de-DE", []string{"de-DE", "fr-FR"})
@@ -133,7 +133,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 
 	// Go's own: an empty, non-nil list is no configuration, as matter.js's
 	// `!supportedLocales?.length` (LocalizationConfigurationServer.ts:17
-	// at effbe2151). Refused with ErrLocalizationConfig before (decision 296).
+	// at effbe2151). Refused with ErrLocalizationConfig before.
 	t.Run("seeds an empty SupportedLocales with the ActiveLocale", func(t *testing.T) {
 		t.Parallel()
 		check(t, build(t, core.LocalizationConfigurationConfig{ActiveLocale: "de-DE", SupportedLocales: []string{}}), "de-DE", []string{"de-DE"})

@@ -35,8 +35,7 @@ func (f deviceFeed) FindContinuously(ctx context.Context, _ discovery.Identifier
 // TestDialMarksTheRaceAttemptAnsweredOnConnect: a race attempt whose
 // peripheral accepted the GATT connection has answered — while it waits
 // for the BTP handshake it is not ended for a candidate found later, so
-// with every place held by such attempts the later candidates wait
-// (N3-rwrace-2).
+// with every place held by such attempts the later candidates wait.
 func TestDialMarksTheRaceAttemptAnsweredOnConnect(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		raceClock := clocktest.New(time.Unix(1_000_000, 0))

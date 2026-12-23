@@ -263,8 +263,8 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 // fabric we do not have is ignored (nil). Mirrors matter.js
 // PeerSet.#adoptSession (PeerSet.ts:113-125) with operationalAddressOf
 // (:341-350, the UDP branch). The connection process adopts the session
-// its CASE handshake established; stage 2's commissioning adopts its
-// first CASE session the same way.
+// its CASE handshake established; commissioning adopts its first CASE
+// session the same way.
 func (s *Set) Adopt(session *exchange.Session) *Peer {
 	if session == nil || !session.IsSecure() || session.FabricIndex() == 0 || session.IsClosed() {
 		return nil
@@ -284,8 +284,8 @@ func (s *Set) Adopt(session *exchange.Session) *Peer {
 // [ErrNotConnectable], which the process handles as any other error — it
 // waits Timing.DelayAfterUnhandledError and retries — so Connect returns
 // an [*UnreachableError] at its timeout, unless the set's [ErrorHandler]
-// ends the process with a fatal error (review II, R2-P6-err-2106).
-// Mirrors matter.js PeerSet.disconnect (PeerSet.ts:253-262).
+// ends the process with a fatal error. Mirrors matter.js
+// PeerSet.disconnect (PeerSet.ts:253-262).
 func (s *Set) Disconnect(ctx context.Context) {
 	s.mu.Lock()
 	s.disconnected = true

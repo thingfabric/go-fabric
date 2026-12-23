@@ -88,14 +88,13 @@ func secretEntries() []string {
 	return out
 }
 
-// TestSecretsAddedAfterV11ShipAnUpgradeStep (decision 157) holds the class
-// "a value becomes a secret in a database the canary already marks": in a
-// marked database [NewSealed] refuses a clear row of a secret table and a
-// clear setting [isLegacySecretSetting] covers (openMarked,
-// clearSecretTable), and a sealed store refuses to read a [SecretSetting]
-// whose row is in clear, so a release that adds a key to
-// legacySecretSettings, a prefix to legacySecretSettingPrefixes, a
-// [SecretSetting] anywhere in the module
+// TestSecretsAddedAfterV11ShipAnUpgradeStep holds the class "a value
+// becomes a secret in a database the canary already marks": in a marked
+// database [NewSealed] refuses a clear row of a secret table and a clear
+// setting [isLegacySecretSetting] covers (openMarked, clearSecretTable),
+// and a sealed store refuses to read a [SecretSetting] whose row is in
+// clear, so a release that adds a key to legacySecretSettings, a prefix to
+// legacySecretSettingPrefixes, a [SecretSetting] anywhere in the module
 // (TestModuleSecretSettingsAreDeclared), a table or column to
 // secretTables, or changes a
 // table's aad columns or form, meets databases that hold the value in
@@ -325,15 +324,15 @@ func moduleSecretSettings(t *testing.T) (entries, dynamic []string) {
 	return entries, dynamic
 }
 
-// TestModuleSecretSettingsAreDeclared (#50, A-E14b): the store keeps no
-// list of its consumers' secrets, so this test is the list of the ones
-// the module declares. Every key of the upgrade step of
-// legacySecretSettings is declared a [SecretSetting] by its owner — a
-// key that lost its kind would be written in clear by a store that once
-// sealed it, which the store refuses (ErrSettingKind) — and every
-// conversion whose name the source does not spell is one
-// dynamicSecretSettings names. A SecretSetting declared after the v11
-// baseline needs an upgrade step (TestSecretsAddedAfterV11ShipAnUpgradeStep).
+// TestModuleSecretSettingsAreDeclared: the store keeps no list of its
+// consumers' secrets, so this test is the list of the ones the module
+// declares. Every key of the upgrade step of legacySecretSettings is declared
+// a [SecretSetting] by its owner — a key that lost its kind would be written
+// in clear by a store that once sealed it, which the store refuses
+// (ErrSettingKind) — and every conversion whose name the source does not
+// spell is one dynamicSecretSettings names. A SecretSetting declared after
+// the v11 baseline needs an upgrade step
+// (TestSecretsAddedAfterV11ShipAnUpgradeStep).
 func TestModuleSecretSettingsAreDeclared(t *testing.T) {
 	t.Parallel()
 	declared, dynamic := moduleSecretSettings(t)

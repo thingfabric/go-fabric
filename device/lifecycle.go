@@ -37,8 +37,7 @@ var ErrAddedElsewhere = errors.New("device: the device is added to a node alread
 // and [Device.Update] on a part ([Device.AddPart]): reachability, the
 // NodeLabel and the host's statements are the bridged device's
 // BridgedDeviceBasicInformation, which only the endpoint its node adds
-// under the Aggregator serves — a part serves none of its own
-// (R2-P6-api-2503).
+// under the Aggregator serves — a part serves none of its own.
 var ErrNotBridged = errors.New("device: a part has no BridgedDeviceBasicInformation of its own")
 
 func init() {
@@ -69,19 +68,18 @@ func (d *Device) base() *Device { return d }
 // composeMu serialises every change of a device tree's structure — a
 // part's owner, a device's parts, the node a tree is bound to — so a check
 // and the change it guards are one step: no cycle forms between two
-// concurrent AddPart calls (R2-P6-conc-2521), and an attach sees the tree
-// it binds whole (R2-P6-fsm-2501). It is held only while the structure
-// changes, never while a queue drains. A bound AddPart's key check runs
-// under it and reads the node's endpoints, so a host's Endpoint.Spec is
-// called while it is held (R4-err-4704): a Spec must not change a device
-// tree. Lock order: the node's (its Aggregator's mu) before composeMu,
-// composeMu before a device's mu.
+// concurrent AddPart calls, and an attach sees the tree it binds whole. It
+// is held only while the structure changes, never while a queue drains. A
+// bound AddPart's key check runs under it and reads the node's endpoints,
+// so a host's Endpoint.Spec is called while it is held: a Spec must not
+// change a device tree. Lock order: the node's (its Aggregator's mu)
+// before composeMu, composeMu before a device's mu.
 var composeMu sync.Mutex
 
 // attach binds d and its parts to h: all of them, or — when one is bound
-// to a node already — none, leaving every device as it was (R2-P6-fsm-2501:
-// a refused attach unbound the parts another node held). A part is bound
-// with its owner, never on its own.
+// to a node already — none, leaving every device as it was (a refused
+// attach unbound the parts another node held). A part is bound with its
+// owner, never on its own.
 func (d *Device) attach(h deviceseam.Host) error {
 	composeMu.Lock()
 	if o := d.owner.Load(); o != nil {
@@ -179,7 +177,7 @@ func (d *Device) stop() {
 // subscribe makes the subscriptions the device's servers hold on host
 // ports (defaultBuild.bind): New calls it once the device is built — a
 // refused device makes none — and start again for a device a detach
-// ended them for (R2-P6-store-2515).
+// ended them for.
 func (d *Device) subscribe() {
 	d.life.Lock()
 	defer d.life.Unlock()
@@ -235,10 +233,10 @@ func (d *Device) EndpointNumber() (datatype.EndpointNumber, bool) {
 // whose notification sets the reachability again (a node observer of the
 // ReachableChanged event) returns. A call that finds another telling the
 // host leaves its notification to that one, in order and under that call's
-// ctx, and returns before the host heard it (review II, R2-P1-dr-rest-06).
+// ctx, and returns before the host heard it.
 //
 // On a part ([Device.AddPart]) it returns [ErrNotBridged] and changes
-// nothing: a part serves no Reachable of its own (R2-P6-api-2503).
+// nothing: a part serves no Reachable of its own.
 func (d *Device) SetReachable(ctx context.Context, reachable bool) error {
 	if d.isPart() {
 		return fmt.Errorf("%w: SetReachable of %s", ErrNotBridged, d.opts.StableKey)
@@ -295,9 +293,8 @@ func (d *Device) available() bool { return d.reachable.Load() }
 // The node stores the label before it serves it, as it stores a
 // controller's write: when its store refuses, Rename returns the refusal,
 // the label is not served and the device keeps its name — a label the
-// host believes saved is never lost on the next restart (R2-P5-apidev-16).
-// On a part ([Device.AddPart]) Rename returns [ErrNotBridged] and changes
-// nothing (R2-P6-api-2503).
+// host believes saved is never lost on the next restart. On a part
+// ([Device.AddPart]) Rename returns [ErrNotBridged] and changes nothing.
 func (d *Device) Rename(ctx context.Context, name string) error {
 	if d.isPart() {
 		return fmt.Errorf("%w: Rename of %s", ErrNotBridged, d.opts.StableKey)
@@ -339,12 +336,11 @@ type HostStatement struct {
 // [Device.SetReachable] keep working. Before the device is added only the
 // statements change.
 //
-// fn runs without a lock of the device, so it may ask the device anything
-// (R2-P6-conc-2504); only the statements fn changed are written back, so a
-// [Device.Rename] or another Update that lands while fn runs keeps what it
-// set unless fn changed the same statement. On a part ([Device.AddPart])
-// Update returns [ErrNotBridged], calls no fn and changes nothing
-// (R2-P6-api-2503).
+// fn runs without a lock of the device, so it may ask the device anything;
+// only the statements fn changed are written back, so a [Device.Rename] or
+// another Update that lands while fn runs keeps what it set unless fn
+// changed the same statement. On a part ([Device.AddPart]) Update returns
+// [ErrNotBridged], calls no fn and changes nothing.
 //
 // matter.js has no such split: every change of a persistent attribute is
 // stored, whoever made it (packages/node/src/behavior/state/managed/Datasource.ts:1658-1669
@@ -397,12 +393,11 @@ func ComposeNodeLabel(base, suffix string) string { return endpoint.ComposeNodeL
 // command or Set that made it returns; [Device.OnChangedAsync] queues it.
 // It is the untyped form of the typed accessor's OnChanged — one hook, two
 // signatures. fn takes the change's context first, without its
-// cancellation (concept v15 §D). It returns the unsubscribe function. A cluster the device
-// does not mount never calls fn (Binding reports each change of its list,
-// the per-fabric entries through core.Binding.OnChange); a server that reads
-// its state from a host port ([contract.ChangeNotifier] only — valve,
-// fan, pump, SmokeCoAlarm, ModeSelect) calls fn when that port notifies,
-// with [contract.OriginUnknown].
+// cancellation. It returns the unsubscribe function. A cluster the device does not mount
+// never calls fn (Binding reports each change of its list, the per-fabric entries through
+// core.Binding.OnChange); a server that reads its state from a host port
+// ([contract.ChangeNotifier] only — valve, fan, pump, SmokeCoAlarm, ModeSelect) calls fn
+// when that port notifies, with [contract.OriginUnknown].
 func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	srv := d.Server(clusterID)
 	if srv == nil || fn == nil {
@@ -417,7 +412,7 @@ func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(ctx context.Con
 // node. A change reported while it is not added is not delivered. fn
 // takes the context captured when the change was reported, entered
 // (internal/hostcall.Enter): the host's values stay, the module's request
-// values of the ended request do not (concept v15 A15).
+// values of the ended request do not.
 func (d *Device) OnChangedAsync(clusterID datatype.ClusterID, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}

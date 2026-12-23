@@ -1,7 +1,7 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 13003 across 341 test packages, and 429 package initializers.
+Entry points: 13005 across 341 test packages, and 429 package initializers.
 
 ## Overview
 
@@ -31,15 +31,15 @@ Entry points: 13003 across 341 test packages, and 429 package initializers.
 
 | Package | Identifier | File | Line |
 |---|---|---|---|
-| bdx | ServerSession.InitType | bdx/responder.go | 655 |
-| bdx | ServerSession.Scope | bdx/responder.go | 649 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1284 |
-| client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 319 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 733 |
-| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
-| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
-| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 622 |
-| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 431 |
+| bdx | ServerSession.InitType | bdx/responder.go | 654 |
+| bdx | ServerSession.Scope | bdx/responder.go | 648 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1273 |
+| client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 318 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 729 |
+| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 612 |
+| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 713 |
+| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 619 |
+| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 430 |
 | icd | ModeState.IsActive | icd/mode.go | 96 |
 | icd | PeerTable.NotePeerActive | icd/peer_table.go | 246 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |

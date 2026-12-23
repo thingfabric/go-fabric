@@ -231,8 +231,7 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 // store call a request's read of Acl, Extension, GroupKeyMap, GroupTable,
 // Fabrics and NOCs makes, fabric-filtered and not, from fabric 1: each
 // answers FAILURE, and none answers the entries of the request-free read
-// (review II, R2-P4-fr-sec-04: the NOCs read's GetIdentity of each fabric
-// included).
+// (the NOCs read's GetIdentity of each fabric included).
 func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 	t.Parallel()
 	st := twoFabricStore(t)

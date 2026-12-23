@@ -12,11 +12,11 @@ import (
 // PutScalarKind writes v when its kind is a scalar — bool, a signed or
 // unsigned integer, a float or a string — as the value of that kind, and
 // reports whether it did. It is the attribute writers' rule for a named
-// scalar type without EncodeTLV (an enum or bitmap a host declares,
-// wave v0.36.0 A5): the integers at the smallest width that holds them,
-// as the writers' integer rule and their scalar lists do, a float at its
-// own width. Any other kind — a struct, a map, a pointer, a channel — is
-// false, and the writer answers im.ErrUnencodableValue.
+// scalar type without EncodeTLV (an enum or bitmap a host declares): the
+// integers at the smallest width that holds them, as the writers'
+// integer rule and their scalar lists do, a float at its own width. Any
+// other kind — a struct, a map, a pointer, a channel — is false, and the
+// writer answers im.ErrUnencodableValue.
 func PutScalarKind(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
 	rv := reflect.ValueOf(v)
 	switch rv.Kind() {

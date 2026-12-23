@@ -45,8 +45,7 @@ func (g *GroupKeyManagement) CheckGroupKeyMapping(ctx context.Context, fabric da
 }
 
 // NOCLockFree reports whether nocMu is free: a hook that runs it observes
-// whether the command that called it still holds the lock (review II,
-// R2-P6-conc-1003).
+// whether the command that called it still holds the lock.
 func (o *OperationalCredentials) NOCLockFree() bool {
 	if o.nocMu.TryLock() {
 		o.nocMu.Unlock()
@@ -55,8 +54,7 @@ func (o *OperationalCredentials) NOCLockFree() bool {
 	return false
 }
 
-// FailCSRBuild makes every later CSR build fail with err (review II,
-// N4-coresec-2).
+// FailCSRBuild makes every later CSR build fail with err.
 func (o *OperationalCredentials) FailCSRBuild(err error) {
 	o.storeKeys.mu.Lock()
 	o.storeKeys.csrBuilder = func(*ecdsa.PrivateKey) ([]byte, error) { return nil, err }
@@ -64,12 +62,12 @@ func (o *OperationalCredentials) FailCSRBuild(err error) {
 }
 
 // BeginAuxiliaryBatch and EndAuxiliaryBatch expose the batch a Groupcast
-// command holds open (review II, R2-P6-conc-1007).
+// command holds open.
 func (a *AccessControl) BeginAuxiliaryBatch()                  { a.beginAuxiliaryBatch(context.Background()) }
 func (a *AccessControl) EndAuxiliaryBatch(ctx context.Context) { a.endAuxiliaryBatch(ctx) }
 
 // StaleGroupFabrics reports the fabrics GroupKeyManagement holds marked
-// stale (review II, R2-P6-err-1701 R-1).
+// stale.
 func (g *GroupKeyManagement) StaleGroupFabrics() []datatype.FabricIndex {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -81,15 +79,14 @@ func (g *GroupKeyManagement) StaleGroupFabrics() []datatype.FabricIndex {
 }
 
 // PendingSceneChanges is the number of consequences waiting for st's table
-// to load (review II, R2-P6-store-1202).
+// to load.
 func PendingSceneChanges(st *ScenesState) int {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return len(st.pending)
 }
 
-// SceneTable loads st's table and returns a copy of it (review II,
-// R2-P6-store-1212).
+// SceneTable loads st's table and returns a copy of it.
 func SceneTable(st *ScenesState) []SceneEntry {
 	st.mu.Lock()
 	defer st.mu.Unlock()

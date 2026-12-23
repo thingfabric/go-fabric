@@ -6,9 +6,9 @@
 // Certification Declaration (controller/attestation) and a CRL from the
 // network (controller/dcl). Every decode is bounded in nesting depth and in
 // the number of nodes it builds, so a hostile input can neither overflow
-// the stack nor multiply its size in memory (review C #87). The two callers
-// read under different encoding rules ([Strict], [Lenient]); the bounds
-// are the same mechanism for both.
+// the stack nor multiply its size in memory. The two callers read under
+// different encoding rules ([Strict], [Lenient]); the bounds are the same
+// mechanism for both.
 //
 // The package imports the standard library only.
 package der
@@ -184,7 +184,7 @@ func readLenient(data []byte, maxLengthOctets int) (tag byte, content, rest []by
 		}
 		// Accumulated in 64 bits and compared with what is left before it
 		// becomes an int, so a 5- or 6-byte length cannot wrap on a 32-bit
-		// build (review II, R2-P6-wire-1917).
+		// build.
 		var long uint64
 		for _, b := range rest[:ll] {
 			long = long<<8 | uint64(b)

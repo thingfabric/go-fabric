@@ -320,10 +320,9 @@ func TestOvenPipeDrivesTheCavity(t *testing.T) {
 	}
 }
 
-// TestAppPipeSkipsAnOverlongLine holds R2-P6-err-2610: a line longer than
-// maxPipeLine is logged as apppipe.error and skipped, and the writer's
-// next command still applies; a read error ends the writer with an
-// apppipe.error.
+// TestAppPipeSkipsAnOverlongLine: a line longer than maxPipeLine is
+// logged as apppipe.error and skipped, and the writer's next command
+// still applies; a read error ends the writer with an apppipe.error.
 func TestAppPipeSkipsAnOverlongLine(t *testing.T) {
 	f := newFleet()
 	long := `{"Name":"SetSensorValue","Device":"humidity","Pad":"` + strings.Repeat("x", 70<<10) + `"}`

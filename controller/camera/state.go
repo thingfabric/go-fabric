@@ -211,7 +211,7 @@ func videoStreamOf(v csdef.VideoStreamStruct) allocatedVideoStream {
 // int ceiling: on a 32-bit build (make build-32bit compiles the module
 // for linux/armv7) an int holds 2^31−1 at most, and a plain conversion
 // of a larger value turns negative — a bit rate floor below zero spun the
-// window search under the endpoint lock (review II, R2-P6-bound-2250).
+// window search under the endpoint lock.
 func intOf(v uint32) int { return saturatedInt(v, math.MaxInt) }
 
 // saturatedInt is v, or ceiling when v is above it; ceiling is at most

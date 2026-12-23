@@ -13,8 +13,8 @@ import (
 
 // TestSustainRetries_NeverShrinkBelowTheFirstInterval: a sustained
 // subscription's schedule built from out-of-range fields never yields an
-// interval of 0 s or less nor one below its first (review II,
-// R3-api-3580; a hardening beyond matter.js).
+// interval of 0 s or less nor one below its first (a hardening beyond
+// matter.js).
 func TestSustainRetries_NeverShrinkBelowTheFirstInterval(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]clock.RetrySchedule{

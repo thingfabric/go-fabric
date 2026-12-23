@@ -110,10 +110,10 @@ func TestReportJSONGolden(t *testing.T) {
 	golden(t, "pairing-public.md", []byte(r.Markdown(diagreport.Public)))
 }
 
-// TestPublicRedaction (concept v14 §D.3): the public variant names no
-// address, network, instance, host, MAC, user-chosen name, rotating id or
-// fabric id; it keeps the address classes, VID/PID and the ecosystem;
-// one identifier hashes to one token wherever it appears; the salt goes.
+// TestPublicRedaction: the public variant names no address, network,
+// instance, host, MAC, user-chosen name, rotating id or fabric id; it
+// keeps the address classes, VID/PID and the ecosystem; one identifier
+// hashes to one token wherever it appears; the salt goes.
 func TestPublicRedaction(t *testing.T) {
 	t.Parallel()
 	r := sample()

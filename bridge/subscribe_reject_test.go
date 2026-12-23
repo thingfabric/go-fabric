@@ -219,10 +219,10 @@ func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.
 	}
 }
 
-// TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing (review II,
-// R2-P6-sec-0509): a Subscribe that matches nothing never became active —
-// it is released, not terminated, so the terminated hook (the row's
-// delete and the fabric's re-announcement) does not run for it.
+// TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing: a
+// Subscribe that matches nothing never became active — it is released, not
+// terminated, so the terminated hook (the row's delete and the fabric's
+// re-announcement) does not run for it.
 func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

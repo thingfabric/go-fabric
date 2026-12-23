@@ -34,8 +34,8 @@ const (
 	pongTimeout = pingInterval * 9 / 2
 	// writeTimeout bounds one write on an established connection: a peer
 	// that stops reading fills the socket buffer, and the write blocking
-	// on it would otherwise hold the framer until the peer's TCP gives up
-	// (R2-P6-err-2010). The same bound as a peer that sends nothing.
+	// on it would otherwise hold the framer until the peer's TCP gives up.
+	// The same bound as a peer that sends nothing.
 	writeTimeout = pongTimeout
 	// apiVersionMajor and apiVersionMinor are the version the client
 	// declares (connection.py:259-267).
@@ -60,7 +60,7 @@ type apiConn struct {
 	flags uint32
 	// mac is the device's MAC as its DeviceInfoResponse states it,
 	// normalised ([normalMAC]); "" when it states none. Discovery
-	// identifies a device by it (R2-C2-bound-2003).
+	// identifies a device by it.
 	mac string
 	// handle receives every message the connection does not answer
 	// itself; set before run.
@@ -73,7 +73,7 @@ type apiConn struct {
 	pinging atomic.Bool
 	// wg counts the connection's goroutines: the reader, the keep-alive
 	// and its ping. Whoever ran start waits for them after the close, so
-	// no handle call outlives the connection's owner (R2-P6-conc-2011).
+	// no handle call outlives the connection's owner.
 	wg sync.WaitGroup
 
 	done      chan struct{}
@@ -232,7 +232,7 @@ func (a *apiConn) run() {
 // keepAlive pings every pingInterval and closes the connection when
 // nothing arrived for pongTimeout (connection.py:138-146). The ping is
 // written beside the ticker, one at a time, so a write stuck on a peer
-// that reads nothing does not stop the silence check (R2-P6-err-2010).
+// that reads nothing does not stop the silence check.
 func (a *apiConn) keepAlive() {
 	tk := a.clk.NewTicker(pingInterval)
 	defer tk.Stop()

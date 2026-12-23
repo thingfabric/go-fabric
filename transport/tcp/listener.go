@@ -37,12 +37,11 @@ const MaxConnectionsPerPeerIP = 3
 // — no message received or sent for the longest time, measured from its
 // accept when it carried none — among those that carried no traffic
 // within [idleGrace] or, having carried none, are older than
-// [reclaimAgeFloor]; without one the new connection is closed (review
-// II, R2-P3-ctl-lan-03, R2-P3-dr-net-02). connectedhomeip reclaims, when
-// out of space, only a connection no message has claimed
-// (src/transport/raw/TCP.cpp:133-163); here a connection that delivered
-// a message is no longer exempt, so a held message does not hold a place
-// for good.
+// [reclaimAgeFloor]; without one the new connection is closed.
+// connectedhomeip reclaims, when out of space, only a connection no message
+// has claimed (src/transport/raw/TCP.cpp:133-163); here a connection that
+// delivered a message is no longer exempt, so a held message does not hold a
+// place for good.
 const MaxInboundConnections = 4
 
 // acceptRetryFirst and acceptRetryMax pace the retry of a failed accept:
@@ -90,11 +89,11 @@ const reclaimAgeFloor = NewConnectionIdleTimeout / 5
 // take before its session exists — the bridge's PASE pairing timeout, the
 // longest of them (60 s). Its frames earn it nothing past that: a party
 // that never establishes a session cannot keep places by sending a frame
-// now and then, which before took two source addresses to hold all four
-// (review II, N3-finnet-4). Module's own. What it does not bound: a party
-// that closes its connections and opens them again within the grace, one
-// frame on each, from two source addresses ([MaxConnectionsPerPeerIP] per
-// address, [MaxInboundConnections] in all) still holds every place; the
+// now and then, which before took two source addresses to hold all four.
+// Module's own. What it does not bound: a party that closes its
+// connections and opens them again within the grace, one frame on each,
+// from two source addresses ([MaxConnectionsPerPeerIP] per address,
+// [MaxInboundConnections] in all) still holds every place; the
 // per-address cap and this grace are the whole bound against it.
 const sessionlessGrace = time.Minute
 
@@ -266,9 +265,9 @@ func (l *Listener) Conns() int {
 // the process out of descriptors (EMFILE, ENFILE), a connection aborted
 // in the backlog — is logged (matter.tcp.accept_error) and retried after
 // a wait on the listener's clock, 5 ms doubling to 1 s as net/http's
-// Server.Serve waits, so a transient failure does not end the service
-// (review II, R2-P3-ctl-lan-04, R2-P3-lan-dev-05). Serve returns nil once
-// the listener is closed or ctx ends; an error only when it cannot start.
+// Server.Serve waits, so a transient failure does not end the service.
+// Serve returns nil once the listener is closed or ctx ends; an error
+// only when it cannot start.
 func (l *Listener) Serve(ctx context.Context, handler Handler, onClose func(*Conn)) error {
 	if handler == nil {
 		return errors.New("tcp: nil handler")

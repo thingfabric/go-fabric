@@ -72,8 +72,7 @@ type structure struct {
 	// bytes is the image's charge ([structure.imageBytes]) kept as a
 	// running total: each endpoint of endpoints, each of their clusters and
 	// each attached cache's values (cache.total points here). admit reads
-	// it on every report, which summed every cluster before (review II,
-	// N3-finimg-3).
+	// it on every report, which summed every cluster before.
 	bytes int
 
 	// pending is #pendingChanges, in the order the changes were scheduled.
@@ -399,7 +398,7 @@ func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *m
 // is read directly: the check has no side effect.
 func (s *structure) emitEvent(e *EventData, q *mutateContext) {
 	// Mirrors matter.js ClientStructure.ts:1834 at effbe2151: no emit unless
-	// q.emitsEvents() (W4-ctlim-01).
+	// q.emitsEvents().
 	if !q.emitsEvents {
 		return
 	}
@@ -739,8 +738,7 @@ func (s *structure) partsListOf(ep *Endpoint) *partsList {
 }
 
 // visitBelow calls f for every installed endpoint below ep, each once:
-// the walk does not rely on the tree being acyclic (review II,
-// R2-P2-alloc-01).
+// the walk does not rely on the tree being acyclic.
 func (s *structure) visitBelow(ep *Endpoint, f func(*Endpoint)) {
 	s.visitBelowOnce(ep, f, map[*Endpoint]bool{ep: true})
 }
@@ -818,7 +816,7 @@ func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 // (ClientStructure.ts:1241-1266 at effbe2151, Endpoint.delete closing its
 // parts): its PartsList, composition, reported lists and kept mark go with
 // it (:1250-1253). Each endpoint is erased once: the walk does not rely on the tree
-// being acyclic (review II, R2-P2-alloc-01).
+// being acyclic.
 func (s *structure) erase(ep *Endpoint) {
 	s.eraseOnce(ep, map[*Endpoint]bool{})
 }
@@ -948,9 +946,9 @@ func (s *structure) applyPendingChanges() {
 // and a part that has a place never moves. A second claimant is logged.
 // #placeParts, ClientStructure.ts:1412-1460 at effbe2151.
 //
-// An endpoint naming itself claims nothing there (review II, R2-P2-alloc-01).
-// matter.js counts it among the claimants of its own number, where it can
-// become the owner its placing waits for.
+// An endpoint naming itself claims nothing there. matter.js counts it among
+// the claimants of its own number, where it can become the owner its placing
+// waits for.
 func (s *structure) placeParts() {
 	var parts []*Endpoint
 	claimantsOf := map[*Endpoint][]*Endpoint{}

@@ -63,12 +63,12 @@ var committed = []string{
 	"WindowCovering",
 	// cluster/lock
 	"DoorLock",
-	// cluster/netinfra, after connectedhomeip (brief 26-B; matter.js serves
-	// both as the generated stub)
+	// cluster/netinfra, after connectedhomeip (matter.js serves both as the
+	// generated stub)
 	"WiFiNetworkManagement",
 	"ThreadNetworkDirectory",
 	// cluster/threadbr, after connectedhomeip over an OTBR's REST API
-	// (ADR 0027, brief 26a; matter.js serves both as the generated stub)
+	// (ADR 0027; matter.js serves both as the generated stub)
 	"ThreadBorderRouterManagement",
 	"ThreadNetworkDiagnostics",
 	// cluster/thermo
@@ -156,7 +156,7 @@ var committed = []string{
 	"ZoneManagement",
 	"WebRtcTransportProvider",
 	"PushAvStreamTransport",
-	// cluster/tls (brief 26-A3): after connectedhomeip.
+	// cluster/tls: after connectedhomeip.
 	"TlsCertificateManagement",
 	"TlsClientManagement",
 	// cluster/media (ADR 0022)
@@ -176,17 +176,16 @@ var committed = []string{
 	"ContentAppObserver",
 	// cluster/core Messages (ADR 0022)
 	"Messages",
-	// cluster/core CommissionerControl (ADR 0020 stage 6, brief AS)
+	// cluster/core CommissionerControl (ADR 0020 stage 6)
 	"CommissionerControl",
 	// controller/client: definitions without a server in this module, so
 	// the client role reads their attributes, commands and events typed
-	// (register line 441, brief AX §11).
+	// (register line 441).
 	"Groupcast",
 	"WaterTankLevelMonitoring",
-	// cluster/sensing (brief 26-C): AmbientContextSensing after
-	// connectedhomeip.
+	// cluster/sensing: AmbientContextSensing after connectedhomeip.
 	"AmbientContextSensing",
-	// cluster/jointfabric (brief 26-D): JointFabricDatastore and
+	// cluster/jointfabric: JointFabricDatastore and
 	// JointFabricAdministrator after connectedhomeip.
 	"JointFabricDatastore",
 	"JointFabricAdministrator",

@@ -133,8 +133,8 @@ func (c *Controller) reachNode(local, node string) *client.Node {
 }
 
 // reachICD is the node's ICD state, nil for a node that is none; lit
-// reports a Long Idle Time ICD, which is never probed (fact note §4,
-// matter.js PeerAddressMonitor.ts:143-146 at effbe2151).
+// reports a Long Idle Time ICD, which is never probed (matter.js
+// PeerAddressMonitor.ts:143-146 at effbe2151).
 func reachICD(n *client.Node, now time.Time) (icd *diagreport.ReachICD, lit bool) {
 	ic := n.ICD()
 	if ic == nil || (!ic.PeerSupportsLIT() && !ic.Registered()) {
@@ -150,10 +150,10 @@ func reachICD(n *client.Node, now time.Time) (icd *diagreport.ReachICD, lit bool
 	return out, out.LIT
 }
 
-// reachProbes are the controller's probes (fact note §4): the host's
-// IPv6 and clock, a route to each address of the node and — when sending
-// is allowed — the operational resolve of its record and an empty read on
-// each address over the session (client.Node.PingAddress: matter.js
+// reachProbes are the controller's probes: the host's IPv6 and clock, a
+// route to each address of the node and — when sending is allowed — the
+// operational resolve of its record and an empty read on each address
+// over the session (client.Node.PingAddress: matter.js
 // ClientInteraction.probe with an address override, the alternate-address
 // probe of PeerAddressMonitor.ts:183-217, :219-251 at effbe2151).
 func (c *Controller) reachProbes(ctx context.Context, r *diagreport.Report, names *DiscoveryNames, n *client.Node, addrs []netip.AddrPort, send bool) []diagreport.Finding {

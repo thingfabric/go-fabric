@@ -84,11 +84,11 @@ func messagesQueued(m *Messages, id []byte) bool {
 	return m.indexLocked(id) >= 0
 }
 
-// TestMessagesCancelledPresentLeavesALaterPresent (R3-conc-3101): P1 at
-// the presenter, the same fabric cancels the id (SUCCESS), P2 of the same
-// id by the same fabric is queued; P1's take-down then must not take P2's
-// message down at the presenter. The C3 case — the cancel wins over the
-// present it overtook — is TestMessagesCancelDuringRepresentWins.
+// TestMessagesCancelledPresentLeavesALaterPresent: P1 at the presenter,
+// the same fabric cancels the id (SUCCESS), P2 of the same id by the same
+// fabric is queued; P1's take-down then must not take P2's message down
+// at the presenter. The C3 case — the cancel wins over the present it
+// overtook — is TestMessagesCancelDuringRepresentWins.
 func TestMessagesCancelledPresentLeavesALaterPresent(t *testing.T) {
 	t.Parallel()
 	p := newDisplayPresenter(false)
@@ -117,10 +117,10 @@ func TestMessagesCancelledPresentLeavesALaterPresent(t *testing.T) {
 	}
 }
 
-// TestMessagesRemovedPresentLeavesAReusedIndexPresent (R3-conc-3102): P1
-// of fabric index 1 at the presenter, fabric 1 removed, a fabric that then
-// holds index 1 presents the same id and is queued; P1's take-down must not
-// take that message down at the presenter.
+// TestMessagesRemovedPresentLeavesAReusedIndexPresent: P1 of fabric index 1
+// at the presenter, fabric 1 removed, a fabric that then holds index 1
+// presents the same id and is queued; P1's take-down must not take that
+// message down at the presenter.
 func TestMessagesRemovedPresentLeavesAReusedIndexPresent(t *testing.T) {
 	t.Parallel()
 	p := newDisplayPresenter(false)
@@ -149,11 +149,11 @@ func TestMessagesRemovedPresentLeavesAReusedIndexPresent(t *testing.T) {
 	}
 }
 
-// TestMessagesPresentWaitsForATakeDown (R3-conc-3101): a present of the id
-// that begins while a cancelled present's take-down runs at the presenter
-// reaches the presenter only after that cancel returned, so the presenter
-// keeps the new message. In a synctest bubble: synctest.Wait returns once
-// P2 is durably blocked or done, so "P2 did not reach the presenter" is
+// TestMessagesPresentWaitsForATakeDown: a present of the id that begins
+// while a cancelled present's take-down runs at the presenter reaches the
+// presenter only after that cancel returned, so the presenter keeps the
+// new message. In a synctest bubble: synctest.Wait returns once P2 is
+// durably blocked or done, so "P2 did not reach the presenter" is
 // measured, not guessed from a wall-clock window (TestSleepRatchet).
 func TestMessagesPresentWaitsForATakeDown(t *testing.T) {
 	t.Parallel()

@@ -426,16 +426,14 @@ func (b *BasicInformation) inst() *specserver.Elements {
 // 1_002_003). The encoding is monotonic only inside the domain 0-999 per
 // component: past it distinct versions collapse onto one number
 // ("0.999.0" and "0.1000.0" both 999_000), so a release whose component
-// passes 999 advertises no newer SoftwareVersion; a clamp is logged
-// (review II, R2-P6-api-1269). Semver pre-release / build-metadata suffixes are dropped
-// before parsing ("0.32.0-rc.1" → 32_000): a uint32 cannot express
-// pre-release ordering and controllers only compare the numeric for
-// update detection. A leading "v"/"V" is tolerated. Strings without a
-// leading numeric major component ("dev", "") map deterministically to
-// 1, and the result is floored at 1: SoftwareVersion is mandatory on
-// the Root endpoint, and 0 is matter.js's development default
-// (BasicInformationServer.ts:59) that its initializer warns about — a
-// production bridge never advertises it.
+// passes 999 advertises no newer SoftwareVersion; a clamp is logged. Semver pre-release
+// / build-metadata suffixes are dropped before parsing ("0.32.0-rc.1" → 32_000): a
+// uint32 cannot express pre-release ordering and controllers only compare the numeric
+// for update detection. A leading "v"/"V" is tolerated. Strings without a leading
+// numeric major component ("dev", "") map deterministically to 1, and the result is
+// floored at 1: SoftwareVersion is mandatory on the Root endpoint, and 0 is matter.js's
+// development default (BasicInformationServer.ts:59) that its initializer warns about —
+// a production bridge never advertises it.
 func SoftwareVersionFromString(version string) uint32 {
 	v := strings.TrimSpace(version)
 	v = strings.TrimPrefix(v, "v")
@@ -487,8 +485,7 @@ func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 	if cfg.SerialNumber != "" && cfg.SerialNumber == fmt.Sprintf("%04X-%04X", cfg.VendorID, cfg.ProductID) {
 		// The check compares SerialNumber with the VendorID-ProductID
 		// class identifier, not with UniqueID: a serial number that names
-		// the product class is the same for every unit (review II,
-		// R2-P6-doc-1265).
+		// the product class is the same for every unit.
 		log.Debug("matter.basic_information.validate",
 			slog.String("field", "SerialNumber"),
 			slog.String("reason", "SerialNumber looks like a class identifier (VendorID-ProductID) — it should name the unit"))
@@ -635,7 +632,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 		// BasicInformationServer defaults no serialNumber
 		// (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an
 		// unset optional attribute is not listed (ValidatedElements.ts:252,
-		// :270-278). No value is derived from UniqueID (owner decision 166).
+		// :270-278). No value is derived from UniqueID.
 		if b.serialNumber == "" {
 			return nil, false
 		}
@@ -752,8 +749,8 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 // the optional attribute off the root as well, BasicInformationServer.ts
 // sets no default for it) — a write answers UNSUPPORTED_ATTRIBUTE through
 // the fall-through below, as the dispatcher answers it for an unlisted
-// attribute before this method runs (review 2026-11 W3-clucore-10: the
-// arm that accepted and discarded the value was unreachable).
+// attribute before this method runs (the arm that accepted and discarded
+// the value was unreachable).
 //
 // A write that moves the value is stored through the persistence hook,
 // then served with its DataVersion advanced, and then reported to
@@ -962,7 +959,7 @@ func (b *BasicInformation) OTANodeInformation() OTANodeInformation {
 // only for changesOmitted and quieter, :233-246; SoftwareVersion is
 // neither, basic-information.element.ts:51-52), and a value equal to the
 // held one advances nothing and names nothing (Datasource.ts:1672-1673,
-// :1692-1697 at effbe2151; N-flake-1). ctx is the host's, entered as
+// :1692-1697 at effbe2151). ctx is the host's, entered as
 // [BasicInformation.SetNodeLabel] enters it; the listeners see it.
 func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint32, versionString string) error {
 	ctx = hostcall.Enter(ctx)

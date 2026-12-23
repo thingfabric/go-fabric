@@ -16,11 +16,11 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 )
 
-// TestTimeSyncReadChangesNothingTheTimerSettles (decision A37): a LocalTime
-// read answers what chip's GetLocalTime answers at that instant but
-// stores, cuts and emits nothing; the transition timer, set at MatterStart
-// and after SetDSTOffset, settles the passed transition when it fires —
-// DSTTableEmpty and the cleared list — and MatterClose stops it.
+// TestTimeSyncReadChangesNothingTheTimerSettles: a LocalTime read answers
+// what chip's GetLocalTime answers at that instant but stores, cuts and
+// emits nothing; the transition timer, set at MatterStart and after
+// SetDSTOffset, settles the passed transition when it fires — DSTTableEmpty
+// and the cleared list — and MatterClose stops it.
 func TestTimeSyncReadChangesNothingTheTimerSettles(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -66,9 +66,9 @@ func TestTimeSyncReadChangesNothingTheTimerSettles(t *testing.T) {
 	}
 }
 
-// TestTimeSyncSetUTCTimeRearmsTheTransition (decision A37): a SetUTCTime
-// that moves the node's UTC past a transition sets the timer at once, and
-// its firing emits what the transition owes.
+// TestTimeSyncSetUTCTimeRearmsTheTransition: a SetUTCTime that moves the
+// node's UTC past a transition sets the timer at once, and its firing
+// emits what the transition owes.
 func TestTimeSyncSetUTCTimeRearmsTheTransition(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

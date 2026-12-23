@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestBridgedBasicInformationDeclaration (review II, R2-P5-apidev-02,
-// decision 143): New takes a BridgedDeviceBasicInformation declaration's
-// Initial and hands it to the assembler (Spec), copied; everything else the
-// declaration carries, an attribute the assembler owns, and a fact stated
-// twice (Options.Name beside NodeLabel) are refused.
+// TestBridgedBasicInformationDeclaration: New takes a
+// BridgedDeviceBasicInformation declaration's Initial and hands it to the
+// assembler (Spec), copied; everything else the declaration carries, an
+// attribute the assembler owns, and a fact stated twice (Options.Name
+// beside NodeLabel) are refused.
 func TestBridgedBasicInformationDeclaration(t *testing.T) {
 	t.Parallel()
 	serial, label := "SN-1", "Desk"

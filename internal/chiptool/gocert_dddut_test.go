@@ -599,8 +599,7 @@ const ddFlowSupport = "tc-dd-flow-support.ts"
 // payload's flow matters to it.
 //
 // Under --custom-flow 1 the daemon opens no commissioning window until the
-// app pipe's UserIntentCommissioningStart (examples/reference-bridge,
-// decision 96).
+// app pipe's UserIntentCommissioningStart (examples/reference-bridge).
 var ddUserIntentTHArgs = []string{"--custom-flow", "1"}
 
 // notCommissionable is recordNotCommissionable (tc-dd-support.ts:1330-1338).

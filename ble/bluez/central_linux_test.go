@@ -76,8 +76,8 @@ func TestNewCentralNeedsTheAdapter(t *testing.T) {
 }
 
 // TestNewCentralIsBounded: the construction read of BlueZ's objects is
-// bounded by objectsTimeout, as newPeripheral's is by peripheralTimeout
-// (review II, R2-P1-drv-07, core2 item 5).
+// bounded by objectsTimeout, as newPeripheral's is by
+// peripheralTimeout.
 func TestNewCentralIsBounded(t *testing.T) {
 	b := newFakeBus()
 	b.failWith(methodGetManaged, errHang)
@@ -510,10 +510,10 @@ func TestWriteToANotConnectedDeviceIsADisconnect(t *testing.T) {
 	}
 }
 
-// TestUnansweredWriteIsADisconnect (W4-ctlint-04): a WriteValue BlueZ
-// never answers ends after writeTimeout as btp.ErrDisconnected — the BTP
-// session writes under a context that is never cancelled, so the bound is
-// the only one. ble/esphome bounds its GATT operations the same way.
+// TestUnansweredWriteIsADisconnect: a WriteValue BlueZ never answers ends
+// after writeTimeout as btp.ErrDisconnected — the BTP session writes
+// under a context that is never cancelled, so the bound is the only one.
+// ble/esphome bounds its GATT operations the same way.
 func TestUnansweredWriteIsADisconnect(t *testing.T) {
 	prev := writeTimeout
 	writeTimeout = 50 * time.Millisecond
@@ -614,8 +614,8 @@ func TestDevicePathAndAddress(t *testing.T) {
 }
 
 // TestCloseWaitsForTheSignalLoop pins the central as the owner of its
-// signal loop (G1-14, ADR 0026 P5): Close returns after the loop did,
-// a second Close too.
+// signal loop (ADR 0026 P5): Close returns after the loop did, a second
+// Close too.
 func TestCloseWaitsForTheSignalLoop(t *testing.T) {
 	c, err := newCentral(t.Context(), newFakeBus(), testAdapter)
 	if err != nil {
@@ -636,7 +636,7 @@ func TestCloseWaitsForTheSignalLoop(t *testing.T) {
 
 // TestC2QueueBoundedByTheWindow: C2 values a subscriber has not taken are
 // queued up to the largest BTP window; one past it ends the connection and
-// asks BlueZ to drop the link (review II, R2-P6-bound-2005).
+// asks BlueZ to drop the link.
 func TestC2QueueBoundedByTheWindow(t *testing.T) {
 	b, d, _, conn, err := connectTo(t, 247, false)
 	if err != nil {
@@ -694,7 +694,7 @@ func TestC2QueueBoundedByTheWindow(t *testing.T) {
 
 // TestConcurrentConnectsOpenOneConnection: a second Connect for a
 // peripheral whose first Connect is still in progress is refused before it
-// reaches BlueZ (review II, R2-P6-conc-2016).
+// reaches BlueZ.
 func TestConcurrentConnectsOpenOneConnection(t *testing.T) {
 	b := newFakeBus()
 	p := &bletest.Peripheral{Address: "AA:BB:CC:DD:EE:01", Discriminator: 3840}
@@ -748,7 +748,7 @@ func TestConcurrentConnectsOpenOneConnection(t *testing.T) {
 
 // TestConnectWithoutAnswerDisconnects: a Device1.Connect that ends without
 // BlueZ's answer is followed by a bounded Device1.Disconnect; one BlueZ
-// refused is not (review II, R2-P6-err-2017).
+// refused is not.
 func TestConnectWithoutAnswerDisconnects(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

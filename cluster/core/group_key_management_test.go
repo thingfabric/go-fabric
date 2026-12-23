@@ -147,8 +147,7 @@ func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 }
 
 // The deprecated SetCurrentFabric scopes no command: a command without an
-// accessing fabric answers UnsupportedAccess whatever the setter holds
-// (review II, R2-P6-sec-1006).
+// accessing fabric answers UnsupportedAccess whatever the setter holds.
 func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -214,8 +213,7 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
-	// matter.js GroupKeyManagementServer.ts:524-538 at effbe2151: NotFound
-	// (review II, W6-test-17).
+	// matter.js GroupKeyManagementServer.ts:524-538 at effbe2151: NotFound.
 	if got := statusOf(err); got != contract.StatusNotFound {
 		t.Fatalf("KeySetRead miss: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}

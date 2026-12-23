@@ -145,8 +145,7 @@ func TestWriteRequestDecodeRefusals(t *testing.T) {
 			_ = enc.EndContainer()
 			_ = enc.EndContainer()
 		}, 0, false},
-		// A member without a context tag refuses the message
-		// (R2-P6-wire-0504).
+		// A member without a context tag refuses the message.
 		{"a member without a context tag", func(enc *tlv.Encoder) {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutBool(tlv.ContextTag(1), false)

@@ -619,7 +619,7 @@ func TestUnmarshalAppleSigma1Stub(t *testing.T) {
 // a Sigma1 without initiatorRandom, initiatorSessionId or destinationId is
 // a decode error (ErrSessionState), which the responder answers with
 // InvalidParam. Mirrors matter.js CaseMessages.ts:29-32 (TlvField 1-3) and
-// CaseServer.ts:90-97. W1-sec-02.
+// CaseServer.ts:90-97.
 func TestUnmarshalSigma1_MandatoryFieldsMissing(t *testing.T) {
 	t.Parallel()
 	ephPriv, err := newECDHKey(t)

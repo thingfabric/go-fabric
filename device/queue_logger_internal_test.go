@@ -12,9 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/serialqueue"
 )
 
-// TestQueueWarnsThroughTheDevicesLogger (review II, R2-P6-bound-0209): a
-// callback the device's queue drops is reported on the logger the device
-// was given, not on slog.Default().
+// TestQueueWarnsThroughTheDevicesLogger: a callback the device's queue
+// drops is reported on the logger the device was given, not on
+// slog.Default().
 func TestQueueWarnsThroughTheDevicesLogger(t *testing.T) {
 	t.Parallel()
 	var logged bytes.Buffer

@@ -261,8 +261,7 @@ func TestNodeBLEWindowCloseKeepsTheLink(t *testing.T) {
 // service stays registered; a new own window advertises again on the same
 // service, so a central connected meanwhile stays connected. (A central
 // connected at the window's end without PASE is disconnected there —
-// bridge's TestWithdrawBLEDisconnectsCentralWithoutSecureSession, review
-// II, R2-P3-ble-05.)
+// bridge's TestWithdrawBLEDisconnectsCentralWithoutSecureSession)
 func TestNodeBLEReopenedWindowAdvertisesAgain(t *testing.T) {
 	site, dev, _ := bleSite(t, joinWiFi{})
 	r := dev.BLE().Radio()

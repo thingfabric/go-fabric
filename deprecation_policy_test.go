@@ -129,8 +129,8 @@ type generatedPattern struct {
 // generatedPatterns are the generated deprecation families a pattern line
 // announces.
 var generatedPatterns = []generatedPattern{{
-	// R2-P5-apispec-07: the typed emit that takes its endpoint from the
-	// caller, replaced by Record<Event>.
+	// The typed emit that takes its endpoint from the caller, replaced by
+	// Record<Event>.
 	path:     regexp.MustCompile(`^cluster/spec/[a-z0-9]+/server_gen\.go$`),
 	ident:    regexp.MustCompile(`^Emit[A-Z]\w*$`),
 	announce: "`<cluster>def.Server.Emit<Event>(endpoint, …)`",
@@ -233,8 +233,8 @@ func groupMembers(body string) []string {
 // TestDeprecatedConstGroupIsChecked holds the announcement check to a
 // deprecation written on a `const (` group: the marker documents the group,
 // so each of its names must reach CHANGELOG.md. The first such groups in
-// the module were ModeSelect's field tags (report L, question 5), removed
-// by brief BZ; the synthetic source keeps the reader under test.
+// the module were ModeSelect's field tags, since removed; the synthetic
+// source keeps the reader under test.
 func TestDeprecatedConstGroupIsChecked(t *testing.T) {
 	t.Parallel()
 

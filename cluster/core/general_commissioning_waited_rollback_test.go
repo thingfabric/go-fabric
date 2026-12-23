@@ -21,15 +21,14 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession pins
-// review II R2-P1-rw-05: the watcher expires the window and runs its
-// rollback; an arm that arrives during that rollback waits for it (core2
-// item 1b) rather than running it itself. When that rollback ends the
-// arming session — every PASE session, closed by onFailSafeRolledBack, or
-// a CASE session of the fabric the window's AddNOC added, which it
-// removes — the arm arms nothing, as an arm over a due window it rolls
-// back itself does (R2-P1-dr-sec-03). The host hook holds the watcher's
-// rollback; synctest.Wait lets the arm run as far as it gets.
+// TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession: the
+// watcher expires the window and runs its rollback; an arm that arrives
+// during that rollback waits for it (core2 item 1b) rather than running it
+// itself. When that rollback ends the arming session — every PASE session,
+// closed by onFailSafeRolledBack, or a CASE session of the fabric the
+// window's AddNOC added, which it removes — the arm arms nothing, as an
+// arm over a due window it rolls back itself does. The host hook holds the
+// watcher's rollback; synctest.Wait lets the arm run as far as it gets.
 func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *testing.T) {
 	t.Parallel()
 	wireArm := func(ctx context.Context, r failSafeRig) error {

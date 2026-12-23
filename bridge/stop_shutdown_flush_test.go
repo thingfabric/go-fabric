@@ -17,16 +17,15 @@ import (
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
-// TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd (review II,
-// R2-P2-sess-03): Stop reports what every subscription owes before the
-// sessions end, and the sessions' end closes the subscriptions without
-// terminating them, so they stay persisted for the re-establishment on the
-// next start (ADR 0008). The subscription engine is stopped first, as
-// Node.Stop does. Mirrors matter.js's shutdown at effbe2151:
-// SessionManager.ts:1189-1205 closeAllSessions runs each session's
-// closeSubscriptionsForShutdown (NodeSession.ts:397-400, a flush through the
-// session, closeForShutdown leaving the subscription not terminated,
-// ServerSubscription.ts:792-794) before its initiateForceClose.
+// TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd: Stop reports what
+// every subscription owes before the sessions end, and the sessions' end
+// closes the subscriptions without terminating them, so they stay persisted
+// for the re-establishment on the next start (ADR 0008). The subscription
+// engine is stopped first, as Node.Stop does. Mirrors matter.js's shutdown
+// at effbe2151: SessionManager.ts:1189-1205 closeAllSessions runs each
+// session's closeSubscriptionsForShutdown (NodeSession.ts:397-400, a flush
+// through the session, closeForShutdown leaving the subscription not
+// terminated, ServerSubscription.ts:792-794) before its initiateForceClose.
 func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

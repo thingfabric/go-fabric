@@ -23,10 +23,10 @@ var commandFlagExempt = map[string]string{
 // running commands asked for one.
 var commandFlag = regexp.MustCompile(`\.Store\(u?int32\(contract\.OriginCommand\)\)|\.Load\(\) > 0 \{\n\t+return contract\.OriginCommand`)
 
-// TestNoServerMarksACommandWithAFlag (R2-P6-conc-1509): a server tells the
-// change a host makes for a command from any other by the context the command
-// handed the host (internal/changetx.EnterHost). A flag or a count in the
-// server takes everybody's change for the running command's.
+// TestNoServerMarksACommandWithAFlag: a server tells the change a host makes
+// for a command from any other by the context the command handed the host
+// (internal/changetx.EnterHost). A flag or a count in the server takes
+// everybody's change for the running command's.
 func TestNoServerMarksACommandWithAFlag(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}

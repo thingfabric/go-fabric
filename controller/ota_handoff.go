@@ -12,9 +12,9 @@ import (
 )
 
 // otaHandoffs count the update manager's NodeDeleted calls that the node observers
-// handed to goroutines (ota.go observeOTA, decision 219). Close waits for them, within
-// its ctx: released earlier, it could return while the manager still changes its state
-// for a deleted node (review II, R2-C2-conc-2301).
+// handed to goroutines (ota.go observeOTA). Close waits for them, within its ctx:
+// released earlier, it could return while the manager still changes its state for a
+// deleted node.
 //
 // A NodeDeleted reports nothing for its own node, but its queue run may report
 // another node's update failed. A host that calls Close from that report, or blocks in
@@ -28,8 +28,7 @@ type otaHandoffs struct {
 	// lastPeers holds, per node id, the address that node's observers hand
 	// NodeDeleted (ota.go observeOTA): set by every observer that saw the node
 	// with an address, and seeded by startOTA for the nodes the registry
-	// restored, so a node no hook saw is still forgotten (review II,
-	// R2-C2-fsm-2302).
+	// restored, so a node no hook saw is still forgotten.
 	lastPeers sync.Map // string → *atomic.Pointer[exchange.PeerAddress]
 }
 

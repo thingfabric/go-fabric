@@ -17,11 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestPairRaceProgressRunsOneCallAtATime (review II, R2-P6-doc-2313): in a
-// discovery race over DNS-SD and BLE the Progress hook is called from each
-// transport's search and each attempt, one call at a time. Before, the
-// race called it from those goroutines unserialised, and two reports
-// overlapped.
+// TestPairRaceProgressRunsOneCallAtATime: in a discovery race over DNS-SD
+// and BLE the Progress hook is called from each transport's search and
+// each attempt, one call at a time. Before, the race called it from those
+// goroutines unserialised, and two reports overlapped.
 func TestPairRaceProgressRunsOneCallAtATime(t *testing.T) {
 	t.Parallel()
 	drv := &wifiDriver{}

@@ -269,8 +269,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			r := newAttemptRig(t, newUnstartedBridge(t))
-			// A standing acceptor answers PASE with no window open (owner
-			// decision O-5).
+			// A standing acceptor answers PASE with no window open.
 			if code := r.arm(paseCtx(), t, 60); code != gencommdef.CommissioningErrorOk {
 				t.Fatalf("ArmFailSafe(60) over PASE = %d", code)
 			}
@@ -336,7 +335,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 				r.abandon(t)
 			}
 			if !r.b.paseLockedOut() {
-				t.Fatal("PASE not locked out after the twentieth failed attempt (owner decision O-4)")
+				t.Fatal("PASE not locked out after the twentieth failed attempt")
 			}
 		})
 	})
@@ -427,7 +426,7 @@ func TestAdministratorCommissioningAttemptLimitParity(t *testing.T) {
 				t.Fatalf("the twentieth attempt was not counted (attempts %d, no lockout)", got)
 			}
 			if !r.b.paseLockedOut() {
-				t.Fatal("the revoke's twentieth attempt did not engage the lockout (owner decision O-4)")
+				t.Fatal("the revoke's twentieth attempt did not engage the lockout")
 			}
 		})
 	})

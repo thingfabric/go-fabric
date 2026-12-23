@@ -31,7 +31,7 @@ import (
 // A real Wi-Fi host reads the values from the kernel instead — nl80211, or
 // `iw dev <if> link` and `iw dev <if> station dump` — behind its own
 // node.WiFiReporter; NetworkCommissioning stays Ethernet-only either
-// way (concept v2 §B.4).
+// way.
 
 // CHIP's Wi-Fi diagnostics test event triggers
 // (WiFiDiagnosticsTestEventTriggerHandler.h :44-56); the handler clears the

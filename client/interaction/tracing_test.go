@@ -80,10 +80,10 @@ type invokeOutcome struct {
 	err error
 }
 
-// TestClientInvokeSpan (concept v16 §E, the client rule): an invoke is a
-// matter.im.invoke client span with its one command's path and the
-// exchange's ids, its reliable send a child; a command answered with a
-// status other than Success fails it and names the status.
+// TestClientInvokeSpan: an invoke is a matter.im.invoke client span with
+// its one command's path and the exchange's ids, its reliable send a
+// child; a command answered with a status other than Success fails it
+// and names the status.
 func TestClientInvokeSpan(t *testing.T) {
 	t.Parallel()
 	s, rec, c := tracedScripted(t)
@@ -124,8 +124,8 @@ type readOutcome struct {
 	err error
 }
 
-// TestClientReadSpan (concept v16 §E): a read is a matter.im.read client
-// span with its path, the report's counts and no failure.
+// TestClientReadSpan: a read is a matter.im.read client span with its
+// path, the report's counts and no failure.
 func TestClientReadSpan(t *testing.T) {
 	t.Parallel()
 	s, rec, c := tracedScripted(t)
@@ -157,8 +157,8 @@ func TestClientReadSpan(t *testing.T) {
 	rec.RequireEnded(t)
 }
 
-// TestClientWriteSpan (concept v16 §E, the client rule): a write answered
-// with a StatusResponse is a failed matter.im.write span naming the status.
+// TestClientWriteSpan: a write answered with a StatusResponse is a failed
+// matter.im.write span naming the status.
 func TestClientWriteSpan(t *testing.T) {
 	t.Parallel()
 	s, rec, c := tracedScripted(t)
@@ -186,7 +186,7 @@ func TestClientWriteSpan(t *testing.T) {
 	rec.RequireEnded(t)
 }
 
-// TestClientSubscribeAndReportSpans (concept v16 §E): a subscribe is a
+// TestClientSubscribeAndReportSpans: a subscribe is a
 // matter.im.subscribe client span with the granted id and interval; a
 // report the peer pushes is a matter.im.report server span with its
 // subscription and counts; one for an unknown subscription is answered
@@ -246,10 +246,10 @@ func TestClientSubscribeAndReportSpans(t *testing.T) {
 	})
 }
 
-// TestServedRequestSpans (concept v16 §E, the server rule): an invoke the
-// controller serves is a matter.im.invoke server span; one refused with
-// InvalidAction or TimedRequestMismatch — statuses meant for the
-// requester — names the status and does not fail.
+// TestServedRequestSpans: an invoke the controller serves is a
+// matter.im.invoke server span; one refused with InvalidAction or
+// TimedRequestMismatch — statuses meant for the requester — names the
+// status and does not fail.
 func TestServedRequestSpans(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -291,9 +291,9 @@ func TestServedRequestSpans(t *testing.T) {
 	})
 }
 
-// TestServedRequestSpanFailsWhenUnanswered (concept v16 §E, the server
-// rule): a served invoke whose response the peer never acknowledges could
-// not be served, so its span fails with the send's error.
+// TestServedRequestSpanFailsWhenUnanswered: a served invoke whose
+// response the peer never acknowledges could not be served, so its span
+// fails with the send's error.
 func TestServedRequestSpanFailsWhenUnanswered(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -326,9 +326,9 @@ func TestServedRequestSpanFailsWhenUnanswered(t *testing.T) {
 	})
 }
 
-// TestProbeSpan (concept v16 §E, decided for probe.go): Probe does not
-// run through Read, so it is a matter.im.read span of its own, failed
-// with the error behind its false.
+// TestProbeSpan: Probe does not run through Read, so it is a
+// matter.im.read span of its own, failed with the error behind its
+// false.
 func TestProbeSpan(t *testing.T) {
 	t.Parallel()
 	_, rec, c := tracedScripted(t)

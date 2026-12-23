@@ -32,11 +32,9 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// The device side's command report (concept v14 §H row `command`): each
-// Invoke and Write with its status and the layer that created it, the
-// handler's run, the payload's summary, and whether the target attribute
-// took the implied value (notes/reads/2026-12-14-fact-composition-command-report.md
-// §B, §E.4).
+// The device side's command report: each Invoke and Write with its status and the
+// layer that created it, the handler's run, the payload's summary, and whether the
+// target attribute took the implied value.
 
 // hostSink is an OnOff host port the test steers.
 type hostSink struct {

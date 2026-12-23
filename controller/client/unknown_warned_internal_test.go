@@ -9,10 +9,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestUnknownEventsLoggedAreBounded (review II, R2-P6-bound-2357, owner
-// decision 223): a peer that reports events under ever new ids grows the
-// node's set of unknown events logged to maxUnknownWarned, then one line
-// says further ones are not logged. Before, the set grew without a bound.
+// TestUnknownEventsLoggedAreBounded: a peer that reports events under
+// ever new ids grows the node's set of unknown events logged to
+// maxUnknownWarned, then one line says further ones are not logged.
+// Before, the set grew without a bound.
 func TestUnknownEventsLoggedAreBounded(t *testing.T) {
 	t.Parallel()
 	n, _, logs := testNode(t, &MemoryStore{})

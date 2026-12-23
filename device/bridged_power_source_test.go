@@ -99,8 +99,7 @@ func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 func TestElectricalSensorDeclaresPowerSource(t *testing.T) {
 	_, err := device.NewElectricalSensor(context.Background(), device.Options{StableKey: device.StringKey("store"), Name: "store"},
 		required("ElectricalSensor", ptdef.Declare{Features: ptdef.FeatureNodeTopology}, epmdef.Declare{Features: epmdef.FeatureAlternatingCurrent},
-			// BatChargeState is required (decision 17): test input, no
-			// reference value.
+			// BatChargeState is required: test input, no reference value.
 			psdef.Declare{Features: psdef.FeatureBattery | psdef.FeatureRechargeable, Initial: psdef.Patch{BatChargeState: new(psdef.BatChargeStateUnknown)}})...)
 	if err != nil {
 		t.Fatal(err)

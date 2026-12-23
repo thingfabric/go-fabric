@@ -83,7 +83,7 @@ func (s *refusingKeys) SetSettings(ctx context.Context, values map[store.Setting
 // TestRootLabelWriteLandsWholeOrNotAtAll: the root's NodeLabel and
 // Location are stored in one write, so a refused write of one leaves the
 // other as it was — a NodeLabel that answered FAILURE is not served after
-// a restart (R2-P2-store-06).
+// a restart.
 func TestRootLabelWriteLandsWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -103,7 +103,7 @@ func TestRootLabelWriteLandsWholeOrNotAtAll(t *testing.T) {
 // TestSurfaceStoredOnlyWithItsRaisedVersions: a surface change whose
 // raised ConfigurationVersions the store refuses stores no surface either,
 // so the next start finds the change again and raises again — the
-// version a controller saw does not go back down (R2-P2-store-03 a).
+// version a controller saw does not go back down.
 func TestSurfaceStoredOnlyWithItsRaisedVersions(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "versions.db"))
 	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)
@@ -132,7 +132,7 @@ func TestSurfaceStoredOnlyWithItsRaisedVersions(t *testing.T) {
 
 // TestSurfaceUnreadIsNotAFirstAssembly: a stored surface the store fails
 // to read is no first assembly: nothing is stored over it, and the next
-// start announces the change (R2-P2-store-03 b).
+// start announces the change.
 func TestSurfaceUnreadIsNotAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "unread.db"))
 	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil), thermostat(t, "thermo", false, nil)).stop(t)

@@ -88,8 +88,7 @@ func TestRunWithHelp(t *testing.T) {
 
 // TestSnapshotRefusesAFeatureWithoutAUsableBit: a feature without a bit
 // would decode as bit 0, and one at bit 32 or above shifts out of the
-// uint32 mask; both are refused when the snapshot is read
-// (R2-P6-par-2714).
+// uint32 mask; both are refused when the snapshot is read.
 func TestSnapshotRefusesAFeatureWithoutAUsableBit(t *testing.T) {
 	t.Parallel()
 
@@ -108,8 +107,7 @@ func TestSnapshotRefusesAFeatureWithoutAUsableBit(t *testing.T) {
 // TestSnapshotRefusesAnUnknownConformance: a conformance node the
 // evaluators do not know, or one whose parameter does not decode, is
 // refused when the snapshot is read — as clustergen refuses an unknown
-// node — instead of reading as false or permit (R2-P6-par-2707,
-// wizard-6b §2 gen Q1).
+// node — instead of reading as false or permit.
 func TestSnapshotRefusesAnUnknownConformance(t *testing.T) {
 	t.Parallel()
 
@@ -160,7 +158,7 @@ func TestSnapshotRefusesAnUnknownConformance(t *testing.T) {
 // TestMandatedUnderRefusesWhatItDoesNotEvaluate: a Base requirement's
 // condition is a name, "&", "|" or "!"; a node the judgement does not
 // evaluate (a description, a choice, a value, a comparison) is an error,
-// not false (R2-P6-par-2707).
+// not false.
 func TestMandatedUnderRefusesWhatItDoesNotEvaluate(t *testing.T) {
 	t.Parallel()
 
@@ -185,9 +183,9 @@ func TestMandatedUnderRefusesWhatItDoesNotEvaluate(t *testing.T) {
 // TestRequirementConstraintForms holds ingestElement's reading of a
 // requirement constraint to matter.js's ClusterRequirements.ingestElement
 // (support/codegen/src/endpoints/ClusterRequirements.ts:169-187 at
-// effbe2151, read by Fable for R2-P6-par-2708): a number is taken, a
-// non-numeric value states nothing and min / max are still tried; a form
-// the generator does not render is refused (wizard-6b §2 gen Q1).
+// effbe2151): a number is taken, a non-numeric value states nothing and
+// min / max are still tried; a form the generator does not render is
+// refused.
 func TestRequirementConstraintForms(t *testing.T) {
 	t.Parallel()
 
@@ -223,8 +221,8 @@ func TestRequirementConstraintForms(t *testing.T) {
 
 // TestABaseConditionTheJudgementDoesNotEvaluate: a Base requirement whose
 // conformance mandatedUnder does not evaluate fails the device type's
-// generation, naming the Base type and the requirement (R2-P6-par-2707);
-// an otherwise list none of whose terms applies mandates nothing.
+// generation, naming the Base type and the requirement; an otherwise list
+// none of whose terms applies mandates nothing.
 func TestABaseConditionTheJudgementDoesNotEvaluate(t *testing.T) {
 	t.Parallel()
 

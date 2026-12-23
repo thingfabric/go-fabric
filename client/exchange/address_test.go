@@ -89,11 +89,11 @@ func TestActiveTimestamp(t *testing.T) {
 	}
 }
 
-// TestNewExchangeMovesSessionToSource (W4-ctlnet-02): a message that opens
-// a new exchange on a secure session from another address moves the
-// session there — the report is acked at the new address and the observer
-// learns of it; a message inside an existing exchange moves nothing.
-// Mirrors matter.js ExchangeManager.ts:425-431.
+// TestNewExchangeMovesSessionToSource: a message that opens a new exchange
+// on a secure session from another address moves the session there — the
+// report is acked at the new address and the observer learns of it; a
+// message inside an existing exchange moves nothing. Mirrors matter.js
+// ExchangeManager.ts:425-431.
 func TestNewExchangeMovesSessionToSource(t *testing.T) {
 	t.Parallel()
 	m, conn, _ := newTestManager(t, Config{})
@@ -135,7 +135,7 @@ func TestNewExchangeMovesSessionToSource(t *testing.T) {
 
 // TestAddressHelpers: satAdd saturates at both Duration bounds; the
 // route observer can be removed; routes compare the zone; an unsecured
-// session moves nothing (W4-ctlnet-01, W4-ctlnet-02).
+// session moves nothing.
 func TestAddressHelpers(t *testing.T) {
 	t.Parallel()
 	if satAdd(math.MaxInt64, time.Second) != math.MaxInt64 || satAdd(math.MinInt64, -time.Second) != math.MinInt64 || satAdd(time.Second, time.Second) != 2*time.Second {
@@ -164,8 +164,8 @@ func TestAddressHelpers(t *testing.T) {
 
 // TestRouteChangedReachesEveryObserver: a second observer beside the
 // peer's gets every move, in registration order, and a panicking one
-// keeps neither the move nor the others from happening (E20; review
-// 2026-12 #166: one embedder call no longer replaces the peer's observer).
+// keeps neither the move nor the others from happening (one embedder call
+// no longer replaces the peer's observer).
 func TestRouteChangedReachesEveryObserver(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

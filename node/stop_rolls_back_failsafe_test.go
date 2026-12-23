@@ -16,12 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// TestStopRollsBackAnArmedFailSafe (review II, R2-P6-fsm-2411, D-comm-4
-// (d)): Stop with a fail-safe armed after AddNOC — CommissioningComplete
-// never sent — expires it and runs its rollback: the uncommitted fabric
-// goes, and the host hears OnFabricRemoved before Stop returns, as
-// matter.js's DeviceCommissioner.close closes the fail-safe context,
-// which rolls back while armed (DeviceCommissioner.ts:361-374,
+// TestStopRollsBackAnArmedFailSafe: Stop with a fail-safe armed after
+// AddNOC — CommissioningComplete never sent — expires it and runs its
+// rollback: the uncommitted fabric goes, and the host hears
+// OnFabricRemoved before Stop returns, as matter.js's
+// DeviceCommissioner.close closes the fail-safe context, which rolls
+// back while armed (DeviceCommissioner.ts:361-374,
 // FailsafeContext.ts:198-207 at effbe2151).
 func TestStopRollsBackAnArmedFailSafe(t *testing.T) {
 	t.Parallel()

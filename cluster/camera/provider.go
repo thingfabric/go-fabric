@@ -69,12 +69,10 @@ type ProviderConfig struct {
 	// examples/camera-app/linux/src/clusters/webrtc-provider/
 	// webrtc-provider-manager.cpp:39 at 043d5633). 0 is no bound beyond the
 	// session ids; negative is [ErrNegativeMaxSessions]. The refused
-	// SolicitOffer answers DeferredOffer false (decision 621). Its End has
-	// no deadline of its own: the PeerConnector's response timeouts bound
-	// it, and the Ends wait behind one sender in a queue of at most the
-	// bound for each fabric; at worst a send that never returns holds that sender, and every
-	// later over-bound SolicitOffer answers RESOURCE_EXHAUSTED (decision
-	// 620).
+	// SolicitOffer answers DeferredOffer false. Its End has no deadline of its own: the
+	// PeerConnector's response timeouts bound it, and the Ends wait behind one sender in a
+	// queue of at most the bound for each fabric; at worst a send that never returns holds
+	// that sender, and every later over-bound SolicitOffer answers RESOURCE_EXHAUSTED.
 	MaxSessions int
 	// MaxSessionsPerFabric bounds the sessions of one fabric, counted over
 	// the entries of the accessing fabric, the host's included, and refused
@@ -84,13 +82,11 @@ type ProviderConfig struct {
 	MaxSessionsPerFabric int
 	// EvictIdle, when positive, lets a new session at a bound take the
 	// place of the accessing fabric's entry whose signalling is oldest,
-	// once that is at least EvictIdle old (issue #634, owner decisions
-	// 702-707): the entry leaves CurrentSessions, the port's EndSession
-	// and the requestor's End both carry OutOfResources, and the offer
-	// goes on to the port; the eviction stands whatever the port then
-	// answers, and the slot is then free. Signalling is a session's accepted signalling in either
-	// direction: its commit as a new session, an accepted re-offer,
-	// ProvideAnswer or ProvideICECandidates, and the camera's
+	// once that is at least EvictIdle old (issue #634): the entry leaves CurrentSessions, the
+	// port's EndSession and the requestor's End both carry OutOfResources, and the offer goes on
+	// to the port; the eviction stands whatever the port then answers, and the slot is then free.
+	// Signalling is a session's accepted signalling in either direction: its commit as a new
+	// session, an accepted re-offer, ProvideAnswer or ProvideICECandidates, and the camera's
 	// [Provider.Offer], [Provider.Answer] and [Provider.IceCandidates];
 	// a row the host set counts from the UpsertSession that entered it —
 	// a later UpsertSession of the row does not count. Idle is
@@ -114,25 +110,24 @@ type ProviderConfig struct {
 	// value longer than the run, as those cases expect the refusal.
 	EvictIdle time.Duration
 	// EvictAcrossFabrics extends [ProviderConfig.EvictIdle] to a fair
-	// share across fabrics (owner decisions 708-711): at the provider's
-	// bound, a fabric holding fewer entries than its share takes the
-	// place of the longest-idle entry, idle for EvictIdle, of a fabric
-	// holding more than its share; without such an entry, the fabric's
-	// own rule applies. The share is MaxSessions divided by the number
-	// of fabrics holding an entry, the accessing one included, at least
-	// 1 and at most MaxSessionsPerFabric when that is set. An entry
-	// within its fabric's share is never ended by another fabric; the
-	// entries beyond it are borrowed, and one of them may be another
-	// administrator's view that is being watched — idle is
-	// signalling-idle. The share moves with the number of fabrics holding
-	// an entry (the fabrics with sessions, not the commissioned ones), so
-	// a fabric's protected count shrinks when another fabric first
-	// offers. A fabric over its share has the own-fabric rule only, so it
-	// cannot take a slot back. A fabric whose offer fails after it took
-	// another fabric's entry takes only its own for EvictIdle, or until an
-	// offer of it succeeds (decision 713): a camera that keeps refusing
-	// the fabric ends at most one view of another fabric per EvictIdle.
-	// Inert without EvictIdle > 0 and MaxSessions > 0.
+	// share across fabrics: at the provider's bound, a fabric holding fewer
+	// entries than its share takes the place of the longest-idle entry,
+	// idle for EvictIdle, of a fabric holding more than its share; without
+	// such an entry, the fabric's own rule applies. The share is
+	// MaxSessions divided by the number of fabrics holding an entry, the
+	// accessing one included, at least 1 and at most MaxSessionsPerFabric
+	// when that is set. An entry within its fabric's share is never ended
+	// by another fabric; the entries beyond it are borrowed, and one of
+	// them may be another administrator's view that is being watched — idle
+	// is signalling-idle. The share moves with the number of fabrics
+	// holding an entry (the fabrics with sessions, not the commissioned
+	// ones), so a fabric's protected count shrinks when another fabric
+	// first offers. A fabric over its share has the own-fabric rule only,
+	// so it cannot take a slot back. A fabric whose offer fails after it
+	// took another fabric's entry takes only its own for EvictIdle, or
+	// until an offer of it succeeds: a camera that keeps refusing the
+	// fabric ends at most one view of another fabric per EvictIdle. Inert
+	// without EvictIdle > 0 and MaxSessions > 0.
 	EvictAcrossFabrics bool
 	// Logger receives the Debug lines of the camera's signals to the
 	// requestor (provider_peer.go: reaching the requestor and invoking
@@ -143,7 +138,7 @@ type ProviderConfig struct {
 	Logger *slog.Logger
 	// Clock reads the time of the sessions' activity
 	// ([ProviderConfig.EvictIdle]) and of the signals' Debug lines; nil is
-	// the system clock (decision 712).
+	// the system clock.
 	Clock clock.Clock
 }
 
@@ -173,15 +168,14 @@ type Provider struct {
 	// op serialises the commands and the fabric removal: each holds it
 	// from its checks through the port to its commit, as chip's handlers
 	// run one at a time on its single-threaded stack. The host's methods
-	// never take it, so a port may call them (review II, R2-P6-conc-1609).
-	// EndLostPeer takes it with its context (R5-conc-5301).
+	// never take it, so a port may call them. EndLostPeer takes it with its
+	// context.
 	op opLock
 	// pub serialises each change of the session table with its
 	// publication, so no change is lost to a concurrent one and the table
-	// and CurrentSessions agree (R2-P6-conc-1601); mu guards the state
-	// below.
-	// Nothing is told under op or pub (reentry): each change is told
-	// after both are released ([begin], [holdOp]).
+	// and CurrentSessions agree; mu guards the state below. Nothing is told
+	// under op or pub (reentry): each change is told after both are
+	// released ([begin], [holdOp]).
 	pub      sync.Mutex
 	mu       sync.Mutex
 	sessions []wpdef.WebRTCSessionStruct
@@ -191,7 +185,7 @@ type Provider struct {
 	activity map[uint16]time.Time
 	// spent holds, per fabric, when its offer failed after it took
 	// another fabric's entry: until EvictIdle has passed or an offer of
-	// it succeeds, it takes only its own (decision 713, provider_cap.go).
+	// it succeeds, it takes only its own (provider_cap.go).
 	spent map[datatype.FabricIndex]time.Time
 	// beforeEvictForTests, nil in production, runs between the admission
 	// and the eviction's removal, so a test can race the removal.
@@ -321,20 +315,18 @@ func (p *Provider) removeSessionReport(ctx context.Context, origin contract.Orig
 // change applies edit to a copy of the session table and, when edit
 // reports a change, publishes the result and keeps it — both under pub, so
 // a concurrent change applies to this one's result; a table the schema
-// refuses is neither published nor kept (R2-P6-err-1611). As
-// [Requestor]'s change.
+// refuses is neither published nor kept. As [Requestor]'s change.
 //
 // The table is kept between the store and the notification
 // ([specserver.Server.SetAttributesKept]): a change listener, and whatever
-// it wakes, reads through Sessions() the table it is told about (PR 1
-// review M1, decision 682). keep runs under the spec server's lock
-// (decision 689), so it takes only mu, and no holder of mu calls the
-// spec server: the lock order is pub, then the server's, then mu.
-// Mirrors matter.js Datasource.ts at effbe2151:
-// commit2 makes the committed values canonical (:1475-1489, the
-// assignment :1488) before postCommit emits the change events (:1520),
-// and a refused commit's values never become canonical (rollback,
-// :1539-1540). The table is published under ctx.
+// it wakes, reads through Sessions() the table it is told about. keep runs
+// under the spec server's lock, so it takes only mu, and no holder of mu
+// calls the spec server: the lock order is pub, then the server's, then
+// mu. Mirrors matter.js Datasource.ts at effbe2151: commit2 makes the
+// committed values canonical (:1475-1489, the assignment :1488) before
+// postCommit emits the change events (:1520), and a refused commit's
+// values never become canonical (rollback, :1539-1540). The table is
+// published under ctx.
 func (p *Provider) change(ctx context.Context, origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
 	type sessions = []wpdef.WebRTCSessionStruct
 	var now time.Time
@@ -529,7 +521,7 @@ type offerRequest struct {
 // VideoStreams, AudioStreams is INVALID_COMMAND. matter.js has no provider
 // server (WebRtcTransportProviderServer.ts:14). A session that names no
 // stream — as the port may return one — fails CurrentSessions' "O.a+" and is
-// not stored (FAILURE; review II, R2-P6-par-1304).
+// not stored (FAILURE).
 func checkConstraints(r offerRequest) error {
 	switch {
 	case r.usage > usageLiveView:
@@ -754,7 +746,7 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 	if newSession {
 		p.settleClaim(fabric, crossed, true)
 	} else {
-		p.touch(existing.Id) // an accepted re-offer (decision 704)
+		p.touch(existing.Id) // an accepted re-offer
 	}
 	resp := wpdef.ProvideOfferResponse{WebRtcSessionId: session.Id}
 	if req.VideoStreamId != nil {
@@ -835,9 +827,9 @@ func (p *Provider) provideIceCandidates(ctx context.Context, fields any) (any, e
 // abandonSession ends at the port a new session the port created but
 // CurrentSessions refused to store (cause), and returns the command's
 // FAILURE. Without it the session would run on with no table entry, and
-// a controller's EndSession would answer NOT_FOUND (R2-C2-err-1602). The
-// reason is UnknownReason, as a removed fabric's sessions end; the port's
-// error, if any, joins the FAILURE's message.
+// a controller's EndSession would answer NOT_FOUND. The reason is
+// UnknownReason, as a removed fabric's sessions end; the port's error, if
+// any, joins the FAILURE's message.
 func (p *Provider) abandonSession(ctx context.Context, id uint16, cause error) error {
 	if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 		return spec.Errorf(contract.StatusFailure, "%w (ending the session at the port: %s)", cause, err.Error())
@@ -846,7 +838,7 @@ func (p *Provider) abandonSession(ctx context.Context, id uint16, cause error) e
 }
 
 // maxEndReason is the highest WebRTCEndReasonEnum value (UnknownReason),
-// the generated value (decision 633).
+// the generated value.
 const maxEndReason = uint8(wpdef.WebRTCEndReasonUnknownReason)
 
 // endSession carries out EndSession. Mirrors chip HandleEndSession

@@ -20,8 +20,7 @@ import (
 // does not call it, the server moves the level, and the recalled scene is
 // the valid one afterwards (the server's invalidation comes before the
 // recall's activation). A MoveToLevel the host's handler then accepts
-// leaves the scene valid: the server runs nothing of its own for it
-// (decision 112; R2-P5-apispec-05, F-db021da0-31).
+// leaves the scene valid: the server runs nothing of its own for it.
 func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	lc := engineServer(newDevice(100, true), nil)
 	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))

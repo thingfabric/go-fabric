@@ -79,8 +79,8 @@ func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tl
 // refused by [primitiveAttributeValue]) and an attribute no registered
 // definition types. matter.js decodes a written value strictly — the
 // integer relaxation is the client's alone — and throws for another type,
-// which ends the write interaction (owner decision 161; TlvNumber.ts:124-131,
-// TlvString.ts:67, TlvBoolean.ts:23 at effbe2151, fable-read-6a-gate re-read §2).
+// which ends the write interaction (TlvNumber.ts:124-131, TlvString.ts:67, TlvBoolean.ts:23 at
+// effbe2151).
 func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 	if el.IsContainer {
 		return nil
@@ -121,17 +121,17 @@ func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 }
 
 // nullToNonNullableScalar is the refusal of a null written to a scalar
-// attribute that is not nullable (owner decision 170, R4-1): matter.js
-// decodes the write with the attribute's TLV schema, which is nullable
-// only when the attribute is (packages/types/src/tlv/TlvOfModel.ts:234-236,
-// :242-244 at effbe2151), and its number, boolean and string codecs throw
-// on another TLV type (TlvNumber.ts:124-131, TlvBoolean.ts:22-23,
-// TlvString.ts:66-67) before any validation — a throw that is no status
-// ends the write interaction with FAILURE
+// attribute that is not nullable: matter.js decodes the write with the
+// attribute's TLV schema, which is nullable only when the attribute is
+// (packages/types/src/tlv/TlvOfModel.ts:234-236, :242-244 at effbe2151),
+// and its number, boolean and string codecs throw on another TLV type
+// (TlvNumber.ts:124-131, TlvBoolean.ts:22-23, TlvString.ts:66-67) before
+// any validation — a throw that is no status ends the write interaction
+// with FAILURE
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:436,
-// :463-471; fable-6a-w3 H3). It was answered CONSTRAINT_ERROR on its
-// path. A null to a nullable attribute, and to a list or a struct, is the
-// definition's check on the path.
+// :463-471). It was answered CONSTRAINT_ERROR on its path. A null to a
+// nullable attribute, and to a list or a struct, is the definition's check
+// on the path.
 func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 	if a.Quality.Nullable {
 		return nil
@@ -180,8 +180,8 @@ func overlongBeforeIS1(path im.ConcreteAttributePath, el tlv.Element) (im.Attrib
 // definition's check answers it CONSTRAINT_ERROR on its path
 // (specserver.CheckWrite, specserver.Elements.ValidateWrite), and the rest of the
 // write request goes on. A value of another type than the attribute's is
-// an [im.UndecodableValue] instead ([refusedValue], owner decision 161):
-// matter.js AttributeWriteResponse.ts:436, :455, :463-470 and
+// an [im.UndecodableValue] instead ([refusedValue]): matter.js
+// AttributeWriteResponse.ts:436, :455, :463-470 and
 // InteractionMessenger.ts:439-473: a value the attribute's schema cannot
 // decode (TlvNumber.ts:124-131, TlvObject.ts:205-207) is not a per-path
 // status; the write interaction is answered StatusResponse FAILURE.
@@ -191,11 +191,10 @@ type undecodedValue struct{ err error }
 // element of another type than the attribute's — a list element that is
 // not a structure, a string where a number belongs: the decoder's refusals
 // of class [spec.ErrWrongType] — is an [im.UndecodableValue], which ends the write
-// interaction with FAILURE (owner decision 161, R2-P6-wire-1703). Every
-// other refusal — a value outside its constraint, a struct missing a
-// mandatory field (node:TestUserLabelServerParity pins CONSTRAINT_ERROR
-// for it), a string that is not UTF-8 — is an [undecodedValue], answered
-// CONSTRAINT_ERROR on its path.
+// interaction with FAILURE. Every other refusal — a value outside its constraint,
+// a struct missing a mandatory field (node:TestUserLabelServerParity pins
+// CONSTRAINT_ERROR for it), a string that is not UTF-8 — is an [undecodedValue],
+// answered CONSTRAINT_ERROR on its path.
 func refusedValue(def *spec.Cluster, err error) any {
 	if errors.Is(err, spec.ErrWrongType) {
 		return im.UndecodableValue{Err: fmt.Errorf("%s: %w", def.Name, err)}
@@ -212,8 +211,8 @@ func refusedValue(def *spec.Cluster, err error) any {
 // it comes out in the type a replace of the list stored, which the dispatcher's
 // append requires, and an entry the list's entry type refuses is refused — a
 // scalar in a list of structures as another type, which ends the write
-// interaction (owner decision 161). matter.js decodes an ADD with the list
-// schema's elementSchema and pushes it
+// interaction. matter.js decodes an ADD with the list schema's elementSchema
+// and pushes it
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
 // effbe2151); the schema's error is no status and is rethrown (:463-471).
 func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (v im.AttributeValue, ok bool, err error) {
@@ -230,10 +229,10 @@ func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decode
 		n, err = spec.ReadContainer(dec, el)
 		if errors.Is(err, spec.ErrArrayElementTag) {
 			// A value its schema does not decode, read through to its end:
-			// undecodable, the write interaction ends with FAILURE (owner
-			// decision 161), as matter.js's TlvArray throws for an array
-			// element with a tag (packages/types/src/tlv/TlvArray.ts:78 at
-			// effbe2151, the class of G3).
+			// undecodable, the write interaction ends with FAILURE, as matter.js's
+			// TlvArray throws for an array element with a tag
+			// (packages/types/src/tlv/TlvArray.ts:78 at effbe2151, the class of
+			// G3).
 			return im.AttributeValue{Value: im.UndecodableValue{Err: fmt.Errorf("%s: %w", def.Name, err)}}, true, nil
 		}
 		if err != nil {
@@ -277,8 +276,7 @@ func plainList(v any) any {
 // surface its structure, and a value that is neither null nor anything
 // was a written null to the dispatcher — a structure written to a
 // nullable scalar cleared it with Success (R2-P6-wire-0442). The write
-// interaction ends there with FAILURE ([im.UndecodableValue], owner
-// decision 161).
+// interaction ends there with FAILURE ([im.UndecodableValue]).
 func primitiveAttributeValue(el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	if el.IsNull {
 		return im.AttributeValue{IsNull: true}, nil

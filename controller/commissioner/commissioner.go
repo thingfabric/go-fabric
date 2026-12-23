@@ -127,7 +127,7 @@ type Channel interface {
 	// (controller/ble.Channel), empty when the channel names none. The
 	// scanners forget a commissioned device by it
 	// (Commissioner.forgetCommissioned); a method of the channel, so a
-	// wrapper cannot drop it (review decision E21).
+	// wrapper cannot drop it.
 	PeripheralAddress() string
 }
 
@@ -252,7 +252,7 @@ type Result struct {
 	// (attestation.Result.TestPAA, TestCDSigner); the commissioning log
 	// names the reason
 	// (matter.controller.commissioning.attested_identity_not_recorded).
-	// client.Record keeps them (review II decisions 105, 119, 192, 214).
+	// client.Record keeps them.
 	AttestedVendorID  *datatype.VendorID
 	AttestedProductID *uint16
 }
@@ -281,8 +281,7 @@ type Commissioner struct {
 
 	// claimMu guards claimed: the addresses commissionings hold from
 	// determineAddress until commissionConnectedNode returns, so two
-	// concurrent commissionings never get one node id (review II,
-	// R2-P6-conc-1810).
+	// concurrent commissionings never get one node id.
 	claimMu sync.Mutex
 	claimed map[exchange.PeerAddress]bool
 
@@ -372,20 +371,18 @@ func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
 // total by the device's MaxCumulativeFailsafeSeconds (up to about 18
 // hours), so a device that answers every step just inside its timeout
 // keeps Commission running that long unless ctx ends first; a caller that
-// wants a shorter bound gives ctx a deadline (review II, R2-P6-bound-1812).
-// Once CommissioningComplete is started ctx no longer ends the call: the
-// device's answer and each exchange's response timeout bound steps 20.1
-// and 98.1 (review II, P10-doc-6201).
+// wants a shorter bound gives ctx a deadline. Once CommissioningComplete is
+// started ctx no longer ends the call: the device's answer and each
+// exchange's response timeout bound steps 20.1 and 98.1.
 //
 // A node id the call determines is held until it returns: a concurrent
 // Commission with the same NodeID is [ErrNodeIDConflict].
 //
-// The call is the span matter.commissioning of the exchanges' tracer
-// (concept v16 §E): our fabric's index and the node's id — the
-// commissioned node's, or on failure the one requested or claimed after
-// PASE — failed with every error Commission returns; each step reported
-// through opts.Progress from PASE on is a matter.commissioning.step
-// under it.
+// The call is the span matter.commissioning of the exchanges' tracer:
+// our fabric's index and the node's id — the commissioned node's, or on
+// failure the one requested or claimed after PASE — failed with every
+// error Commission returns; each step reported through opts.Progress
+// from PASE on is a matter.commissioning.step under it.
 func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, error) {
 	ctx, sp := c.trace.Start(ctx, contract.SpanCommissioning, contract.SpanInternal)
 	defer tracing.EndOnPanic(&sp)
@@ -544,7 +541,7 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 // session on the channel's manager, PASE with the passcode within
 // timeout, peer loss suppressed. The device's PBKDFParamResponse marks a
 // discovery race's attempt that runs with ctx as answered
-// (discovery.AttemptAnswered, owner decision 55).
+// (discovery.AttemptAnswered).
 //
 // The channel's loss ends the PASE session for its whole lifetime.
 // Mirrors matter.js packages/protocol/src/peer/ControllerCommissioner.ts:431-563
@@ -681,13 +678,12 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 // (ControllerCommissioner.ts:396-428 at effbe2151): the connection, a
 // PairRetransmissionLimitReachedError becoming PeerCommunicationError("Could
 // not connect to device"). A PBKDFParamResponse marks a discovery race's
-// attempt that runs with ctx as answered (discovery.AttemptAnswered, owner
-// decision 55). A session established after the connection was decided is
-// disarmed before it is force-closed (disarmPASE), as every PASE session this
-// commissioner gives up is. A device that follows matter.js's PaseServer
-// accepts no second PASE while one is being established or exists
-// (PaseServer.ts:82-92 at effbe2151), so a losing session is not one to the
-// winner's device.
+// attempt that runs with ctx as answered (discovery.AttemptAnswered). A
+// session established after the connection was decided is disarmed before it
+// is force-closed (disarmPASE), as every PASE session this commissioner gives
+// up is. A device that follows matter.js's PaseServer accepts no second PASE
+// while one is being established or exists (PaseServer.ts:82-92 at
+// effbe2151), so a losing session is not one to the winner's device.
 func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*candidate, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
 	res, err := connectPASE(ctx, connectionConfig{
 		devices: devices,
@@ -741,7 +737,7 @@ func txtParameters(t discovery.TXTData) *sessionparams.Parameters {
 }
 
 // assertPeerAddress is #assertPeerAddress (ControllerCommissioner.ts:566-570); an address another
-// commissioning holds is a conflict as well (R2-P6-conc-1810).
+// commissioning holds is a conflict as well.
 func (c *Commissioner) assertPeerAddress(a exchange.PeerAddress) error {
 	c.claimMu.Lock()
 	defer c.claimMu.Unlock()
@@ -822,8 +818,7 @@ func addressesToCandidates(addrs []*net.UDPAddr, dd *discovery.Device) []*candid
 // determineAddress is #determineAddress (ControllerCommissioner.ts:640-653): the requested node id,
 // or a random operational node id no peer of the fabric has — claimed for
 // the caller, who releases it ([Commissioner.releaseAddress]) when its
-// commissioning returns; a second claim is ErrNodeIDConflict
-// (R2-P6-conc-1810).
+// commissioning returns; a second claim is ErrNodeIDConflict.
 func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (exchange.PeerAddress, error) {
 	for {
 		id := nodeID

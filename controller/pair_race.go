@@ -42,8 +42,7 @@ const (
 // names none (a manual code).
 func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCode, identity discovery.Identity, opts PairOptions, searchTimeout time.Duration) (*client.Node, error) {
 	// The race reports from each transport's search and each attempt's
-	// goroutine: the host's hook runs one call at a time (review II,
-	// R2-P6-doc-2313).
+	// goroutine: the host's hook runs one call at a time.
 	opts.Progress = serialProgress(opts.Progress)
 	r := &pairRace{ctx: context.WithoutCancel(ctx), progress: opts.Progress}
 	log := opts.rec.logger(c.log)
@@ -168,8 +167,7 @@ func (a pairAttempt) commission(bounded, unbounded context.Context, remaining fu
 }
 
 // dial opens the BTP channel to the candidate's peripheral. [ble.Dial] tells
-// the race that the peripheral answered once it accepted the connection
-// (N3-rwrace-2).
+// the race that the peripheral answered once it accepted the connection.
 func (a pairAttempt) dial(ctx context.Context) (*ble.Channel, error) {
 	d, err := a.scanner.Device(a.cand.Device.InstanceID)
 	if err != nil {

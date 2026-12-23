@@ -396,10 +396,10 @@ func (r *lostPeerRegistry) ClosePeerLostBefore(fabricIndex datatype.FabricIndex,
 }
 
 // TestPeerLossWithoutAFabricClosesOnlyItsSession holds the choice of a
-// peer loss's reach (R2-P6-fsm-0820): a session with a fabric and a peer
-// node id closes every session of that peer; a session without either
-// (PASE, or an unknown peer) closes itself alone — a zero fabric or node
-// id names no peer.
+// peer loss's reach: a session with a fabric and a peer node id closes
+// every session of that peer; a session without either (PASE, or an
+// unknown peer) closes itself alone — a zero fabric or node id names no
+// peer.
 func TestPeerLossWithoutAFabricClosesOnlyItsSession(t *testing.T) {
 	t.Parallel()
 	const sid = datatype.SessionID(0x0A10)

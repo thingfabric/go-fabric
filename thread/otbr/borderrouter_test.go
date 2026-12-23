@@ -277,9 +277,9 @@ func TestBorderRouterVersionFromItsRecord(t *testing.T) {
 	}
 }
 
-// TestResponseBodyBounded (W4-ctlint-10): an answer over maxResponseBody
-// fails the request instead of being buffered whole; matter.js reads the
-// whole answer (OtbrRestClient.ts:757-788).
+// TestResponseBodyBounded: an answer over maxResponseBody fails the
+// request instead of being buffered whole; matter.js reads the whole
+// answer (OtbrRestClient.ts:757-788).
 func TestResponseBodyBounded(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -302,7 +302,7 @@ func TestResponseBodyBounded(t *testing.T) {
 
 // TestResponseBodyBoundIsOneMiB: an answer over 1 MiB fails as a transport
 // failure before any decode — a JSON body decodes into a tree many times
-// its size (review II, R2-P6-bound-2023).
+// its size.
 func TestResponseBodyBoundIsOneMiB(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -324,7 +324,7 @@ func TestResponseBodyBoundIsOneMiB(t *testing.T) {
 
 // TestNumOfRouterIsAByteCount: a router count that is no integer within a
 // byte is a protocol error, in /node and /node/num-of-router alike, as
-// Rloc16 is range-checked (review II, R2-P6-wire-2024).
+// Rloc16 is range-checked.
 func TestNumOfRouterIsAByteCount(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []any{1e300, 2.5, 256, -1} {
@@ -347,7 +347,7 @@ func TestNumOfRouterIsAByteCount(t *testing.T) {
 
 // TestFailedActivationReenablesTheInterface: an activation that disabled
 // the Thread interface of a border router with a dataset and then failed
-// enables it again, its error joined (review II, R2-P6-err-2025).
+// enables it again, its error joined.
 func TestFailedActivationReenablesTheInterface(t *testing.T) {
 	t.Parallel()
 	for _, fail := range []string{"/node/dataset/active", "/node/state enable"} {
@@ -396,8 +396,7 @@ func TestFailedActivationReenablesTheInterface(t *testing.T) {
 
 // TestDefaultClientRefusesRedirects: the default client does not follow a
 // redirect — neither a GET nor the dataset PUT reaches where the answer
-// points — while a host's own client is used as given (review II,
-// R2-P6-sec-2028, decision 196).
+// points — while a host's own client is used as given.
 func TestDefaultClientRefusesRedirects(t *testing.T) {
 	t.Parallel()
 	var elsewhere atomic.Int32
@@ -455,8 +454,7 @@ func formOutOfBand(t *testing.T, br *BorderRouter, srv *otbrtest.Server, ds []by
 // Only an activation of this delegate leaves the dataset uncommitted: a
 // CommissioningComplete that finds the border router not attached does not
 // arm the fail-safe's revert against a dataset no activation of this node
-// set, and a revert that cleared returns the flag (review II,
-// R3-fsm-3350; decision 545, ahead of chip's
+// set, and a revert that cleared returns the flag (ahead of chip's
 // GenericThreadBorderRouterDelegate.cpp:196-218).
 func TestRevertTouchesOnlyAnUncommittedActivation(t *testing.T) {
 	t.Parallel()
@@ -512,7 +510,7 @@ func TestRevertTouchesOnlyAnUncommittedActivation(t *testing.T) {
 		// nothing, so it leaves nothing armed: a commissioner that
 		// completes all the same while the border router is not attached,
 		// and a network another writer forms afterwards, survive the next
-		// expiry (review II, R4-fsm-4302).
+		// expiry.
 		br, srv = newBR(t, otbrtest.Options{NoDelete: noDelete})
 		srv.Fail(http.MethodPut, "/node/dataset/active", http.StatusBadRequest)
 		if err := br.SetActiveDataset(ctx, ds); err == nil || srv.Active() != nil {

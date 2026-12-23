@@ -67,8 +67,7 @@ type Store struct {
 }
 
 // tables is everything the store holds. Erase replaces it whole with a
-// fresh one, so a field added here is erased without a second edit
-// (review II, R2-P5-tassert-13).
+// fresh one, so a field added here is erased without a second edit.
 type tables struct {
 	fabrics    map[datatype.FabricIndex]store.FabricRecord
 	identities map[datatype.FabricIndex]store.IdentityRecord

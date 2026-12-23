@@ -118,8 +118,8 @@ func occupancyOf(t *testing.T, o *sensing.Occupancy) any {
 // TestOccupancyFollowsItsSource: with a Source, Occupancy starts at the
 // reading, follows a notifying source from MatterStart to MatterClose —
 // one OccupancyChanged per change of the attribute, an unobserved reading
-// unoccupied — and the description asks the endpoint to keep the instance
-// (review #99).
+// unoccupied — and the description asks the endpoint to keep the
+// instance.
 func TestOccupancyFollowsItsSource(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -269,7 +269,7 @@ func (r stickyReading) OnMatterValueChanged(notify func(context.Context)) func()
 // TestOccupancyStoresNothingAfterClose: a notification that arrives after
 // MatterClose stores nothing — the reading, unlike the attribute, is
 // occupied — and, with HoldTime served, arms no hold timer that would
-// clear Occupancy after the bridge let the server go (review C-M, Opus 2).
+// clear Occupancy after the bridge let the server go.
 func TestOccupancyStoresNothingAfterClose(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

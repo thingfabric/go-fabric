@@ -88,7 +88,7 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 	}
 	// Every Binding server the endpoint serves — the stack's or one a
 	// device supplies — checks a request's write against the node's
-	// fabric list ([Config.Fabrics]; R2-P6-store-1010, decision 158).
+	// fabric list ([Config.Fabrics]).
 	if ep.fabrics != nil {
 		for _, srv := range out {
 			if b, ok := srv.(*mattercore.Binding); ok {

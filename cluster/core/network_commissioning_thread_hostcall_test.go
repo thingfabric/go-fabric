@@ -21,7 +21,7 @@ func (b cancelAwareBorderRouter) InterfaceEnabled(ctx context.Context) (bool, er
 
 // TestThreadRefreshEntersTheHostsContext: Refresh is a host entry — a
 // cancelled ctx does not turn the border router's read into "disabled"
-// and report a change that did not happen (review #811 Fable L2).
+// and report a change that did not happen.
 func TestThreadRefreshEntersTheHostsContext(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{active: threadDataset, attached: true, enabled: true}

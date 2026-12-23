@@ -13,10 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/caseauth"
 )
 
-// TestIsCASE (R2-P6-sec-1111): a group message has a fabric and is not
-// PASE, and is not CASE either; neither is a request without a node
-// subject or without a fabric, the node itself, nor a context without a
-// subject (B7: the zero subject is no one).
+// TestIsCASE: a group message has a fabric and is not PASE, and is not
+// CASE either; neither is a request without a node subject or without a
+// fabric, the node itself, nor a context without a subject (B7: the
+// zero subject is no one).
 func TestIsCASE(t *testing.T) {
 	with := func(s contract.Subject) context.Context { return contract.WithSubject(context.Background(), s) }
 	for name, tc := range map[string]struct {

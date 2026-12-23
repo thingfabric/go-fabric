@@ -450,9 +450,9 @@ func effectiveRequirements(sd *snapDeviceType, element string, id uint32) []*sna
 // withElements carries a cluster requirement's quality and its feature,
 // attribute, command and event requirements over from the effective layer;
 // for a device type requirement (a composed device type's contained type),
-// the cluster requirements it states, each with its own (R2-P6-test-2850).
-// A nested requirement of another element is an error: dropped, it would
-// be neither compared nor counted.
+// the cluster requirements it states, each with its own. A nested
+// requirement of another element is an error: dropped, it would be neither
+// compared nor counted.
 func withElements(req *Requirement, eff *snapDTRequirement) error {
 	if eff.Quality != nil {
 		req.Quality = []string{}

@@ -147,8 +147,8 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	if s.CurrentPosition() != 1 {
 		t.Fatalf("CurrentPosition after InitialPress = %d, want 1", s.CurrentPosition())
 	}
-	// No MSL: dropped, and said so (B6, #150); the release still moves
-	// CurrentPosition back.
+	// No MSL: dropped, and said so; the release still moves CurrentPosition
+	// back.
 	if err := s.FireLongPress(context.Background(), 1); !errors.Is(err, ErrEventNotServed) {
 		t.Errorf("FireLongPress without MSL = %v, want ErrEventNotServed", err)
 	}

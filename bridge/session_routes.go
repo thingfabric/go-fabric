@@ -249,7 +249,7 @@ func (s *sessionRoutes) unbind(sid datatype.SessionID, now time.Time) (closeConn
 // A connection kept for its handshake carries no session any more: the
 // connection is told ([sessionsEndedNoter]), so the replies the bridge
 // sends to a peer's unsecured handshake frames do not keep its place at
-// the TCP listener's bound (R3-bound-3402).
+// the TCP listener's bound.
 func (s *sessionRoutes) releaseLocked(r *connRoute, now time.Time) *connRoute {
 	r.sessions--
 	if r.sessions > 0 {
@@ -285,9 +285,8 @@ func (s *sessionRoutes) hold(src peerRoute, key HandshakeKey, pase bool, now tim
 
 // release ends the hold of the handshake key over src: a hold on
 // key's exchange id of another initiator stays, so a message sent under
-// another source node id ends no handshake's hold (review II,
-// R2-P6-sec-0304, N3-fixrrdev-2). It never closes the connection — see
-// [sessionRoutes.releaseLocked].
+// another source node id ends no handshake's hold. It never closes the
+// connection — see [sessionRoutes.releaseLocked].
 func (s *sessionRoutes) release(src peerRoute, key HandshakeKey) {
 	r := connectionOf(src)
 	if r == nil {

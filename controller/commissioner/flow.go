@@ -325,8 +325,8 @@ func (f *flow) execute(ctx context.Context) error {
 	var sp tracing.Span
 	defer tracing.EndOnPanic(&sp)
 	for _, s := range f.steps {
-		// The step is a span under the commissioning's (concept v16 §E):
-		// it runs under sctx, ended with every report that ends it.
+		// The step is a span under the commissioning's: it runs under sctx,
+		// ended with every report that ends it.
 		var sctx context.Context
 		sctx, sp = startStep(ctx, f.c.trace, s.id())
 		f.log.InfoContext(sctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
@@ -804,7 +804,7 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 			nets, err := decodeNetworks(a.Value)
 			if err != nil {
 				// A value whose shape does not decode is skipped and the
-				// read goes on (F-db021da0-15, reportedValue).
+				// read goes on.
 				f.log.WarnContext(ctx, "matter.controller.commissioning.reported_value_skipped", slog.String("attribute", "NetworkCommissioning Networks"), slog.Int("endpoint", int(a.Path.Endpoint)), slog.Any("err", err))
 				continue
 			}
@@ -916,7 +916,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		if err != nil {
 			return 0, err
 		}
-		// By shape, a malformed value absent (F-db021da0-15, reportedValue).
+		// By shape, a malformed value absent.
 		def := gencomm.BasicCommissioningInfoDef
 		var fields map[uint32]any
 		if ok[0] {
@@ -928,7 +928,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		var info gencomm.BasicCommissioningInfo
 		var has bool
 		// A value without FailSafeExpiryLengthSeconds is refused: this
-		// module's rule — the flow cannot arm without it (F-db021da0-15).
+		// module's rule — the flow cannot arm without it.
 		if info.FailSafeExpiryLengthSeconds, has = fieldUint[uint16](def, fields, "FailSafeExpiryLengthSeconds"); !has {
 			return 0, fmt.Errorf("%w: no BasicCommissioningInfo FailSafeExpiryLengthSeconds", errUnexpectedResponse)
 		}
@@ -1132,7 +1132,7 @@ func deviceStoppedResponding(failure error) bool {
 }
 
 // validateAttestation is attestation.Validate, but returns when ctx ends. The
-// validation takes ctx, and the trust store's lookups with it (E7); a host's
+// validation takes ctx, and the trust store's lookups with it; a host's
 // PAAStore that does not heed it — it may look a root or a revocation up on
 // the network — is left alone: its validation runs on and the result is
 // dropped. Mirrors matter.js `Abort.attempt(this.#requestAbort,
@@ -1148,9 +1148,9 @@ func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context
 	done := make(chan outcome, 1)
 	go func() {
 		// A panic in the host's store ends the validation with an error,
-		// which becomes the ValidationError finding the policy judges
-		// (review II, P10-err-6202); the value is named by type only. The
-		// stack goes to DEBUG, the value never (P10S-err-7302).
+		// which becomes the ValidationError finding the policy judges; the
+		// value is named by type only. The stack goes to DEBUG, the value
+		// never.
 		defer func() {
 			if r := recover(); r != nil {
 				f.log.DebugContext(ctx, "matter.controller.commissioning.attestation_panicked",
@@ -1192,7 +1192,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 	}
 	var capability uint8
 	if ok[0] {
-		// By shape, a malformed value absent (F-db021da0-15, reportedValue).
+		// By shape, a malformed value absent.
 		var isNull bool
 		capability, isNull, ok[0] = reportedUint[uint8](f.log, "LocationCapability", 8, v[0])
 		ok[0] = ok[0] && !isNull
@@ -1304,7 +1304,7 @@ func (f *flow) random(n int) ([]byte, error) {
 // effbe2151 (#deviceAttestation).
 func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	// An earlier run's pair never outlives this run: a run that fails or
-	// withholds the pair leaves none (review II, R2-P6-fsm-1811).
+	// withholds the pair leaves none.
 	f.attested = nil
 	chain := make([][]byte, 2)
 	for i, kind := range []opcredsdef.CertificateChainTypeEnum{opcredsdef.CertificateChainTypeDacCertificate, opcredsdef.CertificateChainTypePaiCertificate} {
@@ -1365,13 +1365,12 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		// BasicInformation VendorID or ProductID, or a value not reported,
 		// is the LevelError finding CertificationDeclarationFieldMismatch
 		// (DeviceAttestationValidator.ts:579-595 at effbe2151). No error
-		// and no error finding is what says it does (decision 105). The
-		// pair is recorded only when the chain was verified as well and no
-		// error finding stands (owner decision 119): a finding that a check
-		// could not run (no trust store, DclServiceUnavailable) or a
-		// LevelError one the policy accepts below leaves it unattested,
-		// with one log line (attestedPairWithheld); the pair needs both
-		// values reported.
+		// and no error finding is what says it does. The pair is recorded only
+		// when the chain was verified as well and no error finding stands: a
+		// finding that a check could not run (no trust store,
+		// DclServiceUnavailable) or a LevelError one the policy accepts below
+		// leaves it unattested, with one log line (attestedPairWithheld); the
+		// pair needs both values reported.
 		if why, withheld := attestedPairWithheld(result); withheld {
 			f.log.InfoContext(ctx, "matter.controller.commissioning.attested_identity_not_recorded", slog.String("reason", why))
 		} else if f.data.vendorID != nil && f.data.productID != nil {
@@ -1435,17 +1434,16 @@ func rejectedByPolicy(findings []attestation.Finding) string {
 // attestedPairWithheld reports why an attestation that returned no error
 // still records no attested pair: a chain that ends in a test root or a
 // declaration the test CD signer signed ([attestation.Result].TestPAA,
-// TestCDSigner; decision 119 extended by decision 192), a check that did
-// not run because no trust store (DCL service) was available — the DAC
-// chain, or the Certification Declaration's authorized_paa_list
+// TestCDSigner), a check that did not run because no trust store (DCL
+// service) was available — the DAC chain, or the Certification
+// Declaration's authorized_paa_list
 // ([attestation.DclServiceUnavailable]) — or an error finding
 // ([attestation.LevelError]), which a policy may accept.
 func attestedPairWithheld(result attestation.Result) (string, bool) {
 	findings := result.Findings
 	// A test root or the test CD signer: trusted as such by a store that
 	// accepts test certificates, without a finding, and their keys are
-	// public — the pair is anyone's to claim (R2-P6-sec-1803, decision
-	// 214).
+	// public — the pair is anyone's to claim.
 	switch {
 	case result.TestPAA:
 		return "the attestation chain ends in a test root", true

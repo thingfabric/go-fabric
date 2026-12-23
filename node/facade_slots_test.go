@@ -22,8 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestHostHooksAddToTheFacades (R2-P5-apinode-07): a host that registers a
-// callback on the events the facade observes — the window's OnTransition,
+// TestHostHooksAddToTheFacades: a host that registers a callback on the
+// events the facade observes — the window's OnTransition,
 // GeneralCommissioning's OnCommissioningComplete, OperationalCredentials'
 // OnFabricRemoved and OnFabricUpdated — adds to the facade's handler and
 // runs after it: the facade still announces the window, reports the
@@ -103,16 +103,16 @@ func before(s []string, a, b string) bool {
 	return ia >= 0 && ib >= 0 && ia < ib
 }
 
-// TestHostCannotReplaceTheFacadesFailSafe (#108, #64, #135): what the
-// facade wires into the root's commissioning servers is no slot a host can
-// replace. At compile time: neither GeneralCommissioning nor
-// OperationalCredentials has an exported Set… or Attach… method that takes
-// a hook (a func or an interface) other than the once-only
-// AttachCommissioningSessions, and no exported method hands out the
-// fail-safe's control. At run time: the bridge's CommissioningSessions port
-// stays attached when a host attaches its own, and the facade's rollback
-// still runs — the fail-safe a host's port would have closed nothing for
-// is rolled back and the bridge's port closes the PASE sessions.
+// TestHostCannotReplaceTheFacadesFailSafe: what the facade wires into the
+// root's commissioning servers is no slot a host can replace. At compile
+// time: neither GeneralCommissioning nor OperationalCredentials has an
+// exported Set… or Attach… method that takes a hook (a func or an
+// interface) other than the once-only AttachCommissioningSessions, and no
+// exported method hands out the fail-safe's control. At run time: the
+// bridge's CommissioningSessions port stays attached when a host attaches
+// its own, and the facade's rollback still runs — the fail-safe a host's
+// port would have closed nothing for is rolled back and the bridge's port
+// closes the PASE sessions.
 func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 	t.Parallel()
 	control := reflect.TypeFor[*mattercore.FailSafeControl]()
@@ -139,7 +139,7 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 
 	// The fail-safe's operations a host could drive through the root's
 	// servers or the bridge's window are the control's or the
-	// construction's (wave v0.36.0, A66; Fable W6 H1, H3).
+	// construction's.
 	for typ, names := range map[reflect.Type][]string{
 		reflect.TypeFor[*mattercore.GeneralCommissioning]():   {"Close"},
 		reflect.TypeFor[*mattercore.OperationalCredentials](): {"PrepareFreshFailSafe", "CommitFailSafe", "OnFailSafeExpiry", "ClearPendingState"},

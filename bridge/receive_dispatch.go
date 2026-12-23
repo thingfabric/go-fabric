@@ -50,10 +50,9 @@ var errChunkUnanswered = errors.New("bridge: peer did not answer ReportData chun
 
 // errChunkAnswerUndecodable is returned by a chunk loop when the peer
 // answered a ReportData chunk with a StatusResponse whose Status could not
-// be decoded: no status of the peer's, so no refusal either (review II,
-// R2-P6-wire-0503, owner decision 176). matter.js decodes the Status
-// strictly and the decode error is not a StatusResponseError (fable-6a-w3
-// H2: packages/types/src/tlv/TlvNumber.ts:124-131,
+// be decoded: no status of the peer's, so no refusal either. matter.js
+// decodes the Status strictly and the decode error is not a
+// StatusResponseError (packages/types/src/tlv/TlvNumber.ts:124-131,
 // packages/general/src/MatterError.ts:188 at effbe2151): on the request's
 // own exchange the interaction answers FAILURE and closes the exchange
 // (packages/protocol/src/interaction/InteractionMessenger.ts:445,
@@ -124,7 +123,7 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	// was then never established (the run's log is not in the repository).
 	// An undecodable one reaches the waiter as such: the waiter decides —
 	// a failed send of a subscription update, FAILURE on the request's
-	// own exchange (owner decision 176; [errChunkAnswerUndecodable]).
+	// own exchange ([errChunkAnswerUndecodable]).
 	var waited bool
 	if undecodable {
 		waited = b.signalUndecodableStatusResponseRX(rx.exchange())
@@ -162,8 +161,8 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 	// MRP-acked and the reply refreshes the session's activity.
 	// A reporter that waits for this answer got it and ends the
 	// subscription itself (closeRefusedSubscription): only an answer nobody
-	// waits for ends it here, once (review II, DR5b-c1-04). An undecodable
-	// answer is no refusal and ends nothing (owner decision 176).
+	// waits for ends it here, once. An undecodable answer is no refusal and
+	// ends nothing.
 	if !waited && !undecodable && !status.IsSuccess() && !rx.proto.Initiator {
 		b.closeSubscriptionByExchange(rx.hdr.SessionID, rx.proto.ExchangeID, status)
 	}
@@ -235,20 +234,18 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	// hands isFabricFiltered and the exchange to the read's context
 	// (#prepareOnlineContext).
 	// A path naming a node is answered for this node's id on the
-	// session's fabric only (review II, R2-P2-alloc-07):
-	// readSubject.LocalNodeID.
-	// It states whether the session carries Large Messages, as the
-	// invoke path's subject does ([Bridge.sessionSubjectOn]).
+	// session's fabric only: readSubject.LocalNodeID. It states whether the
+	// session carries Large Messages, as the invoke path's subject does
+	// ([Bridge.sessionSubjectOn]).
 	readSubject := b.sessionSubjectOn(rx.hdr.SessionID, req.FabricFiltered, rx.src)
 	trace := b.imTraceOf(ctx)
 	trace.noteSubject(readSubject)
 	b.signalEndpointsNamed(pairsignal.OpRead, rx.hdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	readCtx := contract.WithSubject(ctx, readSubject)
-	// The response is generated chunk by chunk (review II, decision 44):
-	// chunk N+1 is pulled from the reports only once chunk N went out and
-	// the peer answered it, so what the read holds across a chunk wait is
-	// the expansion's cursor and the chunk in flight, not the whole
-	// response. Mirrors matter.js
+	// The response is generated chunk by chunk: chunk N+1 is pulled from
+	// the reports only once chunk N went out and the peer answered it, so
+	// what the read holds across a chunk wait is the expansion's cursor and
+	// the chunk in flight, not the whole response. Mirrors matter.js
 	// packages/protocol/src/action/server/AttributeReadResponse.ts:64 at
 	// effbe2151 (*process, a generator) and its consumer,
 	// InteractionMessenger.ts:484-811 (sendDataReport, which pulls the next
@@ -281,11 +278,10 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	if len(req.EventRequests) > 0 {
 		events = func() []im.EventReport {
 			// One EventFilterIB applies: the first for this node (matter.js
-			// EventReadResponse.ts:68-77; review 2026-11 W2-wire-05). A
-			// path naming another node reads no event; a concrete one is
-			// answered UNSUPPORTED_NODE, judged on the request's own paths
-			// (review II, R2-P4-imread-07). [im.NewEventReports] runs
-			// every step, the ACL verdict included (finding #139).
+			// EventReadResponse.ts:68-77). A path naming another node reads no
+			// event; a concrete one is answered UNSUPPORTED_NODE, judged on the
+			// request's own paths. [im.NewEventReports] runs every step, the ACL
+			// verdict included (finding #139).
 			evs, allowed := im.NewEventReports(readCtx, b.eventReadAuthorizer(dispatcher, readSubject), b.eventLog, req.EventRequests, req.EventFilters)
 			evs = append(evs, allowed...)
 			trace.noteEventReports(len(evs))
@@ -307,8 +303,8 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 	}
 	// A read that waits for the peer's answer to a chunk takes one of the
 	// session's [maxChunkWaitsPerSession] claims; beyond them it is
-	// answered Busy (review II, R2-P1-req2-01). Its first chunk tells: only
-	// the last chunk suppresses the answer.
+	// answered Busy. Its first chunk tells: only the last chunk suppresses
+	// the answer.
 	release, claimed := b.claimChunkWait(ctx, rx.hdr.SessionID, have && !chunk.SuppressResponse)
 	if !claimed {
 		return b.replyStatusUnlessSuppressed(ctx, false, rx, "read_chunk_waits", contract.StatusBusy)
@@ -327,7 +323,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, rx inbound, dispatcher
 		if chunks, err = b.streamChunks(b.replyChunkLeg(ctx, "read", rx, im.OpcodeReportData), chunk, chunker); err != nil {
 			if errors.Is(err, errChunkAnswerUndecodable) {
 				// The peer's answer carried no status: the read ends with
-				// FAILURE on its exchange (owner decision 176).
+				// FAILURE on its exchange.
 				_ = b.replyStatusUnlessSuppressed(ctx, false, rx, "read_answer_undecodable", contract.StatusFailure)
 			}
 			return err
@@ -397,8 +393,7 @@ var errChunkWaitAborted = errors.New("bridge: chunk wait aborted")
 //
 // The wait also ends, with [errChunkWaitAborted], when leg.done or leg.abort closes,
 // and when the wait is disarmed by another hand: the close of its session
-// ([Bridge.SessionClosed]; [errChunkWaitDisarmed] too). Review II,
-// R2-P1-req2-01.
+// ([Bridge.SessionClosed]; [errChunkWaitDisarmed] too).
 func (b *Bridge) awaitChunkAnswer(leg chunkLeg, timeout time.Duration, answers <-chan statusAnswer, i int, final bool) error {
 	defer b.disarmStatusResponseWait(leg.exchange)
 	timer := b.clk().NewTimer(timeout)
@@ -667,7 +662,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 	// Only a batch can answer in several chunks, each but the last
 	// waiting for the peer's StatusResponse: a batch takes one of the
 	// session's [maxChunkWaitsPerSession] claims before any command runs,
-	// and beyond them is answered Busy (review II, R2-P1-req2-01).
+	// and beyond them is answered Busy.
 	release, claimed := b.claimChunkWait(ctx, rx.hdr.SessionID, len(req.Invokes) > 1)
 	if !claimed {
 		b.signalRefused(pairsignal.OpInvoke, rx.hdr.SessionID, contract.StatusBusy, pairsignal.OriginMessage, func() []uint16 { return invokeEndpoints(req) }, 0)
@@ -734,15 +729,14 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 	}
 	// Every command of the request was answered with nothing — a handler
 	// returned [im.NoResponse], which leaves its command out: no
-	// InvokeResponse is sent, only the owed acknowledgement (review II,
-	// R2-P6-fsm-1001, F-db021da0-10; the NetworkCommissioning server's
-	// ConnectNetwork that outlived its fail-safe, as connectedhomeip). A
-	// concrete command always leaves an entry otherwise, so the test is
-	// exact for a request of concrete commands. A request with a
-	// wildcard-endpoint command is always answered, a target that
-	// returned [im.NoResponse] left out of the response message — empty when
-	// every target did (decision 182): matter.js expands a path without
-	// an endpoint and answers every target it invokes
+	// InvokeResponse is sent, only the owed acknowledgement (the
+	// NetworkCommissioning server's ConnectNetwork that outlived its
+	// fail-safe, as connectedhomeip). A concrete command always leaves an
+	// entry otherwise, so the test is exact for a request of concrete
+	// commands. A request with a wildcard-endpoint command is always
+	// answered, a target that returned [im.NoResponse] left out of the
+	// response message — empty when every target did: matter.js expands a
+	// path without an endpoint and answers every target it invokes
 	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:78-85,
 	// :495-508 at effbe2151), and connectedhomeip never dispatches such a
 	// unicast command (src/app/CommandHandlerImpl.cpp:278-282 at
@@ -851,8 +845,8 @@ func (b *Bridge) dispatchTimedRequest(rx inbound, req im.TimedRequest) error {
 	// A session that already has [maxPendingTimedRequests] timed
 	// interactions waiting gets Busy and no deadline: without the bound
 	// a session could register one entry per exchange id until the
-	// deadlines ran out (review II, W2-conc-12). connectedhomeip answers
-	// Busy when its pool of timed handlers is exhausted
+	// deadlines ran out. connectedhomeip answers Busy when its pool of
+	// timed handlers is exhausted
 	// (src/app/InteractionModelEngine.cpp:992-1002 at 043d5633).
 	if b.routing.pendingTimedRequests(rx.hdr.SessionID, rx.proto.ExchangeID, now) >= maxPendingTimedRequests {
 		return b.replyStatus(rx, "too_many_pending", contract.StatusBusy)
@@ -942,12 +936,12 @@ type invokedCluster struct {
 // path reaches its endpoint; a wildcard-endpoint path — a group command's
 // only shape — every endpoint the command may run at ([commandEndpoints]),
 // so its change is one commit for subscribers and the DataVersion as a
-// concrete path's is (R2-P6-par-0401): matter.js runs and commits a
-// wildcard-endpoint or group invoke per endpoint exactly as a concrete
-// one, and the commit is what advances the DataVersion and announces the
-// change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1672-1673,
-// :1527 at effbe2151). A subscription manager is required for the
-// comparison to matter; without one this is a no-op.
+// concrete path's is: matter.js runs and commits a wildcard-endpoint or
+// group invoke per endpoint exactly as a concrete one, and the commit is
+// what advances the DataVersion and announces the change
+// (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1672-1673, :1527
+// at effbe2151). A subscription manager is required for the comparison to
+// matter; without one this is a no-op.
 func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
 	if b.subscriptionManagerLocked() == nil {
 		return nil
@@ -999,12 +993,10 @@ func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.CommandPath)
 }
 
 // invokeCommitTable makes a command one commit with one DataVersion
-// advance (review II, R2-P2-dr-req-03). A cluster server that reports its
-// own changes — [contract.AttributeChangeNotifier], [contract.ChangeNotifier]
-// — would advance the version on each report, and the before/after
-// comparison of [Bridge.reportInvokeChanges] once more. While a command
-// runs against a cluster instance, its servers' reports are held here
-// instead of advancing the version and marking the attributes dirty; the
+// advance. A cluster server that reports its own changes — [contract.AttributeChangeNotifier],
+// [contract.ChangeNotifier] — would advance the version on each report, and the before/after comparison
+// of [Bridge.reportInvokeChanges] once more. While a command runs against a cluster instance, its
+// servers' reports are held here instead of advancing the version and marking the attributes dirty; the
 // command's end advances once and marks the held attributes with the
 // compared ones (matter.js packages/node/src/behavior/state/managed/
 // Datasource.ts:1662-1673 at effbe2151: a commit notes each changed
@@ -1109,7 +1101,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	// A manager detached while the command ran still gets the advance:
 	// the commit changed the cluster whether or not anyone subscribes, and
 	// a later read with a DataVersionFilter must see it; only the marks
-	// need a manager (N-findev-2).
+	// need a manager.
 	mgr := b.subscriptionManagerLocked()
 	topo := b.Topology()
 	// Each commit ends after its cluster's read, so a report between the
@@ -1117,7 +1109,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	// ends every commit not ended yet — its own and those after it — and
 	// what their servers reported while the command ran is reported without
 	// the comparison: an open commit would hold every later report of its
-	// cluster (review II, R2-P2-rr-dev-04).
+	// cluster.
 	ended := make(map[invokedCluster]bool, len(before))
 	defer func() {
 		left := make(map[invokedCluster]invokeEnd)
@@ -1221,8 +1213,7 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 // without the request behind the command: a request-free read sees every
 // attribute whole — no access check, no read-access refusal, no fabric
 // filter — and a change the command makes is seen whoever invoked it; each
-// subscriber's report stays filtered by its own request (fable-read-6a-gate
-// §6).
+// subscriber's report stays filtered by its own request.
 func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[datatype.AttributeID]attributeReading {
 	out := map[datatype.AttributeID]attributeReading{}
 	path := im.ConcreteAttributePath{Endpoint: key.endpoint, Cluster: key.cluster, HasEndpoint: true, HasCluster: true}
@@ -1265,10 +1256,10 @@ func chunkInvokeResponse(logger *slog.Logger, req im.InvokeRequest, resp im.Invo
 // request that hands the session's [contract.CommissioningSession] to a
 // command of OperationalCredentials on endpoint 0 and to no other: a
 // server of another cluster, or on another endpoint, never reaches the
-// session's owner (review of PR A, R1). The scope is the resolved concrete
-// path: a wildcard-endpoint command of OperationalCredentials gets the
-// session where it runs on endpoint 0 and nowhere else
-// ([rootCommissioningDispatcher.InvokeAuthorized], review of PR A, R8).
+// session's owner. The scope is the resolved concrete path: a
+// wildcard-endpoint command of OperationalCredentials gets the session
+// where it runs on endpoint 0 and nowhere else
+// ([rootCommissioningDispatcher.InvokeAuthorized]).
 type rootCommissioningDispatcher struct {
 	*endpointpkg.TopologyDispatcher
 	session commissioningSession
@@ -1296,8 +1287,7 @@ func (d rootCommissioningDispatcher) Invoke(ctx context.Context, subject contrac
 // wildcard-endpoint command of OperationalCredentials runs on endpoint 0
 // with the session and on every other endpoint without it. matter.js moves
 // the session onto the new fabric in the server, whichever path the AddNOC
-// came by (review of PR A, R8; Fable's read, fact-pr-a-fixes-read.md V,
-// low 1). The expansion is the topology dispatcher's, in two passes that
+// came by. The expansion is the topology dispatcher's, in two passes that
 // partition its targets — endpoint 0, which the expansion visits first,
 // then the rest — so the results keep their order and authorize is asked
 // once per endpoint, in that order, as one pass asks it.

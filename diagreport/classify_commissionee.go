@@ -75,8 +75,8 @@ func bleError(reason string) bool {
 	return reason != "" && reason != bleCentralUnsubscribed && reason != bleAppClosed
 }
 
-// radio is the attempt's radio state, the classifier's third axis (fact
-// note §4): "ip", "ble-not-connected", "ble-up" or "ble-closed:<reason>".
+// radio is the attempt's radio state, the classifier's third axis: "ip",
+// "ble-not-connected", "ble-up" or "ble-closed:<reason>".
 type radio struct {
 	ble       bool
 	connected bool
@@ -123,8 +123,7 @@ func radioOf(c *Commissionee, a *PASEAttempt) radio {
 }
 
 // classifyCommissionee is the device side's code and evidence: the
-// matrix of notes/reads/2026-12-14-fact-pairing-report-node.md §4 —
-// (last commissioning command answered with success) × (how the
+// matrix (last commissioning command answered with success) × (how the
 // fail-safe or the attempt ended) × (radio state).
 func classifyCommissionee(r *Report) (code Code, evidence []string, extra []StepHint) {
 	var ev []string
@@ -394,9 +393,9 @@ func commandStatus(c *Command) string {
 	return "success"
 }
 
-// The IEEE 802.11 reason codes the classifier groups (fact note §3:
-// chip's grouping in its Linux wpa_supplicant driver, and verdict 2 for
-// the four-way-handshake timeout of a wrong WPA2 passphrase).
+// The IEEE 802.11 reason codes the classifier groups (chip's grouping
+// in its Linux wpa_supplicant driver, and verdict 2 for the
+// four-way-handshake timeout of a wrong WPA2 passphrase).
 var (
 	wifiAuthReasons = map[int32]bool{2: true, 3: true, 15: true, 23: true}
 	wifiAPReasons   = map[int32]bool{4: true, 5: true, 8: true, 12: true, 34: true}

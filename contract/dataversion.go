@@ -43,7 +43,7 @@ import (
 // 0 is a version like any other: neither the generator nor the wrap
 // skips it, as matter.js's entropy.randomUint32
 // (packages/general/src/util/Entropy.ts:26-28) and advanceVersion
-// (Datasource.ts:862-864) do not, at effbe2151 (owner decision 146).
+// (Datasource.ts:862-864) do not, at effbe2151.
 //
 // Usage:
 //
@@ -62,8 +62,7 @@ import (
 type DataVersionTracker struct {
 	// v packs the version (the low 32 bits) and whether one is installed
 	// ([installedVersion]): 0 is an ordinary version, not the "none
-	// installed yet" state (owner decision 146, review II,
-	// F-db021da0-17). matter.js's datasource version starts at a random
+	// installed yet" state. matter.js's datasource version starts at a random
 	// uint32 and wraps to 0, and is compared by `!== undefined`, never by
 	// truthiness (packages/node/src/behavior/state/managed/Datasource.ts:763,
 	// :856-865 at effbe2151; AttributeWriteResponse.ts:261-264,
@@ -76,9 +75,8 @@ const installedVersion = uint64(1) << 32
 
 // initialDataVersion returns a uniformly-random uint32, the first
 // DataVersion of every tracker — 0 included, as matter.js's
-// entropy.randomUint32 (Datasource.ts:763 at effbe2151). Unexported (review 2026-11
-// W5-api-12): a host that replaced it changed every server's first
-// DataVersion process-wide.
+// entropy.randomUint32 (Datasource.ts:763 at effbe2151). Unexported: a host that
+// replaced it changed every server's first DataVersion process-wide.
 func initialDataVersion() datatype.DataVersion {
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -110,7 +108,7 @@ func (d *DataVersionTracker) Current() datatype.DataVersion {
 // Wrap-around past 0xFFFFFFFF to 0 is intentional and fine — the IM
 // filter comparison uses == so any increment signals "cluster changed",
 // and 0 is a version like any other (matter.js advanceVersion wraps to
-// 0, Datasource.ts:856-865 at effbe2151; owner decision 146).
+// 0, Datasource.ts:856-865 at effbe2151).
 func (d *DataVersionTracker) Bump() datatype.DataVersion {
 	// Ensure the random initial value is installed before incrementing.
 	_ = d.Current()

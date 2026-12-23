@@ -141,8 +141,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode mrp.SCOpcode, payload [
 // the session the peer sent on last, as [Bridge.livePeerLink] does — the
 // registry's activity order, or its session list newest last — among
 // those with a UDP address; a registry without either is walked in no
-// order (review II, R2-C2-par-0353; by_design
-// BD-Matter-ICD-CheckInAddressLastActive).
+// order (by_design BD-Matter-ICD-CheckInAddressLastActive).
 func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *net.UDPAddr {
 	b.mu.RLock()
 	reg := b.sessionRegistry

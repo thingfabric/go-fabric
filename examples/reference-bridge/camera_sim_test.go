@@ -268,7 +268,7 @@ func TestCameraSimRestoresItsAllocations(t *testing.T) {
 		AllocatedSnapshotStreams: &[]csdef.SnapshotStreamStruct{{
 			SnapshotStreamId: 4, ImageCodec: csdef.ImageCodecJpeg, FrameRate: 30, MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480},
 			MaxResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, Quality: 90,
-			WatermarkEnabled: &off, OsdEnabled: &off, // "WMARK", "OSD" (review II, R2-P6-par-1304)
+			WatermarkEnabled: &off, OsdEnabled: &off, // "WMARK", "OSD"
 		}},
 	}
 	c, _, _ := simCamera(t, cameraOptions{})
@@ -326,7 +326,7 @@ func TestCameraSimWebRTCProvider(t *testing.T) {
 }
 
 // simEndOutOfResources is WebRTCEndReasonEnum OutOfResources, the
-// generated value (R5-test-5506).
+// generated value.
 const simEndOutOfResources = uint8(wrdef.WebRTCEndReasonOutOfResources)
 
 // simEnds is a PeerConnector that records the End commands the provider
@@ -356,11 +356,11 @@ func (e *simEnds) sent() []wrdef.EndRequest {
 }
 
 // TestCameraSimWebRTCSessionBound: the daemon declares the camera app's
-// capacity as the provider's MaxSessions (issue #590, decision 619) and
-// the kit's server holds it, before the port is asked — a sixth
-// ProvideOffer is RESOURCE_EXHAUSTED; a sixth SolicitOffer is answered
-// with a session id and DeferredOffer false (decision 621), the session
-// is not entered, and the requestor is sent End with OutOfResources.
+// capacity as the provider's MaxSessions (issue #590) and the kit's
+// server holds it, before the port is asked — a sixth ProvideOffer is
+// RESOURCE_EXHAUSTED; a sixth SolicitOffer is answered with a session
+// id and DeferredOffer false, the session is not entered, and the
+// requestor is sent End with OutOfResources.
 func TestCameraSimWebRTCSessionBound(t *testing.T) {
 	t.Parallel()
 	c, _, _ := simCamera(t, cameraOptions{deferredOffer: true})
@@ -523,14 +523,14 @@ func simConnections() []padef.TransportConfigurationStruct {
 // simConnectionsWith is simConnections with the motion transport's time
 // control tc.
 func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) []padef.TransportConfigurationStruct {
-	noPreRoll := uint16(0) // MaxPreRollLen is "TriggerType == Command | TriggerType == Motion" (R2-P6-par-1304)
+	noPreRoll := uint16(0) // MaxPreRollLen is "TriggerType == Command | TriggerType == Motion"
 	conn := func(id uint16, trigger padef.TransportTriggerOptionsStruct) padef.TransportConfigurationStruct {
 		return padef.TransportConfigurationStruct{
 			ConnectionId: id, TransportStatus: padef.TransportStatusInactive, FabricIndex: 1,
 			TransportOptions: &padef.TransportOptionsStruct{
 				StreamUsage: padef.StreamUsageRecording, TlsEndpointId: 1, Url: "https://camera.example/push/",
 				TriggerOptions: trigger, IngestMethod: padef.IngestMethodsCmafIngest,
-				// CMAF options are "ContainerType == CMAF" (review II, R2-P6-par-1304).
+				// CMAF options are "ContainerType == CMAF".
 				ContainerOptions: padef.ContainerOptionsStruct{ContainerType: padef.ContainerFormatCmaf, CmafContainerOptions: &padef.CMAFContainerOptionsStruct{SegmentDuration: 4000, ChunkDuration: 1000}},
 			},
 		}
@@ -745,7 +745,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 // TestCameraSimMotionTransportAugmentation: chip's PushAVTransport augments
 // a recording once, then again only once the clip ran for the previous
 // detected duration, and its blind period starts at the instant the
-// recording ends, to the exact time (decision 746: chip's arithmetic).
+// recording ends, to the exact time (chip's arithmetic).
 func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	t.Parallel()
 	tc := padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 4, AugmentationDuration: 2, MaxDuration: 20, BlindDuration: 3}
@@ -894,8 +894,7 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 
 // TestCameraSimViewportLimits: the camera-app's GetViewportLimits
 // (camera-avsettingsuserlevel-manager.cpp:144-163 at 043d5633) for the
-// stream sizes the AVSUM/2.8 fact note computed
-// (notes/reads/2026-12-21-avsum28-fact.md §5 item 5).
+// stream sizes of AVSUM/2.8.
 func TestCameraSimViewportLimits(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -916,9 +915,8 @@ func TestCameraSimViewportLimits(t *testing.T) {
 // TestCameraSimAVSUM28 runs the sequence of chip
 // src/python_testing/TC_AVSUM_2_8.py at 043d5633 through the server
 // against the camera-app's DPTZRelativeMove, with its assertions, and
-// pins the viewports the AVSUM/2.8 fact note computed
-// (notes/reads/2026-12-21-avsum28-fact.md §5 item 5) for a stream of
-// 1080p and one of 720p.
+// pins the viewports AVSUM/2.8 has for a stream of 1080p and one of
+// 720p.
 func TestCameraSimAVSUM28(t *testing.T) {
 	t.Parallel()
 	vp := func(x1, y1, x2, y2 uint16) avdef.ViewportStruct {
@@ -1011,10 +1009,10 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			// viewport there with its size kept.
 			move("6", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-2 * (sw - w)), DeltaY: i16(-2 * h)}, contract.StatusSuccess)
 			at("7", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
-			at("7 (fact note)", tc.step7)
+			at("7", tc.step7)
 			move("8", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(sw), DeltaY: i16(sh)}, contract.StatusSuccess)
 			at("9", vp(uint16(sw-w), uint16(sh-h), uint16(sw), uint16(sh))) //nolint:gosec // inside the sensor
-			at("9 (fact note)", tc.step9)
+			at("9", tc.step9)
 			move("10", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-sw), DeltaY: i16(-sh)}, contract.StatusSuccess)
 			at("10", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
 
@@ -1027,7 +1025,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			dy := min(100, sh-int(prev.Y2))
 			move("14", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaY: i16(dy)}, contract.StatusSuccess)
 			at("15", vp(prev.X1, prev.Y1+uint16(dy), prev.X2, prev.Y2+uint16(dy))) //nolint:gosec // dy ≤ 100
-			at("15 (fact note)", tc.step15)
+			at("15", tc.step15)
 
 			// Steps 16-17 (TC_AVSUM_2_8.py:201-222): to the bottom right, then a full
 			// zoom in, inside the sensor and no smaller than the minimum
@@ -1039,7 +1037,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			if int(in.X2-in.X1) < mw || int(in.Y2-in.Y1) < mh || int(in.X2) > sw || int(in.Y2) > sh {
 				t.Fatalf("step 16: viewport %+v", in)
 			}
-			at("16 (fact note)", tc.step16)
+			at("16", tc.step16)
 			move("17", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(100)}, contract.StatusSuccess)
 			at("17", in)
 
@@ -1058,7 +1056,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			if !stable || (int(out.X2-out.X1) != sw && int(out.Y2-out.Y1) != sh) || int(out.X2) > sw || int(out.Y2) > sh {
 				t.Fatalf("step 18: viewport %+v, stable %v", out, stable)
 			}
-			at("18 (fact note)", tc.step18)
+			at("18", tc.step18)
 
 			// Steps 19-21 (TC_AVSUM_2_8.py:249-264): a tenth of the sensor, the origin
 			// clamped to the sensor, the size kept.
@@ -1067,7 +1065,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			ow, oh := int(out.X2-out.X1), int(out.Y2-out.Y1)
 			x1, y1 := min(int(out.X1)+dx, sw-ow), min(int(out.Y1)+dy, sh-oh)
 			at("21", vp(uint16(x1), uint16(y1), uint16(x1+ow), uint16(y1+oh))) //nolint:gosec // inside the sensor
-			at("21 (fact note)", tc.step21)
+			at("21", tc.step21)
 		})
 	}
 }
@@ -1115,9 +1113,9 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	f := &fleet{camera: c}
 	ctx := context.Background()
 
-	// The server assigns the zone IDs (camera.Zones, decision 290), from 0
-	// and without reusing a removed zone's (matter.js
-	// ZoneManagementServer.ts:243-250 at effbe2151); the port keeps them.
+	// The server assigns the zone IDs (camera.Zones), from 0 and without
+	// reusing a removed zone's (matter.js ZoneManagementServer.ts:243-250
+	// at effbe2151); the port keeps them.
 	zero, one := simZone(t, c, 0), simZone(t, c, 100)
 	if zero != 0 || one != 1 {
 		t.Fatalf("the first zones = %d, %d; want 0, 1", zero, one)
@@ -1281,10 +1279,10 @@ func TestCameraSimAppPipeRefusals(t *testing.T) {
 	}
 }
 
-// TestCameraSimStaleRecordingEndLeavesTheNewRecording holds
-// R2-P6-conc-2607 on the push transport: the end of a manual recording
-// that fires after a second ManuallyTriggerTransport re-armed it ends
-// nothing; the re-armed end does.
+// TestCameraSimStaleRecordingEndLeavesTheNewRecording, on the push
+// transport: the end of a manual recording that fires after a second
+// ManuallyTriggerTransport re-armed it ends nothing; the re-armed end
+// does.
 func TestCameraSimStaleRecordingEndLeavesTheNewRecording(t *testing.T) {
 	t.Parallel()
 	c, _, rec := simCamera(t, cameraOptions{})
@@ -1311,11 +1309,10 @@ func TestCameraSimStaleRecordingEndLeavesTheNewRecording(t *testing.T) {
 	wantPush(t, rec, padef.EventPushTransportEnd, 3, 1)
 }
 
-// TestCameraSimPushEventsKeepTheirOrder holds R2-P6-conc-2608: a
-// transport set Active and Inactive back to back, many times, reports
-// each Begin before its End. (The events' CMAF session number is the
-// port's at emission, which runs after the transitions here; the order is
-// what this asserts.)
+// TestCameraSimPushEventsKeepTheirOrder: a transport set Active and
+// Inactive back to back, many times, reports each Begin before its End.
+// (The events' CMAF session number is the port's at emission, which runs
+// after the transitions here; the order is what this asserts.)
 func TestCameraSimPushEventsKeepTheirOrder(t *testing.T) {
 	t.Parallel()
 	c, _, rec := simCamera(t, cameraOptions{})

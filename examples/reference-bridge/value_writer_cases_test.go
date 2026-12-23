@@ -35,7 +35,7 @@ var updateValueWriterCases = flag.Bool("update-value-writer-cases", false,
 
 // valueWriterCasesGolden is the measured list of which case of the
 // bridge's attribute value writer each attribute of the reference daemon
-// takes (review finding #26, measurement M1).
+// takes.
 const valueWriterCasesGolden = "testdata/value-writer-cases.json"
 
 // valueWriterFuncs are the functions of bridge/reply.go whose type switches
@@ -213,13 +213,12 @@ type valueWriterCaseRow struct {
 	Paths      []string       `json:"paths,omitempty"`
 }
 
-// TestValueWriterCasesOfTheFleet is review finding #26's measurement M1:
-// it reads every attribute of the reference daemon, before and after the
-// test event triggers, through the bridge's dispatcher, and records for
-// each the case of the bridge's attribute value writer the value takes —
-// the case list parsed from bridge/reply.go — and whether
-// cluster/wire.AttributeValueWriter writes the same bytes. The result is
-// the golden file; a case no attribute reaches is listed under
+// TestValueWriterCasesOfTheFleet: it reads every attribute of the reference
+// daemon, before and after the test event triggers, through the bridge's
+// dispatcher, and records for each the case of the bridge's attribute value
+// writer the value takes — the case list parsed from bridge/reply.go — and
+// whether cluster/wire.AttributeValueWriter writes the same bytes. The
+// result is the golden file; a case no attribute reaches is listed under
 // "unreached". The measurement sees only the values the daemon serves: an
 // empty list takes its case but shows no byte difference, which the
 // bridge's in-package TestValueWriterCaseSamples covers with filled values.

@@ -49,8 +49,8 @@ func newGated(t *testing.T) (*alarmbase.Server, *gatedDelegate) {
 	return s, d
 }
 
-// TestModifyEnabledAlarmsStoresInTheOrderTheDelegateHeard (R4-conc-4252):
-// two ModifyEnabledAlarms invokes that run concurrently leave Mask at the
+// TestModifyEnabledAlarmsStoresInTheOrderTheDelegateHeard: two
+// ModifyEnabledAlarms invokes that run concurrently leave Mask at the
 // mask the Delegate heard last. Before the fix the second invoke ran its
 // Delegate call and its store while the first one's Delegate call was
 // still running, and the first one's store then landed last: Mask served
@@ -80,10 +80,10 @@ func TestModifyEnabledAlarmsStoresInTheOrderTheDelegateHeard(t *testing.T) {
 	})
 }
 
-// TestWaitingAlarmCommandEndsWithItsContext (R4-conc-4252): a command
-// waiting behind a running one returns when its request context ends and
-// changes nothing; the host setters do not wait for the command lock, so a
-// Delegate may call them.
+// TestWaitingAlarmCommandEndsWithItsContext: a command waiting behind a
+// running one returns when its request context ends and changes nothing;
+// the host setters do not wait for the command lock, so a Delegate may
+// call them.
 func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -12,9 +12,9 @@ import (
 )
 
 // TestRequestFabricOfHandBuiltSubjectHasNoFabric: access_control_auxiliary.go
-// requestFabricOf reads the fabric through contract.Subject.FabricView
-// (wave v0.36.0, A60): a hand-built subject that is no peer names no
-// request fabric; a CASE peer of the same fabric does.
+// requestFabricOf reads the fabric through contract.Subject.FabricView: a
+// hand-built subject that is no peer names no request fabric; a CASE peer of
+// the same fabric does.
 func TestRequestFabricOfHandBuiltSubjectHasNoFabric(t *testing.T) {
 	t.Parallel()
 	hand := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeNone, Fabric: 1})

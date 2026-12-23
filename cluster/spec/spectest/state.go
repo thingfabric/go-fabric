@@ -162,7 +162,7 @@ var nullablePkg = reflect.TypeFor[spec.Nullable[bool]]().PkgPath()
 // the State's nil pointer for the null and the value it points to for a
 // value. A generated typed test reads a patch's stored values into a State ([spec.StateReader]) and holds the
 // State to the patch with it, so a value FromAttributeValues reads but
-// does not store is caught (review II, R2-C2-test-2701).
+// does not store is caught.
 func StateHoldsPatch(tb testing.TB, state, patch any) {
 	tb.Helper()
 	s, p := reflect.ValueOf(state), reflect.ValueOf(patch)

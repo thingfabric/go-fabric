@@ -13,10 +13,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestUnconvertibleInitialIsRefused (R2-P6-err-2506): a declared Initial
-// value the kit's server cannot take — a negative int, a value beyond the
-// attribute's width — is refused by New, not dropped: the self-held
-// server's constructor leaves it for the definition's check.
+// TestUnconvertibleInitialIsRefused: a declared Initial value the kit's
+// server cannot take — a negative int, a value beyond the attribute's
+// width — is refused by New, not dropped: the self-held server's
+// constructor leaves it for the definition's check.
 func TestUnconvertibleInitialIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, build := range map[string]func() error{
@@ -39,8 +39,8 @@ func TestUnconvertibleInitialIsRefused(t *testing.T) {
 	}
 }
 
-// TestConsumeKeepsWhatItDoesNotTake (R2-P6-err-2506): consume removes an
-// attribute from the Initial only when it takes the value.
+// TestConsumeKeepsWhatItDoesNotTake: consume removes an attribute from
+// the Initial only when it takes the value.
 func TestConsumeKeepsWhatItDoesNotTake(t *testing.T) {
 	t.Parallel()
 	initial := map[datatype.AttributeID]any{1: int64(-1), 2: "x", 3: uint64(300), 4: uint64(7)}

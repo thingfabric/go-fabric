@@ -13,9 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 )
 
-// TestNewFabricIdentityOptions (review #101): FabricID, RootNodeID, CATs
-// and IntermediateCA shape our fabric on its first run; a second run loads
-// it, a named id that differs from the stored one fails New, and the CATs
+// TestNewFabricIdentityOptions: FabricID, RootNodeID, CATs and
+// IntermediateCA shape our fabric on its first run; a second run loads it,
+// a named id that differs from the stored one fails New, and the CATs
 // reach the NOC's issue (an invalid list fails it).
 func TestNewFabricIdentityOptions(t *testing.T) {
 	t.Parallel()

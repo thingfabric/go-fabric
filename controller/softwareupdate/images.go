@@ -193,8 +193,7 @@ func (m *MemoryBlobs) Put(_ context.Context, name string, data []byte) error {
 
 // Get implements [Blobs]. The slice it returns is the stored file, not a
 // copy (an image is not doubled per read): the caller only reads it — a
-// write into it would change the file under every other reader (review
-// II, R2-P6-conc-1916).
+// write into it would change the file under every other reader.
 func (m *MemoryBlobs) Get(_ context.Context, name string) ([]byte, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -261,8 +260,7 @@ type Images struct {
 	// names serialises the writers of one file name: DownloadUpdate and
 	// Store hold a name's lock from their first look at the stored file to
 	// their last write, so a second writer of that name neither reads a
-	// file the first is replacing nor removes the one the first verified
-	// (review II, R2-P6-conc-1901).
+	// file the first is replacing nor removes the one the first verified.
 	names nameLocks
 }
 
@@ -467,7 +465,7 @@ func (i *Images) recordOrigin(ctx context.Context, name string, info *UpdateInfo
 }
 
 // forgetOrigin removes the provenance record of name. A failure other
-// than a missing record is logged and returned (review II, 5b-dcl R9).
+// than a missing record is logged and returned.
 func (i *Images) forgetOrigin(ctx context.Context, name string) error {
 	if err := i.blobs.Delete(ctx, name+originSuffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		i.log.WarnContext(ctx, "ota.images.origin_not_removed", slog.String("file", name), slog.Any("err", err))
@@ -511,9 +509,8 @@ func (i *Images) servable(ctx context.Context, name string) bool {
 // version when given), the specification version recorded; a failed check
 // removes it. Store and [Images.DownloadUpdate] of one file name run one
 // at a time. A provenance record that cannot be removed before the image
-// is written fails the call with [ErrOTA] and nothing is written (review
-// II, 5b-dcl R9). Store holds the whole image in memory; [Images.StoreFrom]
-// stores one from a reader without that.
+// is written fails the call with [ErrOTA] and nothing is written. Store holds the whole image in memory;
+// [Images.StoreFrom] stores one from a reader without that.
 func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *UpdateInfo) (StoredImage, error) {
 	h, err := checkImage(image, info)
 	if err != nil {
@@ -699,7 +696,7 @@ func (i *Images) store(ctx context.Context, name string, image []byte, info *Upd
 // extractPayload, OtaImageReader.ts:116-127 at effbe2151, checks it in
 // #extractAndValidatePayload, OtaImageReader.ts:282-332 at effbe2151),
 // so a truncated or corrupted local image is refused before it is offered
-// over BDX (W4-ctlint-03, BD-Matter-OtaImageDigestAtStore).
+// over BDX (BD-Matter-OtaImageDigestAtStore).
 func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 	opts := otaimage.FileOptions{SkipFullChecksum: true}
 	if info == nil {
@@ -1145,7 +1142,7 @@ func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, 
 //
 // Calls for one file name, and [Images.Store] of it, run one at a time: a
 // second call waits for the first and then finds the image the first
-// stored (review II, R2-P6-conc-1901).
+// stored.
 func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool) (string, error) {
 	name := info.imageName().String()
 	unlock, err := i.names.lock(ctx, name)
@@ -1248,9 +1245,8 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 // download's bound (dcl.OTAVersions.MaxImageSize, else
 // dcl.DefaultMaxImageSize), past which the download is refused before its
 // request anyway — plus the read-ahead bytes.Buffer.ReadFrom asks for, so
-// the image arrives in one allocation instead of a regrowing buffer
-// (review II, R2-P7-C1-01 (a)). A record without a size leaves buf as it
-// is.
+// the image arrives in one allocation instead of a regrowing buffer. A
+// record without a size leaves buf as it is.
 func (i *Images) sizeDownloadBuffer(buf *bytes.Buffer, v dcl.SoftwareVersion) {
 	bound := int64(dcl.DefaultMaxImageSize)
 	if i.ledger != nil && i.ledger.MaxImageSize > 0 {
@@ -1262,14 +1258,14 @@ func (i *Images) sizeDownloadBuffer(buf *bytes.Buffer, v dcl.SoftwareVersion) {
 	buf.Grow(int(v.OTAFileSize) + bytes.MinRead) //nolint:gosec // at most math.MaxInt-bytes.MinRead, checked above
 }
 
-// downloadInto is DownloadUpdate's download through a [BlobStreamer]
-// (R2-P5-port-14): the ledger image is written into the file name as it
-// arrives, committed, and read back for the checks the buffered path runs
-// on its bytes before it stores them — the ledger's checksum and size
-// (dcl.VerifyImage), then [Images.Store]'s file and header checks — with
-// the same errors. A refused check removes the file and its record; until
-// the checks pass Find and Open do not offer it. The specification
-// version info carries is recorded as Store records it.
+// downloadInto is DownloadUpdate's download through a [BlobStreamer]: the
+// ledger image is written into the file name as it arrives, committed,
+// and read back for the checks the buffered path runs on its bytes before
+// it stores them — the ledger's checksum and size (dcl.VerifyImage), then
+// [Images.Store]'s file and header checks — with the same errors. A
+// refused check removes the file and its record; until the checks pass
+// Find and Open do not offer it. The specification version info carries
+// is recorded as Store records it.
 func (i *Images) downloadInto(ctx context.Context, s BlobStreamer, name string, info UpdateInfo) error {
 	defer i.hide(name)()
 	if err := i.forgetOrigin(ctx, name); err != nil {
@@ -1423,8 +1419,7 @@ func (i *Images) UpdateInfoFromURL(ctx context.Context, fileURL string, opts Loc
 	if i.offline() {
 		return UpdateInfo{}, fmt.Errorf("%w: offline, so %s is not fetched; UpdateInfoFromImage reads an image without the network", ErrOTA, fileURL)
 	}
-	// Only the header is read: the download ends once its bytes are in
-	// (review II, R2-P6-bound-1903).
+	// Only the header is read: the download ends once its bytes are in.
 	var head headerWriter
 	if err := i.ledger.DownloadHostURL(ctx, dcl.SoftwareVersion{OTAURL: fileURL}, &head); err != nil && !errors.Is(err, errHeaderRead) {
 		return UpdateInfo{}, fmt.Errorf("%w: image at %s: %w", ErrOTA, fileURL, err)

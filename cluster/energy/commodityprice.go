@@ -258,7 +258,7 @@ func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserv
 		event.CurrentPrice = spec.ValueOf(filtered)
 	}
 	// The store first: a value it refuses leaves the price the detail
-	// request answers as it was (review II, R2-P6-err-1612).
+	// request answers as it was.
 	if err := s.set(ctx, tx, cp.AttrCurrentPrice, stored); err != nil {
 		return err
 	}
@@ -305,7 +305,7 @@ func (s *CommodityPriceServer) setForecast(ctx context.Context, tx *specserver.T
 		filtered[i] = filterDetails(p, 0)
 	}
 	if err := s.set(ctx, tx, cp.AttrPriceForecast, filtered); err != nil {
-		return err // the forecast the detail request answers stays as it was (R2-P6-err-1612)
+		return err // the forecast the detail request answers stays as it was
 	}
 	s.forecast = make([]cp.CommodityPriceStruct, len(forecast))
 	for i, p := range forecast {
@@ -437,10 +437,10 @@ func (s *CommodityPriceServer) set(ctx context.Context, tx *specserver.Tx, attrI
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] CommodityPriceServer wraps, whose lifecycle a type assertion on CommodityPriceServer
-// would not otherwise find (decision A35).
+// would not otherwise find.
 func (s *CommodityPriceServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
 
 // MatterClose implements [contract.Lifecycle]: it closes the
 // [specserver.Server] CommodityPriceServer wraps, so its quieter attributes' timers end
-// with the server (decision A35).
+// with the server.
 func (s *CommodityPriceServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

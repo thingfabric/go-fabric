@@ -43,7 +43,7 @@ func (s *namingServer) MatterWrite(_ context.Context, a datatype.AttributeID, v 
 // for an empty one — matter.js advances a datasource's version once per
 // commit, only when a field was noted
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151) (review II, R2-P5-write-01, -02).
+// effbe2151).
 func TestWriteResultCarriesTheCommit(t *testing.T) {
 	t.Parallel()
 	srv := &namingServer{gateServer: gateServer{id: 0xFFF1FC02, attrs: []datatype.AttributeID{0x0000, 0x0001, 0x0002}, vals: map[datatype.AttributeID]any{0x0000: uint16(0), 0x0001: uint16(0), 0x0002: uint16(0)}}}
@@ -89,8 +89,8 @@ func TestWriteResultCarriesTheCommit(t *testing.T) {
 // TestAttributePathStatusAnswersAsReadDoes: the status
 // TopologyDispatcher.AttributePathStatus gives a concrete path is the one
 // its Read answers the path with — decided from the topology and the
-// server's attribute set where those decide it, and by the read otherwise
-// (review II, R2-P5-write-06).
+// server's attribute set where those decide it, and by the read
+// otherwise.
 func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 	t.Parallel()
 	srv := &gateServer{id: 0xFFF1FC04, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{0x0000: uint16(1), 0x0005: uint16(5)}}
@@ -115,12 +115,11 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 	}
 }
 
-// TestTwoAttributeDataOfOneClusterAdvanceTwice (review II, Fable read
-// 5b-write, F1's granularity): one WriteRequest whose two attribute data
-// change two attributes of one cluster advances its DataVersion twice —
-// one commit per attribute data, each advancing once for what it changed
-// (matter.js AttributeWriteResponse.ts:443-445; Datasource.ts:1672-1673
-// at effbe2151).
+// TestTwoAttributeDataOfOneClusterAdvanceTwice: one WriteRequest whose
+// two attribute data change two attributes of one cluster advances its
+// DataVersion twice — one commit per attribute data, each advancing once
+// for what it changed (matter.js AttributeWriteResponse.ts:443-445;
+// Datasource.ts:1672-1673 at effbe2151).
 func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 	t.Parallel()
 	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})

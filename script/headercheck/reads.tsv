@@ -2127,7 +2127,7 @@ script/apidiff/typing.go	3854b1f25399	own	-	-	whole	-
 script/archcheck/doc.go	f190bc884d26	own	-	-	whole	-
 script/archcheck/reexports_test.go	25d5d5b29397	own	-	-	whole	-
 script/assertcheck/testdata/fixture/fixture.go	7a7c556721ae	own	-	-	whole	-
-script/ble-virtual-test.sh	31fd52da2f59	own	-	-	whole	-
+script/ble-virtual-test.sh	f2263c62a1c5	own	-	-	whole	-
 script/ble-virtual/peripheral.mjs	ba25da27a4e1	mirrors behaviour	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	passages	a passage only, the Wi-Fi server class; the rest of the file is own
 script/chiptool-setup.sh	3e2e1293e467	own	-	-	whole	-
 script/citecheck/check.go	c6f3038461eb	own	-	-	whole	-
@@ -2176,7 +2176,7 @@ script/devicegen/servers.go	84b78d17ab48	own	-	-	whole	-
 script/devicegen/snapshot.go	bf213471bec9	mirrors behaviour	matter.js	packages/model/src/logic/RequirementResolver.ts	whole	-
 script/docscheck/symbols_test.go	7afeb81c574c	own	-	-	whole	-
 script/fabricscopecheck/doc.go	ab55cd1b3f6e	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/FabricScopedDataHandler.ts	whole	-
-script/generate-level.sh	58a5c8a1a8e2	own	-	-	whole	-
+script/generate-level.sh	2ec3fae85499	own	-	-	whole	-
 script/generate_matter_schema.go	fa0e31920ae5	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	whole	-
 script/levelgen/leveltable/doc.go	e3ef416ea4f9	own	-	-	whole	-
 script/levelgen/leveltable/leveltable.go	24616493eb5b	own	-	-	whole	-
@@ -2195,7 +2195,7 @@ script/mutate/size.go	6143b96ee55e	own	-	-	whole	-
 script/mutate/watchdog.go	ea1dd0543b9d	own	-	-	whole	-
 script/mutate/watchdog_other.go	4f83bd2978bf	own	-	-	whole	-
 script/mutate/watchdog_unix.go	a8d79d507bac	own	-	-	whole	-
-script/nested-release-check.sh	e1700e79cbb2	own	-	-	whole	-
+script/nested-release-check.sh	fb4b665fe638	own	-	-	whole	-
 script/otbr-virtual-test.sh	4b13b56d8ab1	own	-	-	whole	-
 script/profilegen/main.go	331244a6790e	own	-	-	whole	-
 script/profilegen/main_test.go	9a89cccf9ae0	own	-	-	whole	-
@@ -2212,8 +2212,8 @@ script/reachability/rtaedges_test.go	22b6855830fa	own	-	-	whole	-
 script/reachability/testdata/edges/main.go	0f4a4f680c22	own	-	-	whole	-
 script/reachability/testdata/fixture/a/a.go	db0c1b3d056b	own	-	-	whole	-
 script/reachability/whitelist_audit.go	8998514812cc	own	-	-	whole	-
-script/release-notes.sh	3da23b815ffb	own	-	-	whole	-
-script/release-provenance.sh	5cec1f3d8ffa	own	-	-	whole	-
+script/release-notes.sh	4d9dc91f9956	own	-	-	whole	-
+script/release-provenance.sh	1c42f3fb01b1	own	-	-	whole	-
 script/requiredchecks/provenance_test.go	a5733e1ed7bb	own	-	-	whole	-
 script/requiredchecks/requiredchecks_test.go	59c1797bfd79	own	-	-	whole	-
 script/schemaconst/schemaconst.go	d7a69c1e8399	own	-	-	whole	-

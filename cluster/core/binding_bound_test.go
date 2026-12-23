@@ -47,14 +47,13 @@ func bindingWriteStatus(err error) contract.Status {
 // (bindingMaxEntriesPerFabric): a quarter.
 const bindingFabricShare = bindingTableSize / 4
 
-// TestBinding_ListIsBounded is R2-P3-admin-04: the Binding list takes at
-// most the table size of entries, every fabric's together, and a write
-// that would pass it is answered RESOURCE_EXHAUSTED and changes nothing —
-// connectedhomeip's check of a write (src/app/clusters/bindings/BindingCluster.cpp:101-102
-// at 043d5633: the table's size, less the accessing fabric's entries on the
-// endpoint, plus the written ones, within kMaxBindingEntries). A write that
-// does not grow the list is taken. Four fabrics at their full share fill
-// the table (R2-P6-bound-1008).
+// TestBinding_ListIsBounded: the Binding list takes at most the table size of entries,
+// every fabric's together, and a write that would pass it is answered RESOURCE_EXHAUSTED
+// and changes nothing — connectedhomeip's check of a write
+// (src/app/clusters/bindings/BindingCluster.cpp:101-102 at 043d5633: the table's size,
+// less the accessing fabric's entries on the endpoint, plus the written ones, within
+// kMaxBindingEntries). A write that does not grow the list is taken. Four fabrics at their
+// full share fill the table.
 func TestBinding_ListIsBounded(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
@@ -92,7 +91,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 
 // One fabric cannot fill the table: its write past its share is
 // RESOURCE_EXHAUSTED, a list ADD past it too, and another fabric still
-// writes its own share (review II, R2-P6-bound-1008).
+// writes its own share.
 func TestBinding_AFabricIsHeldToItsShare(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()

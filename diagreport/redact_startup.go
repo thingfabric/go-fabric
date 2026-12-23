@@ -11,8 +11,7 @@ import (
 	"strings"
 )
 
-// startup replaces a startup body's identifiers
-// (notes/reads/2026-12-14-fact-startup-report.md §5): the store path by a
+// startup replaces a startup body's identifiers: the store path by a
 // token that keeps whether it is absolute and its extension, the lock
 // holder's pid dropped, the listen addresses hashed but for an
 // unspecified one, interface names that carry a MAC or user text, and

@@ -85,8 +85,7 @@ type DialOptions struct {
 	// LocalParameters are our session parameters in PASE.
 	LocalParameters *sessionparams.Parameters
 	// Tracer receives the spans of the channel's exchange manager — the
-	// PASE handshake over the channel (concept v16 §E); nil traces
-	// nothing.
+	// PASE handshake over the channel; nil traces nothing.
 	Tracer contract.Tracer
 }
 
@@ -295,7 +294,7 @@ func open(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	}
 	// A peripheral that accepted the connection has answered: a race
 	// attempt dialling it keeps its place through the BTP handshake
-	// (discovery.AttemptAnswered does nothing outside a race; N3-rwrace-2).
+	// (discovery.AttemptAnswered does nothing outside a race).
 	discovery.AttemptAnswered(ctx)
 	segment, err := segmentSizeFor(ctx, conn, opts.Clock, opts.Logger, p.Address)
 	if err != nil {

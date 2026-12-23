@@ -15,14 +15,12 @@ import (
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
-// TestThermostatOrigins is the origin audit of the Thermostat server
-// (gate-2 consumer, defect 3, brief BY-1 §2): the host's Set is
-// OriginHostSet, a SetpointRaiseLower OriginCommand, and a controller's
-// write of each writable attribute reaches the change listeners — the
-// host's OnChanged — as the written attribute from OriginControllerWrite,
-// as the matter.js Datasource queues a change notification on the
-// write's commit (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708
-// at effbe2151).
+// TestThermostatOrigins is the origin audit of the Thermostat server: the host's
+// Set is OriginHostSet, a SetpointRaiseLower OriginCommand, and a controller's
+// write of each writable attribute reaches the change listeners — the host's
+// OnChanged — as the written attribute from OriginControllerWrite, as the
+// matter.js Datasource queues a change notification on the write's commit
+// (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708 at effbe2151).
 func TestThermostatOrigins(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.DefaultThermostatConfig()

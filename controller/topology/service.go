@@ -149,7 +149,7 @@ type Service struct {
 	// emitMu serialises build, hash comparison and observer calls: every
 	// snapshot that reaches the gate is built under it (emitBuilt), so a
 	// build older than the last one told never moves the gate back
-	// (go-fabric#676, adpt-43).
+	// (go-fabric#676).
 	emitMu   sync.Mutex
 	lastHash string
 
@@ -192,11 +192,11 @@ type flight struct {
 // rebuild — matterjs-server's attributeChanged, nodeAvailabilityChanged,
 // nodeAdded and nodeDecommissioned at 0bd06f22
 // (NetworkTopologyService.ts:161-169) — and so does its leaving the
-// registry (a Forget, an Erase, a cull), which no decommission announces
-// (review II, rework of R2-P2-fabric-08). The controller's border-router
-// registry, unless cfg.BorderRouters names another, classifies the Thread
-// neighbours; the periodic rebuild starts at once. Over a controller
-// whose Close has begun it observes nothing and rebuilds on its timer.
+// registry (a Forget, an Erase, a cull), which no decommission announces.
+// The controller's border-router registry, unless cfg.BorderRouters names
+// another, classifies the Thread neighbours; the periodic rebuild starts
+// at once. Over a controller whose Close has begun it observes nothing
+// and rebuilds on its timer.
 func New(ctrl *controller.Controller, cfg Config) *Service {
 	if cfg.BorderRouters == nil {
 		if r := ctrl.BorderRouters(); r != nil {
@@ -303,8 +303,7 @@ func (s *Service) Topology() Topology {
 	return t
 }
 
-// logCollisions logs each claim collision once for the service's life
-// (review II, R2-P6-bound-2362, owner decision 222).
+// logCollisions logs each claim collision once for the service's life.
 func (s *Service) logCollisions(collisions []collision) {
 	if s.cfg.Logger == nil || len(collisions) == 0 {
 		return
@@ -553,8 +552,7 @@ func (s *Service) runWithDeadline(tasks []func()) {
 // node is a change here (observeNodes), where matterjs-server
 // schedules only on a diagnostics attribute it reads; without the bound
 // one node that reports more often than every debounce — a power meter —
-// would hold off every change-driven rebuild until the periodic one
-// (review II, R2-P6-fsm-2314).
+// would hold off every change-driven rebuild until the periodic one.
 const maxDebounceBursts = 5
 
 // changed schedules a rebuild after the debounce, restarting a pending
@@ -600,7 +598,7 @@ func (s *Service) rebuild() { s.emitBuilt() }
 // #emitIfChanged at 0bd06f22 (NetworkTopologyService.ts:279-285), with the
 // build inside the lock: built before it, a rebuild that waited on a newer
 // one would announce the older graph last and set the gate to it
-// (go-fabric#676, adpt-43). A closed service tells no one (:240-242).
+// (go-fabric#676). A closed service tells no one (:240-242).
 func (s *Service) emitBuilt() Topology {
 	s.emitMu.Lock()
 	defer s.emitMu.Unlock()
@@ -624,8 +622,8 @@ func (s *Service) emitBuilt() Topology {
 // the sources and stops observing the nodes; nothing is told afterwards
 // (NetworkTopologyService.ts:247-258, matterjs-server at 0bd06f22). It
 // returns once no observer is being called and every refresh and timer
-// rebuild has returned (review #154), so an observer must not call it. It
-// is idempotent.
+// rebuild has returned, so an observer must not call it. It is
+// idempotent.
 func (s *Service) Close() {
 	s.mu.Lock()
 	if s.closed {

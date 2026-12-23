@@ -107,7 +107,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 			t.Errorf("OccupiedCoolingSetpoint = %d, want 2700 (2500 + deadband)", got)
 		}
 		// One change from the write: the written OccupiedHeatingSetpoint
-		// and the pushed OccupiedCoolingSetpoint (gate-2 consumer, defect 3).
+		// and the pushed OccupiedCoolingSetpoint.
 		if len(reported) != 1 || !slices.Equal(reported[0], []datatype.AttributeID{attrOccupiedCooling, attrOccupiedHeating}) {
 			t.Errorf("reported %v, want the written OccupiedHeatingSetpoint and the pushed OccupiedCoolingSetpoint once", reported)
 		}

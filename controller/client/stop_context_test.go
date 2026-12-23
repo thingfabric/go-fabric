@@ -20,13 +20,13 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// TestStopReturnsWithItsContextWhileAHookBlocks (review II,
-// R2-P0-conc-C03): a report's hooks run on the node's job queue and may
-// block (Hooks); Stop drains that queue, and a hook that blocks past
-// Stop's context — on the host's own I/O, or on a lock the goroutine
-// calling Stop holds — no longer holds Stop: it returns the context's
-// error and leaves the queue to finish. The stop is then not complete,
-// and a second Stop, once the hook returned, completes it.
+// TestStopReturnsWithItsContextWhileAHookBlocks: a report's hooks run
+// on the node's job queue and may block (Hooks); Stop drains that
+// queue, and a hook that blocks past Stop's context — on the host's own
+// I/O, or on a lock the goroutine calling Stop holds — no longer holds
+// Stop: it returns the context's error and leaves the queue to finish.
+// The stop is then not complete, and a second Stop, once the hook
+// returned, completes it.
 func TestStopReturnsWithItsContextWhileAHookBlocks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

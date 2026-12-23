@@ -43,8 +43,8 @@ func WithAfterResponse(ctx context.Context, a *AfterResponse) context.Context {
 // the work at once. A context outlives its interaction wherever a command
 // starts something that fires later with it — the fail-safe timer an
 // ArmFailSafe starts hands its expiry hooks that command's context — and
-// work registered then would never run (review II, R2-P0-sec-A03: the PASE
-// close on the fail-safe's timer).
+// work registered then would never run (the PASE close on the fail-safe's
+// timer).
 func DeferAfterResponse(ctx context.Context, fn func()) bool {
 	a, ok := ctx.Value(afterResponseKey{}).(*AfterResponse)
 	if !ok || a == nil {

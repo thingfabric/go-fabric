@@ -3,12 +3,12 @@
 
 package node_test
 
-// The device kit's self-held defaults end to end (gate 1, G1-1, brief
-// BX1): a controller commissions a bridge of a device.NewDimmableLight and
-// a device.NewContactSensor built with nothing but their options — the
-// gate's consumer experiment — and toggles the light, dims it, and reads
-// the sensor, as a matter.js DimmableLightDevice and ContactSensorDevice
-// answer: packages/node/src/devices/dimmable-light.ts:103-116 and
+// The device kit's self-held defaults end to end: a controller commissions
+// a bridge of a device.NewDimmableLight and a device.NewContactSensor
+// built with nothing but their options — the gate's consumer experiment —
+// and toggles the light, dims it, and reads the sensor, as a matter.js
+// DimmableLightDevice and ContactSensorDevice answer:
+// packages/node/src/devices/dimmable-light.ts:103-116 and
 // packages/node/src/devices/contact-sensor.ts:68 mount OnOffServer,
 // LevelControlServer and BooleanStateServer as their defaults.
 

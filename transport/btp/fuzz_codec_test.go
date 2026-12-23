@@ -57,10 +57,10 @@ func FuzzDecodePacket(f *testing.F) {
 // correct sequence numbers — a beginning segment carrying the length, then
 // continuing segments, the last one ending — and feeds them to a peripheral
 // session one by one, with an acknowledgement on the packets the fuzzer
-// picks (W1-wire-09, W6-test-08). It reaches what FuzzDecodePacket's single
-// datagram cannot: the continuing and ending branches, the reassembly bound
-// and the ack-validity arithmetic. Nothing may panic; a run with no
-// acknowledgement must deliver the message whole, exactly once.
+// picks. It reaches what FuzzDecodePacket's single datagram cannot: the
+// continuing and ending branches, the reassembly bound and the ack-validity
+// arithmetic. Nothing may panic; a run with no acknowledgement must deliver
+// the message whole, exactly once.
 func FuzzSessionPackets(f *testing.F) {
 	f.Add([]byte("hello"), uint8(0), []byte{})
 	f.Add(bytes.Repeat([]byte{0xA5}, 600), uint8(17), []byte{0, 1, 0, 3})

@@ -78,7 +78,7 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 		{"ICAC without fabric id is allowed", func(o *verifyTestCertOpts) { o.subjectHasFabricID = false }, nil, nil},
 		// The CA cases flip the CA bit alone: putTestExtensions derives
 		// keyUsage and the EKU from it, and a coupled change lets the
-		// keyUsage check refuse first (R2-P5-tmut-05).
+		// keyUsage check refuse first.
 		{"NOC flagged as CA", nil, func(o *verifyTestCertOpts) { o.extIsCA, o.extKeyUsage, o.extEKU = &bTrue, ku(0x0001), []uint8{1, 2} }, mattercert.ErrMalformed},
 		{"NOC without digitalSignature keyUsage", nil, func(o *verifyTestCertOpts) { o.extKeyUsage = ku(0x0060) }, mattercert.ErrMalformed},
 		{"NOC without serverAuth/clientAuth EKU", nil, func(o *verifyTestCertOpts) { o.extEKU = []uint8{3} }, mattercert.ErrMalformed},
@@ -110,7 +110,7 @@ func TestVerify_StructuralPredicates(t *testing.T) {
 		{"ICAC fabric id 0", func(o *verifyTestCertOpts) { o.subjectFabricID = 0 }, nil, mattercert.ErrMalformed},
 		{"ICAC subjectKeyIdentifier not 160 bit", func(o *verifyTestCertOpts) { o.extSKID = []byte{9} }, nil, mattercert.ErrMalformed},
 		{"NOC with a nested CAT-free chain and an oversized ICAC", func(o *verifyTestCertOpts) { o.extSKID = bytes.Repeat([]byte{0xAA}, 20) }, func(o *verifyTestCertOpts) { o.extAKID = bytes.Repeat([]byte{0xAA}, 20) }, nil},
-		// W1-sec-03: the authority key identifier — Noc.ts:167-188, Icac.ts:151-157.
+		// The authority key identifier — Noc.ts:167-188, Icac.ts:151-157.
 		{"NOC without authorityKeyIdentifier", nil, func(o *verifyTestCertOpts) { o.noAKID = true }, mattercert.ErrMalformed},
 		{"NOC authorityKeyIdentifier not 160 bit", nil, func(o *verifyTestCertOpts) { o.extAKID = []byte{1, 2} }, mattercert.ErrMalformed},
 		{"NOC authorityKeyIdentifier names neither root nor ICAC", func(o *verifyTestCertOpts) { o.extSKID = bytes.Repeat([]byte{0xAA}, 20) }, func(o *verifyTestCertOpts) { o.extAKID = bytes.Repeat([]byte{0xBB}, 20) }, mattercert.ErrChainBroken},
@@ -150,8 +150,8 @@ func TestVerify_CapsTLVSize(t *testing.T) {
 // shape predicate on its own: every case changes one property of an
 // otherwise valid chain and names the predicate that must refuse it, so a
 // case cannot pass on a neighbouring check that rejects with the same
-// sentinel (R2-P5-tmut-05). The ICAC position is IsICA's — an ICAC id
-// and no node id (decode.go IsICA) — which checkICACShape does not repeat.
+// sentinel. The ICAC position is IsICA's — an ICAC id and no node id
+// (decode.go IsICA) — which checkICACShape does not repeat.
 func TestVerify_ShapePredicateThatFires(t *testing.T) {
 	t.Parallel()
 	bTrue, bFalse := true, false

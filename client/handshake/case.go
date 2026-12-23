@@ -97,7 +97,7 @@ type CASEOptions struct {
 // the cryptography is secure/sigma's initiator.
 //
 // With a tracer on mgr the handshake is a matter.case span, failed when
-// no session results (concept v16 §E).
+// no session results.
 func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (s *exchange.Session, resumed bool, err error) {
 	ctx, sp := managerTracer(mgr).Start(ctx, contract.SpanCASE, contract.SpanClient)
 	defer func() {
@@ -145,11 +145,11 @@ func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabr
 	x.Close()
 	if opts.Resumption != nil {
 		// Saved in the client's role, also when resumed from a record the
-		// responder saved (R2-P7-sec-01).
+		// responder saved.
 		rec.Initiator = true
 		// On ctx's values without its cancellation: a cancel between the
 		// handshake's end and the save would leave the peer's older record
-		// resumable (WB-7b).
+		// resumable.
 		if err := opts.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
 			log.WarnContext(ctx, "matter.controller.case.resumption_save_failed", slog.Any("err", err))
 		}
@@ -340,7 +340,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// caller never sees it. connectedhomeip activates on the Success too
 	// (CASESession.cpp:2449-2473 → PairingSession.cpp:42-66 at 043d5633)
 	// and drops what arrives before (SessionManager.cpp:1025-1030).
-	// BD-Matter-CASEClient-SessionBeforeSigma3, owner decision 269.
+	// BD-Matter-CASEClient-SessionBeforeSigma3.
 	s, err := sessionID.registered(newEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
 		ID:    sessionID.id,
 		Route: c.us.Route(),

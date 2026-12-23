@@ -243,7 +243,7 @@ func TestSubscribeRefused(t *testing.T) {
 // timeout would reach it. connectedhomeip's subscription that loses its id
 // still ends at its own liveness timeout (src/app/ReadClient.cpp:1026-1043
 // at 043d5633); matter.js replaces the entry silently
-// (ClientSubscriptions.ts:140 at effbe2151) (review II, R2-P6-fsm-2105).
+// (ClientSubscriptions.ts:140 at effbe2151).
 func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -294,9 +294,9 @@ func (h closeOnSubscribed) WithGroup(string) slog.Handler      { return h }
 
 // TestSubscribeClosedBeforeReturnLeavesNothingActive: a plain
 // subscription closed after it was registered by (peer, id) and before
-// Subscribe returned is not left in the active set (review II,
-// R2-C2-conc-2101: the active set was joined in a second step, after the
-// Close had deleted the subscription).
+// Subscribe returned is not left in the active set (the active set was
+// joined in a second step, after the Close had deleted the
+// subscription).
 func TestSubscribeClosedBeforeReturnLeavesNothingActive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -164,7 +164,7 @@ type DeviceEnergyManagementServer struct {
 	pauseTimer            heldTimer
 	// quiesced is set by MatterClose, which holds the timers, and cleared
 	// by SetEndpoint, which resumes them; a timer a command arms meanwhile
-	// waits for SetEndpoint too (R2-P6-conc-1606 follow-on).
+	// waits for SetEndpoint too.
 	quiesced bool
 }
 
@@ -655,8 +655,8 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 
 // powerAdjustExpired is HandlePowerAdjustTimerExpiry
 // (DeviceEnergyManagementDelegateImpl.cpp:222-241). It runs under ctx, the
-// context the timer was armed under, entered (hostcall.Enter, concept v15
-// A15): the arming call's host values, none of its request's.
+// context the timer was armed under, entered (hostcall.Enter): the arming
+// call's host values, none of its request's.
 func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, gen uint64) {
 	tx, end := s.begin(ctx, nil)
 	defer end(new(error)) // after op and mu: see mu; an emit error is logged
@@ -745,8 +745,8 @@ func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Contex
 		return nil, demFailure("Forecast is null")
 	}
 	// Kept as the guard it is in chip: the command needs STA, under which
-	// both fields are "STA" and the store refuses a forecast without them
-	// (review II, R2-P6-par-1304), so no stored forecast reaches it.
+	// both fields are "STA" and the store refuses a forecast without them,
+	// so no stored forecast reaches it.
 	if f.EarliestStartTime == nil || f.LatestEndTime == nil {
 		return nil, demFailure("EarliestStartTime / LatestEndTime absent")
 	}
@@ -760,7 +760,7 @@ func (s *DeviceEnergyManagementServer) startTimeAdjustRequest(ctx context.Contex
 	}
 	// uint32 throughout, as chip's (DeviceEnergyManagementCluster.cpp:474,
 	// :482): a host forecast whose EndTime is before its StartTime and a
-	// start near 2^32 wrap (review II, R2-P6-wire-1617, kept as chip's).
+	// start near 2^32 wrap (kept as chip's).
 	duration := f.EndTime - f.StartTime
 	if r.RequestedStartTime < earliest {
 		return nil, demConstraint("RequestedStartTime %d before EarliestStartTime %d", r.RequestedStartTime, earliest)
@@ -833,8 +833,8 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 	slot := f.Slots[active]
 	switch {
 	// Kept as the guard it is in chip: the command needs PAU, under which
-	// the store refuses a slot without these fields (review II,
-	// R2-P6-par-1304), so no stored forecast reaches it.
+	// the store refuses a slot without these fields, so no stored forecast
+	// reaches it.
 	case slot.SlotIsPausable == nil, slot.MinPauseDuration == nil, slot.MaxPauseDuration == nil:
 		return nil, demFailure("slot %d lacks SlotIsPausable, MinPauseDuration or MaxPauseDuration", active)
 	case !*slot.SlotIsPausable:
@@ -878,8 +878,7 @@ func (s *DeviceEnergyManagementServer) pauseRequest(ctx context.Context, fields 
 // therefore leaves powerAdjustInProgress set with no timer: the adjustment
 // never ends by itself (no PowerAdjustEnd, the capability's cause stays),
 // CancelPowerAdjustRequest answers INVALID_IN_STATE for the ESAState Online
-// set here, and only a new PowerAdjustRequest recovers (review II,
-// R2-P6-fsm-1623).
+// set here, and only a new PowerAdjustRequest recovers.
 func (s *DeviceEnergyManagementServer) pauseFailureLocked(ctx context.Context, tx *specserver.Tx) {
 	s.powerAdjustTimer.stop()
 	_ = s.setLocked(ctx, tx, contract.OriginCommand, dem.AttrEsaState, dem.ESAStateOnline)
@@ -1071,7 +1070,7 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 	}
 	// The overlap check adds in uint32, as chip's
 	// (DeviceEnergyManagementCluster.cpp:790-791): a start near 2^32 wraps
-	// (R2-P6-wire-1617, kept as chip's).
+	// (kept as chip's).
 	for i := 1; i < len(r.Constraints); i++ {
 		prev, c := r.Constraints[i-1], r.Constraints[i]
 		if c.StartTime < prev.StartTime || prev.StartTime+prev.Duration >= c.StartTime {
@@ -1124,10 +1123,10 @@ func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any)
 // [DeviceEnergyManagementServer.MatterClose] stopped is armed again here
 // — a reassembly that puts the same server back — for the time left to its
 // deadline, at once for one that passed meanwhile, as EvseServer re-arms
-// its own (review II, R2-P6-conc-1605).
+// its own.
 func (s *DeviceEnergyManagementServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: a timer re-armed below that fires at
-	// once emits on the new endpoint (review II, appinfra round 3).
+	// once emits on the new endpoint.
 	s.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 	s.mu.Lock()
 	s.quiesced = false
@@ -1186,7 +1185,7 @@ func (s *DeviceEnergyManagementServer) OnAttributeReport(cb func(ctx context.Con
 // [DeviceEnergyManagementServer.SetEndpoint] of a reassembly that puts the
 // server back. A quieter attribute's held report is dropped as well
 // ([specserver.Server.MatterClose]). Before, only the uncalled Close stopped
-// the timers (review II, R2-P6-conc-1605).
+// the timers.
 func (s *DeviceEnergyManagementServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	s.quiesced = true
@@ -1221,13 +1220,13 @@ func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID d
 // SetAttributes implements [specserver.AttributeSetter]: the device's own
 // change. Every value is checked against the definition before any is
 // applied; the setters then run in attribute-id order, and a value the
-// store still refuses stops there with the earlier ones applied (review
-// II, R2-P6-err-1612). The setters are EsaState
-// ([DeviceEnergyManagementServer.SetEsaState]), AbsMinPower and
-// AbsMaxPower, PowerAdjustmentCapability and Forecast (nil for null), and
-// OptOutState ([DeviceEnergyManagementServer.SetOptOutState], which
-// cancels what it opts out of). EsaType and EsaCanGenerate are the
-// configuration's ([specserver.ErrNotHeld]).
+// store still refuses stops there with the earlier ones applied. The
+// setters are EsaState ([DeviceEnergyManagementServer.SetEsaState]),
+// AbsMinPower and AbsMaxPower, PowerAdjustmentCapability and Forecast
+// (nil for null), and OptOutState
+// ([DeviceEnergyManagementServer.SetOptOutState], which cancels what it
+// opts out of). EsaType and EsaCanGenerate are the configuration's
+// ([specserver.ErrNotHeld]).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
@@ -1254,9 +1253,8 @@ func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch 
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
-	// set closes it (F-db91886c-10).
-	// The events they raised are emitted after it, an emit error the
-	// set's ([eventQueue]).
+	// set closes it. The events they raised are emitted after it, an emit
+	// error the set's ([eventQueue]).
 	tx := s.srv.Begin(ctx)
 	defer func() {
 		tx.Commit()
@@ -1270,5 +1268,5 @@ func (s *DeviceEnergyManagementServer) SetAttributes(ctx context.Context, patch 
 	return nil
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ dem.Host = (*DeviceEnergyManagementServer)(nil)

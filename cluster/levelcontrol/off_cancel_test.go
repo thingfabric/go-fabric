@@ -21,7 +21,7 @@ import (
 // LevelControlServer.ts #reactToOnOffChange :279-282, handleOnOffChange
 // :770-773, :786-789 at effbe2151: every Off outside the command's own
 // transaction stops the transition) — the order of that cancel against
-// the commands and the steps around it (opus review F1, F2, F3, F7).
+// the commands and the steps around it.
 
 // blockOnceDevice is a device whose next host write of a step, once
 // armed, signals entered and waits for release.
@@ -225,7 +225,7 @@ func (o *switchBackOnOff) SetOnOff(ctx context.Context, on bool) error {
 // TestOnlyTheCommandsOwnSwitchIsSkipped: while a "with On/Off" command
 // switches the device off at the minimum, a change back on that it did
 // not make is followed — a held server applies OnLevel — where the skip
-// used to cover every change while any switch ran (opus review F3).
+// used to cover every change while any switch ran.
 func TestOnlyTheCommandsOwnSwitchIsSkipped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		o := &switchBackOnOff{notifyingOnOff: &notifyingOnOff{on: true}}

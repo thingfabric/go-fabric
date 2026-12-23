@@ -14,17 +14,17 @@ import (
 	"strings"
 )
 
-// The connectedhomeip check (certification wave F1, coordinator decision
-// of 2026-12-21): a chip citation is resolved in connectedhomeip's tree at
-// the harness commit, the Makefile's CHIP_TEST_IMAGE_COMMIT, read from
-// CHIP_ROOT — the checkout `make chipdm-check` and `make chipcases-check`
-// read at that commit (Makefile CHIP_ROOT, ci.yml's chipdm job fetch).
-// A citation with a line part is then checked as a matter.js citation is:
-// the lines exist, and a name of its sentence the file contains stands
-// near them (checkLines). Its hard errors and drift are counted and listed
-// (chip.json) and held by their ratchets in the tests, but are not hard
-// errors of the run. A citation naming another chip commit is not checked:
-// the harness commit is the one tree the guard reads in CI.
+// The connectedhomeip check: a chip citation is resolved in
+// connectedhomeip's tree at the harness commit, the Makefile's
+// CHIP_TEST_IMAGE_COMMIT, read from CHIP_ROOT — the checkout `make
+// chipdm-check` and `make chipcases-check` read at that commit (Makefile
+// CHIP_ROOT, ci.yml's chipdm job fetch). A citation with a line part is
+// then checked as a matter.js citation is: the lines exist, and a name of
+// its sentence the file contains stands near them (checkLines). Its hard
+// errors and drift are counted and listed (chip.json) and held by their
+// ratchets in the tests, but are not hard errors of the run. A citation
+// naming another chip commit is not checked: the harness commit is the one
+// tree the guard reads in CI.
 
 // chipTreeName is the drift row's tree for a connectedhomeip citation.
 const chipTreeName = "connectedhomeip"

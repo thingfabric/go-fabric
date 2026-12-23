@@ -38,7 +38,7 @@ func (s fixedSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) 
 
 // TestSign_OpaqueSignerVerifies: a signer without a readable scalar
 // produces the 64-byte r || s signature, which verifies under its public
-// key over SHA-256 of the message (E13).
+// key over SHA-256 of the message.
 func TestSign_OpaqueSignerVerifies(t *testing.T) {
 	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -109,7 +109,7 @@ func TestSign_RefusesWrongCurveAndMalformedSignatures(t *testing.T) {
 // holds a nil *ecdsa.PrivateKey is not a nil interface, and its Public
 // dereferences the nil key; it, and a signer whose Public is nil or a nil
 // *ecdsa.PublicKey, is refused with an error instead of a panic, by
-// CheckSigner and by Sign (L1).
+// CheckSigner and by Sign.
 func TestCheckSigner_TypedNilAndNilPublicAreErrors(t *testing.T) {
 	t.Parallel()
 	var typedNil *ecdsa.PrivateKey

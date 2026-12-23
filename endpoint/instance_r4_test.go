@@ -9,10 +9,9 @@ import (
 	"testing"
 )
 
-// Issue #589, decisions 592, 594, 595: a new Spec.Instance behind a key the
-// topology keeps gives the endpoint new DataVersion trackers and keeps the
-// key's controller-written state; the same, a nil or an uncomparable
-// Instance keeps the trackers.
+// Issue #589: a new Spec.Instance behind a key the topology keeps gives the
+// endpoint new DataVersion trackers and keeps the key's controller-written
+// state; the same, a nil or an uncomparable Instance keeps the trackers.
 
 const instanceCluster = 0x0404 // FlowMeasurement
 
@@ -68,7 +67,7 @@ func TestNewInstanceRenewsTheTrackers(t *testing.T) {
 			if moved := next.ClusterDataVersion(instanceCluster) != v; moved != tc.renewed {
 				t.Errorf("DataVersion moved %v, want %v", moved, tc.renewed)
 			}
-			// The key's state stays either way (decision 594).
+			// The key's state stays either way.
 			if got := next.NodeLabel(); got != "written" {
 				t.Errorf("NodeLabel %q, want the written one", got)
 			}

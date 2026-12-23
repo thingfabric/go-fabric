@@ -146,9 +146,9 @@ func TestCheckFailsOnAnUnreachableFloor(t *testing.T) {
 }
 
 // TestCheckFailsAStaleFloor: coverage more than staleFloorSlack points
-// above its floor fails and names the floor to raise it to (W6-test-05);
-// within the slack it passes, and so does a measurement within the slack
-// plus the entry's declared spread.
+// above its floor fails and names the floor to raise it to; within the
+// slack it passes, and so does a measurement within the slack plus the
+// entry's declared spread.
 func TestCheckFailsAStaleFloor(t *testing.T) {
 	t.Parallel()
 	res := check(
@@ -169,7 +169,7 @@ func TestCheckFailsAStaleFloor(t *testing.T) {
 // a package that measures anything has gained tested code and needs a real
 // floor, so the check fails and names the floor to set. One that measures
 // 0.0% (only main, as the reference controller) or reports no statements
-// and is marked unmeasurable passes (review II, R2-P1-misc-05).
+// and is marked unmeasurable passes.
 func TestCheckFailsAZeroFloorThatMeasuresCoverage(t *testing.T) {
 	t.Parallel()
 	res := check(
@@ -194,7 +194,7 @@ func TestCheckFailsAZeroFloorThatMeasuresCoverage(t *testing.T) {
 
 // TestCheckHoldsTheUnmeasurableMark: a package marked unmeasurable that
 // starts to measure fails, and so does one that reports no statements
-// without the mark (review II, R2-P1-misc-05).
+// without the mark.
 func TestCheckHoldsTheUnmeasurableMark(t *testing.T) {
 	t.Parallel()
 	res := check(

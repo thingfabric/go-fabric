@@ -262,12 +262,12 @@ func TestTCPSessionBindingParity(t *testing.T) {
 }
 
 // TestRouteBindsTheCarrier: the route names the carrier, not a pointer's
-// identity (#159). A UDP route to the very address of an attached TCP
-// channel is another route and never selects the channel — on an
-// unsecured session, a secure one, or the session a datagram from the
-// socket opens; the session's transport is read off its route; a TCP
-// route of no attached channel, the zero route and a channel that is not
-// TCP are refused; two connections to one address are two routes.
+// identity. A UDP route to the very address of an attached TCP channel
+// is another route and never selects the channel — on an unsecured
+// session, a secure one, or the session a datagram from the socket
+// opens; the session's transport is read off its route; a TCP route of
+// no attached channel, the zero route and a channel that is not TCP are
+// refused; two connections to one address are two routes.
 func TestRouteBindsTheCarrier(t *testing.T) {
 	t.Parallel()
 	t.Run("a UDP route equal in address to a channel's never selects it", func(t *testing.T) {

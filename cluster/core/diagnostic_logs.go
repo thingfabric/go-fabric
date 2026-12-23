@@ -55,7 +55,7 @@ type DiagnosticLogs struct {
 	transfer *logTransfer
 	// closing counts the MatterClose calls that wait for the transfer's
 	// end: a request is answered Busy meanwhile, so no new transfer starts
-	// behind the cancel (review II, R4-conc-4155).
+	// behind the cancel.
 	closing int
 }
 
@@ -410,8 +410,7 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent diaglogsde
 	// The transfer outlives the command; it is bounded by its own idle
 	// timeout (kBdxTimeout, BDXDiagnosticLogsProvider.cpp:36-37) and ended early by MatterClose. Its
 	// cancel is in place from the claim on, so a quiesce at any point after
-	// it reaches the collector's start (review II, R4-conc-4155). It keeps
-	// the request's values rather than entering (concept v15 A15): the
+	// it reaches the collector's start. It keeps the request's values rather than entering: the
 	// transfer runs on the command's session to the requesting peer, and
 	// the opener ([InvokeBDXFromContext]), a module key Enter masks, hands
 	// the session turn on, another.

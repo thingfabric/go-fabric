@@ -516,7 +516,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		// [GeneralDiagnosticsConfig].RebootCount; 0 when persistence is
 		// not wired, as matter.js starts an unset RebootCount at 0 and
 		// counts the later boots (GeneralDiagnosticsServer.ts:159-163 at
-		// effbe2151; W3-clucore-11).
+		// effbe2151).
 		return g.rebootCount, true
 	case gendiagAttrUpTime:
 		return uint64(g.upTime().Seconds()), true
@@ -881,7 +881,7 @@ func (TimeSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, com
 //
 // The description's Reportable returns the attributes that move: UpTime,
 // RebootCount and TotalOperationalHours. BootReason was listed although
-// MatterRead does not serve it (W3-clucore-11).
+// MatterRead does not serve it.
 func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
 	d := g.def().MatterDescribe()
 	d.ID = gendiagClusterID
@@ -1237,7 +1237,7 @@ func (g *GeneralDiagnostics) attachFaults(ctx context.Context, src contract.Faul
 	g.mu.Unlock()
 	// Subscribe, then read: a change before the read is in the read, one
 	// after it signals the worker — read first, a change between the two
-	// would be neither (review II, R2-P1-core-09).
+	// would be neither.
 	w := &faultsWorker{signal: make(chan struct{}, 1), done: make(chan struct{}), exited: make(chan struct{})}
 	off := src.OnMatterValueChanged(w.notify)
 	lists := g.faultListsOf(src.MatterActiveFaults(ctx))

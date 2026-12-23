@@ -47,9 +47,9 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // client option. A command timed-required in the snapshot is a
 // timed invoke even with zero options: matter.js's isBatchable reads the
 // timedRequest Invoke() inferred from the model (ClientInteraction.ts:219,
-// Invoke.ts:140-143) (W4-ctlim-02). TimedOff goes on its own as well: the
-// batch request infers timed from the model again, so the caller's opt-out
-// survives only outside a batch.
+// Invoke.ts:140-143). TimedOff goes on its own as well: the batch request
+// infers timed from the model again, so the caller's opt-out survives only
+// outside a batch.
 func batchable(path im.ConcreteCommandPath, opts InvokeOptions) bool {
 	return path.Endpoint != 0 && !opts.NoBatch && !opts.SuppressResponse && !opts.TimedOff &&
 		!opts.timedFor(im.CommandInvocation{Path: path}) && opts.ExpectedProcessingTime == 0 &&

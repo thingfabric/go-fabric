@@ -14,10 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestSealKeySealsTheNodeStore holds R2-P6-sec-2604 on the daemon:
-// --seal-key file: creates its key file (0600) and the node opens --db
-// sealed — the seal canary is written and sealed; a --dump-surface
-// composition takes no key; a malformed argument or key file is refused.
+// TestSealKeySealsTheNodeStore, on the daemon: --seal-key file: creates
+// its key file (0600) and the node opens --db sealed — the seal canary
+// is written and sealed; a --dump-surface composition takes no key; a
+// malformed argument or key file is refused.
 func TestSealKeySealsTheNodeStore(t *testing.T) {
 	dir := t.TempDir()
 	keyPath := filepath.Join(dir, "seal.key")

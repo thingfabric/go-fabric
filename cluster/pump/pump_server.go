@@ -175,8 +175,7 @@ type Server struct {
 
 	// admitted holds, per mode attribute, the last value the host
 	// reported that the selection admits, served in place of one it does
-	// not (R2-C2-wire-1553); before any, the first value of the enum the
-	// selection admits.
+	// not; before any, the first value of the enum the selection admits.
 	admitted map[datatype.AttributeID]*atomic.Uint32
 	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
 	log *slog.Logger
@@ -218,7 +217,7 @@ func New(cfg Config) (*Server, error) {
 		}
 	}
 	// The event ids first, so ErrUnknownEvent names an unknown event and
-	// nothing else (R2-P6-err-1590).
+	// nothing else.
 	for _, id := range cfg.Events {
 		if pumpdef.Definition.Event(id) == nil {
 			return nil, fmt.Errorf("%w: 0x%02X", ErrUnknownEvent, id)
@@ -307,7 +306,7 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // attribute on the way out: PumpStatus is masked to its defined bits, the
 // nullable ranges are capped, and an OperationMode, ControlMode or their
 // Effective twin the selection does not admit is logged and the last
-// admitted one served instead (R2-C2-wire-1553).
+// admitted one served instead.
 func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
@@ -364,7 +363,7 @@ var modeEnums = map[datatype.AttributeID]*spec.Enum{
 
 // admit is the host's enum value v of attrID when the selection admits
 // it, remembered as the last admitted one; the last admitted one
-// otherwise, with a warning (R2-C2-wire-1553).
+// otherwise, with a warning.
 func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 	last := s.admitted[attrID]
 	if _, err := s.inst.CheckValue(attrID, uint64(v), nil); err == nil {
@@ -378,7 +377,7 @@ func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 }
 
 // signedLimits and unsignedLimits read the fixed limit attributes of
-// Config.Limits, built once rather than on every read (R2-P6-bound-1591).
+// Config.Limits, built once rather than on every read.
 var (
 	signedLimits = map[datatype.AttributeID]func(Limits) *int16{
 		pumpdef.AttrMaxPressure:      func(l Limits) *int16 { return l.MaxPressure },

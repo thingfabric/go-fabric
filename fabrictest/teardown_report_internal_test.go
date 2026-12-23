@@ -41,11 +41,11 @@ func (l *loggingTB) has(part string) bool {
 	return false
 }
 
-// TestTeardownErrorsAreReported (R2-P6-test-2519 a): an error of what the
-// site closes reaches the test's log instead of being dropped. The serve
-// of a controller's socket that ends before the controller stopped it
-// (b) is the controller's own report since the harness builds through
-// controller.New (controller TestServeExitIsLogged).
+// TestTeardownErrorsAreReported: an error of what the site closes reaches
+// the test's log instead of being dropped. The serve of a controller's
+// socket that ends before the controller stopped it (b) is the
+// controller's own report since the harness builds through controller.New
+// (controller TestServeExitIsLogged).
 func TestTeardownErrorsAreReported(t *testing.T) {
 	t.Parallel()
 	tb := &loggingTB{T: t, logged: make(chan struct{}, 1)}

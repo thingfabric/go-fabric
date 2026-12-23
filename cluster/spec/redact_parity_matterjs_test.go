@@ -471,8 +471,7 @@ func TestRedactShapes(t *testing.T) {
 	listField := &spec.Field{Name: "l", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: structField}}
 	// A secret-bearing list or struct whose node is another type than its
 	// model is redacted whole — fail closed, ahead of matter.js, whose
-	// redactValue returns such a value unchanged (review II,
-	// R2-C2-sec-1303, owner decision 525).
+	// redactValue returns such a value unchanged.
 	scalar := encode(t, nil, `5`)
 	key := spec.Node{El: tlv.Element{Tag: tlv.ContextTag(0), Type: tlv.TypeOctetStr1, Octets: []byte{0xAA}}}
 	structAsList := spec.Node{El: tlv.Element{Type: tlv.TypeList, IsContainer: true}, Children: []spec.Node{key}}

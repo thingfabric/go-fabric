@@ -84,14 +84,13 @@ func (l *logSinkW2B10) String() string {
 
 // TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10: a host value
 // whose EncodeTLV leaves one container open in an active subscription's
-// ongoing report panicked in the report goroutine (w2-b2b: the process
-// exited); wave 2's engine backstop then logged it and dropped the report.
-// Since #625 the value is encoded in isolation when the chunker admits
-// it: the report goes out with FAILURE for the path, the backstop is not
-// reached, the node and the subscription live, and the next change
-// reports again once the value encodes. Red before the backstop: the test
-// binary dies; red before #625: the backstop's ERROR is logged and no
-// report goes out.
+// ongoing report panicked in the report goroutine and ended the process;
+// the engine's backstop then logged it and dropped the report. Since #625
+// the value is encoded in isolation when the chunker admits it: the report
+// goes out with FAILURE for the path, the backstop is not reached, the
+// node and the subscription live, and the next change reports again once
+// the value encodes. Red before the backstop: the test binary dies; red
+// before #625: the backstop's ERROR is logged and no report goes out.
 func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

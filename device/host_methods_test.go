@@ -126,13 +126,12 @@ import (
 )
 
 // hostCase is one kit server of the device's defaults and the decision on
-// each of its exported methods (brief CK-2): the ones in its cluster's
-// Host, and covered — the ones Set, Get, MarkChanged, OnWrite,
-// Handle<Command> or Record<Event> reach, a derivation of what Get reads,
-// or the kit's own wiring — and deferred, the host methods whose types
-// live only in the kit's package so far or that the facade does not reach
-// yet. A method in none fails the test:
-// a new kit method is decided before it ships.
+// each of its exported methods: the ones in its cluster's Host, and
+// covered — the ones Set, Get, MarkChanged, OnWrite, Handle<Command> or
+// Record<Event> reach, a derivation of what Get reads, or the kit's own
+// wiring — and deferred, the host methods whose types live only in the
+// kit's package so far or that the facade does not reach yet. A method in
+// none fails the test: a new kit method is decided before it ships.
 type hostCase struct {
 	kit      reflect.Type
 	host     *hostSpec // the cluster's Host; nil without one
@@ -202,8 +201,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_tui.ClusterID):   {kit: kitOf[*thermo.ThermostatUIServer]()},
 	uint32(h_meter.ClusterID): {kit: kitOf[*energy.CommodityMeteringServer](), covered: []string{"MaximumMeteredQuantities", "MeteredQuantity", "MeteredQuantityTimestamp", "SetMaximumMeteredQuantities", "SetMeteredQuantity", "SetMeteredQuantityTimestamp", "SetTariffUnit", "TariffUnit"}},
 	// The camera servers (cluster/camera). HoldUnknownSignals is the kit's
-	// own (decision 744: wrdef.Host stays unchanged), not reached through
-	// the facade yet.
+	// own (wrdef.Host stays unchanged), not reached through the facade yet.
 	uint32(h_wr.ClusterID): {kit: kitOf[*camera.Requestor](), host: hostOf[h_wr.Host](wrapseam.Wrap[h_wr.Server, *h_wr.Server]), covered: []string{"Sessions"}, deferred: []string{"HoldUnknownSignals"}},
 	// The Thread border router (cluster/threadbr): BorderRouter is the
 	// host's own port, the fail-safe methods the node's wiring.
@@ -334,7 +332,7 @@ func kitMethods(kit, host reflect.Type) []string {
 		return nil // the generated server, whose methods are the typed layer's
 	}
 	// SetEndpoint is the bridge's; EmitEvent the typed layer's
-	// Record<Event> (R2-P5-apispec-07).
+	// Record<Event>.
 	skip := map[string]bool{"SetEndpoint": true, "EmitEvent": true}
 	for _, it := range typedLayer {
 		if !kit.Implements(it) {

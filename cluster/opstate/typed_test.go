@@ -112,8 +112,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("state after the Set: %+v", st)
 	}
 	// The setter's OperationalError before mounting has no event log to
-	// record in: the error stands, the event is dropped (review finding
-	// #149).
+	// record in: the error stands, the event is dropped.
 	if evs := rec.all(); len(evs) != 0 {
 		t.Errorf("events after an error before mounting: %+v, want none", evs)
 	}

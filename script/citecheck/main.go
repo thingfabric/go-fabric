@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Package main implements the matter.js citation guard (concept v4 §A.2,
-// `make cite-check`).
+// Package main implements the matter.js citation guard (`make cite-check`).
 //
 // The Go code cites matter.js by file and line — a bare file name, a
 // partial path or a full packages/… path, a colon, a line or a range — and
@@ -26,15 +25,15 @@
 //     name the chip harness commit as well; a sentence naming none is
 //     checked at the pin. A sentence names a commit as `at <sha>` (or `at`
 //     before a backticked sha), as a sha opening a parenthesis, as
-//     "matter.js <sha>" (R2-P6-test-3202), as a sha closing a parenthesis
-//     after a comma or semicolon, as "pin <sha>" or as "HEAD <sha>" (F3 of
-//     the wave-4 read) — every form but `at <sha>` only with a letter in the
-//     sha, since they frame plain numbers too: a sha abbreviated to digits
-//     only is skipped there, and the citation is checked at the pin unless
-//     the sentence names another commit. A bare line part (":12-14") whose
-//     nearest reference before it is a .ts file named without a line, or a
-//     part already bound, is bound to that file and checked as its citation;
-//     it is counted on its own (below).
+//     "matter.js <sha>", as a sha closing a parenthesis after a comma or
+//     semicolon, as "pin <sha>" or as "HEAD <sha>" (F3 of the wave-4 read) —
+//     every form but `at <sha>` only with a letter in the sha, since they
+//     frame plain numbers too: a sha abbreviated to digits only is skipped
+//     there, and the citation is checked at the pin unless the sentence
+//     names another commit. A bare line part (":12-14") whose nearest
+//     reference before it is a .ts file named without a line, or a part
+//     already bound, is bound to that file and checked as its citation; it
+//     is counted on its own (below).
 //  2. Resolve. A packages/… path exactly; a partial path as a unique suffix
 //     of the tree; a bare file name as a unique basename of the tree
 //     (`git ls-tree -r --name-only <sha> -- examples packages support`:
@@ -56,20 +55,20 @@
 //  5. Off the pin. The line citations checked at a matter.js commit other
 //     than the pin are counted per commit in summary.md, and
 //     citecheckOffPinRatchet holds their number, exactly, in both
-//     directions (R2-P6-test-3201, decision 123): each is a citation that
-//     still has to be re-read at the pin. Beside it summary.md counts, and
-//     no ratchet holds, the .ts files named without a line (and those whose
-//     sentence names another matter.js commit), the bound bare parts (with
-//     their commits and hard errors, which are not hard errors of the run),
-//     the bare parts after a citation or after no file, which are not read,
-//     and the chip citations — a chip source named in a Go file with a
-//     sentence that names chip or connectedhomeip beside one, a file of
-//     this repository excepted — whose nearest non-matter.js commit is not
-//     the Makefile's CHIP_TEST_IMAGE_COMMIT.
-//     The bare parts are read once more by paragraph (barecheck.go): each
-//     means the file named last before it and is checked there; one no file
-//     stands before, or whose file or lines do not exist, is counted per Go
-//     file in bare.json, held by citecheckBareRatchet.
+//     directions: each is a citation that still has to be re-read at the
+//     pin. Beside it summary.md counts, and no ratchet holds, the .ts files
+//     named without a line (and those whose sentence names another
+//     matter.js commit), the bound bare parts (with their commits and hard
+//     errors, which are not hard errors of the run), the bare parts after a
+//     citation or after no file, which are not read, and the chip citations
+//     — a chip source named in a Go file with a sentence that names chip or
+//     connectedhomeip beside one, a file of this repository excepted —
+//     whose nearest non-matter.js commit is not the Makefile's
+//     CHIP_TEST_IMAGE_COMMIT. The bare parts are read once more by
+//     paragraph (barecheck.go): each means the file named last before it
+//     and is checked there; one no file stands before, or whose file or
+//     lines do not exist, is counted per Go file in bare.json, held by
+//     citecheckBareRatchet.
 //  6. The third tree, connectedhomeip (chipcheck.go). With -chip (make
 //     passes CHIP_ROOT) every chip citation is resolved in the tree at the
 //     harness commit; one the Go file bound without a chip word of its own
@@ -98,25 +97,24 @@
 //
 // A citation whose sentence names matterjs-server
 // (github.com/matter-js/matterjs-server, the behaviour source of the
-// controller's network topology, brief M9-module §1) is checked against
-// MATTERJS_SERVER_DIR (default ../matterjs-server) instead, at the
-// sentence's `at <sha>` — the first that is a commit of that clone. It has
-// no pin to fall back to: a sentence naming none is the hard error "no
-// matterjs-server commit". The clone is opened on the first such citation;
-// missing, it is exit 2 like a missing matter.js clone. Drift rows of it
-// carry "tree": "matterjs-server".
+// controller's network topology) is checked against MATTERJS_SERVER_DIR
+// (default ../matterjs-server) instead, at the sentence's `at <sha>` — the
+// first that is a commit of that clone. It has no pin to fall back to: a
+// sentence naming none is the hard error "no matterjs-server commit". The
+// clone is opened on the first such citation; missing, it is exit 2 like a
+// missing matter.js clone. Drift rows of it carry "tree":
+// "matterjs-server".
 //
 // # The parity registers
 //
 // The *.md files directly under notes/parity — by_design.md, the findings
 // register, pin-lifts.md — cite matter.js the same way and were read by
-// nothing (review 2026-11 W6-reg-12; review II found 169 lines of
-// by_design.md at the pin before last). Their citations are collected by
-// the same rules, a Markdown paragraph, list item or table row standing
-// for the comment paragraph, and checked hard only: the cited file exists
-// at the commit the sentence is checked at — its own `at <sha>`, else the
-// pin — and has the cited lines. The failures go to registers.json (file,
-// line, citation, the commit, the error), which citecheck_test.go holds at
+// nothing. Their citations are collected by the same rules, a Markdown
+// paragraph, list item or table row standing for the comment paragraph,
+// and checked hard only: the cited file exists at the commit the sentence
+// is checked at — its own `at <sha>`, else the pin — and has the cited
+// lines. The failures go to registers.json (file, line, citation, the
+// commit, the error), which citecheck_test.go holds at
 // citecheckRegisterRatchet, exactly. They do not count as hard errors of
 // the run and are not in summary.md: a register's text is corrected by its
 // owner, not by the commit that touches the code. A citation that resolves
@@ -147,10 +145,10 @@
 // same commit. Neither target is in `make ci` (they need the matter.js
 // clone); the cite-check job in ci.yml runs it on a sparse clone at the pin.
 //
-// -fixes <file> additionally writes the corrections the brief-BD rules
-// derive (a bare or partial path lengthened to its unique suffix; a hard
-// error or a drift moved to the one line its name stands on) and the
-// citations those rules cannot settle, for a scripted rewrite.
+// -fixes <file> additionally writes the corrections the rules of this
+// file derive (a bare or partial path lengthened to its unique suffix; a
+// hard error or a drift moved to the one line its name stands on) and
+// the citations those rules cannot settle, for a scripted rewrite.
 //
 // # Following a lift
 //
@@ -478,9 +476,9 @@ func readHarness(root string) string {
 	return ""
 }
 
-// counted are the references the summary prints but no ratchet holds
-// (decision 123): the .ts files named without a line, the bare line parts
-// and the chip citations.
+// counted are the references the summary prints but no ratchet holds: the
+// .ts files named without a line, the bare line parts and the chip
+// citations.
 type counted struct {
 	fileOnly, fileOnlyOff int
 	bareUnbound           int
@@ -719,8 +717,8 @@ func sortedKeys(m map[string]int) []string {
 	return keys
 }
 
-// writeOffPin writes the line citations checked off the pin, by commit
-// (R2-P6-test-3201): the rows citecheckOffPinRatchet counts.
+// writeOffPin writes the line citations checked off the pin, by commit:
+// the rows citecheckOffPinRatchet counts.
 func writeOffPin(b *strings.Builder, s summary) {
 	fmt.Fprintf(b, "\n## Off the pin, by commit\n\n")
 	fmt.Fprintf(b, "Line citations whose sentence names a matter.js commit other than the pin are checked at that commit; their count is held by `citecheckOffPinRatchet`, exactly. The bound bare parts are counted beside them, not ratcheted.\n\n")
@@ -737,8 +735,8 @@ func writeOffPin(b *strings.Builder, s summary) {
 	}
 }
 
-// writeCounted writes the references counted and printed, not ratcheted
-// (decision 123): .ts files named without a line, bare line parts, chip
+// writeCounted writes the references counted and printed, not
+// ratcheted: .ts files named without a line, bare line parts, chip
 // citations.
 func writeCounted(b *strings.Builder, s summary) {
 	n := s.counted

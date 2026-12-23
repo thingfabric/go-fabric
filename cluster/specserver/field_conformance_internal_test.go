@@ -295,8 +295,7 @@ func TestResponseCheckShapes(t *testing.T) {
 		t.Errorf("an answer: %v", err)
 	}
 	// An absent response is judged as {}: its mandatory Yes is missing
-	// (matter.js ProtocolService.ts:617-618, :711-726 at effbe2151;
-	// F-b25ed960-30).
+	// (matter.js ProtocolService.ts:617-618, :711-726 at effbe2151).
 	if err := inst.checkResponse(2, nil, nil, nil, nil); !isStatus(err, contract.StatusFailure) {
 		t.Errorf("an absent answer: %v, want FAILURE", err)
 	}

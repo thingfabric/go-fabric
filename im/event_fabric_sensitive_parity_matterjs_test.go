@@ -14,7 +14,7 @@ package im
 // :172-219 ("reads fabric-sensitive concrete event owned by the accessing
 // fabric"). matter.js runs both for FabricFiltered true and false;
 // AuthorizeEventReports takes no FabricFiltered input, so the drop is
-// independent of it by construction. Review II, R2-P4-imread-01.
+// independent of it by construction.
 
 import (
 	"context"

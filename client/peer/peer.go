@@ -115,9 +115,9 @@ func (p *Peer) holdBusy(d time.Duration) {
 // the node's: its operational address. A Busy status report
 // arrives before CASE, unauthenticated, so only one received there is the
 // node's and holds the peer (holdBusy); one from another address — a
-// foreign SRV target's (issue 507, review II, R2-P1-net-05), or another
-// address of the node's own host, whose AAAA record any host on the link
-// can announce (review II, R2-P3-ctl-lan-07) — holds only its attempt.
+// foreign SRV target's (issue 507), or another address of the node's own
+// host, whose AAAA record any host on the link can announce — holds only
+// its attempt.
 func (p *Peer) provenAddress(a discovery.Address) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -403,8 +403,8 @@ func (p *Peer) mergeKnown(d Descriptor) {
 // #isSaving, then awaits #updated.emit). A change made after the copy is
 // saved again by the same worker, not by a second one. This module's
 // reasoning, not a matter.js statement: two goroutines could reach the
-// store in either order and the older copy overwrite the newer (review II
-// phase 7 backlog, TestSaveKeepsTheNewestDescriptor).
+// store in either order and the older copy overwrite the newer
+// (TestSaveKeepsTheNewestDescriptor).
 func (p *Peer) changedLocked() {
 	if p.closed {
 		return
@@ -463,8 +463,7 @@ func (p *Peer) save() (again bool) {
 // call adds its session (PeerSet.ts:121-124).
 func (p *Peer) addSession(s *exchange.Session) {
 	// The discovered addresses are read before the lock: the read takes
-	// the discovery cache's lock, and no session read waits behind it
-	// (review II, R2-P6-conc-2112).
+	// the discovery cache's lock, and no session read waits behind it.
 	discovered := p.service.Addresses()
 	at := p.lockAt(s)
 	if p.closed || slices.Contains(p.sessions, s) {
@@ -478,8 +477,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// node opened from another address — carries the operational address
 	// with it: matter.js Peer.ts:161-163 observes
 	// MessageChannel.networkAddressChanged, which the socket swap of
-	// ExchangeManager.ts:478-480 at effbe2151 emits (W4-ctlnet-02;
-	// R2-P6-doc-2906).
+	// ExchangeManager.ts:478-480 at effbe2151 emits.
 	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
@@ -820,7 +818,7 @@ func (p *Peer) SessionParameters() sessionparams.Parameters {
 // CloseSession of a graceful close. Without a cause the sessions stay.
 // Mirrors matter.js Peer.disconnect (Peer.ts:495-518), whose
 // initiateForceClose marks each session lost (NodeSession.ts:450-452 at
-// effbe2151; R2-P6-doc-2906).
+// effbe2151).
 func (p *Peer) Disconnect(ctx context.Context, cause error) {
 	p.stopConnecting(ctx)
 	if cause != nil {
@@ -853,9 +851,9 @@ func (p *Peer) Close(ctx context.Context) {
 	// A CASE session an attempt established after the sweep above (its
 	// handshake returned as the context ended) is owned by nobody — the
 	// closed peer declined to adopt it — so the sweep runs again once the
-	// workers are done (W4-ctlnet-05). matter.js Peer.close has the same
-	// order (Peer.ts:537-556: initiateClose at :547-549 before awaiting
-	// the workers at :551); its single thread narrows the window that Go's
+	// workers are done. matter.js Peer.close has the same order
+	// (Peer.ts:537-556: initiateClose at :547-549 before awaiting the
+	// workers at :551); its single thread narrows the window that Go's
 	// goroutines widen.
 	for _, s := range mgr.SessionsFor(p.address) {
 		mgr.CloseSession(ctx, s)

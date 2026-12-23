@@ -38,16 +38,16 @@ import (
 // hookFailed is the log message of a panicking observer.
 const hookFailed = "matter.controller.client.hook_failed"
 
-// Every observer gets ctx first (concept v15 §D): the context the event
-// arose under, without its cancellation, so an observer may carry the
-// host's values on but is never cut off by an operation that ended. An
-// event of a report — a subscription's or a read's — or of the node's own
-// lifecycle (its connection state, its seeding, a peer's leave) gets the
-// registry's handler base ([interaction.Subscriptions.BaseContext], the
-// controller's [thingfabric.dev/go-fabric/controller.Config].HandlerContext
-// values); an event a host operation caused — a commissioning, a
-// decommission, a Forget, a read the host made — gets that operation's
-// context without its cancellation.
+// Every observer gets ctx first: the context the event arose under, without
+// its cancellation, so an observer may carry the host's values on but is
+// never cut off by an operation that ended. An event of a report — a
+// subscription's or a read's — or of the node's own lifecycle (its
+// connection state, its seeding, a peer's leave) gets the registry's
+// handler base ([interaction.Subscriptions.BaseContext], the controller's
+// [thingfabric.dev/go-fabric/controller.Config].HandlerContext values); an
+// event a host operation caused — a commissioning, a decommission, a
+// Forget, a read the host made — gets that operation's context without its
+// cancellation.
 
 // event is an event's value with the context it is delivered under.
 type event[T any] struct {

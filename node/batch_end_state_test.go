@@ -16,18 +16,17 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestBatchIsJudgedAgainstItsEndState (decision 582, with 567, 575, 580,
-// 581, 584): a Batch refuses an Add or a Replace only when the device
-// still collides once all of the batch's calls ran — its own key or a part
-// key served by another endpoint after the batch — whatever the order of
-// the calls. Owner `owner` serves part `owner/light`; the batch takes a
-// device declaring `owner/light` and, before or after that call, forgets
-// or removes `owner` (no collision left: allowed) or forgets or removes an
-// unrelated `bystander` (the owner keeps serving the key: refused with
-// [node.ErrDuplicateKey], nothing of the refused device served). Both
-// orders end in the same set at the same endpoint numbers. Before, an
-// Add or Replace before the Forget of the owner was refused at the call
-// (fix-g5e.md), the other order allowed.
+// TestBatchIsJudgedAgainstItsEndState: a Batch refuses an Add or a Replace
+// only when the device still collides once all of the batch's calls ran —
+// its own key or a part key served by another endpoint after the batch —
+// whatever the order of the calls. Owner `owner` serves part
+// `owner/light`; the batch takes a device declaring `owner/light` and,
+// before or after that call, forgets or removes `owner` (no collision
+// left: allowed) or forgets or removes an unrelated `bystander` (the owner
+// keeps serving the key: refused with [node.ErrDuplicateKey], nothing of
+// the refused device served). Both orders end in the same set at the same
+// endpoint numbers. Before, an Add or Replace before the Forget of the
+// owner was refused at the call (fix-g5e.md), the other order allowed.
 func TestBatchIsJudgedAgainstItsEndState(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"
@@ -158,12 +157,11 @@ func TestBatchIsJudgedAgainstItsEndState(t *testing.T) {
 	}
 }
 
-// TestBatchHeldTakeFollowsLaterCalls (decision 582): an Add or Replace a
-// batch holds to its end is changed by the batch's later calls of its key
-// as an applied one would be — a Remove or Forget drops it, a Replace
-// takes its place — and a second device declaring a key the held one
-// declares is held behind it, so of the two the earlier call wins once
-// the owner is gone.
+// TestBatchHeldTakeFollowsLaterCalls: an Add or Replace a batch holds to
+// its end is changed by the batch's later calls of its key as an applied
+// one would be — a Remove or Forget drops it, a Replace takes its place —
+// and a second device declaring a key the held one declares is held
+// behind it, so of the two the earlier call wins once the owner is gone.
 func TestBatchHeldTakeFollowsLaterCalls(t *testing.T) {
 	t.Parallel()
 	const partKey = "owner/light"

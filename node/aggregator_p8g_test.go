@@ -13,12 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestRemoveKeepsItsReservationWhenThePriorReadFailsP8G (gate c-B1 of
-// R5-store-5205): a Remove joins its tree with the reservation the key
-// holds; when that read fails, the error comes back and the tree is
-// still reserved, un-joined — a later Forget of the removed key erases
-// its parts' endpoint records. Before, the failed read dropped the whole
-// reservation and the Forget erased the key alone.
+// TestRemoveKeepsItsReservationWhenThePriorReadFailsP8G: a Remove joins
+// its tree with the reservation the key holds; when that read fails, the
+// error comes back and the tree is still reserved, un-joined — a later
+// Forget of the removed key erases its parts' endpoint records. Before,
+// the failed read dropped the whole reservation and the Forget erased
+// the key alone.
 func TestRemoveKeepsItsReservationWhenThePriorReadFailsP8G(t *testing.T) {
 	ctx := t.Context()
 	const partKey = "owner/light"

@@ -427,9 +427,8 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 
 	// The load and the swap hold the command lock: a registration
 	// command served in between would otherwise be overwritten by the
-	// older list (review II, R4-conc-4056). A Start that waited for it
-	// behind another finds the server started and loads nothing (review
-	// II, P10-conc-6101).
+	// older list. A Start that waited for it behind another finds the
+	// server started and loads nothing.
 	s.cmdMu.Lock()
 	s.mu.Lock()
 	started := s.started
@@ -520,8 +519,7 @@ func (s *ICDManagement) saveCounter(ctx context.Context, counter *icd.Counter) e
 
 // coverCounter stores the counter before a Check-In uses it and reports
 // whether every value up to last may be used: the store has them, or a restart
-// skips them, for it starts [icd.BootBump] past the stored value
-// (R2-P2-store-11).
+// skips them, for it starts [icd.BootBump] past the stored value.
 func (s *ICDManagement) coverCounter(ctx context.Context, counter *icd.Counter, last uint32) bool {
 	err := s.saveCounter(ctx, counter)
 	if err == nil {
@@ -795,7 +793,7 @@ func (s *ICDManagement) activeEntered() {
 // begins to send: a stopped server starts none, whether a wake decided before
 // Stop arrives after it or the host stops the node as it hears of the wake.
 // started is read and the pass counted under mu, under which Stop clears it
-// before it waits (review II, R2-C2-conc-1005).
+// before it waits.
 func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 	none := func() {}
 	if !s.cfg.has(icddef.FeatureCheckInProtocolSupport) || !s.sending.CompareAndSwap(false, true) {
@@ -890,7 +888,7 @@ func (s *ICDManagement) stepCounter(counter *icd.Counter, due []icd.CheckInReque
 // ([ICDManagement.coverCounter]); otherwise none goes out, and the steps they
 // took are left unused. Those the wake took no steps for (stepped is false) take
 // them here, once the store has the counter. A failed send is logged, never returned. A stopped
-// server sends nothing more and writes no counter (R2-C2-conc-1005).
+// server sends nothing more and writes no counter.
 func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Context, icd.CheckInRequest) (bool, error), counter *icd.Counter, due []icd.CheckInRequest, stepped bool) {
 	if ctx.Err() != nil {
 		return
@@ -924,8 +922,7 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context, send func(context.Cont
 // MatterDropFabric implements [contract.FabricScopedState]: the registrations
 // of a removed fabric go, with their keys and back-off. The rows went with
 // the fabric, by the store's cascade; the error is a clear of what may be
-// left that the store refused, and nothing in this run tries it again
-// (review II, R2-P6-sup-1025).
+// left that the store refused, and nothing in this run tries it again.
 func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
@@ -1204,8 +1201,7 @@ func (s *ICDManagement) adoptClients(ctx context.Context, fabric datatype.Fabric
 // fabricStillThere refuses a registration whose fabric the node's list does
 // not have: one removed while the command was on its way would leave the
 // registration to the next fabric at its index. Without a list, or with one
-// that cannot be read, it refuses too (review II, R2-P6-store-1010, decision
-// 158).
+// that cannot be read, it refuses too.
 func (s *ICDManagement) fabricStillThere(ctx context.Context, fabric datatype.FabricIndex) error {
 	st := s.cfg.Store
 	if st == nil {
@@ -1282,7 +1278,7 @@ func assertMayModify(ctx context.Context, stored []byte, verificationKey *[]byte
 // secret that lets a Manage caller rewrite another client's registration.
 // Ahead of matter.js, which compares with Bytes.areEqual
 // (IcdManagementServer.ts:761); see notes/parity/by_design.md
-// BD-Matter-ICDVerificationKeyConstantTime (review 2026-11 W2-sec-04).
+// BD-Matter-ICDVerificationKeyConstantTime.
 func verificationKeyMatches(presented, stored []byte) bool {
 	if len(presented) != len(stored) {
 		return false

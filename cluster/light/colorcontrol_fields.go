@@ -32,9 +32,9 @@ func requestOf[T any](fields any, name string) (T, error) {
 }
 
 // fieldMax is the bound of the constraint of field in the request of the
-// command called cmd, read from the generated definition (#176). It
-// panics when the definition carries no such bound: every call names a
-// bounded field ([TestFieldBoundsComeFromTheDefinition]).
+// command called cmd, read from the generated definition. It panics when
+// the definition carries no such bound: every call names a bounded field
+// ([TestFieldBoundsComeFromTheDefinition]).
 func fieldMax(cmd, field string) int64 {
 	fields := ccdef.Definition.CommandByName(cmd).Fields
 	return fields[slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == field })].Constraint.Max.Int

@@ -114,7 +114,7 @@ type ManagementServer struct {
 	uncommitted bool
 
 	// life owns the operations' goroutines: MatterClose cancels the
-	// port's call and waits for it (review #14).
+	// port's call and waits for it.
 	life serverlife.Life
 }
 
@@ -675,5 +675,5 @@ func (s *ManagementServer) MatterDescribe() contract.ClusterDescription {
 	return s.srv.MatterDescribe()
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ tbrm.Host = (*ManagementServer)(nil)

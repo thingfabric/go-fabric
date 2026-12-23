@@ -110,7 +110,7 @@ func (b *browse) start() {
 // was withdrawn or evicted from the cache — with the SRV targets only it
 // asked for, so what a browse holds stays within what the cache holds
 // ([maxCachedRecords]) however many instances a sender names over the
-// browse (review II, R2-P6-bound-2151).
+// browse.
 func (b *browse) follow() {
 	named := make(map[string]bool)
 	for _, r := range b.ptr.records.values() {

@@ -31,15 +31,15 @@ const (
 	classHarness gapClass = "(c) harness"
 	// classOutOfScope: Thread on the device side (no Thread radio); the
 	// reason names the scope decision. Bluetooth and Wi-Fi commissioning
-	// of the node left it with ADR 0031 (milestone 7).
+	// of the node left it with ADR 0031.
 	classOutOfScope gapClass = "(d) out of scope"
 	// classNotPortedYet is no gap class but the page's fifth status beside
-	// passed and the four classes (owner decision 82): a case the module is
-	// unmeasured against that a port or a run can measure now. Either a
-	// matter.js certification case at the snapshot's pin that no registered
-	// Go-TH port has run (matterJSCasesNotRun), or a family case whose fix is
-	// in the tree and whose certification run is pending (an exclude row
-	// with runPendingEvidence). checkNotPortedYet holds both.
+	// passed and the four classes: a case the module is unmeasured against
+	// that a port or a run can measure now. Either a matter.js certification
+	// case at the snapshot's pin that no registered Go-TH port has run
+	// (matterJSCasesNotRun), or a family case whose fix is in the tree and
+	// whose certification run is pending (an exclude row with
+	// runPendingEvidence). checkNotPortedYet holds both.
 	classNotPortedYet gapClass = "not ported yet"
 )
 
@@ -48,12 +48,11 @@ const (
 // pin, checkMatterJSCertCases; the lines below are those of effbe2151) that the
 // Go controller does not run as the DUT, each with its class and reason;
 // the DD onboarding-payload cases and the two of the ICD families, TC-ICDM-6.1
-// and TC-ICDB-1.3, run since phase 29b-1 (gocert_dddut_test.go,
-// gocert_icd_test.go), TC-BR-4 since 29b-2 (gocert_br_test.go). A case the
-// harness
-// image lists in a family gets the reason on its row — a manual one
-// through manualReason, a not-applicable one beside its PICS —; one no
-// family lists is a row of the status page's "Controller role" section.
+// and TC-ICDB-1.3, run (gocert_dddut_test.go, gocert_icd_test.go), TC-BR-4
+// since 29b-2 (gocert_br_test.go). A case the harness image lists in a family
+// gets the reason on its row — a manual one through manualReason, a
+// not-applicable one beside its PICS —; one no family lists is a row of the
+// status page's "Controller role" section.
 var controllerRoleCases = map[string]gap{
 	// TC-TBRM-3.1.test.ts:133-140: chip's network-manager app as the TH.
 	"TBRM/3.1": {class: classNotSupported, reason: "controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-140)"},
@@ -178,8 +177,8 @@ const (
 	variantWiFiSim = "wifi-sim"
 )
 
-// The second compositions of the reference daemon (phase 34), one variant
-// each (daemonVariants): the families of the clusters only they serve run
+// The second compositions of the reference daemon, one variant each
+// (daemonVariants): the families of the clusters only they serve run
 // against them, with PICS generated from them (testdata/pics-<variant>/).
 const (
 	// variantTLS is the daemon with --tls-sim: TlsCertificateManagement
@@ -194,14 +193,13 @@ const (
 	// (FeatureMap 0x0B, examples/reference-bridge/timesync.go), for the
 	// TIMESYNC cases the default composition (UTCTime and Granularity
 	// alone) leaves not applicable. A node-wide feature set, so a variant
-	// and not a second device (plan decision D3).
+	// and not a second device.
 	variantTimeSyncFull = "timesync-full"
 	// variantICD is the daemon with --icd-lit at the cadence the ICDB
 	// cases start chip's lit-icd app with (--icdIdleModeDuration 10
 	// --icdActiveModeDurationMs 10000, e.g. TC_ICDB_1_1.py:21-44 at
-	// 043d5633; notes/reads/2026-12-21-cert-wave-fact.md §b): ICD
-	// Management with CIP, UAT, LIT and DSLS on the root
-	// (examples/reference-bridge/icd.go). ICD is node-wide (D3).
+	// 043d5633): ICD Management with CIP, UAT, LIT and DSLS on the root
+	// (examples/reference-bridge/icd.go). ICD is node-wide.
 	variantICD = "icd"
 	// variantThermostatSchedules is the daemon with
 	// --thermostat-schedules: MatterScheduleConfiguration (TSTAT.S.F07) on
@@ -334,7 +332,7 @@ const (
 	// clusters (examples/reference-bridge/fleet_sensors.go).
 	dtAirQualitySensor = 0x002C
 	// dtElectricalUtilityMeter is the reference daemon's electricity meter
-	// (MeterIdentification, brief F).
+	// (MeterIdentification).
 	dtElectricalUtilityMeter = 0x0511
 	// dtTempControlledCabinet is the reference fridge's cabinet part
 	// (examples/reference-bridge/fleet_appliances.go): TemperatureControl
@@ -418,7 +416,7 @@ const (
 	// its cooking zone with TemperatureControl TemperatureLevel
 	// (TCTL.S.F01) (examples/reference-bridge/fleet_kitchen.go): the
 	// features the default light and cabinet exclude, on a device of their
-	// own (plan decision D3).
+	// own.
 	dtCooktop     = 0x0078
 	dtCookSurface = 0x0077
 	// dtNetworkInfrastructureManager is the reference daemon's network
@@ -507,11 +505,11 @@ var chipFamilies = []family{
 		// CGEN a second time, against the daemon with --tc-required
 		// (GeneralCommissioning's TermsAndConditions feature, CGEN.S.F00=1,
 		// register row BD-chip-GeneralCommissioning-TermsAndConditions):
-		// phase 38. The default run above keeps the certified composition
-		// (no TC). The commissioned snapshots acknowledge the terms as a
-		// TC-aware commissioner does (tcCommissioningArgs), so 2.1, 2.2 and
-		// 2.4 run on them. TC-CGEN-2.5 to 2.11 commission the factory-fresh
-		// daemon themselves, as connectedhomeip's CI runs them against its
+		// The default run above keeps the certified composition (no TC). The
+		// commissioned snapshots acknowledge the terms as a TC-aware
+		// commissioner does (tcCommissioningArgs), so 2.1, 2.2 and 2.4 run on
+		// them. TC-CGEN-2.5 to 2.11 commission the factory-fresh daemon
+		// themselves, as connectedhomeip's CI runs them against its
 		// terms-and-conditions app (factory-reset: true,
 		// --in-test-commissioning-method on-network): their PIXITs
 		// (FailsafeExpiryLengthSeconds 900, TCRevision 1,
@@ -568,12 +566,11 @@ var chipFamilies = []family{
 	{
 		// CNET a second time, against the daemon with --wifi-sim
 		// (NetworkCommissioning with the Wi-Fi feature, CNET.S.F00=1, over
-		// the simulated driver, examples/reference-bridge/wifisim.go):
-		// brief BB item 4. The default run above keeps the certified
-		// composition (Ethernet). The commissioned snapshots carry the
-		// Wi-Fi network a TH commissioning over BLE-Wi-Fi would have
-		// configured (provisionWiFiNetwork), and the Python cases get it as
-		// --wifi-ssid / --wifi-passphrase.
+		// the simulated driver, examples/reference-bridge/wifisim.go). The
+		// default run above keeps the certified composition (Ethernet). The
+		// commissioned snapshots carry the Wi-Fi network a TH commissioning
+		// over BLE-Wi-Fi would have configured (provisionWiFiNetwork), and the
+		// Python cases get it as --wifi-ssid / --wifi-passphrase.
 		name: "CNETWIFI", cases: "CNET", variant: variantWiFiSim,
 		exclude: map[string]gap{
 			// The harness starts each case's daemon from the commissioned
@@ -589,7 +586,7 @@ var chipFamilies = []family{
 			"4.29": {classNotSupported, "TC-CNET-4.29 verifies ConnectNetwork with per-device credentials; no PDC, the case skips itself", true},
 			// 4.11.provisional is the Python TC-CNET-4.11 under its chip
 			// 043d5633 name; the YAML 4.11 beside it needs the second access
-			// point as well (Fable read 2026-12-21).
+			// point as well.
 			"4.11":             {classHarness, "TC-CNET-4.11 at chip 043d5633 is Test_TC_CNET_4_11.yaml (PICS CNET.S.F00, lines 23-24; listed manual in src/app/tests/suites/manualTests.json:70; there until the Python test can take its place, lines 15-17). It moves the DUT to a second real access point (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, lines 32-40): ConnectNetwork to it must succeed (step 7, lines 163-182) and Networks must show it Connected (steps 9, 19, 22, lines 199-213, 373-387, 411-423), with the TH host's own Wi-Fi switched by operator prompt (steps 8, 12 & 13, 18, lines 184-197, 246-272, 358-371); the simulated driver has no second network and the harness host no Wi-Fi to switch. The Python case of chip 6170af84 is 4.11.provisional", false},
 			"4.11.provisional": {classHarness, "TC-CNET-4.11.provisional moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11_provisional.py:1118-1134 at 043d5633, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch", false},
 		},
@@ -732,11 +729,10 @@ var chipFamilies = []family{
 	// against --timesync-full (TZ, NTPC, TSC; NTPS is not declared: the
 	// daemon runs no NTP server). Every case hard-codes endpoint 0, and no
 	// case uses a time source other than the TH's own clock
-	// (notes/reads/2026-12-21-cert-wave-fact.md §b: TC_TIMESYNC_2_2.py
-	// :62-63, TC_TIMESYNC_2_4.py:76-77 at 043d5633). TC_TIMESYNC_2_1.py:162 calls
-	// abs() with two arguments, a TypeError if reached; it is reached only
-	// with UTCTime set and a non-empty DSTOffset list (:153-165), and the
-	// commissioned daemon starts with no stored DSTOffset
+	// (TC_TIMESYNC_2_2.py :62-63, TC_TIMESYNC_2_4.py:76-77 at 043d5633).
+	// TC_TIMESYNC_2_1.py:162 calls abs() with two arguments, a TypeError if
+	// reached; it is reached only with UTCTime set and a non-empty DSTOffset list
+	// (:153-165), and the commissioned daemon starts with no stored DSTOffset
 	// (cluster/core/time_synchronization_features.go:200-202) — if the run
 	// shows that branch reached, 2.1 is a (c) harness row citing :162.
 	{name: "TIMESYNC"},
@@ -766,14 +762,14 @@ var chipFamilies = []family{
 	},
 	// ICDM and ICDB: against the --icd-lit daemon (variantICD) at the
 	// cadence of the cases' lit-icd app (idle 10 s, active 10 000 ms). Read
-	// from the cases (notes/reads/2026-12-21-cert-wave-fact.md §b at chip
-	// 043d5633): the TestEventTrigger cases (ICDM/3.1, ICDB/1.2, 3.1, 3.2)
-	// take chip's enable key, which every family daemon is started with
-	// (chipTestEnableKey, the cases' --enable-key 000102…0f); the power
-	// cycles of ICDM/3.2 step 2c and ICDM/3.4 step 2a do nothing under
-	// PICS_SDK_CI_ONLY (TC_ICDM_3_2.py:189, :240-245; TC_ICDM_3_4.py:95,
-	// :114-118), which ci-pics-values sets; ICDM/5.1, ICDB/3.1 and 3.2
-	// browse the operational DNS-SD TXT key ICD, which the node publishes
+	// from the cases at chip 043d5633: the TestEventTrigger cases
+	// (ICDM/3.1, ICDB/1.2, 3.1, 3.2) take chip's enable key, which every
+	// family daemon is started with (chipTestEnableKey, the cases'
+	// --enable-key 000102…0f); the power cycles of ICDM/3.2 step 2c and
+	// ICDM/3.4 step 2a do nothing under PICS_SDK_CI_ONLY
+	// (TC_ICDM_3_2.py:189, :240-245; TC_ICDM_3_4.py:95, :114-118), which
+	// ci-pics-values sets; ICDM/5.1, ICDB/3.1 and 3.2 browse the
+	// operational DNS-SD TXT key ICD, which the node publishes
 	// (mdns/service.go ICD); ICDB/2.3, 2.4 and 2.5 commission a second
 	// fabric themselves through an ECM window. No case uses an app-pipe.
 	{name: "ICDM", variant: variantICD},
@@ -789,9 +785,9 @@ var chipFamilies = []family{
 	// arguments name them (otaPlumbing), with the case's own --timeout as
 	// budget, and stops the provider and collects its logs after each
 	// (otaCaseTimeout, otaCleanupCommand, otaProviderLogsScript). The
-	// requestor is mounted on the root (brief N); the BDX cases at 043d5633
-	// are YAML with every step disabled (Test_TC_BDX_*.yaml), manual in
-	// the descriptor.
+	// requestor is mounted on the root; the BDX cases at 043d5633 are YAML
+	// with every step disabled (Test_TC_BDX_*.yaml), manual in the
+	// descriptor.
 	//
 	// At chip 043d5633 TC_SU_2_7.py is gone, merged into TC_SU_2_2.py:
 	// SU/2.2 grows from 7 steps to 11 (TC_SU_2_2.py:143-200), takes about
@@ -809,15 +805,13 @@ var chipFamilies = []family{
 	// cases decided …") and in by_design.md.
 	{
 		name: "SU",
-		// TC-SU-2.2 and 2.5 run without an exclude since the owner's
-		// decisions of the certification wave (W1b, plan
-		// notes/briefs/certification-wave-2026-12.md "Owner-Entscheidungen"):
-		// on 2.2 the requestor follows the specification — the BDX idle
-		// timeout no shorter than five minutes and the TimeOut reason
-		// (Core §11.20.3.5, ADR 0037, U0(f)) —, on 2.5 it does not apply the
-		// image of a failed ApplyUpdateRequest and downloads anew, chip's
-		// behaviour, which the case waits for (TC_SU_2_5.py:512-539 at
-		// 043d5633; owner option (c)). The family run measures both.
+		// TC-SU-2.2 and 2.5 run without an exclude: on 2.2 the requestor
+		// follows the specification — the BDX idle timeout no shorter than five
+		// minutes and the TimeOut reason (Core §11.20.3.5, ADR 0037, U0(f)) —,
+		// on 2.5 it does not apply the image of a failed ApplyUpdateRequest and
+		// downloads anew, chip's behaviour, which the case waits for
+		// (TC_SU_2_5.py:512-539 at 043d5633; owner option (c)). The family run
+		// measures both.
 		edits: map[string][]edit{
 			// Step 3 guards the 180 s DelayedActionTime on the UpdateState
 			// subscription and then waits for Downloading on the same
@@ -860,14 +854,14 @@ var chipFamilies = []family{
 	{name: "DGSW"},
 	{name: "DGETH"},
 	// WiFiNetworkDiagnostics on the root, from the daemon's simulated Wi-Fi
-	// link (--wifi, examples/reference-bridge/wifi.go; brief AM), which the
-	// suite starts every daemon with (startBridgeWith). TC-DGWIFI-2.2 is a
-	// Python case since chip 043d5633 (TC_DGWIFI_2_2.py, the manual YAML
-	// before it); its event steps 3-5 are gated on DGWIFI.S.E00-E02, which
-	// the daemon declares false, so they skip. 3.2 is the DUT-as-client
-	// case (DGWIFI.C, false in testdata/reference-bridge.pics).
+	// link (--wifi, examples/reference-bridge/wifi.go), which the suite
+	// starts every daemon with (startBridgeWith). TC-DGWIFI-2.2 is a Python
+	// case since chip 043d5633 (TC_DGWIFI_2_2.py, the manual YAML before
+	// it); its event steps 3-5 are gated on DGWIFI.S.E00-E02, which the
+	// daemon declares false, so they skip. 3.2 is the DUT-as-client case
+	// (DGWIFI.C, false in testdata/reference-bridge.pics).
 	{name: "DGWIFI"},
-	// The node clusters of brief J. Actions is on the Aggregator
+	// The node clusters. Actions is on the Aggregator
 	// (examples/reference-bridge/fleet_node.go); every step of
 	// Test_TC_ACT_2_1/2_2/3_2.yaml is manual (`disabled: true`) at
 	// 043d5633. PowerSourceConfiguration is on the root, where
@@ -1083,7 +1077,7 @@ var chipFamilies = []family{
 	// PICS_USER_PROMPT and PRS.M.PressureChange, both 0 in ci-pics-values,
 	// so an unattended run reads the range attributes only
 	// (Test_TC_ILL_2_2.yaml:55-66, :79; Test_TC_PRS_2_2.yaml:47, :66 at
-	// 043d5633; notes/reads/2026-12-21-cert-wave-fact.md §b).
+	// 043d5633).
 	{name: "ILL", deviceType: dtLightSensor},
 	{name: "PRS", deviceType: dtPressureSensor},
 	// ACS: AmbientContextSensing on the hall occupancy sensor, a host
@@ -1092,9 +1086,8 @@ var chipFamilies = []family{
 	// simulate_ambientsensing:True (TC_ACS_2_1.py:20-35, :76 at 043d5633),
 	// and the runner passes every case the daemon's --app-pipe. The pipe
 	// commands are TC_ACS_2_1.py:108-112 and :126-130 and
-	// TC_ACS_3_3.py:501-505 (notes/reads/2026-12-21-cert-wave-fact.md §b).
-	// ci-pics-values has no ACS line at all; the cases' ACS.S comes from
-	// the device's generated slice.
+	// TC_ACS_3_3.py:501-505. ci-pics-values has no ACS line at all; the
+	// cases' ACS.S comes from the device's generated slice.
 	{
 		name: "ACS", deviceType: dtOccupancySensor,
 		exclude: map[string]gap{
@@ -1335,13 +1328,12 @@ var chipFamilies = []family{
 	{name: "WAKEONLAN", deviceType: dtCastingVideoPlayer},
 	// MESS: Messages (cluster/core) on the video player, after the
 	// tv-app's endpoint 1 (tv-app.matter:4440-4457; TC_MESS_1_1.py CI
-	// arguments: app ${TV_APP}, --endpoint 1). On the default composition
-	// since the certification wave: every suite daemon runs --media with
-	// --media-messages (bridge_test.go startBridgeWith), because chip's
-	// TC-IDM-10.5 at 043d5633 judges a device type's revision term against
-	// the endpoint's declared revision (matter/testing/conformance.py
-	// :329-336, device_conformance_tests.py:421-424;
-	// notes/reads/2026-12-21-cert-wave-fact.md §d).
+	// arguments: app ${TV_APP}, --endpoint 1). On the default composition:
+	// every suite daemon runs --media with --media-messages (bridge_test.go
+	// startBridgeWith), because chip's TC-IDM-10.5 at 043d5633 judges a
+	// device type's revision term against the endpoint's declared revision
+	// (matter/testing/conformance.py :329-336,
+	// device_conformance_tests.py:421-424).
 	{
 		name: "MESS", deviceType: dtCastingVideoPlayer,
 		exclude: map[string]gap{
@@ -1349,7 +1341,7 @@ var chipFamilies = []family{
 		},
 	},
 
-	// --- The second compositions (phase 34) ---------------------------------
+	// --- The second compositions ---------------------------------
 	//
 	// TLSCERT and TLSCLIENT: the root's TlsCertificateManagement and
 	// TlsClientManagement (node.Config.TLS) of the --tls-sim daemon
@@ -1390,10 +1382,10 @@ var chipFamilies = []family{
 		},
 		// The --camera-sim camera has no media stack. Measured in run
 		// 45361353348: these cases waited for the DUT's Answer to a
-		// ProvideOffer until the 90 s body timeout. Since decision 652 the sim
-		// sends a synthetic Answer (AVSM 2.16 and 2.17 pass, run 45371120681);
-		// these three then wait for the DUT's ICE candidates and media, which
-		// the sim cannot produce — inferred from the case lines, not run.
+		// ProvideOffer until the 90 s body timeout. The sim sends a synthetic
+		// Answer (AVSM 2.16 and 2.17 pass, run 45371120681); these three then
+		// wait for the DUT's ICE candidates and media, which the sim cannot
+		// produce — inferred from the case lines, not run.
 		exclude: map[string]gap{
 			"2.22": {classHarness, "TC-WEBRTCP-2.22 step 2 waits for the DUT's Answer to its ProvideOffer, then its ICE candidates and a connected peer (TC_WEBRTCP_2_22.py:143, :161, :167 at 043d5633); the --camera-sim camera answers ProvideOfferResponse and has no media stack to make an answer from (examples/reference-bridge/camera.go ProvideOffer), where chip's camera-app takes it from libdatachannel (webrtc-provider-manager.cpp:605-609, :1267-1299). The case's PICS (:76-84) omit the Answer code its sibling 2.17 gates on (WEBRTCR.C.C01.Tx, TC_WEBRTCP_2_17.py:82), which this DUT declares false; the body times out after 90 s", false},
 			"2.23": {classHarness, "TC-WEBRTCP-2.23 step 3 waits for the DUT's Answer, its ICE candidates and a connected peer (TC_WEBRTCP_2_23.py:190, :208, :214 at 043d5633); the --camera-sim camera has no media stack to answer from (see 2.22), and the case's PICS (:78-86) omit the Answer code 2.17 gates on", false},

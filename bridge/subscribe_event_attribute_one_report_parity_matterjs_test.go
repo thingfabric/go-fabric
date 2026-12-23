@@ -10,7 +10,7 @@ package bridge
 // in one pass and calls #sendUpdateMessage once) and :898-925, :964-974
 // (#iterateDataUpdate yields the attributes, then the events, into one
 // DataReport). matter.js has no test for it at that commit; this one is
-// the module's own (review II, W2-conc-04).
+// the module's own.
 
 import (
 	"context"

@@ -145,7 +145,7 @@ func TestOTATestNet(t *testing.T) {
 	// (DclOtaUpdateService.ts:756-761 at effbe2151).
 	test.json("/dcl/model/versions/65521/32768/3", 200, map[string]any{"modelVersion": versionRecord(4, "https://x", "1", "", 0)})
 	// With the production ledger failing as well, the check is a failure,
-	// not "no update" (review #6).
+	// not "no update".
 	if u, err := o.CheckForUpdate(context.Background(), 0xFFF1, 0x8000, 1); err == nil || errors.Is(err, ErrNotFound) {
 		t.Fatalf("a mismatching record: %+v, %v; want a failure", u, err)
 	}
@@ -230,7 +230,6 @@ func TestOTADownload(t *testing.T) {
 // TestOTADownloadBoundedByTheAnnouncedSize pins that Download copies at
 // most OTAFileSize bytes: an OTA host that answers more than the ledger
 // announced gets an OTAError, and an answer of the announced size passes.
-// W4-ctlint-02.
 func TestOTADownloadBoundedByTheAnnouncedSize(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -250,11 +249,11 @@ func TestOTADownloadBoundedByTheAnnouncedSize(t *testing.T) {
 	}
 }
 
-// TestOTADownloadBoundedByMaxImageSize (R2-P0-bound-C01): the announced
-// size is the vendor's statement and does not raise the bound. A record
-// that announces more than MaxImageSize is refused before the request; an
-// answer without an announced size is cut at the bound; an image of exactly
-// the bound passes; and the default holds when the host sets none.
+// TestOTADownloadBoundedByMaxImageSize: the announced size is the vendor's
+// statement and does not raise the bound. A record that announces more than
+// MaxImageSize is refused before the request; an answer without an
+// announced size is cut at the bound; an image of exactly the bound passes;
+// and the default holds when the host sets none.
 func TestOTADownloadBoundedByMaxImageSize(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -312,7 +311,7 @@ func TestOTADownloadBoundedByMaxImageSize(t *testing.T) {
 	}
 }
 
-// TestOTAVersionWithoutMaximum (W4-ctlint-06): a ledger record without
+// TestOTAVersionWithoutMaximum: a ledger record without
 // maxApplicableSoftwareVersion has no upper bound — matter.js checks the
 // maximum only when it is defined (DclOtaUpdateService.ts:832-837); a
 // stated maximum still applies.
@@ -338,9 +337,9 @@ func TestOTAVersionWithoutMaximum(t *testing.T) {
 	t.Fatal("a stated maximum of 1 applied to version 2")
 }
 
-// TestOTADownloadBoundAtMaxInt64 (review II, R2-P0-rv-C04): a bound at the
-// top of int64 — a host's "no bound" — downloads an image whole, announced
-// or not; the probe byte past the limit must not wrap the limit negative.
+// TestOTADownloadBoundAtMaxInt64: a bound at the top of int64 — a host's
+// "no bound" — downloads an image whole, announced or not; the probe byte
+// past the limit must not wrap the limit negative.
 func TestOTADownloadBoundAtMaxInt64(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -356,10 +355,10 @@ func TestOTADownloadBoundAtMaxInt64(t *testing.T) {
 	}
 }
 
-// TestOTADownloadLongerThanAnnounced (review II, R2-P0-rv-C05): an answer
-// longer than the record announced is cut, and the refusal is the size
-// bound's — it wraps ErrOTAImageTooLarge and names the announced size and
-// the bound, as ErrOTAImageTooLarge's doc and the controller page say.
+// TestOTADownloadLongerThanAnnounced: an answer longer than the record
+// announced is cut, and the refusal is the size bound's — it wraps
+// ErrOTAImageTooLarge and names the announced size and the bound, as
+// ErrOTAImageTooLarge's doc and the controller page say.
 func TestOTADownloadLongerThanAnnounced(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)

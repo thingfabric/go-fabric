@@ -23,9 +23,9 @@ func (heldChanger) ChangeToMode(context.Context, uint8) (Status, string, error) 
 }
 
 // TestStoreReadsTheServersValues: the generated store beside the server
-// (decision 154) reads SupportedModes and CurrentMode as the server
-// serves them — the peers a request or response check resolves — and
-// nothing else; a write changes nothing the server holds.
+// reads SupportedModes and CurrentMode as the server serves them — the
+// peers a request or response check resolves — and nothing else; a
+// write changes nothing the server holds.
 func TestStoreReadsTheServersValues(t *testing.T) {
 	s, err := NewLaundryWasherMode(Config{Changer: heldChanger{}, SupportedModes: []ModeOption{
 		{Label: "Normal", Mode: 0, Tags: []ModeTag{{Value: LaundryTagNormal}}},

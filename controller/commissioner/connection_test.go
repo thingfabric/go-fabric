@@ -202,8 +202,7 @@ func TestConnectionStaggerAndWinner(t *testing.T) {
 // starts while the holding attempt runs on, so a responder that answers
 // PBKDFParamResponse and never Pake2 does not hold the device's other
 // addresses for the whole budget (the module's bound, ahead of matter.js,
-// whose hold has none: review II, R2-P6-fsm-1806). A late success after
-// the winner is closed (:138-159).
+// whose hold has none). A late success after the winner is closed (:138-159).
 func TestConnectionHoldingResponder(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -232,9 +231,8 @@ func TestConnectionHoldingResponder(t *testing.T) {
 // TestConnectionPasscodeMismatchEndsTheAddress: a wrong passcode ends that
 // address only — the device's next address is tried, and the mismatch is
 // the result only when no address is left (connectedhomeip's rule, ahead
-// of matter.js, which drops the device: review II, R2-P6-fsm-1806). A
-// responder at one address of the device — a spoofed one — therefore no
-// longer decides for the device.
+// of matter.js, which drops the device). A responder at one address of the
+// device — a spoofed one — therefore no longer decides for the device.
 func TestConnectionPasscodeMismatchEndsTheAddress(t *testing.T) {
 	t.Parallel()
 	t.Run("the device's next address wins", func(t *testing.T) {
@@ -279,13 +277,13 @@ func TestConnectionPasscodeMismatchEndsTheAddress(t *testing.T) {
 	})
 }
 
-// TestConnectionLosingGiveUpHoldsTheRun (review II, R2-P3-rr-ctl-05): a
-// session established after the run was decided — here by the budget —
-// is given up (connectionConfig.giveUp, the commissioner's disarm), and a
-// run without a winner returns only once the give-up has returned, so
-// its devices are free when Commission returns. (The test's other half,
-// the next address launched beside the give-up, needed a device dropped
-// for a wrong passcode; no device is dropped since R2-P6-fsm-1806.)
+// TestConnectionLosingGiveUpHoldsTheRun: a session established after the
+// run was decided — here by the budget — is given up
+// (connectionConfig.giveUp, the commissioner's disarm), and a run without
+// a winner returns only once the give-up has returned, so its devices are
+// free when Commission returns. (The test's other half, the next address
+// launched beside the give-up, needed a device dropped for a wrong
+// passcode; no device is dropped.)
 func TestConnectionLosingGiveUpHoldsTheRun(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -135,8 +135,8 @@ func (m *Manager) bind(r route.Route) (Channel, error) {
 // stillBound reports, with m.mu held, whether ch — the channel [Manager.bind]
 // returned for r — is still attached: a channel that closed between the
 // bind and the registration has had its sessions evicted already, and a
-// session registered on it then would never be (review of PR A, F1). A
-// session without a channel is always bound.
+// session registered on it then would never be. A session without a channel
+// is always bound.
 func (m *Manager) stillBound(r route.Route, ch Channel) error {
 	if ch == nil || m.channels[r] == ch {
 		return nil

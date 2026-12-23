@@ -83,9 +83,8 @@ var (
 // Interaction Model status code, typed once as [contract.Status]: a
 // generated field of it (Groups' AddGroupResponse.Status, Thermostat's
 // AtomicResponse.StatusCode, ...) is a contract.Status and names this
-// descriptor (WC-C6-GEN-1). script/clustergen's
-// TestStatusDefIsTheSnapshotStatus holds it to parity/schema.json, value
-// for value and in its order.
+// descriptor. script/clustergen's TestStatusDefIsTheSnapshotStatus holds
+// it to parity/schema.json, value for value and in its order.
 var StatusDef = &Enum{Name: "status", Bits: 8, Values: []EnumValue{
 	{Value: uint64(contract.StatusSuccess), Name: "Success"},
 	{Value: uint64(contract.StatusFailure), Name: "Failure"},

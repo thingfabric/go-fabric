@@ -19,8 +19,7 @@ import (
 // endpoint is ErrNotMounted and emits nothing — never on endpoint 0; after
 // SetEndpoint it emits on that endpoint, and the generated typed
 // Record<Event> goes the same way; an event outside EventList stays
-// ErrNotEmitted; after the emitter is withdrawn it is ErrNotMounted again
-// (R2-P5-apispec-07, coordinator round 2 Q5).
+// ErrNotEmitted; after the emitter is withdrawn it is ErrNotMounted again.
 func TestEmitEventNeedsTheEndpoint(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)}, specserver.Config{})
@@ -60,8 +59,7 @@ func TestEmitEventNeedsTheEndpoint(t *testing.T) {
 	if err := srv.EmitEvent(context.Background(), bsdef.EventStateChange, bsdef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent after the emitter was withdrawn: %v, want ErrNotMounted", err)
 	} else if !strings.Contains(err.Error(), "no event emitter") {
-		// The text names this cause too, not only the unknown endpoint
-		// (review II, phase 5b).
+		// The text names this cause too, not only the unknown endpoint.
 		t.Errorf("EmitEvent after the emitter was withdrawn: %q does not name the missing emitter", err)
 	}
 	if err := held.Emit(context.Background(), 4, bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil {

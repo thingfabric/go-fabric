@@ -25,9 +25,8 @@ type ifaceSrv struct {
 	meta any
 }
 
-// TestComparableValueJudgesTheValue (review II, R4-api-4703, R4-api-4753,
-// the Fable diff read's B1): the predicates judge the value, so a value
-// of a comparable type whose interface field holds a slice is never
+// TestComparableValueJudgesTheValue: the predicates judge the value, so a
+// value of a comparable type whose interface field holds a slice is never
 // compared with == — no panic in sameEndpoint, sameInstance or a
 // persister's map key — while one holding a comparable value still is.
 func TestComparableValueJudgesTheValue(t *testing.T) {

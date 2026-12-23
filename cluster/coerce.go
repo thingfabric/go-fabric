@@ -64,8 +64,8 @@ func wholeFloat(f float64) (int64, bool) {
 // AsUint8 coerces a decoded write value (uint64/int64/native ints/a
 // whole float) to uint8 — the Go type cluster servers store for enum8 /
 // uint8 attributes such as Thermostat.SystemMode or WindowCovering modes.
-// A value outside 0..255 is refused (false), not wrapped (review II,
-// R2-P6-api-1310: 258 used to read as 2).
+// A value outside 0..255 is refused (false), not wrapped (258 used to
+// read as 2).
 func AsUint8(v any) (uint8, bool) {
 	n, ok := writeInt(v)
 	if !ok || n < 0 || n > math.MaxUint8 {
@@ -77,8 +77,7 @@ func AsUint8(v any) (uint8, bool) {
 // AsInt16 coerces a decoded write value to int16 — the Go type cluster
 // servers store for signed 16-bit attributes such as Thermostat
 // setpoints (centi-degrees Celsius). A value outside int16 is refused
-// (false), not wrapped (review II, R2-P6-api-1310: 65541 used to read as
-// 5).
+// (false), not wrapped (65541 used to read as 5).
 func AsInt16(v any) (int16, bool) {
 	n, ok := writeInt(v)
 	if !ok || n < math.MinInt16 || n > math.MaxInt16 {

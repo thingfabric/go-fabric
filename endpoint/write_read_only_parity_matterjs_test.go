@@ -95,7 +95,7 @@ func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, pri
 // → UnsupportedWrite, WriteHandler.cpp:793 the write privilege, WriteHandler.cpp:800-801 timed, WriteHandler.cpp:807-811 the
 // fabric-scoped list, WriteHandler.cpp:817-825 the DataVersion. So a subject that may view
 // the cluster learns UNSUPPORTED_WRITE whatever else is wrong with its
-// write, in every cluster — review II, W3-clugen-05.
+// write, in every cluster.
 func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 	t.Parallel()
 	attributes := []struct {

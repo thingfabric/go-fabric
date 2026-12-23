@@ -32,10 +32,10 @@ import (
 // through. [*Server] implements all four.
 //
 // SetAttributes, RestoreAttributes and EmitEvent are host calls that
-// change module state (concept v15 class A): ctx is the host's, first,
-// and an implementation enters it as every such call does
-// (internal/hostcall.Enter) — cancel-free, every module request value
-// masked — before any of its work sees it. None of them is abortable.
+// change module state: ctx is the host's, first, and an implementation
+// enters it as every such call does (internal/hostcall.Enter) —
+// cancel-free, every module request value masked — before any of its
+// work sees it. None of them is abortable.
 type (
 	// AttributeSetter is a server the host sets attributes of, all or
 	// nothing ([Server.SetAttributes]): the attributes a [Patch] — the
@@ -110,9 +110,9 @@ type Patch interface {
 // SetAttributes sets them; [ErrNotSettable] for a server that is no
 // [AttributeSetter]. ctx is the host's, entered here
 // (internal/hostcall.Enter) before srv sees it, so an [AttributeSetter]
-// that is no [*Server] — a self-held server — receives it masked too
-// (owner decision K1); one that tells a command's change by the context the
-// command handed the host still can (internal/hostcall.EnterSet).
+// that is no [*Server] — a self-held server — receives it masked too; one
+// that tells a command's change by the context the command handed the host
+// still can (internal/hostcall.EnterSet).
 func SetPatch(ctx context.Context, srv contract.ClusterServer, patch Patch) error {
 	setter, ok := srv.(AttributeSetter)
 	if !ok {
@@ -125,8 +125,7 @@ func SetPatch(ctx context.Context, srv contract.ClusterServer, patch Patch) erro
 // ([Server.EmitEvent]); [ErrNoEvents] for a server that is none. It is the
 // route of the generated typed server's Record<Event>. ctx is the host's,
 // entered here (internal/hostcall.Enter) before srv sees it, so an
-// [EventEmitting] that is no [*Server] receives it masked too (owner
-// decision K1).
+// [EventEmitting] that is no [*Server] receives it masked too.
 func EmitEvent(ctx context.Context, srv contract.ClusterServer, eventID datatype.EventID, data any) error {
 	em, ok := srv.(EventEmitting)
 	if !ok {
@@ -162,9 +161,9 @@ func RestorePatch(ctx context.Context, srv contract.ClusterServer, patch Patch) 
 // [Source] answers at the read, as MatterRead asks it.
 //
 // The read reaches the [Source] — a provider the host may answer with I/O
-// — so it takes the caller's ctx, first, with its cancellation (concept
-// v15 §E, decision A12): the Source reads under it, with the internal
-// subject in place of any accessing one.
+// — so it takes the caller's ctx, first, with its cancellation: the
+// Source reads under it, with the internal subject in place of any
+// accessing one.
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader

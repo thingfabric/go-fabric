@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestEmitEventOnTheMountedEndpoint (R2-P5-apispec-07): EmitEvent — the
-// typed Record<Event> — answers ErrNotMounted until the bridge gives the
-// server its emitter and endpoint, then emits there.
+// TestEmitEventOnTheMountedEndpoint: EmitEvent — the typed Record<Event>
+// — answers ErrNotMounted until the bridge gives the server its emitter
+// and endpoint, then emits there.
 func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}}))
@@ -37,8 +37,8 @@ func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	}
 }
 
-// TestDefaultOpenLevelVetoHearsAChangeOnly (R2-P5-apispec-02): the held
-// DefaultOpenLevel reaches no veto, a change does and is refused.
+// TestDefaultOpenLevelVetoHearsAChangeOnly: the held DefaultOpenLevel
+// reaches no veto, a change does and is refused.
 func TestDefaultOpenLevelVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
 	host := newLevelHost()

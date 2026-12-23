@@ -18,11 +18,11 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// TestPASESessionWhoseFailSafeArmIsRefusedIsClosed is R2-P3-pase-03 at the
-// node's wiring: a PASE session whose fail-safe arm is refused — here the
-// rollback of a due fail-safe the arm settled, which ends every PASE
-// session — does not stay open without a fail-safe: the handshake fails
-// and the session is closed (connectedhomeip
+// TestPASESessionWhoseFailSafeArmIsRefusedIsClosed, at the node's wiring:
+// a PASE session whose fail-safe arm is refused — here the rollback of a
+// due fail-safe the arm settled, which ends every PASE session — does not
+// stay open without a fail-safe: the handshake fails and the session is
+// closed (connectedhomeip
 // src/app/server/CommissioningWindowManager.cpp:279-281 at 043d5633).
 func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	t.Parallel()

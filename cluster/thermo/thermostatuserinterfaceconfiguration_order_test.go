@@ -51,11 +51,11 @@ func (g *gatedSettings) SetSetting(_ context.Context, key store.SettingKey, valu
 	return nil
 }
 
-// TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep (R2-C2-store-1555):
-// a controller's KeypadLockout write that lands while the host's Set is
-// saving does not leave the Settings and the served value apart. Before
-// the fix the host saved A, the controller saved and stored B, and the
-// host stored A: the server served A while the Settings held B.
+// TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep: a controller's
+// KeypadLockout write that lands while the host's Set is saving does not
+// leave the Settings and the served value apart. Before the fix the host
+// saved A, the controller saved and stored B, and the host stored A: the
+// server served A while the Settings held B.
 func TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

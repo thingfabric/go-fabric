@@ -35,11 +35,10 @@ func (*keepingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, err
 	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
-// TestACLWriteEmptyListsStoreAsNull (review finding #39, R2-P6-test-0812):
-// the AccessControl server takes the generated entry and stores a null and
-// an empty Subjects or Targets list alike — nil, which matches every
-// subject or target — and a target's null field as absent; its read
-// answers the stored entry with both lists null.
+// TestACLWriteEmptyListsStoreAsNull: the AccessControl server takes the
+// generated entry and stores a null and an empty Subjects or Targets list
+// alike — nil, which matches every subject or target — and a target's null
+// field as absent; its read answers the stored entry with both lists null.
 func TestACLWriteEmptyListsStoreAsNull(t *testing.T) {
 	t.Parallel()
 	for _, empty := range []bool{true, false} {

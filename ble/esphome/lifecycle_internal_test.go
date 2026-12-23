@@ -54,10 +54,10 @@ func settledAfterClose(t *testing.T, c *Central, cb *callbacks) {
 	}
 }
 
-// TestCloseWaitsForCallbacks (R2-P6-conc-2011): once Close returns, no
-// discovery callback and no C2 handler runs, nor starts: Close waits for
-// each API connection's reader and for the deliveries of the connections
-// through it.
+// TestCloseWaitsForCallbacks: once Close returns, no discovery callback
+// and no C2 handler runs, nor starts: Close waits for each API
+// connection's reader and for the deliveries of the connections through
+// it.
 func TestCloseWaitsForCallbacks(t *testing.T) {
 	const addr = 0x0a0b0c0d0e0f
 	ad := btp.EncodeAdvertisementData(0xf00, 0xfff1, 0x8000, false, false)

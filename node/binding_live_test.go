@@ -515,10 +515,10 @@ func TestLiveBinding(t *testing.T) {
 		t.Fatalf("TH2 on %v, TH3 on %v", onOff(targets[bindTH2].plug.srv), onOff(targets[bindTH3].plug.srv))
 	}
 
-	// A group entry (TC-BIND-2.2/2.3) up to the group sender, which the
-	// node does not have before brief AN: it waits for the key, and once
-	// TH1 has written a key set and mapped the group, the manager asks for
-	// the group's sender and, finding none, drops the entry.
+	// A group entry (TC-BIND-2.2/2.3) up to the group sender, without which
+	// it waits for the key, and once TH1 has written a key set and mapped
+	// the group, the manager asks for the group's sender and, finding none,
+	// drops the entry.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
 	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []bindingdef.TargetStruct{
 		{Node: new(bindTH2), Endpoint: new(targets[bindTH2].ep), Cluster: new(onoffdef.ClusterID)}, {Group: new(group)},
@@ -536,8 +536,8 @@ func TestLiveBinding(t *testing.T) {
 	}}, interaction.WriteOptions{DisableListChunking: true}); err != nil || st.Err() != nil {
 		t.Fatalf("GroupKeyMap: %+v %v", st, err)
 	}
-	// Since brief AN the node has a group sender: the entry resolves to a
-	// group target once the key is held.
+	// The node has a group sender: the entry resolves to a group target
+	// once the key is held.
 	waitLive(t, "the group entry resolving to the group sender", func() bool {
 		return slices.ContainsFunc(host.resolutions(), func(r binding.Resolution) bool { return r.Kind == binding.KindGroup })
 	})

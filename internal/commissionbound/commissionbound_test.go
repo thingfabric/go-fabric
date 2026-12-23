@@ -13,12 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
-// TestCommissionBoundNamesOnlyItsOwnEnd (go-fabric#554, Fable's read;
-// moved here with #675): an
-// error of a commissioning is DeadlineExceeded, naming the bound, only
-// when the bound ended it; a caller's own end — a deadline whose cause
-// reaches the bounded context too — keeps its error, and without the
-// option nothing is named.
+// TestCommissionBoundNamesOnlyItsOwnEnd (go-fabric#554; moved here with
+// #675): an error of a commissioning is DeadlineExceeded, naming the
+// bound, only when the bound ended it; a caller's own end — a deadline
+// whose cause reaches the bounded context too — keeps its error, and
+// without the option nothing is named.
 func TestCommissionBoundNamesOnlyItsOwnEnd(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))

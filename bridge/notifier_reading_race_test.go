@@ -56,11 +56,11 @@ func (s *heldReadServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// TestPathValuesKeepTheLatestReading (review II, R2-P1-req2-10): two
-// notifications that overlap around a change false → true leave the
-// value read last remembered. Read outside the lock, the older reading
-// could be stored last: the bridge then remembered false for a device
-// that is true, and the next real change to false went unreported.
+// TestPathValuesKeepTheLatestReading: two notifications that overlap
+// around a change false → true leave the value read last remembered.
+// Read outside the lock, the older reading could be stored last: the
+// bridge then remembered false for a device that is true, and the next
+// real change to false went unreported.
 func TestPathValuesKeepTheLatestReading(t *testing.T) {
 	t.Parallel()
 	srv := &heldReadServer{entered: make(chan struct{}), release: make(chan struct{})}

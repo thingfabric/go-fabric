@@ -45,7 +45,7 @@ func TestTimedInvokeMatchesSnapshot(t *testing.T) {
 		for _, m := range c.Commands {
 			// The effective direction, as the generator selects request
 			// commands (commandDirection): a derived cluster's override
-			// states none of its own (R2-P6-sec-2701).
+			// states none of its own.
 			dir := m.Direction
 			if m.Effective != nil && m.Effective.Direction != "" {
 				dir = m.Effective.Direction

@@ -16,8 +16,8 @@ import (
 // that ended because an address appeared starts no new one from its
 // cleanup, even when the service is unreachable again by then with an
 // attempt outstanding; only a resolution stopped by stopResolving is
-// restarted there (R4-conc-4552). The next one starts from a connection
-// attempt or a reachable-to-unreachable change.
+// restarted there. The next one starts from a connection attempt or a
+// reachable-to-unreachable change.
 func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)

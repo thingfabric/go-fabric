@@ -38,11 +38,10 @@ func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p
 	return []im.ReadResult{{Path: p, Status: contract.StatusSuccess}}
 }
 
-// TestPrimingReportAnswersADeniedConcretePath (review II, R2-P4-nv-02): a
-// concrete path the subject may not read is answered in the priming report
-// with the access check's status, ahead of the values, and counts for no
-// existent attribute; a wildcard path leaves the denied endpoint out. A
-// re-established subscription reports no status. Mirrors matter.js at
+// TestPrimingReportAnswersADeniedConcretePath: a concrete path the subject may not
+// read is answered in the priming report with the access check's status, ahead of the
+// values, and counts for no existent attribute; a wildcard path leaves the denied
+// endpoint out. A re-established subscription reports no status. Mirrors matter.js at
 // effbe2151: AttributeReadResponse #addConcrete answers a denied concrete
 // path with a status at its View pass and at its read-level pass
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250-252,

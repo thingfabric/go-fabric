@@ -22,10 +22,10 @@ func (noLedger) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("no ledger")
 }
 
-// TestPAALookupWaitIsBounded holds R2-C2-conc-1904: PAA waits for a running
-// update only up to attestationLookupTimeout when a stored certificate needs
-// its self-heal, or until the caller's context ends when that is sooner, and
-// then answers with the stored bytes.
+// TestPAALookupWaitIsBounded: PAA waits for a running update only up to
+// attestationLookupTimeout when a stored certificate needs its self-heal, or
+// until the caller's context ends when that is sooner, and then answers with
+// the stored bytes.
 func TestPAALookupWaitIsBounded(t *testing.T) {
 	t.Parallel()
 	pki := newTestPKI(t) // its certificates are of the wall clock's time

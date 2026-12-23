@@ -24,10 +24,10 @@ type unixChannel struct{ *fakeChannel }
 
 func (unixChannel) Remote() net.Addr { return &net.UnixAddr{Name: "/run/matter", Net: "unix"} }
 
-// TestBindRefusesARouteOfAnotherTransport (review of PR A, F4): a manager
-// whose Conn names its transport refuses a session on a UDP or BLE route
-// of another — a UDP route on the BTP channel would run MRP over BTP — and
-// binds one of its own.
+// TestBindRefusesARouteOfAnotherTransport: a manager whose Conn names its
+// transport refuses a session on a UDP or BLE route of another — a UDP
+// route on the BTP channel would run MRP over BTP — and binds one of its
+// own.
 func TestBindRefusesARouteOfAnotherTransport(t *testing.T) {
 	t.Parallel()
 	m, err := NewManager(bleConn{&mxConn{sent: make(chan struct{}, 64)}}, Config{Clock: newFakeClock()})
@@ -44,9 +44,9 @@ func TestBindRefusesARouteOfAnotherTransport(t *testing.T) {
 	}
 }
 
-// TestAttachChannelRefusesARemoteWithoutAnIPAddress (review of PR A, F2):
-// a channel whose remote address is no IP address and port could be named
-// by no route; it is refused instead of attached to a route bind refuses.
+// TestAttachChannelRefusesARemoteWithoutAnIPAddress: a channel whose
+// remote address is no IP address and port could be named by no route; it
+// is refused instead of attached to a route bind refuses.
 func TestAttachChannelRefusesARemoteWithoutAnIPAddress(t *testing.T) {
 	t.Parallel()
 	m := bindingManager(t)
@@ -56,10 +56,10 @@ func TestAttachChannelRefusesARemoteWithoutAnIPAddress(t *testing.T) {
 	}
 }
 
-// TestASessionIsNotRegisteredOnAChannelThatClosedAfterTheBind (review of
-// PR A, F1): a channel that closes between bind and the registration has
-// had its sessions evicted already; the registration refuses the session
-// with ErrTransportClosed instead of binding it to the dead channel.
+// TestASessionIsNotRegisteredOnAChannelThatClosedAfterTheBind: a channel
+// that closes between bind and the registration has had its sessions
+// evicted already; the registration refuses the session with
+// ErrTransportClosed instead of binding it to the dead channel.
 func TestASessionIsNotRegisteredOnAChannelThatClosedAfterTheBind(t *testing.T) {
 	t.Parallel()
 	m := bindingManager(t)

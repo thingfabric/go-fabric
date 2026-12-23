@@ -9,8 +9,7 @@ import "testing"
 // matched without regard to case, as the cache keys its names — ahead of
 // matter.js, which compares it as received (CommissionableMdnsScanner.ts:534
 // at effbe2151); connectedhomeip resolves the name and compares DNS names
-// case-insensitively (src/lib/dnssd/wire/QName.cpp:141 at 043d5633)
-// (review II, R2-P6-par-2152).
+// case-insensitively (src/lib/dnssd/wire/QName.cpp:141 at 043d5633).
 func TestInstanceIDMatchesWithoutCase(t *testing.T) {
 	t.Parallel()
 	dev := Device{InstanceID: "ABCD1234"}

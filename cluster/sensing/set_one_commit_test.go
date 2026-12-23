@@ -15,7 +15,7 @@ import (
 
 // TestSetIsOneCommit: one host SetAttributes that changes several
 // attributes of a sensing server is one commit — the change listeners
-// hear one Change (F-db91886c-10).
+// hear one Change.
 func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	t.Run("OccupancySensing", func(t *testing.T) {

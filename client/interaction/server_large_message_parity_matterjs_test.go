@@ -8,7 +8,7 @@ package interaction_test
 // arrived on carries Large Messages, and the invoke path refuses a Large
 // Message command on one that does not with InvalidTransportType —
 // matter.js CommandInvokeResponse.ts:281-285 at effbe2151 (no matter.js unit
-// test of the server gate exists at the pin; review II, R2-P4-imwrite-01).
+// test of the server gate exists at the pin).
 
 import (
 	"bytes"

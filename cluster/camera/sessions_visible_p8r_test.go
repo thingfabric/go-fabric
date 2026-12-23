@@ -22,8 +22,7 @@ import (
 // registered after the waiter's, holds the change's setter until the
 // waiter saw the session, bounded by two seconds. Reports whether the
 // waiter saw it: false when the listeners ran before the table showed the
-// change — the waiter consumed the only wake-up and read the old table
-// (PR 1 review M1, decision 682).
+// change — the waiter consumed the only wake-up and read the old table.
 func sessionSeenP8R(t *testing.T, onChange func(func(context.Context, contract.Change)) func(), has func() bool, change func() error) bool {
 	t.Helper()
 	changed := make(chan struct{}, 1)

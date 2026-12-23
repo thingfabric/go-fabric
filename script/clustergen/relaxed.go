@@ -13,7 +13,7 @@ import "fmt"
 // at effbe2151) or by a Supervision config of a command or a field
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1526 at
 // effbe2151); connectedhomeip's behaviour stands in for
-// an Ahead server under an owner decision. The generator writes each entry
+// a server matter.js does not implement. The generator writes each entry
 // into the cluster's definition (spec.Field.Relaxed, spec.Attribute.Relaxed,
 // spec.Command.Check) and drops the relaxed constraint from the generated
 // decoder; the definition keeps the model's constraint verbatim beside it.
@@ -61,7 +61,7 @@ var serverRelaxations = []struct {
 		// byte by byte (matter.js's #assertMayModify); the constraint
 		// would answer CONSTRAINT_ERROR first. An
 		// Administrator's key is ignored, a Manage caller's mismatch is
-		// FAILURE (review 2026-11 W3-clusec-06).
+		// FAILURE.
 		{kind: relaxRequestField, key: "IcdManagement.RegisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151"},
 		{kind: relaxRequestField, key: "IcdManagement.UnregisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
 	}},
@@ -174,7 +174,7 @@ var serverRelaxations = []struct {
 		// RESOURCE_EXHAUSTED, which TC-EEVSE-2.3 step 19 expects
 		// (TC_EEVSE_2_3.py:410-438). The server's check is
 		// cluster/energy/evse.go's evseMaxTargetsPerDay.
-		{kind: relaxStructField, key: "EnergyEvse.ChargingTargetScheduleStruct.ChargingTargets", ref: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (owner decision 2026-11-03, BD-chip-EVSE-TargetsServerHeld)"},
+		{kind: relaxStructField, key: "EnergyEvse.ChargingTargetScheduleStruct.ChargingTargets", ref: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (BD-chip-EVSE-TargetsServerHeld)"},
 	}},
 	{"cluster/camera PushTransport", []relaxation{
 		// matter.js answers an empty VideoStreams or AudioStreams list with
@@ -190,7 +190,7 @@ var serverRelaxations = []struct {
 		// PERZONESENS, where the field is not expected whatever its value,
 		// which TC-PAVST-2.3 step 25 expects; without PERZONESENS it judges
 		// 1 to 10 itself (CONSTRAINT_ERROR, PushAVStreamTransportLogic.cpp:740-754).
-		{kind: relaxStructField, key: "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionSensitivity", ref: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761 at 043d5633 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
+		{kind: relaxStructField, key: "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionSensitivity", ref: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"},
 	}},
 	{"cluster/camera AvStream", []relaxation{
 		// matter.js has no SetStreamPriorities handler; its generic gate
@@ -217,7 +217,7 @@ var serverRelaxations = []struct {
 		// CONSTRAINT_ERROR; chip judges every value against SupportedRinses
 		// and answers INVALID_IN_STATE, which TC-WASHERCTRL-2.2 step 6 expects
 		// (Test_TC_WASHERCTRL_2_2.yaml:86-95).
-		{kind: relaxAttribute, key: "LaundryWasherControls.NumberOfRinses", ref: "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 043d5633 (owner decision 69)"},
+		{kind: relaxAttribute, key: "LaundryWasherControls.NumberOfRinses", ref: "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 043d5633"},
 	}},
 }
 
@@ -230,7 +230,7 @@ const (
 	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"
 	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at effbe2151"
 	diagLogsEnums    = "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"
-	pavstEmptyLists  = "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"
+	pavstEmptyLists  = "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"
 )
 
 // relaxationsOf returns the table's entries for cluster.

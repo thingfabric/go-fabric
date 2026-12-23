@@ -47,7 +47,7 @@ func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // TestParityMatterJS_AddSceneDuplicateValueTag pins how an AddScene whose
 // AttributeValuePairStruct carries the same value tag twice is answered:
 // the pair decodes through AddScene's definition with its last value, one
-// value, and the scene is added with it (review of PR A, R4).
+// value, and the scene is added with it.
 //
 // Mirrors matter.js: its struct decoder overwrites a field it decodes twice
 // (packages/types/src/tlv/TlvObject.ts:229-233 at effbe2151; a repeat

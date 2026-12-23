@@ -343,9 +343,9 @@ func assignableCAT(cat spec.Nullable[uint16]) bool {
 
 // AddGroup adds a group: a group id already held, or the administrator or
 // anchor CAT, is a ConstraintError; a GroupList at MaxGroups is refused
-// (ErrNoMemory), as the datastore's other lists are — the module's bound
-// (R2-P6-bound-1113). CAT 0, a CAT version of 0 and one over 65534 are
-// ConstraintErrors too (JointFabricDatastore.cpp:1941-1966).
+// (ErrNoMemory), as the datastore's other lists are — the module's bound.
+// CAT 0, a CAT version of 0 and one over 65534 are ConstraintErrors too
+// (JointFabricDatastore.cpp:1941-1966).
 func (d *Datastore) AddGroup(ctx context.Context, req dsdef.AddGroupRequest) error {
 	return d.update(ctx, func() error { return d.addGroupLocked(req, true) })
 }
@@ -814,7 +814,7 @@ func (d *Datastore) keySetUsedLocked(node datatype.NodeID, ks uint16, other func
 // highest is 0xFFFF, the lowest id no entry holds — one always exists,
 // the two lists together hold at most MaxGroups + MaxACLs entries. The
 // fallback is the module's: max+1 would wrap to 0, which an entry may
-// hold (R2-P6-bound-1116).
+// hold.
 func (d *Datastore) nextListIDLocked() uint16 {
 	held := make(map[uint16]bool, len(d.t.Bindings)+len(d.t.ACLs))
 	highest, seen := uint16(0), false
@@ -1003,7 +1003,7 @@ func (d *Datastore) groupMembersLocked(groupID datatype.GroupID) []datatype.Node
 
 // nodeKeySetRoomLocked reports ErrNoMemory when giving each member of the
 // group without one a key set entry of ks would take NodeKeySetList past
-// maxNodeKeySets (R2-C2-bound-1101).
+// maxNodeKeySets.
 func (d *Datastore) nodeKeySetRoomLocked(groupID datatype.GroupID, ks uint16) error {
 	n := len(d.t.NodeKeySets)
 	for _, nodeID := range d.groupMembersLocked(groupID) {

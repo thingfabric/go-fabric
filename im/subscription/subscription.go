@@ -36,8 +36,7 @@ type Subscription struct {
 	reporting atomic.Bool
 	// reportEnded, when non-nil, is closed when the reporting flag clears
 	// or the subscription closes ([Subscription.endReport]): a flush that
-	// waits for the report in flight wakes on it (review II,
-	// R2-P6-bound-0517). Guarded by mu.
+	// waits for the report in flight wakes on it. Guarded by mu.
 	reportEnded chan struct{}
 	// ID is the bridge-allocated 32-bit subscription identifier
 	// returned in SubscribeResponse (Matter §8.5.3.1).
@@ -106,7 +105,7 @@ type Subscription struct {
 	pendingLinks []context.Context
 	// owedPaths are the attribute paths of a failed update
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
-	// they do not ask for (review II, F-db021da0-3).
+	// they do not ask for.
 	owedPaths map[im.ConcreteAttributePath]struct{}
 	// failedRequeues moves with every requeue of a failed update, twice for one
 	// that carried events; the count of failed updates is the sender's. A flush that
@@ -175,8 +174,8 @@ func (s *Subscription) covered(changed []im.ConcreteAttributePath) []im.Concrete
 
 // maxReportLinks bounds the links one report keeps
 // ([Subscription.markDirty]): the first changes since the last
-// report, so a burst of changes costs a bounded span, not one link each
-// (concept v16 §E).
+// report, so a burst of changes costs a bounded span, not one link
+// each.
 const maxReportLinks = 8
 
 // markDirty records that the paths of one change have a value to report. Each of
@@ -264,7 +263,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 	// Final clamp: never below the requested MinIntervalFloor
 	// (commissioner-side rate limit) and never below matter.js's minimum
 	// interval of 2 s (ServerSubscription.ts:288-293 at effbe2151,
-	// #determineSendingIntervals; review II, R2-P4-imread-11).
+	// #determineSendingIntervals).
 	floor := time.Duration(s.MinIntervalFloor) * time.Second
 	if send < floor {
 		send = floor
@@ -360,8 +359,8 @@ func (s *Subscription) touchLastReport(now time.Time) {
 // mMinTimestamp = now + minInterval (reporting/ReportScheduler.h:141-147),
 // it is reportable only from then (:120-125), a dirty handler inside the
 // floor is scheduled for its end (ReportSchedulerImpl.cpp:190-204), and an
-// urgent event waits too (reporting/Engine.cpp:1234). Owner decision 144
-// keeps chip's floor (review II, F-db021da0-4, R2-P6-par-0779).
+// urgent event waits too (reporting/Engine.cpp:1234)
+// (BD-chip-SubscriptionFloorAfterPriming).
 func (s *Subscription) EndPriming(now time.Time) {
 	s.mu.Lock()
 	s.priming = false
@@ -378,7 +377,7 @@ func (s *Subscription) EndPriming(now time.Time) {
 // is owed.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:435-441
 // at effbe2151 (activate). A priming report that carried no event does not
-// call it. Review II, R2-P1-req2-03.
+// call it.
 func (s *Subscription) PrimedEvents(latest datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -591,7 +590,7 @@ func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 // effbe2151): the request's paths in order
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:88-100),
 // each walked as the priming report walks it — a deterministic order, the
-// priming report's (review II, R2-P4-imread-10).
+// priming report's.
 func (s *Subscription) takeDirtyLocked() []im.ConcreteAttributePath {
 	if len(s.pendingDirty) == 0 {
 		return nil
@@ -599,7 +598,7 @@ func (s *Subscription) takeDirtyLocked() []im.ConcreteAttributePath {
 	// Each path's first request-path index is taken once per drain, not in
 	// every comparison: the sort runs under s.mu, which every markDirty
 	// waits on, and a linear scan per comparison cost tens of
-	// milliseconds for a large subscription (review II, R2-P6-bound-0507).
+	// milliseconds for a large subscription.
 	type ranked struct {
 		path  im.ConcreteAttributePath
 		index int
@@ -699,7 +698,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // — #prepareDataUpdate is called by the change handler (:383-385), an
 // urgent event (:399-401) and the send-interval timer (:484-488), not
 // there. It reported the retry once MinIntervalFloor had elapsed since the
-// failed report (review II, F-db021da0-3).
+// failed report.
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -719,7 +718,7 @@ func (s *Subscription) RequeueEvents(fromNumber datatype.EventNumber) {
 // session's close ended its wait, the peer did nothing wrong: the events
 // are owed again the same way, but no failed update is counted, so a
 // flush that waited for the report still sends what the subscription
-// owes (review II, R2-P7-req-06, decision 274).
+// owes.
 func (s *Subscription) RequeueAbortedEvents(fromNumber datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -756,7 +755,7 @@ func (s *Subscription) failedRequeueCount() uint64 {
 // RequeueAttributes owes paths to the next report again: the reporter
 // calls it when a report carrying them could not be sent. They do not ask
 // for a report — the next one another cause starts takes them
-// ([Subscription.RequeueEvents]; review II, F-db021da0-3).
+// ([Subscription.RequeueEvents]).
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -776,7 +775,7 @@ func (s *Subscription) RequeueAttributes(paths []im.ConcreteAttributePath) {
 // subscription's or the session's close ended its wait, the peer did
 // nothing wrong: the paths are owed again the same way, but no failed
 // update is counted, so a flush that waited for the report still sends
-// what the subscription owes (review II, R2-P7-req-06, decision 274).
+// what the subscription owes.
 func (s *Subscription) RequeueAbortedAttributes(paths []im.ConcreteAttributePath) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

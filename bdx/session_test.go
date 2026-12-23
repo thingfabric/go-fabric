@@ -565,8 +565,8 @@ func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
 // TestReceive_CancelReasonIsNotWritten: the counts of a cancelled
 // transfer (BdxSession.ts:200-201 at effbe2151) go on a copy of the
 // reason the canceller handed [bdx.Messenger.Cancel]: the caller's Error,
-// which CancelReason hands out again, stays as given (opus review F6),
-// and the returned error still matches it.
+// which CancelReason hands out again, stays as given, and the returned
+// error still matches it.
 func TestReceive_CancelReasonIsNotWritten(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

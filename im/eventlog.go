@@ -14,7 +14,7 @@ import (
 
 // EventRecord is one persisted event entry.
 // Mirrors matter.js packages/protocol/src/events/Occurrence.ts at effbe2151
-// (Occurrence, NumberedOccurrence; review II, R2-P6-doc-0703).
+// (Occurrence, NumberedOccurrence).
 //
 // EpochMS is milliseconds since the Unix epoch (Matter §7.14.1.2
 // EpochTimestamp is POSIX milliseconds — matter.js TlvPosixMs); Priority
@@ -146,8 +146,7 @@ func (c bufferConfig) normalized() bufferConfig {
 // EventLog buffers emitted events for retrospective Read-Event queries.
 // Bounded: one buffer holds the events of every priority; once it is
 // full the harvest drops the least valuable records first, the oldest of
-// a class before its newer ones ([EventLog.harvestLocked]; review II,
-// N5-fxdocs-2). Thread-safe.
+// a class before its newer ones ([EventLog.harvestLocked]). Thread-safe.
 //
 // Matter §7.14.2 has a node buffer its events by priority; this
 // implementation is an in-memory buffer (survives the session, not
@@ -157,8 +156,8 @@ func (c bufferConfig) normalized() bufferConfig {
 // numbering continues after a reboot instead of restarting.
 //
 // Mirrors matter.js packages/protocol/src/events/OccurrenceManager.ts at
-// effbe2151 (OccurrenceManager, over BaseEventStore.ts for the numbering;
-// review II, R2-P6-doc-0703).
+// effbe2151 (OccurrenceManager, over BaseEventStore.ts for the
+// numbering).
 type EventLog struct {
 	// ceilingMu serialises the persistence of a new counter ceiling
 	// (persistFn): Append and DropBuffered take it before mu when the
@@ -533,7 +532,7 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumb
 // The sentinels cannot name a concrete endpoint 0xFFFF or a concrete
 // cluster or event 0xFFFFFFFF; an EventPathIB, whose wildcards are its
 // absent fields, is answered by buildEventReports, which takes them
-// from the path's Has* flags (R2-C2-wire-0553).
+// from the path's Has* flags.
 //
 // Results are returned in ascending Number order. Callers typically
 // pass minNumber=0 to retrieve all buffered events.

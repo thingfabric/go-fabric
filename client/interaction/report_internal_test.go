@@ -200,8 +200,8 @@ func TestEncodeFitting(t *testing.T) {
 	if _, err := encodeReadingRequest(im.ReadRequest{AttributeRequests: paths, DataVersionFilters: filters}); err == nil {
 		t.Fatal("a request too large without filters encoded")
 	}
-	// W4-ctlim-11: fitted to the exchange's session, a TCP exchange's
-	// larger payload keeps every filter (InteractionMessenger.ts:1205-1223,
+	// Fitted to the exchange's session, a TCP exchange's larger payload
+	// keeps every filter (InteractionMessenger.ts:1205-1223,
 	// this.exchange.maxPayloadSize).
 	req.DataVersionFilters = filters
 	b, err = encodeFitting(readRequest(req), 64000)
@@ -213,11 +213,11 @@ func TestEncodeFitting(t *testing.T) {
 	}
 }
 
-// TestSetActiveAnnouncesGoingLiveAgain (W4-ctlim-10): every call with true
-// reaches ActiveChanged, the second as well as the first — a subscription
-// made anew after a mode flip was live all the time; a call with false does
-// only after one with true. Mirrors matter.js
-// SustainedSubscription.ts:403-447 (#setLive) at effbe2151.
+// TestSetActiveAnnouncesGoingLiveAgain: every call with true reaches
+// ActiveChanged, the second as well as the first — a subscription made anew
+// after a mode flip was live all the time; a call with false does only
+// after one with true. Mirrors matter.js SustainedSubscription.ts:403-447
+// (#setLive) at effbe2151.
 func TestSetActiveAnnouncesGoingLiveAgain(t *testing.T) {
 	t.Parallel()
 	var got []bool

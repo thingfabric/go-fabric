@@ -20,8 +20,9 @@ import (
 // TestKeptElsewhereNotRestoredOverTheConfiguration: a stored value of an
 // attribute in keptElsewhere — FixedLabel's LabelList — does not replace
 // the configured one at the start, while a stored OnOff of the same
-// device, which the persister keeps, is restored (PR D #51,
-// notes/parity/by_design.md BD-Matter-NonVolatile-ConfigurationOverStore).
+// device, which the persister keeps, is restored
+// (notes/parity/by_design.md
+// BD-Matter-NonVolatile-ConfigurationOverStore).
 func TestKeptElsewhereNotRestoredOverTheConfiguration(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(nil)

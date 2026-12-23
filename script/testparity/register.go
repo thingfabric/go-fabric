@@ -32,7 +32,7 @@ var statuses = []Status{StatusPorted, StatusPartial, StatusPlanned, StatusExclud
 // js-runtime-only covers JavaScript runtime concerns and matter.js's own
 // platform, util, storage, time and codec runtime — Node.js bindings, the
 // in-memory model classes, byte readers and writers, hand-written codecs
-// the Go standard library replaces (phase 33). host-server covers the
+// the Go standard library replaces. host-server covers the
 // matterjs-server register's tests of its WebSocket server (its wire
 // contract, its callback bridge): go-fabric-server's, not the module's.
 const (
@@ -81,7 +81,7 @@ type Register struct {
 	// Skips are the Go tests whose body is an unconditional
 	// t.Skip("FixMe: …"): a gap a test names without testing it. Every such
 	// test in the module is listed here and on the page, and nowhere else
-	// (TestTestparityFixMeSkipsRegistered, W6-test-08).
+	// (TestTestparityFixMeSkipsRegistered).
 	Skips []Skip `json:"skips,omitempty"`
 }
 
@@ -121,8 +121,7 @@ var (
 	goRefPattern = regexp.MustCompile(`^[a-z0-9_-]+(?:/[a-z0-9_-]+)*:Test[A-Za-z0-9_]*$`)
 	// untilPattern is the shape of an until: a roadmap milestone, with or
 	// without its phase. A planned entry carries one when its subject is
-	// work of a later phase (the device ICD role of milestone 5), so the
-	// trees phase 16 brings to 100 % are checked as "ported, or until a
+	// work of a later phase, so a tree is checked as "ported, or until a
 	// named phase"; an excluded controller-stage or device-ble-thread entry
 	// always carries one.
 	untilPattern = regexp.MustCompile(`^M(?:[1-9]|1\d)( phase \d{1,2})?$`)
@@ -218,7 +217,7 @@ func (e *Entry) validate() error {
 		fail("unknown status %q", e.Status)
 	}
 	if e.Until != "" && !untilPattern.MatchString(e.Until) {
-		fail("until %q is not a roadmap milestone or phase (M5, M10 phase 37)", e.Until)
+		fail("until %q is not a roadmap milestone or phase", e.Until)
 	}
 	return errors.Join(errs...)
 }

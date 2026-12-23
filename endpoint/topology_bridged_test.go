@@ -9,10 +9,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestTopologyBridgedWithoutAnAggregator (review II, R2-P1-req2-08): the
-// Aggregator is a role, not endpoint 1, so a topology of the root and one
-// device has that device as its bridged endpoint, as a topology of the
-// root and two has both; a nil entry is skipped.
+// TestTopologyBridgedWithoutAnAggregator: the Aggregator is a role, not
+// endpoint 1, so a topology of the root and one device has that device as
+// its bridged endpoint, as a topology of the root and two has both; a nil
+// entry is skipped.
 func TestTopologyBridgedWithoutAnAggregator(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

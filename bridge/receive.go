@@ -69,7 +69,7 @@ type SessionLookup interface {
 	// pointer is the session's identity to the clusters
 	// (core.WithInvokeSession) — a CSRRequest binds to it and AddNOC must
 	// come on it — so a fresh object per call would leave a CSR that its
-	// own session cannot consume (review II, Fable R3-1b).
+	// own session cannot consume.
 	Lookup(sessionID datatype.SessionID) (sess *channel.Session, ok bool)
 	// DescriptorFor answers a session's whole
 	// [SessionDescriptor] from one read of the session, so the subject of a
@@ -85,8 +85,8 @@ type SessionLookup interface {
 	// bridge retransmits on its base interval
 	// ([operational.PeerSchedule.BaseInterval]), and bounds the wait for a
 	// chunk's StatusResponse by the whole of it, as matter.js's
-	// maxResponseTimeOf does (review II, F-db021da0-13); ok false takes the
-	// specification's defaults for both.
+	// maxResponseTimeOf does; ok false takes the specification's defaults for
+	// both.
 	PeerMRPSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool)
 	// TransportParametersFor are the transport
 	// parameters the peer stated in the handshake (SupportedTransports and
@@ -416,7 +416,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 // leaves nothing behind, and a handshake's window stays while a
 // retransmission of its last message can still arrive — until its reply is
 // acknowledged or given up — whatever exchange another datagram claiming
-// the same source node id names (review II, R2-P2-dr-req-02).
+// the same source node id names.
 //
 // Creation stays capped at [maxUnsecuredWindows]: past the cap a new source
 // is treated as fresh. The cap counts windows that are in use by a message
@@ -503,11 +503,11 @@ func unsecuredSource(hdr *message.Header) (uint64, bool) {
 // node id and the exchange id are the sender's unauthenticated choice, and
 // while one message of a source is in dispatch its set is not pruned, so a
 // source rotating exchange ids grew it to every exchange id, each further
-// message scanning and cloning it under the table's lock (review II,
-// R2-P2-rr-dev-02). Past the cap a new exchange is not bound: its window
-// lives on only while an exchange bound before holds handshake state, and
-// once the window goes the handshake handler's own state-replay guard
-// rejects a genuine replay, as past [maxUnsecuredWindows].
+// message scanning and cloning it under the table's lock. Past the cap a
+// new exchange is not bound: its window lives on only while an exchange
+// bound before holds handshake state, and once the window goes the
+// handshake handler's own state-replay guard rejects a genuine replay, as
+// past [maxUnsecuredWindows].
 const maxUnsecuredWindowExchanges = 4
 
 // bindUnsecuredWindow adds exchangeID to the exchanges of hdr's unsecured
@@ -814,8 +814,8 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, rx inbound, payload []byte)
 			slog.Int("opcode", int(rx.proto.Opcode)))
 		return nil
 	}
-	// A request served is a server span (concept v16 §E), begun before
-	// the decode; without a tracer this is a nil check.
+	// A request served is a server span, begun before the decode; without a
+	// tracer this is a nil check.
 	if b.obs.tracer.Load() != nil {
 		if name, ok := imServerSpanName(rx.proto.Opcode); ok {
 			return b.serveIMTraced(ctx, name, rx, payload, dispatcher)
@@ -985,9 +985,9 @@ func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID dat
 // (contract.AttributeChangeNotifier): the bridge advances its DataVersion
 // and marks the attribute for the subscriptions. It reports false when no
 // bridged endpoint has the id; a refused store serves nothing, reports
-// nothing and is returned (R2-P5-apidev-16, decision 226). ctx is the
-// host's, entered as every host setter enters it (not abortable, module
-// request values masked); the store and the change's listeners see it.
+// nothing and is returned. ctx is the host's, entered as every host setter
+// enters it (not abortable, module request values masked); the store and
+// the change's listeners see it.
 func (b *Bridge) NotifyEndpointNodeLabel(ctx context.Context, endpointID datatype.EndpointNumber, label string) (bool, error) {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
@@ -1044,7 +1044,7 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 // src/app/CommandResponseSender.h:182-189 at 043d5633). Read, Subscribe and
 // Timed requests have no such field.
 //
-// The status is the request's outcome on its span (concept v16 §E).
+// The status is the request's outcome on its span.
 func (b *Bridge) replyStatusUnlessSuppressed(ctx context.Context, suppress bool, rx inbound, stage string, status contract.Status) error {
 	b.imTraceOf(ctx).noteStatus(status)
 	if suppress {
@@ -1139,10 +1139,10 @@ type ConfigurationVersions struct {
 
 // requestDispatcher is the dispatcher of one request: one materialisation
 // per endpoint, so the ACL verdict, the privilege checks and the answer come
-// from the same cluster servers, and none outlives the request (review E17,
-// finding 138; endpoint.TopologyDispatcher.ForRequest). A subscription's
-// priming report (handleSubscribeRequest, establishFormerSubscription) and
-// each later report pass (reportSubscription, reportEventsWith,
+// from the same cluster servers, and none outlives the request
+// (endpoint.TopologyDispatcher.ForRequest). A subscription's priming report
+// (handleSubscribeRequest, establishFormerSubscription) and each later
+// report pass (reportSubscription, reportEventsWith,
 // reportSubscriptionFlush) are a request each. nil when the bridge has no
 // dispatcher.
 func (b *Bridge) requestDispatcher() im.Dispatcher {
@@ -1322,7 +1322,7 @@ func (b *Bridge) replyDecodeError(rx inbound, op string, decodeErr error) error 
 // holds a message from this node awaiting its acknowledgement
 // ([Bridge.outstandingOn]), for every exchange — a secure session's
 // interaction and BDX exchanges and the unsecured session's handshakes
-// alike (review II, phase 7, decisions 276, 277):
+// alike:
 //
 //   - a message that carries no acknowledgement is refused with
 //     [errPreviousAckMissing];

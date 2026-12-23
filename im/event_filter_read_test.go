@@ -271,8 +271,8 @@ func TestEventFiltersOfAnotherTypeRefuseTheRequest(t *testing.T) {
 // TestReadEventFilterArray_WrongTypeElementRefusesTheRequest: an
 // EventFilters element that is not a structure — here a nested Array
 // ahead of a well-formed EventFilterIB, and a scalar — refuses the
-// request, as matter.js and connectedhomeip do ([errFilterElement];
-// review II, F-db021da0-48). It used to be skipped.
+// request, as matter.js and connectedhomeip do ([errFilterElement]). It
+// used to be skipped.
 func TestReadEventFilterArray_WrongTypeElementRefusesTheRequest(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
@@ -323,9 +323,9 @@ func TestReadEventFilterArray_WrongTypeElementRefusesTheRequest(t *testing.T) {
 	}
 }
 
-// TestFilterArraysRefuseAWrongTypeElement (review II, F-db021da0-48): an
-// element of the EventFilters or DataVersionFilters array that is not a
-// structure refuses the ReadRequest and the SubscribeRequest alike.
+// TestFilterArraysRefuseAWrongTypeElement: an element of the
+// EventFilters or DataVersionFilters array that is not a structure
+// refuses the ReadRequest and the SubscribeRequest alike.
 func TestFilterArraysRefuseAWrongTypeElement(t *testing.T) {
 	t.Parallel()
 	wire := func(arrayTag, fabricFilteredTag uint8, maxInterval bool) []byte {

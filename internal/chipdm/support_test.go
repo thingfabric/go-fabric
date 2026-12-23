@@ -140,9 +140,8 @@ func TestLoadSnapshotDeviceTypeLayer(t *testing.T) {
 // TestLoadSnapshotComposition: a composed device type's contained device
 // type carries the cluster requirements stated for it, with theirs; each
 // instance the effective layer states for one raw requirement is read, the
-// second Electrical Sensor of Battery Storage with its own (R2-P6-test-2850). A nested
-// requirement of an element the comparison does not read fails the load
-// instead of being dropped.
+// second Electrical Sensor of Battery Storage with its own. A nested requirement of an
+// element the comparison does not read fails the load instead of being dropped.
 func TestLoadSnapshotComposition(t *testing.T) {
 	t.Parallel()
 	es := func(feature string) string {

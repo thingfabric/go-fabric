@@ -167,8 +167,8 @@ func TestDeviceTypeRequiresServerCluster(t *testing.T) {
 	}
 }
 
-// TestSnapshotAccessorsReturnCopies (#19): the tables are unexported, and a
-// slice an accessor returns is the caller's: changing it changes no table.
+// TestSnapshotAccessorsReturnCopies: the tables are unexported, and a slice
+// an accessor returns is the caller's: changing it changes no table.
 func TestSnapshotAccessorsReturnCopies(t *testing.T) {
 	t.Parallel()
 	const onOffLight datatype.DeviceTypeID = 0x0100
@@ -191,8 +191,8 @@ func TestSnapshotAccessorsReturnCopies(t *testing.T) {
 	}
 }
 
-// TestSnapshotIteratorsAscendAndCover (#19): Clusters and DeviceTypes yield
-// every entry of their table once, in ascending id order, with its name.
+// TestSnapshotIteratorsAscendAndCover: Clusters and DeviceTypes yield every
+// entry of their table once, in ascending id order, with its name.
 func TestSnapshotIteratorsAscendAndCover(t *testing.T) {
 	t.Parallel()
 	var prevC datatype.ClusterID

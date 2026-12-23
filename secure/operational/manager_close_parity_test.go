@@ -170,7 +170,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	}
 	// The first session saw traffic once and fell silent; the survivor's
 	// traffic is inside the idle timeout. (A session without any traffic
-	// is no survivor: its idle clock runs from its creation, W1-sec-06.)
+	// is no survivor: its idle clock runs from its creation)
 	idle.MarkActiveRx()
 	clk.Advance(2 * time.Millisecond)
 	survivor.MarkActiveRx()

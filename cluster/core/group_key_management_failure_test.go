@@ -22,8 +22,7 @@ import (
 
 // errStoreDown stands in for a persistence layer that cannot answer.
 // It carries a host's status in its chain: the server answers FAILURE all
-// the same, and the host's status does not reach the wire (review II,
-// R2-P6-err-1027).
+// the same, and the host's status does not reach the wire.
 var errStoreDown = fmt.Errorf("group store is unavailable: %w", contract.StatusError{Status: contract.StatusBusy, Message: "host store busy"})
 
 // isStoreFailure reports whether err answers FAILURE and still reaches
@@ -222,7 +221,7 @@ func TestGKMCommandsRejectTheWrongRequestType(t *testing.T) {
 			_, err := gkm.MatterInvoke(fabricCtx(1), datatype.CommandID(cmdID), "not a request")
 			var sce im.StatusCodeError
 			if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
-				t.Fatalf("%s with a payload of the wrong type: %v, want INVALID_COMMAND (W6-test-17, R2-P6-err-3112)", name, err)
+				t.Fatalf("%s with a payload of the wrong type: %v, want INVALID_COMMAND", name, err)
 			}
 		})
 	}
@@ -338,8 +337,7 @@ func (midReplaceStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricI
 // TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap: a store that
 // refuses the GroupKeyMap write part-way leaves the map the fabric held,
 // served under the same DataVersion, and the write fails (FAILURE) —
-// the map is one store write (store.GroupKeys ReplaceGroupKeyMappings;
-// review II, R2-P5-port-04).
+// the map is one store write (store.GroupKeys ReplaceGroupKeyMappings).
 func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -383,7 +381,7 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 	_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not a list")
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidDataType {
-		t.Fatalf("GroupKeyMap write of a string: %v, want INVALID_DATA_TYPE (owner decision 234; W6-test-17, R2-P6-err-3112)", err)
+		t.Fatalf("GroupKeyMap write of a string: %v, want INVALID_DATA_TYPE", err)
 	}
 }
 

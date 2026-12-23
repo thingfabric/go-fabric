@@ -80,9 +80,8 @@ type CASEServerConfig struct {
 	//
 	// It runs inside the establishment, before the per-peer cap's eviction
 	// the establishment sets off, so no effect of an establishment is
-	// observable before the session is handed over (F-b25ed960-44); it must
-	// not block on the session's own handshake. The record is saved after it.
-	// Nil ignores it.
+	// observable before the session is handed over; it must not block on the
+	// session's own handshake. The record is saved after it. Nil ignores it.
 	OnSession func(s *exchange.Session, fabricIndex datatype.FabricIndex)
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
@@ -125,13 +124,13 @@ type CASEServer struct {
 	resuming map[string]bool
 }
 
-// Bounds of the initiator randoms the responder remembers (review II,
-// R2-P3-ctl-lan-02; module's own — neither matter.js's CaseServer nor
-// connectedhomeip's CASESession remembers them). The lifetime is the
-// longest an inbound unsecured session lives and so the longest a
-// handshake a Sigma1 opened can hold its slot (client/exchange/manager.go
-// inboundUnsecuredLifetime = 60 s); the count is the number of such
-// sessions the manager holds at once (maxInboundUnsecuredSessions = 256).
+// Bounds of the initiator randoms the responder remembers (module's own —
+// neither matter.js's CaseServer nor connectedhomeip's CASESession
+// remembers them). The lifetime is the longest an inbound unsecured
+// session lives and so the longest a handshake a Sigma1 opened can hold
+// its slot (client/exchange/manager.go inboundUnsecuredLifetime = 60 s);
+// the count is the number of such sessions the manager holds at once
+// (maxInboundUnsecuredSessions = 256).
 const (
 	seenSigma1Lifetime = 60 * time.Second
 	seenSigma1Limit    = 256
@@ -213,7 +212,7 @@ func (c *CASEServer) remember(random [sigma.RandomSize]byte) {
 // forget drops random from the remembered randoms: its handshake ended
 // before its first answer reached the wire ([CASEServer.sendAnswer]), so
 // the initiator's retransmission of the Sigma1 is not a copy but the only
-// way that handshake can go on (review II, R2-P3-dr-ctl-06).
+// way that handshake can go on.
 func (c *CASEServer) forget(random [sigma.RandomSize]byte) {
 	c.seenMu.Lock()
 	defer c.seenMu.Unlock()
@@ -370,12 +369,11 @@ type recordLookup struct {
 }
 
 // ClaimResumptionID implements [sigma.ResumptionStore], as the
-// device's responder does (owner decision 231): the id is held until its
-// record was replaced or the resume ended without a session, so a second
-// Sigma1 that presents it meanwhile takes the full handshake. The record is
-// read again under the claim: a resume that ended since may have replaced
-// it. matter.js claims nothing
-// (BD-Matter-CASEServer-ResumptionRecordSingleUse).
+// device's responder does: the id is held until its record was replaced or
+// the resume ended without a session, so a second Sigma1 that presents it
+// meanwhile takes the full handshake. The record is read again under the
+// claim: a resume that ended since may have replaced it. matter.js claims
+// nothing (BD-Matter-CASEServer-ResumptionRecordSingleUse).
 func (l *recordLookup) ClaimResumptionID(id []byte) (release func(), ok bool) {
 	c, key := l.server, string(id)
 	c.seenMu.Lock()
@@ -426,8 +424,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 		return fmt.Errorf("%w: Sigma1 has one of resumptionId and initiatorResumeMic without the other", ErrUnexpectedData)
 	}
 	// A Sigma1 that started a handshake before, or is being checked, is
-	// answered with nothing, before any work for it (review II,
-	// R2-P3-ctl-lan-02).
+	// answered with nothing, before any work for it.
 	if !c.claim(sigma1.InitiatorRandom) {
 		return errRepeatedSigma1
 	}
@@ -559,7 +556,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 		s.Close()
 		return err
 	}
-	// Handed over inside the establishment (F-b25ed960-44).
+	// Handed over inside the establishment.
 	if err := c.completeEstablishmentOf(s, fabric); err != nil {
 		s.Close()
 		return err
@@ -667,8 +664,7 @@ func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*
 // that closed during its handshake, and hands s over in the call that
 // establishes it ([CASEServer.handOver]) — before the per-peer cap's
 // eviction the establishment sets off, so the peer holds every established
-// session (F-b25ed960-44); a session established already was handed over
-// then.
+// session; a session established already was handed over then.
 func (c *CASEServer) completeEstablishmentOf(s *exchange.Session, fabric Fabric) error {
 	if !completeSecureSessionEstablishment(s, func() { c.handOver(s, fabric) }) {
 		return fmt.Errorf("handshake: session %d: %w", s.ID(), errClosedBeforeEstablished)
@@ -695,9 +691,9 @@ func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabri
 		return false
 	}
 	// Saved in the responder's role, also when resumed from a record
-	// the client saved (R2-P7-sec-01).
+	// the client saved.
 	rec.Initiator = false
-	// Without ctx's cancellation, as the CASE client saves (WB-7b).
+	// Without ctx's cancellation, as the CASE client saves.
 	if err := c.cfg.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
 		c.log.WarnContext(ctx, "matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
 		return false

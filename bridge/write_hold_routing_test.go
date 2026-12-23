@@ -73,8 +73,7 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 // TestEndWriteChunkKeepsAnOpenWritesHolds: the end of a chunk whose
 // chunked write is still open (its transaction in the table) gives nothing
 // back — the attribute stays held against another exchange's write until
-// the final chunk (R2-P5-tmut-20, bridge's own test of a mutant only
-// fabrictest caught).
+// the final chunk.
 func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting

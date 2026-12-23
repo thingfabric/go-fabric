@@ -23,8 +23,8 @@ import (
 // client of its address, and the standard library's own /debug/vars
 // publishes os.Args as "cmdline" — the setup passcode, the test enable key
 // and the simulated Wi-Fi passphrase are flags of this daemon. The endpoint
-// serves the node's metrics and nothing of the command line (review II,
-// R2-P0-sec-E03). Not parallel: it replaces os.Args.
+// serves the node's metrics and nothing of the command line. Not parallel:
+// it replaces os.Args.
 func TestMetricsEndpointServesNoCommandLine(t *testing.T) {
 	const (
 		passcode   = "34567812"
@@ -82,10 +82,9 @@ func TestMetricsEndpointServesNoCommandLine(t *testing.T) {
 	}
 }
 
-// TestMetricsRefusesANonLoopbackAddress holds R2-P6-sec-2613: the
-// unauthenticated endpoint serves on loopback; an address that is not —
-// the unspecified one here — is refused unless the operator passes
-// --metrics-expvar-any-address.
+// TestMetricsRefusesANonLoopbackAddress: the unauthenticated endpoint
+// serves on loopback; an address that is not — the unspecified one here
+// — is refused unless the operator passes --metrics-expvar-any-address.
 func TestMetricsRefusesANonLoopbackAddress(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())

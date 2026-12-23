@@ -114,7 +114,7 @@ func TestRegisterRules(t *testing.T) {
 		{"no table", header + "## Register\n\nNone.\n", "no register table"},
 		{"no column", header + "## Register\n\n| Profile | Element |\n| --- | --- |\n", "no \"effect\" column"},
 		// A row after the table ended, before the next heading, is no row
-		// the generator drops silently (R2-P6-err-2711).
+		// the generator drops silently.
 		{"row after a blank line", header + tableHead + "| alpha | level | level 1.4 | Reproduced | s | r |\n\n| beta | level | level 1.4 | Reproduced | s | r |\n", "line 12: a table row after the register table ended"},
 		{"row after a paragraph", header + tableHead + "| alpha | level | level 1.4 | Reproduced | s | r |\nA note.\n| beta | level | level 1.4 | Reproduced | s | r |\n\n## Next\n", "line 12: a table row after the register table ended"},
 	} {

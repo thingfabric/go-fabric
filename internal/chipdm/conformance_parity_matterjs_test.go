@@ -109,7 +109,7 @@ func TestConformancePrecedenceParityMatterJS(t *testing.T) {
 // TestConformanceSecondOrIsRefused: matter.js reads the first " or " as "|"
 // (Conformance.ts:554 at effbe2151) and that one only; the module's parser
 // does the same, and a second "or" is an error instead of a name that makes
-// the text an otherwise list (R2-P6-test-2851, a module rule).
+// the text an otherwise list.
 func TestConformanceSecondOrIsRefused(t *testing.T) {
 	t.Parallel()
 	if c, err := ParseConformance("A or B"); err != nil || c.String() != "A | B" {

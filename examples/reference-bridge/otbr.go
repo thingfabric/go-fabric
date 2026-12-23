@@ -98,10 +98,10 @@ func newDemoBorderRouter(ctx context.Context, raw string, policies surface.Polic
 		tbrmdef.Declare{BorderRouter: br, Features: tbrmdef.FeaturePanChange},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures},
 		// ThreadNetworkDirectory (optional on the device type) over the
-		// kit's in-memory store, for the THNETDIR family (phase 34); chip
-		// runs it against its network-manager app, whose endpoint 1 serves
-		// it beside ThreadBorderRouterManagement
-		// (network-manager-app.matter:2008, :2027 at 043d5633).
+		// kit's in-memory store, for the THNETDIR family; chip runs it against
+		// its network-manager app, whose endpoint 1 serves it beside
+		// ThreadBorderRouterManagement (network-manager-app.matter:2008, :2027
+		// at 043d5633).
 		tdirdef.Declare{},
 		device.HostServer(netcomm))
 	if err != nil {

@@ -15,8 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestSettleBoundsItsGiveBacks (review II, R2-P6-conc-2210, decision 207,
-// fable-6b-w2 G1 module rule): settle's give-backs run under one
+// TestSettleBoundsItsGiveBacks: settle's give-backs run under one
 // deadline, the cleanup budget, and settle returns only once the chain
 // has ended — a give-back the camera does not answer is cut at the
 // deadline, the next one starts on an ended context and sends nothing,
@@ -78,10 +77,10 @@ func (c *cutWatchIO) endSession(ctx context.Context, _ sessionKey) error {
 	return ctx.Err()
 }
 
-// TestSweepEndSessionHasTheBudget (review II, R2-P6-conc-2210): the
-// leftover sweep's EndSession runs within the cleanup budget, so one the
-// camera never answers ends at the deadline instead of holding the sweep
-// for the service's life. Before, it ran on the service's life alone.
+// TestSweepEndSessionHasTheBudget: the leftover sweep's EndSession runs
+// within the cleanup budget, so one the camera never answers ends at the
+// deadline instead of holding the sweep for the service's life. Before,
+// it ran on the service's life alone.
 func TestSweepEndSessionHasTheBudget(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

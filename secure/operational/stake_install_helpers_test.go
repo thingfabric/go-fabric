@@ -13,7 +13,7 @@ import (
 // openStaked installs an established CASE responder session under the
 // stake s the way a responder does: OpenEstablishing, then
 // CompleteEstablishment. There is no install of an established responder
-// session (review wave B, #75).
+// session.
 func openStaked(m *Manager, s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
 	e, err := m.OpenEstablishing(s, CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, PeerCATs: peerCATs, Keys: keys})
 	if err != nil {

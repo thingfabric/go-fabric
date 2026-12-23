@@ -193,8 +193,8 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	}
 	// A scripted Discontinue under the token of an offer the node does not
 	// apply yet removes the consent of the token's version, and the
-	// provider refuses as its apply table does (row 6,
-	// InProcessControllerAdapter.ts:769-776 at effbe2151, F-b25ed960-C3).
+	// provider refuses as its apply table does
+	// (InProcessControllerAdapter.ts:769-776 at effbe2151).
 	offered := deliverOffer(t, s.r, 2)
 	known := provdef.ApplyUpdateRequestRequest{UpdateToken: offered.Token(), NewVersion: 2}
 	got, err = c.ApplyUpdate(ctx, testOTAPeer, known, s.ownApply(known))

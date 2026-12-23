@@ -369,8 +369,7 @@ func TestTemperatureThresholdSet(t *testing.T) {
 
 // TestDelegateStatusPassesThrough: a delegate's refusal that names its
 // status — a host's contract.StatusError — answers that status from Reset
-// and ModifyEnabledAlarms, not FAILURE (docs/guides/ports.md; review II
-// R2-P0-err-D01).
+// and ModifyEnabledAlarms, not FAILURE (docs/guides/ports.md).
 func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	d := &delegate{err: contract.StatusError{Status: contract.StatusBusy, Message: "cycle running"}}
@@ -440,8 +439,8 @@ func TestConfigRefusedByTheDefinition(t *testing.T) {
 	}
 }
 
-// TestResetOrigins holds review finding #147: the host's
-// ResetLatchedAlarms reports OriginHostSet, as its sibling SetMask does, and the Reset command OriginCommand.
+// TestResetOrigins: the host's ResetLatchedAlarms reports OriginHostSet, as its sibling SetMask does, and the
+// Reset command OriginCommand.
 func TestResetOrigins(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

@@ -317,15 +317,14 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 //
 // The table is kept between the store and the notification
 // ([specserver.Server.SetAttributesKept]): a change listener, and whatever
-// it wakes, reads through Sessions() the table it is told about (PR 1
-// review M1, decision 682). keep runs under the spec server's lock
-// (decision 689), so it takes only mu, and no holder of mu calls the
-// spec server: the lock order is pub, then the server's, then mu.
-// Mirrors matter.js Datasource.ts at effbe2151:
-// commit2 makes the committed values canonical (:1475-1489, the
-// assignment :1488) before postCommit emits the change events (:1520),
-// and a refused commit's values never become canonical (rollback,
-// :1539-1540). The table is published under ctx.
+// it wakes, reads through Sessions() the table it is told about. keep runs
+// under the spec server's lock, so it takes only mu, and no holder of mu
+// calls the spec server: the lock order is pub, then the server's, then
+// mu. Mirrors matter.js Datasource.ts at effbe2151: commit2 makes the
+// committed values canonical (:1475-1489, the assignment :1488) before
+// postCommit emits the change events (:1520), and a refused commit's
+// values never become canonical (rollback, :1539-1540). The table is
+// published under ctx.
 func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
 	tx, tell := begin(ctx, r.srv)
 	defer tell() // after pub's release, or op's: see begin
@@ -690,5 +689,5 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 	}
 }
 
-// The host methods the typed server's Host returns (brief CK-2).
+// The host methods the typed server's Host returns.
 var _ wrdef.Host = (*Requestor)(nil)

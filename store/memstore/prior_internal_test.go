@@ -11,11 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestCommitAndRollbackErasePriors is R2-P2-dr-noc-06 for the in-memory
-// store: after CommitFabric and after RollbackFabric of an update, no
-// prior value is held for the fabric — not the replaced NOC, ICAC or
-// operational private key. A leftover is unobservable through the port,
-// so the store's own fields are read.
+// TestCommitAndRollbackErasePriors, for the in-memory store: after
+// CommitFabric and after RollbackFabric of an update, no prior value is
+// held for the fabric — not the replaced NOC, ICAC or operational
+// private key. A leftover is unobservable through the port, so the
+// store's own fields are read.
 func TestCommitAndRollbackErasePriors(t *testing.T) {
 	t.Parallel()
 	for _, end := range []string{"commit", "rollback"} {

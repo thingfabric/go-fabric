@@ -33,7 +33,7 @@ import (
 // in brackets, so a value moves between the facade and the seam without a
 // conversion. script/archcheck holds every exported signature of
 // controller to its own types, these aliases, controller/client and the
-// facade packages (wave v0.36.0, C7).
+// facade packages.
 
 // The seams [Controller] hands out.
 type (

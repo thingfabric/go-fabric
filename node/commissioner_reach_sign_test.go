@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestCommissionerReachSignsOverOneSession (review II, R2-P6-conc-2451):
-// SignVIDVerification sends its request over one session of the peer and
-// returns that session's attestation challenge — the one the peer signed.
+// TestCommissionerReachSignsOverOneSession: SignVIDVerification sends its
+// request over one session of the peer and returns that session's
+// attestation challenge — the one the peer signed.
 func TestCommissionerReachSignsOverOneSession(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)

@@ -16,11 +16,11 @@ import (
 // [Tx.MarkChanged] and [Tx.MarkQuietChanged] make are stored at once and
 // told when [Tx.Commit] closes it — the data version advanced once,
 // before any listener is told, then one [contract.Change] per origin to
-// the change listeners, ascending, then one to the report listeners
-// (F-db91886c-10). A server built on a Server applies a host set that
-// touches several attributes, or several setters, through one Tx, so the
-// set is one change and one data-version advance, whichever package the
-// server lives in.
+// the change listeners, ascending, then one to the report listeners. A
+// server built on a Server applies a host set that touches several
+// attributes, or several setters, through one Tx, so the set is one
+// change and one data-version advance, whichever package the server
+// lives in.
 //
 // The Tx collects only what is made through it: a change the server makes
 // meanwhile from anywhere else — a command, a timer, a controller's write,

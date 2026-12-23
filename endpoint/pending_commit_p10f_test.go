@@ -28,9 +28,9 @@ func p10fAssembler(t *testing.T) *endpoint.Assembler {
 	return asm
 }
 
-// TestFirstStateServesItsRestoreBeforeCommit (P10S-fsm-7101): a bridge
-// serves the topology AssemblePending returned before it commits it, so a
-// key's first state — private until its install — carries the restored
+// TestFirstStateServesItsRestoreBeforeCommit: a bridge serves the
+// topology AssemblePending returned before it commits it, so a key's
+// first state — private until its install — carries the restored
 // NodeLabel and ConfigurationVersion from the assembly on; a raise made
 // before the commit is not lowered by it. A refused pending topology of a
 // key already served leaves what that key serves.
@@ -64,11 +64,11 @@ func TestFirstStateServesItsRestoreBeforeCommit(t *testing.T) {
 	}
 }
 
-// TestVoidCommitKeepsTheFirstStateRestore (P10S-fsm-7102): one assembler,
-// one committer. A host assembly begun between AssemblePending and Commit
-// voids the commit, so the pending topology's new key stays unregistered —
-// but the topology already served still answers the key's restored
-// NodeLabel and ConfigurationVersion.
+// TestVoidCommitKeepsTheFirstStateRestore: one assembler, one committer. A
+// host assembly begun between AssemblePending and Commit voids the commit,
+// so the pending topology's new key stays unregistered — but the topology
+// already served still answers the key's restored NodeLabel and
+// ConfigurationVersion.
 func TestVoidCommitKeepsTheFirstStateRestore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -93,7 +93,7 @@ type CertificateUpdateResult struct {
 // states it only in the error's message
 // (OperationalCertificateUpdate.ts:281-284, :329-352 at effbe2151); this
 // module carries it as a value, so a host decides retry or alarm without
-// parsing English (the Ahead of matter.js register, owner decision W2).
+// parsing English (the Ahead of matter.js register).
 type CertificateUpdateOutcome int
 
 // The outcomes of a failed update. The zero value is unset: the error is
@@ -319,7 +319,7 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 // sessions are given up, its resumption record is dropped and its
 // subscriptions are restarted.
 //
-// ctx is matter.js's abort (W3): it ends the waits for a CASE session and
+// ctx is matter.js's abort: it ends the waits for a CASE session and
 // decides whether a recovery pass runs (an abort after UpdateNOC skips
 // it and reports [CertificateUpdateUnknown]). The commands, the reads and
 // every disarm run under context.WithoutCancel(ctx) to their own response
@@ -618,7 +618,7 @@ type installed struct {
 }
 
 // invoke sends one command on the root endpoint over ia, under a context
-// no cancel ends (W3).
+// no cancel ends.
 func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, req spec.RequestPayload, extended bool) (interaction.Result, error) {
 	return u.seam.invoke(context.WithoutCancel(ctx), ia, rootEndpoint, req, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 }

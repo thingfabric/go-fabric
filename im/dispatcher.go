@@ -50,8 +50,7 @@ type DataVersionReader interface {
 // RemoteActorContext.ts:86-87, packages/protocol/src/interaction/
 // FabricAccessControl.ts:186-205 at effbe2151). A node that means to run
 // without access control says so with a checker that grants —
-// endpoint.UnenforcedACL. Review II, R2-P6-sec-0560, owner decision 136;
-// it was permissive.
+// endpoint.UnenforcedACL.
 //
 // Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 043d5633
 // (Check, CheckACL) and the
@@ -76,8 +75,8 @@ type ACLChecker interface {
 	// not on a PASE session — a PASE session keeps its implicit grant by
 	// its auth mode ([datatype.AuthModePASE]) — and refuse a subject that
 	// is no peer, or has no accessing fabric, before the checker is asked
-	// ([HasAccessingFabric]; review II, R2-P6-doc-0561). An ACL entry with
-	// an empty Subjects list matches any subject on the fabric.
+	// ([HasAccessingFabric]). An ACL entry with an empty Subjects list
+	// matches any subject on the fabric.
 	//
 	// requiredPrivilege is the minimum Matter privilege level required:
 	//   1=View, 3=Operate, 4=Manage, 5=Administer.
@@ -198,8 +197,7 @@ type CommandPathChecker interface {
 // Dispatcher is the cluster-server-side surface the IM layer routes
 // Read / Write / Invoke requests through. Package endpoint's
 // TopologyDispatcher (endpoint.TopologyDispatcher), which the bridge
-// builds for its topology, is the one in this module (review II,
-// R2-P6-doc-0563).
+// builds for its topology, is the one in this module.
 //
 // Implementations:
 //

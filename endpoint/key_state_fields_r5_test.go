@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestKeyStateFieldsAreClassified is the standing guard of R5-conc-5107: a
-// write of key-held state advances the version of the instance that serves
-// the key only for the clusters [holdsCluster] names. Every keyState field
-// is classified here — the cluster whose state it holds, or none — so a
-// field added for a further cluster fails until holdsCluster names it.
+// TestKeyStateFieldsAreClassified is a standing guard: a write of key-held
+// state advances the version of the instance that serves the key only for
+// the clusters [holdsCluster] names. Every keyState field is classified
+// here — the cluster whose state it holds, or none — so a field added for
+// a further cluster fails until holdsCluster names it.
 func TestKeyStateFieldsAreClassified(t *testing.T) {
 	t.Parallel()
 	const none = ^uint32(0)

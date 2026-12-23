@@ -3,10 +3,9 @@
 
 package diagreport
 
-// The composition codes of the device side
-// (notes/reads/2026-12-14-fact-composition-command-report.md §A.5 and
-// §E): whether a composition change reached each fabric, whether its
-// controller used it, and the identity faults of the bridged devices.
+// The composition codes of the device side: whether a composition
+// change reached each fabric, whether its controller used it, and the
+// identity faults of the bridged devices.
 const (
 	CodeCompositionNotDelivered    Code = "composition-not-delivered"
 	CodeCompositionDeliveredUnused Code = "composition-delivered-unused"
@@ -32,7 +31,7 @@ var (
 
 // compLikely are the composition verdicts stated as likely: each rests
 // on what a closed controller's app does with a delivered change, which
-// the trees do not show (fact note §E.3).
+// the trees do not show.
 var compLikely = map[Code]bool{CodeCompositionDeliveredUnused: true, CodeStaleEndpointUse: true}
 
 // compCatalogue holds the composition codes' responsibility, sentence

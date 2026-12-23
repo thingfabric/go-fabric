@@ -77,11 +77,11 @@ func moreChunked(t *testing.T, body []byte) bool {
 }
 
 // TestChunkInvokeResponseAtTheBudgetAndHardCap pins the invoke-response
-// split at its exact limits (R2-P6-bound-0813): a response exactly the
-// budget long is one message; a single response exactly the hard cap long
-// goes out as it is; while splitting, a chunk that reaches the budget
-// exactly takes the response, a response alone past the budget opens no
-// empty chunk, and one exactly the hard cap long is kept.
+// split at its exact limits: a response exactly the budget long is one
+// message; a single response exactly the hard cap long goes out as it is;
+// while splitting, a chunk that reaches the budget exactly takes the
+// response, a response alone past the budget opens no empty chunk, and
+// one exactly the hard cap long is kept.
 func TestChunkInvokeResponseAtTheBudgetAndHardCap(t *testing.T) {
 	t.Parallel()
 	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {

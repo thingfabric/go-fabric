@@ -221,7 +221,7 @@ func TestGencomm_WriteBreadcrumbWrongType(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	// A written value of the wrong Go type answers INVALID_DATA_TYPE for
-	// the path (owner decision 234; review II, W6-test-17, R2-P6-err-3112).
+	// the path.
 	_, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not-a-uint64")
 	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
 		t.Fatalf("Breadcrumb of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
@@ -283,7 +283,7 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 // effbe2151) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
 // at 043d5633); the cumulative limit's own timer ends the window
 // (FailsafeTimer.ts:33-35, FailSafeContext.cpp:112-119). The server used to
-// answer ValueOutsideRange (W3-clusec-05).
+// answer ValueOutsideRange.
 func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
@@ -879,7 +879,7 @@ func TestGencomm_CommissioningComplete_FabricMismatch_Rejected(t *testing.T) {
 }
 
 func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
-	// Locks D-56: matter.js GeneralCommissioningServer.ts:258
+	// Holds matter.js GeneralCommissioningServer.ts:258
 	// `this.state.breadcrumb = BigInt(0)` on success.
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
@@ -1003,12 +1003,12 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	}
 }
 
-// TestArmOnPaseSession_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
-// PASE session arms the fail-safe with the current Breadcrumb, fresh or
-// not, as matter.js does (GeneralCommissioningServer.ts:66 `breadcrumb:
-// this.state.breadcrumb`, written back at :118-120, at effbe2151) — a value
-// written while the fail-safe was disarmed stays, and nothing moved that
-// a subscriber would miss.
+// TestArmOnPaseSession_KeepsTheBreadcrumb: a new PASE session arms the
+// fail-safe with the current Breadcrumb, fresh or not, as matter.js does
+// (GeneralCommissioningServer.ts:66 `breadcrumb: this.state.breadcrumb`,
+// written back at :118-120, at effbe2151) — a value written while the
+// fail-safe was disarmed stays, and nothing moved that a subscriber would
+// miss.
 func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
@@ -1346,11 +1346,11 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 	}
 }
 
-// TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb pins
-// R2-P1-core-02: a Breadcrumb that changes — written, or reset by the
-// fail-safe timer's expiry — advances the cluster's DataVersion, so a
-// DataVersionFilter of the version a controller holds does not hide it.
-// Mirrors matter.js Datasource.ts:1672-1673 at effbe2151 (`if (changes) {
+// TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb: a Breadcrumb
+// that changes — written, or reset by the fail-safe timer's expiry —
+// advances the cluster's DataVersion, so a DataVersionFilter of the
+// version a controller holds does not hide it. Mirrors matter.js
+// Datasource.ts:1672-1673 at effbe2151 (`if (changes) {
 // this.#internals.advanceVersion();`) and chip
 // DefaultServerCluster.cpp:100-102 at 043d5633 (NotifyAttributeChanged →
 // IncreaseDataVersion). An unchanged write
@@ -1395,11 +1395,11 @@ func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {
 	})
 }
 
-// TestGeneralCommissioningExpiresWithoutHooks pins R2-P1-core-05: a
-// fail-safe armed on a server with no expiry hook wired still ends at its
-// deadline — the Breadcrumb is reset and reported, another fabric may arm,
-// and CommissioningComplete answers NoFailSafe — instead of the command
-// paths seeing it armed for good.
+// TestGeneralCommissioningExpiresWithoutHooks: a fail-safe armed on a
+// server with no expiry hook wired still ends at its deadline — the
+// Breadcrumb is reset and reported, another fabric may arm, and
+// CommissioningComplete answers NoFailSafe — instead of the command paths
+// seeing it armed for good.
 func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))

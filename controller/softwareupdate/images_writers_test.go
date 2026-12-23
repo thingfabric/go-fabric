@@ -16,14 +16,13 @@ import (
 	"time"
 )
 
-// TestImagesOneWriterPerName (review II, R2-P6-conc-1901, carried
-// DR5b-c3-07) is the standing guard of the class "two writers of one
-// file name": a DownloadUpdate waits in its fetch for bytes that will
-// fail their check, and a second writer of the same name — every writer
-// the store has, through each backend — runs meanwhile. The second
-// writer's verified image must open after both returned: the first
-// writer may fail, but not on the second's file. A new writer of a file
-// name joins the table.
+// TestImagesOneWriterPerName is the standing guard of the class "two
+// writers of one file name": a DownloadUpdate waits in its fetch for
+// bytes that will fail their check, and a second writer of the same
+// name — every writer the store has, through each backend — runs
+// meanwhile. The second writer's verified image must open after both
+// returned: the first writer may fail, but not on the second's file. A
+// new writer of a file name joins the table.
 func TestImagesOneWriterPerName(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -144,10 +143,10 @@ func (f *failOriginDelete) CreateBlob(ctx context.Context, name string) (BlobWri
 	return f.streamOnlyBlobs.CreateBlob(ctx, name)
 }
 
-// TestImagesWriteNeedsTheRecordRemoved (review II, 5b-dcl R9): a writer
-// that cannot remove the provenance record of a file name writes nothing
-// under it — Store and DownloadUpdate's streamed path both fail with
-// ErrOTA before the image is written.
+// TestImagesWriteNeedsTheRecordRemoved: a writer that cannot remove the
+// provenance record of a file name writes nothing under it — Store and
+// DownloadUpdate's streamed path both fail with ErrOTA before the image
+// is written.
 func TestImagesWriteNeedsTheRecordRemoved(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -186,9 +185,9 @@ func TestImagesWriteNeedsTheRecordRemoved(t *testing.T) {
 	})
 }
 
-// TestImagesWriterWaitHonoursTheContext (review II, R2-P6-conc-1901): a
-// second writer of a name waits for the first only as long as its own
-// context lasts; it then fails with ErrOTA and the context's error.
+// TestImagesWriterWaitHonoursTheContext: a second writer of a name
+// waits for the first only as long as its own context lasts; it then
+// fails with ErrOTA and the context's error.
 func TestImagesWriterWaitHonoursTheContext(t *testing.T) {
 	t.Parallel()
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)

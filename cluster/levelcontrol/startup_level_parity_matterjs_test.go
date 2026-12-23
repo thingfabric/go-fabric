@@ -21,9 +21,9 @@ import (
 // CurrentLevel, any other value is the level — except after a software
 // update and on a bridged endpoint, one row per branch of matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:221-245
-// at effbe2151 (initializeLighting; W3-clua2-02). LevelControlServerTest.ts
-// :1412-1424 and :1452-1482 cover all but the bridged endpoint; that row
-// follows the code.
+// at effbe2151 (initializeLighting). LevelControlServerTest.ts :1412-1424
+// and :1452-1482 cover all but the bridged endpoint; that row follows the
+// code.
 func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 	t.Parallel()
 	u8 := func(v uint8) *uint8 { return &v }

@@ -46,10 +46,10 @@ func assertNoWindow(t *testing.T, n *node.Node, adv *mdns.Noop, when string) {
 	}
 }
 
-// TestWindowOnDemandStartOpensNothing (R2-P5-apinode-01, decision 96): an
-// uncommissioned node with WindowOnDemand starts with no window, no
-// commissionable record and no PASE acceptor, and opens its own window on
-// the host's OpenOwnWindow — matter.js `commissioning.enabled: false`
+// TestWindowOnDemandStartOpensNothing: an uncommissioned node with
+// WindowOnDemand starts with no window, no commissionable record and no
+// PASE acceptor, and opens its own window on the host's OpenOwnWindow —
+// matter.js `commissioning.enabled: false`
 // (CommissioningServer.ts:266-273 at effbe2151).
 func TestWindowOnDemandStartOpensNothing(t *testing.T) {
 	t.Parallel()
@@ -132,8 +132,8 @@ func TestWindowOnDemandStaysClosed(t *testing.T) {
 	})
 }
 
-// TestWindowCallsBeforeStartAreRefused (R2-P5-apinode-06): before Start the
-// three window calls return ErrNotStarted and open nothing.
+// TestWindowCallsBeforeStartAreRefused: before Start the three window calls
+// return ErrNotStarted and open nothing.
 func TestWindowCallsBeforeStartAreRefused(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -152,10 +152,10 @@ func TestWindowCallsBeforeStartAreRefused(t *testing.T) {
 	}
 }
 
-// TestSetupPayloadStatesTheFlow (R2-P5-apinode-02): the QR code carries
-// Commissioning.Flow, and a flow other than Standard takes the long manual
-// code with the vendor and product id (CommissioningServer.ts:438,
-// :446-454 at effbe2151).
+// TestSetupPayloadStatesTheFlow: the QR code carries Commissioning.Flow,
+// and a flow other than Standard takes the long manual code with the
+// vendor and product id (CommissioningServer.ts:438, :446-454 at
+// effbe2151).
 func TestSetupPayloadStatesTheFlow(t *testing.T) {
 	t.Parallel()
 	for _, flow := range []node.CommissioningFlow{node.FlowStandard, node.FlowUserIntent, node.FlowCustom} {
@@ -222,8 +222,8 @@ func TestConfigRefusesUnknownFlowAndBadHints(t *testing.T) {
 	}
 }
 
-// TestPairingHintsAdvertised (R2-P5-apinode-03): the facade's hint and
-// instruction reach the commissionable record, a bit above 15 included.
+// TestPairingHintsAdvertised: the facade's hint and instruction reach
+// the commissionable record, a bit above 15 included.
 func TestPairingHintsAdvertised(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()

@@ -275,7 +275,7 @@ func buildCD(t *testing.T, s cdSpec) []byte {
 }
 
 // elements encodes AttestationElements as the device does
-// (cluster/core/operational_credentials.go:1323-1343).
+// (cluster/core/operational_credentials.go:1313-1333).
 func elements(t *testing.T, cd, nonce []byte) []byte {
 	t.Helper()
 	e := tlv.NewEncoder()

@@ -299,13 +299,13 @@ func TestScenesParityWithSchema(t *testing.T) {
 	}
 }
 
-// TestScenesRefusedStoreRestoresSceneInfo (review II, phase 5b): a
-// RemoveScene of the current, valid scene whose store the scene store
-// refuses answers FAILURE and leaves everything as it was — the scene
-// stored, FabricSceneInfo's current scene valid, and the scene still
-// monitored, so a change of a scene-able attribute invalidates it.
-// Before, the table came back but SceneValid stayed false and nothing
-// was monitored.
+// TestScenesRefusedStoreRestoresSceneInfo: a RemoveScene of the
+// current, valid scene whose store the scene store refuses answers
+// FAILURE and leaves everything as it was — the scene stored,
+// FabricSceneInfo's current scene valid, and the scene still monitored,
+// so a change of a scene-able attribute invalidates it. Before, the
+// table came back but SceneValid stayed false and nothing was
+// monitored.
 func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
@@ -355,11 +355,11 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	}
 }
 
-// TestScenesRefusedFirstStoreLeavesNoSceneInfo (review II, phase 5b): a
-// fabric's first scene command whose store the scene store refuses answers
-// FAILURE and leaves no scene info entry behind for the fabric — the state
-// holds the fabric no more than before the command. Before, the entry the
-// command created stayed (ScenesState.Fabrics listed the fabric).
+// TestScenesRefusedFirstStoreLeavesNoSceneInfo: a fabric's first scene
+// command whose store the scene store refuses answers FAILURE and leaves
+// no scene info entry behind for the fabric — the state holds the fabric
+// no more than before the command. Before, the entry the command created
+// stayed (ScenesState.Fabrics listed the fabric).
 func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	t.Parallel()
 	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error { return errors.New("the store refuses") }}))
@@ -380,13 +380,13 @@ func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	}
 }
 
-// TestScenesInfoReadFailsWhileTheTableDoesNotLoad (review II, phase 5b):
-// while the scene store refuses to load the table, a FabricSceneInfo read
-// fails ((nil, false), which the dispatcher answers FAILURE on a request)
-// instead of serving SceneCount 0 with the whole capacity free; once the
-// table loads, the read serves it. SceneTableSize needs no table and is
-// served throughout. Before, the failed load was ignored and the read
-// served an empty fabric.
+// TestScenesInfoReadFailsWhileTheTableDoesNotLoad: while the scene store
+// refuses to load the table, a FabricSceneInfo read fails ((nil, false),
+// which the dispatcher answers FAILURE on a request) instead of serving
+// SceneCount 0 with the whole capacity free; once the table loads, the
+// read serves it. SceneTableSize needs no table and is served throughout.
+// Before, the failed load was ignored and the read served an empty
+// fabric.
 func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	t.Parallel()
 	refuse := true
@@ -419,7 +419,7 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 		t.Error("SceneTableSize is not served while the table does not load")
 	}
 	refuse = false
-	// The read does no store I/O (review #116): the next start loads it.
+	// The read does no store I/O: the next start loads it.
 	if err := s.MatterStart(context.Background()); err != nil {
 		t.Fatalf("MatterStart once the table loads: %v", err)
 	}

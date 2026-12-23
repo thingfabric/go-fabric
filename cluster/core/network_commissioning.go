@@ -218,7 +218,7 @@ func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // SetAttributes implements [specserver.AttributeSetter] for the one attribute
 // the server holds, InterfaceEnabled. It is the restore only — the node
 // restores a controller's write of it through this after a restart
-// (node/nonvolatile.go:583) — not a runtime set. Every other attribute is
+// (node/nonvolatile.go:582) — not a runtime set. Every other attribute is
 // the interface's ([specserver.ErrNotHeld]); nothing is set unless every
 // value is accepted.
 func (n *NetworkCommissioning) SetAttributes(_ context.Context, patch specserver.Patch) error {

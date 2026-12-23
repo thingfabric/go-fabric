@@ -16,10 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// TestCaseStepTakesTheStatedSessionParams (R5-test-5105, the pacing half
-// of R4-sec-4401): the Sigma1 step takes the SessionParameters its own
-// Sigma1 states, and the Sigma3 step the ones of the handshake it
-// completes — the values the bridge paces each reply by.
+// TestCaseStepTakesTheStatedSessionParams: the Sigma1 step takes the
+// SessionParameters its own Sigma1 states, and the Sigma3 step the ones
+// of the handshake it completes — the values the bridge paces each reply
+// by.
 func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	t.Parallel()
 	root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -69,11 +69,11 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	}
 }
 
-// TestUninstalledResumeClearsItsSecret (C5-h1-n3-secret-copy = G641-1,
-// decision 658): a resume that installs no session — the replay of one
-// that did, or one on an adapter without an established-callback — drops
-// the step's session value with its shared secret zeroed, as an installed
-// one hands it to the record (BD-chip-HandshakeSecretsOverwritten).
+// TestUninstalledResumeClearsItsSecret: a resume that installs no session
+// — the replay of one that did, or one on an adapter without an
+// established-callback — drops the step's session value with its shared
+// secret zeroed, as an installed one hands it to the record
+// (BD-chip-HandshakeSecretsOverwritten).
 func TestUninstalledResumeClearsItsSecret(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -155,11 +155,11 @@ func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *watchedResponder) {
 	return a, s3, w
 }
 
-// TestDroppedSessionValuesClearTheirSecret (N1 of the Fable diff read of
-// C5-h1-n3): every step's session value this module drops — a resume or a
-// Sigma3 whose callback refused it, a Sigma3 without a callback, a session
-// installed through the deprecated callback, which is handed the keys
-// alone — is dropped with its shared secret zeroed.
+// TestDroppedSessionValuesClearTheirSecret: every step's session value
+// this module drops — a resume or a Sigma3 whose callback refused it, a
+// Sigma3 without a callback, a session installed through the deprecated
+// callback, which is handed the keys alone — is dropped with its shared
+// secret zeroed.
 func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 	t.Parallel()
 	refuse := func(sigma.Established) error { return errors.New("refused") }

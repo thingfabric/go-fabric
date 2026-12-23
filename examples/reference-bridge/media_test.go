@@ -299,10 +299,10 @@ func TestMediaPlatformMovesTheAppStatus(t *testing.T) {
 	}
 }
 
-// TestSkipForwardSaturates holds R2-P6-wire-2654: a delta whose sum with
-// the position would wrap moves the position to the duration — or,
-// without one, to the largest position — never backward; a sum that does
-// not wrap is unchanged.
+// TestSkipForwardSaturates: a delta whose sum with the position would
+// wrap moves the position to the duration — or, without one, to the
+// largest position — never backward; a sum that does not wrap is
+// unchanged.
 func TestSkipForwardSaturates(t *testing.T) {
 	t.Parallel()
 	duration := uint64(80_000)

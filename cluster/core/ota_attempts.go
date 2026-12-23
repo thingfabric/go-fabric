@@ -282,7 +282,7 @@ func NewOTAUpdateAttempts(cfg OTAUpdateAttemptsConfig) *OTAUpdateAttempts {
 
 // otaAttemptsPerFabric is the share of running attempts one fabric's
 // requestors hold; Begin ends the attempt active longest ago to make room, one of
-// the asking requestor's if it has any, else one of the fabric's. The number is the module's (decision 134, by_design
+// the asking requestor's if it has any, else one of the fabric's. The number is the module's (by_design
 // BD-Matter-OTAProvider-InProgressPerFabric): matter.js keeps an attempt
 // until the requestor's next query, the manager's queue or the requestor's
 // removal ends it, without a bound.
@@ -710,8 +710,7 @@ func (s *OTAUpdateAttempts) RemoveConsent(peer OTAPeer, version uint32, all bool
 // DropFabric ends the attempts of a removed fabric's requestors and
 // returns those requestors, ascending by node id, so the owner withdraws
 // their transfer scope: a later fabric that receives the index inherits
-// none of them (decision 167). matter.js ends nothing at a fabric's
-// removal.
+// none of them. matter.js ends nothing at a fabric's removal.
 func (s *OTAUpdateAttempts) DropFabric(fabricIndex datatype.FabricIndex) []OTAPeer {
 	var peers []OTAPeer
 	for _, a := range s.All() {

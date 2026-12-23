@@ -3,7 +3,7 @@
 
 // Package nodeseam carries the one-way seam to a node's configuration
 // that is not public API: the module's tests set the TESTING ONLY
-// SpecificationVersion a node reports (phase 32).
+// SpecificationVersion a node reports.
 //
 // Direction of the edge: package node installs [UseSpecificationVersion]
 // from its init; the module's tests read it.

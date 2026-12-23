@@ -31,10 +31,10 @@ const (
 )
 
 // commandClassifier reads [KindCommand] reports: each entry by the layer
-// that created its status (fact note §B.1: the number alone does not
-// tell), then by its handler's run against the controller's budget and
-// by what became of its target attribute (§B.2, §E.4). The newest entry
-// with a finding decides; the evidence counts the rest.
+// that created its status (the number alone does not tell), then by its
+// handler's run against the controller's budget and by what became of
+// its target attribute (§B.2, §E.4). The newest entry with a finding
+// decides; the evidence counts the rest.
 type commandClassifier struct{}
 
 func (commandClassifier) Kind() Kind { return KindCommand }
@@ -88,9 +88,9 @@ func (commandClassifier) Classify(r *Report) Diagnosis {
 	}
 	switch code {
 	case CodeHostSlow:
-		note("The controller likely reported a timeout; it acknowledges and drops the late answer, and the session stays (fact note §E.2).")
+		note("The controller likely reported a timeout; it acknowledges and drops the late answer, and the session stays.")
 	case CodeHostRefused, CodeHostError:
-		note("The controller gets the status only: nothing changed, so no report follows (fact note §B.3, case 2).")
+		note("The controller gets the status only: nothing changed, so no report follows.")
 	default:
 	}
 	d.Evidence = ev

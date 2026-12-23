@@ -357,8 +357,7 @@ func TestUpdateGroupWithNullStoredGroupCATVersionSucceeds(t *testing.T) {
 
 // TestRefreshNodeFetchesGroupKeySetsAndCommitsNode is TestJointFabricDatastore.cpp:845-873, with the
 // key set the node reports not adopted: chip's case expects key set 77 in
-// GroupKeySetList, which owner decision 129 refuses (R2-P6-sec-1106,
-// ahead of chip).
+// GroupKeySetList, which this server refuses (ahead of chip).
 func TestRefreshNodeFetchesGroupKeySetsAndCommitsNode(t *testing.T) {
 	s := newTrackingSync()
 	s.fetchedGroupKeySetIDs = []uint16{77}

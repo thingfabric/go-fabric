@@ -91,7 +91,7 @@ func TestAheadThermostatDisabled(t *testing.T) {
 // MatterScheduleConfiguration (#5044), so the feature composes under the
 // zero-value policies, untagged; the closed row's ID
 // BD-chip-Thermostat-Schedules is no declared row any more and enables
-// nothing — it does not change the surface (owner decision 731).
+// nothing — it does not change the surface.
 func TestAheadThermostatSchedulesNeedNoExtension(t *testing.T) {
 	const closed = "BD-chip-Thermostat-Schedules"
 	if slices.Contains(aheadRows(), closed) || thermo.Ahead.Row(surface.KindFeature, uint32(thermostatdef.FeatureMatterScheduleConfiguration)) != "" {

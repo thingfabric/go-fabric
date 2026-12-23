@@ -106,9 +106,8 @@ func devCamera(t *testing.T, port *devPort, key string) *device.Camera {
 			Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot,
 			Initial: csdef.Patch{
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
-				// The state device.New requires (decision 17), matter.js's
-				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at effbe2151).
+				// The state device.New requires, matter.js's corpus values
+				// (StandardDeviceTypeCorpusTest.ts:132-143, :162, :166 at effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -483,9 +482,8 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	t.Run("names the streams a revision-1 camera states as singular ids", func(t *testing.T) {
 		s := d.cameraSession(5, uint64(root))
 		// The Provider holds a session to CurrentSessions' "O.a+", one or
-		// both lists of 1 to 16 streams (review II, R2-P6-par-1304): the
-		// session names its audio stream as a list and its video stream as
-		// the singular id only.
+		// both lists of 1 to 16 streams: the session names its audio stream as
+		// a list and its video stream as the singular id only.
 		s.VideoStreams, s.VideoStreamId, s.AudioStreams = nil, &spec.Nullable[uint16]{Value: 1}, &[]uint16{2}
 		if err := d.provider().UpsertSession(context.Background(), s); err != nil {
 			t.Fatal(err)

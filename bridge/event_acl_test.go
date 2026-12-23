@@ -91,8 +91,7 @@ func TestAuthorizedEventReports_NonAdministerDenied(t *testing.T) {
 // the ACL gate — an empty ACL grants it nothing — while the fabric-sensitive
 // record stays with its fabric: before AddNOC (fabricIndex==0) the record of
 // fabric 1 is not disclosed, once AddNOC adopted the session onto fabric 1
-// it is (matter.js EventReadResponse.ts:79, :344-352 at effbe2151; review II,
-// R2-P4-imread-01).
+// it is (matter.js EventReadResponse.ts:79, :344-352 at effbe2151).
 func TestAuthorizedEventReports_PASEBypass(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -102,7 +101,7 @@ func TestAuthorizedEventReports_PASEBypass(t *testing.T) {
 
 		target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE}}
 		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, []im.EventReport{rec}); len(got) != 0 {
-			t.Fatalf("fabric 0 without PASE: want no event, got %d (review 2026-11 W2-sec-03)", len(got))
+			t.Fatalf("fabric 0 without PASE: want no event, got %d", len(got))
 		}
 		target.subject.AuthMode = datatype.AuthModePASE
 		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, []im.EventReport{rec}); len(got) != 0 {

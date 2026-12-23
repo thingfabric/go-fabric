@@ -17,7 +17,7 @@ import (
 
 // networkCommissioningClusterID is NetworkCommissioning, whose presence on
 // the root decides CustomNetworkConfig for a remote node: the generated
-// definition's id (review II, R2-P6-par-2360).
+// definition's id.
 const networkCommissioningClusterID = networkcommissioning.ClusterID
 
 // ConformanceStatus is the verdict of a [ConformanceReport].
@@ -231,7 +231,7 @@ func rawIDList[T ~uint32](n spec.Node) []T {
 	}
 	// A set, not a search of out: the list is the peer's, as long as the
 	// image quota admits, and this runs under the image's read lock that
-	// report application waits for (review II, R2-P6-bound-2358).
+	// report application waits for.
 	out := make([]T, 0, len(n.Children))
 	seen := make(map[T]struct{}, len(n.Children))
 	for _, e := range n.Children {

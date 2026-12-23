@@ -73,8 +73,8 @@ func TestContextWiring(t *testing.T) {
 	}
 	t.Cleanup(func() { set.Close(context.Background()) })
 	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{})
-	// A Context without a trust store is refused (K10): checking no chain
-	// is attestation.Unchecked(), named, never a field left unset.
+	// A Context without a trust store is refused: checking no chain is
+	// attestation.Unchecked(), named, never a field left unset.
 	if _, err := New(Context{Exchanges: mgr, Peers: set, Subscriptions: reg}); err == nil {
 		t.Fatal("New accepted a Context without Attestation")
 	}
@@ -111,7 +111,7 @@ func TestContextWiring(t *testing.T) {
 		t.Fatalf("Interaction peer address %+v", addr)
 	}
 	// The responder hands its session over at the Success's first
-	// transmission and saves the record after (decision 335, as matter.js
+	// transmission and saves the record after (as matter.js
 	// CaseServer.ts:341, :367 at effbe2151), so the record follows.
 	eventually(t, "a resumption record of the inbound session", func() bool {
 		_, ok, _ := resumption.FindResumptionRecord(context.Background(), fabric.AddressOf(datatype.NodeID(commissionedNode)))

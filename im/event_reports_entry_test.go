@@ -16,7 +16,7 @@ import (
 // authorizer, a CASE subject without a Checker, and a CASE subject the
 // Checker denies read none of the log's records, a wildcard and a concrete
 // path alike. A concrete path is answered with UNSUPPORTED_ACCESS instead
-// (review finding #139: no caller can leave the ACL verdict out).
+// (no caller can leave the ACL verdict out).
 func TestNewEventReports_NoReportWithoutAuth(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()

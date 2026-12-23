@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// TestOutboundReliable_TickSendsWithoutTheLock pins G1-16 (ADR 0026 P6):
-// Tick sends with the tracker's lock released — an Ack that arrives while
-// the socket writes (here: from inside send) is taken at once — and an
-// entry acknowledged after the sweep picked it is not retransmitted.
+// TestOutboundReliable_TickSendsWithoutTheLock (ADR 0026 P6): Tick sends
+// with the tracker's lock released — an Ack that arrives while the socket
+// writes (here: from inside send) is taken at once — and an entry
+// acknowledged after the sweep picked it is not retransmitted.
 func TestOutboundReliable_TickSendsWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, nil)

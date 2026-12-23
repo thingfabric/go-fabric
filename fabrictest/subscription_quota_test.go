@@ -76,10 +76,9 @@ func letPass(ctx context.Context, t *testing.T, site *fabrictest.Site, d time.Du
 // the large subscriptions first and the oldest after them
 // (src/app/InteractionModelEngine.cpp:1358-1368 at 043d5633) — so a subject
 // that took the fabric's every place does not keep the fabric's other
-// controllers from subscribing (review II, R2-P3-admin-03, owner decision
-// 53). The site builds one controller per fabric, so the fabric's
-// administrator is the same node granted Administer after it took every
-// place as a View subject.
+// controllers from subscribing. The site builds one controller per fabric,
+// so the fabric's administrator is the same node granted Administer after
+// it took every place as a View subject.
 func TestFabricAtItsSubscriptionQuotaMakesRoom(t *testing.T) {
 	t.Parallel()
 	_, p, _, ep := pairWithPlug(t, fabrictest.Options{})
@@ -120,8 +119,7 @@ func TestFabricAtItsSubscriptionQuotaMakesRoom(t *testing.T) {
 // TestSubscriptionEndsWhenItsSubjectReadsNothing: a subscription whose
 // subject has lost every path it subscribed to — its ACL entry is gone —
 // ends at its next report, and gives its place in the fabric's quota back;
-// while the subject may read the path, the reports keep it alive (review
-// II, R2-P3-admin-03, owner decision 53).
+// while the subject may read the path, the reports keep it alive.
 func TestSubscriptionEndsWhenItsSubjectReadsNothing(t *testing.T) {
 	t.Parallel()
 	site, p, _, ep := pairWithPlug(t, fabrictest.Options{})
@@ -161,9 +159,9 @@ func TestSubscriptionEndsWhenItsSubjectReadsNothing(t *testing.T) {
 // the REPLACE with the empty list in one WriteRequest, the entries
 // appended in the next on the same exchange — the fabric's subscriptions
 // keep their place through every report due in between, and stay once the
-// rewrite has put the entries back (review II, R2-P3-dr-dev-01). The
-// subscription's ceiling makes several reports fall due between the
-// chunks, well inside the write's idle time (bridge writeTxTTL).
+// rewrite has put the entries back. The subscription's ceiling makes
+// several reports fall due between the chunks, well inside the write's
+// idle time (bridge writeTxTTL).
 func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 	t.Parallel()
 	site, p, pl, ep := pairWithPlug(t, fabrictest.Options{})

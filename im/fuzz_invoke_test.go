@@ -14,8 +14,8 @@ import (
 // FuzzUnmarshalInvokeRequest exercises the Invoke decoder against
 // random byte slices. The decoder must not panic on any input —
 // truncated payloads, malformed containers, oversized integers, etc.
-// all need to surface as a returned error. Originated from the
-// Welle-7 nil-fieldsReader-panic bug (ADR 0013 §2).
+// all need to surface as a returned error. It began with a panic on a
+// nil fields reader (ADR 0013 §2).
 func FuzzUnmarshalInvokeRequest(f *testing.F) {
 	// Seeds: a few hand-crafted shapes plus the empty case.
 	f.Add([]byte{})
@@ -35,7 +35,7 @@ func FuzzUnmarshalReadRequest(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte{0x15, 0x18})
 	f.Add([]byte{0x15, 0x36, 0x00, 0x18, 0x28, 0x03, 0x18}) // empty AttributeRequests + FabricFiltered=false
-	// Review 2026-11 W2-wire-03: endpoint 65536 as uint32, endpoint -1 as int8.
+	// Out of range: endpoint 65536 as uint32, endpoint -1 as int8.
 	f.Add([]byte{0x15, 0x36, 0x00, 0x17, 0x26, 0x02, 0x00, 0x00, 0x01, 0x00, 0x24, 0x03, 0x1D, 0x24, 0x04, 0x03, 0x18, 0x18, 0x28, 0x03, 0x18})
 	f.Add([]byte{0x15, 0x36, 0x00, 0x17, 0x20, 0x02, 0xFF, 0x24, 0x03, 0x1D, 0x24, 0x04, 0x03, 0x18, 0x18, 0x28, 0x03, 0x18})
 	f.Fuzz(func(t *testing.T, payload []byte) {
@@ -67,9 +67,9 @@ func FuzzUnmarshalSubscribeRequest(f *testing.F) {
 }
 
 // FuzzTimedRequest feeds arbitrary bytes to the TimedRequest decoder, which
-// arms the timed-interaction window of the follow-up Write or Invoke
-// (W6-test-06): no panic, and an accepted request re-encodes (MarshalTLV, a
-// client's form) to bytes that decode to the same timeout.
+// arms the timed-interaction window of the follow-up Write or Invoke: no
+// panic, and an accepted request re-encodes (MarshalTLV, a client's form)
+// to bytes that decode to the same timeout.
 func FuzzTimedRequest(f *testing.F) {
 	seed := tlv.NewEncoder()
 	im.TimedRequest{TimeoutMs: 1000}.MarshalTLV(seed)

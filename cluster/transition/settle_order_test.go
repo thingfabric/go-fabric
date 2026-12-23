@@ -13,11 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestReplaceSettlesAfterTheImmediateValue (R2-C2-fsm-1401): an immediate
-// command that replaces a running transition of the same property settles
-// the replaced name only after its own value is applied, so a Settled
-// hook that flushes the attribute (the servers' Quieter.EmitNow) puts the
-// command's value on the wire, not the stopped transition's last step.
+// TestReplaceSettlesAfterTheImmediateValue: an immediate command that
+// replaces a running transition of the same property settles the replaced
+// name only after its own value is applied, so a Settled hook that
+// flushes the attribute (the servers' Quieter.EmitNow) puts the command's
+// value on the wire, not the stopped transition's last step.
 func TestReplaceSettlesAfterTheImmediateValue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var (

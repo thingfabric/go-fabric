@@ -17,8 +17,7 @@ import (
 
 // The ends of a handshake span that carry no error value of their own
 // ([handshakeTrace.end]): the handshake was not established, and the span
-// fails with the sentinel that names why (concept v16 §E, the handshake
-// rule).
+// fails with the sentinel that names why.
 var (
 	// errPASEExpired ends the span of a PASE handshake whose claim ran
 	// past [pasePairingTimeout] without its Pake3.
@@ -57,10 +56,9 @@ var (
 // handshakeTrace is the span of one PASE or CASE handshake this node
 // answers, held in the handshake's state — the PASE claim, the CASE
 // record — across the datagrams of the handshake, with the context the
-// span began under (concept v16 §E, the first hint). A nil
-// *handshakeTrace is the handshake of a bridge without a tracer: every
-// method does nothing, so the state carries a nil pointer and nothing
-// else (rule T5).
+// span began under. A nil *handshakeTrace is the handshake of a bridge
+// without a tracer: every method does nothing, so the state carries a
+// nil pointer and nothing else (rule T5).
 //
 // mu serialises the calls into the span, which the datagrams of one
 // handshake, its deadline and Stop make from several goroutines, and

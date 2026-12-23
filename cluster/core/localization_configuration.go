@@ -53,11 +53,11 @@ type LocalizationConfigurationConfig struct {
 // is the host's here — matter.js's detectedLocale getter is an override
 // point (:35-38) — and arrives as ActiveLocale, so with ActiveLocale
 // empty no detected locale is known and the start is the list's first.
-// One rule departs, the same for the three localization servers
-// (decisions 289, 296): matter.js replaces a set locale the list lacks,
-// with a warning (:29-31); here a configured ActiveLocale is the host's
-// explicit statement, and one the list lacks is refused with
-// [ErrLocalizationConfig] (notes/parity/by_design.md
+// One rule departs, the same for the three localization servers: matter.js
+// replaces a set locale the list lacks, with a warning (:29-31); here a
+// configured ActiveLocale is the host's explicit statement, and one the
+// list lacks is refused with [ErrLocalizationConfig]
+// (notes/parity/by_design.md
 // BD-Matter-Localization-ConfiguredStartValueRefused).
 //
 // A written ActiveLocale that SupportedLocales does not hold is

@@ -847,8 +847,8 @@ func TestParallelPaseRaceParity(t *testing.T) {
 			clk := newClock()
 			r := race(context.Background(), clk, discovery.SessionOptions{Timeout: 30 * time.Second}, untilAborted, newFixed(deviceA, deviceB, deviceC))
 			// waitStarted settles the bubble: the race has started what it
-			// starts before the fake clock moves (W6-test-15: a 10 ms
-			// wall-clock window judged "not yet the second").
+			// starts before the fake clock moves (a 10 ms wall-clock window judged
+			// "not yet the second").
 			waitStarted := func(n int32) {
 				t.Helper()
 				synctest.Wait()
@@ -858,8 +858,7 @@ func TestParallelPaseRaceParity(t *testing.T) {
 			}
 			waitStarted(1)
 			// The discovery's timeout and the wait for the next slot (one
-			// at a time: the slot counts from the latest start, review
-			// II, R2-P3-ble-01).
+			// at a time: the slot counts from the latest start).
 			if n := len(clk.Armed()); n < 2 {
 				t.Fatalf("%d timers armed, want the timeout and the stagger wait", n)
 			}
@@ -1031,10 +1030,9 @@ func (l *syncLog) count() int {
 // TestSessionReleasesTheCallerBeforeTheOutcome pins that a discovery
 // stops listening to its caller's context before its outcome is visible:
 // a cancel after Wait returned reaches nothing of the session and logs
-// nothing (review W6-test-02 — the hook was released only after done
-// closed, and a cancel in between logged "interruption_ignored" into a
-// caller that had moved on, a DATA RACE in the reference controller's
-// test).
+// nothing (the hook was released only after done closed, and a cancel in
+// between logged "interruption_ignored" into a caller that had moved on,
+// a DATA RACE in the reference controller's test).
 func TestSessionReleasesTheCallerBeforeTheOutcome(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

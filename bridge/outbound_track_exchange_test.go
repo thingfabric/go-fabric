@@ -12,12 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// TestTrackOnExchangeRefusesWhileAMessageAwaitsItsAck (review II, hs 4b):
-// a second message of the same exchange and role is refused while the
-// first waits for its acknowledgement, and taken once it is acknowledged;
-// a message of the other role that shares the id is another exchange and
-// takes a slot of its own, the first keeping its retransmissions (review
-// II, phase 7, R2-P7-req-03).
+// TestTrackOnExchangeRefusesWhileAMessageAwaitsItsAck: a second message
+// of the same exchange and role is refused while the first waits for its
+// acknowledgement, and taken once it is acknowledged; a message of the
+// other role that shares the id is another exchange and takes a slot of
+// its own, the first keeping its retransmissions.
 func TestTrackOnExchangeRefusesWhileAMessageAwaitsItsAck(t *testing.T) {
 	t.Parallel()
 	tr := newTestTracker(nil, clock.System{})

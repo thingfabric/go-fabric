@@ -16,10 +16,9 @@ import (
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// TestValidateBoundsTheUncheckedFields (review II, R2-P6-api-2409,
-// R2-P6-api-2452): Config.Validate refuses, with ErrInvalidConfig, the
-// values no other check bounded — and still takes the defaults and the
-// documented sentinels beside them.
+// TestValidateBoundsTheUncheckedFields: Config.Validate refuses, with
+// ErrInvalidConfig, the values no other check bounded — and still takes
+// the defaults and the documented sentinels beside them.
 func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 	t.Parallel()
 	neg := -time.Second
@@ -71,9 +70,9 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 	}
 }
 
-// TestTLSConfigBoundsAgreeWithTheCluster (review II, R2-P6-api-2452): the
-// capacities Validate takes are the ones the cluster/tls constructors
-// take, at each edge, so Validate and New never disagree.
+// TestTLSConfigBoundsAgreeWithTheCluster: the capacities Validate takes
+// are the ones the cluster/tls constructors take, at each edge, so
+// Validate and New never disagree.
 func TestTLSConfigBoundsAgreeWithTheCluster(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -34,13 +34,13 @@ func (s *holdTableStoreA1) ListGroupTable(ctx context.Context, f datatype.Fabric
 	return rows, err
 }
 
-// TestGroupTableMarkFollowsTheLastChangeA1 (R5-conc-5002): two group table
-// changes of one fabric at once — a removal that empties the table, held
-// by the store between its read and its mark, and an addition after it —
-// leave the fabric marked as holding GroupTable entries, which the store
-// holds: the removal's stale read does not clear the addition's mark, so
-// the fabric's later removal is reported. Not parallel:
-// WaitParkedOnMutexA1 reads every goroutine's stack.
+// TestGroupTableMarkFollowsTheLastChangeA1: two group table changes of one
+// fabric at once — a removal that empties the table, held by the store
+// between its read and its mark, and an addition after it — leave the
+// fabric marked as holding GroupTable entries, which the store holds: the
+// removal's stale read does not clear the addition's mark, so the fabric's
+// later removal is reported. Not parallel: WaitParkedOnMutexA1 reads every
+// goroutine's stack.
 func TestGroupTableMarkFollowsTheLastChangeA1(t *testing.T) {
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3

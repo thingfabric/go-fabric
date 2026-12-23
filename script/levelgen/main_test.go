@@ -24,7 +24,7 @@ func TestParseInternal(t *testing.T) {
 	}
 	legacy := []byte(`{"decisions":[{"cluster":"0x1","policy":"level","reason":"kept: server-internal, not level-controlled","verdict":"keep","id":"0x1"}]}`)
 	if _, err := ParseInternal(legacy); err == nil {
-		t.Error("a reason as text (the form before review #127) parsed")
+		t.Error("a reason as text (the earlier form) parsed")
 	}
 	if _, err := ParseInternal([]byte("{")); err == nil {
 		t.Error("bad JSON")
@@ -63,9 +63,9 @@ func TestRunWithoutDoc(t *testing.T) {
 // TestRunRestoresTheTableWhenTheDocFails: levels_gen.go is written before
 // the reference daemon is built (the build needs it); when the doc's
 // measurement then fails, the run puts the file back as it was, so a
-// failed run leaves no table beside a stale doc (R2-P6-err-2709). The
-// tree is a copy of the module's inputs with a stale levels_gen.go; GO
-// names a tool that fails, so the daemon build fails.
+// failed run leaves no table beside a stale doc. The tree is a copy of
+// the module's inputs with a stale levels_gen.go; GO names a tool that
+// fails, so the daemon build fails.
 func TestRunRestoresTheTableWhenTheDocFails(t *testing.T) {
 	src, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -113,8 +113,8 @@ func TestRunRestoresTheTableWhenTheDocFails(t *testing.T) {
 
 // TestMeasureInternalHasADeadline: a daemon build (or dump) that hangs
 // fails the run after its deadline, naming it, instead of hanging
-// make generate-level(s) without a message (R2-P6-err-2717). GO names a
-// stand-in that sleeps.
+// make generate-level(s) without a message. GO names a stand-in that
+// sleeps.
 func TestMeasureInternalHasADeadline(t *testing.T) {
 	hang := filepath.Join(t.TempDir(), "hang")
 	if err := os.WriteFile(hang, []byte("#!/bin/sh\nexec sleep 30\n"), 0o700); err != nil { //nolint:gosec // G306: an executable stand-in

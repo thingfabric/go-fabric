@@ -167,9 +167,9 @@ func parseSnapshot(raw []byte) (*snapshot, error) {
 			}
 		}
 		for _, f := range c.Features {
-			// Without a bit the feature would decode as bit 0
-			// (R2-P6-par-2714); one above 31 the generated Feature
-			// constant's uint32 cannot hold, which its compile refuses.
+			// Without a bit the feature would decode as bit 0; one above 31 the
+			// generated Feature constant's uint32 cannot hold, which its compile
+			// refuses.
 			if f.Bit == nil {
 				return nil, fmt.Errorf("%s.%s: feature without a bit", c.Name, f.Name)
 			}

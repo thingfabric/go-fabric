@@ -72,12 +72,11 @@ func hintedCount(c *connection) int {
 	return c.candidates.hinted()
 }
 
-// TestHintAddressesBounded (review II, R2-P0-bound-E01): one connection
-// process takes at most MaxHintedAddresses hinted addresses — in one call
-// or over many, as a commissionee that reports other addresses on every
-// probe would have it — and says once that it passed some over. The
-// addresses it took stay queued; a known one is still a repeat, not an
-// overflow.
+// TestHintAddressesBounded: one connection process takes at most
+// MaxHintedAddresses hinted addresses — in one call or over many, as a
+// commissionee that reports other addresses on every probe would have it
+// — and says once that it passed some over. The addresses it took stay
+// queued; a known one is still a repeat, not an overflow.
 func TestHintAddressesBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -128,11 +127,10 @@ func TestHintAddressesBounded(t *testing.T) {
 	})
 }
 
-// TestHintAddressesUnicastOnly (review II, R2-P0-bound-E01): an address
-// that names no single host — unspecified, multicast, the IPv4 limited
-// broadcast and the reserved range it lies in, IPv4 "this network" — is
-// not queued, in either family and IPv4-mapped; a unicast address beside
-// them is.
+// TestHintAddressesUnicastOnly: an address that names no single host —
+// unspecified, multicast, the IPv4 limited broadcast and the reserved
+// range it lies in, IPv4 "this network" — is not queued, in either
+// family and IPv4-mapped; a unicast address beside them is.
 func TestHintAddressesUnicastOnly(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

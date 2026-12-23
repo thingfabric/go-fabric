@@ -22,9 +22,9 @@ import (
 // PowerAdjustment and no PowerForecastReporting. Their PICS gates are
 // DEM.S.F05 & DEM.S.F02 and DEM.S.F06 & DEM.S.F02; the charger's part
 // (fleet_evse.go, PA|PFR|STA|PAU|FA|CON) has no SFR, so neither case
-// applies there. Report K "Left out 1" has the design: the charger's
-// demoDem with that feature set and the same delegate, modes and
-// triggers, as a standalone bridged device stating ControllableEsa.
+// applies there. What it would take: the charger's demoDem with that
+// feature set and the same delegate, modes and triggers, as a
+// standalone bridged device stating ControllableEsa.
 type demoEsa struct {
 	name string
 	dem  *demoDem

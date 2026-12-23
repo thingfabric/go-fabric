@@ -259,11 +259,11 @@ func within(t *testing.T, what string, fn func()) {
 	}
 }
 
-// TestSetFromInsideTheWriter: brief AA's rule — the writer may call Set on
-// its own goroutine before it returns, from a command and from a
-// transition step, without blocking; the device's colour wins over the
-// one being written (the command answers SUCCESS), and a Set of the
-// colour being written is the device confirming it.
+// TestSetFromInsideTheWriter: the writer may call Set on its own goroutine
+// before it returns, from a command and from a transition step, without
+// blocking; the device's colour wins over the one being written (the
+// command answers SUCCESS), and a Set of the colour being written is the
+// device confirming it.
 func TestSetFromInsideTheWriter(t *testing.T) {
 	t.Run("from a command", func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, false)

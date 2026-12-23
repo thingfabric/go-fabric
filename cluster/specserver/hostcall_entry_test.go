@@ -80,8 +80,8 @@ func checkEntered(ctx context.Context, t *testing.T, name string) {
 
 // TestFreeDispatchersEnterForAnyServer: SetPatch, MarkChanged, EmitEvent
 // and RestorePatch enter the host's context before a server that is no
-// *specserver.Server sees it, so owner decision K1 holds by construction
-// and not by each implementer's discipline.
+// *specserver.Server sees it, so the rule holds by construction and not
+// by each implementer's discipline.
 func TestFreeDispatchersEnterForAnyServer(t *testing.T) {
 	t.Parallel()
 	f := &foreignServer{Server: hepaServer(t, specserver.Config{}), got: map[string]context.Context{}}

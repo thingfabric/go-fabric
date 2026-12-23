@@ -43,8 +43,7 @@ func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Serve
 // host's veto is behind the held-value comparison — a write of the held
 // value calls no veto, reaches no Sink, advances no data version and
 // notifies nothing (Datasource.ts:1405-1408, :1615-1617, :1672-1673,
-// :1692-1697) — and a host veto, set or removed, never removes the rule
-// (R2-P5-apispec-01, -02).
+// :1692-1697) — and a host veto, set or removed, never removes the rule.
 func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var ruleCalls, vetoCalls int

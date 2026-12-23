@@ -279,8 +279,7 @@ func TestSurfaceChangeInProcess(t *testing.T) {
 		t.Error("the Descriptor's or the Thermostat's DataVersion did not move")
 	}
 	// The replacement is a new instance behind the key: every one of its
-	// clusters starts at a new DataVersion, Identify's too (issue #589,
-	// decision 592).
+	// clusters starts at a new DataVersion, Identify's too (issue #589).
 	if ep.ClusterDataVersion(identify) == ident {
 		t.Error("Identify's DataVersion did not move for the new instance")
 	}
@@ -343,8 +342,7 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "withheld.db"))
 	closure := func(p *surface.Policies, label string) node.Endpoint {
 		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
-			// MainState is required (decision 17): test input, no
-			// reference value.
+			// MainState is required: test input, no reference value.
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning, Initial: closurecontroldef.Patch{MainState: new(closurecontroldef.MainStateStopped)}})
 		if d == nil {
 			t.Fatalf("closure: %v", err)
@@ -388,11 +386,11 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	}
 }
 
-// TestSurfaceBridgedConfigurationVersionAtAnOlderLevel is concept v11
-// D.9 at work: at 1.4.1, which does not know ConfigurationVersion, the
-// assembled report shows BridgedDeviceBasicInformation serving it on a
-// bridged endpoint, kept by the level with the surface-change reason; at
-// the pin there is no such decision (the control).
+// TestSurfaceBridgedConfigurationVersionAtAnOlderLevel: at 1.4.1, which
+// does not know ConfigurationVersion, the assembled report shows
+// BridgedDeviceBasicInformation serving it on a bridged endpoint, kept
+// by the level with the surface-change reason; at the pin there is no
+// such decision (the control).
 func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 	const bdbi, configurationVersion = mattercore.BridgedDeviceBasicInformationClusterID, uint32(0x0018)
 	for _, level := range []schema.Level{"1.4.1", ""} {

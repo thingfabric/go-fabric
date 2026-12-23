@@ -17,8 +17,7 @@ import (
 
 // TestDeferredReportsPersistInApplyOrder: subscription reports applied
 // concurrently queue their store writes in the order they changed the
-// image, so the store ends on the version the image holds (review II,
-// R2-P2-store-09).
+// image, so the store ends on the version the image holds.
 func TestDeferredReportsPersistInApplyOrder(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
@@ -58,9 +57,9 @@ func TestDeferredReportsPersistInApplyOrder(t *testing.T) {
 // subscription report's job is still queued writes the store and runs its
 // hooks after that job, in the order the two changed the image, so the
 // store ends on the version the image holds and the hooks deliver the
-// newer report last (review II, R2-P2-dr-ctl-02). Before, the read wrote
-// through and delivered at once, and the queued job then stored the older
-// version and delivered the older event last.
+// newer report last. Before, the read wrote through and delivered at
+// once, and the queued job then stored the older version and delivered
+// the older event last.
 func TestReadAppliesInTheReportOrder(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}

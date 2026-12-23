@@ -334,7 +334,7 @@ func (i *ICD) OnModeChangeAsync(fn func(ctx context.Context, e ICDModeEvent)) (u
 		return func() {}
 	}
 	// Through queued, which contains a panic as every queued host
-	// callback's (review II, R2-P6-err-2410).
+	// callback's.
 	n := i.n
 	return i.srv.OnModeEvent(func(ctx context.Context, e mattercore.ICDModeEvent) {
 		ctx = hostcall.Enter(ctx)

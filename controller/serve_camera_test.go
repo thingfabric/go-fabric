@@ -142,11 +142,11 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 		t.Fatalf("the refusal was logged under surfaces %q, want the HandlerContext's %q", got, "matter")
 	}
 
-	// The camera service (wave C) keeps the requestor's table; here the
-	// test registers the session the camera will answer on.
+	// The camera service keeps the requestor's table; here the test
+	// registers the session the camera will answer on.
 	if err := c.CameraRequestor().UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: session, PeerNodeId: cameraNodeID, PeerEndpointId: ep, StreamUsage: wrdef.StreamUsageEnum(usage), FabricIndex: c.Fabric().FabricIndex,
-		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
+		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -204,16 +204,15 @@ func newTestCamera(t *testing.T, port *testCameraPort) *device.Camera {
 		VideoStreamId: 1, StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,
 		MinFrameRate: 15, MaxFrameRate: 30,
 		MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxResolution: csdef.VideoResolutionStruct{Width: 1280, Height: 720},
-		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000, // no WatermarkEnabled, OSDEnabled: neither WMARK nor OSD (R2-P6-par-1304)
+		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000, // no WatermarkEnabled, OSDEnabled: neither WMARK nor OSD
 	}}
 	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("camera"), Name: "Camera"},
 		csdef.Declare{
 			Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot,
 			Initial: csdef.Patch{
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
-				// The state device.New requires (decision 17), matter.js's
-				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at effbe2151).
+				// The state device.New requires, matter.js's corpus values
+				// (StandardDeviceTypeCorpusTest.ts:132-143, :162, :166 at effbe2151).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},

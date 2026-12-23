@@ -90,10 +90,9 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		// refused, and the node the first commissioned stays. CommissionedAt,
 		// not IsCommissioned: ForAddress gives the node its peer address,
 		// which is what IsCommissioned tests, while CommissionedAt is set
-		// only by a commissioning whose device-side flow succeeded. A module rule (review II,
-		// R2-P6-fsm-2310; Fable fact note fable-6b-w2 G1): matter.js checks
-		// before its forAddress only (packages/node/src/node/client/
-		// Peers.ts:269-272 at effbe2151).
+		// only by a commissioning whose device-side flow succeeded. A module rule: matter.js
+		// checks before its forAddress only (packages/node/src/node/client/Peers.ts:269-272
+		// at effbe2151).
 		if !n.Record().CommissionedAt.IsZero() {
 			return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 		}

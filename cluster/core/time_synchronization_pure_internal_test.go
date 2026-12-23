@@ -14,11 +14,11 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 )
 
-// TestLocalTimeReadAnswersWhatSettlingLeaves (decision A37): the LocalTime
-// read computed from memory (localTimeAtLocked) answers, at every instant
-// around the transitions of each list, what the same read answers once
-// settleLocked — chip's read-time bookkeeping — has run, and a second
-// settling changes nothing more.
+// TestLocalTimeReadAnswersWhatSettlingLeaves: the LocalTime read computed
+// from memory (localTimeAtLocked) answers, at every instant around the
+// transitions of each list, what the same read answers once settleLocked —
+// chip's read-time bookkeeping — has run, and a second settling changes
+// nothing more.
 func TestLocalTimeReadAnswersWhatSettlingLeaves(t *testing.T) {
 	t.Parallel()
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

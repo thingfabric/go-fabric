@@ -3,12 +3,12 @@
 
 // Ports of it cases of matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts at
-// effbe2151 that the register listed as missing (certification wave U5).
-// Each subtest carries the it name; the matter.js light is a
-// DimmableLightDevice (or a SpeakerDevice, the LevelControl without
-// features) with managedTransitionTimeHandling, here a held server with
-// ManageTransitions on synctest's fake clock, or the device kit's dimmable
-// light where the case reads the On/Off cluster's own attributes.
+// effbe2151 that the register listed as missing. Each subtest carries the
+// it name; the matter.js light is a DimmableLightDevice (or a
+// SpeakerDevice, the LevelControl without features) with
+// managedTransitionTimeHandling, here a held server with ManageTransitions
+// on synctest's fake clock, or the device kit's dimmable light where the
+// case reads the On/Off cluster's own attributes.
 package levelcontrol_test
 
 import (

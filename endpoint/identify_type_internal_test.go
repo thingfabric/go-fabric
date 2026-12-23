@@ -20,12 +20,11 @@ func servedIdentifyType(t *testing.T, ep *Endpoint) identifydef.IdentifyTypeEnum
 	return identifydef.IdentifyTypeEnum(v.(uint8))
 }
 
-// TestSpecIdentifyTypeIsServed (#137, Fable W7 C6 I2): the endpoint's
-// Identify serves Spec.IdentifyType; a reassembly that states another type
-// for the key serves it once committed — the outgoing topology keeps the
-// former server until then — and a type outside IdentifyTypeEnum refuses
-// the assembly. An endpoint built without the assembler serves its own
-// IdentifyType.
+// TestSpecIdentifyTypeIsServed: the endpoint's Identify serves
+// Spec.IdentifyType; a reassembly that states another type for the key
+// serves it once committed — the outgoing topology keeps the former server
+// until then — and a type outside IdentifyTypeEnum refuses the assembly.
+// An endpoint built without the assembler serves its own IdentifyType.
 func TestSpecIdentifyTypeIsServed(t *testing.T) {
 	t.Parallel()
 	a := c3Assembler(t)

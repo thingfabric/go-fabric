@@ -20,11 +20,10 @@ type spareCapSource struct{ srvs []contract.ClusterServer }
 func (s spareCapSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0306 }
 func (s spareCapSource) MatterClusterServers() []contract.ClusterServer { return s.srvs }
 
-// TestClusterServersLeavesTheSourceSliceAlone (R3-conc-3401, a regression of
-// the R2-C2-err-0450 fix): ClusterServers appends the measurement servers to
-// a copy, never into the spare capacity of the slice the source returned —
-// that backing array is the host's, and two dispatches at once would write
-// the same element.
+// TestClusterServersLeavesTheSourceSliceAlone: ClusterServers appends the
+// measurement servers to a copy, never into the spare capacity of the slice
+// the source returned — that backing array is the host's, and two dispatches
+// at once would write the same element.
 func TestClusterServersLeavesTheSourceSliceAlone(t *testing.T) {
 	t.Parallel()
 	backing := make([]contract.ClusterServer, 1, 8)

@@ -100,8 +100,8 @@ type ctxKey struct{}
 // TestAttributeChangesStripsCancellationOnce: every listener gets the
 // change's context with its values and without its cancellation and
 // deadline — stripped at the notify seam, so a cancelled request never
-// keeps a committed change from its listeners (concept v15 §D) — and a
-// nil context arrives as a background one.
+// keeps a committed change from its listeners — and a nil context
+// arrives as a background one.
 func TestAttributeChangesStripsCancellationOnce(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges
@@ -181,7 +181,7 @@ func TestQuieterMirrorsMatterJSQuietEvent(t *testing.T) {
 // sets minimumEmitInterval to Seconds(10) on PowerSource's
 // BatPercentRemaining, BatTimeRemaining and BatTimeToFullCharge
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34 at
-// effbe2151; review II, R2-P4-nv-05b).
+// effbe2151).
 func TestQuieterTakesItsInterval(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
@@ -256,7 +256,7 @@ func TestQuieterEmitNow(t *testing.T) {
 
 // TestQuieterStop: Stop disarms a held report and drops it without
 // reporting; the throttle stays usable (the quiesce of a server with a
-// quieter attribute, W3-club2-02).
+// quieter attribute).
 func TestQuieterStop(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))

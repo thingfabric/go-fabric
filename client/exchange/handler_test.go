@@ -278,8 +278,8 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 // which marks it closing — with an exchange of ours still open, so it
 // stays registered and the datagram reaches route. Setting peerLost alone
 // left it not closing: the handler ran on its goroutine and acknowledged,
-// and the assertions passed only when they ran before it (the flake of
-// phase 7, an ack on 0x7403). synctest.Wait lets that goroutine run first.
+// and the assertions passed only when they ran before it (a flake: an ack
+// on 0x7403). synctest.Wait lets that goroutine run first.
 func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -316,10 +316,9 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 }
 
 // TestCloseWaitsForTheHandlers pins the manager as the owner of its
-// handler goroutines (G1-14, ADR 0026 P5): Close returns only after a
-// running handler did, is bounded by its context while one still runs,
-// and a closed manager starts no handler for a message that arrives
-// later.
+// handler goroutines (ADR 0026 P5): Close returns only after a running
+// handler did, is bounded by its context while one still runs, and a
+// closed manager starts no handler for a message that arrives later.
 func TestCloseWaitsForTheHandlers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

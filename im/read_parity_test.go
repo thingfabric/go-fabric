@@ -297,7 +297,7 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 //
 // Note: end-to-end enforcement requires the secure-session layer. This test
 // covers only the structural encoding rule; the session-layer wait is tested
-// in the integration suite via chip-tool test brief §T7.
+// in the integration suite via chip-tool.
 func TestReadParity_PerChunkStatusResponseWait(t *testing.T) {
 	// Source-Origin: derived invariant from chip src/app/tests/TestReadInteraction.cpp:2047
 	// (TestReadChunking) + Matter Core Spec §10.2.3 per-chunk ack requirement.

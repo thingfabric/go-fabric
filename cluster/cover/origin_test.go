@@ -13,9 +13,9 @@ import (
 )
 
 // TestWindowCoveringWriteOrigins is the controller-write row of the
-// WindowCovering server's origin audit (brief BY-1 §2): a write of Mode
-// reaches the change listeners — the host's OnChanged — as Mode, from the
-// write (Datasource.ts:1702-1708 at effbe2151).
+// WindowCovering server's origin audit: a write of Mode reaches the
+// change listeners — the host's OnChanged — as Mode, from the write
+// (Datasource.ts:1702-1708 at effbe2151).
 func TestWindowCoveringWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
