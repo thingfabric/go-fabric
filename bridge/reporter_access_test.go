@@ -6,7 +6,6 @@ package bridge
 import (
 	"slices"
 	"sync"
-	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -191,9 +190,6 @@ func (r *reporter) exchangesOf(sub *subscription.Subscription) (keys []mrp.Excha
 	}
 	return slices.Clip(keys)
 }
-
-// setChunkTimeoutOverride pins the per-chunk StatusResponse wait bound.
-func (r *reporter) setChunkTimeoutOverride(d time.Duration) { r.chunkTimeoutOverride = d }
 
 // locksFree reports whether the reporter's leaf locks are free at this
 // moment.

@@ -1062,7 +1062,6 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 		ctrl.answer = silentAnswer
 		ctrl.mu.Unlock()
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
-			br.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})

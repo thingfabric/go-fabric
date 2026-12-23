@@ -668,8 +668,9 @@ func (t *outboundReliableTracker) pendingOnSession(sessionID datatype.SessionID)
 func (t *outboundReliableTracker) pendingOnHandshake(hk HandshakeKey) []datatype.MessageCounter {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []datatype.MessageCounter
-	for _, p := range t.ofHandshakeLocked(hk) {
+	pending := t.ofHandshakeLocked(hk)
+	out := make([]datatype.MessageCounter, 0, len(pending))
+	for _, p := range pending {
 		out = append(out, p.counter)
 	}
 	return out
@@ -682,10 +683,8 @@ func (t *outboundReliableTracker) pendingOnHandshake(hk HandshakeKey) []datatype
 // [mrp.ErrMaxRetransmissionsReached] — [Tick] records the give-up in
 // abandoned in the lock section that drops the entry — and done closing
 // ends it with errExchangeEnded, before or after a wake; ctx ending, with
-// ctx's error. blocked, when set, is called once before the first wait —
-// never when the exchange is free at once.
-func (t *outboundReliableTracker) waitExchangeFree(ctx context.Context, exchange mrp.ExchangeKey, done <-chan struct{}, blocked func()) error {
-	told := false
+// ctx's error.
+func (t *outboundReliableTracker) waitExchangeFree(ctx context.Context, exchange mrp.ExchangeKey, done <-chan struct{}) error {
 	var waited []outboundKey
 	for {
 		t.mu.Lock()
@@ -711,10 +710,6 @@ func (t *outboundReliableTracker) waitExchangeFree(ctx context.Context, exchange
 		}
 		freed := p.freed
 		t.mu.Unlock()
-		if !told && blocked != nil {
-			told = true
-			blocked()
-		}
 		select {
 		case <-freed:
 		case <-done:

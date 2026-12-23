@@ -168,17 +168,6 @@ type AuxiliaryACLSource interface {
 	OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex))
 }
 
-// AuxiliaryAccessUpdatedEvent is the payload of AuxiliaryAccessUpdated
-// (event 0x0003, conformance AUX, access "S A"): [0] AdminNodeID (nullable),
-// [0xFE] FabricIndex. Mirrors access-control.element.ts.
-type AuxiliaryAccessUpdatedEvent struct {
-	AdminNodeID *datatype.NodeID
-	FabricIndex datatype.FabricIndex
-}
-
-// EventFabric implements [contract.FabricEvent].
-func (e AuxiliaryAccessUpdatedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
-
 // ACLStoreFacade is the subset of [store.Store] this cluster reads
 // and writes. ReplaceACL is the post-CASE write path Apple Home uses
 // to install HomePod / AppleTV edge controllers as additional
@@ -238,47 +227,6 @@ const (
 	accessControlFeatureAuxiliary        uint32               = 0x4
 	accessControlAuxiliaryACLMaxEntries                       = 2000
 )
-
-// AccessControlEntryChangedEvent is the payload for event 0x0000 on
-// cluster 0x001F. Mirrors Matter §9.10.9.1 and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:72-85 at effbe2151.
-// Priority: Info (MatterEventPriorityInfo).
-//
-// AdminNodeID and AdminPasscodeID are both nullable (quality X): the
-// writer's CASE subject or, over PASE, passcode id 0 — the other one null
-// (aclAdminFromContext). LatestValue is nullable (quality X) and
-// set to nil for bulk-replace operations where per-entry diffing is
-// ambiguous.
-type AccessControlEntryChangedEvent struct {
-	AdminNodeID     *datatype.NodeID // nullable; nil = "not tracked"
-	AdminPasscodeID *uint16          // nullable; nil = "not tracked"
-	ChangeType      acldef.ChangeTypeEnum
-	LatestValue     *acldef.AccessControlEntryStruct // nullable; nil for bulk-replace
-	FabricIndex     datatype.FabricIndex
-}
-
-// EventFabric implements [contract.FabricEvent].
-func (e AccessControlEntryChangedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
-
-// AccessControlExtensionChangedEvent is the payload for event 0x0001
-// on cluster 0x001F. Mirrors Matter §9.10.9.2 and matter.js
-// packages/model/src/standard/elements/access-control.element.ts:87-103 at effbe2151
-// (same field set as AccessControlEntryChanged, but LatestValue is an
-// AccessControlExtensionStruct). Priority: Info
-// (MatterEventPriorityInfo).
-//
-// AdminNodeID and AdminPasscodeID are both nullable (quality X) and set
-// as in [AccessControlEntryChangedEvent].
-type AccessControlExtensionChangedEvent struct {
-	AdminNodeID     *datatype.NodeID // nullable; nil = "not tracked"
-	AdminPasscodeID *uint16          // nullable; nil = "not tracked"
-	ChangeType      acldef.ChangeTypeEnum
-	LatestValue     *acldef.AccessControlExtensionStruct // nullable; nil for bulk-replace
-	FabricIndex     datatype.FabricIndex
-}
-
-// EventFabric implements [contract.FabricEvent].
-func (e AccessControlExtensionChangedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
 
 // AccessControlConfig drives [NewAccessControl].
 type AccessControlConfig struct {
@@ -1175,13 +1123,12 @@ func (a *AccessControl) notifyACLChanged(ctx context.Context, fabric datatype.Fa
 	if emitter != nil {
 		nodeID, passcodeID := aclAdminFromContext(ctx)
 		emit := func(changeType acldef.ChangeTypeEnum, latest store.ACLEntry) {
-			v := aclEntryStruct(latest)
 			emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventEntryChanged,
-				AccessControlEntryChangedEvent{
-					AdminNodeID:     nodeID,
-					AdminPasscodeID: passcodeID,
+				acldef.AccessControlEntryChangedEvent{
+					AdminNodeId:     nodeID,
+					AdminPasscodeId: passcodeID,
 					ChangeType:      changeType,
-					LatestValue:     &v,
+					LatestValue:     spec.ValueOf(aclEntryStruct(latest)),
 					FabricIndex:     fabric,
 				}, contract.EventPriorityInfo)
 		}
@@ -1367,23 +1314,21 @@ func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datat
 			changeType = acldef.ChangeTypeRemoved
 		}
 		extNodeID, extPasscodeID := aclAdminFromContext(ctx)
-		var latest *acldef.AccessControlExtensionStruct
+		latest := spec.NullOf[acldef.AccessControlExtensionStruct]()
 		switch {
 		case changeType == acldef.ChangeTypeRemoved && len(oldExtensions) > 0:
-			v := oldExtensions[0]
-			latest = &v
+			latest = spec.ValueOf(oldExtensions[0])
 		case changeType != acldef.ChangeTypeRemoved && len(stamped) > 0:
-			v := stamped[0]
-			latest = &v
+			latest = spec.ValueOf(stamped[0])
 		}
 		emitter.MatterEmitEvent(
 			ctx,
 			endpoint,
 			accessControlClusterID,
 			accessControlEventExtensionChanged,
-			AccessControlExtensionChangedEvent{
-				AdminNodeID:     extNodeID,
-				AdminPasscodeID: extPasscodeID,
+			acldef.AccessControlExtensionChangedEvent{
+				AdminNodeId:     extNodeID,
+				AdminPasscodeId: extPasscodeID,
 				ChangeType:      changeType,
 				LatestValue:     latest,
 				FabricIndex:     fabric,
@@ -1641,13 +1586,12 @@ func validateAccessControlExtensionData(data []byte) error {
 // matter.js names the fabric's root node, whoever sent the request, where
 // this module and connectedhomeip name the node that did
 // (BD-Matter-AuxiliaryAccessAdminNode).
-func aclAdminFromContext(ctx context.Context) (adminNode *datatype.NodeID, adminPasscodeID *uint16) {
+func aclAdminFromContext(ctx context.Context) (adminNode spec.Nullable[datatype.NodeID], adminPasscodeID spec.Nullable[uint16]) {
 	node := contract.SubjectOf(ctx).NodeID
 	if contract.SubjectOf(ctx).IsPASE() || node == 0 {
-		zero := uint16(0)
-		return nil, &zero
+		return spec.NullOf[datatype.NodeID](), spec.ValueOf(uint16(0))
 	}
-	return &node, nil
+	return spec.ValueOf(node), spec.NullOf[uint16]()
 }
 
 // NotifyAdminEntryInstalled reports the default Administer entry AddNOC
@@ -1691,17 +1635,16 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	if emitter == nil {
 		return
 	}
-	v := aclEntryStruct(storeACLEntry(entry))
-	zero := uint16(0)
 	// No request reaches here: contract.AdminEntryReporter is a
 	// module-to-module seam without a context (concept v15 §C, B-int);
 	// the bridge's hook gives the host the run's values for it
 	// (hostcall.NoRequest).
 	emitter.MatterEmitEvent(hostcall.NoRequest(), endpoint, accessControlClusterID, accessControlEventEntryChanged,
-		AccessControlEntryChangedEvent{
-			AdminPasscodeID: &zero,
+		acldef.AccessControlEntryChangedEvent{
+			AdminNodeId:     spec.NullOf[datatype.NodeID](),
+			AdminPasscodeId: spec.ValueOf(uint16(0)),
 			ChangeType:      acldef.ChangeTypeAdded,
-			LatestValue:     &v,
+			LatestValue:     spec.ValueOf(aclEntryStruct(storeACLEntry(entry))),
 			FabricIndex:     entry.FabricIndex,
 		}, contract.EventPriorityInfo)
 }

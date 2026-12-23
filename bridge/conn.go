@@ -396,21 +396,23 @@ func (b *Bridge) handleTCPClose(c *tcp.Conn) {
 // is the connection). Idempotent: a second call evicts only what bound
 // since the first.
 func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
-	sids, routes := b.routes.evict(c)
-	if len(sids) == 0 {
+	evicted := b.routes.evict(c)
+	if len(evicted) == 0 {
 		return nil
 	}
 	b.logger.Info("matter.tcp.evict",
-		slog.String("conn", routes[0].String()),
-		slog.Int("sessions", len(sids)))
-	for i, sid := range sids {
+		slog.String("conn", evicted[0].route.String()),
+		slog.Int("sessions", len(evicted)))
+	sids := make([]datatype.SessionID, 0, len(evicted))
+	for _, e := range evicted {
 		// One line per evicted session, as matter.js
 		// packages/protocol/src/protocol/ExchangeManager.ts:729 at
 		// effbe2151 logs per session.
 		b.logger.Debug("matter.tcp.evict.session",
-			slog.String("conn", routes[i].String()),
-			slog.Int("session_id", int(sid)))
-		b.evictSession(sid, routes[i])
+			slog.String("conn", e.route.String()),
+			slog.Int("session_id", int(e.id)))
+		b.evictSession(e.id, e.route)
+		sids = append(sids, e.id)
 	}
 	return sids
 }

@@ -197,7 +197,6 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 		// Long enough for the test to drive the first chunk to exhaustion
 		// while the send still waits for its StatusResponse.
-		br.reports.setChunkTimeoutOverride(2 * time.Second)
 	})
 	p := &chunkedReportPeer{dev: dev, graceful: dev.farewells, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
 	peerAddr := silentPeer(t, nw)

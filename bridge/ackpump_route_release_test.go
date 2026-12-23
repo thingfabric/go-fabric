@@ -209,7 +209,6 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-		b.reports.setChunkTimeoutOverride(300 * time.Millisecond)
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)

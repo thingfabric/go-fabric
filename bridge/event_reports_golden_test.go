@@ -16,7 +16,9 @@ import (
 	"testing"
 	"time"
 
-	core "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -51,12 +53,21 @@ func goldenEventRequests() ([]im.ConcreteEventPath, []im.EventMinimumNumber) {
 	return paths, filters
 }
 
+// entryChanged is an AccessControlEntryChanged event with nothing but its
+// type and fabric.
+func entryChanged(changeType acldef.ChangeTypeEnum, fabric datatype.FabricIndex) acldef.AccessControlEntryChangedEvent {
+	return acldef.AccessControlEntryChangedEvent{
+		AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.NullOf[uint16](), ChangeType: changeType,
+		LatestValue: spec.NullOf[acldef.AccessControlEntryStruct](), FabricIndex: fabric,
+	}
+}
+
 // emitGoldenEvents fills b's log: StartUp twice, an AccessControl entry
 // change of fabric 1 and one of fabric 2.
 func emitGoldenEvents(b *Bridge) {
 	b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
-	b.EmitEvent(context.Background(), 0, 0x001F, 0x00, core.AccessControlEntryChangedEvent{ChangeType: 1, FabricIndex: 1}, contract.EventPriorityInfo)
-	b.EmitEvent(context.Background(), 0, 0x001F, 0x00, core.AccessControlEntryChangedEvent{ChangeType: 2, FabricIndex: 2}, contract.EventPriorityInfo)
+	b.EmitEvent(context.Background(), 0, 0x001F, 0x00, entryChanged(1, 1), contract.EventPriorityInfo)
+	b.EmitEvent(context.Background(), 0, 0x001F, 0x00, entryChanged(2, 2), contract.EventPriorityInfo)
 	b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 }
 

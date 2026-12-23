@@ -10,16 +10,10 @@ import (
 	"log/slog"
 	"net"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
-	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/internal/idvalue"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	matterlock "thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -144,23 +138,31 @@ func (b *Bridge) flushSessionAtRollover(localSessionID datatype.SessionID) {
 	}
 }
 
-// sendReply is a thin wrapper around [Bridge.sendReplyOpts] that
-// keeps the best-effort default (NeedsAck=false, no MRP
-// tracking). Use [Bridge.sendReplyReliable] when an IM response
-// must survive a single packet drop — see that method's docstring
-// for the obligation contract.
-func (b *Bridge) sendReply(
-	rx inbound,
-	responseOpcode uint8,
-	responsePayload []byte,
-) error {
-	return b.sendReplyOpts(rx, responseOpcode, responsePayload, false)
+// replyDelivery is how a reply is held to its arrival.
+type replyDelivery struct {
+	// reliable ships the reply with NeedsAck and registers it with the
+	// outbound-reliable tracker, so the ACK pump retransmits it until the
+	// peer ACKs or the retransmit cap fires. Without a tracker (test paths),
+	// and over a connection, it goes out as any other: NeedsAck would block
+	// the peer on a reply that nothing sends again.
+	reliable bool
+	// peer paces a handshake reply by what the initiator stated; nil keeps the
+	// idle default ([outboundMessage]).
+	peer *handshakePeerTiming
+	// installed is the secure session a handshake reply's handshake installed
+	// before the peer acknowledged the reply, zero for none
+	// ([outboundMessage]).
+	installed datatype.SessionID
 }
 
-// sendReplyReliable is the MRP-tracked variant of [Bridge.sendReply].
-// The reply is shipped with NeedsAck=true and registered with the
-// outbound-reliable tracker, so the ACK pump retransmits it until
-// the peer ACKs or the retransmit cap fires.
+// sendReply answers rx best-effort: a lost datagram is not sent again. An IM
+// response that must survive one is [Bridge.sendReplyReliable]'s.
+func (b *Bridge) sendReply(rx inbound, opcode uint8, payload []byte) error {
+	return b.sendReplyBy(rx, opcode, payload, replyDelivery{})
+}
+
+// sendReplyReliable answers rx with a reply that is retransmitted until the
+// peer acknowledges it.
 //
 // Caller contract: the reply must idempotently encode the same
 // IM-level result on every retransmit (fresh attribute reads, fresh
@@ -168,18 +170,37 @@ func (b *Bridge) sendReply(
 // observe two divergent successes for the same exchange. IM
 // responses (status / write-response / invoke-response) are pure
 // outcome reports and meet the contract trivially.
-//
-// When the bridge has no AckTracker wired (test paths) the call
-// degrades silently to the best-effort path.
-func (b *Bridge) sendReplyReliable(
-	rx inbound,
-	responseOpcode uint8,
-	responsePayload []byte,
-) error {
-	return b.sendReplyOpts(rx, responseOpcode, responsePayload, true)
+func (b *Bridge) sendReplyReliable(rx inbound, opcode uint8, payload []byte) error {
+	return b.sendReplyBy(rx, opcode, payload, replyDelivery{reliable: true})
 }
 
-// sendReplyOpts assembles + (optionally encrypts +) ships a single
+// sendHandshakeReplyReliable is [Bridge.sendReplyReliable] for a
+// responder's reply on the unsecured session: peer carries the
+// initiator's stated intervals and activity, which the retransmit
+// schedule uses instead of the idle default. The reply is always sent: the
+// unsecured session's table never refuses one ([unsecuredEntryLimit]).
+func (b *Bridge) sendHandshakeReplyReliable(rx inbound, opcode mrp.SCOpcode, payload []byte, peer *handshakePeerTiming, installed datatype.SessionID) error {
+	return b.sendReplyBy(rx, uint8(opcode), payload, replyDelivery{reliable: true, peer: peer, installed: installed})
+}
+
+// replyProtocolHeader is the protocol header of the reply to rx: its exchange
+// from the other side, and with MRP the acknowledgement of the request.
+func replyProtocolHeader(rx inbound, opcode uint8, usesMRP, needsAck bool) message.ProtocolHeader {
+	h := message.ProtocolHeader{
+		Initiator:  !rx.proto.Initiator,
+		HasAck:     usesMRP,
+		Opcode:     opcode,
+		ExchangeID: rx.proto.ExchangeID,
+		ProtocolID: rx.proto.ProtocolID,
+		NeedsAck:   needsAck,
+	}
+	if usesMRP {
+		h.AckCounter = rx.hdr.MessageCounter
+	}
+	return h
+}
+
+// sendReplyBy assembles + (optionally encrypts +) ships a single
 // response datagram. The request's headers drive header assembly:
 //
 //   - Message: SessionID inherited from request; MessageCounter is a
@@ -189,52 +210,12 @@ func (b *Bridge) sendReplyReliable(
 //     inherited; Opcode is the response opcode; Initiator flipped
 //     (we are responding to the peer's exchange-opener); HasAck=true
 //     with the request's MessageCounter (acknowledges the request);
-//     NeedsAck mirrors `reliable` and only takes effect when the
-//     outbound MRP tracker is wired — without a tracker, NeedsAck
-//     would block the peer on a reply that nothing rebroadcasts on
-//     loss.
+//     NeedsAck by [replyDelivery].
 //
-// When src is nil the function returns ErrReplySend without
-// attempting to write — the receive pipeline never invents a src on
-// the response path, so a nil src here is a programming error.
-func (b *Bridge) sendReplyOpts(
-	rx inbound,
-	responseOpcode uint8,
-	responsePayload []byte,
-	reliable bool,
-) error {
-	return b.sendReplyTimed(rx, responseOpcode, responsePayload, reliable, nil, 0)
-}
-
-// sendHandshakeReplyReliable is [Bridge.sendReplyReliable] for a
-// responder's reply on the unsecured session: peer carries the
-// initiator's stated intervals and activity, which the retransmit
-// schedule uses instead of the idle default
-// ([outboundMessage]). The reply is always sent: the
-// unsecured session's table never refuses one ([unsecuredEntryLimit]).
-func (b *Bridge) sendHandshakeReplyReliable(
-	rx inbound,
-	responseOpcode mrp.SCOpcode,
-	responsePayload []byte,
-	peer *handshakePeerTiming,
-	installed datatype.SessionID,
-) error {
-	return b.sendReplyTimed(rx, uint8(responseOpcode), responsePayload, true, peer, installed)
-}
-
-// sendReplyTimed is [Bridge.sendReplyOpts] with the handshake peer timing
-// a session-0 reply's retransmissions follow; nil keeps the idle default.
-// installed is the secure session a session-0 reply's handshake installed
-// before the peer acknowledged the reply, zero for none
-// ([outboundMessage]).
-func (b *Bridge) sendReplyTimed(
-	rx inbound,
-	responseOpcode uint8,
-	responsePayload []byte,
-	reliable bool,
-	peer *handshakePeerTiming,
-	installed datatype.SessionID,
-) error {
+// Without a route it returns ErrReplySend and writes nothing — the receive
+// pipeline never invents one on the response path, so that is a programming
+// error.
+func (b *Bridge) sendReplyBy(rx inbound, opcode uint8, payload []byte, by replyDelivery) error {
 	if rx.proto.ProtocolID == im.InteractionModelProtocolID {
 		b.load.imSent.Add(1)
 		b.countIMRun(contract.MetricIMSent, rx.hdr.SessionID, rx.hdr.SessionType == message.SessionGroup)
@@ -242,19 +223,19 @@ func (b *Bridge) sendReplyTimed(
 	if r := foreignOf(rx.src); r != nil {
 		// A session of another stack: its exchange sends, acknowledges
 		// and retransmits (foreign_session.go).
-		more := b.expectsMore(mrp.ExchangeKey{SessionID: rx.hdr.SessionID, ExchangeID: rx.proto.ExchangeID, Initiator: !rx.proto.Initiator})
-		return r.reply(responseOpcode, responsePayload, !more)
+		more := b.expectsMore(rx.exchange())
+		return r.reply(opcode, payload, !more)
 	}
 	b.mu.RLock()
 	listener := b.listener
 	sessions := b.sessions
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
-	if rx.src != nil && listener == nil && rx.src.needsListener() {
-		return fmt.Errorf("%w: listener nil", ErrReplySend)
-	}
 	if rx.src == nil {
 		return fmt.Errorf("%w: src nil", ErrReplySend)
+	}
+	if listener == nil && rx.src.needsListener() {
+		return fmt.Errorf("%w: listener nil", ErrReplySend)
 	}
 
 	// Engage MRP only when both the caller asked for it AND the bridge
@@ -264,23 +245,12 @@ func (b *Bridge) sendReplyTimed(
 	// piggybacked acknowledgement (matter.js MessageExchange.ts:706, :725-732
 	// at effbe2151; transport/mrp UsesMRP).
 	usesMRP := usesMRP(rx.src)
-	needsAck := reliable && tracker != nil && usesMRP
-
-	respProto := message.ProtocolHeader{
-		Initiator:  !rx.proto.Initiator,
-		HasAck:     usesMRP,
-		Opcode:     responseOpcode,
-		ExchangeID: rx.proto.ExchangeID,
-		ProtocolID: rx.proto.ProtocolID,
-		NeedsAck:   needsAck,
-	}
-	if usesMRP {
-		respProto.AckCounter = rx.hdr.MessageCounter
-	}
-	// Body = ProtocolHeader || responsePayload. Encryption (when
+	needsAck := by.reliable && tracker != nil && usesMRP
+	respProto := replyProtocolHeader(rx, opcode, usesMRP, needsAck)
+	// Body = ProtocolHeader || payload. Encryption (when
 	// enabled) seals the body with the request's MessageHeader as
 	// AAD; for unsecured the body is shipped verbatim.
-	body, err := payloadBytes(respProto, responsePayload)
+	body, err := payloadBytes(respProto, payload)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrReplyEncode, err)
 	}
@@ -302,9 +272,9 @@ func (b *Bridge) sendReplyTimed(
 		// Never refused: a full table gives up its oldest entry, not this
 		// reply ([unsecuredEntryLimit]).
 		if needsAck {
-			message := handshakeMessage(handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), counter, datagram, rx.src, peer)
-			message.installed = installed
-			_ = tracker.track(message, b.clk().Now())
+			sent := handshakeMessage(handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), counter, datagram, rx.src, by.peer)
+			sent.installed = by.installed
+			_ = tracker.track(sent, b.clk().Now())
 		}
 		if err := b.sendRouted(listener, rx.src, 0, datagram); err != nil {
 			if needsAck {
@@ -588,11 +558,6 @@ func chunkReportData(logger *slog.Logger, rd im.ReportData, budget, hardCap int)
 // time ([reportchunk.Source]).
 type attributeReportSource = reportchunk.Source
 
-// sliceAttributeReports is the source over reports already built.
-func sliceAttributeReports(reports []im.AttributeReport) attributeReportSource {
-	return reportchunk.Slice(reports)
-}
-
 // reportChunker is the chunker every report of the bridge goes out
 // through ([reportchunk.Chunker]), its values written by
 // [defaultAttributeValueWriter].
@@ -617,18 +582,6 @@ type (
 	// ([reportchunk.Encoded]), written back verbatim.
 	rawEncodedValue = reportchunk.Encoded
 )
-
-// applyFabricScope applies rep's fabric scope to its value before the
-// report is chunked ([reportchunk.ApplyFabricScope]).
-func applyFabricScope(rep im.AttributeReport) im.AttributeReport {
-	return reportchunk.ApplyFabricScope(rep, defaultAttributeValueWriter)
-}
-
-// splitListAttributeReport splits a list attribute whose report alone
-// does not fit budget ([reportchunk.SplitList]).
-func splitListAttributeReport(rd im.ReportData, rep im.AttributeReport, budget int) ([]im.AttributeReport, bool) {
-	return reportchunk.SplitList(rd, rep, budget, defaultAttributeValueWriter)
-}
 
 // EncodeWriteResponse serialises wr into the TLV bytes that ride as
 // the IM WriteResponse payload.
@@ -720,9 +673,7 @@ func AttributeValueTLV(v any) ([]byte, error) {
 
 // defaultAttributeValueWriter is the wire writer the bridge plugs
 // into [im.ReportData.MarshalTLV]. A nil or null value is a TLV null; the
-// report chunker's own resolved elements are written back verbatim; the
-// hand-written encoders of residualValue take the values cluster/wire
-// does not encode, or not with the bytes the bridge writes; every other
+// report chunker's own resolved elements are written back verbatim; every other
 // value goes to cluster/wire's [wire.AttributeValueWriter] — the scalars,
 // every value of a generated definition ([spec.Encodable]) and lists of
 // either — the writer the client stack's Interaction Model server uses
@@ -730,10 +681,9 @@ func AttributeValueTLV(v any) ([]byte, error) {
 // a type no writer knows is [im.ErrUnencodableValue], and the path
 // answers FAILURE.
 //
-// The case list is measured, not maintained by hand: bridge's
-// TestValueWriterCaseSamples holds every case of residualValue to a value
-// cluster/wire writes otherwise or refuses, and the reference daemon's
-// TestValueWriterCasesOfTheFleet records which case each attribute takes
+// It has no encoder of its own for a cluster's value: a server serves the
+// generated type. TestValueWriterCaseSamples holds it to that, and the reference
+// daemon's TestValueWriterCasesOfTheFleet records which case each attribute takes
 // (review finding #26).
 func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
@@ -756,171 +706,9 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 	case rawEncodedValue:
 		_ = enc.PutRawElement(tag, x)
 	default:
-		if residualValue(enc, tag, v.Value) {
-			return nil
-		}
 		return wire.AttributeValueWriter(enc, tag, v)
 	}
 	return nil
-}
-
-// residualValue writes the values the bridge encodes by hand and reports
-// whether it did: the cluster/core and lock types that carry no encoder of
-// their own (no generated definition behind them, review WC-E3-N10). Every
-// integer is written at the smallest width that holds it, as cluster/wire's
-// generated codecs write it. Every other value reports false and goes to
-// cluster/wire.
-func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocognit,gocyclo,funlen // one case per hand-written wire shape
-	switch x := idvalue.Plain(v).(type) {
-	case mattercore.BasicCommissioningInfoStruct:
-		// GeneralCommissioning attribute 0x0001 (Matter §11.10.5.4).
-		// Two uint16 fields under context tags 0 / 1, each at the
-		// smallest width that holds it, as every integer of the writer.
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.FailSafeExpiryLengthSeconds))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.MaxCumulativeFailsafeSeconds))
-		_ = enc.EndContainer()
-	case []mattercore.GroupcastMembershipStruct:
-		// Groupcast.Membership (0x0065:0x0000), MembershipStruct:
-		//   [0] GroupId u16, [1] Endpoints list<u16> (LN),
-		//   [2] KeySetId u16 (fabric-sensitive, left out for another
-		//   fabric's entry), [3] HasAuxiliaryAcl bool (LN),
-		//   [4] McastAddrPolicy enum8, [254] FabricIndex.
-		enc.StartArray(tag)
-		for _, m := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint(tlv.ContextTag(0), uint64(m.GroupID))
-			enc.StartArray(tlv.ContextTag(1))
-			for _, ep := range m.Endpoints {
-				enc.PutUint(tlv.AnonymousTag(), uint64(ep))
-			}
-			_ = enc.EndContainer()
-			if m.KeySetID != nil {
-				enc.PutUint(tlv.ContextTag(2), uint64(*m.KeySetID))
-			}
-			enc.PutBool(tlv.ContextTag(3), m.HasAuxiliaryACL)
-			enc.PutUint(tlv.ContextTag(4), uint64(m.McastAddrPolicy))
-			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
-	case []mattercore.NetworkInterfaceStruct:
-		// GeneralDiagnostics.NetworkInterfaces, encoded by the generated
-		// NetworkInterface codec (core.NetworkInterfaceList). Without it
-		// Apple Home logs "No enumeration/topology dictionary found" +
-		// "Nil supported link layer types" and tears the fabric down via
-		// RemoveFabric ~5 s after Subscribe-Initial.
-		mattercore.NetworkInterfaceList(x).EncodeTLV(enc, tag)
-	case matterlock.LockOperationEvent:
-		// DoorLock §5.2.11.3 LockOperation. Field tags per matter.js
-		// door-lock-cluster.element.ts:181-195:
-		//   [0] LockOperationType enum8
-		//   [1] OperationSource   enum8
-		//   [2] UserIndex         uint16 nullable
-		//   [3] FabricIndex       fabric-idx nullable
-		//   [4] SourceNode        node-id nullable
-		// Credentials [5] is USR-gated and absent (no USR feature).
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(0), uint64(x.LockOperationType))
-		enc.PutUint(tlv.ContextTag(1), uint64(x.OperationSource))
-		if x.UserIndex != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.UserIndex))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		if x.FabricIndex != nil {
-			enc.PutUint(tlv.ContextTag(3), uint64(*x.FabricIndex))
-		} else {
-			enc.PutNull(tlv.ContextTag(3))
-		}
-		if x.SourceNode != nil {
-			enc.PutUint(tlv.ContextTag(4), uint64(*x.SourceNode))
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		_ = enc.EndContainer()
-	case mattercore.AccessControlEntryChangedEvent:
-		// AccessControl §9.10.9.1. Field tags per matter.js
-		// access-control.element.ts:62-74:
-		//   [1] AdminNodeID        node-id (uint64) nullable
-		//   [2] AdminPasscodeID    uint16          nullable
-		//   [3] ChangeType         enum8
-		//   [4] LatestValue        AccessControlEntryStruct nullable
-		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(1), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if x.AdminPasscodeID != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		enc.PutUint(tlv.ContextTag(3), uint64(x.ChangeType))
-		if x.LatestValue != nil {
-			lv := *x.LatestValue
-			enc.StartStruct(tlv.ContextTag(4))
-			encodeACLEntryFields(enc, lv)
-			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
-			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
-	case mattercore.AuxiliaryAccessUpdatedEvent:
-		// AccessControl AuxiliaryAccessUpdated (0x0003): [0] AdminNodeId
-		// node-id nullable, [0xFE] FabricIndex.
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(0), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(0))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
-	case mattercore.GroupcastTestingEvent:
-		encodeGroupcastTestingEvent(enc, tag, x)
-	case mattercore.AccessControlExtensionChangedEvent:
-		// AccessControl §9.10.9.2. Same field tags as
-		// AccessControlEntryChanged above, per matter.js
-		// access-control.element.ts:84-98, but LatestValue is an
-		// AccessControlExtensionStruct ([1] Data octstr, [254]
-		// FabricIndex) instead of AccessControlEntryStruct:
-		//   [1] AdminNodeID        node-id (uint64) nullable
-		//   [2] AdminPasscodeID    uint16          nullable
-		//   [3] ChangeType         enum8
-		//   [4] LatestValue        AccessControlExtensionStruct nullable
-		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(1), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if x.AdminPasscodeID != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		enc.PutUint(tlv.ContextTag(3), uint64(x.ChangeType))
-		if x.LatestValue != nil {
-			lv := *x.LatestValue
-			enc.StartStruct(tlv.ContextTag(4))
-			enc.PutOctets(tlv.ContextTag(1), lv.Data)
-			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
-			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
-	default:
-		return false
-	}
-	return true
 }
 
 // defaultCommandFieldsWriter is the wire writer the bridge plugs
@@ -958,75 +746,4 @@ func debugReplyError(logger *slog.Logger, stage string, src net.Addr, err error)
 		slog.String("stage", stage),
 		slog.String("src", srcString(src)),
 		slog.Any("err", err))
-}
-
-// encodeACLEntryFields writes fields 1-4 of an AccessControlEntryStruct:
-// a null Subjects or Targets, and a target's null field, as TLV null.
-func encodeACLEntryFields(enc *tlv.Encoder, e acldef.AccessControlEntryStruct) {
-	enc.PutUint(tlv.ContextTag(1), uint64(e.Privilege))
-	enc.PutUint(tlv.ContextTag(2), uint64(e.AuthMode))
-	if e.Subjects.Null {
-		enc.PutNull(tlv.ContextTag(3))
-	} else {
-		enc.StartArray(tlv.ContextTag(3))
-		for _, s := range e.Subjects.Value {
-			enc.PutUint(tlv.AnonymousTag(), s)
-		}
-		_ = enc.EndContainer()
-	}
-	if e.Targets.Null {
-		enc.PutNull(tlv.ContextTag(4))
-		return
-	}
-	enc.StartArray(tlv.ContextTag(4))
-	for _, t := range e.Targets.Value {
-		enc.StartStruct(tlv.AnonymousTag())
-		putNullableUint(enc, tlv.ContextTag(0), t.Cluster)
-		putNullableUint(enc, tlv.ContextTag(1), t.Endpoint)
-		putNullableUint(enc, tlv.ContextTag(2), t.DeviceType)
-		_ = enc.EndContainer()
-	}
-	_ = enc.EndContainer()
-}
-
-// putNullableUint writes v at tag at its smallest width, or TLV null.
-func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag tlv.Tag, v spec.Nullable[T]) {
-	if v.Null {
-		enc.PutNull(tag)
-		return
-	}
-	enc.PutUint(tag, uint64(v.Value))
-}
-
-// encodeGroupcastTestingEvent writes the Groupcast GroupcastTesting event
-// (groupcast.element.ts): [0] SourceIpAddress, [1] DestinationIpAddress
-// (ipv6adr), [2] GroupId, [3] EndpointId, [4] ClusterId, [5] ElementId,
-// [6] AccessAllowed — each optional and left out when absent —
-// [7] GroupcastTestResult and [0xFE] FabricIndex.
-func encodeGroupcastTestingEvent(enc *tlv.Encoder, tag tlv.Tag, x mattercore.GroupcastTestingEvent) {
-	enc.StartStruct(tag)
-	if x.SourceIPAddress != nil {
-		enc.PutOctets(tlv.ContextTag(0), x.SourceIPAddress)
-	}
-	if x.DestinationIPAddress != nil {
-		enc.PutOctets(tlv.ContextTag(1), x.DestinationIPAddress)
-	}
-	if x.GroupID != nil {
-		enc.PutUint(tlv.ContextTag(2), uint64(*x.GroupID))
-	}
-	if x.EndpointID != nil {
-		enc.PutUint(tlv.ContextTag(3), uint64(*x.EndpointID))
-	}
-	if x.ClusterID != nil {
-		enc.PutUint(tlv.ContextTag(4), uint64(*x.ClusterID))
-	}
-	if x.ElementID != nil {
-		enc.PutUint(tlv.ContextTag(5), uint64(*x.ElementID))
-	}
-	if x.AccessAllowed != nil {
-		enc.PutBool(tlv.ContextTag(6), *x.AccessAllowed)
-	}
-	enc.PutUint(tlv.ContextTag(7), uint64(x.GroupcastTestResult))
-	enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-	_ = enc.EndContainer()
 }

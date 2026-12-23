@@ -103,7 +103,6 @@ func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute) // only the bound can answer in time
 		peers := chunkWaitPeers(t, b, nw, 61, 62)
 		a, other := peers[0], peers[1]
 
@@ -148,7 +147,6 @@ func TestStopEndsPendingChunkWaits(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		a := chunkWaitPeers(t, b, nw, 63)[0]
 		for i := range 2 {
 			sendToBridge(t, b, a, wildcardRead(t, a, datatype.ExchangeID(0x3300+i)))
@@ -182,7 +180,6 @@ func TestSessionCloseEndsItsChunkWaits(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		a := chunkWaitPeers(t, b, nw, 64)[0]
 
 		done := make(chan error, 1)
@@ -211,7 +208,6 @@ func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		a := chunkWaitPeers(t, b, nw, 65)[0]
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
@@ -277,7 +273,6 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
-				b.reports.setChunkTimeoutOverride(time.Minute)
 				p := chunkWaitPeers(t, b, nw, 65)[0]
 				target := reportSend{subTarget: subTarget{src: p.addr, sessionID: datatype.SessionID(p.id)}, exchangeID: 0x3500}
 				reports := make([]im.AttributeReport, 200)

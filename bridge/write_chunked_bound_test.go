@@ -123,7 +123,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 						MoreChunkedMessages: more,
 						Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 					}).Response
-					b.routing.endWriteChunk(key, tx, more)
+					b.routing.endWriteChunk(key, tx, more, monoOf(now))
 					if len(resp.Responses) != 1 {
 						t.Fatalf("responses %+v, want one", resp.Responses)
 					}
@@ -144,7 +144,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 					MoreChunkedMessages: true,
 					Writes:              []im.AttributeWrite{{Path: attr(100), Value: im.AttributeValue{Value: "x"}}},
 				})
-				b.routing.endWriteChunk(late, lateTx, true)
+				b.routing.endWriteChunk(late, lateTx, true, monoOf(now))
 
 				for i := range uint32(maxChunkedWritesPerSession) {
 					if s, _ := write(mrp.ExchangeKey{SessionID: other, ExchangeID: datatype.ExchangeID(0x100 + i)}, attr(i), false); s != contract.StatusSuccess {

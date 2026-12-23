@@ -29,36 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// NetworkInterfaceStruct mirrors Matter §11.12.5.6 (NetworkInterface
-// struct) — the per-interface entry the GeneralDiagnostics
-// `NetworkInterfaces` (0x0000) attribute exposes. matter.js shape:
-// packages/model/src/standard/elements/general-diagnostics.element.ts
-// :178-198 at effbe2151.
-type NetworkInterfaceStruct struct {
-	// Name is a non-empty UTF-8 label of at most 32 bytes: the OS
-	// interface name ("en0", "eth0", …), cut to the field's "max 32"
-	// ([interfaceName]).
-	Name string
-	// IsOperational is true for an interface the node is reached on: every
-	// one, or the advertised ones when the advertiser is restricted
-	// ([GeneralDiagnostics.SetAdvertisedInterfaces]).
-	IsOperational bool
-	// OffPremiseServicesReachableIPv4 / IPv6 are nullable booleans
-	// (nil = "unknown" / "no DNS/HTTP probe done"). go-fabric does
-	// not probe off-premise reachability — both stay nil.
-	OffPremiseServicesReachableIPv4 *bool
-	OffPremiseServicesReachableIPv6 *bool
-	// HardwareAddress is the EUI-48 (6-byte) or EUI-64 (8-byte) MAC.
-	// Empty for loopback / synthetic interfaces.
-	HardwareAddress []byte
-	// IPv4Addresses + IPv6Addresses carry the raw 4-byte / 16-byte
-	// address bytes for every active address on the interface.
-	IPv4Addresses [][]byte
-	IPv6Addresses [][]byte
-	// InterfaceType is the interface's InterfaceTypeEnum.
-	InterfaceType gendiagdef.InterfaceTypeEnum
-}
-
 // GeneralDiagnostics implements the Matter GeneralDiagnostics cluster
 // (0x0033) per Matter 1.6.1 §11.12. Mandatory on
 // the Root endpoint. Reports basic runtime diagnostics: uptime,
@@ -169,7 +139,7 @@ type GeneralDiagnostics struct {
 	observers int
 	// interfaces lists the interfaces NetworkInterfaces is selected
 	// from; nil is the host's (enumerateNetworkInterfaces). A test seam.
-	interfaces func() []NetworkInterfaceStruct
+	interfaces func() spec.List[gendiagdef.NetworkInterface]
 	// ifaceRules is how a host interface becomes an entry of
 	// NetworkInterfaces ([GeneralDiagnosticsConfig].NetworkInterfaceType
 	// and AdvertisedInterfaces), fixed at construction.
@@ -909,35 +879,6 @@ func (TimeSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, com
 	return gendiagdef.TimeSnapshotResponse{}.ResponseCommand()
 }
 
-// NetworkInterfaceList is the NetworkInterfaces attribute value; its
-// EncodeTLV is the generated NetworkInterface codec, so the bridge encodes
-// a []NetworkInterfaceStruct by converting it.
-type NetworkInterfaceList []NetworkInterfaceStruct
-
-// EncodeTLV implements spec.Encodable: a nil reachability is null.
-func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	nullable := func(b *bool) spec.Nullable[bool] {
-		if b == nil {
-			return spec.NullOf[bool]()
-		}
-		return spec.ValueOf(*b)
-	}
-	out := make(spec.List[gendiagdef.NetworkInterface], len(l))
-	for i, n := range l {
-		out[i] = gendiagdef.NetworkInterface{
-			Name:                            n.Name,
-			IsOperational:                   n.IsOperational,
-			OffPremiseServicesReachableIPv4: nullable(n.OffPremiseServicesReachableIPv4),
-			OffPremiseServicesReachableIPv6: nullable(n.OffPremiseServicesReachableIPv6),
-			HardwareAddress:                 n.HardwareAddress,
-			IPv4Addresses:                   n.IPv4Addresses,
-			IPv6Addresses:                   n.IPv6Addresses,
-			Type:                            n.InterfaceType,
-		}
-	}
-	out.EncodeTLV(enc, tag)
-}
-
 // MatterDescribe implements [contract.ClusterServer].
 //
 // The description's Reportable returns the attributes that move: UpTime,
@@ -1017,9 +958,9 @@ const (
 // candidates [selectNetworkInterfaces] chooses from: every non-loopback
 // interface with at least one address (matter.js NodeJsNetwork.ts:193-194
 // at effbe2151 skips an interface without addresses and an internal one),
-// projected into a [NetworkInterfaceStruct]. A failed listing is nil.
+// projected into a [gendiagdef.NetworkInterface]. A failed listing is nil.
 //
-// InterfaceType and IsOperational follow matter.js's
+// Type and IsOperational follow matter.js's
 // GeneralDiagnosticsServer.ts #updateNetworkList at effbe2151. An entry's
 // type is the platform's type of the interface, else the root's network
 // type — Ethernet unless the root's NetworkCommissioning has the feature Wi-Fi
@@ -1043,12 +984,12 @@ const (
 //     for an interface without one.
 //   - IPv4 addresses are emitted as the raw 4-byte form, IPv6 addresses
 //     as the raw 16-byte form; link-local (fe80::/10) addresses are kept.
-func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceStruct {
+func enumerateNetworkInterfaces(rules networkInterfaceRules) spec.List[gendiagdef.NetworkInterface] {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil
 	}
-	out := make([]NetworkInterfaceStruct, 0, len(ifaces))
+	out := make(spec.List[gendiagdef.NetworkInterface], 0, len(ifaces))
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagLoopback != 0 {
 			continue
@@ -1060,11 +1001,14 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceS
 		if err != nil || len(addrs) == 0 {
 			continue
 		}
-		entry := NetworkInterfaceStruct{
-			Name:            interfaceName(iface.Name),
-			IsOperational:   rules.operational(iface.Name),
-			InterfaceType:   rules.typeOf(),
-			HardwareAddress: append([]byte(nil), iface.HardwareAddr...),
+		entry := gendiagdef.NetworkInterface{
+			Name:          interfaceName(iface.Name),
+			IsOperational: rules.operational(iface.Name),
+			// Nothing here probes whether a service outside is reached: null.
+			OffPremiseServicesReachableIPv4: spec.NullOf[bool](),
+			OffPremiseServicesReachableIPv6: spec.NullOf[bool](),
+			HardwareAddress:                 append([]byte(nil), iface.HardwareAddr...),
+			Type:                            rules.typeOf(),
 		}
 		for _, a := range addrs {
 			ipnet, ok := a.(*net.IPNet)
@@ -1090,14 +1034,14 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) []NetworkInterfaceS
 // NetworkInterfaces. The zero value types every entry Ethernet and calls
 // every entry operational.
 type networkInterfaceRules struct {
-	// interfaceType is InterfaceType for every entry; zero is Ethernet.
+	// interfaceType is the Type of every entry; zero is Ethernet.
 	interfaceType gendiagdef.InterfaceTypeEnum
 	// advertised are the interfaces the advertiser is restricted to;
 	// empty is every interface.
 	advertised []string
 }
 
-// typeOf is the InterfaceType of every entry.
+// typeOf is the Type of every entry.
 func (r networkInterfaceRules) typeOf() gendiagdef.InterfaceTypeEnum {
 	if r.interfaceType == gendiagdef.InterfaceTypeUnspecified {
 		return gendiagdef.InterfaceTypeEthernet
@@ -1122,15 +1066,15 @@ var unassignedMAC = make([]byte, 6)
 // first in their listed order, and the list ends after 8 entries. It adds
 // no entry of its own: a host without a qualifying interface serves an
 // empty list.
-func selectNetworkInterfaces(candidates []NetworkInterfaceStruct) []NetworkInterfaceStruct {
-	out := make([]NetworkInterfaceStruct, 0, len(candidates))
+func selectNetworkInterfaces(candidates spec.List[gendiagdef.NetworkInterface]) spec.List[gendiagdef.NetworkInterface] {
+	out := make(spec.List[gendiagdef.NetworkInterface], 0, len(candidates))
 	for _, c := range candidates {
 		if bytes.Equal(c.HardwareAddress, unassignedMAC) {
 			continue
 		}
 		out = append(out, c)
 	}
-	slices.SortStableFunc(out, func(a, b NetworkInterfaceStruct) int {
+	slices.SortStableFunc(out, func(a, b gendiagdef.NetworkInterface) int {
 		switch {
 		case a.IsOperational && !b.IsOperational:
 			return -1
@@ -1201,7 +1145,7 @@ func (g *GeneralDiagnostics) currentClock() clock.Clock {
 }
 
 // listInterfaces is the NetworkInterfaces value.
-func (g *GeneralDiagnostics) listInterfaces() []NetworkInterfaceStruct {
+func (g *GeneralDiagnostics) listInterfaces() spec.List[gendiagdef.NetworkInterface] {
 	if g.interfaces != nil {
 		return selectNetworkInterfaces(g.interfaces())
 	}
@@ -1467,7 +1411,7 @@ func (g *GeneralDiagnostics) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// maxInterfaceName is the NetworkInterfaceStruct Name field's maximum
+// maxInterfaceName is the NetworkInterface Name field's maximum
 // length in bytes, read from its constraint in the generated definition
 // ("max 32", parity/schema.json).
 var maxInterfaceName = func() int {

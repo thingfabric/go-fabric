@@ -56,7 +56,7 @@ func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 	c := &steppedClock{wall: time.Unix(1_800_000_000, 0), mono: time.Hour}
 	b := &Bridge{clock: c}
 	key := mrp.ExchangeKey{SessionID: 7, ExchangeID: 9}
-	first := b.chunkWriteTransaction(key, true)
+	first := b.routing.chunk(key, clock.MonotonicOf(b.clk()))
 	if first == nil {
 		t.Fatal("no transaction for the first chunk")
 	}
@@ -64,12 +64,12 @@ func TestChunkedWriteIdleIsMonotonic(t *testing.T) {
 	if !b.writeContinues(key) {
 		t.Error("after a forward wall step the write does not continue")
 	}
-	if got := b.chunkWriteTransaction(key, true); got != first {
+	if got := b.routing.chunk(key, clock.MonotonicOf(b.clk())); got != first {
 		t.Error("after a forward wall step the next chunk got a fresh transaction")
 	}
 
 	abandoned := mrp.ExchangeKey{SessionID: 8, ExchangeID: 1}
-	if b.chunkWriteTransaction(abandoned, true) == nil {
+	if b.routing.chunk(abandoned, clock.MonotonicOf(b.clk())) == nil {
 		t.Fatal("no transaction for the abandoned write")
 	}
 	c.advance(writeTxTTL+time.Second, -time.Hour)

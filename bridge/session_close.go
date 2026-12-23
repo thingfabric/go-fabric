@@ -107,6 +107,14 @@ type SessionCloseObservable interface {
 	OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func())
 }
 
+// registryObserver is the bridge's hold on an attached registry. stop ends it, nil
+// when there is none; gen counts the attaches, so an attach that lost a race
+// to a later one ends its own hold instead of storing it.
+type registryObserver struct {
+	stop func()
+	gen  uint64
+}
+
 // AttachSessionRegistry wires the operational session manager into the
 // bridge's Secure-Channel path, a port [Bridge.Start] requires
 // ([ErrSessionRegistryMissing]). Beyond storing the registry for the
@@ -135,10 +143,10 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if isNilPort(reg) {
 		reg = nil
 	}
-	prevStop := b.registryStop
-	b.registryStop = nil
-	b.registryGen++
-	gen := b.registryGen
+	prevStop := b.registryClose.stop
+	b.registryClose.stop = nil
+	b.registryClose.gen++
+	gen := b.registryClose.gen
 	b.sessionRegistry = reg
 	b.mu.Unlock()
 	if prevStop != nil {
@@ -160,7 +168,7 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	})
 	if err != nil {
 		b.mu.Lock()
-		if b.registryGen == gen {
+		if b.registryClose.gen == gen {
 			b.sessionRegistry = nil
 			b.obs.sessionCount.Store(nil)
 		}
@@ -173,9 +181,9 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 		release()
 	}
 	b.mu.Lock()
-	current := b.registryGen == gen
+	current := b.registryClose.gen == gen
 	if current {
-		b.registryStop = stop
+		b.registryClose.stop = stop
 	}
 	b.mu.Unlock()
 	if !current {
@@ -191,8 +199,8 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 // it once the sessions are torn down.
 func (b *Bridge) releaseSessionRegistry() {
 	b.mu.Lock()
-	stop := b.registryStop
-	b.registryStop = nil
+	stop := b.registryClose.stop
+	b.registryClose.stop = nil
 	b.mu.Unlock()
 	if stop != nil {
 		stop()

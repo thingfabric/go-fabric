@@ -114,8 +114,8 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				t.Fatalf("GroupcastTesting events = %+v, want two", evs)
 			}
 			for i, ev := range evs {
-				if ev.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || !slices.Equal(ev.SourceIPAddress, ips[i].To16()) {
-					t.Errorf("event %d: result %d from %x, want Success from %s", i, ev.GroupcastTestResult, ev.SourceIPAddress, ips[i])
+				if ev.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || ev.SourceIpAddress == nil || !slices.Equal(*ev.SourceIpAddress, ips[i].To16()) {
+					t.Errorf("event %d: result %d from %x, want Success from %s", i, ev.GroupcastTestResult, ev.SourceIpAddress, ips[i])
 				}
 			}
 		})

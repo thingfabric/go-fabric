@@ -60,7 +60,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 		return b.aclLister == endpoint.ACLLister(acl) && b.sessions == SessionLookup(lookup) &&
 			b.sessionRegistry == SessionRegistry(reg) && b.ackTracker == tracker &&
 			b.subManager == subs && b.caseProvider == CaseHandlerProvider(provider) &&
-			b.registryStop != nil && b.caseEvictStop != nil
+			b.registryClose.stop != nil && b.caseEvictStop != nil
 	}
 	attempts := []struct {
 		name   string

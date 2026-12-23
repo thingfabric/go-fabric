@@ -5,30 +5,27 @@ package bridge
 
 import (
 	"bytes"
-	"fmt"
+	"encoding/hex"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strconv"
-	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	matterlock "thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	opcreddef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -44,7 +41,7 @@ type writerCase struct{ fn, expr, canon string }
 
 // writerSwitchFuncs are the functions of reply.go whose type switches are
 // the writer's own cases.
-var writerSwitchFuncs = map[string]bool{"defaultAttributeValueWriter": true, "residualValue": true}
+var writerSwitchFuncs = map[string]bool{"defaultAttributeValueWriter": true}
 
 // readWriterCases parses reply.go and returns every type of every case
 // clause of the type switches in writerSwitchFuncs — read from the source,
@@ -162,26 +159,6 @@ func canonOf(rt reflect.Type) string {
 
 func ptr[T any](v T) *T { return &v }
 
-// writerCaseSamples holds one filled value per case of the writer, each
-// with small integers, so that a fixed-width encoding and the smallest
-// width give different bytes.
-func writerCaseSamples() []any {
-	entry, ext := aclSamples()
-	return []any{
-		reportchunk.List{{0x04, 0x05}},
-		reportchunk.Member{0x04, 0x05},
-		reportchunk.Encoded{0x04, 0x05},
-		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
-		[]mattercore.GroupcastMembershipStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetID: ptr[uint16](3), HasAuxiliaryACL: true, McastAddrPolicy: 1, FabricIndex: 1}},
-		[]mattercore.NetworkInterfaceStruct{{Name: "en0", IsOperational: true, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, InterfaceType: gendiagdef.InterfaceTypeWiFi}},
-		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
-		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
-		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
-		mattercore.GroupcastTestingEvent{SourceIPAddress: make([]byte, 16), GroupID: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1},
-		mattercore.AccessControlExtensionChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
-	}
-}
-
 // aclSamples are a filled AccessControl entry — its [5] AuxiliaryType set,
 // a null target field among them — and a filled extension.
 func aclSamples() (acldef.AccessControlEntryStruct, acldef.AccessControlExtensionStruct) {
@@ -256,58 +233,55 @@ func wireVerdict(t *testing.T, v any) (verdict string, bridgeOut, wireOut []byte
 	return "equal", bridgeOut, wireOut
 }
 
-// TestValueWriterCaseSamples is review finding #26's guard on the
-// writer's hand-written cases, with filled values: one sample per case of
-// the bridge's attribute value writer — the case list parsed from
-// reply.go, so a case without a sample or a sample without a case fails.
-// A case of residualValue must encode its sample otherwise than
-// cluster/wire.AttributeValueWriter, or be refused there: a case that
-// writes cluster/wire's bytes is redundant and goes, so the list only
-// shrinks. Every pass-through sample, which no case takes, encodes with
-// the same bytes in both writers. The report chunker's own cases are the
-// bridge's and compared with nothing. TestValueWriterCasesOfTheFleet
+// TestValueWriterCaseSamples is review finding #26's guard on the writer's own
+// cases, read from reply.go: they are the report chunker's resolved elements and
+// nothing else, so a value of a cluster has one encoder, its generated type's,
+// and every pass-through sample encodes with the bytes
+// cluster/wire.AttributeValueWriter gives it. TestValueWriterCasesOfTheFleet
 // (examples/reference-bridge) measures which case the reference daemon's
 // attributes take.
 func TestValueWriterCaseSamples(t *testing.T) {
-	cases := readWriterCases(t)
-	samples := map[string]any{}
-	for _, v := range writerCaseSamples() {
-		samples[canonOf(reflect.TypeOf(idvalue.Plain(v)))] = v
+	chunker := map[string]bool{}
+	for _, v := range []any{reportchunk.List{}, reportchunk.Member{}, reportchunk.Encoded{}} {
+		chunker[canonOf(reflect.TypeOf(v))] = true
 	}
-	seen := map[string]bool{}
-	var got []string
-	for _, c := range cases {
-		seen[c.canon] = true
-		v, ok := samples[c.canon]
-		if !ok {
-			t.Errorf("case %s (%s): no sample in writerCaseSamples", c.expr, c.fn)
-			continue
-		}
-		if c.fn != "residualValue" {
-			continue
-		}
-		verdict, b, w := wireVerdict(t, v)
-		if verdict == "equal" {
-			t.Errorf("case %s: cluster/wire writes the same bytes (% X); the case is redundant, delete it", c.expr, b)
-		}
-		got = append(got, fmt.Sprintf("%s=%s (bridge % X, wire % X)", c.expr, verdict, b, w))
-	}
-	for k := range samples {
-		if !seen[k] {
-			t.Errorf("sample %s: no case of that type in reply.go", k)
+	for _, c := range readWriterCases(t) {
+		if !chunker[c.canon] {
+			t.Errorf("case %s (%s): a hand-written encoder; serve the generated type instead", c.expr, c.fn)
 		}
 	}
 	for _, v := range passThroughSamples() {
-		if seen[canonOf(reflect.TypeOf(idvalue.Plain(v)))] {
-			t.Errorf("pass-through sample %T: a case of reply.go takes it", v)
-			continue
-		}
 		if verdict, b, w := wireVerdict(t, v); verdict != "equal" {
 			t.Errorf("pass-through sample %T: cluster/wire %s\n bridge % X\n   wire % X", v, verdict, b, w)
 		}
 	}
-	sort.Strings(got)
-	t.Logf("residual cases:\n%s", strings.Join(got, "\n"))
+}
+
+// TestGeneratedTypesKeepTheHandEncodersBytes: the values that had an encoder of
+// the bridge until their servers served the generated types go out with the bytes
+// that encoder wrote, recorded at c978b9ca7.
+func TestGeneratedTypesKeepTheHandEncodersBytes(t *testing.T) {
+	null := spec.NullOf[bool]()
+	for _, tc := range []struct {
+		value any
+		want  string
+	}{
+		{gencommdef.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200}, "1524003c2401c818"},
+		{spec.List[groupcastdef.MembershipStruct]{{GroupId: 1, Endpoints: &[]datatype.EndpointNumber{1, 2}, KeySetId: 3, HasAuxiliaryAcl: ptr(true), McastAddrPolicy: 1, FabricIndex: 1}}, "161524000136010401040218240203290324040124fe011818"},
+		{spec.List[groupcastdef.MembershipStruct]{{GroupId: 0x1234, Endpoints: ptr([]datatype.EndpointNumber(nil)), KeySetId: 0x102, HasAuxiliaryAcl: ptr(false), FabricIndex: 2}}, "16152500341236011825020201280324040024fe021818"},
+		{spec.List[groupcastdef.MembershipStruct]{}, "1618"},
+		{spec.List[gendiagdef.NetworkInterface]{{Name: "en0", IsOperational: true, OffPremiseServicesReachableIPv4: null, OffPremiseServicesReachableIPv6: null, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, Type: gendiagdef.InterfaceTypeWiFi}}, "16152c0003656e30290134023403300406010203040506360510040a000001183606101000000000000000000000000000000000182407011818"},
+		{spec.List[gendiagdef.NetworkInterface]{{Name: "x", OffPremiseServicesReachableIPv4: null, OffPremiseServicesReachableIPv6: null}}, "16152c0001782801340234033004003605183606182407001818"},
+		{doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.ValueOf[uint16](1), FabricIndex: spec.ValueOf[datatype.FabricIndex](1), SourceNode: spec.ValueOf[datatype.NodeID](1)}, "1524000124010224020124030124040118"},
+		{doorlockdef.LockOperationEvent{UserIndex: spec.NullOf[uint16](), FabricIndex: spec.NullOf[datatype.FabricIndex](), SourceNode: spec.NullOf[datatype.NodeID]()}, "1524000024010034023403340418"},
+		{groupcastdef.GroupcastTestingEvent{SourceIpAddress: ptr(make([]byte, 16)), GroupId: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1}, "1530001000000000000000000000000000000000240201290624070124fe0118"},
+		{groupcastdef.GroupcastTestingEvent{DestinationIpAddress: ptr(make([]byte, 16)), EndpointId: ptr[datatype.EndpointNumber](300), ClusterId: ptr[datatype.ClusterID](0x65), ElementId: ptr[uint32](70000), FabricIndex: 1}, "153001100000000000000000000000000000000025032c0124046526057011010024070024fe0118"},
+	} {
+		got, err := AttributeValueTLV(tc.value)
+		if err != nil || hex.EncodeToString(got) != tc.want {
+			t.Errorf("%T: %x (%v), want %s", tc.value, got, err, tc.want)
+		}
+	}
 }
 
 // TestResidualIntegersAtTheSmallestWidth: the hand-written encoders that
@@ -325,9 +299,9 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes
 	for _, v := range []any{
 		[]opcreddef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
-		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1)},
-		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
-		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
+		doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.ValueOf[uint16](1)},
+		acldef.AccessControlEntryChangedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: acldef.ChangeTypeAdded, LatestValue: spec.ValueOf(entry), FabricIndex: 1},
+		acldef.AccessControlExtensionChangedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: acldef.ChangeTypeAdded, LatestValue: spec.ValueOf(ext), FabricIndex: 1},
 	} {
 		b, err := AttributeValueTLV(v)
 		if err != nil {
@@ -356,7 +330,7 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 		[]uint32{0x28, 0x1D},
 		[]uint16{1, 2},
 		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
-		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
+		gencommdef.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
 	} {
 		b, err := AttributeValueTLV(v)
 		if err != nil {

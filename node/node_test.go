@@ -26,7 +26,6 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -842,20 +841,20 @@ func TestAggregatorAfterStop(t *testing.T) {
 // interfaces.
 func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 	t.Parallel()
-	read := func(t *testing.T, n *node.Node) []mattercore.NetworkInterfaceStruct {
+	read := func(t *testing.T, n *node.Node) spec.List[gendiagdef.NetworkInterface] {
 		t.Helper()
 		v, ok := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
-		return v.([]mattercore.NetworkInterfaceStruct)
+		return v.(spec.List[gendiagdef.NetworkInterface])
 	}
 	t.Run("an Ethernet node without a restriction", func(t *testing.T) {
 		t.Parallel()
 		n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
 		for _, e := range read(t, n) {
-			if e.InterfaceType != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
-				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.InterfaceType, e.IsOperational)
+			if e.Type != gendiagdef.InterfaceTypeEthernet || !e.IsOperational {
+				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.Type, e.IsOperational)
 			}
 		}
 	})
@@ -866,8 +865,8 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 		cfg.Network.MDNS = node.MDNSResponder{Interfaces: []string{"gf-absent0"}} // the node's own advertiser
 		n := newNode(t, cfg)
 		for _, e := range read(t, n) {
-			if e.InterfaceType != gendiagdef.InterfaceTypeWiFi || e.IsOperational {
-				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, not operational", e.Name, e.InterfaceType, e.IsOperational)
+			if e.Type != gendiagdef.InterfaceTypeWiFi || e.IsOperational {
+				t.Errorf("%s: InterfaceType %d, IsOperational %v; want WiFi, not operational", e.Name, e.Type, e.IsOperational)
 			}
 		}
 	})

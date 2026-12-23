@@ -53,9 +53,16 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** the values `cluster/core` and `cluster/lock` serve and emit have the generated types of `cluster/spec`, which encode themselves; the hand types beside them are gone. The bytes on the wire are the same.
+  - `core.BasicCommissioningInfoStruct` is `generalcommissioning.BasicCommissioningInfo`.
+  - `[]core.NetworkInterfaceStruct` and `core.NetworkInterfaceList` are `spec.List[generaldiagnostics.NetworkInterface]`; `InterfaceType` is `Type`, a nil reachability `spec.NullOf[bool]()`.
+  - `[]core.GroupcastMembershipStruct` is `spec.List[groupcast.MembershipStruct]`, `core.GroupcastTestingEvent` is `groupcast.GroupcastTestingEvent`, their fields under the specification's names (`GroupId`, `KeySetId`).
+  - `lock.LockOperationEvent` is `doorlock.LockOperationEvent`, with or without the User feature.
+  - `core.AuxiliaryAccessUpdatedEvent` is `accesscontrol.AuxiliaryAccessUpdatedEvent`, whose `AdminNodeId` is a `spec.Nullable` (was the pointer `AdminNodeID`).
 - **Break:** `im/subscription`: `Manager.SetOnSessionSubscriptionsChanged(fn)` is `Manager.OnSessionSubscriptionsChanged(fn)`, which returns the function that ends the registration; several listeners may be registered, each told in the order of its registration. Instead of setting nil, call what it returned.
 - **Break:** `im/subscription`: `Manager.SubjectHasActiveSubscription` and `Manager.FabricHasAtLeastOneActiveSubscription` are removed; nothing called them. `Manager.CountByFabric` answers the second, `Manager.Snapshot` lists each subscription with its fabric and peer.
 - **Break:** `im.ConcreteAttributePath.WildcardPathFlags` and the `im.WildcardSkip…` bits have the type `im.WildcardPathFlags` (was `uint32`). An untyped constant and the bits compile as before; convert a `uint32` with `im.WildcardPathFlags(v)`.
+- **Break:** `cluster/core`: the AccessControl server emits the generated payloads `accesscontrol.AccessControlEntryChangedEvent` and `accesscontrol.AccessControlExtensionChangedEvent` (`cluster/spec/accesscontrol`); `core.AccessControlEntryChangedEvent` and `core.AccessControlExtensionChangedEvent` are gone. The wire is the same. Migration for a host that reads the payload: `AdminNodeID`, `AdminPasscodeID` and `LatestValue`, pointers with nil for null, are the `spec.Nullable` fields `AdminNodeId`, `AdminPasscodeId` and `LatestValue`. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) use neither.
 - `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - `cluster/core`: the operations of a zero `FailSafeControl`, which no server made, panic; they were an error, nothing or disarmed, one by one. `NewOperationalCredentials` refuses it as before.
@@ -259,6 +266,8 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `bridge`: the factories of `PerExchangeCaseProvider` and `PerExchangePaseProvider` run without the provider's lock: one that blocks no longer holds up the other handshakes, and one may ask its provider.
 - `bridge`: a Sigma3 whose handshake the bridge ends while it is judged installs no session, as a Sigma1 did before.
 - `bridge`: the pairing report names a message that arrived over Bluetooth `ble`. It was reported as `ip`, because the transport was read off the peer address and not off the connection.
+- `bridge`: a chunked write keeps its transaction while one of its chunks is applied. A chunk that took longer than the idle time of an abandoned write could lose it to the next write of another exchange, and with it the attributes the write holds.
+- `bridge`: `Stop` leaves no goroutine behind when its context ends before the last BDX responder, and a BDX responder that does not take its messages no longer holds the session's next message for up to two seconds.
 - `bridge/bridgetest`: `AckPumpTick` returns the standalone acknowledgements that went out. It counted an obligation without a reply route, and one whose send failed, as emitted.
 - `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and on an emptied one it put the key back; both are `ErrFabricMismatch`.
 - `controller/commissioner`: `FabricAuthority.CreateFabric` and `DefaultFabric` hold one lock from the read of the stored fabric to its save. Two calls at once on an empty store both made a fabric and the second replaced the first, whose key, NOC and IPK were then stored nowhere; two at once on a stored one could return a fabric with the key from before the rotation.
