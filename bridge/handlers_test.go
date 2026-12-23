@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"errors"
 	"strings"
@@ -14,11 +13,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/secure/channel"
-	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
-	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -375,76 +371,6 @@ func TestCaseAdapter_NoCallbackOnError(t *testing.T) {
 	}
 }
 
-// --- OperationalSessionLookup tests ---
-
-// bridgeNoopResumptionStore satisfies operational.ResumptionStore with
-// no-op methods for bridge-package tests that never exercise resumption.
-type bridgeNoopResumptionStore struct{}
-
-func (bridgeNoopResumptionStore) UpsertResumption(_ context.Context, _ mstore.ResumptionRecord) error {
-	return nil
-}
-
-func (bridgeNoopResumptionStore) GetResumptionByID(_ context.Context, _ []byte) (mstore.ResumptionRecord, error) {
-	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-}
-
-func (bridgeNoopResumptionStore) GetResumptionByPeer(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) (mstore.ResumptionRecord, error) {
-	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-}
-
-func (bridgeNoopResumptionStore) RemoveResumption(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) error {
-	return nil
-}
-
-// TestOperationalSessionLookup_NilReturnsFalse — nil receiver and nil
-// get function both return (nil, false) without panicking.
-func TestOperationalSessionLookup_NilReturnsFalse(t *testing.T) {
-	t.Parallel()
-	// Nil receiver.
-	var nilLookup *OperationalSessionLookup
-	sess, ok := nilLookup.Lookup(42)
-	if ok || sess != nil {
-		t.Fatal("nil receiver: expected (nil, false)")
-	}
-	// The zero adapter, not built by the constructor.
-	sess, ok = (&OperationalSessionLookup{}).Lookup(42)
-	if ok || sess != nil {
-		t.Fatal("zero adapter: expected (nil, false)")
-	}
-}
-
-// TestOperationalSessionLookup_DelegatesToFn — wraps a stub get
-// function and verifies the adapter routes calls correctly.
-func TestOperationalSessionLookup_DelegatesToFn(t *testing.T) {
-	t.Parallel()
-	// Build a real Session so the pointer comparison is meaningful.
-	want, err := channel.New(channel.Config{
-		EncryptKey:  make([]byte, 16),
-		DecryptKey:  make([]byte, 16),
-		LocalNodeID: 1,
-		PeerNodeID:  2,
-	})
-	if err != nil {
-		t.Fatalf("channel.New: %v", err)
-	}
-	get := func(id datatype.SessionID) (*channel.Session, bool) {
-		if id == 42 {
-			return want, true
-		}
-		return nil, false
-	}
-	l := mustSessionLookup(t, get, noDescriptor, SessionResolvers{})
-	got, ok := l.Lookup(42)
-	if !ok || got != want {
-		t.Fatalf("Lookup(42) = (%v, %v), want (%v, true)", got, ok, want)
-	}
-	got, ok = l.Lookup(43)
-	if ok || got != nil {
-		t.Fatalf("Lookup(43) = (%v, %v), want (nil, false)", got, ok)
-	}
-}
-
 // buildBridgeRequestPayload constructs a raw TLV PBKDFParamRequest for
 // bridge handler tests. The tlv package is not imported here so we
 // encode the bytes manually using the Matter §A.7 control-byte
@@ -659,39 +585,6 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 	}
 	if !bytes.Equal(resp.Parameters.Salt, wantSalt) {
 		t.Fatalf("Salt = %x, want %x (defensive copy broken)", resp.Parameters.Salt, wantSalt)
-	}
-}
-
-// TestOperationalSessionLookup_ManagerIntegration — opens a real PASE
-// session via operational.Manager and verifies Lookup can retrieve it.
-func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
-	t.Parallel()
-	mgr := operational.NewManager()
-	secret := make([]byte, 16)
-	for i := range secret {
-		secret[i] = byte(i + 1)
-	}
-	entry, err := openPaseFresh(mgr, 1, 2, 0, secret)
-	if err != nil {
-		t.Fatalf("OpenFromPase: %v", err)
-	}
-
-	l := mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
-		e, lookupErr := mgr.Get(id)
-		if lookupErr != nil {
-			return nil, false
-		}
-		return e.Session(), true
-	}, noDescriptor, SessionResolvers{})
-
-	sess, ok := l.Lookup(entry.SessionID())
-	if !ok || sess == nil {
-		t.Fatalf("Lookup(%d) = (%v, %v), want non-nil session and true", entry.SessionID(), sess, ok)
-	}
-	// Unregistered ID must miss.
-	_, ok = l.Lookup(entry.SessionID() + 1)
-	if ok {
-		t.Fatal("Lookup for unregistered ID must return false")
 	}
 }
 

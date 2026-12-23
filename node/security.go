@@ -29,7 +29,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -663,45 +662,7 @@ func wireSecurity(
 	sessions := operational.NewManager()
 	sessions.SetClock(br.Clock())
 
-	// The session lookup is what turns a Header.SessionID on the wire into
-	// decryption keys, a fabric index and a subject. The fabric and subject
-	// resolvers are what the dispatcher's ACL gate reads; without them every
-	// operational request is evaluated against fabric 0.
-	lookup, err := bridge.NewOperationalSessionLookup(
-		func(id datatype.SessionID) (*channel.Session, bool) {
-			entry, err := sessions.Get(id)
-			if err != nil || entry == nil {
-				return nil, false
-			}
-			return entry.Session(), true
-		},
-		sessionDescriptorOf(sessions),
-		bridge.SessionResolvers{
-			Transport: func(id datatype.SessionID) (uint16, uint32, bool) {
-				e, err := sessions.Get(id)
-				if err != nil || e == nil {
-					return 0, 0, false
-				}
-				tr, mx := e.PeerTransportParameters()
-				return tr, mx, tr != 0 || mx != 0
-			},
-			PeerSchedule:       peerScheduleOf(sessions),
-			RetransmitInterval: retransmitIntervalOf(sessions),
-			MarkActiveRx: func(id datatype.SessionID) {
-				if e, err := sessions.Get(id); err == nil && e != nil {
-					e.MarkActiveRx()
-				}
-			},
-			MarkActiveTx: func(id datatype.SessionID) {
-				if e, err := sessions.Get(id); err == nil && e != nil {
-					e.MarkActiveTx()
-				}
-			},
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
+	lookup := bridge.NewOperationalSessionLookup(sessions)
 	// The required ports are attached before Start, which fixes them; an
 	// attach error here is a facade defect, not a host's.
 	var attachErrs []error
@@ -911,69 +872,6 @@ func initiatorRecordParameters(res sigma.InitiatorResult, recordParams, known *s
 	default:
 		p.SessionIdleInterval, p.SessionActiveInterval, p.SessionActiveThreshold = 0, 0, 0
 		return exchange.Overlay(p, res.PeerSessionParams)
-	}
-}
-
-// sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from
-// one read of its operational entry. Of the parts, only the fabric changes
-// while the session lives — [operational.Manager.AdoptFabricIndex] rewrites
-// it under the entry's lock when AddNOC adopts a PASE session — and it is
-// read once, under that lock ([operational.Entry.FabricIndex]). The PASE
-// mark is fixed when the entry is built, and the peer node, its CATs and
-// this node's own node id when its [channel.Session] is: none of them can
-// change between this read and the fabric's, so the descriptor is one
-// state the session had. An entry without a session (a placeholder
-// [operational.Manager.Get] does not hand out) is unknown.
-func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID) (bridge.SessionDescriptor, bool) {
-	return func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session() == nil {
-			return bridge.SessionDescriptor{}, false
-		}
-		mode := datatype.AuthModeCASE
-		if e.IsPASE() {
-			mode = datatype.AuthModePASE
-		}
-		return bridge.SessionDescriptor{
-			AuthMode:    mode,
-			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session().PeerNodeID(),
-			PeerCATs:    e.Session().PeerCATs(),
-			LocalNodeID: e.Session().LocalNodeID(),
-		}, true
-	}
-}
-
-// retransmitIntervalOf answers the base interval of a (re)transmission on
-// a session from its entry: the interval the peer advertised for its
-// state now, active or idle, the spec default where it advertised none
-// ([operational.Entry.RetransmitBaseInterval]). Without it the bridge's
-// tracker sent every secure-session retransmission on the 500 ms idle
-// default whatever the peer advertised. Mirrors matter.js
-// packages/protocol/src/protocol/MessageChannel.ts:268-275 at effbe2151
-// (every transmission takes the peer's session parameters and
-// isPeerActive) into packages/protocol/src/protocol/MRP.ts:162-190 (the
-// base `isPeerActive ? activeInterval : idleInterval`, :181).
-func retransmitIntervalOf(sessions *operational.Manager) func(datatype.SessionID, time.Time) (time.Duration, bool) {
-	return func(id datatype.SessionID, now time.Time) (time.Duration, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return 0, false
-		}
-		return e.RetransmitBaseInterval(now), true
-	}
-}
-
-// peerScheduleOf answers a session's peer MRP schedule from its entry
-// ([operational.Entry.PeerMRPSchedule]; review II, F-db021da0-13).
-func peerScheduleOf(sessions *operational.Manager) func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
-	return func(id datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return 0, 0, 0, false, false
-		}
-		idle, active, threshold, peerActive := e.PeerMRPSchedule()
-		return idle, active, threshold, peerActive, true
 	}
 }
 

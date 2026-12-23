@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -835,12 +836,8 @@ type wakingPeer struct {
 
 func (p wakingPeer) Lookup(id datatype.SessionID) (*channel.Session, bool) { return nil, id == p.sid }
 
-func (p wakingPeer) PeerMRPSchedule(id datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
-	return 7 * time.Second, 300 * time.Millisecond, 200 * time.Millisecond, true, id == p.sid
-}
-
-func (p wakingPeer) RetransmitBaseInterval(id datatype.SessionID, _ time.Time) (time.Duration, bool) {
-	return time.Duration(p.base.Load()), id == p.sid
+func (p wakingPeer) PeerMRPSchedule(id datatype.SessionID) (operational.PeerSchedule, bool) {
+	return operational.PeerSchedule{Idle: time.Duration(p.base.Load()), Active: 300 * time.Millisecond, Threshold: 200 * time.Millisecond}, id == p.sid
 }
 
 // TestAckPump_LivenessKickWakesThePump: the kick schedules the outstanding

@@ -73,9 +73,8 @@
 //     [ErrSessionDescriptorResolverMissing]): its auth mode, fabric, peer
 //     node and CATs and this node's id on the fabric, from one read of the
 //     session ([SessionDescriptor]). Without it no session has a subject,
-//     and every request is refused. [NewOperationalSessionLookup] takes
-//     that resolver as a required argument and the optional capabilities
-//     as [SessionResolvers].
+//     and every request is refused. [NewOperationalSessionLookup] is the
+//     lookup over the module's session table.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -340,8 +339,7 @@ var (
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
 	// ErrSessionDescriptorResolverMissing: the attached session lookup does
 	// not describe a session ([SessionDescriptorResolver]; an
-	// [OperationalSessionLookup] not built by
-	// [NewOperationalSessionLookup]). Without it no
+	// [OperationalSessionLookup] without a session table). Without it no
 	// session has a subject — no commissioning session and no CASE session —
 	// and every request is refused.
 	ErrSessionDescriptorResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionDescriptorResolver", ErrPortMissing)

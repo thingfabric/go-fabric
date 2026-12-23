@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -26,12 +27,8 @@ type kickLookup struct {
 
 func (l kickLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) { return nil, id == l.sid }
 
-func (l kickLookup) PeerMRPSchedule(id datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
-	return 7 * time.Second, 7 * time.Second, l.threshold, true, id == l.sid
-}
-
-func (l kickLookup) RetransmitBaseInterval(id datatype.SessionID, _ time.Time) (time.Duration, bool) {
-	return 7 * time.Second, id == l.sid
+func (l kickLookup) PeerMRPSchedule(id datatype.SessionID) (operational.PeerSchedule, bool) {
+	return operational.PeerSchedule{Idle: 7 * time.Second, Active: 7 * time.Second, Threshold: l.threshold, PeerActive: true}, id == l.sid
 }
 
 // kickRig is a bridge with one BDX message of an exchange this node

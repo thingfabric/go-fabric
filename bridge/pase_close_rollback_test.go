@@ -98,7 +98,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 			return entryDescriptor(e), true
 		}
 		return SessionDescriptor{}, false
-	}, SessionResolvers{}))
+	}))
 
 	secret := []byte("pase-shared-secret")
 	paseStake, err := mgr.AllocateStake()

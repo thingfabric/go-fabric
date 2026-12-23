@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -100,25 +101,16 @@ func (b *Bridge) outboundEvicted(m outboundMessage) {
 }
 
 // outboundBaseInterval resolves the peer-appropriate MRP base
-// interval for an outbound retransmission on sessionID. Delegates to
-// the session lookup's optional
-// [SessionRetransmitIntervalResolver] capability; a lookup without
-// the capability or an unknown session returns 0 and the tracker falls
-// back to the spec idle default. A responder's handshake reply on session
+// interval for an outbound retransmission on sessionID, from the peer's
+// schedule ([Bridge.peerSchedule]); without one it returns 0 and the tracker
+// falls back to the spec idle default. A responder's handshake reply on session
 // 0 does not come here: it carries the initiator's own timing
 // ([outboundMessage]); the bridge's own handshakes
 // as initiator stay on the idle default, as matter.js assumes an idle
 // peer for them (UnsecuredSession.ts:36 at effbe2151).
-func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID, now time.Time) time.Duration {
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	if r, ok := sessions.(SessionRetransmitIntervalResolver); ok {
-		if d, ok := r.RetransmitBaseInterval(sessionID, now); ok && d > 0 {
-			return d
-		}
-	}
-	return 0
+func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID) time.Duration {
+	s, _ := b.peerSchedule(sessionID)
+	return s.BaseInterval()
 }
 
 // exchangeReplyTarget captures the per-exchange routing state the
@@ -424,13 +416,8 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 	if listener == nil || tracker == nil {
 		return false
 	}
-	_, active, threshold, _, ok := b.peerSchedule(hdr.SessionID)
-	if !ok {
-		active = mrp.SessionActiveIntervalDefault
-	}
-	if !ok || threshold <= 0 {
-		threshold = mrp.SessionActiveThresholdDefault
-	}
+	peer, _ := b.peerSchedule(hdr.SessionID)
+	active, threshold := cmp.Or(peer.Active, mrp.SessionActiveIntervalDefault), cmp.Or(peer.Threshold, mrp.SessionActiveThresholdDefault)
 	kicked := tracker.kickForLiveness(exchangeOf(hdr, proto), hdr.MessageCounter, b.clk().Now(), active, threshold,
 		func(dest peerRoute, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {

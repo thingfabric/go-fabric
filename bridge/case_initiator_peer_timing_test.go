@@ -126,7 +126,8 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 		case <-ctx.Done():
 			t.Fatal("the handshake did not end")
 		}
-		got.idle, got.active, got.threshold, _ = entry.PeerMRPSchedule()
+		s := entry.PeerMRPSchedule()
+		got.idle, got.active, got.threshold = s.Idle, s.Active, s.Threshold
 	})
 	return got
 }

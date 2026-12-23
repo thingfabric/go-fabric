@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/sessionturn"
+	"thingfabric.dev/go-fabric/secure/operational"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -71,8 +72,7 @@ const (
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
 // ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
-// one base interval it resolves now (the spec idle default when it
-// resolves none). Not in either term: the per-transmission margin a
+// spec idle default. Not in either term: the per-transmission margin a
 // tracked send may carry (outboundMessage.margin, the
 // OTA provider link's), which the backoff amplifies.
 //
@@ -91,16 +91,11 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 	if !usesMRP(route) {
 		return max(chunkStatusResponseReliable, chunkStatusResponseExpectedProcessing) + chunkStatusResponseBuffer
 	}
-	var peer time.Duration
-	if idle, active, threshold, peerActive, ok := b.peerSchedule(sessionID); ok {
-		peer = maxScheduleTime(idle, active, threshold, peerActive, 0)
-	} else {
-		base := b.outboundBaseInterval(sessionID, b.clk().Now())
-		if base <= 0 {
-			base = mrp.SessionIdleIntervalDefault
-		}
-		peer = maxScheduleTime(base, base, 0, false, 0)
+	s, ok := b.peerSchedule(sessionID)
+	if !ok {
+		s.Idle = mrp.SessionIdleIntervalDefault
 	}
+	peer := maxScheduleTime(s.Idle, s.Active, s.Threshold, s.PeerActive, 0)
 	local := b.cfg.SessionIntervals
 	if local.Idle <= 0 {
 		local.Idle = mrp.SessionIdleIntervalDefault
@@ -116,17 +111,21 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 }
 
 // peerSchedule is the peer's MRP schedule the session lookup states for
-// sessionID ([SessionPeerScheduleResolver]); ok false when it states none.
-func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
+// sessionID ([SessionPeerScheduleResolver]); the zero schedule and ok false
+// when it states none, or one without its intervals.
+func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
 	r, has := sessions.(SessionPeerScheduleResolver)
 	if !has {
-		return 0, 0, 0, false, false
+		return s, false
 	}
-	idle, active, threshold, peerActive, ok = r.PeerMRPSchedule(sessionID)
-	return idle, active, threshold, peerActive, ok && idle > 0 && active > 0
+	s, ok = r.PeerMRPSchedule(sessionID)
+	if !ok || s.Idle <= 0 || s.Active <= 0 {
+		return operational.PeerSchedule{}, false
+	}
+	return s, true
 }
 
 // maxScheduleTime is matter.js's maxResponseTimeOf (MRP.ts:198-224 at

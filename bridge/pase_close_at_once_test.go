@@ -158,7 +158,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				return entryDescriptor(e), true
 			}
 			return SessionDescriptor{}, false
-		}, SessionResolvers{}))
+		}))
 
 		// The commissioning's PASE session, adopted onto the fabric by AddNOC,
 		// and the CASE session CommissioningComplete arrives on.

@@ -63,7 +63,7 @@ type outboundConfig struct {
 	// by peer activity — matter.js MRP.ts:181 at effbe2151). nil, or a
 	// session the resolver does not know, falls back to the spec idle
 	// default.
-	baseInterval func(sessionID datatype.SessionID, now time.Time) time.Duration
+	baseInterval func(sessionID datatype.SessionID) time.Duration
 	// fixedBackoff pads every wait after the exponential
 	// backoff, unamplified: an ICD's fast-poll interval (matter.js
 	// MRP.ts:134-139 fixedBackoff, :188; SessionManager
@@ -276,7 +276,7 @@ func (t *outboundReliableTracker) waitLocked(m *outboundMessage, sent int, now t
 	if m.peer != nil {
 		base = m.peer.base(now)
 	} else if t.cfg.baseInterval != nil {
-		if d := t.cfg.baseInterval(m.exchange.SessionID, now); d > 0 {
+		if d := t.cfg.baseInterval(m.exchange.SessionID); d > 0 {
 			base = d
 		}
 	}

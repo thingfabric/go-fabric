@@ -204,7 +204,7 @@ func (n *Node) serveClientSession(ctx context.Context, x *exchange.Exchange, opc
 
 // descriptorOf is what s says about its peer, the identity its CASE
 // handshake authenticated (client/handshake sets it from the peer's NOC),
-// as [sessionDescriptorOf] reads it of a session of the bridge.
+// as [bridge.OperationalSessionLookup] reads it of a session of the bridge.
 func descriptorOf(s *exchange.Session) bridge.SessionDescriptor {
 	return bridge.SessionDescriptor{
 		AuthMode:    s.AuthMode(),

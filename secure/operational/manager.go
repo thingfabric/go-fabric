@@ -471,35 +471,32 @@ func (e *Entry) PeerTransportParameters() (transports uint16, maxTCPMessageSize 
 	return e.peerTransports, e.peerMaxTCPMessageSize
 }
 
-// RetransmitBaseInterval returns the MRP base interval for the next
-// (re)transmission to this peer: the peer's active interval when it
-// sent a message within its active threshold, its idle interval
-// otherwise. Fields the peer never advertised fall back to the spec
-// defaults. Mirrors the selection of matter.js MRP.ts:162-190
-// retransmissionIntervalOf at effbe2151 (:181 "baseInterval = (isPeerActive
-// ? activeInterval : idleInterval) + additionalDelay", re-evaluated per
-// transmission; the additionalDelay term is the caller's, see the tracker's
-// margin in bridge/outbound_reliable.go) and chip GetMRPBaseTimeout.
-func (e *Entry) RetransmitBaseInterval(_ time.Time) time.Duration {
-	idle, active, _, peerActive := e.PeerMRPSchedule()
-	if peerActive {
-		return active
-	}
-	return idle
+// PeerSchedule is a peer's MRP schedule as a sender judges it: its idle and
+// active intervals and its active threshold, and whether the peer is active —
+// it sent a message within that threshold.
+type PeerSchedule struct {
+	Idle, Active, Threshold time.Duration
+	PeerActive              bool
 }
 
-// PeerMRPSchedule returns the peer's MRP schedule as a sender judges it
-// now: its idle and active intervals and its active threshold, each the
-// spec default where the peer advertised none, and whether the peer is
-// active — it sent a message within its active threshold. A field the
+// BaseInterval is the base interval of the next (re)transmission to the peer:
+// the active one while the peer is active, the idle one otherwise. matter.js:
+// packages/protocol/src/protocol/MRP.ts:162-190 at effbe2151 (:181), judged
+// again for every transmission; the additional delay it adds is the caller's.
+func (s PeerSchedule) BaseInterval() time.Duration {
+	if s.PeerActive {
+		return s.Active
+	}
+	return s.Idle
+}
+
+// PeerMRPSchedule returns the peer's MRP schedule now, each interval the
+// spec default where the peer advertised none. A field the
 // peer did not advertise is the one the initiator knew before the peer's
 // answer, when it knew one ([Manager.OpenFromSigmaAsInitiator] known: the
 // resumption record's), and the spec default otherwise — the overlay
 // client/handshake/case.go builds for the client's session.
-// [Entry.RetransmitBaseInterval] picks one interval of it; a bound on a
-// wait for the peer's answer sums the whole schedule (review II,
-// F-db021da0-13).
-func (e *Entry) PeerMRPSchedule() (idle, active, threshold time.Duration, peerActive bool) {
+func (e *Entry) PeerMRPSchedule() PeerSchedule {
 	// The peer-active decision is an interval, judged on the clock's
 	// monotonic reading so a wall-clock step cannot flip it (matter.js
 	// Session.ts:150-152 on Time.nowUs).
@@ -511,19 +508,22 @@ func (e *Entry) PeerMRPSchedule() (idle, active, threshold time.Duration, peerAc
 	e.mu.Unlock()
 	nowMono := clock.MonotonicOf(e.clock)
 
-	idle = mrp.SessionIdleIntervalDefault
+	s := PeerSchedule{
+		Idle:      mrp.SessionIdleIntervalDefault,
+		Active:    mrp.SessionActiveIntervalDefault,
+		Threshold: mrp.SessionActiveThresholdDefault,
+	}
 	if idleMs != 0 {
-		idle = time.Duration(idleMs) * time.Millisecond
+		s.Idle = time.Duration(idleMs) * time.Millisecond
 	}
-	active = mrp.SessionActiveIntervalDefault
 	if activeMs != 0 {
-		active = time.Duration(activeMs) * time.Millisecond
+		s.Active = time.Duration(activeMs) * time.Millisecond
 	}
-	threshold = mrp.SessionActiveThresholdDefault
 	if thresholdMs != 0 {
-		threshold = time.Duration(thresholdMs) * time.Millisecond
+		s.Threshold = time.Duration(thresholdMs) * time.Millisecond
 	}
-	return idle, active, threshold, !lastPeer.IsZero() && nowMono-lastPeerMono < threshold
+	s.PeerActive = !lastPeer.IsZero() && nowMono-lastPeerMono < s.Threshold
+	return s
 }
 
 // MarkActiveTx updates the entry's activity timestamp after a
