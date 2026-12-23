@@ -854,14 +854,15 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// Companion fabric grafts onto the existing exchange).
 	//
 	// S2K and its salt, which carries the IPK, end with this step; so
-	// does the new shared secret when the step fails.
+	// does the new shared secret when the step fails or the host's signer
+	// panics: only the commit below takes it over.
 	var (
 		sc     scrub
 		shared []byte
 	)
 	defer func() {
 		sc.wipe()
-		if err != nil && shared != nil {
+		if shared != nil {
 			secretHook("sharedSecret", shared)
 			zero(shared)
 		}

@@ -206,6 +206,35 @@ func TestInitiatorOverwritesSharedSecretAfterAPanic(t *testing.T) {
 	wantOverwritten(t, *seen, 1, "sharedSecret", "sigma2.salt", "sigma2.s2k")
 }
 
+// panickingSigner is a host's signer that panics.
+type panickingSigner struct{ crypto.Signer }
+
+func (panickingSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) { panic("signer") }
+
+// TestResponderOverwritesSharedSecretAfterAPanic is the same for the
+// responder's Sigma1, whose Sigma2 the host's signer signs.
+func TestResponderOverwritesSharedSecretAfterAPanic(t *testing.T) {
+	f := newPeerFixture(t)
+	s1, err := f.initiator(t, 0x1111, nil).GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := *f.controller
+	own.Signer = panickingSigner{own.Signer}
+	f.controller = &own
+	responder := f.responder(0x2222, nil)
+	seen := holdSecrets(t)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic is swallowed")
+			}
+		}()
+		_, _ = responder.ProcessSigma1(s1)
+	}()
+	wantOverwritten(t, *seen, 1, "sharedSecret")
+}
+
 // TestInitiatorOverwritesSharedSecretAfterFailedSigma2: a Sigma2 that does
 // not authenticate leaves the initiator without the shared secret and S2K.
 func TestInitiatorOverwritesSharedSecretAfterFailedSigma2(t *testing.T) {
