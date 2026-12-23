@@ -224,6 +224,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/controller/jcm/DeviceCommissioner.h` | 2025 Project CHIP Authors |
 | `diagreport/classify_commissionee.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026 Project CHIP Authors; 2019 Nest Labs, Inc; 2025 NXP |
 | `examples/reference-bridge/camera.go` | `examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp` | 2025 Project CHIP Authors |
+|  | `examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp` | 2025 Project CHIP Authors |
 |  | `examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp` | 2025 Project CHIP Authors |
 |  | `examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp` | 2025 Project CHIP Authors |
 | `examples/reference-bridge/camera_webrtc.go` | `examples/camera-app/linux/include/webrtc-transport.h` | 2025 Project CHIP Authors |

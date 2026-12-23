@@ -8,6 +8,7 @@ THIRD-PARTY-NOTICES.md	connectedhomeip	examples/water-heater-app/linux/README.md
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/water-heater-app/linux/README.md	2d12824e6ecd8312	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-border-router-management-server.h	e0aef873ade0317a	the path of a source file
+THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/thread-border-router-management-server/thread-br-delegate.h	6cfecb01d15b7222	the path of a file the notice names
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp	79e2c0e760e484d0	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/python_testing/TC_RVCCLEANM_1_2.py	112ad0d71e06cc54	the path of a file the notice names
