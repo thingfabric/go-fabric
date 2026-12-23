@@ -434,7 +434,7 @@ func UnmarshalSigma3(b []byte) (Sigma3, error) {
 	var s Sigma3
 	err := decodeStruct(b, octets(1, "encrypted3", &s.Encrypted3))
 	if err == nil && len(s.Encrypted3) == 0 {
-		err = errors.New("encrypted3 is empty")
+		err = errors.New("sigma: encrypted3 is empty")
 	}
 	if err != nil {
 		return s, fmt.Errorf("%w: sigma3: %w", ErrSessionState, err)

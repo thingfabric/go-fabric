@@ -66,7 +66,7 @@ func decodeStruct(b []byte, members ...member) error {
 		return fmt.Errorf("read the structure: %w", err)
 	}
 	if top.Type != tlv.TypeStructure {
-		return fmt.Errorf("TLV type 0x%02X, want a structure", uint8(top.Type))
+		return fmt.Errorf("sigma: TLV type 0x%02X, want a structure", uint8(top.Type))
 	}
 	seen := make([]bool, len(members))
 	for {
@@ -78,7 +78,7 @@ func decodeStruct(b []byte, members ...member) error {
 			break
 		}
 		if el.Tag.Kind != tlv.TagKindContext || el.Tag.Number > 0xFF {
-			return fmt.Errorf("a member with a tag of kind %d and number %d, want a context tag", el.Tag.Kind, el.Tag.Number)
+			return fmt.Errorf("sigma: a member with a tag of kind %d and number %d, want a context tag", el.Tag.Kind, el.Tag.Number)
 		}
 		known := false
 		for i, m := range members {
@@ -97,7 +97,7 @@ func decodeStruct(b []byte, members ...member) error {
 	}
 	for i, m := range members {
 		if !seen[i] && !m.optional {
-			return fmt.Errorf("%s is missing", m.name)
+			return fmt.Errorf("sigma: %s is missing", m.name)
 		}
 	}
 	return nil
@@ -127,7 +127,7 @@ func octetsOf(el tlv.Element) ([]byte, error) {
 	case tlv.TypeOctetStr1, tlv.TypeOctetStr2, tlv.TypeOctetStr4, tlv.TypeOctetStr8:
 		return el.Octets, nil
 	default:
-		return nil, fmt.Errorf("TLV type 0x%02X, want an octet string", uint8(el.Type))
+		return nil, fmt.Errorf("sigma: TLV type 0x%02X, want an octet string", uint8(el.Type))
 	}
 }
 
@@ -151,7 +151,7 @@ func octetsN(tag uint8, name string, size int, to *[]byte) member {
 			return err
 		}
 		if len(v) != size {
-			return fmt.Errorf("length %d, want %d", len(v), size)
+			return fmt.Errorf("sigma: length %d, want %d", len(v), size)
 		}
 		*to = append([]byte(nil), v...)
 		return nil
@@ -180,10 +180,10 @@ func sessionID(tag uint8, name string, to *datatype.SessionID) member {
 		switch el.Type {
 		case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
 		default:
-			return fmt.Errorf("TLV type 0x%02X, want an unsigned integer", uint8(el.Type))
+			return fmt.Errorf("sigma: TLV type 0x%02X, want an unsigned integer", uint8(el.Type))
 		}
 		if el.Uint > 0xFFFF {
-			return fmt.Errorf("value %d exceeds 16 bits", el.Uint)
+			return fmt.Errorf("sigma: value %d exceeds 16 bits", el.Uint)
 		}
 		*to = datatype.SessionID(el.Uint & 0xFFFF)
 		return nil
@@ -195,7 +195,7 @@ func sessionID(tag uint8, name string, to *datatype.SessionID) member {
 func sessionParams(tag uint8, to **sessionparams.Parameters) member {
 	return member{tag: tag, name: "sessionParams", optional: true, read: func(el tlv.Element, dec *tlv.Decoder) error {
 		if el.Type != tlv.TypeStructure {
-			return fmt.Errorf("TLV type 0x%02X, want a structure", uint8(el.Type))
+			return fmt.Errorf("sigma: TLV type 0x%02X, want a structure", uint8(el.Type))
 		}
 		p, err := sessionparams.DecodeFields(dec)
 		if err != nil {

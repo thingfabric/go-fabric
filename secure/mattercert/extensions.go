@@ -538,11 +538,11 @@ func basicConstraintsFromDER(value []byte) (Extension, error) {
 	// refused, not cut to its low byte.
 	if p := der.PathLen; len(p.FullBytes) > 0 && p.Class == asn1.ClassUniversal && p.Tag == asn1.TagInteger {
 		if len(p.Bytes) == 0 {
-			return nil, errors.New("pathLenConstraint is an INTEGER without content")
+			return nil, errors.New("mattercert: pathLenConstraint is an INTEGER without content")
 		}
 		n := new(big.Int).SetBytes(p.Bytes)
 		if !n.IsUint64() || n.Uint64() > math.MaxUint8 {
-			return nil, fmt.Errorf("pathLenConstraint %s exceeds 255", n)
+			return nil, fmt.Errorf("mattercert: pathLenConstraint %s exceeds 255", n)
 		}
 		bc.HasPathLen, bc.PathLen = true, uint8(n.Uint64()) //nolint:gosec // 0..255, checked above
 	}
@@ -550,8 +550,9 @@ func basicConstraintsFromDER(value []byte) (Extension, error) {
 }
 
 // derValue goes by what the certificate has (RFC 5280 §4.2.1.9), as it is
-// signed: a cA that is false is left out (matter.js
-// packages/general/src/crypto/X509.ts:156-160 at effbe2151 deletes it), and a
+// signed: a cA that is false is left out, as matter.js's
+// BasicConstraints deletes it
+// (packages/general/src/crypto/X509.ts:156-160 at effbe2151), and a
 // pathLen is written whenever there is one, 0 included — the ICACs of Amazon
 // and SmartThings have it under their signature. connectedhomeip goes by the
 // tag too (src/credentials/CHIPCertToX509.cpp:243-249 at 043d5633).
