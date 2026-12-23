@@ -1164,6 +1164,29 @@ func TestGoCertReadAtPin(t *testing.T) {
 	}
 }
 
+// TestGoCertImageGroup holds chiptool.yml's gocert-image group, the one that
+// pulls the harness image, to the cases that need it.
+func TestGoCertImageGroup(t *testing.T) {
+	ids, image := []string{}, []string{}
+	for id, build := range goCertCases {
+		ids = append(ids, id)
+		if build().image {
+			image = append(image, id)
+		}
+	}
+	slices.Sort(image)
+	for _, m := range gocertGroup.FindAllStringSubmatch(chiptoolWorkflow(t), -1) {
+		if m[1] != "gocert-image" {
+			continue
+		}
+		if selected, _ := selectGoCert(ids, m[2]); !slices.Equal(selected, image) {
+			t.Errorf("group gocert-image runs %v, the cases that need the image are %v", selected, image)
+		}
+		return
+	}
+	t.Error("chiptool.yml has no group gocert-image")
+}
+
 // checkGoCertCounts holds a passing case's counts against the golden file.
 func checkGoCertCounts(t *testing.T, id string, got goCertCounts) {
 	t.Helper()
