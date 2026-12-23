@@ -402,7 +402,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
 		root.server(clNetworkComm, "WI")
-		f.node = append(assembledNodeConditions(true)(0), condWiFi)
+		f.node = append(assembledNodeConditions(true)(0), string(schema.ConditionWiFi))
 		wantKinds(t, f.check(std, root))
 	})
 
@@ -412,7 +412,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
 		root.server(clNetworkComm, "WI")
-		f.node = append(f.node, condWiFi)
+		f.node = append(f.node, string(schema.ConditionWiFi))
 		wantKinds(t, f.check(std, root))
 		if slices.Contains(root.order, clWiFiDiag) {
 			t.Fatal("fixture carries WiFiNetworkDiagnostics")

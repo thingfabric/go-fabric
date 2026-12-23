@@ -67,7 +67,7 @@ const (
 // node condition this module always asserts.
 func standardTree() (*fakeTree, *fakeEP) {
 	f := newFakeTree()
-	f.node = []string{condCustomNetworkConfig}
+	f.node = []string{string(schema.ConditionCustomNetworkConfig)}
 	root := f.add("root", nil, dtRootNode)
 	return f, root
 }
@@ -111,7 +111,7 @@ func TestDeviceTypeClusterRequirements(t *testing.T) {
 	sw.client(clIdentify, clOnOff)
 	got = f.check(l, sw)
 	wantKinds(t, got, "missing Binding")
-	if got[0].DeviceType != "Base" || got[0].DeviceTypeID != 0 || !slices.Equal(got[0].Conditions, []string{condSimple, condClient}) {
+	if got[0].DeviceType != "Base" || got[0].DeviceTypeID != 0 || !slices.Equal(got[0].Conditions, []string{string(schema.ConditionSimple), string(schema.ConditionClient)}) {
 		t.Errorf("Binding violation = %+v", got[0])
 	}
 	sw.server(clBinding)
@@ -205,18 +205,18 @@ func TestDeviceTypeConditionsStructural(t *testing.T) {
 	a := light(f, root, "a")
 	pass := newDTPass(f, l)
 	rc := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(root.id))
-	for _, c := range []string{condNode, condComposed, condCustomNetworkConfig} {
+	for _, c := range []string{string(schema.ConditionNode), string(schema.ConditionComposed), string(schema.ConditionCustomNetworkConfig)} {
 		if !rc[c] {
 			t.Errorf("root conditions %v lack %s", rc, c)
 		}
 	}
 	ac := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(a.id))
-	for _, c := range []string{condApp, condSimple, condServer} {
+	for _, c := range []string{string(schema.ConditionApp), string(schema.ConditionSimple), string(schema.ConditionServer)} {
 		if !ac[c] {
 			t.Errorf("light conditions %v lack %s", ac, c)
 		}
 	}
-	if ac[condDuplicate] || ac[condClient] || ac[condNode] {
+	if ac[string(schema.ConditionDuplicate)] || ac[string(schema.ConditionClient)] || ac[string(schema.ConditionNode)] {
 		t.Errorf("light conditions %v hold more than they should", ac)
 	}
 
@@ -224,7 +224,7 @@ func TestDeviceTypeConditionsStructural(t *testing.T) {
 	b := light(f, root, "b")
 	got := f.check(l, b)
 	wantKinds(t, got, "missing Descriptor.TAGLIST")
-	if got[0].DeviceType != "Base" || !slices.Equal(got[0].Conditions, []string{condDuplicate}) {
+	if got[0].DeviceType != "Base" || !slices.Equal(got[0].Conditions, []string{string(schema.ConditionDuplicate)}) {
 		t.Errorf("TagList violation = %+v", got[0])
 	}
 	b.server(clDescriptor, "TAGLIST")
@@ -264,7 +264,7 @@ func TestDeviceTypeConditionsNode(t *testing.T) {
 	root2.server(clNetworkComm, "ET")
 	f2.add("secondary", root2, 0x0019).server(clNetworkComm, "WI")
 	c := newDTPass(f2, l).collect(datatype.EndpointNumber(root2.id)).conditionsOf(datatype.EndpointNumber(root2.id))
-	if !c[condEthernet] || !c[condWiFi] || c[condThread] {
+	if !c[string(schema.ConditionEthernet)] || !c[string(schema.ConditionWiFi)] || c[string(schema.ConditionThread)] {
 		t.Errorf("node conditions = %v, want Ethernet and WiFi", c)
 	}
 }
@@ -413,10 +413,10 @@ func TestDeviceTypeStructuralConditionClasses(t *testing.T) {
 	app := f.add("app", root, 0xfff1_0020)
 	dyn := f.add("dyn", root, 0xfff1_0021)
 	pass := newDTPass(f, l)
-	if c := pass.ownStructuralConditions(datatype.EndpointNumber(app.id)); !c[condApp] || c[condDynamic] {
+	if c := pass.ownStructuralConditions(datatype.EndpointNumber(app.id)); !c[string(schema.ConditionApp)] || c[string(schema.ConditionDynamic)] {
 		t.Errorf("application conditions = %v", c)
 	}
-	if c := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(dyn.id)); !c[condApp] || !c[condDynamic] || !c["Wanted"] {
+	if c := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(dyn.id)); !c[string(schema.ConditionApp)] || !c[string(schema.ConditionDynamic)] || !c["Wanted"] {
 		t.Errorf("dynamic conditions = %v", c)
 	}
 	wantKinds(t, f.check(l, dyn), "missing OnOff")
@@ -552,7 +552,7 @@ func TestTopologyFacts(t *testing.T) {
 	if f.supports(0, clDescriptor, schema.RequirementEvent, 0) {
 		t.Error("a server that lists no events supports one")
 	}
-	if f.nodeConditions(0)[0] != condCustomNetworkConfig || f.describe(3) != "endpoint 3" || f.statedConditions(99) != nil {
+	if f.nodeConditions(0)[0] != string(schema.ConditionCustomNetworkConfig) || f.describe(3) != "endpoint 3" || f.statedConditions(99) != nil {
 		t.Error("node conditions, describe or stated conditions answer wrongly")
 	}
 	if ValidateDeviceTypes(nil) != nil {
@@ -668,7 +668,7 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 // ServerEndpointFacts.ts:131-145 at effbe2151).
 func TestTopologyCommissionsOverBLE(t *testing.T) {
 	t.Parallel()
-	if got := topologyTree(&Topology{}).NodeConditions(0); !slices.Equal(got, []string{condCustomNetworkConfig}) {
+	if got := topologyTree(&Topology{}).NodeConditions(0); !slices.Equal(got, []string{string(schema.ConditionCustomNetworkConfig)}) {
 		t.Fatalf("without BLE: %v", got)
 	}
 	if got := topologyTree(&Topology{CommissionsOverBLE: true}).NodeConditions(0); len(got) != 0 {

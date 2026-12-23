@@ -5,7 +5,6 @@ package endpoint
 
 import (
 	"iter"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -99,8 +98,9 @@ type dtScope struct {
 	// lineage are the conditions the type and those it derives from
 	// declare, by name; they go before a common one of the same name.
 	lineage conditionNames
-	// unqualified are the declared spellings reachable by name alone.
-	unqualified map[string]bool
+	// unqualified are the declared spellings reachable by name alone, names
+	// those reachable with a qualifier as well.
+	unqualified, names map[string]bool
 }
 
 // deviceTypeLookups returns the lookups of the schema's model, built on
@@ -133,7 +133,7 @@ func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 // scopeOf builds the scope of dt: its own declaration of a name wins over
 // that of a type it derives from.
 func (l *dtLookups) scopeOf(dt *schema.DeviceTypeDefinition) *dtScope {
-	s := &dtScope{lineage: conditionNames{}, unqualified: map[string]bool{}}
+	s := &dtScope{lineage: conditionNames{}, unqualified: map[string]bool{}, names: map[string]bool{}}
 	var lineage []*schema.DeviceTypeDefinition
 	for cur := dt; cur != nil && !slices.Contains(lineage, cur); cur = l.byName[cur.Base] {
 		lineage = append(lineage, cur)
@@ -144,6 +144,7 @@ func (l *dtLookups) scopeOf(dt *schema.DeviceTypeDefinition) *dtScope {
 		}
 	}
 	for name, c := range l.conditionsOf(s) {
+		s.names[c.name] = true
 		if !strings.Contains(name, ".") {
 			s.unqualified[c.name] = true
 		}
@@ -216,38 +217,22 @@ func componentsDeclaredBy(dt *schema.DeviceTypeDefinition) bool {
 	return false
 }
 
-// knownNames is what a conformance expression may mention without a qualifier;
-// a requirement with any other name in it is not judged
-// (ModelLookups.knownNamesOf). all has the conditions of dt too, features only
-// the cluster's. dt may be nil, for a component this model does not know.
-func (l *dtLookups) knownNames(dt *schema.DeviceTypeDefinition, cluster datatype.ClusterID, hasCluster bool) (all, features map[string]bool) {
-	features = map[string]bool{}
-	if hasCluster {
-		for _, f := range l.m.features(cluster) {
-			features[f.Name] = true
-		}
-	}
-	all = maps.Clone(features)
-	if scope := l.scopes[dt]; scope != nil {
-		maps.Copy(all, scope.unqualified)
-	}
-	return all, features
+// namesIn answers schema.FeatureContext: the names an expression may
+// mention, and those of them that are true.
+type namesIn struct {
+	defined   func(name string) bool
+	supported map[string]bool
 }
 
-// nameSet answers schema.FeatureContext from two name sets.
-type nameSet struct {
-	defined, supported map[string]bool
-}
-
-func (n nameSet) Defined(name string) bool   { return n.defined[name] }
-func (n nameSet) Supported(name string) bool { return n.supported[name] }
+func (n namesIn) Defined(name string) bool   { return n.defined(name) }
+func (n namesIn) Supported(name string) bool { return n.supported[name] }
 
 // requirementApplicability is matter.js requirementApplicability
 // (packages/model/src/logic/RequirementApplicability.ts): the conformance
 // evaluated with the true names as supported features and the known names
 // as defined ones, so an unknown name leaves it conditional.
-func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, trueNames, known map[string]bool) schema.Applicability {
-	return r.Conformance.Applicability(nameSet{defined: known, supported: trueNames})
+func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, trueNames map[string]bool, known func(name string) bool) schema.Applicability {
+	return r.Conformance.Applicability(namesIn{defined: known, supported: trueNames})
 }
 
 // applicabilityOf is DeviceTypeConformance.ts applicabilityOf: a condition
@@ -255,13 +240,9 @@ func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, tr
 // conformance forbid the element whatever the conditions; otherwise it is
 // Conditional, which is not judged.
 func (l *dtLookups) applicabilityOf(r *schema.DeviceTypeRequirement, trueNames map[string]bool, s reqScope) schema.Applicability {
-	all, features := l.knownNames(s.dt, s.cluster, s.hasCluster)
-	for n := range s.unknown {
-		delete(all, n)
-		delete(features, n)
-	}
-	a := l.requirementApplicability(r, trueNames, all)
-	if a == schema.ApplicabilityNone && l.requirementApplicability(r, trueNames, features) != schema.ApplicabilityNone {
+	a := l.requirementApplicability(r, trueNames, l.known(s))
+	s.dt = nil // the features alone
+	if a == schema.ApplicabilityNone && l.requirementApplicability(r, trueNames, l.known(s)) != schema.ApplicabilityNone {
 		return schema.ApplicabilityConditional
 	}
 	return a
@@ -280,16 +261,35 @@ type reqScope struct {
 	unknown map[string]bool
 }
 
-// scopeNames are the declared names of every condition in a device type's
+// known tells what a conformance expression in scope s may mention without a
+// qualifier — the cluster's features and the conditions of the device type,
+// none for a nil one, a component this model does not know; a requirement
+// with any other name in it is not judged (ModelLookups.knownNamesOf).
+func (l *dtLookups) known(s reqScope) func(name string) bool {
+	var features []schema.ClusterFeature
+	if s.hasCluster {
+		features = l.m.features(s.cluster)
+	}
+	var conditions map[string]bool
+	if scope := l.scopes[s.dt]; scope != nil {
+		conditions = scope.unqualified
+	}
+	return func(name string) bool {
+		if s.unknown[name] {
+			return false
+		}
+		return conditions[name] || slices.ContainsFunc(features, func(f schema.ClusterFeature) bool { return f.Name == name })
+	}
+}
+
+// inScope tells the declared names of every condition in a device type's
 // scope, qualified entries included — the known names a condition
 // requirement's own conformance is judged with
-// (ConditionAssertions.ts ScopeConditions #assertionsOf).
-func (l *dtLookups) scopeNames(dt *schema.DeviceTypeDefinition) map[string]bool {
-	names := map[string]bool{}
-	for _, c := range l.conditionsOf(l.scopes[dt]) {
-		names[c.name] = true
-	}
-	return names
+// (ConditionAssertions.ts ScopeConditions #assertionsOf); unknown as in
+// [reqScope].
+func (l *dtLookups) inScope(dt *schema.DeviceTypeDefinition, unknown map[string]bool) func(name string) bool {
+	s := l.scopes[dt]
+	return func(name string) bool { return s != nil && s.names[name] && !unknown[name] }
 }
 
 // resolveStated is ConditionAssertions resolveStated: a stated condition
@@ -317,31 +317,38 @@ func (l *dtLookups) resolveStated(scopes []*schema.DeviceTypeDefinition, name st
 	return "", suggestion
 }
 
-// Conditions the tree shows, so that nobody has to state them
-// (ConditionAssertions.ts StructuralCondition).
-const (
-	condNode      = "Node"
-	condApp       = "App"
-	condSimple    = "Simple"
-	condDynamic   = "Dynamic"
-	condComposed  = "Composed"
-	condClient    = "Client"
-	condServer    = "Server"
-	condDuplicate = "Duplicate"
-)
+// classConditions are the conditions a device type's classification alone
+// makes true of an endpoint that lists it (ConditionAssertions.ts
+// StructuralCondition).
+func classConditions(dt *schema.DeviceTypeDefinition) []schema.Condition {
+	switch dt.Classification {
+	case schema.DeviceClassNode:
+		return []schema.Condition{schema.ConditionNode}
+	case schema.DeviceClassApplication:
+		return []schema.Condition{schema.ConditionApp}
+	case schema.DeviceClassSimple:
+		return []schema.Condition{schema.ConditionApp, schema.ConditionSimple}
+	case schema.DeviceClassDynamic:
+		return []schema.Condition{schema.ConditionApp, schema.ConditionDynamic}
+	default:
+		return nil
+	}
+}
 
-// Node conditions the node's configuration answers
-// (ConditionAssertions.ts NodeCondition).
-const (
-	condCustomNetworkConfig = "CustomNetworkConfig"
-	condEthernet            = "Ethernet"
-	condWiFi                = "WiFi"
-	condThread              = "Thread"
-)
+// nameSet are names a conformance expression may mention: conditions and a
+// cluster's features.
+type nameSet map[string]bool
+
+// add adds conditions.
+func (n nameSet) add(conditions ...schema.Condition) {
+	for _, c := range conditions {
+		n[string(c)] = true
+	}
+}
 
 // interfaceConditions maps a NetworkCommissioning feature to the network
 // interface condition it makes true (ConditionAssertions.ts
 // interfaceConditions).
-var interfaceConditions = map[string]string{"WI": condWiFi, "TH": condThread, "ET": condEthernet}
+var interfaceConditions = map[string]schema.Condition{"WI": schema.ConditionWiFi, "TH": schema.ConditionThread, "ET": schema.ConditionEthernet}
 
 const networkCommissioningClusterID datatype.ClusterID = 0x0031
