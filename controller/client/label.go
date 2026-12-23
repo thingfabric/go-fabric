@@ -9,12 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 )
-
-// nocStatusLabelConflict is NodeOperationalCertStatusEnum LabelConflict
-// (parity/schema.json, OperationalCredentials).
-const nocStatusLabelConflict uint8 = 10
 
 // latchLabel sets the node's once-per-start latch of the fabric-label
 // reconciliation; false when it was set already (NetworkClient.ts:429-433
@@ -51,10 +48,12 @@ func (r *Registry) reconcileLabel(n *Node) {
 
 // nocStatusError is an UpdateFabricLabel answered with a NOCResponse
 // status other than Ok.
-type nocStatusError struct{ status uint8 }
+type nocStatusError struct {
+	status operationalcredentials.NodeOperationalCertStatusEnum
+}
 
 func (e *nocStatusError) Error() string {
-	if e.status == nocStatusLabelConflict {
+	if e.status == operationalcredentials.NodeOperationalCertStatusLabelConflict {
 		return "client: cannot set the fabric label because another fabric on this device already uses this name"
 	}
 	return fmt.Sprintf("client: UpdateFabricLabel answered NOCResponse status %d", e.status)
@@ -62,7 +61,7 @@ func (e *nocStatusError) Error() string {
 
 // Unwrap is commissioner.ErrFabricLabelConflict for LabelConflict.
 func (e *nocStatusError) Unwrap() error {
-	if e.status == nocStatusLabelConflict {
+	if e.status == operationalcredentials.NodeOperationalCertStatusLabelConflict {
 		return commissioner.ErrFabricLabelConflict
 	}
 	return nil
@@ -97,7 +96,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	if own == nil || own.Label == label {
 		return nil
 	}
-	res, err := n.Invoke(ctx, 0, updateFabricLabelRequest(label), InvokeOptions{})
+	res, err := n.Invoke(ctx, 0, operationalcredentials.UpdateFabricLabelRequest{Label: label}, InvokeOptions{})
 	if err != nil {
 		return err
 	}
@@ -105,10 +104,10 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	if err != nil {
 		return err
 	}
-	if nr.status == nocStatusOk {
+	if nr.StatusCode == operationalcredentials.NodeOperationalCertStatusOk {
 		return nil
 	}
-	return &nocStatusError{status: nr.status}
+	return &nocStatusError{status: nr.StatusCode}
 }
 
 // SetFabricLabel sets the label of our fabrics, persists it with each

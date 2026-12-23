@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
@@ -523,12 +524,12 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 		if derr != nil {
 			return nil, nil, kept(derr)
 		}
-		if nr.status != nocStatusOk {
+		if nr.StatusCode != operationalcredentials.NodeOperationalCertStatusOk {
 			var text string
-			if nr.debugText != nil {
-				text = *nr.debugText
+			if nr.DebugText != nil {
+				text = *nr.DebugText
 			}
-			return nil, nil, kept(fmt.Errorf("client: removing node %s failed with status %d %q", peerName, nr.status, text))
+			return nil, nil, kept(fmt.Errorf("client: removing node %s failed with status %d %q", peerName, nr.StatusCode, text))
 		}
 	} else {
 		seen := latch.seen.Load()

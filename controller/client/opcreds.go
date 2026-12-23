@@ -3,15 +3,9 @@
 
 package client
 
-// The OperationalCredentials surface the registry uses. Its ids are the
-// generated definition's (cluster/spec/operationalcredentials, ADR 0013),
-// so a regeneration carries them (review II, R2-P6-par-2360); the payloads
-// the registry decodes are written here: the Fabrics list's
-// FabricDescriptorStruct (1 RootPublicKey octstr, 2 VendorId, 3 FabricId,
-// 4 NodeId, 5 Label, 6 VidVerificationStatement, 254 FabricIndex),
-// NocResponse (0 StatusCode, 1 FabricIndex, 2 DebugText),
-// UpdateFabricLabel (0 Label) and RemoveFabric (0 FabricIndex).
-// controller/commissioner/wire.go writes the same shapes for the flow.
+// The OperationalCredentials surface the registry uses: the generated
+// definition's ids and payloads (cluster/spec/operationalcredentials, ADR
+// 0013), but for the entries of the Fabrics list, fabricDescriptor.
 
 import (
 	"bytes"
@@ -31,12 +25,13 @@ const (
 	opCredsAttrFabrics            = operationalcredentials.AttrFabrics
 	opCredsAttrCurrentFabricIndex = operationalcredentials.AttrCurrentFabricIndex
 	opCredsCmdNOCResponse         = operationalcredentials.CmdNocResponse
-	opCredsCmdUpdateFabricLabel   = operationalcredentials.CmdUpdateFabricLabel
-	opCredsCmdRemoveFabric        = operationalcredentials.CmdRemoveFabric
-	nocStatusOk                   = uint8(operationalcredentials.NodeOperationalCertStatusOk)
 )
 
-// fabricDescriptor is one FabricDescriptorStruct of the peer's Fabrics.
+// fabricDescriptor is one FabricDescriptorStruct of the peer's Fabrics, read
+// without the lengths and the range the generated struct asks for. That one
+// would refuse an entry that breaks one of them, and the entry would be
+// missing where the registry looks for another administrator of the peer or
+// for its own fabric.
 type fabricDescriptor struct {
 	RootPublicKey []byte
 	VendorID      datatype.VendorID
@@ -140,54 +135,14 @@ func sameFabric(rootPublicKey []byte, fabricID datatype.FabricID, f fabricDescri
 	return f.FabricID == fabricID && bytes.Equal(f.RootPublicKey, rootPublicKey)
 }
 
-// removeFabricRequest is RemoveFabric {[0] FabricIndex}.
-type removeFabricRequest uint8
-
-// RequestCommand implements [spec.RequestPayload].
-func (removeFabricRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
-	return opCredsCluster, opCredsCmdRemoveFabric
-}
-
-func (r removeFabricRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(r))
-	_ = enc.EndContainer()
-}
-
-// updateFabricLabelRequest is UpdateFabricLabel {[0] Label}.
-type updateFabricLabelRequest string
-
-// RequestCommand implements [spec.RequestPayload].
-func (updateFabricLabelRequest) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
-	return opCredsCluster, opCredsCmdUpdateFabricLabel
-}
-
-func (r updateFabricLabelRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.PutUTF8(tlv.ContextTag(0), string(r))
-	_ = enc.EndContainer()
-}
-
-// nocResponse is NocResponse {[0] StatusCode, [1] FabricIndex, [2]
-// DebugText}.
-type nocResponse struct {
-	status      uint8
-	fabricIndex *datatype.FabricIndex
-	debugText   *string
-}
-
 // errNoNOCResponse: the command was answered without a NocResponse.
 var errNoNOCResponse = errors.New("client: no NocResponse")
 
-func nocResponseOf(res Result) (nocResponse, error) {
-	var r nocResponse
+func nocResponseOf(res Result) (operationalcredentials.NocResponse, error) {
 	if !res.HasFields || res.Command != opCredsCmdNOCResponse {
-		return r, errNoNOCResponse
+		return operationalcredentials.NocResponse{}, errNoNOCResponse
 	}
-	err := spec.DecodeFields(res.Fields, "NocResponse",
-		spec.Bind(0, "StatusCode", true, &r.status, spec.DecodeUint[uint8](8)),
-		spec.Bind(1, "FabricIndex", false, &r.fabricIndex, spec.DecodeOptional(spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254))),
-		spec.Bind(2, "DebugText", false, &r.debugText, spec.DecodeOptional(spec.DecodeStringIn(0, 128))))
+	r, err := spec.DecodeStruct[operationalcredentials.NocResponse](res.Fields)
 	if err != nil {
 		return r, fmt.Errorf("client: NocResponse: %w", err)
 	}

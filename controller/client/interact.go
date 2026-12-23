@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -232,7 +233,7 @@ func (peerRequests) subscribe(ctx context.Context, ia *interaction.Interaction, 
 }
 
 func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
-	return n.Invoke(ctx, 0, removeFabricRequest(fabricIndex), InvokeOptions{})
+	return n.Invoke(ctx, 0, operationalcredentials.RemoveFabricRequest{FabricIndex: fabricIndex}, InvokeOptions{})
 }
 
 // Read, Subscribe, Write and Invoke fail with [ErrNotCommissioned] on a
