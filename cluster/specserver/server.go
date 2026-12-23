@@ -558,13 +558,19 @@ func (s *Server) peersIn(ctx context.Context) Siblings {
 // ([StoreWrite]); one the reaction refuses changes nothing and is
 // answered with the reaction's error, FAILURE when it gave none.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return s.write(ctx, attrID, value, func(notify func()) { notify() })
+}
+
+// write is [Server.MatterWrite] whose notifications go to tell, each once the
+// window the write ran in is released: at once, or collected ([Tx.Write]).
+func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value any, tell func(notify func())) ([]datatype.AttributeID, error) {
 	if s.aroundStore == nil {
-		return s.matterWrite(ctx, attrID, value, nil)
+		return s.matterWrite(ctx, attrID, value, nil, tell)
 	}
 	changed := []datatype.AttributeID{}
 	err := s.around(ctx, StoreWrite, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func(keep func()) error {
 		var err error
-		changed, err = s.matterWrite(ctx, attrID, value, keep)
+		changed, err = s.matterWrite(ctx, attrID, value, keep, tell)
 		return err
 	})
 	if err != nil {
@@ -575,8 +581,8 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 
 // matterWrite is [Server.MatterWrite] inside the server's
 // [Config.AroundStore]; keep, when not nil, is the reaction's step in the
-// hold that stores the value ([Server.storeWith]).
-func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func()) ([]datatype.AttributeID, error) {
+// hold that stores the value ([Server.storeWith]); tell is [Server.write]'s.
+func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func(), tell func(notify func())) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
@@ -600,7 +606,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 			s.tracker().Bump()
 		}
 		for _, notify := range c.notifies {
-			notify()
+			tell(notify)
 		}
 	}()
 	changed, wrote, err := func() ([]datatype.AttributeID, bool, error) {
@@ -624,7 +630,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		}
 	}
 	for _, notify := range c.notifies {
-		notify()
+		tell(notify)
 	}
 	return changed, err
 }

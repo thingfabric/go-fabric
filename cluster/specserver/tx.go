@@ -69,6 +69,15 @@ func (t *Tx) SetAttributesKept(origin contract.Origin, patch Patch, keep func())
 	return t.s.setAttributesKept(t.ctx, t.tx, origin, patch.AttributeValues(), keep)
 }
 
+// Write is [Server.MatterWrite] for a server that holds a queue of its
+// own around a controller's write: the write is judged and stored now, under
+// ctx, and its listeners are told when t commits, after the queue is
+// released, so an observer may call the server back. The data version
+// advances with the store.
+func (t *Tx) Write(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return t.s.write(ctx, attrID, value, t.tx.After)
+}
+
 // MarkChanged is [Server.MarkChanged] as a part of t's host set: the change
 // is told, and the data version advanced, when t commits.
 func (t *Tx) MarkChanged(attrIDs ...datatype.AttributeID) error {

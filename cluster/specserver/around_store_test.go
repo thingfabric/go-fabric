@@ -51,6 +51,12 @@ var aroundStorePaths = map[string]struct {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 		return err
 	}},
+	"Tx.Write": {specserver.StoreWrite, contract.OriginControllerWrite, hepa.AttrLastChangedTime, func(srv *specserver.Server) error {
+		tx := srv.Begin(context.Background())
+		defer tx.Commit()
+		_, err := tx.Write(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
+		return err
+	}},
 	"Tx.SetAttributes": {specserver.StoreTx, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
 		tx := srv.Begin(context.Background())
 		defer tx.Commit()

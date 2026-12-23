@@ -303,8 +303,9 @@ var _ source = (*heldLevel)(nil)
 //
 // An Off that is not skipped cancels what ran when it arrived, and the
 // listener never waits for the engine: it runs where the On/Off cluster
-// tells its change, which may hold that cluster's command queue
-// (onoff.Server's op), while an engine operation may wait for that queue
+// tells its change, which may hold that cluster's command queue (a host's own
+// OnOff server; onoff.Server releases its queue first), while an engine
+// operation may wait for that queue
 // from inside (a step's commit switches the device off through the On/Off
 // command, [Server.switchOnOff]; a host's write may do the same). So the
 // cancel runs at once when the engine is free ([transition.Engine.TryCancelAllAt])

@@ -173,3 +173,33 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 		t.Errorf("version +%d after both, want +2", d)
 	}
 }
+
+// TestTxWriteIsToldAtTheCommit: a controller's write through a Tx is
+// stored, answered and versioned at once, and told when the Tx commits, from
+// the controller; a refused one is told never.
+func TestTxWriteIsToldAtTheCommit(t *testing.T) {
+	t.Parallel()
+	srv, err := specserver.New(hepa.Definition, specserver.Selection{Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}}, specserver.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var told []contract.Change
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c) })
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	v0 := srv.MatterDataVersion()
+	tx := srv.Begin(ctx)
+	if _, err := tx.Write(ctx, hepa.AttrCondition, uint8(20)); err == nil {
+		t.Error("a write of a read-only attribute was taken")
+	}
+	changed, err := tx.Write(ctx, hepa.AttrLastChangedTime, uint32(9))
+	if err != nil || !slices.Equal(changed, []datatype.AttributeID{hepa.AttrLastChangedTime}) {
+		t.Fatalf("Write = %v, %v", changed, err)
+	}
+	if v, _ := srv.Value(hepa.AttrLastChangedTime); v != uint32(9) || srv.MatterDataVersion() == v0 || len(told) != 0 {
+		t.Errorf("before the commit: value %v, version moved %v, told %v", v, srv.MatterDataVersion() != v0, told)
+	}
+	tx.Commit()
+	if len(told) != 1 || told[0].Origin != contract.OriginControllerWrite || !slices.Equal(told[0].Attributes, changed) {
+		t.Errorf("the commit told %v, want the one write", told)
+	}
+}

@@ -828,9 +828,10 @@ cluster/netinfra/wifimgmt_internal_test.go	d5fcf0060e02	own	-	-	whole	-
 cluster/netinfra/wifimgmt_lock_test.go	3c25ea6466a7	own	-	-	whole	-
 cluster/onoff/export_test.go	7c76395f3608	own	-	-	passages	-
 cluster/onoff/in_command_test.go	60e92b79fc01	own	-	-	whole	-
+cluster/onoff/observer_test.go	fd01b6851f1e	own	-	-	whole	-
 cluster/onoff/onoff.go	47a88acd114a	own	-	-	whole	-
 cluster/onoff/onoff_lock_test.go	c5bdf4390a1d	mirrors behaviour	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	passages	-
-cluster/onoff/server.go	ca3be9606f80	mirrors behaviour	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	whole	the domain divides it so: one function per command, with the effects the cluster states; hold value and delayed scene follow the source
+cluster/onoff/server.go	f4f848fe07f5	mirrors behaviour	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	whole	the domain divides it so: one function per command, with the effects the cluster states; hold value and delayed scene follow the source
 cluster/onoff/switch_test.go	a35712329e13	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
 cluster/onoff/timer_context_test.go	b438b028a3c5	own	-	-	whole	-
 cluster/opstate/countdown_internal_test.go	83bd6b2a0c72	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
@@ -928,12 +929,12 @@ cluster/specserver/quiet.go	bc796f1a157e	mirrors behaviour	matter.js	packages/no
 cluster/specserver/request_check.go	2b8db70dc054	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	whole	-
 cluster/specserver/selfheld.go	d4f686a6c7cd	own	-	-	whole	-
 cluster/specserver/selfheld_test.go	a864797e191d	own	-	-	whole	-
-cluster/specserver/server.go	7f279c4a0b18	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
+cluster/specserver/server.go	193fc9df6d3f	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 cluster/specserver/server_host_set_test.go	b8566ca0bd3b	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/values/StructManager.ts	passages	-
-cluster/specserver/set_one_commit_test.go	da54bcf905b5	own	-	-	whole	-
+cluster/specserver/set_one_commit_test.go	ee5da18939a2	own	-	-	whole	-
 cluster/specserver/status.go	53493fe7f889	own	-	-	whole	-
 cluster/specserver/tlv_schema_parity_matterjs_test.go	2fdbf5526c50	ported test	matter.js	packages/types/test/tlv/TlvNullableTest.ts	passages	-
-cluster/specserver/tx.go	f39ca42ca8ce	own	-	-	whole	-
+cluster/specserver/tx.go	eb085d01f2a5	own	-	-	whole	-
 cluster/specserver/tx_example_test.go	d4c20a3ddc79	own	-	-	whole	-
 cluster/specserver/tx_quiet_test.go	b2303b4f2f63	own	-	-	whole	-
 cluster/specserver/typed.go	eb85181d3fc0	own	-	-	whole	-

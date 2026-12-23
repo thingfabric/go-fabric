@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -47,13 +48,16 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.op.Lock()
-	s.timedOn.running, s.delayedOff.running = true, true
-	s.timedOnTick(context.Background())
-	s.delayedOffTick(context.Background())
-	running := s.timedOn.running || s.delayedOff.running
-	st := s.load()
-	s.op.Unlock()
+	var running bool
+	var st state
+	_ = s.queued(context.Background(), func(tx *specserver.Tx) error {
+		s.timedOn.running, s.delayedOff.running = true, true
+		s.timedOnTick(context.Background(), tx)
+		s.delayedOffTick(context.Background(), tx)
+		running = s.timedOn.running || s.delayedOff.running
+		st = s.load()
+		return nil
+	})
 	if running {
 		t.Error("a tick at 0xFFFF left its timer running")
 	}
