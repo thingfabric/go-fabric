@@ -250,7 +250,7 @@ database at all.
 `TestSealedStoreWrongKeyOrNoSealer`, `TestSealedValueMovedDoesNotOpen`,
 `TestSealedStoreRefusesClearRows`, `TestNewSealedLeavesNoClearSecretPerJournalMode`,
 `TestReadSideLengthChecks`, `TestMigrationV10DownRefusesSealedRows`), `store/migrations/v10.up.sql`,
-`store/schema.sql` (`matter_resumption`), `store/resumption.go` (`SharedSecret`), `store/erase.go` (`Erase`, `Scrub`, `ErrScrubIncomplete`; `TestStoreEraseLeavesNoResidue`, `TestStoreEraseWhoseCheckpointAReaderBlocks`), `node/factory_reset.go` (`eraseStores`; `TestFactoryResetLeavesNoEndpointRecordResidue`, `TestFactoryResetWhoseScrubAReaderBlocksStillPins`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`, `storedWiFiNetwork`, `WiFiNetworkCommissioning.saveCommittedLocked`), `store/icd_cipher.go` (`SettingICDKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`), `store/sqlite.go` (`OpenSQLite`).*
+`store/schema.sql` (`matter_resumption`), `store/resumption.go` (`SharedSecret`), `store/erase.go` (`Erase`, `Scrub`, `ErrScrubIncomplete`; `TestStoreEraseLeavesNoResidue`, `TestStoreEraseWhoseCheckpointAReaderBlocks`), `node/factory_reset.go` (`eraseStores`; `TestFactoryResetLeavesNoEndpointRecordResidue`, `TestFactoryResetWhoseScrubAReaderBlocksStillPins`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`, `storedWiFiNetwork`, `WiFiNetworkCommissioning.save`), `store/icd_cipher.go` (`SettingICDKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`), `store/sqlite.go` (`OpenSQLite`).*
 
 ## Controller side
 
