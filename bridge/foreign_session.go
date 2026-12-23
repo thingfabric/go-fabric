@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -307,7 +308,7 @@ func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID,
 // timed interaction whose write or invoke has not come.
 func (b *Bridge) expectsMore(key mrp.ExchangeKey) bool {
 	_, timed := b.routing.timedDeadlines.Load(key)
-	return timed || b.writeContinues(key)
+	return timed || b.routing.writeOpen(key, clock.MonotonicOf(b.clk()))
 }
 
 // nextForeignMessage waits for the next message of the interaction on key's

@@ -421,10 +421,10 @@ const (
 )
 
 // reReadServed is the daemon's summary of a read it answered, and the
-// chunks of it (bridge's matter.rx.im.read and matter.rx.im.read.chunk).
+// chunks of it (bridge's matter.rx.im.read and matter.tx.read.chunk).
 var (
 	reReadServed = regexp.MustCompile(`msg=matter\.rx\.im\.read subsystem=\S+ src="(tcp://\S+) \(inbound\)" attribute_reports=(\d+) chunks=(\d+)`)
-	reReadChunk  = regexp.MustCompile(`msg=matter\.rx\.im\.read\.chunk subsystem=\S+ src="(tcp://\S+) \(inbound\)" chunk=(\d+) bytes=(\d+) more=(?:true|false)`)
+	reReadChunk  = regexp.MustCompile(`msg=matter\.tx\.read\.chunk subsystem=\S+ src="(tcp://\S+) \(inbound\)" exchange_id=\d+ chunk=(\d+) bytes=(\d+) more=(?:true|false)`)
 )
 
 // caseSC86 is TC-SC-8.6: a read of every attribute of every cluster.

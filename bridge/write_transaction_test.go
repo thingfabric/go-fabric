@@ -182,8 +182,14 @@ func TestAServedChunkKeepsItsTransaction(t *testing.T) {
 	}
 	done := now.Add(4 * writeTxTTL)
 	r.endWriteChunk(key, tx, true, monoOf(done))
+	if w, _ := r.writeTxs.Load(key); !r.writeOpen(key, monoOf(done.Add(writeTxTTL))) || w.lastChunk != monoOf(done) {
+		t.Fatal("asking whether the write is open is not its next chunk")
+	}
 	if !r.writeContinues(key, monoOf(done.Add(writeTxTTL))) {
 		t.Fatal("the write lapsed within its time of the chunk's end")
+	}
+	if r.writeOpen(key, monoOf(done.Add(3*writeTxTTL))) {
+		t.Fatal("a lapsed write is open")
 	}
 	// The chunk that continues it has arrived: nothing ends the write now.
 	late := monoOf(done.Add(writeTxTTL + time.Second))
