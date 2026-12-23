@@ -30,7 +30,7 @@ func lifecycleKeys(seed byte) sigma.SessionKeys {
 }
 
 // TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID pins that a
-// session installed under a bare id (openFromSigma with no stake, the
+// session installed under a bare id (openBare, with no stake, the
 // install the test seam sessionseam.OpenAt runs) never silently displaces
 // a live session of a DIFFERENT peer that occupies the same slot: the
 // displaced session must go through the full teardown so its keys are
@@ -57,7 +57,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	// on the same pre-allocated id.
 	second, err := openBare(m, stake.ID, CASESession{FabricIndex: 2, LocalNodeID: 0xB0B, PeerNodeID: 0xB0B0B, PeerSessionID: 0x2222, Keys: lifecycleKeys(0x50)}, false, false)
 	if err != nil {
-		t.Fatalf("openFromSigma second peer: %v", err)
+		t.Fatalf("openBare second peer: %v", err)
 	}
 
 	_, closed, _, _ := rec.snapshot()
@@ -78,7 +78,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 
 // TestOpenFromPaseWithID_ClosesSessionOccupyingTheID pins the same
 // contract on the PASE opener: a commissioning session installed under
-// a bare id (openFromPase with no stake) must not displace a live session
+// a bare id (without a stake) must not displace a live session
 // silently either.
 func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()

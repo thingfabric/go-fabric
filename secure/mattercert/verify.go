@@ -76,19 +76,6 @@ var (
 	ErrInvalidRCAC = errors.New("mattercert: RCAC structural validation failed")
 )
 
-// The bits of a certificate's key usage this module reads or sets
-// (RFC 5280 §4.2.1.3, in the order TLV has them).
-const (
-	// KeyUsageDigitalSignature is a NOC's.
-	KeyUsageDigitalSignature uint16 = 1 << 0
-	// KeyUsageKeyCertSign is every CA's.
-	KeyUsageKeyCertSign uint16 = 1 << 5
-	// KeyUsageCRLSign is an ICAC's too. [ValidateRCAC] does not ask a root
-	// for it, as connectedhomeip does not (src/credentials/CHIPCert.cpp:1143
-	// at 043d5633).
-	KeyUsageCRLSign uint16 = 1 << 6
-)
-
 // ValidateRCAC checks the structural invariants that matter.js and chip
 // enforce on Root CA certificates (each rule below names its source) beyond what the chain verifier already covers:
 //
@@ -161,44 +148,47 @@ func ValidateRCAC(c *Certificate) error {
 	// FixedByteSpan<kKeyIdentifierLength> read TLVReader.h:481,
 	// CHIPCert.h:50) share the refusal; [DecodeDER] admits another length,
 	// so it is checked here (R2-C2-par-0150, decision 523).
-	if !c.Extensions.HasSubjectKeyID {
+	skid, akid := c.Extensions.SubjectKeyID(), c.Extensions.AuthorityKeyID()
+	if skid == nil {
 		return fmt.Errorf("%w: subjectKeyIdentifier absent", ErrInvalidRCAC)
 	}
-	if !c.Extensions.HasAuthorityKeyID {
+	if akid == nil {
 		return fmt.Errorf("%w: authorityKeyIdentifier absent", ErrInvalidRCAC)
 	}
-	if n := len(c.Extensions.SubjectKeyID); n != keyIDSize {
+	if n := len(skid); n != keyIDSize {
 		return fmt.Errorf("%w: subjectKeyIdentifier of %d bytes, want %d", ErrInvalidRCAC, n, keyIDSize)
 	}
-	if n := len(c.Extensions.AuthorityKeyID); n != keyIDSize {
+	if n := len(akid); n != keyIDSize {
 		return fmt.Errorf("%w: authorityKeyIdentifier of %d bytes, want %d", ErrInvalidRCAC, n, keyIDSize)
 	}
 	// SubjectKeyId must equal AuthorityKeyId on a self-signed certificate.
 	// Mirrors chip CHIPCert.cpp:1135 mSubjectKeyId.data_equal(mAuthKeyId).
-	if !bytesEqual(c.Extensions.SubjectKeyID, c.Extensions.AuthorityKeyID) {
+	if !bytesEqual(skid, akid) {
 		return fmt.Errorf("%w: SubjectKeyId != AuthorityKeyId on self-signed RCAC", ErrInvalidRCAC)
 	}
 	// BasicConstraints must say is-ca: chip CHIPCert.cpp:1137
 	// `VerifyOrReturnError(certData.mCertFlags.Has(CertFlags::kIsCA),
 	// CHIP_ERROR_CERT_USAGE_NOT_ALLOWED);` (R2-C2-par-0150).
-	if !c.Extensions.HasBasicConstraints || !c.Extensions.BasicConstraintsIsCA {
+	constraints, _ := c.Extensions.BasicConstraints()
+	if !constraints.IsCA {
 		return fmt.Errorf("%w: BasicConstraints says the root is not a CA", ErrInvalidRCAC)
 	}
 	// KeyUsage must include keyCertSign. chip checks ONLY kKeyCertSign;
 	// cRLSign is NOT required by the Matter spec or chip.
 	// Mirrors chip CHIPCert.cpp:1143 KeyUsageFlags::kKeyCertSign.
-	if !c.Extensions.HasKeyUsage {
+	usage, ok := c.Extensions.KeyUsage()
+	if !ok {
 		return fmt.Errorf("%w: KeyUsage extension absent", ErrInvalidRCAC)
 	}
-	if c.Extensions.KeyUsage&KeyUsageKeyCertSign == 0 {
+	if usage&KeyUsageKeyCertSign == 0 {
 		return fmt.Errorf("%w: KeyUsage=0x%04X missing keyCertSign (bit 5)",
-			ErrInvalidRCAC, c.Extensions.KeyUsage)
+			ErrInvalidRCAC, uint16(usage))
 	}
 	// No extendedKeyUsage on a root: matter.js
 	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at effbe2151
 	// refuses it (a SHALL NOT, Core §6.5.12); chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads none, and
 	// matter.js decides (decision 539).
-	if c.Extensions.HasExtendedKeyUsage {
+	if _, has := c.Extensions.ExtendedKeyUsage(); has {
 		return fmt.Errorf("%w: extendedKeyUsage present on a root", ErrInvalidRCAC)
 	}
 	// BasicConstraints PathLenConstraint, when present, must be ≤ 1
@@ -207,9 +197,9 @@ func ValidateRCAC(c *Certificate) error {
 	// chip CHIPCert.cpp:1138-1141 ONLY checks the upper bound and ONLY
 	// when the constraint is present — an RCAC without an explicit
 	// PathLenConstraint (chip-tool / openssl default) is accepted.
-	if c.Extensions.BasicConstraintsHasPathLen && c.Extensions.BasicConstraintsPathLen > 1 {
+	if constraints.HasPathLen && constraints.PathLen > 1 {
 		return fmt.Errorf("%w: BasicConstraints PathLenConstraint=%d exceeds 1 (Matter allows at most one ICAC)",
-			ErrInvalidRCAC, c.Extensions.BasicConstraintsPathLen)
+			ErrInvalidRCAC, constraints.PathLen)
 	}
 	// ECDSA self-signature: the RCAC must be signed by its own public key.
 	// A commissioner that submits a foreign or unsigned root could later
@@ -292,14 +282,15 @@ func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
 	if !root.IsRoot() {
 		return nil, fmt.Errorf("%w: cert is not a root CA", ErrMalformed)
 	}
-	if !root.Extensions.HasSubjectKeyID || len(root.Extensions.SubjectKeyID) != 20 {
+	skid := root.Extensions.SubjectKeyID()
+	if len(skid) != keyIDSize {
 		return nil, fmt.Errorf("%w: RCAC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
 	v, err := NewVerifier(root.PublicKey)
 	if err != nil {
 		return nil, err
 	}
-	v.rootSKID, v.hasRootSKID = [20]byte(root.Extensions.SubjectKeyID), true
+	v.rootSKID, v.hasRootSKID = [keyIDSize]byte(skid), true
 	v.rootFabricID, v.hasRootFabricID = root.Subject.FabricID(), root.Subject.Has(DNFabricID)
 	v.rootRCACID, v.hasRootRCACID = root.Subject.RCACID(), true // IsRoot above: it carries one
 	return v, nil
@@ -393,18 +384,18 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		// ICAC names as its authorityKeyIdentifier, which matter.js
 		// requires to be equal (Icac.ts:154-159) and the check above
 		// enforces when the root certificate is known.
-		rootSKID := icacCert.Extensions.AuthorityKeyID
+		rootSKID := icacCert.Extensions.AuthorityKeyID()
 		if v.hasRootSKID {
 			rootSKID = v.rootSKID[:]
 		}
 		switch {
-		case bytesEqual(nocCert.Extensions.AuthorityKeyID, icacCert.Extensions.SubjectKeyID):
+		case bytesEqual(nocCert.Extensions.AuthorityKeyID(), icacCert.Extensions.SubjectKeyID()):
 			issuerKey = icacPub
 			// Chain link check: NOC.Issuer.ICACID() == ICAC.Subject.ICACID().
 			if nocCert.Issuer.ICACID() != icacCert.Subject.ICACID() || !icacCert.Subject.Has(DNICACID) {
 				return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC issuer ICAC-ID does not match ICAC subject", ErrChainBroken)
 			}
-		case bytesEqual(nocCert.Extensions.AuthorityKeyID, rootSKID):
+		case bytesEqual(nocCert.Extensions.AuthorityKeyID(), rootSKID):
 			issuerKey = v.root
 		default:
 			return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC authorityKeyIdentifier names neither the root nor the ICAC", ErrChainBroken)
@@ -414,7 +405,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		// names the root's subjectKeyIdentifier, checked when the root
 		// certificate is known. Mirrors matter.js Noc.ts:174-188 at
 		// effbe2151 (no ICA: the issuer is the root or the NOC is refused).
-		if v.hasRootSKID && !bytesEqual(nocCert.Extensions.AuthorityKeyID, v.rootSKID[:]) {
+		if v.hasRootSKID && !bytesEqual(nocCert.Extensions.AuthorityKeyID(), v.rootSKID[:]) {
 			return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC authorityKeyIdentifier does not name the root", ErrChainBroken)
 		}
 		issuerKey = v.root
@@ -448,9 +439,7 @@ const MaxOperationalCertTLVBytes = 400
 const maxOperationalNodeID = 0xFFFF_FFEF_FFFF_FFFF
 
 const (
-	extendedKeyUsageServerAuth uint8 = 1
-	extendedKeyUsageClientAuth uint8 = 2
-	maxCASEAuthTags                  = 3
+	maxCASEAuthTags = 3
 )
 
 // maxDNRDNs is the RDN count a Matter certificate's subject or issuer may
@@ -543,21 +532,21 @@ func checkNOCShape(c *Certificate) error {
 		return err
 	}
 	ext := c.Extensions
-	if ext.HasBasicConstraints && ext.BasicConstraintsIsCA {
+	if constraints, _ := ext.BasicConstraints(); constraints.IsCA {
 		return fmt.Errorf("%w: NOC must not be a CA", ErrMalformed)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage&KeyUsageDigitalSignature == 0 {
+	if usage, _ := ext.KeyUsage(); usage&KeyUsageDigitalSignature == 0 {
 		return fmt.Errorf("%w: NOC keyUsage must carry digitalSignature", ErrMalformed)
 	}
-	if !ext.HasExtendedKeyUsage || !hasEKU(ext.ExtendedKeyUsage, extendedKeyUsageServerAuth) {
+	if purposes, _ := ext.ExtendedKeyUsage(); !slices.Contains(purposes, KeyPurposeServerAuth) {
 		return fmt.Errorf("%w: NOC extendedKeyUsage must carry serverAuth", ErrMalformed)
 	}
-	if !ext.HasSubjectKeyID || len(ext.SubjectKeyID) != 20 {
+	if len(ext.SubjectKeyID()) != keyIDSize {
 		return fmt.Errorf("%w: NOC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
 	// Without it the certificate names no issuer key (matter.js
 	// Noc.ts:163-168).
-	if !ext.HasAuthorityKeyID || len(ext.AuthorityKeyID) != 20 {
+	if len(ext.AuthorityKeyID()) != keyIDSize {
 		return fmt.Errorf("%w: NOC authorityKeyIdentifier must be present and 160 bit", ErrMalformed)
 	}
 	return nil
@@ -573,7 +562,7 @@ func (v *Verifier) checkICACNamesRoot(icac *Certificate) error {
 		return fmt.Errorf("%w: ICAC issuer RCAC-ID 0x%016X is not the root's 0x%016X",
 			ErrChainBroken, icac.Issuer.RCACID(), v.rootRCACID)
 	}
-	if v.hasRootSKID && !bytesEqual(icac.Extensions.AuthorityKeyID, v.rootSKID[:]) {
+	if v.hasRootSKID && !bytesEqual(icac.Extensions.AuthorityKeyID(), v.rootSKID[:]) {
 		return fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
 	}
 	return nil
@@ -606,32 +595,23 @@ func checkICACShape(icac, noc *Certificate) error {
 		}
 	}
 	ext := icac.Extensions
-	if !ext.HasBasicConstraints || !ext.BasicConstraintsIsCA {
+	if constraints, _ := ext.BasicConstraints(); !constraints.IsCA {
 		return fmt.Errorf("%w: ICAC must be a CA", ErrMalformed)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage&^KeyUsageDigitalSignature != KeyUsageKeyCertSign|KeyUsageCRLSign {
-		return fmt.Errorf("%w: ICAC keyUsage must be keyCertSign and cRLSign (optionally digitalSignature), got %#04x", ErrMalformed, ext.KeyUsage)
+	if usage, _ := ext.KeyUsage(); usage&^KeyUsageDigitalSignature != KeyUsageKeyCertSign|KeyUsageCRLSign {
+		return fmt.Errorf("%w: ICAC keyUsage must be keyCertSign and cRLSign (optionally digitalSignature), got %#04x", ErrMalformed, uint16(usage))
 	}
-	if ext.HasExtendedKeyUsage && len(ext.ExtendedKeyUsage) > 0 {
+	if purposes, _ := ext.ExtendedKeyUsage(); len(purposes) > 0 {
 		return fmt.Errorf("%w: ICAC must not carry an extendedKeyUsage", ErrMalformed)
 	}
-	if !ext.HasSubjectKeyID || len(ext.SubjectKeyID) != 20 {
+	if len(ext.SubjectKeyID()) != keyIDSize {
 		return fmt.Errorf("%w: ICAC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
 	// The key of the root above it (matter.js Icac.ts:151-157).
-	if !ext.HasAuthorityKeyID || len(ext.AuthorityKeyID) != 20 {
+	if len(ext.AuthorityKeyID()) != keyIDSize {
 		return fmt.Errorf("%w: ICAC authorityKeyIdentifier must be present and 160 bit", ErrMalformed)
 	}
 	return nil
-}
-
-func hasEKU(list []uint8, wanted ...uint8) bool {
-	for _, have := range list {
-		if slices.Contains(wanted, have) {
-			return true
-		}
-	}
-	return false
 }
 
 // checkValidity confirms the certificate's NotBefore/NotAfter fields name

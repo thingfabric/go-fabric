@@ -68,11 +68,11 @@ func TestDecodePresenceAndBounds(t *testing.T) {
 		"notAfter at notBefore":       {map[string]writer{"notAfter": uints(tagNotAfter, 1)}, ErrMalformed},
 		"isCA absent":                 {map[string]writer{"bc": basic(func(*tlv.Encoder) {})}, ErrMalformed},
 		"isCA twice": {map[string]writer{"bc": basic(func(e *tlv.Encoder) {
-			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), true)
-			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), false)
+			e.PutBool(tlv.ContextTag(bcTagIsCA), true)
+			e.PutBool(tlv.ContextTag(bcTagIsCA), false)
 		})}, nil},
 		"basic constraints with an unknown field": {map[string]writer{"bc": basic(func(e *tlv.Encoder) {
-			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), false)
+			e.PutBool(tlv.ContextTag(bcTagIsCA), false)
 			container(9)(e)
 		})}, nil},
 		"top-level field twice":         {map[string]writer{"sigAlgo": uints(tagSignatureAlgorithm, 9, 1)}, nil},

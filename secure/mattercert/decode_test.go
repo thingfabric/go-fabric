@@ -533,7 +533,7 @@ func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 		if c, err := Decode(buildTestCert(t, opts)); !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "exceeds 8 bits") {
 			got := "<no certificate>"
 			if c != nil {
-				got = fmt.Sprintf("pathLen %d (has %v)", c.Extensions.BasicConstraintsPathLen, c.Extensions.BasicConstraintsHasPathLen)
+				got = fmt.Sprintf("extensions %+v", c.Extensions)
 			}
 			t.Fatalf("Decode(pathLen %d) = %v, %s; want ErrMalformed (exceeds 8 bits)", v, err, got)
 		}
@@ -545,7 +545,7 @@ func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode(pathLen 255) = %v", err)
 	}
-	if !c.Extensions.BasicConstraintsHasPathLen || c.Extensions.BasicConstraintsPathLen != math.MaxUint8 {
-		t.Fatalf("pathLen = %d (has %v), want 255", c.Extensions.BasicConstraintsPathLen, c.Extensions.BasicConstraintsHasPathLen)
+	if constraints, _ := c.Extensions.BasicConstraints(); !constraints.HasPathLen || constraints.PathLen != math.MaxUint8 {
+		t.Fatalf("basic constraints = %+v, want a pathLen of 255", constraints)
 	}
 }

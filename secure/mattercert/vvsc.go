@@ -55,14 +55,15 @@ func ValidateVVSC(c *Certificate) error {
 		return fmt.Errorf("%w: issuer carries %d RDNs, at most %d allowed", ErrInvalidVVSC, n, maxDNRDNs)
 	}
 	ext := c.Extensions
-	if !ext.HasBasicConstraints {
+	constraints, ok := ext.BasicConstraints()
+	if !ok {
 		return fmt.Errorf("%w: basic constraints missing", ErrInvalidVVSC)
 	}
-	if ext.BasicConstraintsIsCA {
+	if constraints.IsCA {
 		return fmt.Errorf("%w: a VVSC must not be a CA", ErrInvalidVVSC)
 	}
-	if !ext.HasKeyUsage || ext.KeyUsage != KeyUsageDigitalSignature {
-		return fmt.Errorf("%w: want digitalSignature as the only keyUsage, got %#04x", ErrInvalidVVSC, ext.KeyUsage)
+	if usage, _ := ext.KeyUsage(); usage != KeyUsageDigitalSignature {
+		return fmt.Errorf("%w: want digitalSignature as the only keyUsage, got %#04x", ErrInvalidVVSC, uint16(usage))
 	}
 	if !c.Subject.Has(DNVVSID) {
 		return fmt.Errorf("%w: subject must carry a matter-vvs-id", ErrInvalidVVSC)
@@ -76,10 +77,10 @@ func ValidateVVSC(c *Certificate) error {
 	if len(c.Subject.CASEAuthTags()) > 0 {
 		return fmt.Errorf("%w: subject must not carry CATs", ErrInvalidVVSC)
 	}
-	if !ext.HasSubjectKeyID || len(ext.SubjectKeyID) != 20 {
+	if len(ext.SubjectKeyID()) != keyIDSize {
 		return fmt.Errorf("%w: subjectKeyIdentifier must be 160 bit", ErrInvalidVVSC)
 	}
-	if !ext.HasAuthorityKeyID || len(ext.AuthorityKeyID) != 20 {
+	if len(ext.AuthorityKeyID()) != keyIDSize {
 		return fmt.Errorf("%w: authorityKeyIdentifier must be 160 bit", ErrInvalidVVSC)
 	}
 	return nil
