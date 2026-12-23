@@ -62,7 +62,7 @@ func deviceCount(t *testing.T, s *Scanner) (count int) {
 // speculativeCount is how many pointed-to instances the scanner asks for.
 func speculativeCount(t *testing.T, s *Scanner) (count int) {
 	t.Helper()
-	inTurn(t, s.names, func() { count = s.asking })
+	inTurn(t, s.names, func() { count = len(s.asked) })
 	return count
 }
 
