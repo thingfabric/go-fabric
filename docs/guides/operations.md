@@ -438,7 +438,7 @@ A new go-fabric release can move three things a running daemon notices:
   the file up before an upgrade: there is no way back without the copy. A
   release writes its schema version into the store at the first boot, and
   an older release then refuses the file (`store.ErrSchemaNewer`) without
-  writing to it. The version after v0.45.0 moves it from 12 to 13. To go
+  writing to it. v0.46.0 moves it from 12 to 13. To go
   back, stop the daemon, restore the copy and start the older release; what
   was commissioned since the copy was taken is not in it.
 - **The API.** [`CHANGELOG.md`](https://github.com/thingfabric/go-fabric/blob/main/CHANGELOG.md)

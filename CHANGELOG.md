@@ -10,6 +10,20 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.46.0] — 2026-12-24
+
+After v0.45.0, a minor release with breaks. **Take a backup of the store before the update:** the store schema is 13, and an older version refuses a store this one has opened (`docs/guides/operations.md`, Upgrading).
+
+`controller`, `client`, `secure`, `bridge`, `node` and `cluster` are restructured; every changed or removed name is under *Changed* with its migration. What a host sees most:
+
+- a level command that switches a natively ramping device (`levelcontroldef.NativeRamp`) is one `Ramp` call, and On/Off changes are told in the order they are stored;
+- the ports of the diagnostics clusters return an error in place of a boolean;
+- a host may state the UniqueID of a bridged device, and one that is shared is refused (`node.ErrUniqueIDShared`);
+- a commissioning approval lapses after five minutes unless the host states another time;
+- what belongs to a removed fabric ends with it, its late events included.
+
+The pairing, session, certificate and attestation paths follow matter.js and connectedhomeip in more cases; see *Fixed*. The certification harness runs at connectedhomeip `043d5633`. Files that follow another project name it with its licence; `docs/reference/provenance.md` has the rules. The versions before this one are retracted in `go.mod`: use v0.46.0 or later.
+
 The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.md`): the behaviour matter.js fixed in those 94 commits is mirrored, with API breaks in `bdx`, `transition`, `levelcontrol`, `modebase` and the generated Thermostat types. The migration of each break is under Changed. A host that pins a copy of `parity/schema.json` refreshes it with this release; openccu-loom does so with `make sync-matter-schema`.
 
 ### Added
@@ -3348,7 +3362,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.45.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.46.0...HEAD
+[0.46.0]: https://github.com/thingfabric/go-fabric/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/thingfabric/go-fabric/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/thingfabric/go-fabric/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/thingfabric/go-fabric/compare/v0.42.0...v0.43.0
