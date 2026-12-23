@@ -451,6 +451,10 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
+	lost, err := heldNotices(root, m.tree)
+	if err != nil {
+		return err
+	}
 	rates, err := m.planted.hold(w, root, trees, m.ref, mode)
 	if err != nil {
 		return err
@@ -466,7 +470,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	}
 	noted := func(r *run) bool { return isNote(r.file) && m.tree.Mentions(r.file, r.from.source) }
 	findings := slices.Concat(m.findings, judge(m.found, m.exempt, m.settled, noted), checkList(list, m.found),
-		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, rates, record)
+		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, lost, rates, record)
 	for _, f := range findings {
 		fmt.Fprintln(w, f)
 	}

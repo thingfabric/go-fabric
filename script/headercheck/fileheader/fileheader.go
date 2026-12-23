@@ -26,7 +26,9 @@ const (
 	// another project.
 	Copyright = "Copyright (C) 2026 The go-fabric Authors."
 
-	portions      = " Portions derived from "
+	portions = " Portions derived from "
+	// Portions stands in the copyright line of a file with a notice.
+	Portions      = portions
 	matterJSClaim = "matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0"
 )
 
@@ -114,6 +116,31 @@ func (s Sources) List() []Source {
 		}
 	}
 	return out
+}
+
+// Without is the set without the sources of o.
+func (s Sources) Without(o Sources) Sources {
+	for i, in := range o {
+		s[i] = s[i] && !in
+	}
+	return s
+}
+
+// Stated are the sources the copyright line names whose notice it has; ok is
+// false for a line that is none, or that is number at of its file and so not in
+// the header.
+func Stated(at int, line string) (s Sources, ok bool) {
+	m := copyrightLine.FindStringSubmatch(line)
+	if m == nil || at > headLines {
+		return s, false
+	}
+	_, claims, ok := strings.Cut(m[2], portions)
+	for _, claim := range strings.Split(claims, "; from ") {
+		for i := range projects {
+			s[i] = s[i] || strings.HasPrefix(claim, projects[i].name+", ")
+		}
+	}
+	return s, ok
 }
 
 // Line is the copyright line, without a comment leader, of a file with

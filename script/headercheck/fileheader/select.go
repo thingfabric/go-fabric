@@ -457,6 +457,7 @@ func (t *Tree) Want(name string) (string, error) {
 
 // Problem says what is wrong with the header of name, "" for nothing.
 func (t *Tree) Problem(name string) string {
+	t.useEnded(name)
 	f := t.files[name]
 	want, err := t.Want(name)
 	switch {

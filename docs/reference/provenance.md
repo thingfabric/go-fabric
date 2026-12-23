@@ -25,7 +25,10 @@ its package comments describe the measurements in detail.
    a portion. A notice goes only when a read of the code against the source
    found none; rewording comments or messages removes no notice. A comment that
    said "port" where the file has the source's behaviour only names the
-   behaviour instead, and the notice stays by a row of `kept.tsv`.
+   behaviour instead, and the notice stays by a row of `kept.tsv`. `make
+   header-check` compares every file with the commit the branch starts from: one
+   that lost a notice, renamed or split off files included, needs a row of
+   `decided.tsv` that says what was read.
 4. **A file with the structure of a source file declares it:**
    `// Structure: parallel to <path> (<project>) — <reason>.`, a comment of its
    own. The reason is one of these:
