@@ -49,7 +49,7 @@ ble/esphome/esphometest/mdns.go	2d0cd255c9bf	own	-	-	whole	-
 ble/esphome/gatt.go	ce397779ec19	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	whole	-
 ble/esphome/header_bytes_ext_test.go	64ae1c2ab5a0	own	-	-	whole	-
 ble/esphome/internal/wire/frame.go	bbddcb8153c5	mirrors behaviour	-	-	whole	-
-ble/esphome/internal/wire/noise.go	8b6660451659	mirrors behaviour	-	-	whole	-
+ble/esphome/internal/wire/noise.go	2b23ec82a468	mirrors behaviour	-	-	whole	-
 ble/esphome/internal/wire/proto.go	6787c649ab7a	own	-	-	whole	-
 ble/esphome/internal/wire/shape_test.go	94335c0a9b37	own	-	-	whole	-
 ble/esphome/proxy.go	f263d137509f	own	-	-	whole	-
@@ -1146,7 +1146,7 @@ controller/client/complete.go	cb41a731bbbb	mirrors behaviour	matter.js	packages/
 controller/client/config.go	43d4e7144304	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts	whole	-
 controller/client/conformance.go	ce6e784ca5a7	own	-	-	whole	-
 controller/client/connection_state_address_parity_matterjs_test.go	2bf0ec2f6eb2	ported test	matter.js	packages/node/test/behavior/system/network/ConnectionStateTest.ts	passages	-
-controller/client/delete_internal_test.go	8f279258e8fe	own	-	-	whole	-
+controller/client/delete_internal_test.go	002aa2e046dc	own	-	-	whole	-
 controller/client/doc.go	830142799ef4	own	-	-	whole	-
 controller/client/endpoint.go	adece42a8b24	own	matter.js	packages/node/src/node/client/ClientStructure.ts	whole	a type with its own members and read accessors
 controller/client/entries.go	24711fa450c1	own	-	-	whole	-
@@ -2134,7 +2134,7 @@ script/ble-virtual/peripheral.mjs	ba25da27a4e1	mirrors behaviour	matter.js	examp
 script/chiptool-setup.sh	3e2e1293e467	own	-	-	whole	-
 script/citecheck/check.go	c6f3038461eb	own	-	-	whole	-
 script/citecheck/chipcheck.go	30953b55b7c3	own	-	-	whole	-
-script/citecheck/citecheck_test.go	0490ebbc0528	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+script/citecheck/citecheck_test.go	f0ebfd5703a5	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/citecheck/collect.go	485adac4d32f	own	-	-	whole	-
 script/citecheck/fixes.go	5ed28262981e	own	-	-	whole	-
 script/citecheck/main.go	370f4caa90b3	own	-	-	whole	-
@@ -2388,7 +2388,7 @@ thread/diagnostics.go	d9a730048ee8	mirrors behaviour	matter.js	packages/thread-b
 thread/doc.go	17a4832b4710	own	-	-	whole	-
 thread/errors.go	135b500532ec	mirrors behaviour	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts	whole	-
 thread/meshcop.go	529785b85c56	mirrors behaviour	matter.js	packages/protocol/src/thread/meshcopTlvTypes.ts	whole	-
-thread/otbr/borderrouter.go	5467ed3cc3ff	mirrors behaviour	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	whole	-
+thread/otbr/borderrouter.go	288169a07520	mirrors behaviour	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	whole	-
 thread/otbr/client.go	8b35153070c0	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	whole	the domain divides it so: one method per resource of the REST API
 thread/otbr/client_transport_test.go	bbf603c487d6	own	-	-	whole	-
 thread/otbr/doc.go	bf8c672ed461	own	-	-	whole	-
