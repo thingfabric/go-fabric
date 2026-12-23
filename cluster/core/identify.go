@@ -33,11 +33,14 @@ import (
 // rebuild HAP services") and the pair aborts.
 //
 // matter.js places `IdentifyServer` in the mandatory cluster set of
-// device types such as `contact-sensor.ts:68`,
-// `temperature-sensor.ts:61` and `on-off-plug-in-unit.ts:115` under
-// `packages/node/src/devices/`; others have it as optional
-// (`oven.ts:55`) or not at all (`speaker.ts`). A bridged endpoint of
-// such a device type inherits the requirement.
+// device types such as contact-sensor
+// (`packages/node/src/devices/contact-sensor.ts:68`), temperature-sensor
+// (`packages/node/src/devices/temperature-sensor.ts:61`) and
+// on-off-plug-in-unit
+// (`packages/node/src/devices/on-off-plug-in-unit.ts:115`); others have it
+// as optional (`packages/node/src/devices/oven.ts:55`) or not at all
+// (`packages/node/src/devices/speaker.ts`). A bridged endpoint of such a
+// device type inherits the requirement.
 //
 // Bridge semantics: go-fabric does not drive any visual or audible
 // indicator on the underlying host device, so Identify is implemented
