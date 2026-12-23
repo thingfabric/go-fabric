@@ -36,7 +36,7 @@
 //   - TestGoCertificationCases — the Go-TH leg below (`make chiptool-gocert`,
 //     part of `make chiptool-test`, narrowed with GOFABRIC_GOCERT=IDM,SC/4.2
 //     and -CADMIN leaving a family out; in CI the gocert job of chiptool.yml
-//     runs it in three groups by family, the suite's job skips it);
+//     runs it in four groups, the suite's job skips it);
 //   - TestChipToolBLEWiFi — chip-tool-ble commissions examples/ble-wifi-light
 //     over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with
 //     all-clusters-app-ble as the control (`make chiptool-ble-wifi`,
@@ -78,7 +78,8 @@
 // suite and the Go-TH cases run there; two legs are skipped, each for a
 // measured reason (2026-11-13): the group toggle of TestChipToolSuite/groups
 // never arrives inside the container (the cause is not established), and
-// CAMERA-GO needs Docker inside it. The families and the BLE legs need the
+// the Go-TH cases against the harness image (goCertCase.image) need Docker
+// inside it. The families and the BLE legs need the
 // harness image. A green run there is a local loop, not the guard: CI is.
 //
 // `make chiptool-setup` makes a sparse connectedhomeip checkout at
@@ -147,7 +148,8 @@
 // endpoint 1; the mirrored step addresses the daemon's first endpoint whose
 // PICS hold, and a substitution of an attribute the daemon does not serve
 // is named at the step. The out-of-band controls of the TS (matter.js's
-// backchannel) are the daemon's app pipe. The leg needs no harness image;
+// backchannel) are the daemon's app pipe. The leg needs no harness image but
+// for the cases named below;
 // its counts are pinned in testdata/chip-cases.golden.json under goCert,
 // and TestCertifiabilityDocument renders those cases as passed, "Go
 // controller as TH, after matter.js TC-X.test.ts". Built with the chiptool
@@ -174,6 +176,18 @@
 // TestCertifiabilityDocument renders them under "Controller role", "Go
 // controller as DUT, after matter.js TC-X.test.ts", passed in their family.
 // The cases 29b does not run carry their reason there (controllerRoleCases).
+//
+// Five of the DUT's cases and the WEBRTCR family have chip's own TH, from the
+// harness image (goCertCase.image). TC-DA-1.4 and 1.8 commission its
+// all-clusters app with one certificate set after the other
+// (gocert_da_test.go). TC-DA-1.9, TC-SC-3.5 and TC-WEBRTCR-2.1 to 2.7 are chip's
+// Python scripts, which start the TH and ask the operator of the DUT what it
+// did (gocert_prompt_test.go, gocert_webrtcr_test.go). The leg answers in the
+// operator's place, and never by default: an answer is an observation of the
+// controller, and a prompt no handler of the case expects, or one that comes
+// too often or not at all, fails it (prompts_test.go). TC-DA-1.3 and
+// TC-OPCREDS-3.3 read the fields of commands off the TH, which the daemon
+// logs with --th-observe (gocert_opcreds_test.go).
 //
 // Some of the cases run the device as DUT in matter.js too (goCertCase
 // native): the BDX receiver and SU requestor cases (gocert_bdx_test.go,

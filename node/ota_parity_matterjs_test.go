@@ -11,7 +11,7 @@
 // devices onto one controller (otaSite): the provider device, whose
 // OTAImageSource holds the test image (addTestOtaImage, ota-utils.ts
 // :169-199: 50 KiB, the requestor's version + 1) and whose OnStatusChange
-// records the update's states, and the requestor device, whose OtaApplier
+// records the update's states, and the requestor device, whose OTAApplier
 // records what applyUpdate got (InstrumentedOtaRequestorServer,
 // ota-utils.ts:271-345). The manager's two moves are the controller's:
 // announceAsDefaultProvider is a DefaultOTAProviders write naming the
@@ -120,7 +120,7 @@ type otaApplied struct {
 	image   []byte
 }
 
-// otaRecApplier is the requestor's OtaApplier: it records the version and
+// otaRecApplier is the requestor's OTAApplier: it records the version and
 // the image's bytes (InstrumentedOtaRequestorServer.applyUpdate,
 // ota-utils.ts:290-320) and runs during, when set — a failure, a slow
 // apply.

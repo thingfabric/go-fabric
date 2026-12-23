@@ -16,6 +16,18 @@ import (
 // observerPanic is the line a panicking observer is logged with.
 const observerPanic = "ota.manager.observer_panic"
 
+// events are the way of the manager's events to its observers.
+type events interface {
+	// emit queues ev; it takes no lock of the manager's and never blocks.
+	emit(ev softwareupdate.UpdateEvent)
+	// observe registers fn until stop is called.
+	observe(fn func(softwareupdate.UpdateEvent)) (stop func())
+	// observed reports whether anybody is registered.
+	observed() bool
+	// close drops what is emitted from now on.
+	close()
+}
+
 // observers deliver the manager's events in order on a goroutine of their
 // own, never under the manager's lock.
 type observers struct {
@@ -44,27 +56,33 @@ func (m *Manager) Observe(fn func(ctx context.Context, ev softwareupdate.UpdateE
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	return m.obs.observe(func(ev softwareupdate.UpdateEvent) { fn(ctx, ev) })
+}
+
+// observe registers fn; a stopped one is not called again, also for an event that
+// is being delivered to others.
+func (o *observers) observe(fn func(softwareupdate.UpdateEvent)) (stop func()) {
 	var active atomic.Bool
 	active.Store(true)
-	m.obs.count.Add(1)
-	remove := m.obs.list.Add(func(ev softwareupdate.UpdateEvent) {
+	o.count.Add(1)
+	remove := o.list.Add(func(ev softwareupdate.UpdateEvent) {
 		if active.Load() {
-			fn(ctx, ev)
+			fn(ev)
 		}
 	})
 	return func() {
 		if active.Swap(false) {
-			m.obs.count.Add(-1)
+			o.count.Add(-1)
 		}
 		remove()
 	}
 }
 
+func (o *observers) observed() bool { return o.count.Load() > 0 }
+
 // emit queues ev for the observers; with none, or once closed, it is
 // dropped.
-func (m *Manager) emit(ev softwareupdate.UpdateEvent) {
-	m.deps.observeEvent(ev)
-	o := &m.obs
+func (o *observers) emit(ev softwareupdate.UpdateEvent) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.closed || o.count.Load() == 0 {

@@ -176,6 +176,8 @@ cluster/core/network_commissioning_wifi.go	connectedhomeip	src/platform/Linux/Ne
 cluster/core/operational_credentials.go	connectedhomeip	src/controller/CHIPDeviceController.cpp	4219-4224	portion	the outcome for a node id that is not operational
 cluster/core/operational_credentials.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	241-253, 330-336	portion	the statements of the lines
 cluster/core/operational_credentials_keystore.go	connectedhomeip	src/crypto/PersistentStorageOperationalKeystore.cpp	170-198, 200-238, 239-253, 254-269, 277-296, 297-304, 305-328	portion	the pending-key state machine: the methods in the source's order (HasPending, Has, New, Activate, Commit, Remove, RevertPending, Sign; Go :118-262), the three state members (pending key, its fabric, active flag; Go :39-56) and each method's guards in the source's order
+cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1826-1869, 1871-1896	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/ota_attempts.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1152-1157, 1233-1237, 1683-1689, 1937-1958, 1961-1972, 1986-1996, 2031-2042	portion	the statements of the lines
 cluster/core/ota_provider_test.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1928-1931	portion	the outcome for a token of an ended attempt
 cluster/core/ota_provider_test.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	353-358	portion	the rounding and the bound of the delay
 cluster/core/ota_standalone.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1733-1741, 1763-1800, 2022-2035	portion	the statements of the lines
@@ -219,7 +221,7 @@ cluster/jointfabric/datastore_refresh.go	connectedhomeip	src/app/server/JointFab
 cluster/jointfabric/icac.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	643-698, 700-741	mirrors behaviour	the order and the outcomes of the steps
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	114-149, 221-245, 275-285, 786-797	mirrors behaviour	the order and the outcomes of the steps
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	248-268, 909-930	portion	the statements of the lines
-cluster/levelcontrol/levelcontrol_server.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	90-92, 335-338, 350-354, 363-370, 417-418, 491-492	portion	the statements of the lines
+cluster/levelcontrol/levelcontrol_server.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	90-92, 335-342, 350-354, 363-370, 395, 417-418, 491-492	portion	the statements of the lines
 cluster/levelcontrol/native.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	104-112, 293-308, 315-330, 561-569, 617-625, 662-679, 703-716, 744-757, 861-863, 994-996	portion	the statements of the lines
 cluster/levelcontrol/scenes.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	389-406, 873-881, 884-886	portion	the statements of the lines
 cluster/light/colorcontrol_server.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	425-443, 1948-1960, 2069-2071, 2117-2126	portion	the statements of the lines
@@ -347,7 +349,9 @@ controller/dcl/cert.go	matter.js	packages/protocol/src/dcl/DclCertificateService
 controller/dcl/snapshot/snapshot.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	1466-1537	portion	the statements of the lines
 controller/internal/updates/consents.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1562-1566, 1597-1603, 1604-1624	portion	the statements of the lines
 controller/internal/updates/manager.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	66-76, 78-85, 87-118, 120-124, 126-132, 134-144, 264-294, 296-310, 355-372, 464-473	portion	the statements of the lines
+controller/internal/updates/manager_consent.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	325-335	portion	the statements of the lines
 controller/internal/updates/manager_peers.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	600-607, 610-612, 946-992, 1574-1588	portion	the statements of the lines
+controller/internal/updates/provider.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	1849-1859, 1887-1895	portion	the statements of the lines
 controller/internal/updates/script.go	matter.js	support/chip-testing/src/cert/InProcessControllerAdapter.ts	680-725, 751-803, 805-817	portion	the statements of the lines
 controller/ota_available.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	170-191	portion	the seven fields of SoftwareUpdateInfo by name and order as the JSON record's (Go :32-38); borderline, the kind found in controller/softwareupdate/types.go
 controller/ota_consents.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	78-81, 2208-2214	portion	the fields of UpdateConsent and UpdateTarget by name as the JSON record's (Go :29-34); borderline, as above

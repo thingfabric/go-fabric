@@ -183,6 +183,7 @@ internal/specbase/
 internal/storeseam/
 internal/subscriptionseam/
 internal/surfaceseam/
+internal/thobserve/
 internal/tracing/
 internal/valueenc/
 internal/valuejson/

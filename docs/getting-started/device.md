@@ -680,7 +680,7 @@ of which is something a product would also decide:
 - **A vendor attestation chain** read from a directory instead of the test
   chain (`AttestationFromFiles`).
 - **The OTA requestor** with an applier that validates and keeps the image.
-  This is the host's `OtaApplier`.
+  This is the host's `OTAApplier`.
 - **An Actions server** on the Aggregator, root FixedLabels and two
   locales.
 - **A fleet of simulated devices**, one per surface the module serves,

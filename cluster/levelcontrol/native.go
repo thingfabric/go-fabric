@@ -235,8 +235,8 @@ func (n *NativeSource) OnMatterValueChanged(cb func(ctx context.Context)) (unsub
 // LevelControlServer.ts:293-308 moveToLevel (gate :299-302, crop :304) and
 // moveToLevelLogic :389-406 at effbe2151 — the rate (level - current) / TransitionTime
 // * 10 covers any distance in TransitionTime tenths, which is the duration
-// handed to the device; no OnOffTransitionTime is served, so a null
-// TransitionTime is at once.
+// handed to the device; a null TransitionTime is at once, for the server
+// fills in OnOffTransitionTime before it hands the command over.
 func (n *NativeSource) moveToLevelDriven(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	if !n.allowsExecution(n.effective(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
@@ -274,9 +274,8 @@ func (n *NativeSource) moveWithOnOffDriven(ctx context.Context, req lvldef.MoveR
 // MoveMode (matter.js ±Infinity, cropped by the transition's min/max,
 // LevelControlServer.ts:190-200), reached at Rate per second from the
 // level the coupling left (the rate applies after couple,
-// LevelControlServer.ts:617-625). A null Rate is at once: matter.js
-// falls back to DefaultMoveRate (:339-341), which this cluster does not
-// serve. A zero Rate and an unknown CurrentLevel were refused by the
+// LevelControlServer.ts:617-625). A null Rate is at once: the server fills in
+// DefaultMoveRate before it hands the command over. A zero Rate and an unknown CurrentLevel were refused by the
 // server before Options (#assertRateValue, #assertCurrentLevelKnown,
 // LevelControlServer.ts:335-344, :363-370 at effbe2151).
 func (n *NativeSource) move(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {

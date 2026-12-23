@@ -41,7 +41,7 @@ a merge that changes only the controller (the Go-TH leg's side),
 documentation or other CI files no longer makes the next release wait for a new run; a
 failed `long` on a newer commit is never masked by an older pass), the
 chip-tool suite, the Go-TH groups (`gocert-cadmin`,
-`gocert-dd`, `gocert-rest`), the control leg, the BLE-Wi-Fi leg and the BLE
+`gocert-dd`, `gocert-rest`, `gocert-image`), the control leg, the BLE-Wi-Fi leg and the BLE
 cases leg — and, beyond it, the nested modules' release shape (`make
 nested-release-check`: each nested module built against the go-fabric version
 its go.mod requires, its replace dropped; a module out of shape fails a nested
@@ -102,7 +102,7 @@ kernel modules and stay weekly, outside that gate.
   module is unmeasured against it; the row says what the port or the run
   needs. `TestCertifiabilityDocument` holds both: the first kind must name a
   case of matter.js's list at the pin, by its TS file, that no Go-TH port
-  runs; the second must name the unit test that holds the case's answer —
+  runs or whose port waits for its first run; the second must name the unit test that holds the case's answer —
   the test must exist and name the case — and the family run runs the case.
   A row leaves the status when its port or its run passes; a run that fails
   makes it class (a).
@@ -123,7 +123,8 @@ kernel modules and stay weekly, outside that gate.
 - **The Go controller as TH** (`make chiptool-gocert`, part of
   `make chiptool-test`, `GOFABRIC_GOCERT=IDM,SC` narrows, `-CADMIN` leaves a
   family out, an entry that names no registered case fails; CI runs it in
-  three groups by family, the `gocert` job): matter.js automates
+  four groups, the `gocert` job, the last with the cases that need the harness
+  image): matter.js automates
   its certification cases in `support/chip-testing/test/cert/TC-*.test.ts`, and
   in most of them its own controller is the DUT and a device app the TH. Those
   are the controller halves of the CHIP test plans, which CHIP's harness runs
@@ -134,7 +135,8 @@ kernel modules and stay weekly, outside that gate.
   so a pin lift that adds cases fails until each is run or classified. Built
   with the `chiptool` tag, the same test reads the leg's registry of ports:
   a case counts as run only while a registered port runs it, and the golden
-  file's Go-TH entries are exactly the registered ports, so a port deleted
+  file's Go-TH entries are exactly the registered ports, those waiting for
+  their first run apart, so a port deleted
   or renamed fails although its golden entry stays. The
   case list is `internal/chiptool/testdata/matterjs-cert-cases.json`, generated
   from the pinned commit. The Go-TH leg reads the TS files
@@ -255,9 +257,9 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | CADMIN | 21 | 18 | 0 | 0 | 0 | 0 | 3 | 0 |
 | CGEN | 10 | 3 | 0 | 0 | 0 | 7 | 0 | 0 |
 | CGENTC | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
-| CNET | 27 | 3 | 0 | 0 | 0 | 20 | 4 | 0 |
+| CNET | 27 | 3 | 0 | 1 | 0 | 20 | 3 | 0 |
 | CNETWIFI | 27 | 6 | 0 | 0 | 0 | 13 | 8 | 0 |
-| DA | 13 | 4 | 0 | 0 | 0 | 5 | 4 | 0 |
+| DA | 13 | 4 | 0 | 4 | 0 | 4 | 1 | 0 |
 | DD | 30 | 16 | 0 | 0 | 0 | 1 | 13 | 0 |
 | DESC | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | DGGEN | 7 | 6 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -266,9 +268,9 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | GC | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
 | GRPKEY | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | IDM | 33 | 28 | 0 | 0 | 0 | 0 | 5 | 0 |
-| OPCREDS | 9 | 6 | 0 | 0 | 0 | 1 | 2 | 0 |
+| OPCREDS | 9 | 6 | 0 | 1 | 0 | 1 | 1 | 0 |
 | RR | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| SC | 34 | 20 | 0 | 0 | 0 | 3 | 11 | 0 |
+| SC | 34 | 20 | 0 | 1 | 0 | 2 | 11 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
 | TIMESYNCFULL | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -393,7 +395,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **909** | **668** | **0** | **0** | **0** | **134** | **107** | **0** |
+| **all** | **909** | **668** | **0** | **7** | **0** | **132** | **102** | **0** |
 
 ### Cases not run
 
@@ -458,7 +460,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | CNET/4.15 | (b) not supported | not applicable: the case's PICS `CNET.S.F00` is false for the reference DUT |
 | CNET/4.16 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
 | CNET/4.2 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
-| CNET/4.21 | (c) harness | matter.js automates it at the snapshot's pin (TC-CNET-4.21.test.ts:9); the Go-TH leg does not run it, so the module is unmeasured here — needs a daemon composition with Thread NetworkCommissioning (`core.ThreadNetworkCommissioning`, ADR 0027), which the reference daemon does not mount |
+| CNET/4.21 | not ported yet | matter.js automates it at the snapshot's pin (TC-CNET-4.21.test.ts:9); the Go-TH leg has a port of it, against the daemon with `--otbr` on a simulated border router, whose first run is pending |
 | CNET/4.22 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
 | CNET/4.23 | (b) not supported | not applicable: the case's PICS `CNET.S.F00` is false for the reference DUT |
 | CNET/4.25 | (b) not supported | TC-CNET-4.25 verifies Wi-Fi per-device credentials; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.25, where it skips itself (no per-device credentials) (runs, and skips itself) |
@@ -499,11 +501,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DA/1.11 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT |
 | DA/1.12 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C00.Rsp & OPCREDS.S.C01.Tx & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
 | DA/1.13 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT |
-| DA/1.3 | (c) harness | matter.js automates it at the snapshot's pin (TC-DA-1.3.test.ts:101); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT commissioning the daemon twice, each AttestationNonce observable: matter.js reads it from its TH's log; the daemon logs none, and the controller's nonce reaches only controller/attestation's validation input (validate.go:40-41) |
-| DA/1.4 | (c) harness | matter.js automates it at the snapshot's pin (TC-DA-1.4.test.ts:458); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, a daemon started from each of chip's credentials/development/commissioner_dut vectors with the vector's product id (`--dac_provider`, `--product-id`, :279): the daemon reads one attestation chain from files (`--attestation-dir` in `examples/reference-bridge/main.go`) and serves a fixed product id (`testProductID`) |
+| DA/1.3 | not ported yet | matter.js automates it at the snapshot's pin (TC-DA-1.3.test.ts:101); the Go-TH leg has a port of it, against the daemon with `--th-observe`, whose first run is pending |
+| DA/1.4 | not ported yet | matter.js automates it at the snapshot's pin (TC-DA-1.4.test.ts:458); the Go-TH leg has a port of it, against chip's all-clusters app with each certificate set, whose first run is pending |
 | DA/1.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| DA/1.8 | (c) harness | matter.js automates it at the snapshot's pin (TC-DA-1.8.test.ts:200); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, a daemon started from each of chip's credentials/development/commissioner_dut vectors with the vector's product id (`--dac_provider`, `--product-id`, :105): the daemon reads one attestation chain from files (`--attestation-dir` in `examples/reference-bridge/main.go`) and serves a fixed product id (`testProductID`) |
-| DA/1.9 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT; controller role: matter.js drives chip's python script (prompt-driven-python-test.ts:47), the DUT answering its prompts — not ported (TC-DA-1.9.test.ts:32 TC_DA_1_9.py) |
+| DA/1.8 | not ported yet | matter.js automates it at the snapshot's pin (TC-DA-1.8.test.ts:200); the Go-TH leg has a port of it, against chip's all-clusters app with each certificate set, whose first run is pending |
+| DA/1.9 | not ported yet | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT; matter.js automates it at the snapshot's pin (TC-DA-1.9.test.ts:32); the Go-TH leg has a port of it, against TC_DA_1_9.py, its prompts answered by what the DUT did, whose first run is pending |
 | DD/1.10 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DD/1.11 | (b) not supported | not applicable: the case's PICS `MCORE.DD.CTRL_CONCATENATED_QR_CODE_1` is false for the reference DUT |
 | DD/1.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -579,7 +581,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | OO/2.4 | (c) harness | the case reboots the DUT and expects the light's StartUpOnOff / StartUpColorTemperatureMireds applied; matter.js applies the start-up attributes only on an endpoint no Aggregator owns (OnOffServer.ts and ColorControlServer.ts initialize: !endpoint.ownerOfType(AggregatorEndpoint)) — a bridge restart is not the bridged device's power cycle — and every light here is bridged |
 | OO/2.8 | (c) harness | TC-OO-2.8 expects OnTime and OffWaitTime reported only on a change larger than 10 or to 0 — chip's OnOffLightingCluster.cpp SetOnTime/SetOffWaitTime (kValueDeltaReportTrigger), an SDK choice: Matter 1.6.1 gives neither attribute the Q quality (matter.js on-off.element.ts), and matter.js OnOffServer reports every countdown tick, as the daemon now does |
 | OO/3.2.Simulated | (b) not supported | not applicable: the case's PICS `OO.C` is false for the reference DUT |
-| OPCREDS/3.3 | (c) harness | matter.js automates it at the snapshot's pin (TC-OPCREDS-3.3.test.ts:455); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, the CSRResponse and AddNOC fields observable on the TH (steps 5b and 7b, lines 510 and 543): matter.js reads them from its TH's log; the daemon logs the command names only (`matter.opcreds.cmd` in `cluster/core/operational_credentials.go`). The controller's UpdateNOC for a node it commissioned (step 11, lines 703-758) exists: `client.Registry.UpdateOperationalCertificate` over `controller/commissioner/noc_update.go` |
+| OPCREDS/3.3 | not ported yet | matter.js automates it at the snapshot's pin (TC-OPCREDS-3.3.test.ts:455); the Go-TH leg has a port of it, against the daemon with `--th-observe`, whose first run is pending |
 | OPCREDS/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | OPCREDS/3.9 | (b) not supported | not applicable: the case's PICS `OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
 | PAVST/2.15 | (b) not supported | TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at effbe2151 lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND |
@@ -600,7 +602,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SC/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/2.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/3.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| SC/3.5 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT; controller role: matter.js drives chip's python script (prompt-driven-python-test.ts:47), the DUT answering its prompts — not ported (TC-SC-3.5.test.ts:43 TC_SC_3_5.py) |
+| SC/3.5 | not ported yet | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT; matter.js automates it at the snapshot's pin (TC-SC-3.5.test.ts:43); the Go-TH leg has a port of it, against TC_SC_3_5.py, its prompts answered by what the DUT did, whose first run is pending |
 | SC/4.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/4.6 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.7 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
@@ -798,28 +800,28 @@ the harness image lists; those a family lists carry the same reason on their row
 | Case | Class | Reason |
 | --- | --- | --- |
 | TBRM/3.1 | (b) not supported | controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-140) |
-| WEBRTCR/2.1 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.1.test.ts:18 TC_WEBRTCR_2_1.py) |
-| WEBRTCR/2.2 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.2.test.ts:18 TC_WEBRTCR_2_2.py) |
-| WEBRTCR/2.3 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.3.test.ts:11 TC_WEBRTCR_2_3.py) |
-| WEBRTCR/2.4 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.4.test.ts:11 TC_WEBRTCR_2_4.py) |
-| WEBRTCR/2.5 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.5.test.ts:30 TC_WEBRTCR_2_5.py) |
-| WEBRTCR/2.6 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.6.test.ts:19 TC_WEBRTCR_2_6.py) |
-| WEBRTCR/2.7 | (c) harness | controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (TC-WEBRTCR-2.7.test.ts:18 TC_WEBRTCR_2_7.py) |
 
 ### matter.js certification cases not run
 
 matter.js automates 121 certification cases at `effbe215178f50e654c72b67f8f1df3b32d4b258` (`support/chip-testing/test/cert/TC-*.test.ts`,
 the snapshot's pin, listed in `internal/chiptool/testdata/matterjs-cert-cases.json`). The Go controller
-runs 103 of them, as TH or as DUT (above); 10 controller-role cases carry their reason under "Controller role",
-and 8 are not run yet: the module is unmeasured against them, and each names what a port needs. 0 of them
-are not ported yet: the module could run them now. The others wait for what their row names. Those a family
+runs 103 of them, as TH or as DUT (above); 1 controller-role cases carry their reason under "Controller role",
+and 17 are not run yet: the module is unmeasured against them, and each names what a port needs. 15 of them
+are not ported yet: the module could run them now, or has a port whose first run is pending. The others wait for what their row names. Those a family
 lists carry the same row under "Cases not run"; this table lists the others.
 
 | Case | Class | Reason |
 | --- | --- | --- |
 | CHANNEL/5.8 | (b) not supported | matter.js automates it at the snapshot's pin (TC-CHANNEL-5.8.test.ts:24); the Go-TH leg does not run it, so the module is unmeasured here — needs Channel's ElectronicGuide and RecordProgram features (GetProgramGuide, RecordProgram, CancelRecordProgram): the module serves them to a host port that implements ChannelGuide and ChannelRecorder (`cluster/media/channel.go`: `ChannelGuide`, `ChannelRecorder`), the daemon's video player implements neither (its Channel declares ChannelList and LineupInfo only, `examples/reference-bridge/media.go` newPlayer; CHANNEL.S.F02=0, CHANNEL.S.F03=0) |
 | DGETH/3.2 | (b) not supported | matter.js automates it at the snapshot's pin (TC-DGETH-3.2.test.ts:19); the Go-TH leg does not run it, so the module is unmeasured here — needs ResetCounts, which the module's EthernetNetworkDiagnostics does not offer, with neither PacketCounts nor ErrorCounts (`EthernetNetworkDiagnosticsConfig.Attributes` in `cluster/core/ethernet_network_diagnostics.go`; DGETH.S.C00.Rsp=0): a port would record its only step skipped |
-| DGTHREAD/3.4 | (c) harness | matter.js automates it at the snapshot's pin (TC-DGTHREAD-3.4.test.ts:27); the Go-TH leg does not run it, so the module is unmeasured here — needs ResetCounts and OverrunCount (the ErrorCounts feature, lines 22 and 38-89): the daemon's Thread variant serves them (`--otbr` against a live OTBR REST API, the DGTHREAD family's composition, run by otbr-virtual.yml), which the Go-TH leg does not start; the default composition's network manager runs ThreadNetworkDiagnostics on a simulated border router without ErrorCounts (FeatureMap 0, no ResetCounts, no OverrunCount: script/surfacecheck/surface.json) |
+| DGTHREAD/3.4 | not ported yet | matter.js automates it at the snapshot's pin (TC-DGTHREAD-3.4.test.ts:27); the Go-TH leg does not run it, so the module is unmeasured here — portable now: needs ResetCounts and OverrunCount (the ErrorCounts feature, lines 22 and 38-89), which the daemon with `--otbr` serves; the leg starts it on a simulated border router for TC-CNET-4.21 |
+| WEBRTCR/2.1 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.1.test.ts:18); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
+| WEBRTCR/2.2 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.2.test.ts:18); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
+| WEBRTCR/2.3 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.3.test.ts:11); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
+| WEBRTCR/2.4 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.4.test.ts:11); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
+| WEBRTCR/2.5 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.5.test.ts:30); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
+| WEBRTCR/2.6 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.6.test.ts:19); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
+| WEBRTCR/2.7 | not ported yet | matter.js automates it at the snapshot's pin (TC-WEBRTCR-2.7.test.ts:18); the Go-TH leg has a port of it, against chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did, whose first run is pending |
 
 ### Cases the family run never reaches
 

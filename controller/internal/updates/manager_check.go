@@ -240,7 +240,7 @@ func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, 
 		if only != nil {
 			ev.Peer, _ = only.PeerAddress()
 		}
-		m.emit(ev)
+		m.obs.emit(ev)
 	}
 	return out, failed
 }
@@ -325,7 +325,7 @@ func (m *Manager) forgetGone() {
 	maps.DeleteFunc(m.observed, func(p exchange.PeerAddress, _ uint32) bool { return gone(p) })
 	for _, a := range m.attempts.All() {
 		if gone(peerOf(a.Peer())) {
-			m.attempts.End(a)
+			m.attempts.ForgetPeer(a.Peer())
 		}
 	}
 	for p := range m.known {
@@ -336,8 +336,9 @@ func (m *Manager) forgetGone() {
 	maps.DeleteFunc(m.startUpSuppress, func(p exchange.PeerAddress, _ datatype.SessionID) bool { return gone(p) })
 	for p, c := range m.consents {
 		if gone(p) {
+			m.rememberRemovedLocked(p, 0)
 			delete(m.consents, p)
-			m.consentsDirty = true
+			m.consentsKept.dirty = true
 			m.postConsentChangedLocked(p, c.Target, false)
 		}
 	}
@@ -426,9 +427,9 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		m.touchLocked(t.peer)
 		if m.suppress {
 			// The check began unsuppressed (suppressed above), so this is
-			// Close: the withdrawal's pending event and knownDirty may stay
+			// Close: the withdrawal's pending event and knownKept.dirty may stay
 			// behind, harmless, since the closed observers drop every later
-			// event and takeAvailableSaveLocked saves nothing once closed.
+			// event and knownKept.takeSaveLocked saves nothing once closed.
 			m.mu.Unlock()
 			break
 		}

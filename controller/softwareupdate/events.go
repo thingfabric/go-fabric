@@ -109,11 +109,23 @@ const (
 	// drops while it restores them. Go-only
 	// (BD-Matter-OTAManager-KnownUpdatesKept).
 	UpdateWithdrawn
+	// UpdateConsentStoreFailed: the [ConsentStore] could not be read or written; Err
+	// tells why. The stored consents a manager could not read, or could not write
+	// back, count as not given. A consent removed since may still be stored. If
+	// the controller ends before UpdateConsentStoreWorks and the store works again
+	// at the next start, that consent is given again: a host that shows consents
+	// tells its user so. The manager goes on trying and does not repeat the
+	// report. Go-only.
+	UpdateConsentStoreFailed
+	// UpdateConsentStoreWorks: the store that failed took what the manager holds;
+	// what was removed meanwhile is out of it. Go-only.
+	UpdateConsentStoreWorks
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
 // applying, done, failed, queued, transfer_started, status,
-// transfer_progress, withdrawn.
+// transfer_progress, withdrawn, consent_store_failed,
+// consent_store_works.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -138,6 +150,10 @@ func (k UpdateEventKind) String() string {
 		return "transfer_progress"
 	case UpdateWithdrawn:
 		return "withdrawn"
+	case UpdateConsentStoreFailed:
+		return "consent_store_failed"
+	case UpdateConsentStoreWorks:
+		return "consent_store_works"
 	}
 	return "unknown"
 }
@@ -148,6 +164,11 @@ func (k UpdateEventKind) String() string {
 // the update (#failUpdate, SoftwareUpdateManager.ts:1142-1174 at
 // effbe2151).
 var ErrNotApplied = errors.New("softwareupdate: the node did not apply the update")
+
+// ErrConsentNotStored is RemoveConsent's error for a consent that is removed, as
+// long as the manager runs, but may still be in the [ConsentStore]: the store
+// could not be read or written. It wraps the store's error.
+var ErrConsentNotStored = errors.New("softwareupdate: the consent is removed, but the consent store may still hold it")
 
 // ErrUpdateCancelled is the Err of an [UpdateFailed] whose update was
 // cancelled before it applied — its consent removed (removeConsent,
@@ -173,7 +194,8 @@ type UpdateEvent struct {
 	Consented bool
 	// Updates are the nodes an UpdateCheckFinished found an update for.
 	Updates []PeerUpdate
-	// Err is the error of UpdateCheckFinished and UpdateFailed.
+	// Err is the error of UpdateCheckFinished, UpdateFailed and
+	// UpdateConsentStoreFailed.
 	Err error
 	// Status and Version are the status an UpdateStatus reports and the
 	// version of the attempt it belongs to.

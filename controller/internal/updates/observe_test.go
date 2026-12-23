@@ -271,7 +271,7 @@ func TestObserveUnsubscribe(t *testing.T) {
 		gone.await(t, 0)
 		stopKept()
 		r.m.Close()
-		r.m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone})
+		r.m.obs.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone})
 		synctest.Wait() // nothing more is emitted once the bubble settles
 		kept.await(t, 2)
 	})
@@ -281,7 +281,7 @@ func TestObserveUnsubscribe(t *testing.T) {
 func TestUpdateEventKindNames(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		want := []string{"unknown", "available", "consent_changed", "check_finished", "applying", "done", "failed", "queued", "transfer_started", "status", "transfer_progress", "withdrawn", "unknown"}
+		want := []string{"unknown", "available", "consent_changed", "check_finished", "applying", "done", "failed", "queued", "transfer_started", "status", "transfer_progress", "withdrawn", "consent_store_failed", "consent_store_works", "unknown"}
 		for k := range want {
 			if got := softwareupdate.UpdateEventKind(k).String(); got != want[k] {
 				t.Errorf("kind %d: %q, want %q", k, got, want[k])

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
@@ -66,6 +67,13 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		synctest.Wait()
 		if v, _ := cc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
 			t.Errorf("after 1 s the colour temperature is %v, want on its way from 370 to 500", v)
+		}
+		// The two optional attributes TC-LVL-2.1, 2.2 and 3.1 read and write are
+		// this light's alone.
+		for id, want := range map[datatype.AttributeID]any{lvldef.AttrOnOffTransitionTime: uint16(0), lvldef.AttrDefaultMoveRate: uint8(50)} {
+			if v, ok := lvl.MatterRead(ctx, id); !ok || v != want {
+				t.Errorf("attribute 0x%02X reads %v (%t), want %v", id, v, ok, want)
+			}
 		}
 		_ = cc.MatterClose(context.Background())
 		_ = lvl.MatterClose(context.Background())

@@ -91,7 +91,7 @@ func main() {
 // flags are the daemon's command line.
 type flags struct {
 	dbPath, listen, tcp, label, salt, logLevel     string
-	appPipe, enableKey, otaDir, dcl                string
+	appPipe, enableKey, otaDir, dcl, thObserve     string
 	attestationDir, metricsExpvar                  string
 	wifiSimSSIDs                                   string
 	otbr, sealKey                                  string
@@ -131,6 +131,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.advertise, "advertise", true, "publish the commissionable mDNS record (false = no discovery, direct address only)")
 	flag.StringVar(&f.logLevel, "log-level", "info", "debug, info, warn or error")
 	flag.StringVar(&f.appPipe, "app-pipe", "", "TESTING ONLY: named pipe of CHIP-style JSON test commands (button presses, sensor values, …); see control.go")
+	flag.StringVar(&f.thObserve, "th-observe", "", "TESTING ONLY: append the commands served by GeneralCommissioning and OperationalCredentials with their fields to this file, one JSON object per line, for the certification cases that prove a controller by what this daemon received; the fields include a fabric's identity protection key; see observe.go")
 	flag.StringVar(&f.enableKey, "enable-key", "", "TESTING ONLY: 16-byte hex test enable key that arms GeneralDiagnostics TestEventTrigger, or @file holding it; see control.go")
 	flag.BoolVar(&f.osHostName, "mdns-os-hostname", false, "TESTING ONLY: advertise the OS host name as SRV target instead of the MAC-derived one, for a test host whose LAN interface has no IPv6")
 	flag.StringVar(&f.otaDir, "ota-dir", "", "directory OTA images are downloaded to (default: an \"ota\" directory beside --db)")
@@ -374,6 +375,12 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 			}
 		}
 	}
+	if f.thObserve != "" && dump == nil {
+		// The harness's view of the served commands (observe.go), TESTING ONLY.
+		if cfg.HandlerContext, err = observeInvokes(f.thObserve, logger); err != nil {
+			return nil, nil, err
+		}
+	}
 	if f.media {
 		// The video player and content app (media.go), TESTING ONLY.
 		if devices.media, err = newDemoMedia(ctx, policies, logger, f.mediaMessages); err != nil {
@@ -611,7 +618,7 @@ func otaConfig(applier *otaApplier) *node.OTAConfig {
 	if applier.harness {
 		quick := 250 * time.Millisecond
 		ota.CanConsent = true
-		ota.AnnouncedUpdateQueryDelay = &quick
+		ota.AnnouncedUpdateQueryDelay = quick
 	}
 	return ota
 }

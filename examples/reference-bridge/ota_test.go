@@ -80,7 +80,7 @@ func TestOtaApplier_Refusals(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "applied", "ota-fff1-8001-v2.ota")); err != nil {
 		t.Fatal("applied image not kept")
 	}
-	if bi.OtaNodeInformation().SoftwareVersion != 1 {
+	if bi.OTANodeInformation().SoftwareVersion != 1 {
 		t.Fatal("outside harness mode the running version changed")
 	}
 	if ok, _ := a.RequestUserConsent(context.Background(), 2, "2.0"); ok {
@@ -97,7 +97,7 @@ type harnessProvider struct {
 	notified []provdef.NotifyUpdateAppliedRequest
 }
 
-func (p *harnessProvider) ConnectOtaProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (mattercore.OtaProviderSession, error) {
+func (p *harnessProvider) ConnectOTAProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (mattercore.OTAProviderSession, error) {
 	return p, nil
 }
 
@@ -214,8 +214,8 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	}
 	quick := 250 * time.Millisecond
 	r, err = mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
-		NodeInformation: bi.OtaNodeInformation, Connector: provider, Applier: applier,
-		DownloadDir: dir, CanConsent: true, Logger: slog.Default(), AnnouncedUpdateQueryDelay: &quick,
+		NodeInformation: bi.OTANodeInformation, Connector: provider, Applier: applier,
+		DownloadDir: dir, CanConsent: true, Logger: slog.Default(), AnnouncedUpdateQueryDelay: quick,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if info := bi.OtaNodeInformation(); info.SoftwareVersion != 2 || info.SoftwareVersionString != "2.0" {
+	if info := bi.OTANodeInformation(); info.SoftwareVersion != 2 || info.SoftwareVersionString != "2.0" {
 		t.Fatalf("running %+v", info)
 	}
 	for {
@@ -291,12 +291,12 @@ func TestOTAHarnessConfig(t *testing.T) {
 	}
 	harness := &otaApplier{harness: true, dir: t.TempDir()}
 	o := build(harness)
-	if o.Applier != harness || !o.CanConsent || o.AnnouncedUpdateQueryDelay == nil || *o.AnnouncedUpdateQueryDelay != 250*time.Millisecond {
+	if o.Applier != harness || !o.CanConsent || o.AnnouncedUpdateQueryDelay != 250*time.Millisecond {
 		t.Errorf("--ota-harness: %+v", o)
 	}
 	plain := &otaApplier{dir: t.TempDir()}
 	o = build(plain)
-	if o.Applier != plain || o.CanConsent || o.AnnouncedUpdateQueryDelay != nil {
+	if o.Applier != plain || o.CanConsent || o.AnnouncedUpdateQueryDelay != 0 {
 		t.Errorf("no --ota-harness: %+v", o)
 	}
 }
@@ -358,7 +358,7 @@ func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	dir := t.TempDir()
 	var r *mattercore.OTASoftwareUpdateRequestor
 	r, err = mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
-		NodeInformation: bi.OtaNodeInformation, Connector: &harnessProvider{t: t}, Applier: &otaApplier{},
+		NodeInformation: bi.OTANodeInformation, Connector: &harnessProvider{t: t}, Applier: &otaApplier{},
 		DownloadDir: dir, Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

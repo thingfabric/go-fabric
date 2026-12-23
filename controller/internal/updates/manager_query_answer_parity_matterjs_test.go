@@ -90,7 +90,7 @@ func (r *servedRig) wantApplied(t *testing.T, version uint32, file string) {
 // wantNoAttempts fails while an update attempt of a node runs.
 func wantNoAttempts(t *testing.T, r *managerRig) {
 	t.Helper()
-	if held := (providerPorts{r.m}).MatterHeldFabrics(); len(held) != 0 {
+	if held := r.m.attempts.Fabrics(); len(held) != 0 {
 		t.Fatalf("update attempts run on the fabrics %v, want none", held)
 	}
 }
@@ -286,7 +286,7 @@ func TestManagerUndeliveredOfferParity(t *testing.T) {
 			}
 			<-done
 		})
-		r.m.seams().admitTransfer = func(exchange.PeerAddress) admissionTransfer { return nil }
+		r.m.seams().admitTransfer = func(exchange.PeerAddress) mattercore.OTATransfer { return nil }
 		r.m.seams().bdxSession = func(exchange.PeerAddress) bdxTransfer { return nil }
 		q := r.query(t, 7, 0)
 		if q.Status != provdef.StatusBusy || q.DelayedActionTime == nil || *q.DelayedActionTime != 300 {

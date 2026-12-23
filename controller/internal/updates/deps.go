@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -25,10 +26,6 @@ type deps interface {
 	checkUpdates(ctx context.Context) error
 	// queryProducts is QueryUpdates' product query (queryUpdates).
 	queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
-	// observeEvent sees every event emit queues, on the emitting goroutine,
-	// before the observers take it — for an UpdateTransferProgress with
-	// m.mu held, so it must not call into the manager.
-	observeEvent(ev softwareupdate.UpdateEvent)
 	// nodesPresent answers, from one read of the registry, whether a node has
 	// a peer's address.
 	nodesPresent() func(exchange.PeerAddress) bool
@@ -47,7 +44,7 @@ type deps interface {
 	transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
 	// admissionOf is the node's running "ota" transfer on r for the
 	// admission of a query, nil without. It runs with m.mu held.
-	admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer
+	admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer
 	// disablePeer disables the node for the "ota" scope and closes its
 	// transfer.
 	disablePeer(p exchange.PeerAddress) error
@@ -62,8 +59,6 @@ func (d liveDeps) checkUpdates(ctx context.Context) error { return d.m.checkForU
 func (d liveDeps) queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
 	return d.m.queryUpdates(ctx, only, includeStored)
 }
-
-func (liveDeps) observeEvent(softwareupdate.UpdateEvent) {}
 
 func (d liveDeps) nodesPresent() func(exchange.PeerAddress) bool { return d.m.registryPresence() }
 
@@ -89,7 +84,7 @@ func (liveDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
 	return s
 }
 
-func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer {
+func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer {
 	s := responderSession(p, r)
 	if s == nil {
 		return nil // no typed nil in the interface

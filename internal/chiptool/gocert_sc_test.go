@@ -576,7 +576,7 @@ func (g *groupPlan) joinGroup(th *goTH) error {
 func caseSC53() goCertCase {
 	g := &groupPlan{}
 	return goCertCase{
-		tc: "TC-SC-5.3", line: 371, readAt: "db91886c", pics: []string{"MCORE.ROLE.COMMISSIONER", "GRPKEY.C"}, multicast: true,
+		tc: "TC-SC-5.3", line: 371, pics: []string{"MCORE.ROLE.COMMISSIONER", "GRPKEY.C"}, multicast: true,
 		steps: []goStep{
 			{n: "1a", line: 386, title: "TH should have the ACL entry with the AuthMode as Group by DUT", run: g.aclAdmitsGroup(privManage)},
 			{n: "1b", line: 405, title: "DUT generates a random key and EpochKey0 assigned to GroupKeySetID 1", run: keyMaterial},

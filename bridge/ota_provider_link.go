@@ -106,7 +106,7 @@ func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID dataty
 
 // PeerSession is a secure session with a peer of this node's server stack:
 // one this node reached as the initiator or one [Bridge.LivePeerSession]
-// found. It implements core.OtaProviderSession
+// found. It implements core.OTAProviderSession
 // and camera.PeerSession.
 type PeerSession struct {
 	b    *Bridge
@@ -176,7 +176,7 @@ func (e *invokeStatusError) Error() string {
 // MatterStatusCode implements [im.StatusCodeError].
 func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status.Status }
 
-// Invoke implements [core.OtaProviderSession]: one InvokeRequest on a new
+// Invoke implements [core.OTAProviderSession]: one InvokeRequest on a new
 // exchange, the InvokeResponse awaited for as long as matter.js's exchange
 // waits for a peer's response ([Bridge.chunkStatusResponseTimeout]); a
 // response missing at that deadline reports the peer lost while it sent
@@ -291,7 +291,7 @@ func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Nod
 	return n, nil
 }
 
-// OpenExchange implements [core.OtaProviderSession]: a new exchange this
+// OpenExchange implements [core.OTAProviderSession]: a new exchange this
 // node initiates on the session, for BDX (matter.js
 // ClientNodeInteraction.initBdx → BdxMessenger over a fresh exchange).
 func (s *PeerSession) OpenExchange(context.Context) (bdx.Exchange, error) {

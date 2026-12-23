@@ -944,14 +944,14 @@ func (b *BasicInformation) shortenStored(attrID datatype.AttributeID, s string) 
 	return cut
 }
 
-// OtaNodeInformation is what the OTA Software Update Requestor reads from
+// OTANodeInformation is what the OTA Software Update Requestor reads from
 // the root's BasicInformation (matter.js OtaSoftwareUpdateRequestorServer.ts
 // #basicInformationState, :1214-1220). LocalConfigDisabled reads false: the
 // root does not serve it (see MatterRead).
-func (b *BasicInformation) OtaNodeInformation() OtaNodeInformation {
+func (b *BasicInformation) OTANodeInformation() OTANodeInformation {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	return OtaNodeInformation{
+	return OTANodeInformation{
 		VendorID:              b.vendorID,
 		ProductID:             b.productID,
 		SoftwareVersion:       b.softwareVersion,

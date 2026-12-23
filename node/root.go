@@ -120,7 +120,7 @@ func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformatio
 	if d.cfg.OTA == nil || d.st == nil {
 		return d.bootReason
 	}
-	applied, err := mattercore.OTAUpdateApplied(ctx, d.st, basicInfo.OtaNodeInformation().SoftwareVersion)
+	applied, err := mattercore.OTAUpdateApplied(ctx, d.st, basicInfo.OTANodeInformation().SoftwareVersion)
 	if err != nil {
 		d.logger.WarnContext(ctx, "matter.ota.boot_reason_unknown", slog.Any("err", err))
 		return d.bootReason
@@ -141,7 +141,7 @@ type rootDeps struct {
 	bootReason gendiagdef.BootReasonEnum
 	st         StorePort
 	groups     *groups.Manager
-	connector  mattercore.OtaProviderConnector
+	connector  mattercore.OTAProviderConnector
 	// wifiDriver is [Network].WiFi's Driver as the node hands it to the
 	// Wi-Fi NetworkCommissioning server, unwrapped; nil mounts the
 	// Ethernet server. onWiFiConnected runs after each successful join
@@ -255,7 +255,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		if err != nil {
 			return nil, fmt.Errorf("ota requestor: %w", err)
 		}
-		deviceTypes = append(deviceTypes, mattercore.OtaRequestorDeviceType())
+		deviceTypes = append(deviceTypes, mattercore.OTARequestorDeviceType())
 	}
 	otaRequestor := r.OTARequestor
 	observer := d.onCommissioningComplete

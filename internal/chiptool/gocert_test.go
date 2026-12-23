@@ -82,9 +82,8 @@ import (
 
 // goCertReadAt is the matter.js commit the ports mirror and their TS line
 // citations were read at: the snapshot's pin, whose case list
-// testdata/matterjs-cert-cases.json holds. A case with a readAt of its own
-// is read at that commit instead.
-const goCertReadAt = "db91886c"
+// testdata/matterjs-cert-cases.json holds (TestGoCertReadAtPin).
+const goCertReadAt = "effbe2151"
 
 // goCertEnv narrows the leg to families or case ids ("IDM,SC/4.2"), or
 // leaves some out ("-CADMIN,-DD"); selectGoCert reads it, and an entry
@@ -157,9 +156,9 @@ type goCertCase struct {
 	// listen is the DUT daemon's --listen; "" is the Matter port. A case
 	// whose TH device receives group messages leaves the port to it.
 	listen string
-	// declare are PICS codes of the composition daemonArgs adds, which the
-	// committed slices (generated from the default composition) do not
-	// describe; each case states where its values come from.
+	// declare are PICS codes the committed slices do not describe: of the
+	// composition daemonArgs adds, or, for a DUT case, of the Go controller
+	// beyond goTHPICS; each case states where its values come from.
 	declare map[string]string
 	// role is the Go controller's role; the zero value is roleTH.
 	role goRole
@@ -172,12 +171,16 @@ type goCertCase struct {
 	// one the case starts itself (chip's camera-app): no daemon is started,
 	// and the case's PICS and steps' gates name nothing of the daemon's.
 	noDaemon bool
-	// readAt is the matter.js commit the case mirrors and its citations
-	// were read at where that is not [goCertReadAt]: a case whose file
-	// moved on in a way the leg cannot follow yet. It stays the port of
-	// the case as it stood at readAt, and names at its definition what the
-	// pin's version needs. "" is goCertReadAt.
-	readAt string
+	// image marks a case that needs the CHIP harness image: a case without
+	// it runs on Go alone. CI runs these in a group of their own
+	// (TestWorkflowGoCertGroups).
+	image bool
+	// observe runs the daemon with --th-observe: the case reads the fields
+	// of the commands it received ([goTH.receivedOpCreds]).
+	observe bool
+	// companion starts what the daemon talks to besides the controllers, on
+	// the test's own cleanup, and returns the daemon's flags for it.
+	companion func(t *testing.T) (daemonArgs []string)
 }
 
 // goStep is one TS step.
@@ -269,14 +272,6 @@ func goCertID(tc string) string {
 	return s[:i] + "/" + s[i+1:]
 }
 
-// readCommit is the matter.js commit the case was read at.
-func (c goCertCase) readCommit() string {
-	if c.readAt != "" {
-		return c.readAt
-	}
-	return goCertReadAt
-}
-
 func (c goCertCase) source() string {
 	if c.origin != "" {
 		return c.origin
@@ -353,9 +348,9 @@ func runGoCertCase(t *testing.T, bin string, flags map[string]bool, pics *commit
 	case c.origin != "":
 		t.Logf("%s: %s (the Go controller is the DUT)", c.tc, c.origin)
 	case c.role == roleDUT:
-		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, in its own direction (the Go controller is the DUT, the daemon the TH)", c.tc, c.source(), c.line, c.readCommit())
+		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, in its own direction (the Go controller is the DUT, the daemon the TH)", c.tc, c.source(), c.line, goCertReadAt)
 	default:
-		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, read mirrored (the daemon is the DUT)", c.tc, c.source(), c.line, c.readCommit())
+		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, read mirrored (the daemon is the DUT)", c.tc, c.source(), c.line, goCertReadAt)
 	}
 	if expr := strings.Join(c.pics, " & "); expr != "" {
 		if missing := th.undeclared(expr); len(missing) > 0 {
@@ -419,7 +414,16 @@ func runGoCertCase(t *testing.T, bin string, flags map[string]bool, pics *commit
 		}
 		return counts, false
 	}
+	if th.script != nil {
+		counts.Steps, counts.StepsSkipped, counts.Prompts = th.script.Steps, th.script.StepsSkipped, th.script.prompts
+	}
 	return counts, true
+}
+
+// scriptCounts are the counts of a chip script and of its prompts answered.
+type scriptCounts struct {
+	caseCounts
+	prompts int
 }
 
 // --- the TH ------------------------------------------------------------------
@@ -442,6 +446,11 @@ type goTH struct {
 	ctrls []*gocontroller.Controller
 	extra []*bridgeProcess
 	logs  syncBuffer
+	// observed is the daemon's --th-observe file, "" without one.
+	observed string
+	// script is what a case run through chip's script did
+	// ([goTH.runPrompted]); its counts are the case's.
+	script *scriptCounts
 	// extraEPs are the DUT's endpoints its daemonArgs add.
 	extraEPs []uint16
 	// local is the host's interface addresses, read once by the first
@@ -573,8 +582,16 @@ func newGoTH(ctx context.Context, t *testing.T, bin string, flags map[string]boo
 	}
 	// The DUT serves UnitTesting, as matter.js's all-clusters app does
 	// (bridgeOptions.unitTesting); the TS cases address it on endpoint 1.
-	dut := startBridgeWith(t, bin, flags, bridgeOptions{appPipe: pipe, listen: listen, extraArgs: c.daemonArgs, unitTesting: true})
-	th := &goTH{t: t, ctx: ctx, c: c, bin: bin, flags: flags, pics: pics, dut: dut}
+	if c.companion != nil {
+		c.daemonArgs = append(slices.Clone(c.daemonArgs), c.companion(t)...)
+	}
+	extra, observed := c.daemonArgs, ""
+	if c.observe {
+		observed = filepath.Join(t.TempDir(), "observed.jsonl")
+		extra = append(slices.Clone(extra), "--th-observe", observed)
+	}
+	dut := startBridgeWith(t, bin, flags, bridgeOptions{appPipe: pipe, listen: listen, extraArgs: extra, unitTesting: true})
+	th := &goTH{t: t, ctx: ctx, c: c, bin: bin, flags: flags, pics: pics, dut: dut, observed: observed}
 	// The controllers' log, kept for a failing case's dump.
 	th.log = slog.New(slog.NewTextHandler(&th.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	th.checkTopology()
@@ -727,7 +744,11 @@ func (th *goTH) undeclared(expr string) []string {
 	}
 	var out []string
 	for _, code := range rePICSCode.FindAllString(expr, -1) {
-		if _, ok := goTHPICS[code]; !ok && !slices.Contains(out, code) {
+		_, ok := goTHPICS[code]
+		if !ok {
+			_, ok = th.c.declare[code]
+		}
+		if !ok && !slices.Contains(out, code) {
 			out = append(out, code)
 		}
 	}
@@ -1133,6 +1154,37 @@ func mirrorPICSCode(code string) string {
 }
 
 // --- the golden counts ---------------------------------------------------------
+
+// TestGoCertReadAtPin holds goCertReadAt to the snapshot's pin: a pin lift
+// reads the case files that moved and then moves the constant.
+func TestGoCertReadAtPin(t *testing.T) {
+	if pin := schemaPin(t); !strings.HasPrefix(pin, goCertReadAt) {
+		t.Errorf("goCertReadAt is %s, the snapshot pins %s: read the cert files that differ between the two, then move it", goCertReadAt, pin)
+	}
+}
+
+// TestGoCertImageGroup holds chiptool.yml's gocert-image group, the one that
+// pulls the harness image, to the cases that need it.
+func TestGoCertImageGroup(t *testing.T) {
+	ids, image := []string{}, []string{}
+	for id, build := range goCertCases {
+		ids = append(ids, id)
+		if build().image {
+			image = append(image, id)
+		}
+	}
+	slices.Sort(image)
+	for _, m := range gocertGroup.FindAllStringSubmatch(chiptoolWorkflow(t), -1) {
+		if m[1] != "gocert-image" {
+			continue
+		}
+		if selected, _ := selectGoCert(ids, m[2]); !slices.Equal(selected, image) {
+			t.Errorf("group gocert-image runs %v, the cases that need the image are %v", selected, image)
+		}
+		return
+	}
+	t.Error("chiptool.yml has no group gocert-image")
+}
 
 // checkGoCertCounts holds a passing case's counts against the golden file.
 func checkGoCertCounts(t *testing.T, id string, got goCertCounts) {

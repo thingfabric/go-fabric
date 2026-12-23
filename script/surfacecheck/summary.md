@@ -10,12 +10,12 @@ without endpoint numbers, so a change of that encoding moves it as well.
 
 | Metric | Value |
 |---|---|
-| Effective surface digest | `3b8c3a54ff4866b98d6c2dee6088812a9553595ff040f7d602ca66d87a462d85` |
+| Effective surface digest | `1a9469285bd03733372e11efb13e5f43e53816f2a78b74862f56201d3a0ff5ce` |
 | Policies digest | `fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24` |
 | Specification level | 1.6.1 |
 | Endpoints (the root included) | 50 |
 | Clusters | 264 |
-| Decisions | 646 |
+| Decisions | 648 |
 | Withheld | 0 |
 
 ## Clusters per endpoint

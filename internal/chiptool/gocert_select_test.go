@@ -89,8 +89,9 @@ func TestSelectGoCert(t *testing.T) {
 var gocertGroup = regexp.MustCompile(`(?m)^ +- group: (gocert-[a-z-]+)\n +families: "([^"]+)"$`)
 
 // TestWorkflowGoCertGroups holds the Go-TH leg's split in chiptool.yml
-// (job gocert) to the golden file's Go-TH cases: every group's entries
-// name a family or case of the golden file, and the groups partition its
+// (job gocert) to the Go-TH cases, those of the golden file and those
+// waiting for their first run (portsAwaitingRun): every group's entries
+// name a family or case of them, and the groups partition the
 // cases — each case in exactly one group, so none runs twice and none is
 // left out. The suite's job leaves the leg to the gocert job, and the
 // required gate reads the gocert job's result.
@@ -112,6 +113,11 @@ func TestWorkflowGoCertGroups(t *testing.T) {
 	for id := range g.GoCert {
 		ids = append(ids, id)
 	}
+	for id := range portsAwaitingRun {
+		if _, ran := g.GoCert[id]; !ran {
+			ids = append(ids, id)
+		}
+	}
 	sort.Strings(ids)
 	if len(ids) == 0 {
 		t.Fatal("the golden file holds no Go-TH case")
@@ -124,7 +130,7 @@ func TestWorkflowGoCertGroups(t *testing.T) {
 	for _, m := range groups {
 		selected, unmatched := selectGoCert(ids, m[2])
 		if len(unmatched) > 0 {
-			t.Errorf("group %s: %s names no Go-TH case or family of the golden file", m[1], strings.Join(unmatched, ", "))
+			t.Errorf("group %s: %s names no Go-TH case or family", m[1], strings.Join(unmatched, ", "))
 		}
 		if len(selected) == 0 {
 			t.Errorf("group %s (%s) selects no case", m[1], m[2])
