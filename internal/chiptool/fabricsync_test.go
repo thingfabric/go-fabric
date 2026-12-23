@@ -190,9 +190,11 @@ var (
 
 // topologyReported tells from the daemon's log whether its endpoints changed
 // at or after the offset from and every subscription open then has been sent a
-// report since. The scripts compare what they read with what their own
-// subscription has told them (matter_testing.py:2605, :2828-2835 at 043d5633) and
-// read at once after an Enter; a tester at the keyboard is never that fast.
+// report since. The scripts check what they read against their own
+// subscription (matter_testing.py:2605 at 043d5633), at once after an Enter: a
+// value that differs is looked at again for three seconds (:2840, :2846), but an
+// attribute never reported fails the case at once (:2828). A tester at the
+// keyboard is never that fast.
 func topologyReported(log string, from int) bool {
 	at := strings.LastIndex(log[from:], "msg=matter.bridge.reassembled ")
 	if at < 0 {
