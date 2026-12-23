@@ -558,7 +558,7 @@ func (i *Elements) checkFieldPresence(where string, f *spec.Field, own confValue
 
 // checkEnumMember refuses the enum value own when the conformance of the
 // member it names — by its value, else by the range that holds it — leaves
-// it no room beside the record. A value the enum does not define passes: the
+// it no room beside the record. A value without a member passes: the
 // check of the datatype refuses it ([ErrUnknownEnumValue],
 // [Elements.checkValueIn]). Mirrors matter.js conformance-compiler.ts:762-862
 // at effbe2151.

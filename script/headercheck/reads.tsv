@@ -269,7 +269,7 @@ bridge/subscribe_report.go	857f5067861b	mirrors behaviour	matter.js	packages/nod
 bridge/subscribe_send_error_parity_matterjs_test.go	658348479244	ported test	matter.js	packages/node/test/node/ServerSubscriptionTest.ts	passages	-
 bridge/subscribe_send_error_test.go	246c530ce6b6	own	-	-	whole	-
 bridge/subscribe_stop_unanswered_chunk_test.go	9ac17dd0d569	own	-	-	whole	-
-bridge/subscribe_wiring.go	2e752324e801	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
+bridge/subscribe_wiring.go	7fb82628f393	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
 bridge/subscription_end_reconnect_test.go	169e2234eea5	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	passages	-
 bridge/subscription_persistence.go	3c5fd9cd89c5	mirrors behaviour	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts	passages	-
 bridge/subscription_reestablish.go	3eb03c1f5be8	mirrors behaviour	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts	passages	-
@@ -447,7 +447,7 @@ cluster/appliance/microwave_typed.go	c87cef672723	own	-	-	whole	-
 cluster/appliance/reentry_test.go	d731beb29de8	own	-	-	whole	-
 cluster/appliance/typed_coverage_internal_test.go	bfbe433c5900	own	-	-	whole	-
 cluster/attribute_changes.go	515ecae1742d	mirrors behaviour	matter.js	packages/general/src/util/Observable.ts	whole	-
-cluster/attribute_changes_test.go	c2fdde5f3b66	mirrors behaviour	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts	passages	-
+cluster/attribute_changes_test.go	ba9a09aec392	mirrors behaviour	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts	passages	-
 cluster/attribute_report_test.go	29ca884884e1	mirrors behaviour	matter.js	packages/node/src/behavior/Events.ts	passages	-
 cluster/boolcfg/boolcfg.go	40dddfc55bc5	mirrors behaviour	connectedhomeip	src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationCluster.cpp	whole	-
 cluster/boolcfg/boolcfg_parity_matterjs_test.go	4c5e25820eb0	mirrors behaviour	matter.js	packages/model/src/standard/elements/boolean-state-configuration.element.ts	whole	-
@@ -858,7 +858,7 @@ cluster/spec/ids.go	83d47843b740	mirrors behaviour	matter.js	packages/types/src/
 cluster/spec/json.go	be0f5aeb4a27	mirrors behaviour	connectedhomeip	examples/chip-tool/commands/clusters/ComplexArgument.h	whole	-
 cluster/spec/levelcontrol/values.go	483f3ebd524c	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
 cluster/spec/mei.go	d284712a3d81	own	-	-	whole	-
-cluster/spec/model.go	9a477806cd4b	mirrors behaviour	matter.js	packages/model/src/aspects/Quality.ts	whole	-
+cluster/spec/model.go	3c148a0cb9b3	mirrors behaviour	matter.js	packages/model/src/aspects/Quality.ts	whole	-
 cluster/spec/modeselect/doc.go	a8618958584d	own	-	-	whole	-
 cluster/spec/node_encode.go	716835db2199	mirrors behaviour	matter.js	packages/protocol/src/action/request/Write.ts	whole	-
 cluster/spec/peer_state.go	5dcc25b25b00	mirrors behaviour	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-
@@ -887,7 +887,7 @@ cluster/spec/typed_internal_test.go	d9f931de0463	own	-	-	whole	-
 cluster/spec/value.go	437756f30f1d	own	-	-	whole	-
 cluster/spec/vocabseam.go	d403b4cd86d6	own	-	-	whole	-
 cluster/specserver/aspects_parity_matterjs_test.go	72bb71a876c2	ported test	matter.js	packages/model/test/aspects/ConstraintTest.ts	passages	-
-cluster/specserver/bound_expr.go	7f04a0d18a32	mirrors behaviour	matter.js	packages/model/src/aspects/Constraint.ts	whole	-
+cluster/specserver/bound_expr.go	218ca90112a2	mirrors behaviour	matter.js	packages/model/src/aspects/Constraint.ts	whole	-
 cluster/specserver/bound_expr_parity_matterjs_test.go	3fd09d72d589	ported test	matter.js	packages/model/test/aspects/ConstraintTest.ts	passages	-
 cluster/specserver/changes_omitted_test.go	10faee5975a5	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	passages	-
 cluster/specserver/checks_internal_test.go	17d5b4f4a6d8	own	-	-	whole	-
@@ -900,11 +900,11 @@ cluster/specserver/dotted_bound_internal_test.go	05e57a284191	mirrors behaviour	
 cluster/specserver/export_kept_test.go	893e8c09d396	own	-	-	whole	-
 cluster/specserver/export_test.go	6dc5834e8e49	own	-	-	whole	-
 cluster/specserver/fabric_scope.go	e6a22ad12095	own	-	-	whole	-
-cluster/specserver/field_conformance.go	e1d434d469c2	mirrors behaviour	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	whole	-
+cluster/specserver/field_conformance.go	76ee4b60d44c	mirrors behaviour	matter.js	packages/node/src/behavior/state/validation/conformance-compiler.ts	whole	-
 cluster/specserver/hooks_ct_test.go	286b75ed204b	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	whole	-
 cluster/specserver/hostcall_entry_test.go	99831c152c4a	own	-	-	whole	-
 cluster/specserver/in_peer_internal_test.go	7e7d1232299e	own	-	-	whole	-
-cluster/specserver/instance.go	90428949cb99	mirrors behaviour	-	-	whole	-
+cluster/specserver/instance.go	3b1de80685ba	mirrors behaviour	-	-	whole	-
 cluster/specserver/markchanged.go	99184a3d7204	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	whole	-
 cluster/specserver/markchanged_commit_test.go	99b17b0eb36a	own	-	-	whole	-
 cluster/specserver/patch.go	20d011ec03ad	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/values/ValuePatcher.ts	whole	-
@@ -914,7 +914,7 @@ cluster/specserver/quiet.go	7c6a4f244a2b	mirrors behaviour	matter.js	packages/no
 cluster/specserver/request_check.go	2b8db70dc054	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	whole	-
 cluster/specserver/selfheld.go	66ad9e252335	own	-	-	whole	-
 cluster/specserver/selfheld_test.go	a864797e191d	own	-	-	whole	-
-cluster/specserver/server.go	063007336655	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
+cluster/specserver/server.go	7f279c4a0b18	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 cluster/specserver/server_host_set_test.go	b8566ca0bd3b	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/values/StructManager.ts	passages	-
 cluster/specserver/set_one_commit_test.go	da54bcf905b5	own	-	-	whole	-
 cluster/specserver/status.go	53493fe7f889	own	-	-	whole	-
@@ -927,7 +927,7 @@ cluster/specserver/typed_test.go	28d9cf084455	own	-	-	whole	-
 cluster/specserver/unlisted_command_test.go	0feabded7db6	own	-	-	whole	-
 cluster/specserver/vocabseam.go	89a44c634c3d	own	-	-	whole	-
 cluster/specserver/wrapper.go	571baaf1bb14	own	-	-	whole	-
-cluster/specserver/write.go	d191498aa7e5	mirrors behaviour	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts	whole	-
+cluster/specserver/write.go	89689f2105d8	mirrors behaviour	matter.js	packages/node/src/behavior/state/validation/ValueValidator.ts	whole	-
 cluster/specserver/write_window.go	96df4803a58c	mirrors behaviour	matter.js	packages/general/src/transaction/ResourceSet.ts	whole	-
 cluster/specserver/written.go	624d52c4ee17	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/values/StructManager.ts	whole	-
 cluster/specserver/written_test.go	725f510e5487	own	-	-	whole	-
@@ -1818,7 +1818,7 @@ internal/memnet/memnet_test.go	da8a86fd43af	own	-	-	whole	-
 internal/metriclabel/metriclabel.go	eee37bd8c373	own	-	-	whole	-
 internal/netwatch/netwatch.go	a6a5059d8904	mirrors behaviour	matter.js	packages/general/src/net/Network.ts	whole	-
 internal/nodeseam/nodeseam.go	51317afaf34c	own	-	-	whole	-
-internal/observe/observe.go	faa4447cb014	own	-	-	whole	-
+internal/observe/observe.go	063507c43f00	own	-	-	whole	-
 internal/pairsignal/origin.go	268b86426280	own	-	-	whole	-
 internal/pairsignal/origin_test.go	77100751748f	own	-	-	whole	-
 internal/pairsignal/pairsignal.go	00e3a9013fd2	own	-	-	whole	-
