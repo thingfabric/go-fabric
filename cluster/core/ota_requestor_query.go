@@ -178,7 +178,7 @@ const (
 	outcomeApplyPrepared
 )
 
-// queryForUpdate mirrors #queryForUpdate (OtaSoftwareUpdateRequestorServer.ts:591-651).
+// queryForUpdate mirrors #queryForUpdate (OtaSoftwareUpdateRequestorServer.ts:593-651).
 func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	r.mu.Lock()
 	applying := r.state == otadef.UpdateStateApplying

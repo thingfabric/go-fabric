@@ -243,7 +243,7 @@ func (e *wifiEvents) MatterEmitEvent(_ context.Context, endpoint datatype.Endpoi
 
 // TestParityMatterJS_WiFiNetworkDiagnosticsEvents: the three events are
 // emitted on the host's word, info priority, on the mounted endpoint, with
-// the element file's field ids (WiFiNetworkDiagnosticsCluster.cpp:70-82) — Disconnection {0: ReasonCode},
+// the element file's field ids (wi-fi-network-diagnostics.element.ts:70-82) — Disconnection {0: ReasonCode},
 // AssociationFailure {0: AssociationFailureCause, 1: Status},
 // ConnectionStatus {0: ConnectionStatus} — as chip generates them
 // (WiFiNetworkDiagnosticsCluster.cpp WiFiNetworkDiagnosticsCluster.cpp:84-112).

@@ -7836,14 +7836,12 @@
     },
     {
       "path": "packages/nodejs-ble/test/NobleBleChannelTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
+        "controller/ble:TestDialAttemptsParityMatterJS",
         "controller/ble:TestNobleBleChannelAttMtuSettle",
         "controller/ble:TestNobleBleChannelRenegotiation",
         "controller/ble:TestNobleBleChannelRenegotiationLoss"
-      ],
-      "missing": [
-        "disconnects once per attempt and reports the reason when the peripheral rejects the BTP handshake"
       ],
       "left": [
         {
@@ -7852,84 +7850,44 @@
           "reason": "noble's central is one long-lived object whose close() sets #closed and onData clears it again (#5052, NobleBleChannel.ts:491-493 at db91886c); controller/ble's Central has no close and no closed state and ble.Dial builds a new Channel per dial, so the controller has nothing to reopen"
         },
         {
-          "it": "retries a connect reported as failed and gives up after three attempts",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "reports the last connect error as cause",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "retries a connect error reported as an Error instance",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
           "it": "connects a peripheral a previous call left in the failed state",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "bounds the attempts when the connect error is reported from within connectAsync",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "continues with the connected peripheral once a retried connect succeeds",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "retries a link that drops while connecting and reports the disconnect reason as cause",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "keeps the peripheral reserved while a retry started from the interview runs",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "rejects without connecting when the abort signal is already set",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "stops retrying when the abort signal fires between attempts",
-          "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "leaves no abort listener behind once the attempts end",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "disconnects the peripheral when the abort lands during the interview",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "cancels a pending connect when the abort lands before the peripheral answers",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "rejects rather than throws when a disconnect-driven retry races the interface closing",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "closes a channel that completes after the caller aborted",
           "class": "js-runtime-only",
-          "reason": "noble's connect retries, interview and abort handling in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
-        },
-        {
-          "it": "bounds a disconnect that never completes after a failed channel setup",
-          "class": "js-runtime-only",
-          "reason": "noble leaves a disconnect pending for a vanished peripheral, so matter.js bounds it (BLE_DISCONNECT_TIMEOUT); a Go Connection.Disconnect returns, and a platform that cannot is the platform module's concern"
+          "reason": "noble's interview and abort handling during a connect in NobleBleCentralInterface.openChannel (NobleBleChannel.ts:91-517): the platform's, behind the ble.Central seam — ble/bluez and ble/esphome connect on their own stacks and carry their own tests"
         },
         {
           "it": "raises an abort during the unsubscribe that follows a handshake timeout",
@@ -7937,7 +7895,7 @@
           "reason": "the cleanup unsubscribe after a handshake timeout runs on a context that outlives the caller's and Dial reports ErrHandshakeTimeout, not the abort (BD-Matter-BTP-RenegotiationAfterStall)"
         }
       ],
-      "reason": "controller/ble/channel_parity_matterjs_test.go ports the ATT_MTU settle wait and the BTP renegotiation after a stall by meaning (phase 39): the bletest peripheral's Stall and Faults play handshakeOnlyMatterService, a synctest bubble on clocktest plays MockTime, a goroutine the parked send. The left cases are noble's connect handling, the platform's behind the ble.Central seam, and one recorded difference. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol (U-A7) unit ports them.",
+      "reason": "controller/ble/channel_parity_matterjs_test.go ports the ATT_MTU settle wait and the BTP renegotiation after a stall by meaning: the bletest peripheral's Stall and Faults play handshakeOnlyMatterService, a synctest bubble on clocktest plays MockTime, a goroutine the parked send. controller/ble/dial_retry_parity_matterjs_test.go ports the attempts of openChannel. The left cases are noble's connect handling, the platform's behind the ble.Central seam, and one recorded difference.",
       "snapshotSha": "e3ff124138962a8bb1d5037ea7546c9c458bf5bb"
     },
     {
