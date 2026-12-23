@@ -304,7 +304,7 @@ func (n *NetworkProfiles) configureLocked(id string, limits Limits, inherited ti
 	delay := limits.AdditionalMrpDelay.Or(inherited)
 	p := &NetworkProfile{
 		ID:        id,
-		Semaphore: NewSemaphore(n.clock, "network semaphore "+id, limits.Exchanges, limits.Delay, limits.Timeout),
+		Semaphore: NewSemaphore(n.clock, limits.Exchanges, limits.Delay, limits.Timeout),
 		Margins:   exchange.Margins{Messaging: delay, BDX: limits.BDXAdditionalMrpDelay.Or(delay)},
 	}
 	if limits.Connect.given {

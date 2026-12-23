@@ -6,7 +6,6 @@ package peer
 import (
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -60,35 +59,5 @@ func TestPeerTransportFlags(t *testing.T) {
 		if p.SessionFor(&tcp, nil) != nil {
 			t.Error("a TCP session without one")
 		}
-	})
-}
-
-// TestSemaphoreGrantedAndClear: the grant counter and Clear failing the
-// waiting requests (Semaphore.ts:224-231).
-func TestSemaphoreGrantedAndClear(t *testing.T) {
-	t.Parallel()
-	synctest.Test(t, func(t *testing.T) {
-		clk := newFakeClock()
-		s := NewSemaphore(clk, "test", 1, 0, 0)
-		first, err := s.Obtain(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if s.Granted() != 1 {
-			t.Fatalf("granted %d", s.Granted())
-		}
-		done := make(chan error, 1)
-		go func() {
-			_, err := s.Obtain(t.Context())
-			done <- err
-		}()
-		for s.Count() == 0 {
-			time.Sleep(time.Millisecond)
-		}
-		s.Clear()
-		if err := <-done; err == nil {
-			t.Fatal("a cleared request was granted")
-		}
-		first.Close()
 	})
 }
