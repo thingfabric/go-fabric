@@ -1039,9 +1039,9 @@
     {
       "case": "default",
       "type": "uint16",
-      "attributes": 173,
+      "attributes": 174,
       "wire": {
-        "equal": 173
+        "equal": 174
       }
     },
     {
@@ -1063,9 +1063,9 @@
     {
       "case": "default",
       "type": "uint8",
-      "attributes": 175,
+      "attributes": 176,
       "wire": {
-        "equal": 175
+        "equal": 176
       }
     },
     {

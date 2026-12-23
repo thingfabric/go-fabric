@@ -685,15 +685,15 @@ func TestOTAUpdateAttemptZeroValue(t *testing.T) {
 	}
 	var s OTAUpdateAttempts
 	b := s.Begin(OTAPeer{FabricIndex: 1, NodeID: 2})
-	if err := s.MakeOffer(b, []byte{1}, 2); err != nil {
-		t.Fatal(err)
+	if !s.OfferUpdate(b, []byte{1}, 2) {
+		t.Fatal("no offer")
 	}
-	if err := s.MakeOffer(b, []byte{1}, 3); err == nil {
+	if s.OfferUpdate(b, []byte{1}, 3) {
 		t.Error("a second offer was accepted")
 	}
 	ended := false
-	b.OnEnd(func() { ended = true })
-	s.End(b)
+	b.onEnd(func() { ended = true })
+	s.EndAll()
 	if !ended || len(s.All()) != 0 {
 		t.Errorf("ended %v, %d attempts left", ended, len(s.All()))
 	}

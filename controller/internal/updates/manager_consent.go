@@ -9,6 +9,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -158,9 +160,10 @@ func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Ta
 			slog.Uint64("running", uint64(running)), slog.Uint64("target", uint64(t.TargetSoftwareVersion)))
 		return nil
 	}
+	m.rememberRemovedLocked(p, 0) // a stored one not read yet is replaced too
 	old := m.consents[p]
 	m.consents[p] = &consent{Target: t, peer: p}
-	m.consentsDirty = true
+	m.consentsKept.dirty = true
 	m.touchLocked(p)
 	m.postConsentChangedLocked(p, t, true)
 	m.scheduleExpiryLocked()
@@ -203,7 +206,7 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
 		delete(m.consents, p)
-		m.consentsDirty = true
+		m.consentsKept.dirty = true
 		m.scheduleExpiryLocked()
 		m.postConsentChangedLocked(p, c.Target, false)
 	} else {
@@ -237,15 +240,21 @@ func (m *Manager) RemoveConsent(p exchange.PeerAddress, version uint32) error {
 			cancelled = e
 		}
 	}
+	started := !m.suppress
 	m.unlock()
-	if !cancelTransfer {
-		return nil
+	if cancelTransfer {
+		m.closeTransfer(p)
 	}
-	m.closeTransfer(p)
 	if cancelled != nil {
 		m.mu.Lock()
 		m.queueUpdateLocked(cancelled.peer, cancelled.endpoint, cancelled.VendorID, cancelled.ProductID)
 		m.unlock()
+	}
+	if !started {
+		return nil // Start reads the store and leaves the removed ones out
+	}
+	if err := m.consentsKept.notStored(); err != nil {
+		return fmt.Errorf("%w: %w", softwareupdate.ErrConsentNotStored, err)
 	}
 	return nil
 }
@@ -271,19 +280,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 		return
 	}
 	m.log.Info("ota.manager.node_deleted", slog.String("node", peerString(p)))
-	if c := m.consents[p]; c != nil {
-		delete(m.consents, p)
-		m.consentsDirty = true
-		m.postConsentChangedLocked(p, c.Target, false)
-	}
-	delete(m.startUpSuppress, p)
-	m.forgetKnownLocked(p)
-	delete(m.observed, p)
-	delete(m.touched, p)
-	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
-		m.attempts.End(a)
-	}
-	m.scheduleExpiryLocked()
+	m.forgetPeerLocked(p)
 	m.requestQueueRunLocked()
 	armer := m.cfg.Armer
 	m.unlock()
@@ -291,6 +288,64 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 		armer.Disarm(p)
 	}
 	m.closeTransfer(p)
+}
+
+// forgetPeerLocked drops what the manager keeps by p, but for its queue entry.
+// m.mu is held.
+func (m *Manager) forgetPeerLocked(p exchange.PeerAddress) {
+	m.rememberRemovedLocked(p, 0)
+	if c := m.consents[p]; c != nil {
+		delete(m.consents, p)
+		m.consentsKept.dirty = true
+		m.postConsentChangedLocked(p, c.Target, false)
+	}
+	delete(m.startUpSuppress, p)
+	m.forgetKnownLocked(p)
+	delete(m.observed, p)
+	delete(m.touched, p)
+	m.attempts.ForgetPeer(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID})
+	m.scheduleExpiryLocked()
+}
+
+// keptPeersLocked are the nodes the manager keeps anything by. m.mu is held.
+func (m *Manager) keptPeersLocked() map[exchange.PeerAddress]bool {
+	peers := map[exchange.PeerAddress]bool{}
+	for p := range m.consents {
+		peers[p] = true
+	}
+	for p := range m.known {
+		peers[p] = true
+	}
+	for p := range m.startUpSuppress {
+		peers[p] = true
+	}
+	for p := range m.observed {
+		peers[p] = true
+	}
+	for _, a := range m.attempts.All() {
+		peers[peerOf(a.Peer())] = true
+	}
+	for _, e := range m.queue {
+		peers[e.peer] = true
+	}
+	return peers
+}
+
+// forgetFabricLocked is [Manager.forgetPeerLocked] for every node of a removed
+// fabric, its queued update included, whether the registry still lists the node
+// or not. It returns the nodes. m.mu is held.
+func (m *Manager) forgetFabricLocked(fabricIndex datatype.FabricIndex) []exchange.PeerAddress {
+	m.rememberRemovedLocked(exchange.PeerAddress{FabricIndex: fabricIndex}, 0)
+	peers := slices.DeleteFunc(slices.SortedFunc(maps.Keys(m.keptPeersLocked()), comparePeers), func(p exchange.PeerAddress) bool {
+		return p.FabricIndex != fabricIndex
+	})
+	for _, p := range peers {
+		if e := m.entryOfLocked(p); e != nil {
+			m.dequeueLocked(e, 0, nil)
+		}
+		m.forgetPeerLocked(p)
+	}
+	return peers
 }
 
 // updateAppliedLocked records the node's NotifyUpdateApplied under token:

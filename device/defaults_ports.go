@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	demmdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	dwmdef "thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
@@ -121,6 +123,7 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // and the colour temperature follows the level (CoupleColorTempToLevel).
 func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.ClusterServer, error) {
 	cfg := levelcontrol.PortConfig{Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
+	cfg.OnOffTransitionTime, cfg.DefaultMoveRate = optionalLevelAttributes(b)
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
 		// The gate and the "with On/Off" coupling follow the OnOff
@@ -142,6 +145,20 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 		return nil, notServed(err)
 	}
 	return srv, err
+}
+
+// optionalLevelAttributes are OnOffTransitionTime and DefaultMoveRate for a
+// LevelControl server: served when the selection has the attribute, which the
+// device type or the declaration's Initial puts there, starting at 0 and null;
+// applyInitial sets the Initial's value. Nil leaves the attribute out.
+func optionalLevelAttributes(b defaultBuild) (transitionTime *uint16, moveRate *spec.Nullable[uint8]) {
+	if slices.Contains(b.opts.Attributes, lvldef.AttrOnOffTransitionTime) {
+		transitionTime = new(uint16)
+	}
+	if slices.Contains(b.opts.Attributes, lvldef.AttrDefaultMoveRate) {
+		moveRate = new(spec.NullOf[uint8]())
+	}
+	return transitionTime, moveRate
 }
 
 // nativeSource is the kit's [levelcontrol.NativeSource] on a declared

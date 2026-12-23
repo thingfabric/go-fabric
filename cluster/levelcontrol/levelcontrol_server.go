@@ -43,11 +43,13 @@
 //
 //   - CurrentFrequency (0x4), MinFrequency (0x5) and MaxFrequency (0x6)
 //     carry "FQ" (level-control.element.ts:42-47);
-//   - OnOffTransitionTime (0x10), OnTransitionTime (0x12),
-//     OffTransitionTime (0x13) and DefaultMoveRate (0x14) carry "O"
-//     (:48, :53-64). The engine reads them as matter.js does when a state
-//     leaves them unset: a MoveToLevel without TransitionTime and a Move
-//     without Rate apply at once.
+//   - OnOffTransitionTime (0x10) and DefaultMoveRate (0x14) carry "O" (:48,
+//     :61-64) and are served when the configuration states them. The server
+//     holds them and fills them in where a MoveToLevel gives no
+//     TransitionTime and a Move no Rate; without them such a command applies
+//     at once;
+//   - OnTransitionTime (0x12) and OffTransitionTime (0x13) carry "O" (:53-60)
+//     and are not served: matter.js's server reads neither.
 //
 // MoveToClosestFrequency (0x8) is likewise absent: conformance "FQ"
 // (level-control.element.ts:118-124). The eight commands this server does
@@ -256,6 +258,11 @@ type PortConfig struct {
 	// the hand-off path, where the host ramps natively and RemainingTime
 	// reads 0.
 	Transitions *Transitions
+	// OnOffTransitionTime and DefaultMoveRate are [HeldConfig]'s. The server
+	// holds them, not Source: a command that gives no TransitionTime or no Rate
+	// reaches Source with the attribute's.
+	OnOffTransitionTime *uint16
+	DefaultMoveRate     *spec.Nullable[uint8]
 }
 
 func (HeldConfig) levelConfig() {}
@@ -303,10 +310,14 @@ type Server struct {
 	// ([Server.stepContext]).
 	stepCtx atomic.Pointer[armedContext]
 
-	// mu guards startUp.
+	// mu guards startUp, transitionTime and moveRate.
 	mu sync.Mutex
 	// startUp is StartUpCurrentLevel; nil is null.
 	startUp *uint8
+	// transitionTime is OnOffTransitionTime and moveRate DefaultMoveRate; nil
+	// is an attribute that is not served, fixed at construction.
+	transitionTime *uint16
+	moveRate       *spec.Nullable[uint8]
 	// startUpRule: New applied StartUpCurrentLevel, so a restore applies
 	// it again ([Server.RestoreAttributes]).
 	startUpRule bool
@@ -375,7 +386,10 @@ func newPortServer(cfg PortConfig) (*Server, error) {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	features := cfg.Features
-	s := newServer(sourceOf(cfg.Source), features)
+	s, err := newServer(sourceOf(cfg.Source), features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Transitions != nil {
 		t := *cfg.Transitions
 		// The gate and the "with On/Off" coupling follow the presence of
@@ -394,14 +408,106 @@ const servedFeatures = lvldef.FeatureOnOff | lvldef.FeatureLighting
 // newServer is a server over src advertising features — OO and LT, each
 // optional: every subset is a conformant selection, so the instance has
 // nothing to refuse. MinLevel and MaxLevel are "Rev >= v7, O": served at
-// the revision advertised.
-func newServer(src source, features lvldef.Feature) *Server {
+// the revision advertised. OnOffTransitionTime and DefaultMoveRate are served
+// when they are not nil; a rate of 0 is refused, for the attribute has none.
+func newServer(src source, features lvldef.Feature, transitionTime *uint16, moveRate *spec.Nullable[uint8]) (*Server, error) {
 	s := &Server{src: src, lighting: features&lvldef.FeatureLighting != 0, featureBits: features}
-	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
-		Features:   uint32(features),
-		Attributes: []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel},
-	})
-	return s
+	attributes := []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel}
+	if transitionTime != nil {
+		s.transitionTime = clonePtr(transitionTime)
+		attributes = append(attributes, lvldef.AttrOnOffTransitionTime)
+	}
+	if moveRate != nil {
+		s.moveRate = clonePtr(moveRate)
+		attributes = append(attributes, lvldef.AttrDefaultMoveRate)
+	}
+	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{Features: uint32(features), Attributes: attributes})
+	if moveRate != nil && !moveRate.Null {
+		if _, err := s.inst.CheckSet(lvldef.AttrDefaultMoveRate, moveRate.Value, s.peer); err != nil {
+			return nil, fmt.Errorf("levelcontrol: %w", err)
+		}
+	}
+	return s, nil
+}
+
+// heldValue is the value of an attribute the server keeps itself whatever moves
+// the level — StartUpCurrentLevel, OnOffTransitionTime, DefaultMoveRate — in
+// its stored form, nil for null; ok is false for one that is not served.
+func (s *Server) heldValue(attrID datatype.AttributeID) (value any, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.heldValueLocked(attrID)
+}
+
+func (s *Server) heldValueLocked(attrID datatype.AttributeID) (value any, ok bool) {
+	switch {
+	case attrID == lvldef.AttrStartUpCurrentLevel && s.lighting:
+		if s.startUp != nil {
+			value = *s.startUp
+		}
+		return value, true
+	case attrID == lvldef.AttrOnOffTransitionTime && s.transitionTime != nil:
+		return *s.transitionTime, true
+	case attrID == lvldef.AttrDefaultMoveRate && s.moveRate != nil:
+		if !s.moveRate.Null {
+			value = s.moveRate.Value
+		}
+		return value, true
+	}
+	return nil, false
+}
+
+// setHeldValue sets an attribute of [Server.heldValue] to a checked value in its
+// stored form and reports whether that moved it.
+func (s *Server) setHeldValue(attrID datatype.AttributeID, value any) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if before, ok := s.heldValueLocked(attrID); !ok || before == value {
+		return false
+	}
+	switch attrID {
+	case lvldef.AttrStartUpCurrentLevel:
+		s.startUp = setUint8(value)
+	case lvldef.AttrOnOffTransitionTime:
+		v, _ := value.(uint16)
+		s.transitionTime = &v
+	case lvldef.AttrDefaultMoveRate:
+		v := nullableOf(setUint8(value))
+		s.moveRate = &v
+	}
+	return true
+}
+
+// transitionTimeOr is the TransitionTime a MoveToLevel runs with: its own, or
+// OnOffTransitionTime for a null one (matter.js moveToLevelLogic,
+// LevelControlServer.ts:395 at effbe2151); null where neither gives one.
+func (s *Server) transitionTimeOr(given spec.Nullable[uint16]) spec.Nullable[uint16] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !given.Null || s.transitionTime == nil {
+		return given
+	}
+	return spec.ValueOf(*s.transitionTime)
+}
+
+// moveRateOr is the Rate a Move runs with: its own, or DefaultMoveRate for a null
+// one (matter.js #assertRateValue, LevelControlServer.ts:335-343 at
+// effbe2151); null where neither gives one.
+func (s *Server) moveRateOr(given spec.Nullable[uint8]) spec.Nullable[uint8] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !given.Null || s.moveRate == nil {
+		return given
+	}
+	return *s.moveRate
+}
+
+// nullableOf is v as a nullable, null for nil.
+func nullableOf[T any](v *T) spec.Nullable[T] {
+	if v == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*v)
 }
 
 // minLevel is MinLevel: 1 under the Lighting feature, 0 otherwise
@@ -569,16 +675,8 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 			return nil, false
 		}
 		return s.remainingTime(), true
-	case lvldef.AttrStartUpCurrentLevel:
-		if !s.lighting {
-			return nil, false
-		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.startUp == nil {
-			return nil, true
-		}
-		return *s.startUp, true
+	case lvldef.AttrStartUpCurrentLevel, lvldef.AttrOnOffTransitionTime, lvldef.AttrDefaultMoveRate:
+		return s.heldValue(attrID)
 	default:
 		return s.inst.ReadGlobal(attrID)
 	}
@@ -629,33 +727,31 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		return s.writeOptions(ctx, uint8(n)) //nolint:gosec // a map8 per ValidateWrite
 	case lvldef.AttrOnLevel:
 		return s.writeOnLevel(ctx, nullableUint8Of(v))
-	default: // AttrStartUpCurrentLevel, the last writable attribute
-		next := nullableUint8Of(v)
-		s.mu.Lock()
-		held := equalLevel(s.startUp, next)
-		s.mu.Unlock()
+	default: // the attributes of heldValue, the other writable ones
+		next := storedUint8(v)
+		if n, ok := v.(uint64); ok && attrID == lvldef.AttrOnOffTransitionTime {
+			next = uint16(n) //nolint:gosec // a uint16 per ValidateWrite
+		}
 		// A write of the value in effect changes nothing and leaves the
 		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at effbe2151
 		// #noteIfChanged).
-		if held {
+		if held, _ := s.heldValue(attrID); held == next {
 			return false, nil
 		}
-		if err := s.veto.Check(ctx, attrID, storedUint8(v)); err != nil {
+		if err := s.veto.Check(ctx, attrID, next); err != nil {
 			return false, err
 		}
-		s.mu.Lock()
-		changed := !equalLevel(s.startUp, next)
-		s.startUp = next
-		s.mu.Unlock()
+		changed := s.setHeldValue(attrID, next)
 		if changed {
-			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrStartUpCurrentLevel)
+			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, attrID)
 		}
 		return changed, nil
 	}
 }
 
 // MatterWrite applies the writable attributes: Options and OnLevel
-// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [lvldef.FeatureLighting].
+// ("RW VO"), StartUpCurrentLevel ("RW VM") with [lvldef.FeatureLighting], and
+// OnOffTransitionTime and DefaultMoveRate ("RW VO") where they are served.
 // The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
 // otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
 // OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
@@ -671,11 +767,6 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	return []datatype.AttributeID{attrID}, nil
 }
 
-// equalLevel reports whether two nullable levels are the same value.
-func equalLevel(a, b *uint8) bool {
-	return (a == nil) == (b == nil) && (a == nil || *a == *b)
-}
-
 // peer resolves the MinLevel and MaxLevel bounds of OnLevel's
 // "minLevel to maxLevel".
 func (s *Server) peer(attrID datatype.AttributeID) (any, bool) {
@@ -685,9 +776,8 @@ func (s *Server) peer(attrID datatype.AttributeID) (any, bool) {
 	return lvldef.LevelMax, true
 }
 
-// storedUint8 is a validated value of the three writable attributes —
-// each a (nullable) uint8 or map8 — in its stored form, as the write veto
-// receives it: a uint8, nil for null.
+// storedUint8 is a validated value of a (nullable) uint8 attribute in its
+// stored form, as the write veto receives it: a uint8, nil for null.
 func storedUint8(v any) any {
 	if p := nullableUint8Of(v); p != nil {
 		return *p
@@ -805,6 +895,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
+	req.TransitionTime = s.transitionTimeOr(req.TransitionTime)
 	s.readStart(ctx)
 	if s.engine != nil {
 		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == lvldef.CmdMoveToLevelWithOnOff))
@@ -833,6 +924,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		// `Illegal move rate of 0`, Status.InvalidCommand.
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal move rate of 0", name)
 	}
+	req.Rate = s.moveRateOr(req.Rate)
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}

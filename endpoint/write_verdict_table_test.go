@@ -107,7 +107,7 @@ func verdictCases() []verdictCase {
 		{"core.OTASoftwareUpdateRequestor", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
-				NodeInformation: func() mattercore.OtaNodeInformation { return mattercore.OtaNodeInformation{VendorID: 0xFFF1} },
+				NodeInformation: func() mattercore.OTANodeInformation { return mattercore.OTANodeInformation{VendorID: 0xFFF1} },
 				DownloadDir:     t.TempDir(),
 				Logger:          slog.New(slog.DiscardHandler),
 			})

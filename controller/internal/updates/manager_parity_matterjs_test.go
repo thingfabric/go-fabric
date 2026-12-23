@@ -66,7 +66,7 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 	}
 	// The events as the change emits them, where the hooks the manager's
 	// Config carried before ran (updateDone, updateFailed).
-	m.seams().emitted = r.record
+	m.tap(r.record)
 	// The manager online without its timers (#nodeOnline's suppressUpdates
 	// lifted); no announcements to send.
 	m.mu.Lock()
@@ -116,11 +116,11 @@ func (r *managerRig) queue(target uint32, status *mattercore.OTAUpdateStatus) *q
 	r.m.mu.Lock()
 	if status != nil {
 		a := r.m.attempts.Begin(testOTAPeer)
-		if err := r.m.attempts.MakeOffer(a, binary.BigEndian.AppendUint64(nil, lastUpdateToken.Add(1)), target); err != nil {
-			panic(err)
+		if !r.m.attempts.OfferUpdate(a, binary.BigEndian.AppendUint64(nil, lastUpdateToken.Add(1)), target) {
+			panic("no offer")
 		}
 		r.m.attempts.AnswerAttempt(a)
-		r.m.attempts.SetStatus(a, *status, 0)
+		r.m.attempts.ReportStatus(a, *status)
 		e.phase = &updatePhase{state: phaseProgress, attempt: a}
 	}
 	r.m.consents[testPeer] = &consent{Target: t, peer: testPeer}

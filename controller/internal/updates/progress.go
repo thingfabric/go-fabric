@@ -108,7 +108,7 @@ func (m *Manager) bdxSessionStarted(_ context.Context, s *bdx.ServerSession, sco
 // takes their own lock and never blocks; the session's length is read
 // before.
 func (m *Manager) transferProgress(p exchange.PeerAddress, t bdxTransfer, transferred uint64, final bool) {
-	if m.obs.count.Load() == 0 {
+	if !m.obs.observed() {
 		return
 	}
 	var length *uint64
@@ -134,7 +134,7 @@ func (m *Manager) transferProgress(p exchange.PeerAddress, t bdxTransfer, transf
 		return
 	}
 	e.progressAt, e.progressLast = now, transferred
-	m.emit(softwareupdate.UpdateEvent{
+	m.obs.emit(softwareupdate.UpdateEvent{
 		Kind: softwareupdate.UpdateTransferProgress, Peer: p, Target: e.Target,
 		Transferred: transferred, Length: length,
 	})

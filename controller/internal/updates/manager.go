@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -369,29 +368,21 @@ type Manager struct {
 	suppress bool
 	// consents are internal.consents, one per peer.
 	consents map[exchange.PeerAddress]*consent
-	// consentsDirty marks a change of the consents that is not saved yet;
-	// consentsLoaded is set once Start loaded the stored ones — nothing is
-	// saved before, so a consent given before Start does not overwrite
-	// them. consentSeq numbers the snapshots unlock takes for a save.
-	consentsDirty, consentsLoaded bool
-	consentSeq                    uint64
-	// removedBeforeStart are the consents RemoveConsent and NodeDeleted
-	// removed before Start restored the stored ones, by peer: the versions
-	// removed, 0 for all. Start does not restore them and drops the set.
-	removedBeforeStart map[exchange.PeerAddress][]uint32
-	// knownDirty, knownLoaded and knownSeq are consentsDirty,
-	// consentsLoaded and consentSeq for known ([Config].AvailableUpdates).
-	knownDirty, knownLoaded bool
-	knownSeq                uint64
-	// saveMu serialises the saves; savedSeq and savedKnownSeq are the
-	// newest snapshots of the consents and of known a save was attempted
-	// for, so an older one never overwrites it. saves are
-	// the saves under way, which Close waits for. saveMu is taken before
-	// m.mu, never with m.mu held.
-	saveMu        sync.Mutex
-	savedSeq      uint64
-	savedKnownSeq uint64
-	saves         sync.WaitGroup
+	// consentsKept and knownKept keep the consents and the updates found in
+	// the host's stores ([Config].Consents, [Config].AvailableUpdates).
+	consentsKept kept[softwareupdate.StoredConsent]
+	knownKept    kept[softwareupdate.AvailableUpdate]
+	// removedUnread are the consents removed or replaced before the stored ones
+	// were read, by peer: the versions, 0 for all. They are not restored.
+	removedUnread map[exchange.PeerAddress][]uint32
+	// knownGone are the peers whose stored update no longer applies, found out
+	// before the stored ones were read.
+	knownGone map[exchange.PeerAddress]bool
+	// saveMu serialises the saves, saved tells that one was begun; saves are
+	// those under way, which Close waits for.
+	saveMu sync.Mutex
+	saved  *sync.Cond
+	saves  sync.WaitGroup
 	// saveCtx is the saves' context: life's values, not cancelled by
 	// Close, which waits for the saves instead, so a change that took
 	// effect before Close is saved.
@@ -454,7 +445,7 @@ type Manager struct {
 	// runs.
 	deps deps
 	// obs are the observers of [Manager.Observe], with their own lock.
-	obs observers
+	obs events
 	// progress follows the BDX responder's "ota" transfers for
 	// [softwareupdate.UpdateTransferProgress], with its own lock.
 	progress progressFollower
@@ -464,21 +455,6 @@ type Manager struct {
 	// signals is the controller's ota recorder (SetSignals); nil records
 	// nothing.
 	signals atomic.Pointer[pairsignal.Sink]
-}
-
-// nodeView is what a test's registry says of a peer's node: its cached
-// Basic Information (nil without) and the endpoint of its OTA requestor
-// while the node is applicable for updates (nil while it is not).
-type nodeView struct {
-	basic    *basicinfo.State
-	endpoint *datatype.EndpointNumber
-}
-
-// admissionTransfer is what the admission of a query reads of a node's
-// running transfer, a *bdx.ServerSession.
-type admissionTransfer interface {
-	Peer() bdx.Peer
-	LastActivity() time.Time
 }
 
 // bdxTransfer is what the manager reads of a node's running BDX transfer,
@@ -498,18 +474,29 @@ func New(cfg Config) (*Manager, error) {
 	if err := validateCheck(cfg.UpdateCheck); err != nil {
 		return nil, err
 	}
-	attempts, err := mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock})
-	if err != nil {
-		return nil, err
-	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
 		suppress: true, known: map[exchange.PeerAddress]softwareupdate.AvailableUpdate{}, startUpSuppress: map[exchange.PeerAddress]datatype.SessionID{},
 		observed: map[exchange.PeerAddress]uint32{}, consents: map[exchange.PeerAddress]*consent{}, running: map[*announcement]struct{}{},
 		touched:  map[exchange.PeerAddress]uint64{},
-		attempts: attempts,
+		attempts: mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock}),
 	}
 	m.deps = liveDeps{m}
+	m.consentsKept = kept[softwareupdate.StoredConsent]{m: m, name: "consents", set: m.storedConsentsLocked, read: m.readConsents, report: func(err error) {
+		kind := softwareupdate.UpdateConsentStoreFailed
+		if err == nil {
+			kind = softwareupdate.UpdateConsentStoreWorks
+		}
+		m.postEventLocked(softwareupdate.UpdateEvent{Kind: kind, Err: err})
+	}}
+	m.saved = sync.NewCond(&m.saveMu)
+	if cfg.Consents != nil {
+		m.consentsKept.save = cfg.Consents.Save
+	}
+	m.knownKept = kept[softwareupdate.AvailableUpdate]{m: m, name: "available", set: func() []softwareupdate.AvailableUpdate { return sortedAvailableLocked(m.known) }, read: m.readAvailable}
+	if cfg.AvailableUpdates != nil {
+		m.knownKept.save = cfg.AvailableUpdates.Save
+	}
 	parent := cfg.Values
 	if parent == nil {
 		parent = context.Background()
@@ -522,7 +509,7 @@ func New(cfg Config) (*Manager, error) {
 	if m.log == nil {
 		m.log = slog.Default()
 	}
-	m.obs.log = m.log
+	m.obs = &observers{log: m.log}
 	m.progress.follow(cfg.BDX, m.bdxSessionStarted, nil)
 	if m.cfg.AnnouncementInterval == 0 {
 		m.cfg.AnnouncementInterval = 24 * time.Hour
@@ -539,8 +526,8 @@ func New(cfg Config) (*Manager, error) {
 // first ([ConsentStore]), with [Config].AvailableUpdates the stored
 // updates found ([AvailableUpdateStore]).
 func (m *Manager) Start() {
-	restored, loaded := m.loadConsents()
-	available, availableLoaded := m.loadAvailable()
+	restored, consentsErr := m.confirmedConsents()
+	available, availableErr := m.loadAvailable()
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
@@ -562,13 +549,8 @@ func (m *Manager) Start() {
 		m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
 		m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
 	}
-	if loaded {
-		m.restoreConsentsLocked(restored)
-	}
-	if availableLoaded {
-		m.restoreAvailableLocked(available)
-	}
-	m.removedBeforeStart = nil
+	m.takeConsentsLocked(restored, consentsErr)
+	m.takeAvailableLocked(available, availableErr)
 	m.unlock()
 }
 
@@ -617,8 +599,15 @@ func (m *Manager) scheduleCheck() {
 // running update check a timer started is
 // cancelled — its download included — and waited for, so nothing is
 // stored after Close returns (review II, R2-P6-conc-1907).
+//
+// A store that failed is tried once more, before anything stops: a removed
+// consent it still holds would come back with the next start.
 func (m *Manager) Close() {
+	m.consentsKept.tryAgain()
+	m.knownKept.tryAgain()
 	m.mu.Lock()
+	m.consentsKept.stopLocked()
+	m.knownKept.stopLocked()
 	m.suppress = true
 	m.closed = true
 	for _, t := range []clock.Timer{m.checkTimer, m.queueTimer, m.expiryTimer} {
@@ -634,9 +623,7 @@ func (m *Manager) Close() {
 	}
 	a := m.announcements
 	m.announcements = nil
-	for _, at := range m.attempts.All() {
-		m.attempts.End(at)
-	}
+	m.attempts.EndAll()
 	m.unlock()
 	m.progress.stop()
 	m.stopLife()

@@ -13,7 +13,7 @@ import (
 // panickingConnector fails a query by panicking.
 type panickingConnector struct{}
 
-func (panickingConnector) ConnectOtaProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (OtaProviderSession, error) {
+func (panickingConnector) ConnectOTAProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (OTAProviderSession, error) {
 	panic("connector panics")
 }
 

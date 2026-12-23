@@ -186,12 +186,11 @@ func (c *Controller) otaNodeDeleted(p client.PeerAddress) {
 	if m == nil {
 		return
 	}
-	o := c.otaHandoffs.start(p)
-	if o == nil {
+	if !c.otaHandoffs.start() {
 		return
 	}
 	go func() {
-		defer c.otaHandoffs.done(p, o)
+		defer c.otaHandoffs.done()
 		m.NodeDeleted(p)
 	}()
 }
