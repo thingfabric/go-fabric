@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -857,7 +859,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	b.observeCommissioningInvoke(invokeSubject, req, resp)
 	b.signalInvoke(trace, invokeSubject, requestHdr.SessionID, req, resp, targets)
 	for i := range resp.Responses {
-		rewriteInvokeResponseCommand(&resp.Responses[i])
+		wire.ResponseCommandOf(&resp.Responses[i])
 	}
 	// Every command of the request was answered with nothing — a handler
 	// returned [im.NoResponse], which leaves its command out: no

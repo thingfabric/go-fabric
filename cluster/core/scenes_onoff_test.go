@@ -50,10 +50,10 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 			t.Fatalf("OnOff command 0x%02X: %v", cmd, err)
 		}
 	}
-	info := func() core.SceneInfoStruct {
+	info := func() scenesdef.SceneInfoStruct {
 		t.Helper()
 		v, _ := sm.MatterRead(ctx, 0x0002)
-		si, _ := v.([]core.SceneInfoStruct)
+		si, _ := v.([]scenesdef.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo %+v", v)
 		}

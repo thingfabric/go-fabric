@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -41,7 +43,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, ok := listing.MatterRead(ctx, 0x0002)
-	if info, _ := v.([]core.SceneInfoStruct); !ok || len(info) != 2 || info[0].FabricIndex != 1 || info[1].FabricIndex != 2 {
+	if info, _ := v.([]scenesdef.SceneInfoStruct); !ok || len(info) != 2 || info[0].FabricIndex != 1 || info[1].FabricIndex != 2 {
 		t.Errorf("FabricSceneInfo with fabrics 1 and 2 = %+v, %v; want both entries", v, ok)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -181,7 +182,6 @@ func writerCaseSamples() []any {
 		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
 		mattercore.GroupcastTestingEvent{SourceIPAddress: make([]byte, 16), GroupID: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1},
 		mattercore.AccessControlExtensionChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
-		[]mattercore.SceneInfoStruct{{SceneCount: 1, CurrentScene: 1, CurrentGroup: 1, SceneValid: true, RemainingCapacity: 3, FabricIndex: 1}},
 	}
 }
 

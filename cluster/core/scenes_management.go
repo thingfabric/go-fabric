@@ -94,16 +94,6 @@ type SceneEntry struct {
 	Values         []SceneClusterValues `json:"values"`
 }
 
-// SceneInfoStruct is one entry of FabricSceneInfo (§1.4.7.2).
-type SceneInfoStruct struct {
-	SceneCount        uint8
-	CurrentScene      uint8
-	CurrentGroup      datatype.GroupID
-	SceneValid        bool
-	RemainingCapacity uint8
-	FabricIndex       datatype.FabricIndex
-}
-
 // ScenesState is an endpoint's scene table and scene info: the server is
 // rebuilt per dispatch, the state outlives it. A state built over a store
 // ([ScenesStateConfig].Load and Save) loads the table from it and stores every
@@ -178,8 +168,8 @@ func (st *ScenesState) update(ctx context.Context, f func()) {
 
 // infos is the FabricSceneInfo entry of every fabric that has a scene or a
 // current one. Caller holds mu.
-func (st *ScenesState) infos() map[datatype.FabricIndex]SceneInfoStruct {
-	out := make(map[datatype.FabricIndex]SceneInfoStruct, len(st.current))
+func (st *ScenesState) infos() map[datatype.FabricIndex]scenesdef.SceneInfoStruct {
+	out := make(map[datatype.FabricIndex]scenesdef.SceneInfoStruct, len(st.current))
 	for _, fabric := range st.fabrics() {
 		out[fabric] = st.infoOf(fabric)
 	}
@@ -439,13 +429,13 @@ func (st *ScenesState) countFor(fabric datatype.FabricIndex) int {
 }
 
 // infoOf is the fabric's FabricSceneInfo entry. Caller holds mu.
-func (st *ScenesState) infoOf(fabric datatype.FabricIndex) SceneInfoStruct {
+func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoStruct {
 	cur, ok := st.current[fabric]
 	if !ok {
 		cur = sceneRef{group: scenesUndefinedGroup, scene: scenesUndefinedSceneID}
 	}
 	count := st.countFor(fabric)
-	return SceneInfoStruct{
+	return scenesdef.SceneInfoStruct{
 		SceneCount:        uint8(min(count, 255)), //nolint:gosec // bounded
 		CurrentScene:      cur.scene,
 		CurrentGroup:      cur.group,
@@ -939,7 +929,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		}
 		st.mu.Lock()
 		defer st.mu.Unlock()
-		out := []SceneInfoStruct{}
+		out := []scenesdef.SceneInfoStruct{}
 		for _, f := range fabrics {
 			if filtered && f != fabric {
 				continue
