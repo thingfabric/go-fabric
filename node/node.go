@@ -1954,6 +1954,8 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	if n.resolverNames != nil {
 		_ = n.resolverNames.Close()
 	}
+	// The bridge's stop closed the window and told nobody.
+	n.window.basic.Store(nil)
 	// After the fail-safe's expiry above: an attempt still running ends as
 	// shut down, and its report is kept while the store is open.
 	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context

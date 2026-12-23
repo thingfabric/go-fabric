@@ -65,11 +65,14 @@ type PaseAcceptor interface {
 	Resolve(key HandshakeKey) PaseHandler
 	// Opened names the window the acceptor serves ([WindowState].Generation).
 	// It is called once, before the first Resolve and under the window's
-	// lock: it stores the value and returns.
+	// lock: it stores the value and returns, and calls nothing of the window.
+	// A panic refuses the open, and whatever window is open stays.
 	Opened(generation uint64)
 	// Close ends the pairings in progress and takes no further one. It is
 	// called once, without the window's lock, when the window closed or was
-	// replaced; a Resolve that overlaps it or comes later returns nil.
+	// replaced; a Resolve that overlaps it or comes later returns nil. An
+	// acceptor that no window took — another open was first — was never told a
+	// window and is not closed. A panic is logged, and the window's end goes on.
 	Close()
 }
 
@@ -166,8 +169,10 @@ type CommissioningWindow struct {
 	// ([Bridge.AttachCommissioningWindow]); nil on a window without one.
 	//
 	// setAcceptor makes the window's acceptor the bridge's, nil for none, and
-	// returns what is left to do of the pairing it ended; it runs under mu.
+	// returns what is left to do of the pairing it ended; standing reports
+	// that the host attached one of its own there. Both run under mu.
 	setAcceptor func(PaseHandlerProvider) (after func())
+	standing    func() bool
 	// onStateChanged reports the AdministratorCommissioning attributes to
 	// subscribers, before the transition's callbacks.
 	onStateChanged func()
@@ -228,10 +233,54 @@ func NewCommissioningWindow(cfg CommissioningWindowConfig) (*CommissioningWindow
 // no window is open. Without a source (nil) the window attaches none, and the
 // bridge's standing acceptor ([Bridge.AttachPaseHandlerProvider]) takes the
 // pairings, whatever window is open. Set it before the first open.
-func (w *CommissioningWindow) SetPaseAcceptorSource(src PaseAcceptorSource) {
+//
+// A bridge has one of the two: while a standing acceptor is attached the
+// source is refused ([ErrStandingPaseAcceptor]) and changes nothing.
+func (w *CommissioningWindow) SetPaseAcceptorSource(src PaseAcceptorSource) error {
 	w.mu.Lock()
+	defer w.mu.Unlock()
+	if src != nil && w.standingLocked() {
+		return ErrStandingPaseAcceptor
+	}
 	w.acceptors = src
-	w.mu.Unlock()
+	return nil
+}
+
+// A bridge's PASE acceptor is its window's or one the host attached standing,
+// never both.
+var (
+	// ErrStandingPaseAcceptor refuses a window an acceptor of its own while
+	// the host's standing one is attached
+	// ([Bridge.AttachPaseHandlerProvider]).
+	ErrStandingPaseAcceptor = errors.New("bridge: a standing PASE acceptor is attached")
+	// ErrWindowPaseAcceptor refuses [Bridge.AttachPaseHandlerProvider] on a
+	// bridge whose commissioning window brings its acceptor
+	// ([CommissioningWindow.SetPaseAcceptorSource]).
+	ErrWindowPaseAcceptor = errors.New("bridge: the commissioning window attaches the PASE acceptor")
+)
+
+// standingLocked reports that the bridge's acceptor is the host's standing
+// one. Caller holds w.mu.
+func (w *CommissioningWindow) standingLocked() bool { return w.standing != nil && w.standing() }
+
+// ownsAcceptor reports that the window attaches the bridge's acceptor itself:
+// it has a source, or is open on an acceptor it was given.
+func (w *CommissioningWindow) ownsAcceptor() bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.acceptors != nil || w.state.acceptor != nil
+}
+
+// attachStanding runs attach, which makes a standing acceptor the bridge's,
+// unless the window attaches the acceptor itself ([ErrWindowPaseAcceptor]).
+func (w *CommissioningWindow) attachStanding(attach func()) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.acceptors != nil || w.state.acceptor != nil {
+		return ErrWindowPaseAcceptor
+	}
+	attach()
+	return nil
 }
 
 // SetPaseSessionCloser wires (or clears, when nil) the hook that closes the
@@ -254,9 +303,9 @@ func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context
 
 // setAcceptorSlot wires (or clears, when nil) the bridge's acceptor; see the
 // setAcceptor field.
-func (w *CommissioningWindow) setAcceptorSlot(set func(PaseHandlerProvider) (after func())) {
+func (w *CommissioningWindow) setAcceptorSlot(set func(PaseHandlerProvider) (after func()), standing func() bool) {
 	w.mu.Lock()
-	w.setAcceptor = set
+	w.setAcceptor, w.standing = set, standing
 	w.mu.Unlock()
 }
 
@@ -383,8 +432,8 @@ func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Du
 }
 
 // OpenOwnWindowWith is [CommissioningWindow.OpenOwnWindow] with acceptor in
-// place of the source's: a window of the node with credentials of its own,
-// for a host whose window has a [PaseAcceptorSource].
+// place of the source's: a window of the node with credentials of its own. An
+// open that is refused leaves acceptor as it was, neither told nor closed.
 func (w *CommissioningWindow) OpenOwnWindowWith(ctx context.Context, timeout time.Duration, acceptor PaseAcceptor) error {
 	return w.openOwnWindow(ctx, timeout, acceptor, false)
 }
@@ -528,32 +577,71 @@ func (w *CommissioningWindow) openRefusedLocked(kind windowKind) error {
 // (review II, R2-P6-fsm-0305). A window of the node goes: an administrator's
 // closes it first, the node's own takes its place without a close.
 func (w *CommissioningWindow) open(next windowState, keepLockout bool) error {
-	w.mu.Lock()
-	if err := w.openRefusedLocked(next.kind); err != nil {
-		w.mu.Unlock()
+	rest, err := w.openLocked(next, keepLockout)
+	if err != nil {
 		return err
 	}
-	var closed, replaced func()
-	if w.state.open() && !next.own() {
-		closed = w.closeLocked(WindowClosedReplaced)
+	rest()
+	return nil
+}
+
+// openLocked is [CommissioningWindow.open] under the window's lock; rest is
+// what is left to do without it.
+func (w *CommissioningWindow) openLocked(next windowState, keepLockout bool) (rest func(), err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if err := w.openRefusedLocked(next.kind); err != nil {
+		return nil, err
 	}
 	next.generation = w.state.generation + 1
 	next.openedAt = w.clock.Load().Now()
-	replaced = w.replaceLocked(next)
+	// The acceptor is told before anything changed, so one that fails here
+	// leaves the window as it is.
+	if err := w.tellAcceptorLocked(next); err != nil {
+		return nil, err
+	}
+	closed := func() {}
+	if w.state.open() && !next.own() {
+		closed = w.closeLocked(WindowClosedReplaced)
+	}
+	replaced := w.replaceLocked(next)
 	if !keepLockout {
 		w.openedLast = next.generation
 	}
 	w.timer = w.clock.Load().AfterFunc(next.timeout, func() { w.closeOnly(WindowClosedTimeout, next.generation) })
 	told := w.transitionLocked()
-	w.mu.Unlock()
-	// Deferred, so a callback that panics leaves none of the others out.
-	defer told()
-	defer replaced()
-	if closed != nil {
+	return func() {
+		// Deferred, so a callback that panics leaves none of the others out.
+		defer told()
+		defer replaced()
 		closed()
+	}, nil
+}
+
+// tellAcceptorLocked tells the acceptor of next, if it has one, its window. It
+// is an error when the acceptor panics, and when the bridge's acceptor is the
+// host's standing one. Caller holds w.mu.
+func (w *CommissioningWindow) tellAcceptorLocked(next windowState) error {
+	if next.acceptor == nil {
+		return nil
+	}
+	if w.standingLocked() {
+		return ErrStandingPaseAcceptor
+	}
+	told := false
+	observe.Contain(w.log.Load(), "matter.window.acceptor.panic", "opened", func() {
+		next.acceptor.Opened(next.generation)
+		told = true
+	})
+	if !told {
+		return errAcceptorPanicked
 	}
 	return nil
 }
+
+// errAcceptorPanicked refuses a window whose acceptor panicked when it was
+// told its window.
+var errAcceptorPanicked = errors.New("bridge: the window's PASE acceptor panicked in Opened")
 
 // replaceLocked makes next the window's state and its acceptor the bridge's,
 // in one step for every reader, and stops the timer of the state before. It
@@ -568,7 +656,6 @@ func (w *CommissioningWindow) replaceLocked(next windowState) (after func()) {
 	w.state = next
 	var attach PaseHandlerProvider
 	if next.acceptor != nil {
-		next.acceptor.Opened(next.generation)
 		attach = next.acceptor.Resolve
 	}
 	ended := func() {}
@@ -577,7 +664,7 @@ func (w *CommissioningWindow) replaceLocked(next windowState) (after func()) {
 	}
 	return func() {
 		if before != nil {
-			defer before.Close()
+			defer observe.Contain(w.log.Load(), "matter.window.acceptor.panic", "close", before.Close)
 		}
 		ended()
 	}

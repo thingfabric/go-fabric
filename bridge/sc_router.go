@@ -39,8 +39,10 @@ import (
 type scRouter struct {
 	mu sync.Mutex
 	// paseProvider is the PASE acceptor: optional; without one every PASE
-	// opcode is refused.
+	// opcode is refused. paseStanding: the host attached it standing, not the
+	// commissioning window.
 	paseProvider PaseHandlerProvider
+	paseStanding bool
 	// paseInFlight / paseInFlightSince implement the
 	// single-active-PASE invariant (Matter §5.5): while one PASE
 	// handshake is in progress the bridge accepts no other —
@@ -136,19 +138,28 @@ func (r *scRouter) init() {
 	r.sigma1Replied = make(map[HandshakeKey]sigma1Record)
 }
 
-// attachPase installs p as the PASE acceptor (nil: none) and frees the
+// hasStandingPase reports that the PASE acceptor is one the host attached
+// standing ([Bridge.AttachPaseHandlerProvider]).
+func (r *scRouter) hasStandingPase() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.paseStanding
+}
+
+// attachPase installs p as the PASE acceptor (nil: none), standing or the
+// commissioning window's, and frees the
 // single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]), which ends
 // the handshake that held it, its messages in their handlers included. It
 // returns that handshake, if there was one, and its span, for the caller to
 // end.
-func (r *scRouter) attachPase(p PaseHandlerProvider) (ended HandshakeKey, held bool, _ *handshakeTrace) {
+func (r *scRouter) attachPase(p PaseHandlerProvider, standing bool) (ended HandshakeKey, held bool, _ *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, s := range r.paseSteps {
 		s.aborted = true
 	}
 	ended, held = r.paseInFlight, !r.paseInFlightSince.IsZero()
-	r.paseProvider = p
+	r.paseProvider, r.paseStanding = p, standing
 	return ended, held, r.freeClaimLocked()
 }
 

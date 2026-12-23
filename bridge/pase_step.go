@@ -51,14 +51,24 @@ type paseSessionOf struct {
 // waits for never comes. A pairing already past its Pake3 creates its session
 // all the same (PaseServer.ts:184-202); here that session goes
 // (BD-Matter-PaseSessionOfAClosedWindow).
-func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
+//
+// A handler that panics ends the pairing as a refused step does, unanswered:
+// the panic goes on to the transport, which contains it.
+func (b *Bridge) inPaseStep(src net.Addr, key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
 	return func(payload []byte) (stepResult, error) {
 		before := b.listPASESessions()
 		running, span, err := b.sc.beginPaseStep(key, stage)
 		if err != nil {
 			return stepResult{span: span}, err
 		}
+		returned := false
+		defer func() {
+			if !returned {
+				b.endPanickedStep(src, key, running)
+			}
+		}()
 		res, err := paseStepperOf(h).step(stage, payload)
+		returned = true
 		ends := res.outcome != stepAdvanced
 		span, over := b.sc.endPaseStep(running, res.session, ends, b.listPASESessions())
 		if !over {
@@ -79,6 +89,21 @@ func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) fu
 		}
 		return stepResult{}, errPairingAborted
 	}
+}
+
+// errPaseHandlerPanicked ends the span of a pairing whose handler panicked.
+var errPaseHandlerPanicked = errors.New("bridge: the PASE handler panicked")
+
+// endPanickedStep ends the pairing key, over src, whose handler panicked in
+// step: its slot is free, and it counts as one failed attempt.
+func (b *Bridge) endPanickedStep(src net.Addr, key HandshakeKey, step *paseStep) {
+	span, over := b.sc.endPaseStep(step, 0, true, b.listPASESessions())
+	if over {
+		return
+	}
+	b.recordFailedAttempt(span.context(b.runValues()), attemptPASEPairing)
+	span.end(errPaseHandlerPanicked)
+	b.releaseHandshake(src, key)
 }
 
 // pairingAborted ends the handling of a message of the pairing key, over

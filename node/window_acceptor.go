@@ -26,7 +26,10 @@ type windowPASE struct {
 // discriminator it is advertised under, and its QR payload and manual code
 // ([Node.WindowCodes]), encoded from its credentials at the open.
 type basicWindow struct {
-	host          *commissioningHost
+	host *commissioningHost
+	// generation names the window ([bridge.WindowState].Generation), set
+	// before the window is known.
+	generation    uint64
 	discriminator uint16
 	codes         pairingCodePair
 }
@@ -36,17 +39,28 @@ type basicWindow struct {
 func (p *windowPASE) Opened(generation uint64) {
 	p.PerExchangePaseProvider.Opened(generation)
 	if p.basic != nil {
-		p.basic.host.basic.Store(p)
+		p.basic.generation = generation
+		p.basic.host.basic.Store(p.basic)
 	}
 }
 
 // basicOf returns the basic window generation names, nil when that window is
 // none.
 func (h *commissioningHost) basicOf(generation uint64) *basicWindow {
-	if p := h.basic.Load(); p != nil && p.Window() == generation {
-		return p.basic
+	if b := h.basic.Load(); b != nil && b.generation == generation {
+		return b
 	}
 	return nil
+}
+
+// dropBasic forgets the basic window that is not open in st, the state a
+// transition left: its codes go with it, as its credentials went with its
+// acceptor.
+func (h *commissioningHost) dropBasic(st bridge.WindowState) {
+	b := h.basic.Load()
+	if b != nil && (b.generation < st.Generation || (b.generation == st.Generation && !st.Open)) {
+		h.basic.CompareAndSwap(b, nil)
+	}
 }
 
 // PaseAcceptor implements [bridge.PaseAcceptorSource]: PASE runs against the

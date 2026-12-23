@@ -5,6 +5,7 @@ package node
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
@@ -80,4 +81,35 @@ func (r *recordingSource) PaseAcceptor(opening bridge.WindowOpening) (bridge.Pas
 	a, err := r.PaseAcceptorSource.PaseAcceptor(opening)
 	r.last = a
 	return a, err
+}
+
+// TestClosedBasicWindowLeavesNoCredentials: what a basic window had of its own
+// goes with it, however it ends.
+func TestClosedBasicWindowLeavesNoCredentials(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(n *Node) error{
+		"closed":    func(n *Node) error { return n.CloseWindow(context.Background()) },
+		"restarted": func(n *Node) error { return n.OpenOwnWindow(context.Background(), 0) },
+		"replaced": func(n *Node) error {
+			return n.br.CommissioningWindow().OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+		},
+		"stopped": func(n *Node) error { return n.Stop(context.Background()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
+			if err := n.OpenBasicWindow(t.Context(), windowCreds(t)); err != nil {
+				t.Fatal(err)
+			}
+			if n.window.basic.Load() == nil {
+				t.Fatal("the open basic window is not known")
+			}
+			if err := end(n); err != nil {
+				t.Fatal(err)
+			}
+			if n.window.basic.Load() != nil {
+				t.Error("the ended window's credentials are kept")
+			}
+		})
+	}
 }

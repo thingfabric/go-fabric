@@ -62,7 +62,7 @@ type commissioningHost struct {
 	deviceType *commissionableDeviceType
 	// basic is the last [Node.OpenBasicWindow] window that opened, nil for
 	// none ([commissioningHost.basicOf]).
-	basic atomic.Pointer[windowPASE]
+	basic atomic.Pointer[basicWindow]
 	// observers lists the host's observers, Config.Observers first
 	// (Node.observerList); nil: none.
 	observers func() []Observers
@@ -139,7 +139,9 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
-	window.SetPaseAcceptorSource(h)
+	if err := window.SetPaseAcceptorSource(h); err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
+	}
 	// The facade's callback is the window's first: the window is not yet
 	// reachable by a host ([Node.Bridge] hands it out after New), so every
 	// host callback registers after it, runs after it and cannot remove it
@@ -147,6 +149,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	// transition left, not one a later transition may have moved.
 	window.OnTransition(func(state bridge.WindowState) {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
+		basicClosed := !state.Open && h.basicOf(state.Generation) != nil
 		h.settleRecord(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
@@ -154,7 +157,8 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 		if h.onWindow != nil {
 			h.onWindow(window, state)
 		}
-		if !state.Open && h.basicOf(state.Generation) != nil && ctx.Err() == nil {
+		h.dropBasic(state)
+		if basicClosed && ctx.Err() == nil {
 			// A basic window closed on a node without a fabric: the node's
 			// own window with the configured credentials comes back, as at
 			// start. After the observer saw the close, so the host sees
