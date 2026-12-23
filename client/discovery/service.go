@@ -193,7 +193,7 @@ type Service struct {
 	notified     bool
 	paramSig     string
 	reachable    bool
-	status       statusState
+	status       Status
 	closed       bool
 	// ended is closed by close: an AddressChanges stream ends on it.
 	ended chan struct{}
@@ -209,7 +209,8 @@ func NewService(names *Names, qname string) *Service {
 	if !names.turn(func() { s = newService(names, qname, true) }) {
 		ended := make(chan struct{})
 		close(ended)
-		return &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true, ended: ended}
+		s = &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true, ended: ended}
+		s.status.s = s
 	}
 	return s
 }
@@ -226,6 +227,7 @@ func newService(names *Names, qname string, resolves bool) *Service {
 		addresses: newOmap[netip.AddrPort, Address](),
 		ended:     make(chan struct{}),
 	}
+	s.status.s = s
 	s.name = names.get(qname)
 	s.nameObserver = &nameObserver{fn: s.onServiceChanged, resolution: resolves}
 	s.name.on(s.nameObserver)
@@ -288,15 +290,15 @@ func (s *Service) Reachable() bool {
 // IpServiceStatus.ts:36-41), and ends every [Service.AddressChanges]
 // stream, waiting for its goroutine. Idempotent.
 func (s *Service) Close() {
-	var resolving chan struct{}
+	var resolving *statusResolution
 	s.names.turn(func() {
 		s.close()
 		s.stopResolving()
-		resolving = s.status.resolving
+		resolving = s.status.running
 	})
 	if resolving != nil {
 		select {
-		case <-resolving:
+		case <-resolving.ended:
 		case <-s.names.done:
 		}
 	}
