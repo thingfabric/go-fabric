@@ -125,6 +125,8 @@ func TestJudge(t *testing.T) {
 	named, unnamed := measure(fileheader.Sources{fileheader.MatterJS: true}, sentence), measure(fileheader.Sources{}, sentence)
 	const x = "packages/x/src/X.ts"
 	hash := unnamed[0].hash()
+	note := slices.Clone(named)
+	note[0].file = "notes/n.md"
 	for _, tc := range []struct {
 		name   string
 		found  []run
@@ -137,6 +139,7 @@ func TestJudge(t *testing.T) {
 		{"exempt for another source", unnamed, []exemption{{"a.go", "connectedhomeip", x, hash}}, 2},
 		{"exempt for another source file", unnamed, []exemption{{"a.go", "matter.js", "packages/x/src/Y.ts", hash}}, 2},
 		{"exempt for other words", measure(fileheader.Sources{}, other), []exemption{{"a.go", "matter.js", x, hash}}, 2},
+		{"exemption in a note that names its source", note, []exemption{{"notes/n.md", "matter.js", x, hash}}, 0},
 		{"needless exemption", named, []exemption{{"a.go", "matter.js", x, hash}}, 1},
 	} {
 		if findings := judge(tc.found, tc.exempt, nil, func(*run) bool { return false }); len(findings) != tc.want {

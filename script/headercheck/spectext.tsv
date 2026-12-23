@@ -6052,7 +6052,7 @@ script/headercheck/chip.tsv	7327e327ecb6	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
 script/headercheck/decided.tsv	2a6b10cf35dd	0
-script/headercheck/exempt.tsv	6ecbbef3fb89	0
+script/headercheck/exempt.tsv	3469971f7ca3	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0
 script/headercheck/fileheader/comments.go	f2b00d673e6b	0
@@ -6068,14 +6068,14 @@ script/headercheck/fileheader/select.go	93276f4211a5	0
 script/headercheck/fileheader/statements.go	fd3ccf74eb8c	0
 script/headercheck/fileheader/wording.go	851ad8f9b55a	0
 script/headercheck/fileheader/works.go	302a8a057097	0
-script/headercheck/headercheck_test.go	849a297e9a3f	0
+script/headercheck/headercheck_test.go	03c1750b8d6b	0
 script/headercheck/judging.tsv	13d769ea84c2	0
 script/headercheck/kept.tsv	d100b6fbabaf	0
 script/headercheck/ledger.go	312cfe31dc39	0
 script/headercheck/ledger_test.go	4ede1a7e2a5a	0
 script/headercheck/licences.tsv	a6c9d9bc130e	0
 script/headercheck/main.go	983b09a4987a	0
-script/headercheck/overlap.go	4b3fe92c696b	0
+script/headercheck/overlap.go	1e045620adee	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
