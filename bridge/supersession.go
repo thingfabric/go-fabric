@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/aclsubject"
 )
 
 // SessionSuperseded tells the bridge that secure session newerID, just
@@ -39,12 +40,10 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 	if olderID == newerID {
 		return
 	}
-	// The manager moves first, then the routes of the subscriptions it
-	// moved. A route stored meanwhile — the capture after a Subscribe or a
-	// Restore — is re-pointed by whichever of this loop and
-	// [Bridge.followMovedSession] runs after it: both take updateMu
-	// after the manager's move. The manager's change hook fires outside
-	// the bridge's locks.
+	// The manager moves first, then the reports of the subscriptions it moved
+	// follow to the session each is on by then, which a further supersession
+	// may have changed. The manager's change hook fires outside the bridge's
+	// locks.
 	m := b.subscriptionManagerLocked()
 	if m == nil {
 		return
@@ -63,13 +62,11 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 		return
 	}
 	var moved int
-	b.reports.withUpdateLock(func() {
-		for _, subID := range ids {
-			if b.followMovedSessionLocked(m, subID) {
-				moved++
-			}
+	for _, subID := range ids {
+		if sub, err := m.Get(subID); err == nil && reportStateOf(sub).follow(sub) {
+			moved++
 		}
-	})
+	}
 	if moved > 0 && b.logger != nil {
 		b.logger.Debug("matter.subscribe.session_superseded",
 			slog.Int("from_session_id", int(olderID)),
@@ -97,18 +94,20 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 	return ok
 }
 
-// supersedingSubjectMatches reports whether newerID's fabric and subject
-// node are those of every subscription on olderID. The session registry
-// established newerID as a session of the same subject, but the hook names
-// both by id outside its lock: an id freed and allocated again in between
-// would name another subject's session, and nothing moves onto it.
+// supersedingSubjectMatches reports whether newerID's fabric, subject
+// node and CASE Authenticated Tags are those of every subscription on olderID.
+// The session registry established newerID as a session of the same subject,
+// but the hook names both by id outside its lock: an id freed and allocated
+// again in between would name another subject's session, and nothing moves onto
+// it.
 //
 // A newerID the session lookup still holds is judged on one read of its
 // descriptor ([SessionDescriptorResolver]): it takes nothing when it is a
 // PASE session, is not a CASE session either, has no fabric in 1..254, or
 // names subject node 0 — matter.js supersedes only with a CASE session of
 // the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
-// at effbe2151: !newer.isPase && newer.peerIs(older.peerAddress)), and a
+// at effbe2151: !newer.isPase && newer.peerIs(older.peerAddress) &&
+// hasEqualCats(newer, older)), and a
 // PASE session the node facade adopted onto a fabric keeps peer node 0.
 // Only a newerID the lookup no longer holds passes (what moves onto it is
 // closed by [Bridge.SessionSuperseded]); one it holds but does not
@@ -136,13 +135,17 @@ func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, new
 		b.logSupersessionRefused(olderID, newerID, "no_subject")
 		return false
 	}
-	for _, info := range m.Snapshot() {
-		if info.SessionID == olderID && (info.FabricIndex != fabricIndex || info.PeerNodeID != nodeID) {
+	for sub := range m.All() {
+		if sub.CurrentSessionID() != olderID {
+			continue
+		}
+		target, live := reportStateOf(sub).live()
+		if sub.FabricIndex != fabricIndex || sub.PeerNodeID != nodeID || live && !aclsubject.SameCATs(target.subject.CATs, d.PeerCATs) {
 			if b.logger != nil {
 				b.logger.Warn("matter.subscribe.session_superseded.subject_mismatch",
 					slog.Int("from_session_id", int(olderID)),
 					slog.Int("to_session_id", int(newerID)),
-					slog.Int("subscription_id", int(info.ID)))
+					slog.Int("subscription_id", int(sub.ID)))
 			}
 			return false
 		}
@@ -161,8 +164,9 @@ func (b *Bridge) logSupersessionRefused(olderID, newerID datatype.SessionID, rea
 	}
 }
 
-// supersededTarget is target re-pointed at newerID. The subject — fabric,
-// node id, CATs — is the same on newerID by the supersession rule, and the
+// supersededTarget is target re-pointed at newerID. The subscriber — fabric,
+// node id, CATs — is the same on newerID by the supersession rule
+// ([Bridge.supersedingSubjectMatches]), and the
 // address is read per session at every send ([Bridge.currentPeerAddr]);
 // the fallback address becomes newerID's. Either session may be one another
 // stack of the node keeps ([Bridge.routeOnSession]). The DestNodeID echo
@@ -173,42 +177,6 @@ func (b *Bridge) supersededTarget(target subTarget, newerID datatype.SessionID) 
 	target.src = b.routeOnSession(newerID, target.src)
 	target.sessionID = newerID
 	return target
-}
-
-// followMovedSession re-points subID's route at the session the
-// subscription reports on when it moved there before the route was stored
-// — a supersession between the manager's Subscribe or Restore and the
-// route's capture.
-func (b *Bridge) followMovedSession(m *subscription.Manager, subID uint32) {
-	if m == nil {
-		return
-	}
-	b.reports.withUpdateLock(func() { b.followMovedSessionLocked(m, subID) })
-}
-
-// followMovedSessionLocked re-points subID's route at the session the
-// subscription reports on in m, when it differs, and starts the count of
-// failed updates again; it reports whether it did. The caller holds
-// updateMu.
-func (b *Bridge) followMovedSessionLocked(m *subscription.Manager, subID uint32) bool {
-	sub, err := m.Get(subID)
-	if err != nil {
-		return false
-	}
-	raw, ok := b.reports.loadTarget(subID)
-	if !ok {
-		return false
-	}
-	target, ok := raw.(subTarget)
-	current := sub.CurrentSessionID()
-	if !ok || current == target.sessionID {
-		return false
-	}
-	b.reports.storeTarget(subID, b.supersededTarget(target, current))
-	// Failures on the former session say nothing about the new one
-	// (matter.js ServerSubscription.ts:830-831 at effbe2151).
-	b.reports.clearSendErrorsLocked(subID)
-	return true
 }
 
 // requeueLeftSession owes what a report carried again after it failed on
@@ -225,19 +193,4 @@ func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedRe
 			slog.Any("err", err))
 	}
 	owed.requeueAborted(sub)
-}
-
-// leftSession reports whether subID's route has moved off sessionID, the
-// session one of its reports went out on, since that report was sent: a
-// failure there says nothing about the session the subscription reports
-// on now. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:569-577 at effbe2151
-// (sentOn !== this.session).
-func (b *Bridge) leftSession(subID uint32, sessionID datatype.SessionID) bool {
-	raw, ok := b.reports.loadTarget(subID)
-	if !ok {
-		return false
-	}
-	target, ok := raw.(subTarget)
-	return ok && target.sessionID != sessionID
 }

@@ -66,11 +66,6 @@ type nodeSpec struct {
 	// owner is the registry that builds the node, nil only for a node a
 	// test builds on its own.
 	owner *Registry
-	// observe, a test seam (nil in production), registers observers on
-	// the node before it loads its stored image, so a test sees the
-	// events of the load (ClientStructure.ts:183-232), which no
-	// registration made after the build can.
-	observe func(*Node)
 	// maxImageBytes is the node's image quota
 	// ([RegistryConfig].MaxImageBytesPerNode); zero or less is
 	// [DefaultMaxImageBytesPerNode].

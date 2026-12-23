@@ -429,15 +429,10 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 // the endpoint; a failure is logged.
 func (s *structure) eraseStored(ep datatype.EndpointNumber, clusters []datatype.ClusterID, whole bool) {
 	if whole {
-		if err := s.p.store.EraseEndpoint(s.p.storeIO(), s.p.nodeID, ep); err != nil {
-			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Any("err", err))
-		}
+		s.p.eraseEndpoint(ep)
 		return
 	}
 	for _, id := range clusters {
-		if err := s.p.store.EraseCluster(s.p.storeIO(), s.p.nodeID, ep, id); err != nil {
-			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)),
-				slog.Uint64("cluster", uint64(id)), slog.Any("err", err))
-		}
+		s.p.eraseCluster(ep, id)
 	}
 }

@@ -53,7 +53,7 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
 	var seen []uint16
 	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
-	if _, err := m.Restore(samplePeerSubscription(), 0x4242); err != nil {
+	if _, err := m.Restore(samplePeerSubscription(), 0x4242, nil); err != nil {
 		t.Fatal(err)
 	}
 	if want := []uint16{0x4242}; !slices.Equal(seen, want) {

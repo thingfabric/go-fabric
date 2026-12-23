@@ -137,7 +137,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 382,
+    "line": 376,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -787,7 +787,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 476,
+    "line": 477,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -796,7 +796,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 67,
+    "line": 69,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -806,7 +806,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 256,
+    "line": 265,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -816,7 +816,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 498,
+    "line": 528,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -825,7 +825,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 522,
+    "line": 552,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",

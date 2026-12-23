@@ -146,8 +146,8 @@ func run(ctx context.Context, dbPath, code string, edit func(*controller.Config)
 	}
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 	if code != "" {
-		noSubscribe := false // this program exits; a resident host keeps the default subscription
-		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: &noSubscribe})
+		// This program exits; a resident host keeps the default subscription.
+		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
 		if err != nil {
 			return err
 		}
@@ -283,7 +283,8 @@ file controls every node paired to it.
 
 `Controller.Pair(ctx, code, controller.PairOptions{})` runs the four steps
 below. Its `OnAttestationFailure` rejects unless you set it, and
-`AutoSubscribe` overrides the registry's default subscription. With a
+`AutoSubscribe: client.AutoSubscribeOff` leaves the node without the
+default subscription. With a
 context without a deadline the search for the device ends after
 `controller.DefaultPairTimeout` (three minutes, matter.js's discovery
 default) with `ErrNoDevice`; the
@@ -327,7 +328,7 @@ so a host can refuse the passcode before it searches for the device.
 
 - `NodeID`: 0 draws a random operational node id that no peer of the
   fabric has.
-- `AutoSubscribe`: nil or true keeps the node live through one sustained
+- `AutoSubscribe`: unless it is `AutoSubscribeOff` the node is kept live through one sustained
   wildcard subscription. The quickstart turns it off because it exits.
   It is the default subscription, narrowed by `DefaultSubscription`
   (`client.SubscribeOptions`); `Node.Subscribe` is a custom one beside it
@@ -430,6 +431,17 @@ A commission or decommission already running for that node is
 to the node and then deletes it. If the node refused the removal, or the
 removal was not confirmed, `Decommission` returns that error and keeps the
 node.
+
+The removal is noted in the store before the node is told. When the store
+refuses the note, `Decommission` returns `client.ErrNotPersisted` and the
+node is not told. A host that stops before the outcome is stored finds the
+node again at its next start with `Node.DecommissionUnfinished()`: still
+commissioned, with its address, but not started. Ask for such nodes once
+after start with `Registry.UnfinishedDecommissions()` and decide:
+
+- `Registry.Decommission` asks the node again,
+- `Registry.Forget` drops a node you know to be off the fabric,
+- `Registry.KeepCommissioned` takes the removal back; then start the node.
 
 `Registry.UpdateOperationalCertificate` gives a commissioned node a new
 operational key pair and the certificate (NOC) for it, as matter.js's

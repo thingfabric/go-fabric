@@ -182,6 +182,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		return ErrRequiredPortFixed
 	}
 	b.subManager = m
+	b.reports.attach(m)
 	started, run := b.started, b.runGen
 	b.mu.Unlock()
 	// The host's value listeners are rewired onto m only while a run is
@@ -203,37 +204,6 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		}
 	}
 	if m != nil {
-		// The manager owns subscription lifetime; the bridge owns the
-		// routing state keyed by subscription ID. Without this hook the
-		// routing entry outlives every cleanly-closed subscription —
-		// re-subscribe, endpoint removal, fabric teardown and session
-		// reap all terminate subscriptions the bridge never hears about.
-		m.SetOnSubscriptionClosed(func(subID uint32) {
-			b.signalSubscription(pairsignal.SubscriptionClosed, subID, "", 0)
-			b.releaseSubscriptionRouting(subID)
-			b.recordSubscriptionsActive(b.runValues(), m)
-		})
-		// A terminated subscription is forgotten; one closed with its
-		// session stays recorded for re-establishment after a restart
-		// (matter.js SubscriptionsServer.#subscriptionCancelled). It
-		// also starts its fabric's "reconnect" broadcast so the
-		// controller finds the bridge again: matter.js
-		// packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179 at
-		// effbe2151 (subscriptionsChanged: operational, isTerminated and a
-		// fabric → #advertiseFabric(session.fabric, "reconnect"), whose
-		// Advertiser.advertise starts the fabric's advertisement,
-		// Advertiser.ts:32-43, without resetting a running schedule,
-		// Advertisement.ts:78-91). The session-teardown path carries it,
-		// so a stopping bridge starts nothing; a fabric being removed
-		// has no announced service left and starts nothing either.
-		m.SetOnSubscriptionTerminated(func(subID uint32, fabricIndex datatype.FabricIndex) {
-			b.signalSubscription(pairsignal.SubscriptionClosed, subID, "terminated", 0)
-			b.forgetPersistedSubscription(subID)
-			if b.reports.terminatingQuietly(subID) {
-				return
-			}
-			b.triggerSessionReannounce(fabricIndex)
-		})
 		// A subscription owes events as a number; its report reads
 		// them from the bridge's log (matter.js ServerSubscription.ts
 		// :541-542 reads the occurrence store at send time).
@@ -250,18 +220,16 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 // changes due with them ([Bridge.reportEventsWith]), anything else
 // as an attribute report, empty for a keep-alive
 // ([Bridge.reportSubscription]). It sends a pass whose data is all filtered
-// for the subscriber empty and counts it (owner decision 169), so its
-// outcome is always [subscription.Sent].
+// for the subscriber empty (owner decision 169).
 //
 // With a tracer the report is a span of its own
 // ([Bridge.sendSubscriptionReportTraced]).
-func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
 	if b.obs.tracer.Load() != nil {
 		b.sendSubscriptionReportTraced(ctx, sub, r)
-		return subscription.Sent
+		return
 	}
 	b.dispatchSubscriptionReport(b.withoutIMTrace(ctx), sub, r)
-	return subscription.Sent
 }
 
 // dispatchSubscriptionReport sends r by its kind
@@ -275,19 +243,6 @@ func (b *Bridge) dispatchSubscriptionReport(ctx context.Context, sub *subscripti
 	default:
 		b.reportSubscription(ctx, sub, r.Paths)
 	}
-}
-
-// releaseSubscriptionRouting drops every bridge-side table entry that
-// belongs to subID. Called by the subscription manager's close
-// observer, so it must not take b.mu (the manager can close a
-// subscription from within a bridge call).
-func (b *Bridge) releaseSubscriptionRouting(subID uint32) {
-	b.closePrimingAbort(subID)
-	b.reports.dropTarget(subID)
-	b.resetFailedUpdates(subID)
-	b.reports.dropAccess(subID)
-	b.forgetReportExchange(subID)
-	b.reports.dropCountersOf(subID)
 }
 
 // currentPeerAddr returns the last authenticated source address seen on
@@ -442,7 +397,7 @@ func (b *Bridge) subscribeWith(
 	// (InteractionServer.ts:657-672); the re-establishment after a restart
 	// (subscription_reestablish.go) already admits first.
 	var stamp im.ReportData
-	subID, regErr := b.registerSubscription(src, requestHdr, proto, req, subSubject, &stamp)
+	sub, regErr := b.registerSubscription(src, requestHdr, req, subSubject, &stamp)
 	if errors.Is(regErr, subscription.ErrFabricQuotaExceeded) {
 		// The fabric holds its quota. connectedhomeip's rule: the access
 		// check first — a request whose paths the subject may read none of
@@ -457,7 +412,7 @@ func (b *Bridge) subscribeWith(
 			return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "no_match")
 		}
 		stamp = im.ReportData{}
-		subID, regErr = b.registerSubscriptionAt(src, requestHdr, proto, req, subSubject, &stamp, true)
+		sub, regErr = b.registerSubscriptionAt(src, requestHdr, req, subSubject, &stamp, true)
 	}
 	if regErr != nil {
 		// The manager refused the subscription (per-fabric quota, cadence
@@ -466,6 +421,10 @@ func (b *Bridge) subscribeWith(
 		// a subscription exists, and it would then wait forever for
 		// reports the bridge never sends.
 		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "manager", subscribeRejectStatus(regErr))
+	}
+	var subID uint32 // 0 without a manager
+	if sub != nil {
+		subID = sub.ID
 	}
 	// No path leaves the subscription priming: unless its
 	// SubscribeResponse went out, it is closed on the way out — a panic
@@ -509,10 +468,8 @@ func (b *Bridge) subscribeWith(
 	// which arrives on this session: hand its turn on. The wait ends with
 	// the subscription too — a KeepSubscriptions=false request that
 	// replaces it, its session's close.
-	abort := b.primingAbort(subID)
-	defer b.forgetPrimingAbort(subID, abort)
 	sessionturn.Leave(ctx)
-	if err := b.streamPrimingChunks(ctx, abort, src, requestHdr, proto, subID, chunker); err != nil {
+	if err := b.streamPrimingChunks(ctx, subscriptionEnded(sub), src, requestHdr, proto, subID, chunker); err != nil {
 		b.abandonPrimingSubscription(subID)
 		return err
 	}

@@ -47,7 +47,7 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		})
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 
-		target := subTarget{src: peerConn.LocalAddr(), exchangeID: 7, sessionID: sessionID, peerInitiator: true, flush: true}
+		target := reportSend{subTarget: subTarget{src: peerConn.LocalAddr(), sessionID: sessionID}, exchangeID: 7, flush: true}
 		report := im.ReportData{
 			HasSubscription: true,
 			SubscriptionID:  0x99,
@@ -66,11 +66,6 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		}
 		if n := b.outboundReliable.Pending(); n != 0 {
 			t.Fatalf("the tracker holds %d entries after a flushed report, want 0", n)
-		}
-		owned := 0
-		b.reports.counterOwnerMap().Range(func(any, any) bool { owned++; return true })
-		if owned != 0 {
-			t.Fatalf("%d counter→subscription entries after a flushed report, want 0", owned)
 		}
 
 		if err := peerConn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {

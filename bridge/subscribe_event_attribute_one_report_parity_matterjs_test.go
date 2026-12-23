@@ -121,10 +121,10 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.reports.targetMap().Store(sub.ID, subTarget{
+		b.plantTarget(sub.ID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		t0 := time.Now()
 		sub.TouchLastReport(t0)

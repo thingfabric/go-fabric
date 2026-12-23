@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -254,20 +253,18 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 		}
 
 		const subID uint32 = 8181
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          12,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
+			b.reportSubscription(context.Background(), b.subscriptionByID(subID), paths)
 		}()
 		counts, moreFlags := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
 		<-done
@@ -303,14 +300,12 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		const subID uint32 = 8282
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          13,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		events := make([]im.EventReport, 0, 120)
@@ -330,14 +325,14 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, events, noDuePaths)
+			b.reportEventsWith(context.Background(), b.subscriptionByID(subID), events, noDuePaths)
 		}()
 		counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
 		<-done
 		if len(counts) < 2 {
 			t.Fatalf("peer received %d ReportData datagram(s) for %d events; want >=2 chunks", len(counts), len(events))
 		}
-		if _, ok := b.reports.targetMap().Load(subID); !ok {
+		if _, ok := b.plantedTarget(subID); !ok {
 			t.Error("subTarget was deleted; a chunked event report must not be treated as a send failure")
 		}
 	})
@@ -364,15 +359,15 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 			}
 		}
 		const subID uint32 = 8383
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
+			b.reportSubscription(context.Background(), b.subscriptionByID(subID), paths)
 		}()
 		// No answers: exactly one chunk may arrive before the bridge gives up.
 		counts, more := drainReportDataChunks(t, peerConn, peerSess)
@@ -407,16 +402,16 @@ func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 			}
 		}
 		const subID uint32 = 8484
-		b.reports.targetMap().Store(subID, subTarget{
+		b.plantTarget(subID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 15, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		var acks []uint32
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
+			b.reportSubscription(context.Background(), b.subscriptionByID(subID), paths)
 		}()
 		counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, &acks})
 		<-done

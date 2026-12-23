@@ -2009,13 +2009,6 @@
     "windows": "cee0289a"
    },
    {
-    "hash": "20e48e8649c2ca8a",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/icd/IcdClient.ts",
-    "windows": "20e48e86"
-   },
-   {
     "hash": "4f2d64886e85b614",
     "words": 7,
     "source": "matter.js",
@@ -2191,15 +2184,6 @@
     "source": "matter.js",
     "file": "packages/node/src/node/ClientNodeLifecycle.ts",
     "windows": "9bef7936"
-   }
-  ],
-  "controller/client/node.go": [
-   {
-    "hash": "9025b262663d5cd0",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "windows": "9025b262"
    }
   ],
   "controller/client/observers.go": [
