@@ -317,7 +317,7 @@ const testparityPlannedRatchet = 2
 // cases ported on the update manager and the controller, one left:
 // 189 ported, 793 missing.
 const (
-	testparityPortedRatchet  = 189
+	testparityPortedRatchet  = 190
 	testparityMissingRatchet = 792
 )
 
