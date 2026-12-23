@@ -305,6 +305,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/onoff`: the OnTime and OffWaitTime countdowns follow the clock: a tick that runs late takes off the tenths that have passed, and the next is due where it would have been. The delays of 300 ticks added up before, so on a busy machine a countdown of 30 seconds ended a second or more late.
 - `store`: `Store.AddFabric` fails, and stores nothing, when it cannot read the stored indices or advance the counter that keeps a freed fabric index from being handed out again at once; before, it stored the fabric and dropped the error.
 - `ble/esphome`: the log event `ble.esphome.sightings_shed` states how many sightings went as `count`; it stated how many stayed.
 - `thread/otbr`: `BorderRouter.RevertActiveDataset` and the clear of the active dataset end well at an ot-br-posix build that answers `DELETE /node/dataset/active` with 404 (built from 2025-06 to 2026-08), as they did at one that answers 405; before, they failed and the revert stayed owed.

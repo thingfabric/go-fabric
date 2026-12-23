@@ -3095,8 +3095,19 @@ matter.js runs the two countdowns on `Time.getPeriodicTimer` (100 ms,
 `OnOffServer.ts:228-255`, `:256-326`). `cluster/onoff` arms one
 `Clock.AfterFunc` per tick with a generation counter that drops a stale
 callback, so a test advances a hand clock deterministically and `race` has
-no timer goroutine to find. Mechanics only: the tick, the 0xFFFF hold and
-the end-of-countdown transitions are matter.js's, cited by line.
+no timer goroutine to find. The tick, the 0xFFFF hold and the
+end-of-countdown transitions are matter.js's, cited by line.
+
+A countdown follows the clock, not the number of its ticks. matter.js takes one
+tenth off (`#timedOnTick`, `OnOffServer.ts:240-254`; `#delayedOffTick`,
+`OnOffServer.ts:311-323`) at every fire of a `setInterval` (`StandardTimer.start`,
+`packages/general/src/time/StandardTime.ts:128` at `effbe2151`), so ticks that
+fire late make its countdown longer. Here the ticks are due every 100 ms from the
+start, and one that is late by whole periods takes them off at once: TC-OO-2.3
+reads OffWaitTime 0 half a second after a countdown of 30 s. With ticks that are
+less than a period late every value is taken and reported as there. A value a
+command or a write sets counts from then. Pinned by
+`cluster/onoff:TestCountdownsFollowTheClock`, `TestCountdownAfterAStall`.
 
 ### BD-Daemon-GlobalSceneControlTrue — the daemon's lights start with GlobalSceneControl true
 
