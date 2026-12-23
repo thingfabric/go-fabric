@@ -14,6 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- Reference daemon: `--th-observe` logs the fields of the OperationalCredentials and GeneralCommissioning commands it receives and of its answers, for a certification case whose test harness reads them; test material, off by default. The endpoint of `--otbr` serves NetworkCommissioning with the Thread feature over the same border router and lists the Secondary Network Interface device type.
 - `icd`: `Counter.Reserve(n)` takes the next n values of the Check-In counter at once and leaves storing it to the caller.
 - `secure/mattercert`: `KeyUsageDigitalSignature`, and `DistinguishedName.Has`, `NodeID`, `FabricID`, `RCACID`, `ICACID` and `CASEAuthTags` over the attributes `DNNodeID` to `DNVVSID`.
 - `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeRequest` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: the requests on a session another stack of the node keeps are served by the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
