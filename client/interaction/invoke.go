@@ -28,9 +28,10 @@ type InvokeOptions struct {
 	ExpectedProcessingTime time.Duration
 	// ExtendedFailSafeTimeout is useExtendedFailSafeMessageResponseTimeout:
 	// without an ExpectedProcessingTime the command's processing time is
-	// [DefaultMinimumResponseTimeoutWithFailsafe] (:538-546).
+	// [DefaultMinimumResponseTimeoutWithFailsafe]
+	// (ClientInteraction.ts:538-546 at effbe2151).
 	ExtendedFailSafeTimeout bool
-	// Timed sends a TimedRequest first (:510-512) and marks the invoke as
+	// Timed sends a TimedRequest first (ClientInteraction.ts:510-512) and marks the invoke as
 	// timed. A command [schema.IsTimedInvoke] names is timed without it
 	// (Invoke.ts:140-143).
 	Timed bool
@@ -75,8 +76,8 @@ type InvokeOptions struct {
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:215-217).
 	InteractionModelRevision uint8
-	// DelayReportData asks the peer to hold off the next Report Data of the
-	// subscriptions on the endpoints the commands target — matter.js
+	// DelayReportData asks the peer to report late what the commands change
+	// to those who subscribed to their endpoints — matter.js
 	// Invoke.Definition.delayReportData (Invoke.ts:192-195), written under
 	// the InvokeRequest's tag 3; nil sends none. A command that carries one
 	// goes on its own (ClientInteraction.ts:222). matter.js refuses it
@@ -148,11 +149,12 @@ type Result struct {
 // effbe2151:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
-//     StatusResponse (:510-512, InteractionMessenger.ts:1553-1565);
+//     StatusResponse (ClientInteraction.ts:510-512,
+//     InteractionMessenger.ts:1553-1565);
 //   - the single command goes without a commandRef (ClientInteraction.ts:529-536);
 //   - the processing time is ExpectedProcessingTime, else 30 s with the
-//     extended failsafe timeout, else the exchange's default (:538-546),
-//     for the send's final wait and the wait for the response;
+//     extended failsafe timeout, else the exchange's default
+//     (ClientInteraction.ts:538-546), for the send's final wait and the wait for the response;
 //   - a chunked InvokeResponse is acknowledged with a StatusResponse
 //     Success after every chunk with more to come and its entries are
 //     accumulated (InteractionMessenger.ts:1293-1320);
@@ -225,8 +227,8 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 // stay as they were.
 //
 // Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:726-729
-// at effbe2151: "Copy instead of mutating the caller-owned request") with
-// inferLargeMessage (:130-146), which probes each command's schema for
+// at effbe2151, which copies the request too) with inferLargeMessage
+// (ClientInteraction.ts:130-146), which probes each command's schema for
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
 // path the snapshot does not model (a custom cluster) infers nothing.

@@ -133,8 +133,8 @@ func TestSubscribe(t *testing.T) {
 // of a 10 s processing time (PeerSubscription.ts:43-45,
 // ClientInteraction.ts:1127); a subscription past it closes
 // (ClientSubscriptions.ts:224-277, PeerSubscription.ts:47-58); CloseForPeer
-// closes the peer's subscriptions (:160-171); Close closes everything
-// (:197-219).
+// closes the peer's subscriptions (ClientSubscriptions.ts:160-171 at
+// effbe2151); Close closes everything (ClientSubscriptions.ts:200-222).
 func TestSubscriptionLiveness(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

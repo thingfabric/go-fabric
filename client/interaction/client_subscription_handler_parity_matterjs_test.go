@@ -221,8 +221,8 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			}
 		})
 	})
-	// :177-184: the wait for the next chunk fails for another reason — here
-	// the peer answers with a StatusResponse Failure in place of the chunk —
+	// ClientSubscriptionHandlerTest.ts:177-184: the wait for the next chunk fails for another reason — here
+	// the peer answers with the status Failure in place of the chunk —
 	// so no interruption is recorded, the subscription is kept and the error
 	// surfaces.
 	t.Run("keeps a subscription when waiting for the next chunk fails for another reason", func(t *testing.T) {
@@ -241,7 +241,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			sub.Close()
 		})
 	})
-	// :186-197: the next chunk goes missing while the registry shuts down —
+	// ClientSubscriptionHandlerTest.ts:186-197: the next chunk goes missing while the registry shuts down —
 	// the interruption is recorded but not handed over, the subscription is
 	// kept. matter.js blocks the handler while it waits and then lets the
 	// wait fail with PeerMessageMissingError; a Go shutdown would end the

@@ -210,8 +210,8 @@ func TestExchangeManagerU6ExchangeLimit(t *testing.T) {
 }
 
 // emWrapped is wrappedCounter (ExchangeManagerTest.ts:1455-1480): three
-// unsecured sessions; one exchange open on the first, 0xFFFF on the
-// second, so the only id free on the second is the one open on the first.
+// unsecured sessions, one exchange open on the first. The second has every
+// other id in use, so an exchange there can only take the first's.
 func emWrapped(t *testing.T) (m *Manager, second, third *Session, open *Exchange) {
 	t.Helper()
 	m, _, _ = newTestManager(t, Config{})
@@ -244,8 +244,8 @@ func TestExchangeManagerU6ExchangeIDs(t *testing.T) {
 		if err != nil || onThird.ID() != open.ID() {
 			t.Fatalf("on the third session: %v, %v; want id %d", onThird, err, open.ID())
 		}
-		// The counter is one past the only id free on the second session,
-		// so that id is tried last of 65536.
+		// The search starts right behind the free id and goes through all
+		// 65536 before it is back at it.
 		last, err := m.Initiate(second, mrp.SecureChannelProtocolID, Options{})
 		if err != nil || last.ID() != open.ID() {
 			t.Fatalf("on the second session: %v, %v; want id %d", last, err, open.ID())
@@ -270,8 +270,8 @@ func TestExchangeManagerU6ExchangeIDs(t *testing.T) {
 }
 
 // emKeepingHandler is keepingHandler (ExchangeManagerTest.ts:1396-1414):
-// it keeps every new exchange open and counts the messages it reads, the
-// first included, until the exchange closes.
+// a handler that reads its exchange until it closes, and delivered, the
+// number of messages each read after the one that opened it.
 func emKeepingHandler() (h ProtocolHandler, delivered func() []int) {
 	var mu sync.Mutex
 	var order []*Exchange
@@ -535,8 +535,7 @@ func TestExchangeManagerU6Delivery(t *testing.T) {
 					t.Errorf("exchange %d closed, want only the first", i+1)
 				}
 			}
-			// A peer can cause the eviction repeatedly, so it logs at debug
-			// only.
+			// One record, at debug: a peer decides how often it is written.
 			if n := rec.count("matter.controller.exchange_evicted"); n != 1 {
 				t.Errorf("%d eviction lines, want one", n)
 			}

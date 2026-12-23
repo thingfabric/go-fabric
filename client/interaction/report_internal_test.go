@@ -213,11 +213,11 @@ func TestEncodeFitting(t *testing.T) {
 	}
 }
 
-// TestSetActiveAnnouncesGoingLiveAgain (W4-ctlim-10): going live
-// announces even when already live, so a re-established subscription
-// (a mode-flip recreate keeps it live) is announced again; going not
-// live announces a change only. Mirrors matter.js
-// SustainedSubscription.ts:395-419 (#setLive).
+// TestSetActiveAnnouncesGoingLiveAgain (W4-ctlim-10): every call with true
+// reaches ActiveChanged, the second as well as the first — a subscription
+// made anew after a mode flip was live all the time; a call with false does
+// only after one with true. Mirrors matter.js
+// SustainedSubscription.ts:403-447 (#setLive) at effbe2151.
 func TestSetActiveAnnouncesGoingLiveAgain(t *testing.T) {
 	t.Parallel()
 	var got []bool
