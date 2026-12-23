@@ -147,7 +147,7 @@ func TestFallbackRetiredAfterStabilization(t *testing.T) {
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			ok := c.candidates.attempts.Has(attemptKey{ap: addressOf(udpAddr(addr9)).AddrPort()})
-			return !ok && c.fallback == nil
+			return !ok && c.candidates.fallback() == nil
 		})
 	})
 }
@@ -189,7 +189,7 @@ func TestOperationalAddressStaysAsFallback(t *testing.T) {
 			c := process(p)
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			return c.fallback != nil && c.candidates.attempts.Len() == 1
+			return c.candidates.fallback() != nil && c.candidates.attempts.Len() == 1
 		})
 		// The attempt is the same exchange: it retransmits on.
 		h.clock.Advance(5 * time.Second)
@@ -444,7 +444,7 @@ func TestDiscoverKick(t *testing.T) {
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			x = currentExchange(c)
-			return x != nil && c.fallback != nil
+			return x != nil && c.candidates.fallback() != nil
 		})
 		for x.RetransmissionRestartSaving() < time.Minute {
 			h.clock.Advance(5 * time.Second)
@@ -455,7 +455,7 @@ func TestDiscoverKick(t *testing.T) {
 			t.Fatal("discovery of the fallback did not restart the exchange")
 		}
 		c.mu.Lock()
-		fb := c.fallback
+		fb := c.candidates.fallback()
 		c.mu.Unlock()
 		if fb != nil {
 			t.Fatal("the discovered fallback is still marked as fallback")

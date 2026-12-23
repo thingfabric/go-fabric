@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
@@ -133,19 +132,13 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		return nil
 	}
 	reportNumber := sub.nextReportNumber()
-	sub.mu.Lock()
-	sub.isReading = true
-	sub.mu.Unlock()
+	r.startReading(sub)
 	defer func() {
 		raw = err
 		if err != nil && (m.reportInterruption == reportChunkUnacknowledged || m.reportInterruption == reportChunkMissing) {
 			err = nil
 		}
-		sub.mu.Lock()
-		sub.isReading = false
-		sub.timeoutAt = time.Time{}
-		sub.mu.Unlock()
-		r.resetTimer()
+		r.endReading(sub)
 		if interruption := m.reportInterruption; interruption != "" {
 			if r.isBlocked() {
 				r.log.DebugContext(ctx, "matter.controller.interaction.report_interrupted_during_shutdown",

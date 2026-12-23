@@ -54,7 +54,7 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 		t.Fatal(err)
 	}
 	margin, _ := exchange.MarginFor(&pr.Networks().ForPeer(pr).Margins, im.InteractionModelProtocolID)
-	pad := exchange.Pad{Additional: max(own.AdditionalMrpDelay, margin)}
+	pad := exchange.Pad{Additional: max(own.Margins.Messaging, margin)}
 	iv := exchange.IntervalsOf(s.Parameters())
 	var budget time.Duration
 	for i := range exchange.MaxTransmissions {

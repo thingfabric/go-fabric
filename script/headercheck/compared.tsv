@@ -88,7 +88,8 @@ client/interaction/server.go	matter.js	packages/node/src/node/server/Interaction
 client/interaction/server.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	358-478, 362-438, 414-428	mirrors behaviour	the order and the outcomes of the steps
 client/interaction/subscribe.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	1024-1069, 1071-1146	portion	the statements of the lines
 client/interaction/subscribe.go	matter.js	packages/protocol/src/action/request/Subscribe.ts	46-60	mirrors behaviour	the order and the outcomes of the steps
-client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171, 227-280	portion	the statements of the lines
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171	portion	the statements of the lines
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	227-280	mirrors behaviour	when a subscription times out
 client/interaction/sustained.go	matter.js	packages/general/src/net/RetrySchedule.ts	44-58	portion	the statements of the lines
 client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	116-337, 120-121, 141-158, 160-200, 204-224, 225-229, 301-312, 339-364, 369-377, 379-384, 449-452, 459-508, 515-532, 539-551, 614-630	portion	the statements of the lines
 client/interaction/write.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	1344-1407	portion	the statements of the lines

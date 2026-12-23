@@ -864,7 +864,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 		}
 	}
 	if err := c.openNetwork(ctx, listen, l, openNames, exchange.Config{
-		Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.AdditionalMrpDelay, LocalParameters: localParameters(cfg.TCP, cfg.Sessions),
+		Logger: log, Clock: clk, LocalAdditionalMrpDelay: own.Margins.Messaging, LocalParameters: localParameters(cfg.TCP, cfg.Sessions),
 		Retransmitted: c.retransmitted, Tracer: cfg.Tracer,
 	}); err != nil {
 		if tl != nil {

@@ -247,8 +247,8 @@ func TestNextPeriodConnectsAfterTheRelease(t *testing.T) {
 func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 	t.Parallel()
 	created := func(h *harness, addr exchange.PeerAddress) *createdPeer {
-		h.m.stateMu.Lock()
-		defer h.m.stateMu.Unlock()
+		h.m.mu.Lock()
+		defer h.m.mu.Unlock()
 		return h.m.created[addr]
 	}
 	t.Run("closed between periods", func(t *testing.T) {

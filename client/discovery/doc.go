@@ -34,7 +34,7 @@
 // Two calls in a row are two turns, so they send two. Packets and callbacks
 // leave after the lock is released ([Names] has the rule for callbacks).
 //
-// The package imports mdns, clock, datatype, internal/ordered,
-// internal/outbox and the standard library only; it does not import
+// The package imports mdns, clock, datatype, internal/observe,
+// internal/ordered, internal/outbox and the standard library only; it does not import
 // bridge/, node/, device/ or endpoint/ (ADR 0020).
 package discovery

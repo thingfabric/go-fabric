@@ -287,12 +287,26 @@ func hostnameOf(nm *Name) string {
 	return ""
 }
 
-type cachedDevice struct {
-	device      Device
-	service     *Service
-	name        *Name
-	observer    *nameObserver
-	onAddresses *changeObserver
+// instance is one commissionable instance the scanner knows of. It is asked for,
+// followed, or both; one that is neither leaves the scanner's table
+// ([Scanner.dropUnused]).
+type instance struct {
+	key  string
+	name *Name
+	// asked queries for the records a PTR's target lacked, since askedAt; nil
+	// when nothing does. asking keeps the name in the cache meanwhile, which
+	// has no record of it yet.
+	asked   *discovery
+	askedAt time.Time
+	asking  *nameHold
+	// service and following follow the name once it has records; nil before.
+	service   *Service
+	following *nameHold
+	// device is what the records describe, nil until a TXT makes them one.
+	device *Device
+	// stopWaiting ends the wait for the device's first address; nil without
+	// one.
+	stopWaiting func()
 }
 
 type waiter struct {
@@ -347,11 +361,6 @@ func (s *instanceSet) add(id string) bool {
 
 func (s *instanceSet) len() int { return len(s.ids) }
 
-type speculativeTarget struct {
-	cancel    func()
-	createdAt time.Time
-}
-
 // Scanner finds commissionable nodes by DNS-SD, matter.js
 // CommissionableMdnsScanner
 // (packages/protocol/src/mdns/CommissionableMdnsScanner.ts). It admits the
@@ -361,31 +370,20 @@ type speculativeTarget struct {
 type Scanner struct {
 	names *Names
 
-	filter              *ingressFilter
-	discoveredObserver  *discoveredObserver
-	cache               *omap[string, *cachedDevice]
-	pending             map[*nameObserver]pendingDevice
-	waiters             []*waiter
-	speculative         *omap[string, *speculativeTarget]
-	speculativeObserver *nameObserver
-	cleanupTimer        *timer
-	closed              bool
-}
-
-type pendingDevice struct {
-	name    *Name
-	service *Service
+	filter   *ingressFilter
+	unlisten func()
+	// instances are those followed or asked for, by lower-cased name: the
+	// devices in the order they became one. asking counts those asked for.
+	instances    *omap[string, *instance]
+	asking       int
+	waiters      []*waiter
+	cleanupTimer *timer
+	closed       bool
 }
 
 // NewScanner returns a scanner on names. Close it when done.
 func NewScanner(names *Names) *Scanner {
-	s := &Scanner{
-		names:               names,
-		cache:               newOmap[string, *cachedDevice](),
-		pending:             make(map[*nameObserver]pendingDevice),
-		speculative:         newOmap[string, *speculativeTarget](),
-		speculativeObserver: &nameObserver{},
-	}
+	s := &Scanner{names: names, instances: newOmap[string, *instance]()}
 	names.turn(s.start)
 	return s
 }
@@ -393,7 +391,7 @@ func NewScanner(names *Names) *Scanner {
 // start. Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:91-114.
 func (s *Scanner) start() {
 	s.filter = s.names.addFilter(isCommissionableRecord)
-	s.discoveredObserver = s.names.onDiscovered(s.onDiscovered)
+	s.unlisten = s.names.discovered.Add(s.onDiscovered)
 	s.armCleanup()
 }
 
@@ -413,7 +411,7 @@ func isCommissionableName(name string) bool {
 
 func (s *Scanner) armCleanup() {
 	s.cleanupTimer = s.names.after(speculativeCleanupInterval, func() {
-		s.pruneSpeculativeTargets()
+		s.pruneAsked()
 		s.armCleanup()
 	})
 }
@@ -566,8 +564,8 @@ func (s *Scanner) Discovered(id Identifier) []Device {
 	}
 	defer s.names.mu.Unlock()
 	var out []Device
-	for _, c := range s.cache.values() {
-		d := s.refresh(c)
+	for _, in := range s.devices() {
+		d := in.refresh()
 		if id.matches(d) && len(d.Addresses) > 0 {
 			out = append(out, d.clone())
 		}
@@ -604,8 +602,8 @@ func (s *Scanner) register(w *waiter) bool {
 	}
 	s.waiters = append(s.waiters, w)
 	invoked := false
-	for _, c := range s.cache.values() {
-		d := s.refresh(c)
+	for _, in := range s.devices() {
+		d := in.refresh()
 		if !w.identifier.matches(d) {
 			continue
 		}
@@ -616,7 +614,7 @@ func (s *Scanner) register(w *waiter) bool {
 		} else {
 			// The cached A/AAAA expired since the node's last
 			// announcement: ask again and deliver when they come.
-			s.solicitAndArmAddresses(c)
+			s.solicitAndArmAddresses(in)
 		}
 	}
 	return invoked
@@ -631,17 +629,16 @@ func (s *Scanner) removeWaiter(w *waiter) {
 // matter.js effbe2151 CommissionableMdnsScanner.ts:453-466.
 func (s *Scanner) startDiscovery(id Identifier) func() {
 	qnames := queryQNames(id)
-	cancels := make([]func(), 0, len(qnames))
+	running := make([]*discovery, 0, len(qnames))
 	for _, qname := range qnames {
-		cancel, _ := s.names.solicitor.discover(
+		running = append(running, s.names.solicitor.discover(
 			&solicitation{name: s.names.get(qname), types: []mdns.DNSType{mdns.DNSTypePTR}},
 			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
-		)
-		cancels = append(cancels, cancel)
+		))
 	}
 	return func() {
-		for _, c := range cancels {
-			c()
+		for _, d := range running {
+			d.leave()
 		}
 	}
 }
@@ -652,56 +649,83 @@ func (s *Scanner) close() {
 		w.cancel()
 	}
 	s.cleanupTimer.stop()
-	for _, key := range s.speculative.snapshotKeys() {
-		t, _ := s.speculative.get(key)
-		t.cancel()
-		if nm := s.names.maybeGet(key); nm != nil {
-			nm.off(s.speculativeObserver)
-		}
-	}
-	s.speculative.clear()
 	s.names.deleteFilter(s.filter)
-	s.names.offDiscovered(s.discoveredObserver)
-	for obs, p := range s.pending {
-		p.name.off(obs)
-		p.service.close()
-	}
-	clear(s.pending)
-	for _, c := range s.cache.values() {
-		c.name.off(c.observer)
-		if c.onAddresses != nil {
-			c.service.offChanged(c.onAddresses)
-		}
-		c.service.close()
-	}
-	s.cache.clear()
-}
-
-// pruneSpeculativeTargets forgets targets solicited for longer than an
-// hour. Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:139-152.
-func (s *Scanner) pruneSpeculativeTargets() {
-	cutoff := s.names.clock.Now().Add(-speculativeTargetTTL)
-	for _, key := range s.speculative.snapshotKeys() {
-		t, _ := s.speculative.get(key)
-		if t.createdAt.After(cutoff) {
-			continue
-		}
-		s.speculative.del(key)
-		t.cancel()
-		if nm := s.names.maybeGet(key); nm != nil {
-			nm.off(s.speculativeObserver)
-		}
+	s.unlisten()
+	for _, in := range s.instances.values() {
+		s.endAsking(in)
+		s.unfollow(in)
 	}
 }
 
-func (s *Scanner) clearSpeculativeTarget(key string, nm *Name) {
-	t, ok := s.speculative.get(key)
+// devices are the instances that are a device.
+func (s *Scanner) devices() []*instance {
+	return slices.DeleteFunc(s.instances.values(), func(in *instance) bool { return in.device == nil })
+}
+
+// instance is the one of nm, a new one when the scanner has none.
+func (s *Scanner) instance(nm *Name) *instance {
+	key := strings.ToLower(nm.qname)
+	in, ok := s.instances.get(key)
 	if !ok {
+		in = &instance{key: key, name: nm}
+		s.instances.set(key, in)
+	}
+	return in
+}
+
+// dropUnused takes an instance that is neither asked for nor followed out of
+// the table.
+func (s *Scanner) dropUnused(in *instance) {
+	if in.asked == nil && in.service == nil {
+		s.instances.del(in.key)
+	}
+}
+
+// ask queries for types of an instance until endAsking.
+func (s *Scanner) ask(in *instance, types []mdns.DNSType) {
+	in.asking = in.name.keep()
+	in.asked = s.names.solicitor.discover(
+		&solicitation{name: in.name, types: types},
+		fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
+	)
+	in.askedAt = s.names.clock.Now()
+	s.asking++
+}
+
+func (s *Scanner) endAsking(in *instance) {
+	if in.asked == nil {
 		return
 	}
-	s.speculative.del(key)
-	t.cancel()
-	nm.off(s.speculativeObserver)
+	in.asked.leave()
+	in.asking.release()
+	in.asked, in.asking = nil, nil
+	s.asking--
+	s.dropUnused(in)
+}
+
+// unfollow ends the following of an instance and forgets its device.
+func (s *Scanner) unfollow(in *instance) {
+	if in.service == nil {
+		return
+	}
+	in.following.release()
+	if in.stopWaiting != nil {
+		in.stopWaiting()
+	}
+	in.service.close()
+	in.service, in.following, in.device, in.stopWaiting = nil, nil, nil, nil
+	s.dropUnused(in)
+}
+
+// pruneAsked ends the questions that have run for an hour. Mirrors matter.js
+// effbe2151 CommissionableMdnsScanner.ts:139-152.
+func (s *Scanner) pruneAsked() {
+	cutoff := s.names.clock.Now().Add(-speculativeTargetTTL)
+	for _, in := range s.instances.values() {
+		if in.asked != nil && !in.askedAt.After(cutoff) {
+			s.endAsking(in)
+		}
+	}
 }
 
 // onDiscovered follows a service-type name's PTRs to instance names,
@@ -717,54 +741,50 @@ func (s *Scanner) onDiscovered(nm *Name) {
 		return
 	}
 
-	s.clearSpeculativeTarget(lower, nm)
-	if s.cache.has(lower) {
+	in := s.instance(nm)
+	s.follow(in) // before the question ends: an instance has one or the other
+	s.endAsking(in)
+}
+
+// follow follows an instance whose name has records, and is done for one it
+// follows already. matter.js (CommissionableMdnsScanner.ts:344-376) opens a
+// further view and observer of one that still waits for its TXT with every
+// search (:172-174) and never releases the earlier ones once the TXT arrives —
+// see notes/parity/by_design.md BD-Matter-ScannerPendingObserverOnce.
+func (s *Scanner) follow(in *instance) {
+	if in.service != nil {
 		return
 	}
-	// An instance already waiting for a valid TXT keeps its one Service
-	// and observer. matter.js (CommissionableMdnsScanner.ts:344-376) opens another pair per search
-	// start (:172-174) and never releases the earlier one once the TXT
-	// arrives — see notes/parity/by_design.md
-	// BD-Matter-ScannerPendingObserverOnce.
-	for _, p := range s.pending {
-		if p.name == nm {
-			return
-		}
-	}
-
-	svc := newService(s.names, nm.qname, false)
-	if d, ok := buildDevice(nm); ok {
-		s.cacheDevice(lower, d, svc, nm)
+	// The view first: it hears of a change before the instance does, which
+	// reads the addresses from it.
+	in.service = newService(s.names, in.name.qname, false)
+	in.following = in.name.observe(func(ch Changes) { s.changed(in, ch) })
+	if s.becomeDevice(in) {
 		return
 	}
-
 	// Ask for what is missing now rather than at the next PTR retry.
 	types := []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT}
-	for _, r := range nm.records.values() {
+	for _, r := range in.name.records.values() {
 		if r.Type == mdns.DNSTypeSRV {
 			types = []mdns.DNSType{mdns.DNSTypeTXT}
 			break
 		}
 	}
-	s.names.solicitor.solicit(&solicitation{name: nm, types: types})
+	s.names.solicitor.solicit(&solicitation{name: in.name, types: types})
+}
 
-	// Watch the name until the device can be built or the name goes.
-	obs := &nameObserver{}
-	obs.fn = func(c Changes) {
-		if !c.Name.isDiscovered() {
-			delete(s.pending, obs)
-			nm.off(obs)
-			svc.close()
-			return
-		}
-		if d, ok := buildDevice(c.Name); ok {
-			delete(s.pending, obs)
-			nm.off(obs)
-			s.cacheDevice(lower, d, svc, nm)
-		}
+// changed is a change of a followed instance's records: its last one gone, the
+// TXT a device waited for, or another TXT than the device's.
+func (s *Scanner) changed(in *instance, ch Changes) {
+	switch {
+	case in.service == nil:
+	case !in.name.isDiscovered():
+		s.unfollow(in)
+	case in.device == nil:
+		s.becomeDevice(in)
+	case touchesTXT(ch):
+		s.followTXT(in)
 	}
-	s.pending[obs] = pendingDevice{name: nm, service: svc}
-	nm.on(obs)
 }
 
 // followPointers solicits the SRV/TXT a PTR target lacks, at most
@@ -805,49 +825,33 @@ func (s *Scanner) followPointers(nm *Name) {
 			continue
 		}
 		key := strings.ToLower(r.PTR)
-		if s.speculative.has(key) || s.speculative.len() >= speculativeTargetMax {
+		if in, known := s.instances.get(key); (known && in.asked != nil) || s.asking >= speculativeTargetMax {
 			continue
 		}
 		if target == nil {
 			target = s.names.get(r.PTR)
 		}
-		target.on(s.speculativeObserver)
-		cancel, _ := s.names.solicitor.discover(
-			&solicitation{name: target, types: types},
-			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
-		)
-		s.speculative.set(key, &speculativeTarget{cancel: cancel, createdAt: s.names.clock.Now()})
+		s.ask(s.instance(target), types)
 	}
 }
 
-// cacheDevice caches a built device and delivers it once it has an
-// address. Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:378-404.
-func (s *Scanner) cacheDevice(lower string, d Device, svc *Service, nm *Name) {
-	c := &cachedDevice{device: d, service: svc, name: nm}
-	c.observer = &nameObserver{fn: func(ch Changes) {
-		if ch.Name.isDiscovered() {
-			if touchesTXT(ch) {
-				s.followTXT(lower, c)
-			}
-			return
-		}
-		cached, ok := s.cache.get(lower)
-		if !ok {
-			return
-		}
-		s.cache.del(lower)
-		nm.off(cached.observer)
-		if cached.onAddresses != nil {
-			svc.offChanged(cached.onAddresses)
-			cached.onAddresses = nil
-		}
-		cached.service.close()
-	}}
-	s.cache.set(lower, c)
-	nm.on(c.observer)
-	if !s.deliverIfResolved(c) {
-		s.solicitAndArmAddresses(c)
+// becomeDevice builds the device of a followed instance, if its records make
+// one, and delivers it once it has an address. Mirrors matter.js effbe2151
+// CommissionableMdnsScanner.ts:378-404.
+func (s *Scanner) becomeDevice(in *instance) bool {
+	d, ok := buildDevice(in.name)
+	if !ok {
+		return false
 	}
+	in.device = &d
+	// At the table's end: a search meets the devices in the order they became
+	// one.
+	s.instances.del(in.key)
+	s.instances.set(in.key, in)
+	if !s.deliverIfResolved(in) {
+		s.solicitAndArmAddresses(in)
+	}
+	return true
 }
 
 // touchesTXT reports whether a change installed or removed a TXT record.
@@ -868,7 +872,7 @@ func touchesTXT(ch Changes) bool {
 // ([waiter.notify]), so a search that already received the instance is
 // not handed the updated device. A TXT that no longer yields a
 // commissionable device leaves the cached device as it was. The addresses
-// and the hostname are re-read at delivery, as before ([Scanner.refresh]).
+// and the hostname are re-read at delivery, as before ([instance.refresh]).
 //
 // Ahead of matter.js: its scanner returns for a cached instance
 // (CommissionableMdnsScanner.ts:343-345 at effbe2151), builds the device
@@ -879,17 +883,14 @@ func touchesTXT(ch Changes) bool {
 // (notes/parity/by_design.md BD-Matter-mDNS-InstanceIDReuse) — must still
 // be found by the discriminator of its new window (go-fabric#669,
 // notes/parity/by_design.md BD-Matter-ScannerFollowsTXT).
-func (s *Scanner) followTXT(lower string, c *cachedDevice) {
-	if cached, ok := s.cache.get(lower); !ok || cached != c {
+func (s *Scanner) followTXT(in *instance) {
+	d, ok := buildDevice(in.name)
+	if !ok || sameTXT(in.device, &d) {
 		return
 	}
-	d, ok := buildDevice(c.name)
-	if !ok || sameTXT(&c.device, &d) {
-		return
-	}
-	c.device = d
-	if !s.deliverIfResolved(c) {
-		s.solicitAndArmAddresses(c)
+	in.device = &d
+	if !s.deliverIfResolved(in) {
+		s.solicitAndArmAddresses(in)
 	}
 }
 
@@ -902,30 +903,28 @@ func sameTXT(a, b *Device) bool {
 // solicitAndArmAddresses asks for the A/AAAA of every SRV target and
 // delivers the device once an address arrives; arming is idempotent.
 // Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:413-440.
-func (s *Scanner) solicitAndArmAddresses(c *cachedDevice) {
-	for _, r := range c.name.records.values() {
+func (s *Scanner) solicitAndArmAddresses(in *instance) {
+	for _, r := range in.name.records.values() {
 		if r.Type != mdns.DNSTypeSRV {
 			continue
 		}
 		s.names.solicitor.solicit(&solicitation{name: s.names.get(r.SRV.Target), types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}})
 	}
-	if c.onAddresses != nil {
+	if in.stopWaiting != nil {
 		return
 	}
-	var obs *changeObserver
-	obs = c.service.onChanged(func() {
-		if s.deliverIfResolved(c) {
-			c.service.offChanged(obs)
-			c.onAddresses = nil
+	in.stopWaiting = in.service.onChanged(func() {
+		if s.deliverIfResolved(in) {
+			in.stopWaiting()
+			in.stopWaiting = nil
 		}
 	})
-	c.onAddresses = obs
 }
 
 // deliverIfResolved hands the device to every waiter once it has an
 // address. Mirrors matter.js effbe2151 CommissionableMdnsScanner.ts:442-451.
-func (s *Scanner) deliverIfResolved(c *cachedDevice) bool {
-	d := s.refresh(c)
+func (s *Scanner) deliverIfResolved(in *instance) bool {
+	d := in.refresh()
 	if len(d.Addresses) == 0 {
 		return false
 	}
@@ -938,8 +937,8 @@ func (s *Scanner) deliverIfResolved(c *cachedDevice) bool {
 // refresh re-reads the addresses and the hostname, which may change after
 // the device was cached. Mirrors matter.js effbe2151
 // CommissionableMdnsScanner.ts:524-530.
-func (s *Scanner) refresh(c *cachedDevice) *Device {
-	c.device.Addresses = c.service.orderedAddresses()
-	c.device.Hostname = hostnameOf(c.name)
-	return &c.device
+func (in *instance) refresh() *Device {
+	in.device.Addresses = in.service.orderedAddresses()
+	in.device.Hostname = hostnameOf(in.name)
+	return in.device
 }

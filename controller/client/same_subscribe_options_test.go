@@ -31,10 +31,16 @@ func TestSameSubscribeOptions(t *testing.T) {
 	}
 }
 
-// TestIntervalIsThePointerOfD: Interval returns a pointer to d.
-func TestIntervalIsThePointerOfD(t *testing.T) {
+// TestIntervalIsGiven: Interval gives a bound, 0 included, where the zero value
+// leaves the node's default.
+func TestIntervalIsGiven(t *testing.T) {
 	t.Parallel()
-	if p := Interval(3 * time.Second); p == nil || *p != 3*time.Second {
-		t.Fatalf("Interval(3s) = %v, want a pointer to 3s", p)
+	for _, d := range []time.Duration{0, 3 * time.Second} {
+		if got, given := Interval(d).Get(); !given || got != d {
+			t.Errorf("Interval(%v) = %v, given %v", d, got, given)
+		}
+	}
+	if _, given := (SubscribeOptions{}).MinIntervalFloor.Get(); given {
+		t.Error("the zero options give a floor")
 	}
 }

@@ -450,8 +450,8 @@ func (s *boundLightSite) subscribeToOnOff(t *testing.T) *interaction.Subscriptio
 			// The bounds the bound client node asks by default: floor 0,
 			// ceiling one minute (PhysicalDeviceProperties.ts:13, :24,
 			// :117-129); the Go interaction applies none of its own.
-			MinIntervalFloor:   &floor,
-			MaxIntervalCeiling: &ceiling,
+			MinIntervalFloor:   interaction.Interval(floor),
+			MaxIntervalCeiling: interaction.Interval(ceiling),
 			Updated: func(ctx context.Context, r *interaction.Report) error {
 				s.mu.Lock()
 				defer s.mu.Unlock()

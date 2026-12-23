@@ -348,12 +348,12 @@ func (n *Node) propertiesLocked() Properties {
 }
 
 // IntervalBounds are the reporting interval bounds of a subscription to the
-// node, the caller's floor and ceiling (nil for the node's default)
+// node, the caller's floor and ceiling (left, the node's default)
 // adjusted to its physical properties —
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor
 // (PhysicalDeviceProperties.ts:64-164), as ClientNodeInteraction.subscribe
 // applies it (ClientNodeInteraction.ts:129-133).
-func (n *Node) IntervalBounds(floor, ceiling *time.Duration) (minFloor, maxCeiling time.Duration) {
+func (n *Node) IntervalBounds(floor, ceiling peer.Setting[time.Duration]) (minFloor, maxCeiling time.Duration) {
 	return intervalBounds(n.Properties(), floor, ceiling, n.rand, n.log)
 }
 

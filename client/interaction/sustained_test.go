@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -51,23 +52,20 @@ func TestSustainedSubscription(t *testing.T) {
 		bootstraps := 0
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Sustain: &interaction.SustainOptions{
-				BootstrapRead: func(context.Context) error {
-					mu.Lock()
-					defer mu.Unlock()
-					bootstraps++
-					if bootstraps == 1 {
-						return errors.New("bootstrap failed")
-					}
-					return nil
-				},
-				ActiveChanged: func(_ context.Context, a bool) {
-					mu.Lock()
-					states = append(states, a)
-					mu.Unlock()
-					active <- a
-				},
-			},
+			Sustain: interaction.ForNode(interaction.SustainOptions{ActiveChanged: func(_ context.Context, a bool) {
+				mu.Lock()
+				states = append(states, a)
+				mu.Unlock()
+				active <- a
+			}}, interactionseam.SustainNode{BootstrapRead: func(context.Context) error {
+				mu.Lock()
+				defer mu.Unlock()
+				bootstraps++
+				if bootstraps == 1 {
+					return errors.New("bootstrap failed")
+				}
+				return nil
+			}}),
 			Closed: func(_ context.Context) { closed <- struct{}{} },
 		})
 		if err != nil || sub.Active() || sub.ID() != interaction.NoSubscription || sub.MaxInterval() != time.Hour {
@@ -233,13 +231,10 @@ func TestSustainedRefreshAfterBootstrap(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock, Rand: func() float64 { return 0 }})
 		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{
-				BootstrapRead: func(context.Context) error { return nil },
-				RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-					r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 9}}
-					return r
-				},
-			},
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: interaction.ForNode(interaction.SustainOptions{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+				r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 9}}
+				return r
+			}}, interactionseam.SustainNode{BootstrapRead: func(context.Context) error { return nil }}),
 		})
 		if err != nil {
 			t.Fatal(err)

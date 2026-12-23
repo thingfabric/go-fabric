@@ -164,7 +164,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	sentIn := n.s.epoch
 	n.mu.RUnlock()
 	floor, ceiling := n.IntervalBounds(req.MinIntervalFloor, req.MaxIntervalCeiling)
-	r.MinIntervalFloor, r.MaxIntervalCeiling = &floor, &ceiling
+	r.MinIntervalFloor, r.MaxIntervalCeiling = Interval(floor), Interval(ceiling)
 	r.Updated = func(ctx context.Context, rep *Report) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		sentMu.Lock()
 		sc, in := sent, sentIn

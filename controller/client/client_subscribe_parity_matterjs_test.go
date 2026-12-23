@@ -42,6 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // accessControlCluster is the AccessControl cluster id.
@@ -389,19 +390,20 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{commission: client.CommissionOptions{AutoSubscribe: client.AutoSubscribeOff}})
 		var once sync.Once
 		reported := make(chan struct{})
-		// BootstrapRead stands for bootstrapWithRead: the Go node layer
-		// fills the hook, and RefreshRequest runs after it as after
-		// matter.js's bootstrap read.
+		// matter.js's case bootstraps with a read, which only the node's own
+		// subscription does here (interactionseam.SustainNode): the request
+		// is refreshed after it, before the first subscribe.
+		sustain := &interaction.SustainOptions{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+			r.NoFabricFilter = false
+			return r
+		}}
+		interactionseam.SustainForNode.(func(*interaction.SustainOptions, interactionseam.SustainNode))(sustain, interactionseam.SustainNode{ //nolint:forcetypeassert // the seam names the type
+			BootstrapRead: func(context.Context) error { return nil },
+		})
 		req := interaction.SubscribeRequest{
 			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
-			Sustain: &interaction.SustainOptions{
-				BootstrapRead: func(context.Context) error { return nil },
-				RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
-					r.NoFabricFilter = false
-					return r
-				},
-			},
+			Sustain:        sustain,
 			Updated: func(_ context.Context, r *interaction.Report) error {
 				for _, a := range r.Attributes {
 					if a.Path.Attribute == onoffdef.AttrOnOff && a.Value.El.Bool {

@@ -42,12 +42,11 @@ func (c *connection) scheduleAttempts() {
 			}
 			continue
 		}
-		if !c.lastAttemptAt.IsZero() && c.anchorBesideLocked() {
-			c.besideUsed = true
-		} else if !c.lastAttemptAt.IsZero() && c.hintBesideLocked() {
-			c.hintBesideUsed = true
-		} else if !c.lastAttemptAt.IsZero() {
-			if delay := c.timing.DelayBeforeNextAddress - c.p.set.clock.Now().Sub(c.lastAttemptAt); delay > 0 {
+		exempt := exemptNone
+		if !c.lastAttemptAt.IsZero() {
+			exempt = c.exemptionLocked()
+			delay := c.timing.DelayBeforeNextAddress - c.p.set.clock.Now().Sub(c.lastAttemptAt)
+			if exempt == exemptNone && delay > 0 {
 				c.mu.Unlock()
 				if !c.sleep(c.ctx, delay, c.wake) {
 					return
@@ -56,10 +55,23 @@ func (c *connection) scheduleAttempts() {
 			}
 		}
 		if t, ok := c.shiftLocked(c.p.service.Addresses()); ok {
+			c.candidates.grant(t.addr.AddrPort(), exempt)
 			c.initiateAttemptLocked(t)
 		}
 		c.mu.Unlock()
 	}
+}
+
+// exemptionLocked is why the next address starts at once although another
+// started just before, exemptNone when it waits.
+func (c *connection) exemptionLocked() exemption {
+	switch {
+	case c.anchorBesideLocked():
+		return exemptAnchor
+	case c.hintBesideLocked():
+		return exemptHint
+	}
+	return exemptNone
 }
 
 // shiftLocked takes the most desirable queued address: by
@@ -192,10 +204,10 @@ func provenHostAbsent(known string, discovered []discovery.Address) bool {
 // pending address — the proven host is known and no discovered address
 // carries it (BD-Matter-ProvenOperationalHost, issue 488) — else nil.
 func (c *connection) fallbackFirstLocked(known string, discovered []discovery.Address) *discovery.Address {
-	if c.fallback == nil || !provenHostAbsent(known, discovered) {
+	if !provenHostAbsent(known, discovered) {
 		return nil
 	}
-	return c.fallback
+	return c.candidates.fallback()
 }
 
 // hostOwning is the SRV target of the discovered address a is, empty when
@@ -309,8 +321,8 @@ func (c *connection) retireStaleFallback() {
 		}
 		c.mu.Lock()
 		if c.fallbackSupersededLocked() {
-			stale := *c.fallback
-			c.fallback = nil
+			stale := *c.candidates.fallback()
+			c.candidates.setFallback(nil)
 			c.lastAttemptAt = time.Time{}
 			c.deleteAddressLocked(stale, "the fallback is superseded by discovered addresses", true)
 			c.signal()
@@ -350,7 +362,7 @@ func (c *connection) fallbackSuperseded() bool {
 // SRV to its own host), and the stagger still starts the discovered targets
 // beside it, so nothing is stranded.
 func (c *connection) fallbackSupersededLocked() bool {
-	fb := c.fallback
+	fb := c.candidates.fallback()
 	if fb == nil || c.retainedLocked(fb.AddrPort()) {
 		return false
 	}
@@ -397,8 +409,8 @@ func (c *connection) addAddressLocked(a discovery.Address) {
 	c.provenHostReturnedLocked(a)
 	for _, v := range c.expand(a) {
 		if c.candidates.attempts.Has(v.key()) {
-			if c.fallback != nil && c.fallback.AddrPort() == a.AddrPort() {
-				c.fallback = nil
+			if c.candidates.isFallback(ap) {
+				c.candidates.setFallback(nil)
 				c.kickLocked(kickDiscover)
 			}
 			continue
@@ -432,11 +444,11 @@ func (c *connection) maybeAttemptFallbackLocked() {
 	}
 	op := c.p.Descriptor().OperationalAddress
 	if op == nil {
-		c.fallback = nil
+		c.candidates.setFallback(nil)
 		return
 	}
 	a := addressOf(op)
-	c.fallback = &a
+	c.candidates.setFallback(&a)
 	c.rewakeLocked()
 	for _, v := range c.expand(a) {
 		c.pendingAddLocked(v)
@@ -463,13 +475,13 @@ func (c *connection) initiateAttemptLocked(t target) {
 	c.lastAttemptAt = c.p.set.clock.Now()
 	c.addrsAttempted++
 	att := &attempt{addr: t.addr, tcp: t.tcp, addrNo: c.addrsAttempted, ctx: ctx, cancel: cancel}
-	if c.fallback != nil && c.fallback.AddrPort() != key.ap {
+	if fb := c.candidates.fallback(); fb != nil && fb.AddrPort() != key.ap {
 		// A retained fallback is not deleted: its attempt goes on beside
 		// this one (retainLocked).
-		if !c.retainedLocked(c.fallback.AddrPort()) {
-			c.deleteAddressLocked(*c.fallback, "a discovered address starts in place of the fallback", false)
+		if !c.retainedLocked(fb.AddrPort()) {
+			c.deleteAddressLocked(*fb, "a discovered address starts in place of the fallback", false)
 		}
-		c.fallback = nil
+		c.candidates.setFallback(nil)
 	}
 	c.candidates.attempts.Set(key, att)
 	c.goWork(func() {
@@ -490,7 +502,7 @@ func (c *connection) initiateAttemptLocked(t target) {
 func (c *connection) deleteAddressLocked(a discovery.Address, why string, force bool) {
 	ap := a.AddrPort()
 	if c.keptAsFallbackLocked(a, force) {
-		c.fallback = &a
+		c.candidates.setFallback(&a)
 		c.rewakeLocked()
 		return
 	}

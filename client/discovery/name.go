@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -215,14 +216,17 @@ type Changes struct {
 	Deleted []*Record
 }
 
-// nameObserver is an observer of a name. Its identity keeps the name
-// alive; fn may be nil (matter.js's null observer).
-type nameObserver struct {
-	fn func(Changes)
-	// resolution marks the observer of a resolution a caller runs — an
-	// operational [Service] ([NewService]) — whose name's records the
-	// cache evicts last ([Names.evictOverflow]).
-	resolution bool
+// nameHold keeps a name in the cache until it is released, and with a callback
+// hears its changes until then. Every hold counts on its own: two of one holder
+// are two, and what one releases takes nothing from another.
+type nameHold struct {
+	name *Name
+	stop func()
+	// resolves marks the hold of a resolution a caller runs — an operational
+	// [Service] ([NewService]) — whose name's records the cache evicts last
+	// ([Names.evictOverflow]).
+	resolves bool
+	released bool
 }
 
 type pendingChange struct {
@@ -232,19 +236,23 @@ type pendingChange struct {
 
 // Name holds the records of one DNS-SD name, matter.js DnssdName
 // (packages/general/src/net/dns-sd/DnssdName.ts). A Name exists while it
-// has an unexpired record or an observer; [Names.Get] creates one.
+// has an unexpired record or a hold; [Names.Get] creates one.
 type Name struct {
 	qname string
 	names *Names
 
-	records                    *omap[string, *Record]
-	changes                    *omap[string, pendingChange]
-	notified                   bool
-	maybeDeleting              bool
-	params                     Parameters
-	dependencies               map[string]*Name
-	observers                  []*nameObserver
-	nullObserver               *nameObserver
+	records       *omap[string, *Record]
+	changes       *omap[string, pendingChange]
+	notified      bool
+	maybeDeleting bool
+	params        Parameters
+	// dependencies hold the target host of each SRV record, by the record's
+	// key.
+	dependencies map[string]*nameHold
+	// listeners hear the changes; holds counts what keeps the name, resolved
+	// the resolutions among it.
+	listeners                  observe.Listeners[Changes]
+	holds, resolved            int
 	unavailableServiceReported bool
 }
 
@@ -303,30 +311,45 @@ func (n *Name) snapshot() []Record {
 
 func (n *Name) isDiscovered() bool { return n.records.len() > 0 }
 
-func (n *Name) isObserved() bool { return len(n.observers) > 0 }
+func (n *Name) isHeld() bool { return n.holds > 0 }
 
-// isResolved reports whether a resolution observes the name.
-func (n *Name) isResolved() bool {
-	return slices.ContainsFunc(n.observers, func(o *nameObserver) bool { return o.resolution })
-}
+// isResolved reports whether a resolution holds the name.
+func (n *Name) isResolved() bool { return n.resolved > 0 }
 
-func (n *Name) on(o *nameObserver) {
-	if !slices.Contains(n.observers, o) {
-		was := n.isResolved()
-		n.observers = append(n.observers, o)
-		if o.resolution && !was {
+// keep holds the name.
+func (n *Name) keep() *nameHold { return n.follow(nil, false) }
+
+// observe holds the name and calls fn with its changes.
+func (n *Name) observe(fn func(Changes)) *nameHold { return n.follow(fn, false) }
+
+// follow is observe, for a resolution when resolves is set.
+func (n *Name) follow(fn func(Changes), resolves bool) *nameHold {
+	h := &nameHold{name: n, stop: n.listeners.Add(fn), resolves: resolves}
+	n.holds++
+	if resolves {
+		n.resolved++
+		if n.resolved == 1 {
 			n.names.reclassify(n)
 		}
 	}
+	return h
 }
 
-// off removes an observer and deletes the name if nothing keeps it.
+// release ends the hold, once, and deletes the name if nothing keeps it.
 // Mirrors matter.js effbe2151 DnssdName.ts:58-61.
-func (n *Name) off(o *nameObserver) {
-	was := n.isResolved()
-	n.observers = slices.DeleteFunc(n.observers, func(x *nameObserver) bool { return x == o })
-	if was && !n.isResolved() {
-		n.names.reclassify(n)
+func (h *nameHold) release() {
+	if h.released {
+		return
+	}
+	h.released = true
+	h.stop()
+	n := h.name
+	n.holds--
+	if h.resolves {
+		n.resolved--
+		if n.resolved == 0 {
+			n.names.reclassify(n)
+		}
 	}
 	n.deleteIfUnused()
 }
@@ -402,7 +425,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	}
 
 	if old, ok := n.records.get(key); ok {
-		n.names.unregisterForExpiration(old)
+		n.names.ages.remove(old)
 	} else if rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA {
 		n.boundAddresses()
 	}
@@ -431,15 +454,10 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	// Keep the target host alive as long as an SRV references it.
 	if rec.Type == mdns.DNSTypeSRV {
 		if _, ok := n.dependencies[key]; !ok {
-			dep := n.names.get(rec.SRV.Target)
-			if n.nullObserver == nil {
-				n.nullObserver = &nameObserver{}
-			}
-			dep.on(n.nullObserver)
 			if n.dependencies == nil {
-				n.dependencies = make(map[string]*Name)
+				n.dependencies = make(map[string]*nameHold)
 			}
-			n.dependencies[key] = dep
+			n.dependencies[key] = n.names.get(rec.SRV.Target).keep()
 		}
 	}
 
@@ -521,7 +539,7 @@ func (n *Name) retire(key string, current *Record) {
 	expiring.TTL = delay
 	expiring.ExpiresAt = expiresAt
 	n.names.registerForExpiration(&expiring)
-	n.names.unregisterForExpiration(current)
+	n.names.ages.remove(current)
 	n.records.set(key, &expiring)
 }
 
@@ -537,9 +555,9 @@ func (n *Name) deleteRecord(rec *Record) {
 	}
 	if dep, ok := n.dependencies[key]; ok {
 		delete(n.dependencies, key)
-		dep.off(n.nullObserver)
+		dep.release()
 	}
-	n.names.unregisterForExpiration(installed)
+	n.names.ages.remove(installed)
 	if n.deleteIfUnused() {
 		return
 	}
@@ -553,7 +571,7 @@ func (n *Name) deleteRecord(rec *Record) {
 // to assess it after a batch too, but its deletion runs at once
 // (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) deleteIfUnused() bool {
-	if n.isObserved() || n.isDiscovered() {
+	if n.isHeld() || n.isDiscovered() {
 		return false
 	}
 	if n.maybeDeleting {
@@ -566,7 +584,7 @@ func (n *Name) deleteIfUnused() bool {
 
 func (n *Name) deleteStillUnused() {
 	n.maybeDeleting = false
-	if !n.isObserved() && !n.isDiscovered() {
+	if !n.isHeld() && !n.isDiscovered() {
 		n.names.deleteName(n)
 	}
 }
@@ -598,11 +616,7 @@ func (n *Name) emitChanges() {
 			}
 		}
 		n.changes.clear()
-		for _, o := range slices.Clone(n.observers) {
-			if o.fn != nil {
-				o.fn(ch)
-			}
-		}
+		n.listeners.Emit(n.names.logger, "matter.discovery.listener_panic", "changed", ch)
 	}
 	n.notified = false
 }

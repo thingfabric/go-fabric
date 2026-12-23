@@ -249,7 +249,7 @@ func TestLiveClientNode(t *testing.T) {
 	t.Logf("events delivered: %d", h.events)
 	h.mu.Unlock()
 	p := n.Properties()
-	floor, ceiling := n.IntervalBounds(nil, nil)
+	floor, ceiling := n.IntervalBounds(peer.Setting[time.Duration]{}, peer.Setting[time.Duration]{})
 	t.Logf("properties: %+v; bounds %v %v", p, floor, ceiling)
 
 	// The first subscription request carried the versions of the initial

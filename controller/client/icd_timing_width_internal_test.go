@@ -40,7 +40,7 @@ func TestICDTimingsBeyondTheirTypeAreAbsent(t *testing.T) {
 	if p := n.Properties(); p.IdleModeDuration != nil {
 		t.Fatalf("IdleModeDuration %v from a value beyond uint32, want absent", *p.IdleModeDuration)
 	}
-	_, ceiling := intervalBounds(n.Properties(), nil, nil, func() float64 { return 0 }, slog.New(slog.DiscardHandler))
+	_, ceiling := intervalBounds(n.Properties(), bound(nil), bound(nil), func() float64 { return 0 }, slog.New(slog.DiscardHandler))
 	if ceiling <= 0 {
 		t.Fatalf("subscription ceiling %v, want positive", ceiling)
 	}

@@ -220,8 +220,8 @@ func (r *rig507) state(p *Peer) string {
 		ps = append(ps, k.ap.String())
 	}
 	fb := ""
-	if c.fallback != nil {
-		fb = c.fallback.String()
+	if c.candidates.fallback() != nil {
+		fb = c.candidates.fallback().String()
 	}
 	return fmt.Sprintf("attempts=%v pending=%v fallback=%q", ks, ps, fb)
 }

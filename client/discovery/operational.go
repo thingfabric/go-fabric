@@ -143,14 +143,14 @@ type resolution struct {
 	stopped bool
 	// known are the addresses that do not end it.
 	known    map[netip.AddrPort]bool
-	observer *changeObserver
-	// cancel ends the discovery of the service's own SRV and TXT.
-	cancel func()
+	unlisten func()
+	// asked is the discovery of the service's own SRV and TXT.
+	asked *discovery
 	// hosts are the SRV targets it follows. One without an address is
-	// asked for, its cancel in asking, or waits its turn in waiting beyond
+	// asked for, its discovery in asking, or waits its turn in waiting beyond
 	// maxHostDiscoveries, the oldest first.
 	hosts   *omap[*Name, struct{}]
-	asking  map[*Name]func()
+	asking  map[*Name]*discovery
 	waiting *omap[*Name, struct{}]
 }
 
@@ -163,7 +163,7 @@ func (s *Service) startResolution() *resolution {
 		ended:   make(chan struct{}),
 		known:   make(map[netip.AddrPort]bool, s.addresses.len()),
 		hosts:   newOmap[*Name, struct{}](),
-		asking:  make(map[*Name]func()),
+		asking:  make(map[*Name]*discovery),
 		waiting: newOmap[*Name, struct{}](),
 	}
 	for _, a := range s.addresses.values() {
@@ -172,10 +172,10 @@ func (s *Service) startResolution() *resolution {
 	for _, host := range s.targetNames() {
 		r.follow(host)
 	}
-	r.observer = s.onChanged(r.changed)
+	r.unlisten = s.onChanged(r.changed)
 	// The TXT is asked for as well: not every responder adds it to the SRV
 	// (IpServiceResolution.ts:119-130).
-	r.cancel, _ = s.names.solicitor.discover(&solicitation{
+	r.asked = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
 		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
 		associated: &associated{own: r.hosts.snapshotKeys},
@@ -227,11 +227,11 @@ func (r *resolution) stop() {
 		return
 	}
 	r.stopped = true
-	r.cancel()
-	for _, cancel := range r.asking {
-		cancel()
+	r.asked.leave()
+	for _, d := range r.asking {
+		d.leave()
 	}
-	r.s.offChanged(r.observer)
+	r.unlisten()
 	close(r.ended)
 }
 
@@ -272,9 +272,9 @@ func (r *resolution) follow(host *Name) {
 func (r *resolution) unfollow(host *Name) {
 	r.hosts.del(host)
 	r.waiting.del(host)
-	if cancel, ok := r.asking[host]; ok {
+	if d, ok := r.asking[host]; ok {
 		delete(r.asking, host)
-		cancel()
+		d.leave()
 	}
 	r.ask()
 }
@@ -291,7 +291,7 @@ func (r *resolution) ask() {
 		if hasAddress(host) {
 			continue
 		}
-		r.asking[host], _ = r.s.names.solicitor.discover(&solicitation{
+		r.asking[host] = r.s.names.solicitor.discover(&solicitation{
 			name: host, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA},
 		}, fabricclock.RetrySchedule{})
 	}

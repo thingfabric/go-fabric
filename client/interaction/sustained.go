@@ -234,13 +234,13 @@ func (s *Subscription) Active() bool {
 // effbe2151 with SustainedSubscription: the subscription is returned at once
 // and its loop ([Interaction.runSustained]) establishes the underlying one,
 // with a connection that does not time out (ClientInteraction.ts:1161-1163).
-func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration) (*Subscription, error) {
+func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest) (*Subscription, error) {
 	opts := *req.Sustain
 	req.Sustain = nil
 	outer := c.subs.newSubscription(peer, req, c.log)
 	outer.sustained = &sustainedState{opts: opts, finished: make(chan struct{}), trusted: true, log: c.log}
 	err := c.register(outer, c.subs.addActive)
-	go c.runSustained(outer, floor, ceiling)
+	go c.runSustained(outer)
 	if err != nil {
 		// Closed meanwhile: register closed it, its loop ends at once.
 		return nil, err
@@ -287,7 +287,7 @@ const SITRetryInterval = 15 * time.Second
 // an abort ends the loop and the underlying subscription is closed
 // (SustainedSubscription.ts:320-336).
 //
-// With a wakefulness provider ([SustainOptions].Wakefulness) the ICD
+// With a wakefulness provider (interactionseam.SustainNode) the ICD
 // branches apply, the wakefulness asked live on every iteration: a peer
 // that requires awaiting is not probed but parked until it wakes
 // (SustainedSubscription.ts:162-184), after a failed attempt until a fresh
@@ -296,11 +296,11 @@ const SITRetryInterval = 15 * time.Second
 // connection to it is the priority one (SustainedSubscription.ts:142-149); the
 // subscription holds the wakefulness while it is established
 // (SustainedSubscription.ts:224-230); and an operating-mode flip — or, without
-// a wakefulness, the peer's registration ([SustainOptions].PeerFed) — tears
+// a wakefulness, the peer's registration (its PeerFed) — tears
 // the subscription down deliberately and recreates it at once on the priority
 // connection, without an inactive dip (SustainedSubscription.ts:287-316,
 // SustainedSubscription.ts:459-508).
-func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Duration) {
+func (c *Interaction) runSustained(outer *Subscription) {
 	st := outer.sustained
 	ctx := outer.ctx
 	wakefulness := outer.wakefulness
@@ -316,7 +316,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 		outer.setActive(false)
 		close(st.finished)
 	}()
-	bootstrap := st.opts.BootstrapRead
+	bootstrap := st.opts.node.BootstrapRead
 	updated := st.delivering(outer.request.Updated)
 	// needRefresh is false only for the very first attempt
 	// (SustainedSubscription.ts:127, :205-208).
@@ -365,7 +365,7 @@ func (c *Interaction) runSustained(outer *Subscription, floor, ceiling time.Dura
 		schedule := sustainRetries(st.opts.Retries).Intervals(c.rand)
 		var held *icd.PeerWakefulness
 		for {
-			inner, err := c.sustainAttempt(ctx, st, outer.peer, &req, floor, ceiling, &bootstrap, &needRefresh)
+			inner, err := c.sustainAttempt(ctx, st, outer.peer, &req, &bootstrap, &needRefresh)
 			if err == nil {
 				// One read decides both the hold and what the wait watches. matter.js
 				// takes the hold on the wakefulness present at establishment
@@ -456,10 +456,10 @@ func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscriptio
 // peer registered or flipped SIT⇄LIT later is honoured
 // (SustainedSubscription.ts:160-162); nil for a peer that is no ICD.
 func (s *Subscription) wakefulness() *icd.PeerWakefulness {
-	if s.sustained.opts.Wakefulness == nil {
+	if s.sustained.opts.node.Wakefulness == nil {
 		return nil
 	}
-	return s.sustained.opts.Wakefulness()
+	return s.sustained.opts.node.Wakefulness()
 }
 
 // innerRequest is one attempt's request (SustainedSubscription.ts:141-158):
@@ -587,7 +587,7 @@ func tearDownForRecreate(outer *Subscription) {
 // came first. Mirrors SustainedSubscription.ts:459-508.
 func (c *Interaction) awaitClosedOrModeFlip(ctx context.Context, outer *Subscription, w *icd.PeerWakefulness, closed <-chan struct{}) bool {
 	if w == nil {
-		fed := outer.sustained.opts.PeerFed
+		fed := outer.sustained.opts.node.PeerFed
 		if fed == nil {
 			select {
 			case <-closed:
@@ -664,7 +664,7 @@ func (c *Interaction) nextWake(ctx context.Context, w *icd.PeerWakefulness) bool
 // after it (:187-204), then the subscription. Each refresh asks for the
 // events above the highest one delivered (SustainedSubscription.ts:125-126
 // at effbe2151).
-func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, peer exchange.PeerAddress, req *SubscribeRequest, floor, ceiling time.Duration, bootstrap *func(ctx context.Context) error, needRefresh *bool) (*Subscription, error) {
+func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, peer exchange.PeerAddress, req *SubscribeRequest, bootstrap *func(ctx context.Context) error, needRefresh *bool) (*Subscription, error) {
 	if *needRefresh {
 		*req = st.requestNewEvents(st.refreshed(*req))
 	}
@@ -681,16 +681,16 @@ func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, pe
 	if c.attemptHook != nil {
 		return c.attemptHook(ctx, *req, opts)
 	}
-	return c.tracedAttempt(ctx, peer, *req, floor, ceiling, opts)
+	return c.tracedAttempt(ctx, peer, *req, opts)
 }
 
 // tracedAttempt is one sustained attempt's subscribe, a
 // matter.im.subscribe client span of its own (concept v16 §E).
-func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration, opts ExchangeOptions) (sub *Subscription, err error) {
+func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, opts ExchangeOptions) (sub *Subscription, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
 	defer func() { endSubscribe(sp, sub, err) }()
 	traceSubscribeRequest(sp, req)
-	return c.subscribeOnce(ctx, sp, peer, req, floor, ceiling, opts, c.subs.addPeer)
+	return c.subscribeOnce(ctx, sp, peer, req, opts, c.subs.addPeer)
 }
 
 // refreshed is the attempt's request as [SustainOptions].RefreshRequest

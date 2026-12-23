@@ -264,7 +264,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				Attributes:       []im.ConcreteAttributePath{fabrics, nocs, commissioned},
 				Events:           []im.ConcreteEventPath{client.EventAt(0, psClBasicInfo, psEvLeave)},
 				NoFabricFilter:   true,
-				MinIntervalFloor: &minFloor, MaxIntervalCeiling: &maxCeiling,
+				MinIntervalFloor: client.Interval(minFloor), MaxIntervalCeiling: client.Interval(maxCeiling),
 				Updated: func(_ context.Context, r *interaction.Report) error { reports <- r; return nil },
 			})
 			if err != nil {
