@@ -93,10 +93,10 @@ type Subscription struct {
 	// the engine reports nothing for it until [Subscription.EndPriming].
 	priming    bool
 	lastReport time.Time
-	// deferredUntil holds the next report until then, its data and the
-	// keep-alive a failed report owes (DelayReportData,
-	// [Subscription.DeferReports]). It ends before the send interval does, so
-	// the interval's own keep-alive is never late for it.
+	// deferredUntil holds every report that carries data until then
+	// (DelayReportData, [Subscription.DeferReports]); a keep-alive is not
+	// held, the one a failed report owes included
+	// (BD-Matter-DelayReportData-OwedKeepAlive).
 	deferredUntil time.Time
 	pendingDirty  map[im.ConcreteAttributePath]struct{}
 	// pendingLinks are the contexts of the changes that marked
@@ -477,12 +477,12 @@ func (s *Subscription) drainDue(now time.Time, src EventSource, flush bool) (wor
 func (s *Subscription) dueIn(now time.Time) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.priming || s.reporting.Load() || s.lastReport.IsZero() {
+	if s.closed || s.priming || s.reporting.Load() || s.keepAliveOwed || s.lastReport.IsZero() {
 		return 0
 	}
 	since := now.Sub(s.lastReport)
 	due := s.sendIntervalLocked() - since
-	if s.keepAliveOwed || len(s.pendingDirty) > 0 || (s.eventsPending && s.eventsUrgent) {
+	if len(s.pendingDirty) > 0 || (s.eventsPending && s.eventsUrgent) {
 		floor := time.Duration(s.MinIntervalFloor)*time.Second - since
 		due = min(due, max(floor, s.deferredUntil.Sub(now)))
 	}
@@ -492,17 +492,15 @@ func (s *Subscription) dueIn(now time.Time) time.Duration {
 // drainLocked is [Subscription.drainDue] under s.mu. resend is the pass
 // that resends at once what a report on a session the subscription left
 // owed ([Subscription.takeLeftSessionResend]): it takes the owed data
-// whatever MinIntervalFloor and carries the keep-alive the failed report owed,
-// unless a deferral holds the two; then they leave together with the first
-// pass past the deferral and MinIntervalFloor (#prepareDataUpdate,
-// ServerSubscription.ts:458-482).
+// whatever MinIntervalFloor, unless a deferral holds it, and carries the
+// keep-alive the failed report owed whether or not one does.
 func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend bool) (work dueWork, due bool) {
 	takeData := flush
 	if !flush {
+		work.keepAlive = s.keepAliveOwed || s.lastReport.IsZero() || now.Sub(s.lastReport) >= s.sendIntervalLocked()
 		asked := len(s.pendingDirty) > 0 || (s.eventsPending && s.eventsUrgent)
 		floorOver := resend || s.lastReport.IsZero() || now.Sub(s.lastReport) >= time.Duration(s.MinIntervalFloor)*time.Second
 		held := now.Before(s.deferredUntil)
-		work.keepAlive = (s.keepAliveOwed && floorOver && !held) || s.lastReport.IsZero() || now.Sub(s.lastReport) >= s.sendIntervalLocked()
 		takeData = !held && (work.keepAlive || (asked && floorOver))
 	}
 	if takeData {
@@ -535,10 +533,11 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 // takeLeftSessionResend is asked after each send: did it fail only because the
 // subscription moved to another session meanwhile (leftSessionRequeue)? Then
 // what it carried is resent, and a keep-alive it carried is owed to the
-// resend. The resend is held by a deferral as any report is, the keep-alive with
-// the data: then both ask for the report the deferral's end lets through, within
-// the send interval counted from the failed report ([Subscription.DeferReports];
-// ServerSubscription.ts:510, ServerSubscription.ts:555).
+// resend. A deferral holds the owed data as any data: it asks for the report the
+// deferral's end lets through. The owed keep-alive leaves at once, without the
+// data, where matter.js holds the two together: the peer has not heard from the
+// subscription since the report before the failed one, and the deferral's end is
+// counted from the failed one (BD-Matter-DelayReportData-OwedKeepAlive).
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
 // :569-577 at effbe2151 (sentOn !== this.session: #requeueUpdate,

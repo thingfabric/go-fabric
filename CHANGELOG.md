@@ -304,7 +304,6 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `thread/otbr`: `BorderRouter.RevertActiveDataset` and the clear of the active dataset end well at an ot-br-posix build that answers `DELETE /node/dataset/active` with 404 (built from 2025-06 to 2026-08), as they did at one that answers 405; before, they failed and the revert stayed owed.
 - `ble/esphome`: a handshake answer too short to be read is an error of the handshake and no longer `ErrInvalidKey`.
 - `cluster/core`: the timestamp 0 of the AttestationElements takes one octet, the shortest width, as matter.js writes it; it took four. A controller reads either.
-- `im/subscription`: a report that failed on the session its subscription has left, and that was the keep-alive, is held by a running DelayReportData deferral as a whole: an empty report went out at once and only the data waited. It leaves when the deferral ends, within the send interval after the failed one.
 - `client/exchange`: a reply sent again because the peer repeated its message counts as the exchange's last transmission, so a BDX transfer does not retransmit it early once more; and it no longer counts as activity of the session.
 - `bdx/otaimage`: SoftwareVersionString (64) and ReleaseNotesURL (256) of an OTA image header are bounded by their UTF-8 bytes, no longer by UTF-16 code units; a longer one is refused with `ErrInvalid`.
 - `secure/mattercert`: `DecodeDER` refuses a certificate whose key usage is a BIT STRING without content, as one without the extension.
