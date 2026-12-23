@@ -181,9 +181,9 @@ func (r *streamRoom) restore(ctx context.Context, f *freedStream) allocatedStrea
 	return f.again
 }
 
-// allocateAgain allocates a stream with the parameters of s, which was freed,
-// and leases it here. nil: the camera answered with a stream it already had,
-// so there is nothing new.
+// allocateAgain has the camera allocate a stream like the freed one, s, and
+// leases it here. nil: the id in the answer is one the camera had before, so
+// there is nothing new.
 func (m *manager) allocateAgain(ctx context.Context, t target, s allocatedStream) (allocatedStream, error) {
 	st, err := m.io.readCameraState(ctx, t)
 	if err != nil {

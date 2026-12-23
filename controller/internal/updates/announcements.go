@@ -38,14 +38,19 @@ const (
 // round a day over the nodes that are online when it begins, one node at a time
 // with a pause before each, so that a fabric of many nodes is not written at
 // once. One timer drives it; each step arms the next one when it is done.
+//
+// The interval runs from one round's begin to the next's, as matter.js's timer
+// does (OtaAnnouncements.ts:82-85, OtaAnnouncements.ts:92-103 at effbe2151). A
+// round that takes longer than the interval delays the next one until it is
+// done; matter.js adds the nodes of the next round to the queue it is working
+// off.
 type announcements struct {
 	m     *Manager
 	clock clock.Clock
 	log   *slog.Logger
 
-	// interval is the time from one round's begin to the next's; round the
-	// nodes still to write, and began when it began. They are the steps' own:
-	// two never run at a time.
+	// round are the nodes still to write, and began is when it began. Both are
+	// the steps' own, as interval is after start: two never run at a time.
 	interval time.Duration
 	round    []exchange.PeerAddress
 	began    time.Duration

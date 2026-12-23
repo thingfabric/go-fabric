@@ -1071,6 +1071,8 @@ controller/ca/keyfile/keyfile.go	048b32b23d8b	own	-	-	whole	-
 controller/ca/keyfile/keyfile_test.go	4d5623bcbf57	own	-	-	whole	-
 controller/ca/persist.go	011e0cfa5d8b	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	whole	-
 controller/ca/signer_verify_test.go	221b3ff7c294	own	-	-	whole	-
+controller/camera/allocation.go	87e7274ee003	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
+controller/camera/allocation_internal_test.go	ad68aacb8896	own	-	-	whole	-
 controller/camera/camera_internal_test.go	5cc88a6d25ca	mirrors behaviour	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	passages	-
 controller/camera/cameratest/cameratest.go	cacd22de60a1	mirrors behaviour	connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	whole	-
 controller/camera/cameratest/reoffer_test.go	293eeaaa2f40	own	-	-	whole	-
@@ -1086,11 +1088,12 @@ controller/camera/errors.go	2b1667e45dc2	mirrors behaviour	matterjs-server	packa
 controller/camera/field_ranges.go	115c69baea21	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/cameraFieldRanges.ts	whole	-
 controller/camera/late_end_identity_internal_test.go	d2b968a16986	own	-	-	whole	-
 controller/camera/manager.go	515c0a1b2c8e	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	passages	a passage only, CameraStreamManager.ts:158-169,220-222,327-331,345-399,653-671,916-967,2187-2199; the rest of the file is own
-controller/camera/manager_audio.go	ed23cc0ca90c	parallel structure	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
+controller/camera/manager_audio.go	28be8f1d4ddc	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/manager_fixtures_internal_test.go	4e9bd0e007a4	ported test	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	passages	-
-controller/camera/manager_session.go	f421d14a012f	parallel structure	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
-controller/camera/manager_snapshot.go	8b20af9d202a	parallel structure	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
-controller/camera/manager_video.go	dba6434cb7f5	parallel structure	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
+controller/camera/manager_room.go	e5373705910f	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
+controller/camera/manager_session.go	1035058176f9	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	the names are the operations on a session, start, stop and release; a start is a value with stages, and its portions are in compared.tsv
+controller/camera/manager_snapshot.go	523f1164fc7f	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
+controller/camera/manager_video.go	d246c056a6c6	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/node_reports.go	6f20f15cf2ea	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	-
 controller/camera/node_reports_internal_test.go	10d7abed8c4b	own	-	-	whole	-
 controller/camera/offer_record_internal_test.go	fe7c46c0d475	own	-	-	whole	-
@@ -1106,15 +1109,16 @@ controller/camera/provider_arguments_parity_matterjsserver_test.go	d5b085377568	
 controller/camera/provider_route.go	8f5f51eb7513	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/provider_sessions.go	c3673e507a78	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	passages	a passage only, webRtcSessionStreams.ts:28-103,125-136,246-275,344-364; the rest of the file is own
 controller/camera/provider_sessions_parity_matterjsserver_test.go	9f128617b82e	ported test	matterjs-server	packages/ws-controller/test/WebRtcProviderSessionsTest.ts	passages	-
-controller/camera/registry.go	666f93ef6758	parallel structure	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	whole	-
+controller/camera/registry.go	d2d502ec347f	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	whole	the names are what a registry is told and asked; one transition function decides every end, and its portions are in compared.tsv
 controller/camera/registry_after_close_internal_test.go	8f7e25e9488d	own	-	-	whole	-
+controller/camera/registry_next_internal_test.go	5f1d10e12f6a	own	-	-	whole	-
 controller/camera/service.go	7248ec5961f6	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	-
 controller/camera/service_parity_matterjsserver_test.go	59acb6dad7ac	ported test	matterjs-server	packages/ws-controller/test/MatterControllerCameraStreamsTest.ts	passages	-
 controller/camera/session.go	29d256cab9cb	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/session_streams_parity_matterjsserver_test.go	be8674f39ac4	ported test	matterjs-server	packages/ws-controller/test/WebRtcSessionStreamsTest.ts	passages	-
 controller/camera/session_watch.go	1d43a19e8b4e	parallel structure	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts	whole	-
 controller/camera/signalling_parity_matterjsserver_test.go	0cee196d14dd	ported test	matterjs-server	packages/ws-controller/test/StartingSessionSignallingTest.ts	passages	-
-controller/camera/start_request_internal_test.go	976553f46e2b	own	-	-	whole	-
+controller/camera/start_request_internal_test.go	8dfe35f40cf5	own	-	-	whole	-
 controller/camera/state.go	65e93a6cff4b	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/devicePolicy.ts	whole	-
 controller/camera/types.go	811813481413	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/streamPolicy.ts	whole	-
 controller/camera/watch_stop_internal_test.go	2b367857ec96	own	-	-	whole	-
@@ -1228,12 +1232,13 @@ controller/controller.go	96be8f862ce5	mirrors behaviour	matter.js	packages/matte
 controller/controller_test.go	37fbbe109a89	mirrors behaviour	matter.js	packages/matter.js/src/MatterController.ts	passages	-
 controller/dcl/background_guard_test.go	c31608f19e0a	own	-	-	whole	-
 controller/dcl/cert.go	cd4eed8744c2	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
-controller/dcl/certstore.go	4cf90686938d	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
+controller/dcl/certstore.go	519203e202af	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/dcl/commission_test.go	2967fd70d62f	mirrors behaviour	-	-	whole	-
 controller/dcl/crl.go	e1f97466f617	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
 controller/dcl/crl_budget_test.go	a513c9d48149	own	-	-	whole	-
 controller/dcl/doc.go	a0c6e4c7fafb	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
-controller/dcl/github.go	293ef17505ec	parallel structure	matter.js	packages/general/src/util/Github.ts	whole	-
+controller/dcl/github.go	0e52068e748e	mirrors behaviour	matter.js	packages/general/src/util/Github.ts	whole	-
+controller/dcl/github_test.go	fbe7676a6817	own	-	-	whole	-
 controller/dcl/harness_node_test.go	6fc4108bf9b7	own	-	-	whole	-
 controller/dcl/helpers_test.go	4d10d2e36d2e	own	-	-	passages	-
 controller/dcl/ledger.go	59e04f2ee6d1	own	-	-	whole	-
@@ -1261,7 +1266,7 @@ controller/forget_store_failure_test.go	84b6c26d40c5	own	-	-	whole	-
 controller/groups.go	629192dd01cf	own	-	-	whole	-
 controller/handler_context_test.go	66566a59994c	own	-	-	whole	-
 controller/internal/clientseam/clientseam.go	c935e1347cd9	own	-	-	whole	-
-controller/internal/updates/announcements.go	4e55f1c98eb7	parallel structure	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts	whole	-
+controller/internal/updates/announcements.go	d419ef6b6be5	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts	whole	-
 controller/internal/updates/available.go	81e7f4b6455c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/check_error.go	e6e45d21c050	own	-	-	whole	-
 controller/internal/updates/consents.go	3a9392fbda9a	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
@@ -1270,7 +1275,7 @@ controller/internal/updates/diag.go	66398d50d2a4	own	-	-	whole	-
 controller/internal/updates/doc.go	78c61df8f9bf	own	-	-	whole	-
 controller/internal/updates/images_checksum_test.go	2fbf51d387b3	own	-	-	whole	-
 controller/internal/updates/kept.go	ff189de70be8	own	-	-	whole	-
-controller/internal/updates/manager.go	cb350d4a91c0	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+controller/internal/updates/manager.go	5fdf9ee0d6d9	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_attempts.go	51d6f625b8a1	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_check.go	e0d6c828486c	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/manager_consent.go	d364df8ffe74	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
@@ -1301,6 +1306,7 @@ controller/ota.go	032f5d1ceab8	mirrors behaviour	matter.js	packages/protocol/src
 controller/ota_available.go	6cf8db6af847	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/ota_close_order_test.go	8e7d8ea3be71	own	-	-	whole	-
 controller/ota_consents.go	49c3c796806c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
+controller/ota_default_provider_test.go	354ae1239b0b	own	-	-	whole	-
 controller/ota_e2e_test.go	c7b15953b7a2	ported test	matter.js	packages/node/test/behaviors/ota/OtaTest.ts	passages	-
 controller/ota_handoff.go	0097f0ae7733	own	-	-	whole	-
 controller/ota_node_deleted_unavailable_test.go	364aee01eafc	own	-	-	whole	-

@@ -566,7 +566,7 @@ func (s *lifecycle) givenUp(ctx context.Context) (bool, error) {
 // nor NotFound, so the caller can repeat. An id the registry does not know is
 // sent too, since the camera may know it.
 func (r *sessionRegistry) stop(ctx context.Context, k sessionKey, end sessionEnd, send func(context.Context) error) (bool, error) {
-	if join := r.joinStop(k, nil); join != nil {
+	if join := r.joinStop(func() *lifecycle { return r.named(k) }); join != nil {
 		return join(ctx, end, send)
 	}
 	return endedOnDevice(r.sendEnd(ctx, nil, k, end, send))
@@ -580,7 +580,12 @@ func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionE
 	if s == nil {
 		return false, false, nil
 	}
-	join := r.joinStop(s.key(), s)
+	join := r.joinStop(func() *lifecycle {
+		if r.named(s.key()) != s {
+			return nil
+		}
+		return s
+	})
 	if join == nil {
 		return false, false, nil
 	}
@@ -592,13 +597,13 @@ func (r *sessionRegistry) stopOf(ctx context.Context, s *lifecycle, end sessionE
 // the one under way.
 type stopFunc func(ctx context.Context, end sessionEnd, send func(context.Context) error) (bool, error)
 
-// joinStop is the stop of the session k names, nil for none or, with only set,
-// for another one. Its caller has to run it.
-func (r *sessionRegistry) joinStop(k sessionKey, only *lifecycle) stopFunc {
+// joinStop is the stop of the session find returns, nil for none. find runs with
+// the lock held. The caller has to run the stop.
+func (r *sessionRegistry) joinStop(find func() *lifecycle) stopFunc {
 	r.mu.Lock()
 	defer r.unlock()
-	s := r.named(k)
-	if s == nil || only != nil && s != only {
+	s := find()
+	if s == nil {
 		return nil
 	}
 	if shared := s.stopping; shared != nil {

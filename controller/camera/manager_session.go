@@ -230,6 +230,8 @@ func (s *sessionStart) resolveVideo(ctx context.Context) (*resolvedStream, error
 		missing.Reason, missing.Feature = ReasonFeature, featureName(csdef.FeatureVideo)
 		return nil, unavailable(missing)
 	}
+	// Each codec once, also in the error: matterjs-server passes one for every
+	// rate-distortion point (BD-matterjs-server-Camera-CodecsNamedOnce).
 	codec, err := preferredVideoCodec(s.st.codecs(), s.sdp, s.args.videoCodecs)
 	if err != nil {
 		return nil, err
@@ -452,11 +454,11 @@ func (m *manager) release(ctx context.Context, sessions []sessionKey, starting [
 			ends <- err
 		}()
 	}
-	var failed error
+	var failed []error
 	for range sessions {
 		select {
 		case err := <-ends:
-			failed = errors.Join(failed, err)
+			failed = append(failed, err)
 		case <-cctx.Done():
 			return releaseCut(failed, ends, cctx.Err())
 		}
@@ -468,18 +470,18 @@ func (m *manager) release(ctx context.Context, sessions []sessionKey, starting [
 			return releaseCut(failed, ends, cctx.Err())
 		}
 	}
-	return failed
+	return errors.Join(failed...)
 }
 
 // releaseCut is the error of a release the cleanup budget cut short: what had
 // failed by then, and the cut.
-func releaseCut(failed error, ends <-chan error, cut error) error {
+func releaseCut(failed []error, ends <-chan error, cut error) error {
 	for {
 		select {
 		case err := <-ends:
-			failed = errors.Join(failed, err)
+			failed = append(failed, err)
 		default:
-			return errors.Join(failed, fmt.Errorf("camera: sessions still ending: %w", cut))
+			return errors.Join(append(failed, fmt.Errorf("camera: sessions still ending: %w", cut))...)
 		}
 	}
 }

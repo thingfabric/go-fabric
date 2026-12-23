@@ -22,9 +22,9 @@ import (
 )
 
 // TestDefaultProviderIsWrittenDaily: with AnnounceAsDefaultProvider each node
-// gets the controller as its default provider, first 10 to 15 minutes after the
-// start and one node after the other, 10 s apart; a day later a node that has
-// it is left alone, and one that lost it gets it again.
+// gets the controller as its default provider, not in the first ten minutes but
+// within a quarter of an hour; in a later round a node that has it is left
+// alone, and one that lost it gets it again.
 func TestDefaultProviderIsWrittenDaily(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
