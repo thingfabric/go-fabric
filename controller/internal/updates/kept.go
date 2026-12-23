@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -26,7 +27,8 @@ const (
 // a last time as the manager closes.
 //
 // Its lock is the manager's (m.mu), but for attempted, which the lock of the saves
-// guards (m.saveMu). m.saveMu is taken before m.mu, never with it held.
+// guards (m.saveMu). m.saveMu is taken before m.mu, never with it held, and readMu
+// before both.
 type kept[T any] struct {
 	m *Manager
 	// name names the set in the log.
@@ -38,6 +40,10 @@ type kept[T any] struct {
 	// read reads the stored set and takes it over; it ends in readLocked or
 	// failedLocked. Called without m.mu.
 	read func()
+	// readMu lets one attempt at a time read the store: the retry's and Close's may
+	// meet. A read writes the set back that it found, and an older one would undo
+	// what was saved after the newer.
+	readMu sync.Mutex
 	// report, when set, tells the host that the store failed, once, and with nil that
 	// it works again. m.mu is held.
 	report func(err error)
@@ -103,8 +109,11 @@ func (k *kept[T]) failedLocked(err error) {
 	})
 }
 
-// tryAgain reads the store, or saves the change it refused. Called without m.mu.
+// tryAgain reads the store, or saves the change it refused. An attempt under way is
+// waited for, and what it read is not read again. Called without m.mu.
 func (k *kept[T]) tryAgain() {
+	k.readMu.Lock()
+	defer k.readMu.Unlock()
 	k.m.mu.Lock()
 	failing, loaded := k.err != nil && !k.m.closed, k.loaded
 	k.m.unlock() // saves what is dirty

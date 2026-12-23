@@ -34,14 +34,21 @@ type memConsents struct {
 	// a value when a Save starts.
 	block, entered chan struct{}
 	loadErr        error
-	m              *Manager
-	underMgr       bool
+	// loading, when set, runs once, after a Load has read what it returns.
+	loading  func()
+	m        *Manager
+	underMgr bool
 }
 
 func (s *memConsents) Load(context.Context) ([]softwareupdate.StoredConsent, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Clone(s.stored), s.loadErr
+	stored, err, loading := slices.Clone(s.stored), s.loadErr, s.loading
+	s.loading = nil
+	s.mu.Unlock()
+	if loading != nil {
+		loading()
+	}
+	return stored, err
 }
 
 func (s *memConsents) Save(_ context.Context, c []softwareupdate.StoredConsent) error {
@@ -701,6 +708,64 @@ func TestConsentsRemovedAfterAFailedLoadNotRestored(t *testing.T) {
 	}
 }
 
+// TestConsentsReadOnceAtATime: the store is read again after a failure while the
+// manager closes, which reads it as well. What the slower one read is old by then:
+// it is not written back over a removal the store has taken.
+func TestConsentsReadOnceAtATime(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		// meanwhile runs while the first read is under way.
+		meanwhile func(t *testing.T, m *Manager)
+	}{
+		"removed before the manager closes": {func(t *testing.T, m *Manager) {
+			if err := m.RemoveConsent(testPeer, 0); !errors.Is(err, softwareupdate.ErrConsentNotStored) {
+				t.Errorf("RemoveConsent = %v, want ErrConsentNotStored while the stored consents are not read", err)
+			}
+			m.Close()
+		}},
+		"removed once they are read": {func(t *testing.T, m *Manager) {
+			m.consentsKept.tryAgain() // as Close begins
+			if err := m.RemoveConsent(testPeer, 0); err != nil {
+				t.Errorf("RemoveConsent = %v", err)
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newPersistRig()
+			r.store.stored = []softwareupdate.StoredConsent{{Peer: testPeer, Target: storedTarget(2)}}
+			r.store.setLoadErr(errors.New("unreadable"))
+			m := r.start(t)
+			done := make(chan struct{})
+			r.store.mu.Lock()
+			r.store.loadErr = nil
+			r.store.loading = func() {
+				go func() {
+					defer close(done)
+					tc.meanwhile(t, m)
+				}()
+				// The other one has to wait for this read. Were it not to, it would
+				// have the removal stored in this time.
+				for deadline := time.Now().Add(100 * time.Millisecond); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+					if stored, _ := r.store.snapshot(); len(stored) == 0 {
+						return
+					}
+				}
+			}
+			r.store.mu.Unlock()
+			r.clock.Advance(storeRetryFirst)
+			<-done
+			m.Close()
+			if stored, _ := r.store.snapshot(); len(stored) != 0 {
+				t.Errorf("stored %+v, want the consent gone", stored)
+			}
+			if r.start(t).HasConsent(testPeer, 0) {
+				t.Error("the removed consent came back")
+			}
+		})
+	}
+}
+
 // TestConsentsReadLate: consents the store could not read at Start are the
 // manager's once it can, beside those given meanwhile, and are saved together.
 func TestConsentsReadLate(t *testing.T) {
@@ -747,7 +812,9 @@ func TestConsentsSaveFailureRetriedWithoutActivity(t *testing.T) {
 			m := r.start(t)
 			addConsent(t, m, 2)
 			heard := storeEvents(m)
-			r.store.failNext(1)
+			// Every save until then: the removal is saved again as soon as another
+			// change of the manager ends, of the announcement or of the removal itself.
+			r.store.failNext(1 << 30)
 			if err := m.RemoveConsent(testPeer, 0); !errors.Is(err, softwareupdate.ErrConsentNotStored) || !errors.Is(err, errSaveFailed) {
 				t.Errorf("RemoveConsent = %v, want ErrConsentNotStored with the store's error", err)
 			}
@@ -757,10 +824,43 @@ func TestConsentsSaveFailureRetriedWithoutActivity(t *testing.T) {
 			if got := heard(); len(got) != 1 || !errors.Is(got[0], errSaveFailed) {
 				t.Errorf("the host heard %v, want the failed save once", got)
 			}
+			r.store.failNext(0)
 			again(r, m)
 			awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool { return len(stored) == 0 })
 			if got := heard(); len(got) != 1 {
 				t.Errorf("the host heard %v after the retry", got)
+			}
+		})
+	}
+}
+
+// TestConsentsRemovalSavedByAnotherOperation: another operation that ends between the
+// refused save of a removal and the answer to it saves the removal. RemoveConsent
+// answers what the store has then.
+func TestConsentsRemovalSavedByAnotherOperation(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		fail   int
+		want   error
+		stored int
+	}{
+		"saved":         {fail: 1},
+		"refused again": {fail: 1 << 30, want: softwareupdate.ErrConsentNotStored, stored: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newPersistRig()
+			m := r.manager(t)
+			// RemoveConsent closes the node's transfer after its own save.
+			m.seams().disableTransfer = func(exchange.PeerAddress) error { m.mu.Lock(); m.unlock(); return nil }
+			m.Start()
+			addConsent(t, m, 2)
+			r.store.failNext(tc.fail)
+			if err := m.RemoveConsent(testPeer, 0); !errors.Is(err, tc.want) || tc.want == nil && err != nil {
+				t.Errorf("RemoveConsent = %v, want %v", err, tc.want)
+			}
+			if stored, _ := r.store.snapshot(); len(stored) != tc.stored {
+				t.Errorf("stored %+v, want %d consents", stored, tc.stored)
 			}
 		})
 	}
