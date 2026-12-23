@@ -100,14 +100,8 @@ type Zones struct {
 	pub         sync.Mutex
 	mu          sync.Mutex
 	endpoint    datatype.EndpointNumber
-	zones       []zmdef.ZoneInformationStruct
-	triggers    []zmdef.ZoneTriggerControlStruct
-	lastZoneID  *uint16
 	sensitivity uint8
-	// refuseForTests, nil in production, stands for a table the schema
-	// refuses: a non-nil error from it fails [Zones.change] before the
-	// store, as a refused value does.
-	refuseForTests func() error
+	zoneTables
 }
 
 // Compile-time assertions.
@@ -378,35 +372,27 @@ type zoneTables struct {
 	lastZoneID *uint16
 }
 
+// clone is a copy an edit may write to; lastZoneID is replaced, never
+// written through.
+func (t zoneTables) clone() zoneTables {
+	return zoneTables{zones: deepcopy.Each(t.zones), triggers: deepcopy.Each(t.triggers), lastZoneID: t.lastZoneID}
+}
+
 // change applies edit to a copy of the tables and publishes the attribute
-// attrID names (Zones or Triggers) and keeps the result — both under pub;
-// a table the schema refuses is neither published nor kept, and the
-// command answers FAILURE (review II, R2-P6-err-1611). The store runs
-// under the command's ctx.
+// attrID names, Zones or Triggers ([kept.change]); a table the schema refuses
+// answers the command FAILURE. The store runs under the command's ctx.
 func (z *Zones) change(ctx context.Context, attrID datatype.AttributeID, edit func(*zoneTables)) error {
-	tx, tell := begin(ctx, z.srv)
-	defer tell() // after pub's release, or op's: see begin
-	z.pub.Lock()
-	defer z.pub.Unlock()
-	z.mu.Lock()
-	t := zoneTables{zones: deepcopy.Each(z.zones), triggers: deepcopy.Each(z.triggers), lastZoneID: z.lastZoneID}
-	z.mu.Unlock()
-	edit(&t)
-	if z.refuseForTests != nil {
-		if err := z.refuseForTests(); err != nil {
-			return commitError(fmt.Errorf("camera: ZoneManagement: %w", err))
+	tables := kept[zoneTables]{pub: &z.pub, mu: &z.mu, state: &z.zoneTables, clone: zoneTables.clone}
+	if err := tables.change(ctx, z.srv, contract.OriginCommand, func(next *zoneTables) map[datatype.AttributeID]any {
+		edit(next)
+		value := next.clone() // the store's own
+		if attrID == zmdef.AttrTriggers {
+			return map[datatype.AttributeID]any{attrID: spec.List[zmdef.ZoneTriggerControlStruct](nonNil(value.triggers))}
 		}
-	}
-	var v any = spec.List[zmdef.ZoneInformationStruct](nonNil(t.zones))
-	if attrID == zmdef.AttrTriggers {
-		v = spec.List[zmdef.ZoneTriggerControlStruct](nonNil(t.triggers))
-	}
-	if err := tx.SetAttributes(contract.OriginCommand, specbase.Values{attrID: v}); err != nil {
+		return map[datatype.AttributeID]any{attrID: spec.List[zmdef.ZoneInformationStruct](nonNil(value.zones))}
+	}); err != nil {
 		return commitError(fmt.Errorf("camera: ZoneManagement: %w", err))
 	}
-	z.mu.Lock()
-	z.zones, z.triggers, z.lastZoneID = t.zones, t.triggers, t.lastZoneID
-	z.mu.Unlock()
 	return nil
 }
 

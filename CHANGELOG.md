@@ -51,6 +51,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `cluster/camera`: a stream's users are counted with `AvStream.AcquireStream(ctx, kind, id)` and `AvStream.ReleaseStream(ctx, kind, id)`, also on `cluster/spec/cameraavstreammanagement`'s `Host` (`Host.AcquireStream`, `Host.ReleaseStream`), where the kind is a `cameraavstreammanagement.StreamKind`; `AvStream.UpdateVideoStreamRefCount`, `AvStream.UpdateAudioStreamRefCount` and `AvStream.UpdateSnapshotStreamRefCount` and the three of `Host.` the same names are gone (`Host.UpdateVideoStreamRefCount`, `Host.UpdateAudioStreamRefCount`, `Host.UpdateSnapshotStreamRefCount`). Migration: `UpdateVideoStreamRefCount(ctx, id, true)` is `AcquireStream(ctx, cameraavstreammanagement.StreamKindVideo, id)`, with `false` `ReleaseStream`. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) use none of them.
 - `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - `cluster/core`: the operations of a zero `FailSafeControl`, which no server made, panic; they were an error, nothing or disarmed, one by one. `NewOperationalCredentials` refuses it as before.
@@ -243,6 +244,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/camera`: `AvStream.RestoreAttributes` leaves the allocated streams as they were when the store refuses the restored lists; the server went on with lists its attributes did not show.
 - `cluster/servicearea`: a change the host makes while SelectAreas or SkipArea is with the device is reported as the host's (`contract.OriginHostSet`); it was reported as the command's. A change the device makes for the command stays the command's when it is made with the context `Selector`, `Skipper` or a `Handle` handler got; made with another context it is now the host's. Migration: hand that context on to the setter.
 - `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and on an emptied one it put the key back; both are `ErrFabricMismatch`.
 - `controller/commissioner`: `FabricAuthority.CreateFabric` and `DefaultFabric` hold one lock from the read of the stored fabric to its save. Two calls at once on an empty store both made a fabric and the second replaced the first, whose key, NOC and IPK were then stored nowhere; two at once on a stored one could return a fabric with the key from before the rotation.

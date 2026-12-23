@@ -364,20 +364,18 @@ func (*PushTransport) MatterStart(context.Context) error { return nil }
 // table the schema refuses is neither published nor kept (review II,
 // R2-P6-err-1611). The table is published under ctx.
 func (p *PushTransport) change(ctx context.Context, edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
-	tx, tell := begin(ctx, p.srv)
-	defer tell() // after pub's release, or op's: see begin
-	p.pub.Lock()
-	defer p.pub.Unlock()
-	next, changed := edit(p.Connections())
-	if !changed {
-		return nil
-	}
-	if err := tx.SetAttributes(contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
+	type connections = []padef.TransportConfigurationStruct
+	table := kept[connections]{pub: &p.pub, mu: &p.mu, state: &p.conns, clone: deepcopy.Each[padef.TransportConfigurationStruct]}
+	if err := table.change(ctx, p.srv, contract.OriginCommand, func(next *connections) map[datatype.AttributeID]any {
+		conns, changed := edit(*next)
+		if !changed {
+			return nil
+		}
+		*next = conns
+		return map[datatype.AttributeID]any{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(deepcopy.Each(conns)))}
+	}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
-	p.mu.Lock()
-	p.conns = next
-	p.mu.Unlock()
 	return nil
 }
 

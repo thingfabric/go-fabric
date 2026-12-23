@@ -200,10 +200,6 @@ type Provider struct {
 	// ends sends the End of a SolicitOffer refused at a session bound
 	// (provider_cap.go).
 	ends endQueue
-	// refuseForTests, nil in production, stands for a table the schema
-	// refuses: a non-nil error from it fails [Provider.change] before the
-	// store, as a refused value does.
-	refuseForTests func() error
 }
 
 // Compile-time assertions.
@@ -338,33 +334,24 @@ func (p *Provider) removeSessionReport(ctx context.Context, origin contract.Orig
 // and a refused commit's values never become canonical (rollback,
 // :1539-1540). The table is published under ctx.
 func (p *Provider) change(ctx context.Context, origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
-	tx, tell := begin(ctx, p.srv)
-	defer tell() // after pub's release, or op's: see begin
-	p.pub.Lock()
-	defer p.pub.Unlock()
-	next, changed := edit(p.Sessions())
-	if !changed {
-		return nil
-	}
-	if next == nil {
-		next = []wpdef.WebRTCSessionStruct{}
-	}
-	if p.refuseForTests != nil {
-		if err := p.refuseForTests(); err != nil {
-			return fmt.Errorf("camera: CurrentSessions: %w", err)
-		}
-	}
+	type sessions = []wpdef.WebRTCSessionStruct
 	var now time.Time
-	if p.activity != nil {
-		now = p.clock.Now()
+	table := kept[sessions]{
+		pub: &p.pub, mu: &p.mu, state: &p.sessions, clone: deepcopy.Each[wpdef.WebRTCSessionStruct],
+		then: func() { p.stampLocked(now) },
 	}
-	keep := func() {
-		p.mu.Lock()
-		p.sessions = next
-		p.stampLocked(now)
-		p.mu.Unlock()
-	}
-	if err := tx.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := table.change(ctx, p.srv, origin, func(next *sessions) map[datatype.AttributeID]any {
+		list, changed := edit(*next)
+		if !changed {
+			return nil
+		}
+		*next = nonNil(list)
+		if p.activity != nil {
+			now = p.clock.Now()
+		}
+		value := deepcopy.Each(*next)
+		return wpdef.Patch{CurrentSessions: &value}.AttributeValues()
+	}); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
