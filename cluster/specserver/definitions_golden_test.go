@@ -192,8 +192,26 @@ func conformanceLine(c schema.Conformance) string {
 	for _, n := range []names{{false, false}, {true, false}, {true, true}} {
 		line = append(line, fmt.Sprintf("%d/%d", c.Applicability(n), c.ApplicabilityDeprecatedOptional(n)))
 	}
+	// Then with one name alone supported, and with every name but one.
+	all := c.Names()
+	if len(all) > 1 {
+		for _, n := range all {
+			alone, others := oneOf{name: n}, oneOf{name: n, others: true}
+			line = append(line, fmt.Sprintf("%s:%d/%d !%s:%d/%d", n, c.Applicability(alone), c.ApplicabilityDeprecatedOptional(alone),
+				n, c.Applicability(others), c.ApplicabilityDeprecatedOptional(others)))
+		}
+	}
 	return strings.Join(line, " ")
 }
+
+// oneOf defines every name and supports name alone, or every other.
+type oneOf struct {
+	name   string
+	others bool
+}
+
+func (o oneOf) Defined(string) bool     { return true }
+func (o oneOf) Supported(n string) bool { return (n == o.name) != o.others }
 
 // featureSets are the feature selections a definition is judged under:
 // none, all, each alone and all but each.
@@ -211,15 +229,27 @@ func featureSets(def *spec.Cluster) []uint32 {
 // TestDefinitionsFieldsGolden holds the refusals of the conformance of
 // every struct's, command's and event's fields: under [featureSets], for
 // records with none, one, two, all and all but one of the fields present,
-// an enum field with each of its values, a field null; with and without
-// the attributes and the outer names resolved. A line has the number of
+// an enum field with each of its values, a number with a small and a large
+// one, a struct with its members there and absent, a field null; with and
+// without the attributes and the outer names resolved, both to structs where
+// the expression reads a member of them. A line has the number of
 // judgements and refusals and the digest of all of them.
 func TestDefinitionsFieldsGolden(t *testing.T) {
 	t.Parallel()
-	attributes := func(id datatype.AttributeID) (any, bool) { return uint8(id % 3), true }
-	outer := func(string) (any, bool) { return true, true }
 	var out []string
 	for _, def := range definitions(t) {
+		attributes := func(id datatype.AttributeID) (any, bool) {
+			if a := def.Attribute(id); a != nil && a.Type.Struct != nil {
+				return members(a.Type.Struct.Fields, id%2 == 0), true
+			}
+			return uint8(id % 3), true
+		}
+		outer := func(name string) (any, bool) {
+			if c := def.CommandByName(name); c != nil {
+				return members(c.Fields, true), true
+			}
+			return true, true
+		}
 		specserver.EachStructForTests(def, func(where string, s *spec.Struct) {
 			recs := records(s)
 			sum, judged, refused := sha256.New(), 0, 0
@@ -255,7 +285,10 @@ func records(s *spec.Struct) []any {
 	for n := range s.Fields {
 		f := &s.Fields[n]
 		fields = append(fields, reflect.StructField{Name: specserver.GoFieldNameForTests(f.Name), Type: reflect.TypeFor[*any]()})
-		vs := []any{uint8(1)}
+		vs := []any{uint8(1), uint8(200)}
+		if f.Type.Struct != nil {
+			vs = []any{members(f.Type.Struct.Fields, true), members(f.Type.Struct.Fields, false)}
+		}
 		if f.Type.Enum != nil {
 			vs = nil
 			for v := range f.Type.Enum.Values {
@@ -298,6 +331,22 @@ func records(s *spec.Struct) []any {
 		}
 	}
 	return out
+}
+
+// members is a struct with a field for each of fields: every one true, or
+// every one absent.
+func members(fields []spec.Field, present bool) any {
+	typ := make([]reflect.StructField, 0, len(fields))
+	for n := range fields {
+		typ = append(typ, reflect.StructField{Name: specserver.GoFieldNameForTests(fields[n].Name), Type: reflect.TypeFor[*bool]()})
+	}
+	v := reflect.New(reflect.StructOf(typ)).Elem()
+	if present {
+		for n := range typ {
+			v.Field(n).Set(reflect.ValueOf(new(true)))
+		}
+	}
+	return v.Interface()
 }
 
 // TestDefinitionsBitsGolden holds which members of every bitmap of the
