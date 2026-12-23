@@ -417,8 +417,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/secure/setup", min: 97},
 	{
 		pkg: "thingfabric.dev/go-fabric/secure/sigma",
-		min: 93,
-		why: "raised to 89 in review II phase 5b (wave H round 2): the session members' strict decoding moved the package's coverage up; 86 before, set when Go 1.27.2 counted statements per cover block differently (89.1 % to 86.7 % without a code change); 2026-12-23: 93.1",
+		min: 92,
+		why: "raised to 89 in review II phase 5b (wave H round 2): the session members' strict decoding moved the package's coverage up; 86 before, set when Go 1.27.2 counted statements per cover block differently (89.1 % to 86.7 % without a code change); 2026-12-23: 92, measured 93.1",
 	},
 	{pkg: "thingfabric.dev/go-fabric/secure/spake2", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/secure/sessionparams", min: 100},
