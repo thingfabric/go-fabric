@@ -1255,14 +1255,14 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 // effbe2151), and announces a change after its commit moved version and value
 // (:1424-1535). ctx is the command's, which the reports link to ([Bridge.mark]).
 func (b *Bridge) reportCommandChange(ctx context.Context, topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, e invokeEnd) {
-	advanced := make(map[datatype.ClusterID]struct{}, 1)
+	var advanced versionAdvances
 	if len(e.changed) > 0 || e.advance {
 		if topo != nil {
 			if ep := topo.FindByID(key.endpoint); ep != nil {
 				ep.BumpDataVersionOf(key.cluster)
 			}
 		}
-		advanced[key.cluster] = struct{}{}
+		advanced.note(key.cluster)
 	}
 	if mgr != nil && len(e.changed) > 0 {
 		paths := make([]im.ConcreteAttributePath, len(e.changed))
@@ -1272,7 +1272,7 @@ func (b *Bridge) reportCommandChange(ctx context.Context, topo *endpointpkg.Topo
 		b.mark(ctx, mgr, paths)
 	}
 	for _, qp := range e.quiet {
-		qp.check(ctx, advanced)
+		qp.check(ctx, &advanced)
 	}
 }
 

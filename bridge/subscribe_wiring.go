@@ -175,28 +175,29 @@ type listenerSet struct {
 	// ([listenerSet.quietPathFor]).
 	quiet map[im.ConcreteAttributePath]*quietPath
 	// values holds the last values of each endpoint's paths of the
-	// wiring ([listenerSet.pathValuesFor]).
-	values map[datatype.EndpointNumber]*pathMemory
+	// wiring ([listenerSet.valuesOf]).
+	values map[datatype.EndpointNumber]*valueMemory
 	// reclaimed holds, per endpoint, the clusters whose DataVersion the
 	// wiring advanced for a quieter path it took up changed
 	// ([listenerSet.quietPathFor]): the changes of the gap are one
 	// commit per cluster, as a notification's are.
-	reclaimed map[datatype.EndpointNumber]map[datatype.ClusterID]struct{}
+	reclaimed map[datatype.EndpointNumber]*versionAdvances
 }
 
-// pathValuesFor returns a pathValues of paths over the set's memory of
-// ep's paths, made on first use, so the notifiers of one wiring that cover
-// a path share its last value.
-func (l *listenerSet) pathValuesFor(ep *endpointpkg.Endpoint, paths []im.ConcreteAttributePath) *pathValues {
+// valuesOf returns the set's memory of ep's values with paths covered, made on
+// first use, so the notifiers of one wiring that cover a path share its last
+// value.
+func (l *listenerSet) valuesOf(ep *endpointpkg.Endpoint, paths []im.ConcreteAttributePath) *valueMemory {
 	mem, ok := l.values[ep.ID]
 	if !ok {
-		mem = &pathMemory{ep: ep, last: make(map[im.ConcreteAttributePath]attributeReading, len(paths))}
+		mem = newValueMemory(ep)
 		if l.values == nil {
-			l.values = make(map[datatype.EndpointNumber]*pathMemory)
+			l.values = make(map[datatype.EndpointNumber]*valueMemory)
 		}
 		l.values[ep.ID] = mem
 	}
-	return newPathValuesIn(mem, ep, paths)
+	mem.cover(paths)
+	return mem
 }
 
 // add keeps unsub; a notifier that returns none has nothing to detach.
@@ -222,7 +223,7 @@ func (l *listenerSet) add(unsub func()) {
 // installed, so the last one wins. It returns the generation it wired
 // under.
 //
-// Wirings run one after the other (rewireMu): one that starts while
+// Wirings run one after the other ([changeWiring.takeTurn]): one that starts while
 // another registers waits for it and then detaches what it installed, so
 // it takes up the quieter paths that wiring parks, with the changes their
 // throttles hold back, and the host's notifiers never hold the listeners
@@ -233,13 +234,7 @@ func (l *listenerSet) add(unsub func()) {
 // closure: the second wiring would wait for the first on the same
 // goroutine (contract.ChangeNotifier; Fable's read of sub round 2, R-1).
 func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
-	if !b.wiring.rewireMu.TryLock() {
-		if hook := b.wiring.rewireQueuedForTest; hook != nil {
-			hook()
-		}
-		b.wiring.rewireMu.Lock()
-	}
-	defer b.wiring.rewireMu.Unlock()
+	defer b.wiring.takeTurn()()
 	b.mu.Lock()
 	mgr, topology := b.subManager, b.topology
 	stale, generation := b.wiring.beginWiring(mgr)
@@ -577,7 +572,7 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.Clu
 // settlerFor returns how a server's own change of attributes of cluster
 // on ep is settled against the memory of the change notifications the
 // wiring covers its paths with ([listenerSet.quietPathFor],
-// [listenerSet.pathValuesFor]): the memory takes the current value of
+// [listenerSet.valuesOf]): the memory takes the current value of
 // each named path it holds, and the answer is whether the change is new
 // to it — a path it holds moved since its last reading, or a path it does
 // not hold. A false answer means a notification read every named value
@@ -586,37 +581,23 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.Clu
 // memory it reads is complete and no longer grows.
 func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster datatype.ClusterID) func([]datatype.AttributeID) bool {
 	mem := l.values[ep.ID]
-	quiet := map[datatype.AttributeID]*quietPath{}
+	quiet := map[datatype.AttributeID]*valueMemory{}
 	for p, qp := range l.quiet {
 		if p.Endpoint == ep.ID && p.Cluster == cluster {
-			quiet[p.Attribute] = qp
+			quiet[p.Attribute] = qp.values
 		}
 	}
-	covered := len(quiet) > 0
-	if mem != nil && !covered {
-		mem.mu.Lock()
-		for p := range mem.last {
-			if p.Cluster == cluster {
-				covered = true
-				break
-			}
-		}
-		mem.mu.Unlock()
-	}
-	if !covered {
+	if len(quiet) == 0 && (mem == nil || !mem.covers(cluster)) {
 		return nil
 	}
 	return func(attrs []datatype.AttributeID) bool {
 		moved := false
 		for _, attr := range attrs {
-			if qp, ok := quiet[attr]; ok {
-				moved = qp.settle() || moved
-				continue
+			held := quiet[attr]
+			if held == nil {
+				held = mem
 			}
-			if mem == nil || mem.settle(im.ConcreteAttributePath{
-				Endpoint: ep.ID, Cluster: cluster, Attribute: attr,
-				HasEndpoint: true, HasCluster: true, HasAttribute: true,
-			}) {
+			if held == nil || held.settle(attributeOf(ep.ID, cluster, attr)) {
 				moved = true
 			}
 		}
@@ -682,7 +663,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		}
 		direct = append(direct, p)
 	}
-	values := set.pathValuesFor(ep, direct)
+	values := set.valuesOf(ep, direct)
 	// The notification's ctx reaches the event the energy check emits and
 	// the throttles of the quieter paths; the bump and the marks take
 	// nothing from it.
@@ -695,14 +676,14 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		// source that notifies once per change of any of its values
 		// otherwise reported every attribute each time — FanMode on every
 		// SpeedSetting step (TC-FAN-3.2).
-		changed := values.changed()
+		changed := values.changed(direct)
 		if b.logger != nil {
 			b.logger.Debug("matter.bridge.measurement.notify",
 				slog.Int("endpoint", int(epID)),
 				slog.Int("paths", len(pathSet)),
 				slog.Int("changed", len(changed)))
 		}
-		bumped := make(map[datatype.ClusterID]struct{}, 1)
+		var advanced versionAdvances
 		for len(changed) > 0 {
 			cluster := changed[0].Cluster
 			var paths, rest []im.ConcreteAttributePath
@@ -714,7 +695,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 				}
 			}
 			if b.markChanged(ctx, mgr, ep, cluster, paths, changeAdvances) {
-				bumped[cluster] = struct{}{}
+				advanced.note(cluster)
 			}
 			changed = rest
 		}
@@ -724,7 +705,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 			// when that ends: the throttle is told once the version moved, so
 			// no report carries the value under the version before it.
 			if !b.wiring.invokeCommits.holdQuiet(qp) && !b.wiring.writeHolds.holdQuiet(epID, qp) {
-				qp.check(ctx, bumped)
+				qp.check(ctx, &advanced)
 			}
 		}
 	}))
@@ -801,15 +782,13 @@ type quietPath struct {
 	b    *Bridge
 	path im.ConcreteAttributePath
 	q    *clusterpkg.Quieter
-	// mu guards ep, last and had and orders the readings and the
-	// throttle's calls.
-	mu sync.Mutex
-	ep *endpointpkg.Endpoint // nil while parked
-	// parkedFrom is the endpoint the path served when it was parked.
+	// values is the path's last value; its endpoint is nil while parked. Its
+	// lock orders the readings and the throttle's calls.
+	values *valueMemory
+	// parkedFrom is the endpoint the path served when it was parked; guarded
+	// by values.mu.
 	parkedFrom *endpointpkg.Endpoint
-	last       attributeReading
-	had        bool // last holds a reading
-	// sinkMu guards mgr and owed; taken under mu, or alone by the
+	// sinkMu guards mgr and owed; taken under values.mu, or alone by the
 	// throttle's report.
 	sinkMu sync.Mutex
 	mgr    *subscription.Manager // nil while parked
@@ -837,28 +816,28 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 	}
 	fresh := qp == nil
 	if fresh {
-		qp = &quietPath{b: b, path: p}
+		qp = &quietPath{b: b, path: p, values: newValueMemory(nil)}
 		qp.q = &clusterpkg.Quieter{
 			Clock:    b.clk(),
 			Interval: quietIntervalOf(p.Cluster, p.Attribute),
 			Report:   qp.reported,
 		}
 	}
-	qp.attach(ep, mgr, fresh)
+	qp.attach(ep, mgr)
 	if !fresh {
 		// One advance per cluster for the changes of the gap, however
 		// many of its quieter paths moved (review II, R2-P4-fr-im-04).
-		bumped, ok := l.reclaimed[ep.ID]
+		advanced, ok := l.reclaimed[ep.ID]
 		if !ok {
-			bumped = make(map[datatype.ClusterID]struct{}, 1)
+			advanced = &versionAdvances{}
 			if l.reclaimed == nil {
-				l.reclaimed = make(map[datatype.EndpointNumber]map[datatype.ClusterID]struct{})
+				l.reclaimed = make(map[datatype.EndpointNumber]*versionAdvances)
 			}
-			l.reclaimed[ep.ID] = bumped
+			l.reclaimed[ep.ID] = advanced
 		}
 		// No request: the gap's change is found at the rewire, under the
 		// run's values.
-		qp.check(b.runValues(), bumped)
+		qp.check(b.runValues(), advanced)
 	}
 	if l.quiet == nil {
 		l.quiet = make(map[im.ConcreteAttributePath]*quietPath)
@@ -867,21 +846,19 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 	return qp
 }
 
-// attach binds qp to a wiring's endpoint and manager, reading its first
-// value when fresh, and marks the path dirty when its throttle reported
-// while qp was parked.
-func (qp *quietPath) attach(ep *endpointpkg.Endpoint, mgr *subscription.Manager, fresh bool) {
-	qp.mu.Lock()
-	qp.ep = ep
-	if fresh {
-		qp.last, qp.had = qp.read()
-	}
+// attach binds qp to a wiring's endpoint and manager, a new one with the path's
+// value now, and marks the path dirty when its throttle reported while qp was
+// parked.
+func (qp *quietPath) attach(ep *endpointpkg.Endpoint, mgr *subscription.Manager) {
+	qp.values.mu.Lock()
+	qp.values.ep = ep
+	qp.values.mu.Unlock()
+	qp.values.cover([]im.ConcreteAttributePath{qp.path})
 	qp.sinkMu.Lock()
 	qp.mgr = mgr
 	owed := qp.owed
 	qp.owed = false
 	qp.sinkMu.Unlock()
-	qp.mu.Unlock()
 	if owed {
 		mgr.OnAttributeChanged(qp.path)
 	}
@@ -890,22 +867,22 @@ func (qp *quietPath) attach(ep *endpointpkg.Endpoint, mgr *subscription.Manager,
 // servesInstanceOf reports whether the parked qp was parked from the
 // instance ep serves ([endpointpkg.Endpoint.SameInstance]).
 func (qp *quietPath) servesInstanceOf(ep *endpointpkg.Endpoint) bool {
-	qp.mu.Lock()
-	defer qp.mu.Unlock()
+	qp.values.mu.Lock()
+	defer qp.values.mu.Unlock()
 	return ep.SameInstance(qp.parkedFrom)
 }
 
 // park unbinds qp from its wiring; its throttle runs on.
 func (qp *quietPath) park() {
-	qp.mu.Lock()
-	if qp.ep != nil {
-		qp.parkedFrom = qp.ep
+	qp.values.mu.Lock()
+	defer qp.values.mu.Unlock()
+	if qp.values.ep != nil {
+		qp.parkedFrom = qp.values.ep
 	}
-	qp.ep = nil
+	qp.values.ep = nil
 	qp.sinkMu.Lock()
 	qp.mgr = nil
 	qp.sinkMu.Unlock()
-	qp.mu.Unlock()
 }
 
 // reported is the throttle's report: the path marked dirty on the wiring's
@@ -963,79 +940,16 @@ func (b *Bridge) dropParkedQuietPaths() {
 	}
 }
 
-// read is the path's current value; false when no server answers it.
-//
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func (qp *quietPath) read() (attributeReading, bool) {
-	for _, srv := range endpointpkg.ClusterServers(qp.ep) {
-		if srv == nil || srv.MatterDescribe().ID != qp.path.Cluster {
-			continue
-		}
-		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), qp.path.Attribute)
-		if !ok {
-			return attributeReading{}, false
-		}
-		return readingOf(im.AttributeValue{Value: v}), true
-	}
-	return attributeReading{}, false
-}
-
-// check reads the value of a bound quietPath and, on a change, advances the cluster's
-// DataVersion — unless bumped holds the cluster, advanced by this
-// notification or commit already, which check adds
-// it to — and tells the throttle, with the nullness of the old and the new
-// value; a value no server answers counts as null. ctx is the change's: the throttle reports under it
-// ([clusterpkg.Quieter.Changed]); the reading takes nothing from it.
-func (qp *quietPath) check(ctx context.Context, bumped map[datatype.ClusterID]struct{}) {
-	qp.mu.Lock()
-	defer qp.mu.Unlock()
-	if qp.ep == nil {
-		return // parked: the next wiring sees the change
-	}
-	cur, ok := qp.read()
-	wasNull := !qp.had || qp.last.raw == nil
-	isNull := !ok || cur.raw == nil
-	if (wasNull && isNull) || (ok && qp.had && qp.last.equal(cur)) {
-		return
-	}
-	qp.last, qp.had = cur, ok
-	if _, done := bumped[qp.path.Cluster]; !done {
-		qp.ep.BumpDataVersionOf(qp.path.Cluster)
-		bumped[qp.path.Cluster] = struct{}{}
-	}
-	qp.q.Changed(ctx, wasNull, isNull)
-}
-
-// settle reads the value of a bound quietPath into its memory without
-// telling the throttle, and reports whether it moved since the last
-// reading: the server reports the change itself ([Bridge.quieterChanged]).
-// A parked path counts as moved.
-func (qp *quietPath) settle() bool {
-	qp.mu.Lock()
-	defer qp.mu.Unlock()
-	if qp.ep == nil {
-		return true
-	}
-	cur, ok := qp.read()
-	wasNull := !qp.had || qp.last.raw == nil
-	isNull := !ok || cur.raw == nil
-	if (wasNull && isNull) || (ok && qp.had && qp.last.equal(cur)) {
-		return false
-	}
-	qp.last, qp.had = cur, ok
-	return true
-}
-
-// refresh reads the value of a bound quietPath again without telling the
-// throttle: a controller's write changed it and was reported
-// ([Bridge.settleWrite]).
-func (qp *quietPath) refresh() {
-	qp.mu.Lock()
-	defer qp.mu.Unlock()
-	if qp.ep == nil {
-		return // parked: the next wiring compares with the value
-	}
-	qp.last, qp.had = qp.read()
+// check looks at the value of a bound quietPath. A change advances the
+// cluster's DataVersion as one of the commit advanced stands for, and then goes to
+// the throttle, with the nullness of the old and the new value. ctx is the
+// change's: the throttle reports under it ([clusterpkg.Quieter.Changed]); the
+// reading takes nothing from it.
+func (qp *quietPath) check(ctx context.Context, advanced *versionAdvances) {
+	qp.values.follow(qp.path, func(ep *endpointpkg.Endpoint, s valueStep) {
+		advanced.advance(ep, qp.path.Cluster)
+		qp.q.Changed(ctx, s.was.null(), s.now.null())
+	})
 }
 
 // sameNotifier reports whether a and b are the same notifier — the
@@ -1090,136 +1004,6 @@ func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.C
 	for _, p := range paths {
 		if p.Cluster == clusterID {
 			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// pathValues remembers the last value of each path a change notifier
-// covers, so a notification reports only the paths that moved.
-type pathValues struct {
-	ep    *endpointpkg.Endpoint
-	paths []im.ConcreteAttributePath
-	mem   *pathMemory
-}
-
-// pathMemory is the last value of each path of one endpoint, shared by
-// the [pathValues] of every notifier that covers the path in one wiring
-// ([listenerSet.pathValuesFor]): an endpoint's measurement source and a
-// cluster server that forwards its notifier are told of one change twice,
-// and the first to read it reports it — one change, one DataVersion
-// advance, as one matter.js commit advances a cluster's version once
-// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151).
-type pathMemory struct {
-	// ep is the endpoint whose paths the memory holds.
-	ep *endpointpkg.Endpoint
-	// mu guards last and orders the readings (check, changed, refresh).
-	mu   sync.Mutex
-	last map[im.ConcreteAttributePath]attributeReading
-}
-
-func newPathValues(ep *endpointpkg.Endpoint, paths []im.ConcreteAttributePath) *pathValues {
-	return newPathValuesIn(&pathMemory{ep: ep, last: make(map[im.ConcreteAttributePath]attributeReading, len(paths))}, ep, paths)
-}
-
-// refresh reads p again into the memory when the memory holds a value of
-// it: a controller's write changed it and was reported
-// ([Bridge.settleWrite]), so the next notification compares with the
-// written value.
-func (m *pathMemory) refresh(p im.ConcreteAttributePath) {
-	key := im.ConcreteAttributePath{
-		Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: p.Attribute,
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, held := m.last[key]; !held || m.ep == nil {
-		return
-	}
-	now := (&pathValues{ep: m.ep, paths: []im.ConcreteAttributePath{key}}).read()
-	if v, ok := now[key]; ok {
-		m.last[key] = v
-	}
-}
-
-// settle reads p into the memory and reports whether it moved since the
-// last reading; a path the memory holds no value of counts as moved and
-// stays unheld, so the notifications that cover it compare as before.
-func (m *pathMemory) settle(p im.ConcreteAttributePath) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	prev, held := m.last[p]
-	if !held || m.ep == nil {
-		return true
-	}
-	now := (&pathValues{ep: m.ep, paths: []im.ConcreteAttributePath{p}}).read()
-	cur, ok := now[p]
-	if ok && prev.equal(cur) {
-		return false
-	}
-	if ok {
-		m.last[p] = cur
-	}
-	return true
-}
-
-// newPathValuesIn is a pathValues over mem: it remembers the current
-// value of each of its paths mem holds none for.
-func newPathValuesIn(mem *pathMemory, ep *endpointpkg.Endpoint, paths []im.ConcreteAttributePath) *pathValues {
-	v := &pathValues{ep: ep, paths: paths, mem: mem}
-	mem.mu.Lock()
-	defer mem.mu.Unlock()
-	for p, val := range v.read() {
-		if _, had := mem.last[p]; !had {
-			mem.last[p] = val
-		}
-	}
-	return v
-}
-
-// read captures every path's current value; a path no server answers is
-// left out, so it counts as changed on every notification.
-//
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func (v *pathValues) read() map[im.ConcreteAttributePath]attributeReading {
-	servers := map[datatype.ClusterID]contract.ClusterServer{}
-	for _, srv := range endpointpkg.ClusterServers(v.ep) {
-		if srv != nil {
-			servers[srv.MatterDescribe().ID] = srv
-		}
-	}
-	out := make(map[im.ConcreteAttributePath]attributeReading, len(v.paths))
-	for _, p := range v.paths {
-		srv := servers[p.Cluster]
-		if srv == nil {
-			continue
-		}
-		if val, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), p.Attribute); ok {
-			out[p] = readingOf(im.AttributeValue{Value: val})
-		}
-	}
-	return out
-}
-
-// changed returns the paths whose value differs from the last
-// notification's, compared by value ([attributeReading]), and remembers
-// the new values. The values are read under the memory's lock, so of two
-// notifications that overlap the later reading is remembered last
-// (review II, R2-P1-req2-10).
-func (v *pathValues) changed() []im.ConcreteAttributePath {
-	v.mem.mu.Lock()
-	defer v.mem.mu.Unlock()
-	now := v.read()
-	out := make([]im.ConcreteAttributePath, 0, len(v.paths))
-	for _, p := range v.paths {
-		cur, ok := now[p]
-		if prev, had := v.mem.last[p]; ok && had && prev.equal(cur) {
-			continue
-		}
-		out = append(out, p)
-		if ok {
-			v.mem.last[p] = cur
 		}
 	}
 	return out
