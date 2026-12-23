@@ -88,7 +88,7 @@ import (
 // bridge.Bridge.SubscriptionFlushReporter and
 // cluster/core.AccessControl.NotifyLocalEntryInstalled.
 // 18: Datastore.ForceAddNodeKeySetEntry is reached by the ported sync tests.
-const reachabilityUnreachedRatchet = 17
+const reachabilityUnreachedRatchet = 16
 
 // reachabilityWhitelistRatchet holds, per class, the exemptions that take an
 // exported identifier out of the measure by a decision rather than by what its

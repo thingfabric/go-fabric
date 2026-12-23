@@ -254,7 +254,7 @@ absent at the removal, and the drop before a reused fabric index is
 announced again are the node's (`node/fabric_state.go`); without the node
 they are the host's.
 
-*Source: `bridge/securechannel.go` (`PeerSessionParamsSource`), `bridge/session_close.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`), `bridge/conn.go` (`ReapExemptionSetter`), `bridge/handshake_step.go`, `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge_attach.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
+*Source: `bridge/securechannel.go` (`PeerSessionParamsSource`), `bridge/session_close.go` (`SessionRegistry`, `SessionCloseObservable`, `AttachSessionRegistry`), `secure/operational/listeners.go` (`Owner`), `bridge/handshake_step.go`, `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge_attach.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
 
 ## `<cluster>def.Host`: the kit server's host methods
 
