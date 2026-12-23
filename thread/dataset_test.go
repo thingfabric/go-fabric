@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// The replay rules of encodeWithReplay beyond the matter.js cases: a
+// The rules of Encode for a decoded dataset beyond the matter.js cases: a
 // cleared field drops its TLV, a removed unknown TLV is dropped, a field
 // the source did not carry follows in type order, and a duplicate unknown
 // TLV replays once per remaining copy.
