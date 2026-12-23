@@ -56,7 +56,7 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4822 |
+| Bare line parts in Go files that cite a source | 4824 |
 | … after a file of another language or tree (not checked) | 35 |
 | … no file named before it in the paragraph | 0 |
 | … file not found or ambiguous | 0 |
