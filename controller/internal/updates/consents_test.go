@@ -718,12 +718,14 @@ func TestConsentsReadOnceAtATime(t *testing.T) {
 		meanwhile func(t *testing.T, m *Manager)
 	}{
 		"removed before the manager closes": {func(t *testing.T, m *Manager) {
+			t.Helper()
 			if err := m.RemoveConsent(testPeer, 0); !errors.Is(err, softwareupdate.ErrConsentNotStored) {
 				t.Errorf("RemoveConsent = %v, want ErrConsentNotStored while the stored consents are not read", err)
 			}
 			m.Close()
 		}},
 		"removed once they are read": {func(t *testing.T, m *Manager) {
+			t.Helper()
 			m.consentsKept.tryAgain() // as Close begins
 			if err := m.RemoveConsent(testPeer, 0); err != nil {
 				t.Errorf("RemoveConsent = %v", err)
