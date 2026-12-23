@@ -184,8 +184,10 @@ func TestFabricSyncBridgesAPairedNode(t *testing.T) {
 		devices[0].DeviceTypes[0].DeviceType != device.AggregatorID {
 		t.Errorf("the ecosystem's devices are %+v", devices)
 	}
-	if _, ok := s.read(bridge, ep, ecodef.ClusterID).Value(ecodef.AttrDeviceDirectory); !ok {
-		t.Error("the endpoint serves no DeviceDirectory")
+	for _, attr := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
+		if v, ok := s.read(bridge, ep, ecodef.ClusterID).Value(attr); !ok || len(v.Children) != 1 {
+			t.Errorf("attribute 0x%04X of the ecosystem reads as %+v, want one entry", attr, v)
+		}
 	}
 
 	// The window through the bridged endpoint is the lamp's.

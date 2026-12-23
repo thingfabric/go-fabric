@@ -389,9 +389,11 @@ type syncedNode struct {
 	dev     *device.BridgedNode
 	fabrics func(context.Context) []datatype.FabricIndex
 	name    string
-	types   []ecodef.DeviceTypeStruct
-	synced  uint64
-	stops   []func()
+	// original is the endpoint of the node whose device types types are.
+	original datatype.EndpointNumber
+	types    []ecodef.DeviceTypeStruct
+	synced   uint64
+	stops    []func()
 }
 
 // bridge adds the endpoint of a node; uniqueID is another administrator's name
@@ -408,7 +410,7 @@ func (s *demoFabricSync) bridge(ctx context.Context, n *client.Node, uniqueID st
 	}
 	info, _ := binfodef.StateFrom(r.Values(0, binfodef.ClusterID))
 	window, _ := admindef.StateFrom(r.Values(0, admindef.ClusterID))
-	types, err := deviceTypesOf(ctx, n, r)
+	original, types, err := deviceTypesOf(ctx, n, r)
 	if err != nil {
 		return err
 	}
@@ -419,7 +421,7 @@ func (s *demoFabricSync) bridge(ctx context.Context, n *client.Node, uniqueID st
 	s.mu.Lock()
 	agg, fabrics := s.agg, s.fabrics
 	s.mu.Unlock()
-	sn := &syncedNode{node: n, fabrics: fabrics, name: info.NodeLabel, types: types, synced: matterMicros(time.Now())}
+	sn := &syncedNode{node: n, fabrics: fabrics, name: info.NodeLabel, original: original, types: types, synced: matterMicros(time.Now())}
 	if sn.name == "" {
 		sn.name = info.ProductName
 	}
@@ -520,27 +522,27 @@ func windowPatch(w admindef.State) admindef.Patch {
 	return p
 }
 
-// deviceTypesOf are the device types of a node's first application endpoint,
+// deviceTypesOf is a node's first application endpoint and its device types,
 // or of its root where it has no other; root is a report of the root's
 // Descriptor.
-func deviceTypesOf(ctx context.Context, n *client.Node, root *client.Report) ([]ecodef.DeviceTypeStruct, error) {
+func deviceTypesOf(ctx context.Context, n *client.Node, root *client.Report) (ep datatype.EndpointNumber, types []ecodef.DeviceTypeStruct, err error) {
 	desc, _ := descriptordef.StateFrom(root.Values(0, descriptordef.ClusterID))
 	if len(desc.PartsList) > 0 {
-		ep := desc.PartsList[0]
+		ep = desc.PartsList[0]
 		r, err := n.Read(ctx, client.ReadRequest{
 			Attributes:           []client.AttributePath{client.AttributeAt(ep, descriptordef.ClusterID, descriptordef.AttrDeviceTypeList)},
 			IncludeKnownVersions: true,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("read the node's device types: %w", err)
+			return 0, nil, fmt.Errorf("read the node's device types: %w", err)
 		}
 		desc, _ = descriptordef.StateFrom(r.Values(ep, descriptordef.ClusterID))
 	}
-	out := make([]ecodef.DeviceTypeStruct, 0, len(desc.DeviceTypeList))
+	types = make([]ecodef.DeviceTypeStruct, 0, len(desc.DeviceTypeList))
 	for _, d := range desc.DeviceTypeList {
-		out = append(out, ecodef.DeviceTypeStruct{DeviceType: d.DeviceType, Revision: d.Revision})
+		types = append(types, ecodef.DeviceTypeStruct{DeviceType: d.DeviceType, Revision: d.Revision})
 	}
-	return out, nil
+	return ep, types, nil
 }
 
 // matterMicros is t as an epoch-us: microseconds since 2000-01-01 UTC.
@@ -558,7 +560,7 @@ func (sn *syncedNode) EcosystemDevices(ctx context.Context) []ecodef.EcosystemDe
 	out := make([]ecodef.EcosystemDeviceStruct, 0, len(fabrics))
 	for _, fabric := range fabrics {
 		d := ecodef.EcosystemDeviceStruct{
-			DeviceTypes: sn.types, UniqueLocationIds: []string{fabricSyncLocation}, UniqueLocationIdsLastEdit: sn.synced, FabricIndex: fabric,
+			OriginalEndpoint: &sn.original, DeviceTypes: sn.types, UniqueLocationIds: []string{fabricSyncLocation}, UniqueLocationIdsLastEdit: sn.synced, FabricIndex: fabric,
 		}
 		if sn.name != "" {
 			d.DeviceName, d.DeviceNameLastEdit = &sn.name, &sn.synced

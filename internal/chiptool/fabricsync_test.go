@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,7 +149,7 @@ func (o *dutOperator) pairs(step, match string) promptHandler {
 // command carries out a prompt by one app-pipe command, with the fields the
 // prompt gives, and answers with what the DUT logged of it.
 func (o *dutOperator) command(name string, fields func(prompt string) (map[string]any, error)) func(context.Context, string) (promptAnswer, error) {
-	return func(_ context.Context, prompt string) (promptAnswer, error) {
+	return func(ctx context.Context, prompt string) (promptAnswer, error) {
 		cmd := map[string]any{}
 		if fields != nil {
 			var err error
@@ -156,12 +157,13 @@ func (o *dutOperator) command(name string, fields func(prompt string) (map[strin
 				return promptAnswer{}, err
 			}
 		}
-		return o.act(name, cmd)
+		return o.act(ctx, name, cmd)
 	}
 }
 
-func (o *dutOperator) act(name string, cmd map[string]any) (promptAnswer, error) {
+func (o *dutOperator) act(ctx context.Context, name string, cmd map[string]any) (promptAnswer, error) {
 	cmd["Name"] = name
+	from := len(o.dut().snapshotStderr())
 	log, err := o.dut().apply(cmd, operatorPairing)
 	if err != nil {
 		return promptAnswer{}, err
@@ -172,7 +174,70 @@ func (o *dutOperator) act(name string, cmd map[string]any) (promptAnswer, error)
 	} else if name == "FabricSyncPairDevice" || name == "FabricSyncSyncFrom" {
 		return promptAnswer{}, fmt.Errorf("the DUT applied %s without bridging a node", name)
 	}
+	if name != "FabricSyncAddBridge" { // which changes no endpoint
+		if !waitFor(ctx, operatorResult, func() bool { return topologyReported(o.dut().snapshotStderr(), from) }) {
+			return promptAnswer{}, fmt.Errorf("the DUT did not report the changed endpoints to every subscription within %v of %s", operatorResult, name)
+		}
+	}
 	return enter(observed("the DUT's log", "%s", seen))
+}
+
+var (
+	reSubscribed   = regexp.MustCompile(`msg=matter\.rx\.im\.subscribe .*subscription_id=(\d+) `)
+	reUnsubscribed = regexp.MustCompile(`msg=matter\.subscribe\.peer_rejected .*subscription_id=(\d+) `)
+	reReported     = regexp.MustCompile(`msg=matter\.tx\.subscribe\.report .*subscription_id=(\d+) `)
+)
+
+// topologyReported tells from the daemon's log whether its endpoints changed
+// at or after the offset from and every subscription open then has been sent a
+// report since. The scripts compare what they read with what their own
+// subscription has told them (matter_testing.py:2605, :2828-2835 at 043d5633) and
+// read at once after an Enter; a tester at the keyboard is never that fast.
+func topologyReported(log string, from int) bool {
+	at := strings.LastIndex(log[from:], "msg=matter.bridge.reassembled ")
+	if at < 0 {
+		return false
+	}
+	before, since := log[:from+at], log[from+at:]
+	open := map[string]bool{}
+	for _, m := range reSubscribed.FindAllStringSubmatch(before, -1) {
+		open[m[1]] = true
+	}
+	for _, m := range reUnsubscribed.FindAllStringSubmatch(log, -1) {
+		delete(open, m[1])
+	}
+	for _, m := range reReported.FindAllStringSubmatch(since, -1) {
+		delete(open, m[1])
+	}
+	return len(open) == 0
+}
+
+// TestTopologyReported: a report before the change, or to one of two
+// subscriptions, is not enough.
+func TestTopologyReported(t *testing.T) {
+	t.Parallel()
+	const (
+		changed = "level=INFO msg=matter.bridge.reassembled subsystem=matter.bridge bridged_endpoints=43\n"
+		sub1    = "level=DEBUG msg=matter.rx.im.subscribe subsystem=matter.bridge subscription_id=1 paths=1\n"
+		sub2    = "level=DEBUG msg=matter.rx.im.subscribe subsystem=matter.bridge subscription_id=2 paths=1\n"
+		sent1   = "level=DEBUG msg=matter.tx.subscribe.report subsystem=matter.bridge subscription_id=1 paths=50\n"
+		sent2   = "level=DEBUG msg=matter.tx.subscribe.report subsystem=matter.bridge subscription_id=2 paths=1\n"
+		ended2  = "level=INFO msg=matter.subscribe.peer_rejected subsystem=matter.bridge subscription_id=2 exchange_id=4\n"
+	)
+	start := changed + sub1 + sub2
+	for log, want := range map[string]bool{
+		"":                              false,
+		sent1 + sent2:                   false,
+		sent1 + sent2 + changed:         false,
+		changed + sent1:                 false,
+		changed + sent1 + sent2:         true,
+		sent2 + changed + sent2 + sent1: true,
+		ended2 + changed + sent1:        true,
+	} {
+		if got := topologyReported(start+log, len(start)); got != want {
+			t.Errorf("%v, want %v after:\n%s", got, want, log)
+		}
+	}
 }
 
 // The device the operator brings along where the script starts none: chip's
@@ -205,5 +270,5 @@ func (o *dutOperator) pairsOwnDevice(ctx context.Context, _ string) (promptAnswe
 	if err != nil {
 		return promptAnswer{}, err
 	}
-	return o.act("FabricSyncPairDevice", map[string]any{"SetupCode": code})
+	return o.act(ctx, "FabricSyncPairDevice", map[string]any{"SetupCode": code})
 }
