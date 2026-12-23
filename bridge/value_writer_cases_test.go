@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"bytes"
+	"encoding/hex"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -21,14 +22,15 @@ import (
 	"thingfabric.dev/go-fabric/internal/valueenc"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	matterlock "thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	opcreddef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -171,13 +173,8 @@ func writerCaseSamples() []any {
 		reportchunk.List{{0x04, 0x05}},
 		reportchunk.Member{0x04, 0x05},
 		reportchunk.Encoded{0x04, 0x05},
-		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
-		[]mattercore.GroupcastMembershipStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetID: ptr[uint16](3), HasAuxiliaryACL: true, McastAddrPolicy: 1, FabricIndex: 1}},
-		[]mattercore.NetworkInterfaceStruct{{Name: "en0", IsOperational: true, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, InterfaceType: gendiagdef.InterfaceTypeWiFi}},
-		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
-		mattercore.GroupcastTestingEvent{SourceIPAddress: make([]byte, 16), GroupID: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1},
 		mattercore.AccessControlExtensionChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
 	}
 }
@@ -310,6 +307,33 @@ func TestValueWriterCaseSamples(t *testing.T) {
 	t.Logf("residual cases:\n%s", strings.Join(got, "\n"))
 }
 
+// TestGeneratedTypesKeepTheHandEncodersBytes: the values that had an encoder of
+// the bridge until their servers served the generated types go out with the bytes
+// that encoder wrote, recorded at c978b9ca7.
+func TestGeneratedTypesKeepTheHandEncodersBytes(t *testing.T) {
+	null := spec.NullOf[bool]()
+	for _, tc := range []struct {
+		value any
+		want  string
+	}{
+		{gencommdef.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200}, "1524003c2401c818"},
+		{spec.List[groupcastdef.MembershipStruct]{{GroupId: 1, Endpoints: &[]datatype.EndpointNumber{1, 2}, KeySetId: 3, HasAuxiliaryAcl: ptr(true), McastAddrPolicy: 1, FabricIndex: 1}}, "161524000136010401040218240203290324040124fe011818"},
+		{spec.List[groupcastdef.MembershipStruct]{{GroupId: 0x1234, Endpoints: ptr([]datatype.EndpointNumber(nil)), KeySetId: 0x102, HasAuxiliaryAcl: ptr(false), FabricIndex: 2}}, "16152500341236011825020201280324040024fe021818"},
+		{spec.List[groupcastdef.MembershipStruct]{}, "1618"},
+		{spec.List[gendiagdef.NetworkInterface]{{Name: "en0", IsOperational: true, OffPremiseServicesReachableIPv4: null, OffPremiseServicesReachableIPv6: null, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, Type: gendiagdef.InterfaceTypeWiFi}}, "16152c0003656e30290134023403300406010203040506360510040a000001183606101000000000000000000000000000000000182407011818"},
+		{spec.List[gendiagdef.NetworkInterface]{{Name: "x", OffPremiseServicesReachableIPv4: null, OffPremiseServicesReachableIPv6: null}}, "16152c0001782801340234033004003605183606182407001818"},
+		{doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.ValueOf[uint16](1), FabricIndex: spec.ValueOf[datatype.FabricIndex](1), SourceNode: spec.ValueOf[datatype.NodeID](1)}, "1524000124010224020124030124040118"},
+		{doorlockdef.LockOperationEvent{UserIndex: spec.NullOf[uint16](), FabricIndex: spec.NullOf[datatype.FabricIndex](), SourceNode: spec.NullOf[datatype.NodeID]()}, "1524000024010034023403340418"},
+		{groupcastdef.GroupcastTestingEvent{SourceIpAddress: ptr(make([]byte, 16)), GroupId: ptr[datatype.GroupID](1), AccessAllowed: ptr(true), GroupcastTestResult: 1, FabricIndex: 1}, "1530001000000000000000000000000000000000240201290624070124fe0118"},
+		{groupcastdef.GroupcastTestingEvent{DestinationIpAddress: ptr(make([]byte, 16)), EndpointId: ptr[datatype.EndpointNumber](300), ClusterId: ptr[datatype.ClusterID](0x65), ElementId: ptr[uint32](70000), FabricIndex: 1}, "153001100000000000000000000000000000000025032c0124046526057011010024070024fe0118"},
+	} {
+		got, err := AttributeValueTLV(tc.value)
+		if err != nil || hex.EncodeToString(got) != tc.want {
+			t.Errorf("%T: %x (%v), want %s", tc.value, got, err, tc.want)
+		}
+	}
+}
+
 // TestResidualIntegersAtTheSmallestWidth: the hand-written encoders that
 // wrote a fixed width without a recorded controller finding write the
 // smallest width that holds the value, as cluster/wire's generated codecs
@@ -325,7 +349,7 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes
 	for _, v := range []any{
 		[]opcreddef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
-		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1)},
+		doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.ValueOf[uint16](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
 	} {
@@ -356,7 +380,7 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 		[]uint32{0x28, 0x1D},
 		[]uint16{1, 2},
 		[]descdef.DeviceTypeStruct{{DeviceType: 0x0E, Revision: 1}},
-		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
+		gencommdef.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
 	} {
 		b, err := AttributeValueTLV(v)
 		if err != nil {

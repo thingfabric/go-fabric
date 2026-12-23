@@ -349,12 +349,6 @@ func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// BasicCommissioningInfoStruct mirrors Matter §11.10.5.4.
-type BasicCommissioningInfoStruct struct {
-	FailSafeExpiryLengthSeconds  uint16
-	MaxCumulativeFailsafeSeconds uint16
-}
-
 // MatterRead implements [contract.ClusterServer].
 func (g *GeneralCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	g.mu.RLock()
@@ -363,7 +357,7 @@ func (g *GeneralCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 	case gencommAttrBreadcrumb:
 		return g.breadcrumb, true
 	case gencommAttrBasicCommissioningInfo:
-		return BasicCommissioningInfoStruct{
+		return gencommdef.BasicCommissioningInfo{
 			FailSafeExpiryLengthSeconds:  g.failSafeMaxSeconds,
 			MaxCumulativeFailsafeSeconds: uint16(g.failSafe.maxCumulative / time.Second), //nolint:gosec // set from a uint16
 		}, true

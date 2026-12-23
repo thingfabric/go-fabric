@@ -203,7 +203,7 @@ func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}
-		if err := b.sendReplyOpts(inbound{src: loopbackSrc(), hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, body, false); err != nil {
+		if err := b.sendReply(inbound{src: loopbackSrc(), hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, body); err != nil {
 			t.Fatalf("sendReplyOpts: %v", err)
 		}
 
@@ -232,7 +232,7 @@ func TestSendReplyOpts_EncryptFailureDoesNotMarkTx(t *testing.T) {
 
 		requestHdr := &message.Header{SessionID: 7, MessageCounter: 42}
 		requestProto := message.ProtocolHeader{ExchangeID: 1, ProtocolID: im.InteractionModelProtocolID}
-		err := b.sendReplyOpts(inbound{src: loopbackSrc(), hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, []byte{0x15, 0x18}, false)
+		err := b.sendReply(inbound{src: loopbackSrc(), hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, []byte{0x15, 0x18})
 		if err == nil {
 			t.Fatal("sendReplyOpts succeeded on a closed session")
 		}

@@ -121,7 +121,7 @@ func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
 		"OperationalCredentials.Fabrics": len(read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
 		"GroupKeyManagement.GroupKeyMap": len(read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
 		"GroupKeyManagement.GroupTable":  len(read[gkmdef.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
-		"Groupcast.Membership":           len(read[core.GroupcastMembershipStruct](ctx, t, f.gc, 0x0000)),
+		"Groupcast.Membership":           len(read[groupcastdef.MembershipStruct](ctx, t, f.gc, 0x0000)),
 	}
 	for name, n := range cases {
 		if n != 0 {

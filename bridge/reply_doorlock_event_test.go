@@ -11,8 +11,8 @@ package bridge
 import (
 	"testing"
 
-	matterlock "thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -62,12 +62,12 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 
 	fabricIndex := datatype.FabricIndex(3)
 	sourceNode := datatype.NodeID(0x1122334455667788)
-	v := matterlock.LockOperationEvent{
+	v := doorlockdef.LockOperationEvent{
 		LockOperationType: 1, // Unlock
 		OperationSource:   7, // Remote
-		UserIndex:         nil,
-		FabricIndex:       &fabricIndex,
-		SourceNode:        &sourceNode,
+		UserIndex:         spec.NullOf[uint16](),
+		FabricIndex:       spec.ValueOf(fabricIndex),
+		SourceNode:        spec.ValueOf(sourceNode),
 	}
 
 	b := verifyNonEmpty(t, "LockOperationEvent (all fields set)", callAttributeWriter(im.AttributeValue{Value: v}))
@@ -98,12 +98,12 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 func TestDefaultAttributeValueWriter_LockOperationEvent_NullableFieldsNil(t *testing.T) {
 	t.Parallel()
 
-	v := matterlock.LockOperationEvent{
+	v := doorlockdef.LockOperationEvent{
 		LockOperationType: 0, // Lock
 		OperationSource:   7, // Remote
-		UserIndex:         nil,
-		FabricIndex:       nil,
-		SourceNode:        nil,
+		UserIndex:         spec.NullOf[uint16](),
+		FabricIndex:       spec.NullOf[datatype.FabricIndex](),
+		SourceNode:        spec.NullOf[datatype.NodeID](),
 	}
 
 	b := verifyNonEmpty(t, "LockOperationEvent (nullable fields nil)", callAttributeWriter(im.AttributeValue{Value: v}))

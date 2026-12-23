@@ -55,9 +55,9 @@ func TestGenDiag_ReadNetworkInterfaces(t *testing.T) {
 	if !ok {
 		t.Fatal("NetworkInterfaces: ok=false")
 	}
-	list, ok := v.([]core.NetworkInterfaceStruct)
+	list, ok := v.(spec.List[gendiagdef.NetworkInterface])
 	if !ok {
-		t.Fatalf("NetworkInterfaces type = %T, want []core.NetworkInterfaceStruct", v)
+		t.Fatalf("NetworkInterfaces type = %T, want spec.List[gendiagdef.NetworkInterface]", v)
 	}
 	if len(list) > 8 {
 		t.Fatalf("NetworkInterfaces has %d entries, want at most 8", len(list))
@@ -482,7 +482,7 @@ func TestGenDiag_NetworkInterfacesHardwareAddressConstraint(t *testing.T) {
 	if !ok {
 		t.Fatal("NetworkInterfaces: ok=false")
 	}
-	list := v.([]core.NetworkInterfaceStruct)
+	list := v.(spec.List[gendiagdef.NetworkInterface])
 	// Every entry must have HardwareAddress exactly 6 or 8 bytes, the
 	// hwadr type.
 	for i, entry := range list {
