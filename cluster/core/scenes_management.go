@@ -979,61 +979,6 @@ func (s *ScenesManagement) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// Command payloads (scenes-management.element.ts field ids).
-type (
-	// AttributeValuePair is one AttributeValuePairStruct: AttributeID plus
-	// exactly one value field, named by its tag (1 ValueUnsigned8 … 8
-	// ValueSigned64). Tag 0 means none was present.
-	AttributeValuePair struct {
-		AttributeID datatype.AttributeID
-		Tag         uint8
-		Unsigned    uint64
-		Signed      int64
-		Fields      int // value fields present; matter.js wants exactly one
-	}
-	// ExtensionFieldSet is one ExtensionFieldSetStruct.
-	ExtensionFieldSet struct {
-		ClusterID          datatype.ClusterID
-		AttributeValueList []AttributeValuePair
-	}
-	// SceneStatusResponse is AddScene/RemoveScene/StoreScene response.
-	SceneStatusResponse struct {
-		Command datatype.CommandID
-		Status  contract.Status
-		GroupID datatype.GroupID
-		SceneID uint8
-	}
-	// ViewSceneResponse is ViewSceneResponse (0x01).
-	ViewSceneResponse struct {
-		Status             contract.Status
-		GroupID            datatype.GroupID
-		SceneID            uint8
-		TransitionTime     uint32
-		SceneName          string
-		ExtensionFieldSets []ExtensionFieldSet
-	}
-	// RemoveAllScenesResponse is RemoveAllScenesResponse (0x03).
-	RemoveAllScenesResponse struct {
-		Status  contract.Status
-		GroupID datatype.GroupID
-	}
-	// GetSceneMembershipResponse is GetSceneMembershipResponse (0x06);
-	// Capacity nil is null.
-	GetSceneMembershipResponse struct {
-		Status    contract.Status
-		Capacity  *uint8
-		GroupID   datatype.GroupID
-		SceneList []uint8
-		HasList   bool
-	}
-	// CopySceneResponse is CopySceneResponse (0x40).
-	CopySceneResponse struct {
-		Status    contract.Status
-		GroupFrom datatype.GroupID
-		SceneFrom uint8
-	}
-)
-
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped.
 func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -1148,9 +1093,9 @@ func (s *ScenesManagement) refValid(ctx context.Context, fabric datatype.FabricI
 	return contract.StatusSuccess
 }
 
-func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.AddSceneRequest) SceneStatusResponse {
+func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.AddSceneRequest) scenesdef.AddSceneResponse {
 	r := sceneRef{req.GroupId, req.SceneId}
-	resp := SceneStatusResponse{Command: scenesCmdAddScene, GroupID: r.group, SceneID: r.scene}
+	resp := scenesdef.AddSceneResponse{GroupId: r.group, SceneId: r.scene}
 	// A SceneName over 16 bytes in UTF-8 is refused with the SceneID and
 	// TransitionTime bounds. Mirrors matter.js
 	// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:292
@@ -1165,7 +1110,7 @@ func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricI
 	if resp.Status = s.refValid(ctx, fabric, r); resp.Status != contract.StatusSuccess {
 		return resp
 	}
-	values, ok := s.decodeExtensionFieldSets(extensionFieldSetsOf(req.ExtensionFieldSetStructs))
+	values, ok := s.decodeExtensionFieldSets(req.ExtensionFieldSetStructs)
 	if !ok {
 		resp.Status = contract.StatusInvalidCommand
 		return resp
@@ -1179,8 +1124,8 @@ func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricI
 	return resp
 }
 
-func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) ViewSceneResponse {
-	resp := ViewSceneResponse{Status: s.refValid(ctx, fabric, r), GroupID: r.group, SceneID: r.scene}
+func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) scenesdef.ViewSceneResponse {
+	resp := scenesdef.ViewSceneResponse{Status: s.refValid(ctx, fabric, r), GroupId: r.group, SceneId: r.scene}
 	if resp.Status != contract.StatusSuccess {
 		return resp
 	}
@@ -1189,13 +1134,13 @@ func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.Fabric
 		resp.Status = contract.StatusNotFound
 		return resp
 	}
-	resp.TransitionTime, resp.SceneName = e.TransitionTime, e.Name
-	resp.ExtensionFieldSets = s.encodeExtensionFieldSets(e.Values)
+	sets := encodeExtensionFieldSets(e.Values)
+	resp.TransitionTime, resp.SceneName, resp.ExtensionFieldSetStructs = &e.TransitionTime, &e.Name, &sets
 	return resp
 }
 
-func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) SceneStatusResponse {
-	resp := SceneStatusResponse{Command: scenesCmdRemoveScene, Status: s.refValid(ctx, fabric, r), GroupID: r.group, SceneID: r.scene}
+func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) scenesdef.RemoveSceneResponse {
+	resp := scenesdef.RemoveSceneResponse{Status: s.refValid(ctx, fabric, r), GroupId: r.group, SceneId: r.scene}
 	if resp.Status != contract.StatusSuccess {
 		return resp
 	}
@@ -1211,8 +1156,8 @@ func (s *ScenesManagement) removeScene(ctx context.Context, fabric datatype.Fabr
 	return resp
 }
 
-func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) RemoveAllScenesResponse {
-	resp := RemoveAllScenesResponse{Status: contract.StatusInvalidCommand, GroupID: groupID}
+func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) scenesdef.RemoveAllScenesResponse {
+	resp := scenesdef.RemoveAllScenesResponse{Status: contract.StatusInvalidCommand, GroupId: groupID}
 	if !s.groupValid(ctx, fabric, groupID) {
 		return resp
 	}
@@ -1225,8 +1170,8 @@ func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.
 	return resp
 }
 
-func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) SceneStatusResponse {
-	resp := SceneStatusResponse{Command: scenesCmdStoreScene, Status: s.refValid(ctx, fabric, r), GroupID: r.group, SceneID: r.scene}
+func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, r sceneRef) scenesdef.StoreSceneResponse {
+	resp := scenesdef.StoreSceneResponse{Status: s.refValid(ctx, fabric, r), GroupId: r.group, SceneId: r.scene}
 	if resp.Status != contract.StatusSuccess {
 		return resp
 	}
@@ -1264,9 +1209,9 @@ func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.Fabr
 	return nil
 }
 
-func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) GetSceneMembershipResponse {
+func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) scenesdef.GetSceneMembershipResponse {
 	if !s.groupValid(ctx, fabric, groupID) {
-		return GetSceneMembershipResponse{Status: contract.StatusInvalidCommand, GroupID: groupID}
+		return scenesdef.GetSceneMembershipResponse{Status: contract.StatusInvalidCommand, Capacity: spec.NullOf[uint8](), GroupId: groupID}
 	}
 	st := s.cfg.State
 	st.mu.Lock()
@@ -1278,12 +1223,12 @@ func (s *ScenesManagement) getSceneMembership(ctx context.Context, fabric dataty
 			list = append(list, e.SceneID)
 		}
 	}
-	return GetSceneMembershipResponse{Status: contract.StatusSuccess, Capacity: &capacity, GroupID: groupID, SceneList: list, HasList: true}
+	return scenesdef.GetSceneMembershipResponse{Status: contract.StatusSuccess, Capacity: spec.ValueOf(capacity), GroupId: groupID, SceneList: &list}
 }
 
-func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.CopySceneRequest) CopySceneResponse {
+func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.FabricIndex, req scenesdef.CopySceneRequest) scenesdef.CopySceneResponse {
 	from := sceneRef{req.GroupIdentifierFrom, req.SceneIdentifierFrom}
-	resp := CopySceneResponse{GroupFrom: from.group, SceneFrom: from.scene}
+	resp := scenesdef.CopySceneResponse{GroupIdentifierFrom: from.group, SceneIdentifierFrom: from.scene}
 	all := req.Mode&1 != 0
 	// The groups come before the scene ids, which a copy of all scenes does
 	// not have (ScenesManagementServer.ts:497-505).
@@ -1317,55 +1262,4 @@ func (s *ScenesManagement) copyScene(ctx context.Context, fabric datatype.Fabric
 		}
 	})
 	return resp
-}
-
-// extensionFieldSetsOf is AddScene's ExtensionFieldSetStructs in the form
-// the server reads: each pair with the tag of its value field, the count
-// of value fields present (the server takes exactly one, [ScenesManagement]
-// decodeExtensionFieldSets) and the value — an unsigned one as it is, a
-// signed one sign-extended, its raw bits as Unsigned, as the bridge's hand
-// reader read it. Nil for an empty list.
-func extensionFieldSetsOf(sets []scenesdef.ExtensionFieldSetStruct) []ExtensionFieldSet {
-	var out []ExtensionFieldSet //nolint:prealloc // nil for an empty list, as the hand reader read it
-	for _, set := range sets {
-		es := ExtensionFieldSet{ClusterID: set.ClusterId}
-		for _, p := range set.AttributeValueList {
-			pair := AttributeValuePair{AttributeID: p.AttributeId}
-			unsigned := func(tag uint8, v uint64) {
-				pair.Fields++
-				pair.Tag, pair.Unsigned, pair.Signed = tag, v, 0
-			}
-			signed := func(tag uint8, v int64) {
-				pair.Fields++
-				pair.Tag, pair.Unsigned, pair.Signed = tag, uint64(v), v //nolint:gosec // the raw bits
-			}
-			if p.ValueUnsigned8 != nil {
-				unsigned(1, uint64(*p.ValueUnsigned8))
-			}
-			if p.ValueSigned8 != nil {
-				signed(2, int64(*p.ValueSigned8))
-			}
-			if p.ValueUnsigned16 != nil {
-				unsigned(3, uint64(*p.ValueUnsigned16))
-			}
-			if p.ValueSigned16 != nil {
-				signed(4, int64(*p.ValueSigned16))
-			}
-			if p.ValueUnsigned32 != nil {
-				unsigned(5, uint64(*p.ValueUnsigned32))
-			}
-			if p.ValueSigned32 != nil {
-				signed(6, int64(*p.ValueSigned32))
-			}
-			if p.ValueUnsigned64 != nil {
-				unsigned(7, *p.ValueUnsigned64)
-			}
-			if p.ValueSigned64 != nil {
-				signed(8, *p.ValueSigned64)
-			}
-			es.AttributeValueList = append(es.AttributeValueList, pair)
-		}
-		out = append(out, es)
-	}
-	return out
 }

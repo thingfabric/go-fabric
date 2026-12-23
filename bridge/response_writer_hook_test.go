@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -15,8 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 )
 
 // answering is a cluster server of cluster id answering every command with
@@ -50,29 +51,31 @@ type answeringSource struct{ srvs []contract.ClusterServer }
 func (answeringSource) MatterDeviceType() datatype.DeviceTypeID          { return 0x0016 }
 func (s answeringSource) MatterClusterServers() []contract.ClusterServer { return s.srvs }
 
-// handResponses are the hand-written cluster/core response forms the
-// bridge's response writer (defaultCommandFieldsWriter) encodes, each with
-// a request command it answers, in a complete form: a success NOCResponse
-// carries its FabricIndex (conformance "StatusCode == Ok"), a successful
-// GetSceneMembershipResponse its SceneList ("Status == Success"), as the
-// cluster/core servers answer them.
+// handWritten is a response type of a host's own server: it encodes itself
+// and names its command, and is no generated type.
+type handWritten struct{ spec.ResponsePayload }
+
+// handResponses are such responses, each with a request command it answers
+// and in a complete form: a successful ViewSceneResponse carries its scene, a
+// successful GetSceneMembershipResponse its SceneList (conformance "Status ==
+// Success").
 var handResponses = []struct {
 	cluster datatype.ClusterID
 	request string
 	resp    any
 }{
-	{0x0004, "AddGroup", mattercore.AddGroupResponse{}},
-	{0x0004, "ViewGroup", mattercore.ViewGroupResponse{}},
-	{0x0004, "GetGroupMembership", mattercore.GetGroupMembershipResponse{}},
-	{0x0004, "RemoveGroup", mattercore.RemoveGroupResponse{}},
-	{0x0062, "AddScene", mattercore.SceneStatusResponse{}},
-	{0x0062, "ViewScene", mattercore.ViewSceneResponse{}},
-	{0x0062, "RemoveScene", mattercore.SceneStatusResponse{}},
-	{0x0062, "RemoveAllScenes", mattercore.RemoveAllScenesResponse{}},
-	{0x0062, "StoreScene", mattercore.SceneStatusResponse{}},
-	{0x0062, "GetSceneMembership", mattercore.GetSceneMembershipResponse{HasList: true}},
-	{0x0062, "CopyScene", mattercore.CopySceneResponse{}},
-	{0x0065, "LeaveGroup", mattercore.LeaveGroupResponse{}},
+	{0x0004, "AddGroup", handWritten{groupsdef.AddGroupResponse{}}},
+	{0x0004, "ViewGroup", handWritten{groupsdef.ViewGroupResponse{}}},
+	{0x0004, "GetGroupMembership", handWritten{groupsdef.GetGroupMembershipResponse{}}},
+	{0x0004, "RemoveGroup", handWritten{groupsdef.RemoveGroupResponse{}}},
+	{0x0062, "AddScene", handWritten{scenesdef.AddSceneResponse{}}},
+	{0x0062, "ViewScene", handWritten{scenesdef.ViewSceneResponse{TransitionTime: new(uint32), SceneName: new(string), ExtensionFieldSetStructs: new([]scenesdef.ExtensionFieldSetStruct)}}},
+	{0x0062, "RemoveScene", handWritten{scenesdef.RemoveSceneResponse{}}},
+	{0x0062, "RemoveAllScenes", handWritten{scenesdef.RemoveAllScenesResponse{}}},
+	{0x0062, "StoreScene", handWritten{scenesdef.StoreSceneResponse{}}},
+	{0x0062, "GetSceneMembership", handWritten{scenesdef.GetSceneMembershipResponse{SceneList: new([]uint8)}}},
+	{0x0062, "CopyScene", handWritten{scenesdef.CopySceneResponse{}}},
+	{0x0065, "LeaveGroup", handWritten{groupcastdef.LeaveGroupResponse{}}},
 }
 
 // dropFirstMandatory is the bridge's response writer with the first field
@@ -105,7 +108,7 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 // TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt (decision 343): the
 // bridge sets its response writer on the dispatcher, and the response
 // check after the server (specserver.CheckResponseAsWritten) judges a
-// cluster/core server's hand-written response as the InvokeResponse
+// server's hand-written response as the InvokeResponse
 // carries it: complete, it passes; lacking a field its definition makes
 // mandatory, it is FAILURE (matter.js validates every response in
 // completeResponse, packages/node/src/node/integration/ProtocolService.ts:710-726

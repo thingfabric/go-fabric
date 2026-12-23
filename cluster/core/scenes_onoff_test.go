@@ -69,9 +69,9 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := view.(core.ViewSceneResponse) //nolint:forcetypeassert // ViewScene answers a ViewSceneResponse
-	if v.Status != contract.StatusSuccess || v.SceneName != "Global Scene" || v.TransitionTime != 0 ||
-		len(v.ExtensionFieldSets) != 1 || v.ExtensionFieldSets[0].ClusterID != 0x0006 || v.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
+	v := view.(scenesdef.ViewSceneResponse) //nolint:forcetypeassert // ViewScene answers a ViewSceneResponse
+	if v.Status != contract.StatusSuccess || *v.SceneName != "Global Scene" || *v.TransitionTime != 0 ||
+		len(*v.ExtensionFieldSetStructs) != 1 || (*v.ExtensionFieldSetStructs)[0].ClusterId != 0x0006 || *(*v.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8 != 1 {
 		t.Fatalf("global scene %+v", v)
 	}
 	if i := info(); i.SceneCount != 1 || i.SceneValid {

@@ -76,13 +76,13 @@ func TestScenesStoreRefusalReachesTheCaller(t *testing.T) {
 	}))
 	s := scenesErrServer(t, st)
 	ctx := context.Background()
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene = %v", r.Status)
 	}
 	s.StoreGlobalScene(ctx, 2)
 
 	refuse = true
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 2}).(core.SceneStatusResponse); r.Status != contract.StatusFailure {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 2}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusFailure {
 		t.Fatalf("StoreScene with the store refusing = %v, want FAILURE", r.Status)
 	}
 	if got := logs.String(); !strings.Contains(got, "level=ERROR") || !strings.Contains(got, refused.Error()) {

@@ -162,7 +162,7 @@ func checkGroupcastCommandFixture(t *testing.T, f groupcastWireFixture) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "LeaveGroupResponse":
-		if got := encodeCommandFields(t, mattercore.LeaveGroupResponse{GroupID: fx.GroupID, Endpoints: fx.Endpoints}); got != f.BytesHex {
+		if got := encodeCommandFields(t, groupcastdef.LeaveGroupResponse{GroupId: fx.GroupID, Endpoints: fx.Endpoints}); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 		}
 	default:

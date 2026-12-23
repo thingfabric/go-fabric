@@ -118,16 +118,16 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st := resp.(mattercore.SceneStatusResponse).Status; st != contract.StatusSuccess {
+	if st := resp.(scenesdef.AddSceneResponse).Status; st != contract.StatusSuccess {
 		t.Fatalf("AddScene: %v, want SUCCESS", st)
 	}
 	view, err := srv.MatterInvoke(ctx, scenesdef.CmdViewScene, scenesdef.ViewSceneRequest{SceneId: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := view.(mattercore.ViewSceneResponse)
-	if v.Status != contract.StatusSuccess || len(v.ExtensionFieldSets) != 1 || len(v.ExtensionFieldSets[0].AttributeValueList) != 1 ||
-		v.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
+	v := view.(scenesdef.ViewSceneResponse)
+	if v.Status != contract.StatusSuccess || len(*v.ExtensionFieldSetStructs) != 1 || len((*v.ExtensionFieldSetStructs)[0].AttributeValueList) != 1 ||
+		*(*v.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8 != 1 {
 		t.Fatalf("ViewScene %+v, want OnOff stored as 1", v)
 	}
 }

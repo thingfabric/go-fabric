@@ -42,12 +42,12 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		membership := invoke(t, srv, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0}).(core.GetSceneMembershipResponse)
-		if membership.Capacity == nil || *membership.Capacity != 3 {
+		membership := invoke(t, srv, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0}).(scenesdef.GetSceneMembershipResponse)
+		if membership.Capacity.Null || membership.Capacity.Value != 3 {
 			t.Fatalf("GetSceneMembership capacity %v, want 3", membership.Capacity)
 		}
 		add := func(sceneID uint8) contract.Status {
-			return invoke(t, srv, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID}).(core.SceneStatusResponse).Status
+			return invoke(t, srv, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID}).(scenesdef.AddSceneResponse).Status
 		}
 		for _, id := range []uint8{1, 2, 3} {
 			if s := add(id); s != contract.StatusSuccess {
@@ -63,7 +63,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		var stored []byte
 		s, _ := newScenes(t, &sceneOnOff{}, func(b []byte) { stored = b })
 		addScene := func(sceneID uint8, name string) contract.Status {
-			return invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID, SceneName: name}).(core.SceneStatusResponse).Status
+			return invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0, SceneId: sceneID, SceneName: name}).(scenesdef.AddSceneResponse).Status
 		}
 		// 9 × "é": 9 characters, 18 bytes in UTF-8.
 		if got := addScene(1, strings.Repeat("é", 9)); got != contract.StatusConstraintError {
@@ -107,9 +107,9 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[uint8]string{1: strings.Repeat("é", 8), 2: "a" + strings.Repeat("é", 7), 3: strings.Repeat("é", 8)} {
-		v := invoke(t, srv, 0x01, scenesdef.ViewSceneRequest{SceneId: id}).(core.ViewSceneResponse)
-		if v.Status != contract.StatusSuccess || v.SceneName != want {
-			t.Errorf("scene %d: %v %q, want SUCCESS %q", id, v.Status, v.SceneName, want)
+		v := invoke(t, srv, 0x01, scenesdef.ViewSceneRequest{SceneId: id}).(scenesdef.ViewSceneResponse)
+		if v.Status != contract.StatusSuccess || *v.SceneName != want {
+			t.Errorf("scene %d: %v %q, want SUCCESS %q", id, v.Status, *v.SceneName, want)
 		}
 	}
 }
