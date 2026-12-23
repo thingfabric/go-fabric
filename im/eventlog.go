@@ -379,8 +379,9 @@ func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 // below that threshold, so the cost is paid once per MaxEventAllowance -
 // MinEventAllowance appends rather than on every one.
 //
-// Ported from matter.js HEAD
-// packages/protocol/src/events/OccurrenceManager.ts #dropOldOccurrences.
+// Follows matter.js
+// packages/protocol/src/events/OccurrenceManager.ts:347-426 at effbe2151,
+// #dropOldOccurrences, statement by statement.
 // Two rules carry the behaviour:
 //
 //   - Classes are harvested in the order Debug, Info, Critical, so a
