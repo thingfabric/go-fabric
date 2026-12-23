@@ -10,15 +10,10 @@ import (
 	"log/slog"
 	"net"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
-	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/internal/idvalue"
-
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
@@ -672,9 +667,7 @@ func AttributeValueTLV(v any) ([]byte, error) {
 
 // defaultAttributeValueWriter is the wire writer the bridge plugs
 // into [im.ReportData.MarshalTLV]. A nil or null value is a TLV null; the
-// report chunker's own resolved elements are written back verbatim; the
-// hand-written encoders of residualValue take the values cluster/wire
-// does not encode, or not with the bytes the bridge writes; every other
+// report chunker's own resolved elements are written back verbatim; every other
 // value goes to cluster/wire's [wire.AttributeValueWriter] — the scalars,
 // every value of a generated definition ([spec.Encodable]) and lists of
 // either — the writer the client stack's Interaction Model server uses
@@ -682,10 +675,9 @@ func AttributeValueTLV(v any) ([]byte, error) {
 // a type no writer knows is [im.ErrUnencodableValue], and the path
 // answers FAILURE.
 //
-// The case list is measured, not maintained by hand: bridge's
-// TestValueWriterCaseSamples holds every case of residualValue to a value
-// cluster/wire writes otherwise or refuses, and the reference daemon's
-// TestValueWriterCasesOfTheFleet records which case each attribute takes
+// It has no encoder of its own for a cluster's value: a server serves the
+// generated type. TestValueWriterCaseSamples holds it to that, and the reference
+// daemon's TestValueWriterCasesOfTheFleet records which case each attribute takes
 // (review finding #26).
 func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 	if v.IsNull || v.Value == nil || valueenc.IsNilPointer(v.Value) {
@@ -708,102 +700,9 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 	case rawEncodedValue:
 		_ = enc.PutRawElement(tag, x)
 	default:
-		if residualValue(enc, tag, v.Value) {
-			return nil
-		}
 		return wire.AttributeValueWriter(enc, tag, v)
 	}
 	return nil
-}
-
-// residualValue writes the values the bridge encodes by hand and reports
-// whether it did: the cluster/core types that carry no encoder of
-// their own (review WC-E3-N10). Every
-// integer is written at the smallest width that holds it, as cluster/wire's
-// generated codecs write it. Every other value reports false and goes to
-// cluster/wire.
-func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocognit,gocyclo,funlen // one case per hand-written wire shape
-	switch x := idvalue.Plain(v).(type) {
-	case mattercore.AccessControlEntryChangedEvent:
-		// AccessControl §9.10.9.1. Field tags per matter.js
-		// access-control.element.ts:62-74:
-		//   [1] AdminNodeID        node-id (uint64) nullable
-		//   [2] AdminPasscodeID    uint16          nullable
-		//   [3] ChangeType         enum8
-		//   [4] LatestValue        AccessControlEntryStruct nullable
-		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(1), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if x.AdminPasscodeID != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		enc.PutUint(tlv.ContextTag(3), uint64(x.ChangeType))
-		if x.LatestValue != nil {
-			lv := *x.LatestValue
-			enc.StartStruct(tlv.ContextTag(4))
-			encodeACLEntryFields(enc, lv)
-			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
-			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
-	case mattercore.AuxiliaryAccessUpdatedEvent:
-		// AccessControl AuxiliaryAccessUpdated (0x0003): [0] AdminNodeId
-		// node-id nullable, [0xFE] FabricIndex.
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(0), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(0))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
-	case mattercore.AccessControlExtensionChangedEvent:
-		// AccessControl §9.10.9.2. Same field tags as
-		// AccessControlEntryChanged above, per matter.js
-		// access-control.element.ts:84-98, but LatestValue is an
-		// AccessControlExtensionStruct ([1] Data octstr, [254]
-		// FabricIndex) instead of AccessControlEntryStruct:
-		//   [1] AdminNodeID        node-id (uint64) nullable
-		//   [2] AdminPasscodeID    uint16          nullable
-		//   [3] ChangeType         enum8
-		//   [4] LatestValue        AccessControlExtensionStruct nullable
-		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
-		enc.StartStruct(tag)
-		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(1), uint64(*x.AdminNodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(1))
-		}
-		if x.AdminPasscodeID != nil {
-			enc.PutUint(tlv.ContextTag(2), uint64(*x.AdminPasscodeID))
-		} else {
-			enc.PutNull(tlv.ContextTag(2))
-		}
-		enc.PutUint(tlv.ContextTag(3), uint64(x.ChangeType))
-		if x.LatestValue != nil {
-			lv := *x.LatestValue
-			enc.StartStruct(tlv.ContextTag(4))
-			enc.PutOctets(tlv.ContextTag(1), lv.Data)
-			enc.PutUint(tlv.ContextTag(254), uint64(lv.FabricIndex))
-			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(4))
-		}
-		enc.PutUint(tlv.ContextTag(254), uint64(x.FabricIndex))
-		_ = enc.EndContainer()
-	default:
-		return false
-	}
-	return true
 }
 
 // defaultCommandFieldsWriter is the wire writer the bridge plugs
@@ -841,42 +740,4 @@ func debugReplyError(logger *slog.Logger, stage string, src net.Addr, err error)
 		slog.String("stage", stage),
 		slog.String("src", srcString(src)),
 		slog.Any("err", err))
-}
-
-// encodeACLEntryFields writes fields 1-4 of an AccessControlEntryStruct:
-// a null Subjects or Targets, and a target's null field, as TLV null.
-func encodeACLEntryFields(enc *tlv.Encoder, e acldef.AccessControlEntryStruct) {
-	enc.PutUint(tlv.ContextTag(1), uint64(e.Privilege))
-	enc.PutUint(tlv.ContextTag(2), uint64(e.AuthMode))
-	if e.Subjects.Null {
-		enc.PutNull(tlv.ContextTag(3))
-	} else {
-		enc.StartArray(tlv.ContextTag(3))
-		for _, s := range e.Subjects.Value {
-			enc.PutUint(tlv.AnonymousTag(), s)
-		}
-		_ = enc.EndContainer()
-	}
-	if e.Targets.Null {
-		enc.PutNull(tlv.ContextTag(4))
-		return
-	}
-	enc.StartArray(tlv.ContextTag(4))
-	for _, t := range e.Targets.Value {
-		enc.StartStruct(tlv.AnonymousTag())
-		putNullableUint(enc, tlv.ContextTag(0), t.Cluster)
-		putNullableUint(enc, tlv.ContextTag(1), t.Endpoint)
-		putNullableUint(enc, tlv.ContextTag(2), t.DeviceType)
-		_ = enc.EndContainer()
-	}
-	_ = enc.EndContainer()
-}
-
-// putNullableUint writes v at tag at its smallest width, or TLV null.
-func putNullableUint[T ~uint16 | ~uint32](enc *tlv.Encoder, tag tlv.Tag, v spec.Nullable[T]) {
-	if v.Null {
-		enc.PutNull(tag)
-		return
-	}
-	enc.PutUint(tag, uint64(v.Value))
 }

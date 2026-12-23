@@ -10,7 +10,6 @@ package bridge
 // Lives in package bridge to access unexported functions.
 
 import (
-	"bytes"
 	"encoding/hex"
 	"errors"
 	"testing"
@@ -434,99 +433,6 @@ func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
 func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
 	t.Parallel()
 	verifyNonEmpty(t, "ReachableChangedEvent", callAttributeWriter(im.AttributeValue{Value: bdbidef.ReachableChangedEvent{ReachableNewValue: true}}))
-}
-
-func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestValue(t *testing.T) {
-	t.Parallel()
-	nodeID := datatype.NodeID(0xABCD)
-	passcodeID := uint16(7)
-	v := mattercore.AccessControlEntryChangedEvent{
-		AdminNodeID:     &nodeID,
-		AdminPasscodeID: &passcodeID,
-		ChangeType:      acldef.ChangeTypeAdded,
-		LatestValue:     nil,
-		FabricIndex:     1,
-	}
-	verifyNonEmpty(t, "AccessControlEntryChangedEvent (nil LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-}
-
-func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithLatestValue(t *testing.T) {
-	t.Parallel()
-	lv := &acldef.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{1000, 2000}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}
-	v := mattercore.AccessControlEntryChangedEvent{
-		AdminNodeID:     nil,
-		AdminPasscodeID: nil,
-		ChangeType:      acldef.ChangeTypeChanged,
-		LatestValue:     lv,
-		FabricIndex:     1,
-	}
-	verifyNonEmpty(t, "AccessControlEntryChangedEvent (with LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-}
-
-func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(t *testing.T) {
-	t.Parallel()
-	cluster := datatype.ClusterID(0x0006)
-	endpoint := datatype.EndpointNumber(1)
-	devType := datatype.DeviceTypeID(0x0100)
-	lv := &acldef.AccessControlEntryStruct{Privilege: 3, AuthMode: 1, Subjects: spec.NullOf[[]uint64](), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{
-		{Cluster: spec.ValueOf(cluster), Endpoint: spec.ValueOf(endpoint), DeviceType: spec.ValueOf(devType)},
-		{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.NullOf[datatype.DeviceTypeID]()},
-	}), FabricIndex: 2}
-	v := mattercore.AccessControlEntryChangedEvent{
-		ChangeType:  acldef.ChangeTypeRemoved,
-		LatestValue: lv,
-		FabricIndex: 2,
-	}
-	verifyNonEmpty(t, "AccessControlEntryChangedEvent (with targets)", callAttributeWriter(im.AttributeValue{Value: v}))
-}
-
-// TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLatestValue
-// pins that the writer has a dedicated case for
-// AccessControlExtensionChangedEvent — before that case existed the type
-// switch fell through to `default:` and emitted TLV null, which
-// verifyNonEmpty alone would not catch (PutNull also produces non-empty
-// bytes). Decoding the top-level element and asserting it is a
-// Structure (not Null) is the check that actually distinguishes the
-// two outcomes.
-func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLatestValue(t *testing.T) {
-	t.Parallel()
-	nodeID := datatype.NodeID(0xABCD)
-	passcodeID := uint16(7)
-	v := mattercore.AccessControlExtensionChangedEvent{
-		AdminNodeID:     &nodeID,
-		AdminPasscodeID: &passcodeID,
-		ChangeType:      acldef.ChangeTypeAdded,
-		LatestValue:     nil,
-		FabricIndex:     1,
-	}
-	b := verifyNonEmpty(t, "AccessControlExtensionChangedEvent (nil LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-	el, err := tlv.NewDecoder(b).Next()
-	if err != nil {
-		t.Fatalf("decoder.Next: %v", err)
-	}
-	if el.Type != tlv.TypeStructure || !el.IsContainer {
-		t.Fatalf("want TypeStructure/IsContainer, got type=0x%02X isContainer=%v isNull=%v", el.Type, el.IsContainer, el.IsNull)
-	}
-}
-
-// TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLatestValue
-// verifies that a non-nil LatestValue (an AccessControlExtensionStruct)
-// carries its Data bytes and FabricIndex onto the wire.
-func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_WithLatestValue(t *testing.T) {
-	t.Parallel()
-	lv := &acldef.AccessControlExtensionStruct{
-		Data:        []byte{0xAB, 0xCD, 0xEF},
-		FabricIndex: 1,
-	}
-	v := mattercore.AccessControlExtensionChangedEvent{
-		ChangeType:  acldef.ChangeTypeChanged,
-		LatestValue: lv,
-		FabricIndex: 1,
-	}
-	b := verifyNonEmpty(t, "AccessControlExtensionChangedEvent (with LatestValue)", callAttributeWriter(im.AttributeValue{Value: v}))
-	if !bytes.Contains(b, lv.Data) {
-		t.Errorf("encoded event does not contain LatestValue.Data bytes %v", lv.Data)
-	}
 }
 
 // ─── defaultCommandFieldsWriter ───────────────────────────────────────────────

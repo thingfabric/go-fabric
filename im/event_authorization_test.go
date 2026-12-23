@@ -34,7 +34,7 @@ func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ da
 
 var _ ACLChecker = fakeEventACL{}
 
-// fakeACEvent stands in for cluster/core.AccessControlEntryChangedEvent: the
+// fakeACEvent stands in for cluster/spec/accesscontrol.AccessControlEntryChangedEvent: the
 // im package cannot import the cluster packages (import cycle).
 type fakeACEvent struct {
 	FabricIndex datatype.FabricIndex

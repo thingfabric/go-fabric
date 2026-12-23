@@ -42,8 +42,6 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 		"MessageComplete":               {msgdef.ClusterID, 2, func(f datatype.FabricIndex) any { return msgdef.MessageCompleteEvent{FabricIndex: f} }},
 		"CommissioningRequestResult":    {ccdef.ClusterID, 0, func(f datatype.FabricIndex) any { return ccdef.CommissioningRequestResultEvent{FabricIndex: f} }},
 		// The servers' own payloads.
-		"core AccessControlEntryChanged":     {acldef.ClusterID, 0, func(f datatype.FabricIndex) any { return core.AccessControlEntryChangedEvent{FabricIndex: f} }},
-		"core AccessControlExtensionChanged": {acldef.ClusterID, 1, func(f datatype.FabricIndex) any { return core.AccessControlExtensionChangedEvent{FabricIndex: f} }},
 		"core AuxiliaryAccessUpdated":        {acldef.ClusterID, 3, func(f datatype.FabricIndex) any { return core.AuxiliaryAccessUpdatedEvent{FabricIndex: f} }},
 	}
 	for name, ev := range events {

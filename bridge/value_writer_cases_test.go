@@ -6,22 +6,17 @@ package bridge
 import (
 	"bytes"
 	"encoding/hex"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strconv"
-	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
@@ -46,7 +41,7 @@ type writerCase struct{ fn, expr, canon string }
 
 // writerSwitchFuncs are the functions of reply.go whose type switches are
 // the writer's own cases.
-var writerSwitchFuncs = map[string]bool{"defaultAttributeValueWriter": true, "residualValue": true}
+var writerSwitchFuncs = map[string]bool{"defaultAttributeValueWriter": true}
 
 // readWriterCases parses reply.go and returns every type of every case
 // clause of the type switches in writerSwitchFuncs — read from the source,
@@ -164,21 +159,6 @@ func canonOf(rt reflect.Type) string {
 
 func ptr[T any](v T) *T { return &v }
 
-// writerCaseSamples holds one filled value per case of the writer, each
-// with small integers, so that a fixed-width encoding and the smallest
-// width give different bytes.
-func writerCaseSamples() []any {
-	entry, ext := aclSamples()
-	return []any{
-		reportchunk.List{{0x04, 0x05}},
-		reportchunk.Member{0x04, 0x05},
-		reportchunk.Encoded{0x04, 0x05},
-		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
-		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},
-		mattercore.AccessControlExtensionChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
-	}
-}
-
 // aclSamples are a filled AccessControl entry — its [5] AuxiliaryType set,
 // a null target field among them — and a filled extension.
 func aclSamples() (acldef.AccessControlEntryStruct, acldef.AccessControlExtensionStruct) {
@@ -253,58 +233,28 @@ func wireVerdict(t *testing.T, v any) (verdict string, bridgeOut, wireOut []byte
 	return "equal", bridgeOut, wireOut
 }
 
-// TestValueWriterCaseSamples is review finding #26's guard on the
-// writer's hand-written cases, with filled values: one sample per case of
-// the bridge's attribute value writer — the case list parsed from
-// reply.go, so a case without a sample or a sample without a case fails.
-// A case of residualValue must encode its sample otherwise than
-// cluster/wire.AttributeValueWriter, or be refused there: a case that
-// writes cluster/wire's bytes is redundant and goes, so the list only
-// shrinks. Every pass-through sample, which no case takes, encodes with
-// the same bytes in both writers. The report chunker's own cases are the
-// bridge's and compared with nothing. TestValueWriterCasesOfTheFleet
+// TestValueWriterCaseSamples is review finding #26's guard on the writer's own
+// cases, read from reply.go: they are the report chunker's resolved elements and
+// nothing else, so a value of a cluster has one encoder, its generated type's,
+// and every pass-through sample encodes with the bytes
+// cluster/wire.AttributeValueWriter gives it. TestValueWriterCasesOfTheFleet
 // (examples/reference-bridge) measures which case the reference daemon's
 // attributes take.
 func TestValueWriterCaseSamples(t *testing.T) {
-	cases := readWriterCases(t)
-	samples := map[string]any{}
-	for _, v := range writerCaseSamples() {
-		samples[canonOf(reflect.TypeOf(idvalue.Plain(v)))] = v
+	chunker := map[string]bool{}
+	for _, v := range []any{reportchunk.List{}, reportchunk.Member{}, reportchunk.Encoded{}} {
+		chunker[canonOf(reflect.TypeOf(v))] = true
 	}
-	seen := map[string]bool{}
-	var got []string
-	for _, c := range cases {
-		seen[c.canon] = true
-		v, ok := samples[c.canon]
-		if !ok {
-			t.Errorf("case %s (%s): no sample in writerCaseSamples", c.expr, c.fn)
-			continue
-		}
-		if c.fn != "residualValue" {
-			continue
-		}
-		verdict, b, w := wireVerdict(t, v)
-		if verdict == "equal" {
-			t.Errorf("case %s: cluster/wire writes the same bytes (% X); the case is redundant, delete it", c.expr, b)
-		}
-		got = append(got, fmt.Sprintf("%s=%s (bridge % X, wire % X)", c.expr, verdict, b, w))
-	}
-	for k := range samples {
-		if !seen[k] {
-			t.Errorf("sample %s: no case of that type in reply.go", k)
+	for _, c := range readWriterCases(t) {
+		if !chunker[c.canon] {
+			t.Errorf("case %s (%s): a hand-written encoder; serve the generated type instead", c.expr, c.fn)
 		}
 	}
 	for _, v := range passThroughSamples() {
-		if seen[canonOf(reflect.TypeOf(idvalue.Plain(v)))] {
-			t.Errorf("pass-through sample %T: a case of reply.go takes it", v)
-			continue
-		}
 		if verdict, b, w := wireVerdict(t, v); verdict != "equal" {
 			t.Errorf("pass-through sample %T: cluster/wire %s\n bridge % X\n   wire % X", v, verdict, b, w)
 		}
 	}
-	sort.Strings(got)
-	t.Logf("residual cases:\n%s", strings.Join(got, "\n"))
 }
 
 // TestGeneratedTypesKeepTheHandEncodersBytes: the values that had an encoder of
@@ -350,8 +300,8 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	for _, v := range []any{
 		[]opcreddef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
 		doorlockdef.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: spec.ValueOf[uint16](1)},
-		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
-		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},
+		acldef.AccessControlEntryChangedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: acldef.ChangeTypeAdded, LatestValue: spec.ValueOf(entry), FabricIndex: 1},
+		acldef.AccessControlExtensionChangedEvent{AdminNodeId: spec.NullOf[datatype.NodeID](), AdminPasscodeId: spec.ValueOf(uint16(1)), ChangeType: acldef.ChangeTypeAdded, LatestValue: spec.ValueOf(ext), FabricIndex: 1},
 	} {
 		b, err := AttributeValueTLV(v)
 		if err != nil {
